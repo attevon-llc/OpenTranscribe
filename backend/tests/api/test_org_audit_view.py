@@ -145,7 +145,8 @@ def test_a_member_who_left_is_an_id_not_a_name(client, gov, queries, caps_on):
     _serve(queries, [_event(user_id=gov.bob.id)])
     with gov.acting_as(gov.admin):
         logs = client.get(LIST).json()["logs"]
-    assert logs[0]["user_id"] == gov.bob.id
+    assert logs[0]["user_uuid"] == str(gov.bob.uuid)  # BE-10: a uuid, never the integer key
+    assert "user_id" not in logs[0]
     assert logs[0]["actor_display"] is None
 
 

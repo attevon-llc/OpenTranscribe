@@ -33,18 +33,16 @@ from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import and_
-from sqlalchemy import exists
-from sqlalchemy import or_
-from sqlalchemy import select
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.expression import Exists
 
 from app.core.celery import celery_app
 from app.core.constants.privacy import DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS
 from app.core.constants.privacy import PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY
 from app.core.queues import UtilityPriority
 from app.core.task_policy import OneShotTask
+from app.services.privacy.voiceprint_retention_queries import candidate_page as read_candidate_page
+from app.services.privacy.voiceprint_retention_queries import speaker_files_by_uuid
+from app.services.privacy.voiceprint_retention_queries import stale_profile_uuids
 
 logger = logging.getLogger(__name__)
 
@@ -73,25 +71,6 @@ def cutoff_for(months: int, now: datetime | None = None) -> datetime:
     return (now or datetime.now(UTC)) - timedelta(days=months * _DAYS_PER_MONTH)
 
 
-def _fresh_linked_profile(cutoff: datetime) -> Exists:
-    """EXISTS a speaker of the file linked to a profile used on/after the cutoff (or never stamped)."""
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerProfile
-
-    return exists(
-        select(Speaker.id)
-        .join(SpeakerProfile, SpeakerProfile.id == Speaker.profile_id)
-        .where(
-            Speaker.media_file_id == MediaFile.id,
-            or_(
-                SpeakerProfile.last_interaction_at.is_(None),
-                SpeakerProfile.last_interaction_at >= cutoff,
-            ),
-        )
-    )
-
-
 def candidate_page(
     db: Session,
     cutoff: datetime,
@@ -103,32 +82,9 @@ def candidate_page(
     ``after`` is a keyset cursor ``(upload_time, id)``: only files strictly later in the
     ``(upload_time, id)`` order are returned, so a caller can walk the whole candidate set.
     """
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
     from app.services.holds.hold_guard import not_held_pred
 
-    conditions = [
-        MediaFile.upload_time.is_not(None),
-        MediaFile.upload_time < cutoff,
-        not_held_pred(),
-        exists(select(Speaker.id).where(Speaker.media_file_id == MediaFile.id)),
-        ~_fresh_linked_profile(cutoff),
-    ]
-    if after is not None:
-        after_time, after_id = after
-        conditions.append(
-            or_(
-                MediaFile.upload_time > after_time,
-                and_(MediaFile.upload_time == after_time, MediaFile.id > after_id),
-            )
-        )
-    rows = db.execute(
-        select(MediaFile.id, MediaFile.upload_time)
-        .where(and_(*conditions))
-        .order_by(MediaFile.upload_time, MediaFile.id)
-        .limit(limit)
-    ).all()
-    return [(int(r[0]), r[1]) for r in rows]
+    return read_candidate_page(db, cutoff, limit, after, not_held_pred())
 
 
 def _files_with_voiceprints(db: Session, file_ids: list[int]) -> set[int] | None:
@@ -137,17 +93,11 @@ def _files_with_voiceprints(db: Session, file_ids: list[int]) -> set[int] | None
     One speaker SELECT and one OpenSearch request per thousand speakers for the WHOLE page,
     not one of each per candidate file.
     """
-    from app.models.speaker import Speaker
     from app.services.privacy.gdpr_voiceprint_erasure import existing_speaker_doc_ids
 
     if not file_ids:
         return set()
-    file_by_speaker = {
-        str(u): int(f)
-        for u, f in db.execute(
-            select(Speaker.uuid, Speaker.media_file_id).where(Speaker.media_file_id.in_(file_ids))
-        )
-    }
+    file_by_speaker = speaker_files_by_uuid(db, file_ids)
     present = existing_speaker_doc_ids(file_by_speaker, errors=[])
     if present is None:
         return None
@@ -188,27 +138,9 @@ def due_file_ids(
 
 def stale_profiles_left_empty(db: Session, cutoff: datetime, file_ids: list[int]) -> list[str]:
     """Stale profiles all of whose speakers are in ``file_ids``: listed, never deleted."""
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerProfile
-
     if not file_ids:
         return []
-    other_speaker = exists(
-        select(Speaker.id).where(
-            Speaker.profile_id == SpeakerProfile.id, Speaker.media_file_id.not_in(file_ids)
-        )
-    )
-    in_batch = exists(
-        select(Speaker.id).where(
-            Speaker.profile_id == SpeakerProfile.id, Speaker.media_file_id.in_(file_ids)
-        )
-    )
-    rows = db.execute(
-        select(SpeakerProfile.uuid).where(
-            SpeakerProfile.last_interaction_at < cutoff, in_batch, ~other_speaker
-        )
-    ).all()
-    return sorted(str(r[0]) for r in rows)
+    return stale_profile_uuids(db, cutoff, file_ids)
 
 
 def dispatch_files_purge(file_ids: list[int]) -> str:

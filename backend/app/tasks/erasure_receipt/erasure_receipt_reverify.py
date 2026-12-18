@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any
+from uuid import UUID
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
@@ -27,8 +28,8 @@ def erasure_receipt_reverify(
 ) -> dict[str, Any]:
     """Measure the subject's stores again and store a ``delayed`` receipt."""
     from app.db.session_utils import session_scope
-    from app.models.erasure import ErasureLedgerEntry
     from app.services.erasure_receipt.measure import measure_all
+    from app.services.erasure_receipt.read_queries import get_ledger_entry
     from app.services.erasure_receipt.receipt import build_receipt
     from app.services.erasure_receipt.receipt import persist_receipt
     from app.services.erasure_receipt.types import Captured
@@ -44,7 +45,7 @@ def erasure_receipt_reverify(
     subject = Captured(**captured)
     data = build_receipt(erasure_scope, subject, None, measure_all(erasure_scope, subject))
     with session_scope() as db:
-        entry = db.query(ErasureLedgerEntry).filter(ErasureLedgerEntry.uuid == ledger_uuid).first()
+        entry = get_ledger_entry(db, UUID(ledger_uuid))
         if entry is None:
             return {"status": "no_entry"}
         persist_receipt(db, entry, data, "delayed")

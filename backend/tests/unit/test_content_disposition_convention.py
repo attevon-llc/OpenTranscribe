@@ -94,7 +94,7 @@ def test_the_scan_actually_covers_the_download_routes() -> None:
         if _HELPER in p.read_text(encoding="utf-8") and p.name != "content_disposition.py"
     ]
     assert "api/endpoints/files/transcript_export.py" in users
-    assert "api/endpoints/files/subtitles.py" in users
+    assert "api/endpoints/files/streaming.py" in users
     assert "api/endpoints/summaries/summarization.py" in users
 
 

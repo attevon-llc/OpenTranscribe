@@ -55,7 +55,6 @@ _ALLOWED: dict[str, str] = {
     "api/endpoints/files/reprocess_clear.py::clear_selective_data": "tracker before/after capture",
     "services/speakers/speaker_update.py::_apply_high_confidence_match": "tracker before/after capture",
     "services/speakers/speaker_update.py::_persist_match_results": "tracker before/after capture",
-    "api/endpoints/speakers/speakers_suggestions.py::_reject_speaker_suggestion": "tracker before/after capture",
     "api/endpoints/speakers/speakers.py::update_speaker": "tracker before/after capture",
     "scripts/batch_speaker_matching.py::batch_process_speaker_matches": "tracker capture",
     "services/speakers/speaker_identity_moves.py::join_cluster_identity": "tracker before/after capture",
@@ -246,9 +245,6 @@ QUERY_ALLOWED: dict[str, str] = {
         "same speaker-document sync (nightly drift repair): it only updates voiceprint documents "
         "that already exist (mget, skipped when absent), so a purged scope stays empty, and the "
         "index's reads are closed while voiceprints are off"
-    ),
-    "services/transcription/transcript_comparison.py::export_word_reference": (
-        "developer regression reference for diarization comparison; not a user surface"
     ),
 }
 

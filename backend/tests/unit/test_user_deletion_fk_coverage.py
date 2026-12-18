@@ -220,7 +220,7 @@ _OWNER_SCOPED: dict[str, Disposition] = {
         NO_ACTION,
         "SpeakerCollection",
         _ADMIN_OWNED,
-        _GDPR_ROWS,
+        "app.services.privacy.gdpr_erasure_queries.user_owned_rows",
         "Owner-scoped shell, like Collection: purge_media_file never touches it, because "
         "a speaker collection groups PROFILES rather than files.",
     ),
@@ -767,6 +767,12 @@ _SHARED_DELETE_HELPERS = (
             "delete_media_files_of_user",
         )
     ),
+    "app.services.privacy.gdpr_erasure_queries.profiles_scope",
+    "app.services.privacy.gdpr_erasure_queries.deattribute_user_org_collections",
+    "app.services.privacy.gdpr_erasure_queries.user_owned_rows",
+    "app.services.privacy.gdpr_erasure_queries.comments_scope",
+    "app.services.privacy.gdpr_erasure_queries.delete_user_tasks",
+    "app.services.privacy.gdpr_erasure_queries.delete_user_hidden_media",
 )
 
 
@@ -779,6 +785,9 @@ def _models_and_names_in(dotted: str) -> tuple[set[str], set[str]]:
     models: set[str] = set()
     names: set[str] = set()
     for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            # ``queries.user_owned_rows(...)``: a helper called through its repository module.
+            names.add(node.attr)
         if not isinstance(node, ast.Name):
             continue
         names.add(node.id)

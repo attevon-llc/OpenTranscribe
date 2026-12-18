@@ -4,9 +4,9 @@ Each call is captured, then EXPLAINed with ``enable_seqscan = off``: a plan that
 ``erasure_ledger`` sequentially has no usable index. The sweep, the grace executor, the SLA
 measurement and the sharing resolvers read the ledger on every tick or request, and on a healthy
 deployment nearly every row is ``complete``, so these must stay on their partial indexes.
-``completed_entries`` and ``index_check_entries`` read the ``complete`` rows, which no index
-serves (forced, the plan is still a sequential scan): they are not covered here. Needs Postgres:
-run with ``scripts/run-backend-tests.sh --throwaway-db``.
+``completed_entries`` and ``index_check_entries`` read the ``complete`` rows through the two
+partial indexes v523 adds. Needs Postgres: run with
+``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations
@@ -45,6 +45,14 @@ _INDEXED: dict[str, tuple[Callable[[Any], object], tuple[str, ...]]] = {
     "due_grace_entries": (
         lambda db: ledger_queries.due_grace_entries(db, limit=5, now=_NOW),
         _OPEN_GRACE,
+    ),
+    "completed_entries": (
+        lambda db: ledger_queries.completed_entries(db, limit=5),
+        ("ix_erasure_ledger_completed",),
+    ),
+    "index_check_entries": (
+        lambda db: ledger_queries.index_check_entries(db, limit=5),
+        ("ix_erasure_ledger_index_check",),
     ),
     "owners_pending_removal": (
         lambda db: db.execute(ledger_queries.owners_pending_removal()).all(),

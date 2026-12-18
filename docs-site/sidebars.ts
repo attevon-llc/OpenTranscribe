@@ -188,6 +188,7 @@ const sidebars: SidebarsConfig = {
             'developer-guide/neural-search-internals',
             'developer-guide/speaker-index-aliases',
             'features/pipeline-optimization',
+            'developer-guide/queue-map',
             'developer-guide/privacy-controls-internals',
             'developer-guide/transcript-documents',
             'developer-guide/telemetry-receiver',

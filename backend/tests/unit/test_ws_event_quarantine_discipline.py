@@ -129,10 +129,6 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
         "to the admin who requested the run, same shape as the "
         "already-exempt opensearch_integrity_task.py::_notify",
     ),
-    "tasks/embedding_migration_v4_finalize.py::finalize_v4_migration_task": (
-        2,
-        "admin migration finalization status, no single MediaFile identity",
-    ),
     "tasks/search/opensearch_integrity_task.py::_notify": (
         1,
         "the exemplar this issue's finding B fix copies: already gated on "

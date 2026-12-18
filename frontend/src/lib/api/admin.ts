@@ -16,14 +16,14 @@ export interface AuditLogEntry {
   id: string;
   timestamp: string;
   event_type: string;
-  user_id: number | null;
+  user_uuid: string | null;
   username: string | null;
   outcome: string;
   source_ip: string;
   user_agent: string;
   details: Record<string, unknown>;
-  target_user_id?: number | null;
-  organization_id?: number | null;
+  target_user_uuid?: string | null;
+  organization_uuid?: string | null;
   /** Whose tenant the resource belongs to: an organization or one person's workspace. */
   tenant_scope?: 'org' | 'personal' | null;
   resource_type?: string | null;
@@ -461,7 +461,7 @@ export class AdminApi {
     start_date?: string;
     end_date?: string;
     event_type?: string;
-    user_id?: number;
+    user_uuid?: string;
     outcome?: string;
     limit?: number;
     offset?: number;

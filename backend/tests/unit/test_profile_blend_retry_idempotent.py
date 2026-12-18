@@ -55,9 +55,8 @@ def index(monkeypatch, speaker_os_seams) -> dict[str, Any]:
         return
 
     monkeypatch.setattr(
-        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService"
-        ".calculate_profile_similarity",
-        staticmethod(profile_knn),
+        "app.services.speakers.profile_similarity.calculate_profile_similarity",
+        profile_knn,
     )
     for module in ("match_queries", "match_storage"):
         monkeypatch.setattr(

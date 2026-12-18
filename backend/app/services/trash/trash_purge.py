@@ -10,7 +10,7 @@ storage/OpenSearch phase, which releases it. ``purge_media_file`` therefore re-l
 re-checks the hold and ``eligible`` right before the row delete, and keeps the row (reported
 ``aborted_after_destroy``, audited ``partial`` here) when a hold or quarantine landed meanwhile.
 
-The predicate (:func:`_due`) is the whole safety argument: trashed, ``purge_after <=
+The predicate (:func:`~app.services.trash.trash_queries.due_predicate`) is the whole safety argument: trashed, ``purge_after <=
 clock_timestamp()``,
 held by nobody, not quarantined. A restore only ever updates rows with ``purge_after > clock_timestamp()``
 (``trash_service``), so a row this selects can no longer be restored, and running the purge
@@ -30,10 +30,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
-from sqlalchemy import and_
-from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.sql.elements import ColumnElement
 
 from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import TENANT_SCOPE_PERSONAL
@@ -41,8 +38,9 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.constants.trash import TRASH_PURGE_BATCH_SIZE
 from app.db.session_utils import session_scope
-from app.models.media import MediaFile
-from app.services.holds.hold_guard import not_held_pred
+from app.services.trash.trash_queries import due_files
+from app.services.trash.trash_queries import due_predicate
+from app.services.trash.trash_queries import lock_due_file
 
 logger = logging.getLogger(__name__)
 
@@ -67,25 +65,10 @@ class PurgeSummary:
         }
 
 
-def _due() -> ColumnElement[bool]:
-    """Trashed, due, held by nobody, not quarantined (takedown evidence is kept)."""
-    return and_(
-        MediaFile.deleted_at.is_not(None),
-        # The wall clock, never the transaction's now(): see trash_service's docstring.
-        MediaFile.purge_after <= func.clock_timestamp(),
-        not_held_pred(),
-        MediaFile.is_quarantined.is_(False),
-    )
-
-
 def select_due(limit: int, file_ids: Sequence[int] | None = None) -> list[tuple[int, str]]:
     """Phase 1: ``(id, uuid)`` of due files, oldest due first, at most ``limit``."""
     with session_scope() as db:
-        query = db.query(MediaFile.id, MediaFile.uuid).filter(_due())
-        if file_ids is not None:
-            query = query.filter(MediaFile.id.in_([int(i) for i in file_ids]))
-        rows = query.order_by(MediaFile.purge_after, MediaFile.id).limit(limit).all()
-        return [(int(r[0]), str(r[1])) for r in rows]
+        return due_files(db, limit, file_ids)
 
 
 def _record_purge(audit: dict[str, Any]) -> None:
@@ -108,18 +91,10 @@ def purge_one(
 
     ``defer_citation_scrub`` is forwarded to ``purge_media_file`` so a batch can scrub once.
     """
-    from sqlalchemy.orm import selectinload
-
     from app.services.files.file_cleanup_service import purge_media_file
 
     with session_scope() as db:
-        media_file = (
-            db.query(MediaFile)
-            .options(selectinload(MediaFile.speakers))
-            .filter(MediaFile.id == file_id, _due())
-            .with_for_update(of=MediaFile)
-            .first()
-        )
+        media_file = lock_due_file(db, file_id)
         if media_file is None:
             return "skipped", []
         org_id = media_file.organization_id
@@ -141,7 +116,7 @@ def purge_one(
             "details": details,
         }
         result = purge_media_file(
-            db, media_file, defer_citation_scrub=defer_citation_scrub, eligible=_due()
+            db, media_file, defer_citation_scrub=defer_citation_scrub, eligible=due_predicate()
         )
     if result.get("already_deleted"):
         # An overlapping purge finished this file first and audited it; the row is gone, so
@@ -171,7 +146,7 @@ def purge_due(
     trigger = "due" if file_ids is None else "requested"
     candidates = select_due(limit, file_ids)
     summary.selected = len(candidates)
-    from app.services.files.file_cleanup_service import scrub_deferred_citations
+    from app.services.chat.citation_scrub import scrub_deferred_citations
 
     destroyed: list[str] = []
     try:

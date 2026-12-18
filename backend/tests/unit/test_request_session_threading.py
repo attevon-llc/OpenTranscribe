@@ -260,8 +260,6 @@ def test_the_embeddable_speaker_count_reads_through_the_given_session():
     from app.tasks.embedding_migration_v4_scope import _count_embeddable_speakers_per_file
 
     db = MagicMock()
-    db.query.return_value.join.return_value.filter.return_value.group_by.return_value.all.return_value = [
-        (5, 2)
-    ]
+    db.execute.return_value.all.return_value = [(5, 2)]
 
     assert _count_embeddable_speakers_per_file([5], db) == {5: 2}

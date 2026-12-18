@@ -169,8 +169,8 @@ class TestListTasksUsesRealTaskRows:
 
         assert response.status_code == 200
         body = response.json()
-        corrupt_item = _find_task(body, f"task_{corrupt.id}")
-        silent_item = _find_task(body, f"task_{silent.id}")
+        corrupt_item = _find_task(body, f"task_{corrupt.uuid}")
+        silent_item = _find_task(body, f"task_{silent.uuid}")
 
         # 1. Each file gets the fixed sentence for ITS OWN category, not the raw text.
         assert corrupt_item["error_message"] == "Processing failed for this file."
@@ -215,7 +215,7 @@ class TestListTasksUsesRealTaskRows:
         response = client.get("/api/tasks", headers=user_token_headers)
 
         assert response.status_code == 200
-        item = _find_task(response.json(), f"task_{media_file.id}")
+        item = _find_task(response.json(), f"task_{media_file.uuid}")
         assert item["error_message"] is None
         assert "stale error" not in response.text
 
@@ -237,7 +237,7 @@ class TestListTasksUsesRealTaskRows:
         response = client.get("/api/tasks", headers=user_token_headers)
 
         assert response.status_code == 200
-        item = _find_task(response.json(), f"task_{media_file.id}")
+        item = _find_task(response.json(), f"task_{media_file.uuid}")
         assert item["status"] == "in_progress"
         assert item["progress"] == 0.0
 
@@ -284,11 +284,11 @@ class TestGetTaskAcceptsBothIdForms:
         """Callers holding a ``task_<file_id>`` id keep working, with real progress."""
         media_file, _ = processing_file_with_task
 
-        response = client.get(f"/api/tasks/task_{media_file.id}", headers=user_token_headers)
+        response = client.get(f"/api/tasks/task_{media_file.uuid}", headers=user_token_headers)
 
         assert response.status_code == 200
         body = response.json()
-        assert body["id"] == f"task_{media_file.id}"
+        assert body["id"] == f"task_{media_file.uuid}"
         assert body["progress"] == pytest.approx(0.3)
 
     def test_malformed_id_is_rejected(self, client, user_token_headers):

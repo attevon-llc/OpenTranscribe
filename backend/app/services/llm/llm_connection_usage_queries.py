@@ -22,8 +22,8 @@ from sqlalchemy.orm import Session
 
 from app.models.usage_event import UsageEvent
 from app.services.llm.llm_budget import TOKEN_EVENT_TYPES
-from app.services.llm.llm_spend_report import LONG_PROMPT_EVENT
-from app.services.llm.llm_spend_report import meta_tokens
+from app.services.llm.llm_spend_queries import LONG_PROMPT_EVENT
+from app.services.llm.llm_spend_queries import meta_tokens
 
 
 @dataclass(frozen=True)

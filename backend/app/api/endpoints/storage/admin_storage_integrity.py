@@ -12,6 +12,7 @@ text. The deletion itself runs in a Celery task (``storage_orphan_sweep_task``).
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -20,6 +21,7 @@ from fastapi import Query
 from fastapi import Request
 from fastapi import status
 from pydantic import BaseModel
+from pydantic import model_validator
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
@@ -38,12 +40,25 @@ router = APIRouter()
 
 
 class StorageOrphanFile(BaseModel):
-    """One file whose row is gone but whose objects remain."""
+    """One file whose row is gone but whose objects remain.
 
-    file_id: int
-    user_id: int
+    Named by its opaque object-key prefix (``user_<n>/file_<n>/``): the row is gone, so there is
+    no public uuid to give, and the integer keys the sweep parses stay on the server (BE-10,
+    ruling K13).
+    """
+
+    key_prefix: str
     objects: int
     bytes: int
+
+    @model_validator(mode="before")
+    @classmethod
+    def _prefix_from_sweep_ids(cls, data: Any) -> Any:
+        """The sweep records ``user_id``/``file_id``; the wire carries only their key prefix."""
+        if isinstance(data, dict) and "key_prefix" not in data:
+            rest = {k: v for k, v in data.items() if k not in ("user_id", "file_id")}
+            return {**rest, "key_prefix": f"user_{data['user_id']}/file_{data['file_id']}/"}
+        return data
 
 
 class StorageOrphanReport(BaseModel):

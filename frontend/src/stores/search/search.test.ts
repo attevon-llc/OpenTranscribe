@@ -206,7 +206,6 @@ describe('setResults', () => {
     results: [
       {
         file_uuid: 'uuid-1',
-        file_id: 1,
         title: 'Meeting',
         speakers: ['Alice'],
         tags: ['work'],
@@ -302,7 +301,6 @@ describe('setResults', () => {
       summary_results: [
         {
           file_uuid: 'uuid-2',
-          file_id: 2,
           title: 'Kickoff',
           matches: [{ key_path: 'bluf', snippet: 'Ship it Friday.' }],
         },
@@ -347,7 +345,7 @@ describe('setResults', () => {
   it('resets a stale summaryResults page when a later response omits summaries', () => {
     searchStore.setResults({
       ...response,
-      summary_results: [{ file_uuid: 'uuid-2', file_id: 2, title: 'Kickoff', matches: [] }],
+      summary_results: [{ file_uuid: 'uuid-2', title: 'Kickoff', matches: [] }],
       summary_total: 1,
     });
     expect(get(searchStore).summaryTotal).toBe(1);

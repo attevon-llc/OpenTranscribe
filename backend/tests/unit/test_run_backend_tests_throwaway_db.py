@@ -63,12 +63,13 @@ exit 0
 @pytest.fixture
 def fake_repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
-    (root / "scripts" / "lib").mkdir(parents=True)
     for rel in (
         "scripts/test/run-backend-tests.sh",
+        "scripts/lib/artifacts-dir.sh",
         "scripts/lib/throwaway-pg.sh",
         "scripts/lib/stock-port-owners.sh",
     ):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / rel, root / rel)
     subprocess.run(
         ["git", "init", "-q", str(root)], check=True

@@ -44,24 +44,37 @@ def _enclosing_function_names(tree: ast.AST) -> dict[int, str]:
     return names
 
 
-def _is_collection_name(node: ast.AST) -> bool:
+#: Modules the ORM class is imported from; an ``as`` alias of it is the same table.
+_MODEL_MODULES = {"app.models", "app.models.collection"}
+
+
+def _collection_names(tree: ast.AST) -> set[str]:
+    """``Collection`` plus every name the module imports the ORM class under."""
+    names = {"Collection"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module in _MODEL_MODULES:
+            names.update(a.asname for a in node.names if a.name == "Collection" and a.asname)
+    return names
+
+
+def _is_collection_name(node: ast.AST, names: set[str]) -> bool:
     """``Collection`` or ``Collection.<column>``: the ORM class, never ``SpeakerCollection``."""
     if isinstance(node, ast.Name):
-        return node.id == "Collection"
+        return node.id in names
     return (
         isinstance(node, ast.Attribute)
         and isinstance(node.value, ast.Name)
-        and node.value.id == "Collection"
+        and node.value.id in names
     )
 
 
-def _is_table_read(node: ast.AST) -> bool:
+def _is_table_read(node: ast.AST, names: set[str]) -> bool:
     if not isinstance(node, ast.Call):
         return False
     func = node.func
     name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
     return name in {"query", "select", "join", "outerjoin"} and any(
-        _is_collection_name(arg) for arg in node.args
+        _is_collection_name(arg, names) for arg in node.args
     )
 
 
@@ -69,10 +82,11 @@ def scan_source(source: str, rel_path: str) -> set[str]:
     """Return the ``"<path>::<function>"`` keys of every table read in ``source``."""
     tree = ast.parse(source)
     enclosing = _enclosing_function_names(tree)
+    names = _collection_names(tree)
     return {
         f"{rel_path}::{enclosing.get(id(node), '<module>')}"
         for node in ast.walk(tree)
-        if _is_table_read(node)
+        if _is_table_read(node, names)
     }
 
 
@@ -88,9 +102,17 @@ def scan_tree() -> set[str]:
 
 #: ``key -> reason``; see the module docstring for the classes.
 ALLOWLIST: dict[str, str] = {
-    "services/accounts/user_deletion_service.py::_delete_user_owned_records": (
-        "W: account deletion removes the user's personal collections and de-attributes the "
-        "organization ones; it deletes rows, it names no collection to anyone"
+    "services/accounts/user_deletion_queries.py::deattribute_org_collections": (
+        "W: account deletion de-attributes the user's organization collections; it updates "
+        "rows, it names no collection to anyone"
+    ),
+    "services/accounts/user_deletion_queries.py::personal_collection_ids": (
+        "W: account deletion reads the ids of the user's own collections only to delete their "
+        "members; it names no collection to anyone"
+    ),
+    "services/accounts/user_deletion_queries.py::delete_collections_of_user": (
+        "W: account deletion removes the user's personal collections; it deletes rows, it names "
+        "no collection to anyone"
     ),
     "services/media_collections/collection_queries.py::ids_in_tenant_of_user": (
         "A: narrows ids PermissionService.get_accessible_collection_ids already derived from "
@@ -139,20 +161,20 @@ ALLOWLIST: dict[str, str] = {
         "O: lists the collections linked to the caller's own prompts and filters on "
         "Collection.user_id == the caller, so it can only show collections they created"
     ),
-    "services/tags/auto_label_service.py::_matches_unusable_collection": (
-        "W: reads the tenant's collection names only to REFUSE an LLM suggestion that matches "
-        "one the file owner cannot use; the result is a boolean that is never shown"
+    "services/tags/auto_label_queries.py::tenant_collection_names": (
+        "W: auto-label reads the tenant's collection names only to REFUSE an LLM suggestion "
+        "that matches one the file owner cannot use; the result is a boolean that is never shown"
     ),
-    "services/privacy/gdpr_erasure_steps.py::_delete_owner_scoped_rows": (
-        "W: Art. 17 erasure deletes the subject's collections"
+    "services/privacy/gdpr_erasure_queries.py::deattribute_user_org_collections": (
+        "W: Art. 17 erasure de-attributes the subject's organization collections"
     ),
-    "services/privacy/gdpr_erasure_service.py::erase_org_member_data": (
+    "services/privacy/gdpr_erasure_queries.py::deattribute_member_collections": (
         "W: Art. 17 erasure of one member's organization rows"
     ),
-    "services/privacy/gdpr_erasure_service.py::erase_organization": (
+    "services/privacy/gdpr_erasure_queries.py::organization_collections": (
         "W: Art. 17 erasure of an organization deletes its collections"
     ),
-    "services/holds/content_hold_records.py::collection_by_uuid": (
+    "services/holds/content_hold_queries.py::collection_by_uuid": (
         "A: the target of a platform legal hold, looked up by the uuid the operator submitted; "
         "its one caller (api/endpoints/holds/admin_holds.py::place_admin_hold) is behind "
         "get_current_admin_user, and a platform hold reaches every tenant by design"
@@ -203,10 +225,20 @@ def test_scanner_fires_on_each_shape():
     assert scan_source(source, "x.py") == {"x.py::a", "x.py::b", "x.py::c", "x.py::d"}
 
 
+def test_scanner_sees_through_an_import_alias():
+    source = (
+        "from app.models.collection import Collection as CollectionModel\n"
+        "def a(db):\n    return db.query(CollectionModel.id, CollectionModel.name).all()\n"
+    )
+    assert scan_source(source, "x.py") == {"x.py::a"}
+
+
 def test_scanner_stays_clean_on_lookalikes():
     source = (
         "def a(db):\n    return db.query(SpeakerCollection).all()\n"
         "def b(db):\n    return db.query(CollectionMember).all()\n"
         "def c(db):\n    return db.query(Tag).filter(Collection.id == 1)\n"
+        "from app.schemas.collection import Collection as CollectionSchema\n"
+        "def d(db):\n    return db.query(CollectionSchema).all()\n"
     )
     assert scan_source(source, "x.py") == set()

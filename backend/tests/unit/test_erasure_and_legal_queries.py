@@ -8,6 +8,7 @@ from datetime import datetime
 from datetime import timedelta
 
 from app.legal import acceptance
+from app.legal import acceptance_queries
 from app.legal import registry
 from app.models.erasure import ErasureLedgerEntry
 from app.models.erasure import ErasureReceipt
@@ -130,18 +131,20 @@ def test_list_acceptances_with_email_is_newest_first_and_outer_joined(db_session
     )
     assert created
 
-    scoped, more = acceptance.list_acceptances_with_email(db_session, org.id, cursor=None, limit=10)
+    scoped, more = acceptance_queries.list_acceptances_with_email(
+        db_session, org.id, cursor=None, limit=10
+    )
     assert [(r.id, email) for r, email in scoped] == [(row.id, user.email)]
     assert more is None
-    assert acceptance.list_acceptances_with_email(
+    assert acceptance_queries.list_acceptances_with_email(
         db_session, org.id + 1_000_000, cursor=None, limit=10
     ) == ([], None)
-    newest, _ = acceptance.list_acceptances_with_email(db_session, cursor=None, limit=10)
+    newest, _ = acceptance_queries.list_acceptances_with_email(db_session, cursor=None, limit=10)
     assert row.id in {r.id for r, _ in newest}
 
 
 def test_acceptance_organization_uuid(db_session):
     org = make_org(db_session, "a")
 
-    assert acceptance.organization_uuid(db_session, org.id) == org.uuid
-    assert acceptance.organization_uuid(db_session, None) is None
+    assert acceptance_queries.organization_uuid(db_session, org.id) == org.uuid
+    assert acceptance_queries.organization_uuid(db_session, None) is None

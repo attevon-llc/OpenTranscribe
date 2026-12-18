@@ -1,3 +1,4 @@
+---
 name: Feature request
 description: Suggest an idea for OpenTranscribe
 title: "[FEATURE] "
@@ -62,6 +63,6 @@ body:
     id: additional
     attributes:
       label: Additional context
-      description: Add any other context, mockups, or screenshots. If this issue depends on or blocks others, link them here (e.g. "depends on #461").
+      description: 'Add any other context, mockups, or screenshots. If this issue depends on or blocks others, link them here (e.g. "depends on #461").'
     validations:
       required: false

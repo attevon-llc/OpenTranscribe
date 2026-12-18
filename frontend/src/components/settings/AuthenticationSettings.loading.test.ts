@@ -11,22 +11,12 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
-vi.mock('$lib/api/authConfig', () => ({
-  AuthConfigApi: {
-    getAllConfigs: vi.fn(),
-    updateCategory: vi.fn(),
-    testConnection: vi.fn(),
-    // The tab-strip dot reads this on mount; null = "could not be read", i.e. no dot.
-    getAuthMailReadiness: vi.fn().mockResolvedValue(null),
-  },
-}));
+const authSettings = await vi.hoisted(() => import('$testMocks/authSettingsMocks'));
 
-vi.mock('$lib/api/registrySettings', () => ({
-  listRegistrySettings: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('$lib/auth/passwordPolicy', () => ({
-  fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
-}));
+vi.mock('$lib/api/authConfig', () => authSettings.authConfigApiMock({ readinessUnread: true }));
+
+vi.mock('$lib/api/registrySettings', () => authSettings.emptyRegistrySettingsMock());
+vi.mock('$lib/auth/passwordPolicy', () => authSettings.offlinePasswordPolicyMock());
 
 vi.mock('$stores/toast');
 

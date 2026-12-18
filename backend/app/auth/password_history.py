@@ -12,10 +12,11 @@ from collections.abc import Callable
 
 from sqlalchemy.orm import Session
 
+from app.auth import password_history_queries
+from app.auth.account_queries import find_user_by_column
 from app.auth.password_policy import password_policy
 from app.core.security import verify_password
 from app.models.password_history import PasswordHistory
-from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -93,12 +94,8 @@ def check_password_against_history(
         return False
 
     # Get password history for the user (ordered by created_at desc via relationship)
-    history_entries = (
-        db.query(PasswordHistory)
-        .filter(PasswordHistory.user_id == user_id)
-        .order_by(PasswordHistory.created_at.desc(), PasswordHistory.id.desc())
-        .limit(password_policy.history_count)
-        .all()
+    history_entries = password_history_queries.recent_entries(
+        db, user_id, password_policy.history_count
     )
 
     # Extract just the hashes
@@ -129,7 +126,7 @@ def _matches_current_password(db: Session, user_id: int, plain_password: str) ->
     Returns:
         True only on a confirmed match.
     """
-    user = db.query(User).filter(User.id == user_id).first()
+    user = find_user_by_column(db, "id", user_id)
     if user is None or not user.hashed_password:
         return False
 
@@ -158,27 +155,13 @@ def _cleanup_old_history(db: Session, user_id: int) -> int:
         return 0
 
     # Get IDs of entries to keep (most recent N)
-    keep_entries = (
-        db.query(PasswordHistory.id)
-        .filter(PasswordHistory.user_id == user_id)
-        .order_by(PasswordHistory.created_at.desc(), PasswordHistory.id.desc())
-        .limit(password_policy.history_count)
-        .all()
-    )
-    keep_ids = [entry.id for entry in keep_entries]
+    keep_ids = password_history_queries.recent_ids(db, user_id, password_policy.history_count)
 
     if not keep_ids:
         return 0
 
     # Delete entries not in the keep list
-    deleted = (
-        db.query(PasswordHistory)
-        .filter(
-            PasswordHistory.user_id == user_id,
-            ~PasswordHistory.id.in_(keep_ids),
-        )
-        .delete(synchronize_session=False)
-    )
+    deleted = password_history_queries.delete_all_but(db, user_id, keep_ids)
 
     if deleted > 0:
         logger.debug(f"Cleaned up {deleted} old password history entries for user {user_id}")

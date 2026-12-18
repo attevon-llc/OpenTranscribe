@@ -1,3 +1,4 @@
+---
 name: Dependency Audit
 
 # A PR (or a merge-queue entry) cannot add or keep a known critical/high advisory in the locked
@@ -11,9 +12,9 @@ name: Dependency Audit
 #
 # Nothing here needs a secret or a write token, so it behaves the same on a fork PR.
 
-on:
+"on":
   pull_request:
-    branches: [master, 'release/**']
+    branches: [master, "release/**"]
   # A queued entry runs against master-plus-the-queue; a check that is (or later becomes)
   # required must report there too or the queue hangs.
   merge_group:
@@ -34,12 +35,12 @@ jobs:
   audit:
     name: Dependency audit (blocking)
     runs-on: ubuntu-latest
-    timeout-minutes: 15  # 3 npm audits and 6 pip-audit runs, each a network call
+    timeout-minutes: 15 # 3 npm audits and 6 pip-audit runs, each a network call
     permissions:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -59,7 +60,7 @@ jobs:
 
       - name: Upload the audit result
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-audit-gate
           path: dependency-audit.json

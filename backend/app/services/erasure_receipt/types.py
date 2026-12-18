@@ -67,7 +67,7 @@ class Captured:
 
 @dataclass(frozen=True)
 class HeldVoices:
-    """Voiceprints a legal hold keeps out of an erasure (``capture.held_voices``)."""
+    """Voiceprints a legal hold keeps out of an erasure (``capture_queries.held_voices``)."""
 
     speaker_uuids: tuple[str, ...] = ()
     profile_uuids: tuple[str, ...] = ()

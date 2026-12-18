@@ -240,7 +240,11 @@ _BODIES: list[tuple[str, str, Any]] = [
         {"items": [{"uuid": "file-shared"}], "has_more": False},
     ),
     ("GET", r"/api/speakers", [{"uuid": "spk-1", "name": "SPEAKER_00", "display_name": "P 1"}]),
-    ("GET", r"/api/speaker-profiles/profiles", [{"uuid": "prof-1"}]),
+    (
+        "GET",
+        r"/api/speaker-profiles/profiles",
+        {"items": [{"uuid": "prof-1"}], "next_cursor": None},
+    ),
     ("GET", r"/api/chat/conversations", {"conversations": [{"uuid": "conv-1"}]}),
     ("GET", r"/api/(admin|org-admin)/holds", {"holds": [{"uuid": "hold-1"}]}),
     ("POST", r"/api/comments/files/[^/]+/comments", {"uuid": "comment-new"}),

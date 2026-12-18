@@ -5,6 +5,7 @@
 # Adds: cloud-asr worker (CPU-only, concurrency=4)
 # All backend services use the lite Docker image (~2 GB vs 8.9 GB)
 
+---
 services:
   # Disable GPU workers
   celery-worker:

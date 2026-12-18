@@ -182,7 +182,7 @@ def redaction_detect_task(
     from app.db.session_utils import session_scope
     from app.legal.processing_gate import check_processing_allowed_for_file
     from app.legal.processing_gate import skipped_result
-    from app.models.media import MediaFile
+    from app.services.files.file_route_queries import get_file_by_id
     from app.services.holds.hold_guard import is_frozen
     from app.services.jobs.task_status import create_task_record
     from app.services.jobs.task_status import update_task_status
@@ -201,7 +201,7 @@ def redaction_detect_task(
         # exact invisibility bug issue #622 exists to fix, just relocated onto
         # the failure path instead of closed.
         with session_scope() as db:
-            media = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+            media = get_file_by_id(db, file_id)
             if media is None:
                 return {"status": "skipped", "reason": "file_not_found"}
             refusal = check_processing_allowed_for_file(db, media)
@@ -359,24 +359,19 @@ def redaction_reindex_all_task(
 
 
 def _dispatch_reindex(only_stale: bool, limit: int | None) -> dict:
-    from app.core.enums import FileStatus
     from app.db.session_utils import session_scope
-    from app.models.media import MediaFile
     from app.services.holds.hold_guard import not_held_pred
+    from app.services.redaction.reindex_queries import completed_files_for_reindex
 
     dispatched = 0
     with session_scope() as db:
-        q = db.query(MediaFile.id, MediaFile.user_id).filter(
-            MediaFile.status == FileStatus.COMPLETED, not_held_pred()
+        rows = completed_files_for_reindex(
+            db,
+            only_stale=only_stale,
+            model_version=REDACTION_MODEL_VERSION,
+            limit=limit,
+            unfrozen=not_held_pred(),
         )
-        if only_stale:
-            q = q.filter(
-                (MediaFile.redaction_model_version != REDACTION_MODEL_VERSION)
-                | (MediaFile.redaction_model_version.is_(None))
-            )
-        if limit:
-            q = q.order_by(MediaFile.id).limit(limit)
-        rows = q.all()
 
     for file_id, owner_id in rows:
         redaction_detect_task.delay(file_id=file_id, user_id=owner_id, only_stale=only_stale)

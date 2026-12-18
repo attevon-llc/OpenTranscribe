@@ -15,11 +15,13 @@ from sqlalchemy import insert
 from sqlalchemy import literal
 from sqlalchemy import select
 from sqlalchemy import tuple_
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
 from app.models.pipeline_stage_record import PipelineStageRecord
 from app.models.pipeline_timing import FilePipelineTiming
+from app.models.user import User
 
 
 def get_timing_by_task_id(db: Session, task_id: str) -> FilePipelineTiming | None:
@@ -37,6 +39,36 @@ def list_recent_timing_rows(
     if user_id is not None:
         q = q.filter(FilePipelineTiming.user_id == user_id)
     return q.limit(limit).all()
+
+
+def timing_public_ids(
+    db: Session, rows: list[FilePipelineTiming]
+) -> tuple[dict[int, str], dict[int, str]]:
+    """``({file id: uuid}, {user id: uuid})`` for the rows, two primary-key reads.
+
+    The timing table keys its file and owner by integer; the routes name them by uuid.
+    """
+    file_ids = {r.file_id for r in rows}
+    user_ids = {r.user_id for r in rows if r.user_id is not None}
+    files = (
+        {
+            int(i): str(u)
+            for i, u in db.execute(
+                select(MediaFile.id, MediaFile.uuid).where(MediaFile.id.in_(file_ids))
+            )
+        }
+        if file_ids
+        else {}
+    )
+    users = (
+        {
+            int(i): str(u)
+            for i, u in db.execute(select(User.id, User.uuid).where(User.id.in_(user_ids)))
+        }
+        if user_ids
+        else {}
+    )
+    return files, users
 
 
 def insert_stage_records(db: Session, rows: list[dict[str, Any]]) -> None:
@@ -98,3 +130,20 @@ def stage_record_position(
         )
     ).one_or_none()
     return (row[0], row[1]) if row else None
+
+
+def upsert_pipeline_timing(db: Session, payload: dict[str, Any]) -> None:
+    """Insert the timing row, merging into the one for the same ``task_id`` (ON CONFLICT).
+
+    ``payload`` carries ``task_id``, ``file_id`` and the parsed marker columns; every column but
+    the identity ones is overwritten on a repeat, so a retry or an error-path flush merges.
+    """
+    stmt = pg_insert(FilePipelineTiming).values(**payload)
+    update_cols = {
+        c: stmt.excluded[c] for c in payload if c not in ("task_id", "file_id", "user_id")
+    }
+    if update_cols:
+        stmt = stmt.on_conflict_do_update(index_elements=["task_id"], set_=update_cols)
+    else:
+        stmt = stmt.on_conflict_do_nothing(index_elements=["task_id"])
+    db.execute(stmt)

@@ -26,13 +26,10 @@ File status > Recovery > Fair sharing between users (``PUT /admin/settings/retry
 
 from __future__ import annotations
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.media import Task
 from app.services.system.system_settings_service import get_retry_config
-from app.utils.task_utils import TASK_STATUS_IN_PROGRESS
-from app.utils.task_utils import TASK_STATUS_PENDING
+from app.services.transcription.transcription_task_queries import count_active_transcription_tasks
 
 
 def fair_share_threshold(db: Session) -> int:
@@ -46,16 +43,7 @@ def fair_share_threshold(db: Session) -> int:
 
 def active_transcriptions(db: Session, user_id: int) -> int:
     """How many of ``user_id``'s transcription runs are queued or running."""
-    return int(
-        db.query(func.count(Task.id))
-        .filter(
-            Task.user_id == user_id,
-            Task.task_type == "transcription",
-            Task.status.in_((TASK_STATUS_PENDING, TASK_STATUS_IN_PROGRESS)),
-        )
-        .scalar()
-        or 0
-    )
+    return count_active_transcription_tasks(db, user_id)
 
 
 def over_fair_share(db: Session, user_id: int) -> bool:

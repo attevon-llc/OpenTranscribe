@@ -38,7 +38,6 @@ pytestmark = [
 
 SPEAKERS = "/api/speakers"
 CLUSTERS = "/api/speaker-clusters"
-PROFILES = "/api/speaker-profiles"
 
 OFF = {"voiceprints": "false"}
 
@@ -256,66 +255,6 @@ def test_a_users_own_switch_hides_their_suggestions_without_touching_the_instanc
 
 
 # ---------------------------------------------------------------------------
-# GET /speaker-profiles/speakers/{uuid}/suggestions
-# ---------------------------------------------------------------------------
-
-
-@pytest.fixture
-def profile_knn(monkeypatch) -> dict[str, int]:
-    calls = {"similarity": 0}
-
-    def similarity(embedding, user_id, **kwargs):
-        calls["similarity"] += 1
-        return [
-            {
-                "profile_id": 5,
-                "profile_uuid": str(uuid_pkg.uuid4()),
-                "profile_name": "Alice Profile",
-                "similarity": 0.9,
-                "embedding_count": 3,
-                "last_update": None,
-            }
-        ]
-
-    monkeypatch.setattr(
-        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
-        staticmethod(similarity),
-    )
-    return calls
-
-
-def test_the_profile_suggestions_endpoint_runs_the_knn_while_on(
-    client, user_token_headers, world, profile_knn, speaker_os_seams
-):
-    speaker_os_seams["voiceprints"][str(world["voice"].uuid)] = [1.0, 0.0, 0.0, 0.0]
-
-    resp = client.get(
-        f"{PROFILES}/speakers/{world['voice'].uuid}/suggestions", headers=user_token_headers
-    )
-
-    assert resp.status_code == status.HTTP_200_OK
-    assert [s["profile_name"] for s in resp.json() if s["source"] == "voice_embedding"] == [
-        "Alice Profile"
-    ]
-    assert profile_knn["similarity"] == 1
-
-
-def test_the_profile_suggestions_endpoint_runs_no_knn_while_off(
-    client, user_token_headers, world, profile_knn, speaker_os_seams, db_session
-):
-    speaker_os_seams["voiceprints"][str(world["voice"].uuid)] = [1.0, 0.0, 0.0, 0.0]
-    _switch_voiceprints(db_session, "false")
-
-    resp = client.get(
-        f"{PROFILES}/speakers/{world['voice'].uuid}/suggestions", headers=user_token_headers
-    )
-
-    assert resp.status_code == status.HTTP_200_OK
-    assert resp.json() == []
-    assert profile_knn["similarity"] == 0
-
-
-# ---------------------------------------------------------------------------
 # /speaker-clusters: lists are empty, recompute routes answer 409
 # ---------------------------------------------------------------------------
 
@@ -340,19 +279,6 @@ def test_the_cluster_list_is_empty_while_off_and_full_while_on(
     assert off.status_code == status.HTTP_200_OK
     assert off.json()["items"] == []
     assert off.json()["total"] == 0
-
-
-def test_the_cluster_stats_count_no_clusters_while_off(
-    client, user_token_headers, two_member_cluster, db_session
-):
-    on = client.get(f"{CLUSTERS}/stats", headers=user_token_headers).json()
-    assert (on["total_clusters"], on["clustered_speakers"]) == (1, 2)
-
-    _switch_voiceprints(db_session, "false")
-    off = client.get(f"{CLUSTERS}/stats", headers=user_token_headers).json()
-
-    assert (off["total_clusters"], off["clustered_speakers"]) == (0, 0)
-    assert off["total_speakers"] == on["total_speakers"]
 
 
 def test_the_cluster_detail_answers_like_a_missing_cluster_while_off(

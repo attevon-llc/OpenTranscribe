@@ -333,8 +333,10 @@ class TestProfileGenderConfirmation:
         assert seed.status_code == 200, f"could not seed profile gender: {seed.text[:300]}"
         assert seed.json()["updated_count"] == 1, "the member should have been bulk-updated"
 
-        listing = api_session.get(f"{backend_url}/api/speaker-profiles/profiles", timeout=10).json()
-        profile = next(p for p in listing if p["uuid"] == owned_profile)
+        listing = api_session.get(
+            f"{backend_url}/api/speaker-profiles/profiles", params={"limit": 100}, timeout=10
+        ).json()
+        profile = next(p for p in listing["items"] if p["uuid"] == owned_profile)
         assert profile["predicted_gender"] == "female", (
             "the API must report the gender before the UI can render it as active"
         )

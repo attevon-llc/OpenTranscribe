@@ -117,8 +117,8 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
         ``deleted_rows``, ``deleted_objects``, ``skipped_in_progress``,
         ``skipped_uncertain`` and ``errors``.
     """
-    from app.models.media import FileStatus
-    from app.models.media import MediaFile
+    from app.services.files.file_task_queries import lock_pending_file
+    from app.services.files.file_task_queries import pending_uploads_before
     from app.services.storage.minio_service import delete_file
     from app.services.storage.minio_service import object_exists_and_size
 
@@ -132,14 +132,7 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
 
     try:
         with session_scope() as db:
-            stale: list[MediaFile] = (
-                db.query(MediaFile)
-                .filter(
-                    MediaFile.status == FileStatus.PENDING,
-                    MediaFile.upload_time < cutoff,
-                )
-                .all()
-            )
+            stale = pending_uploads_before(db, cutoff)
 
             for media_file in stale:
                 file_id = int(media_file.id)
@@ -180,15 +173,7 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
                 try:
                     # Re-read under a row lock and confirm the row is STILL pending;
                     # complete_upload may have finished it since the scan above.
-                    pending = (
-                        db.query(MediaFile)
-                        .filter(
-                            MediaFile.id == file_id,
-                            MediaFile.status == FileStatus.PENDING,
-                        )
-                        .with_for_update(skip_locked=True)
-                        .first()
-                    )
+                    pending = lock_pending_file(db, file_id)
                     if pending is None:
                         skipped_in_progress += 1
                         logger.info(
@@ -333,28 +318,15 @@ def _select_expired_files(
     predicate is the efficient filter, that one is the fail-closed backstop.
     """
     from app.models.media import FileStatus
-    from app.models.media import MediaFile
+    from app.services.files.file_task_queries import expired_file_candidates
     from app.services.organizations.tenant_limits import RetentionResolverError
 
     eligible_statuses = [FileStatus.COMPLETED.value]
     if config["delete_error_files"]:
         eligible_statuses.append(FileStatus.ERROR.value)
 
-    candidates = (
-        db.query(
-            MediaFile.id,
-            MediaFile.uuid,
-            MediaFile.organization_id,
-            MediaFile.completed_at,
-            MediaFile.upload_time,
-        )
-        .filter(
-            MediaFile.status.in_(eligible_statuses),
-            retention_guard_pred(),
-            ((MediaFile.completed_at.isnot(None)) & (MediaFile.completed_at < query_cutoff))
-            | ((MediaFile.completed_at.is_(None)) & (MediaFile.upload_time < query_cutoff)),
-        )
-        .all()
+    candidates = expired_file_candidates(
+        db, eligible_statuses, query_cutoff, retention_guard_pred()
     )
     logger.info(f"cleanup_expired_files: found {len(candidates)} candidate file(s)")
 
@@ -384,8 +356,8 @@ def _purge_expired_files(expired: list[tuple[int, str]]) -> tuple[int, int]:
     previous shape held a single transaction across the whole pass, i.e. across
     every one of those round trips for every expired file at once.
     """
+    from app.services.chat.citation_scrub import scrub_deferred_citations
     from app.services.files.file_cleanup_service import auto_delete_media_file
-    from app.services.files.file_cleanup_service import scrub_deferred_citations
 
     destroyed: list[str] = []
     try:
@@ -399,23 +371,15 @@ def _purge_expired_files(expired: list[tuple[int, str]]) -> tuple[int, int]:
 def _purge_expired_loop(
     expired: list[tuple[int, str]], auto_delete_media_file: Any, destroyed: list[str]
 ) -> tuple[int, int]:
-    from app.models.media import MediaFile
+    from app.services.files.file_task_queries import file_with_speakers
 
     deleted = 0
     failed = 0
     for file_id, file_uuid in expired:
         try:
             with session_scope() as db:
-                # Eager-load speakers to avoid N+1 queries when
-                # auto_delete_media_file iterates file.speakers.
-                from sqlalchemy.orm import selectinload
-
-                media_file = (
-                    db.query(MediaFile)
-                    .options(selectinload(MediaFile.speakers))
-                    .filter(MediaFile.id == file_id)
-                    .first()
-                )
+                # Eager-loaded speakers: auto_delete_media_file iterates file.speakers.
+                media_file = file_with_speakers(db, file_id)
                 if media_file is None:
                     continue
                 result = auto_delete_media_file(db, media_file, defer_citation_scrub=destroyed)

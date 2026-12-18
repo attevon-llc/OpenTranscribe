@@ -42,9 +42,9 @@ from app.core.enums import PostProcessingTask
 from app.core.queues import NLPPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import MediaFile
 from app.services.files.file_provenance import llm_facts
 from app.services.files.file_provenance import record_stage
+from app.services.files.file_route_queries import get_file_by_id
 from app.services.files.post_processing_status import announce_started
 from app.services.files.post_processing_status import report as report_post_processing
 from app.services.files.post_processing_status import tracks_post_processing
@@ -59,6 +59,8 @@ from app.services.redaction.llm_guard import ensure_prepared_for
 from app.services.summaries.summary_envelope import ENVELOPE_SCHEMA_VERSION
 from app.services.summaries.summary_envelope import LEGACY_SCHEMA_VERSION
 from app.services.summaries.summary_envelope import ensure_envelope
+from app.services.summaries.summary_task_queries import set_summary_failed
+from app.services.summaries.summary_task_queries import set_summary_not_configured
 from app.services.summaries.summary_template_resolution import template_stamp
 from app.tasks.summaries.summarization_inputs import _load_summarization_inputs
 from app.utils.task_utils import task_error_text
@@ -114,10 +116,7 @@ def _handle_no_llm_configured(
     # act on from a notification. A configured provider that errors or returns
     # nothing still notifies, which is the case worth surfacing.
     with session_scope() as db:
-        db.query(MediaFile).filter(MediaFile.id == file_id).update(
-            {"summary_status": "not_configured", "summary_data": None},
-            synchronize_session=False,
-        )
+        set_summary_not_configured(db, file_id)
         update_task_status(db, task_id, "completed", progress=1.0, completed=True)
 
     logger.info(f"Transcription completed for file {filename} (no LLM summary generated)")
@@ -148,9 +147,7 @@ def _create_user_friendly_error(error_msg: str) -> str:
 def _mark_summary_failed(file_id: int) -> None:
     """Flip ``summary_status`` to ``failed`` in its own short transaction."""
     with session_scope() as db:
-        db.query(MediaFile).filter(MediaFile.id == file_id).update(
-            {"summary_status": "failed"}, synchronize_session=False
-        )
+        set_summary_failed(db, file_id)
 
 
 def _handle_llm_error(
@@ -395,13 +392,13 @@ def _persist_summary(
 
     Returns the just-finished task's wall-clock duration in seconds (issue
     #753's duration chip), or ``None`` if unavailable — see
-    ``task_utils.update_task_status``'s docstring for why it must be read
+    ``task_status.update_task_status``'s docstring for why it must be read
     here rather than reconstructed later.
     """
     from app.services.jobs.task_status import update_task_status_with_duration
 
     with session_scope() as db:
-        media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+        media_file = get_file_by_id(db, file_id)
         if media_file is None:
             raise ValueError(f"Media file {file_id} disappeared during summarization")
 

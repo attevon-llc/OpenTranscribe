@@ -25,23 +25,6 @@ class TestMigrationLockService:
         self.mock_redis.ping.return_value = True
         self.service._client = self.mock_redis
 
-    # ---- deactivate (DECR-based) ----
-
-    def test_deactivate_releases_lock_at_zero(self):
-        self.mock_redis.decr.return_value = 0
-        assert self.service.deactivate() is True
-        self.mock_redis.delete.assert_called_once()
-
-    def test_deactivate_decrements_but_keeps_lock(self):
-        self.mock_redis.decr.return_value = 1  # Still held by another migration
-        assert self.service.deactivate() is False
-        self.mock_redis.delete.assert_not_called()
-
-    def test_deactivate_cleans_up_negative_count(self):
-        self.mock_redis.decr.return_value = -1  # Edge case
-        assert self.service.deactivate() is True
-        self.mock_redis.delete.assert_called_once()
-
     # ---- is_active ----
 
     def test_is_active_true_when_count_positive(self):

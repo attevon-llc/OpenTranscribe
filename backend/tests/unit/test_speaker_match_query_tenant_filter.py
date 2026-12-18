@@ -37,10 +37,13 @@ class _RecordingClient:
 @pytest.fixture
 def client(monkeypatch) -> _RecordingClient:
     from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import speaker_tenancy
 
     recorder = _RecordingClient()
     monkeypatch.setattr(os_client, "opensearch_client", recorder)
-    monkeypatch.setattr(os_client, "_org_file_ids_of", lambda _user_ids: list(OWNER_ORG_FILES))
+    monkeypatch.setattr(
+        speaker_tenancy, "_org_file_ids_of", lambda _user_ids: list(OWNER_ORG_FILES)
+    )
     return recorder
 
 
@@ -56,7 +59,7 @@ def _knn(body: dict[str, Any]) -> dict[str, Any]:
 
 
 def _expected_tenant_clauses(organization_id: int | None) -> list[dict[str, Any]]:
-    from app.services.opensearch_service.client import _speaker_org_filter_clauses
+    from app.services.opensearch_service.speaker_tenancy import _speaker_org_filter_clauses
 
     return _speaker_org_filter_clauses(organization_id, user_ids=[USER_ID])
 
@@ -97,13 +100,14 @@ def test_stored_match_lookup_sends_the_resolved_tenant_filter(client, monkeypatc
 
 def _failing_client(monkeypatch, exc: Exception) -> None:
     from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import speaker_tenancy
 
     class _Down:
         def search(self, index: str, body: dict[str, Any]) -> dict[str, Any]:
             raise exc
 
     monkeypatch.setattr(os_client, "opensearch_client", _Down())
-    monkeypatch.setattr(os_client, "_org_file_ids_of", lambda _user_ids: [])
+    monkeypatch.setattr(speaker_tenancy, "_org_file_ids_of", lambda _user_ids: [])
 
 
 def _prepared_service(monkeypatch):

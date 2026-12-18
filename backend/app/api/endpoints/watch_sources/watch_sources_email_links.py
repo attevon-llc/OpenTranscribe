@@ -9,23 +9,26 @@ from __future__ import annotations
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
+from fastapi import Query
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.watch_sources.watch_sources_access import _get_source_or_404
 from app.db.base import get_db
+from app.db.keyset import PAGE_LIMIT_DEFAULT
+from app.db.keyset import PAGE_LIMIT_MAX
 from app.models.email_notification_config import WatchSourceEmail
 from app.models.user import User
 from app.schemas.watch_source import EmailConfigOption
+from app.schemas.watch_source import EmailConfigOptionPage
 from app.schemas.watch_source import EmailLinkCreate
 from app.schemas.watch_source import EmailLinkResponse
 from app.services.access.request_context import RequestContext
 from app.services.watch_sources.watch_email_queries import find_email_config
 from app.services.watch_sources.watch_email_queries import find_link
-from app.services.watch_sources.watch_email_queries import linked_config_ids
 from app.services.watch_sources.watch_email_queries import links_of_source
-from app.services.watch_sources.watch_email_queries import list_all_configs_by_name
+from app.services.watch_sources.watch_email_queries import list_configs_not_linked
 
 router = APIRouter()
 
@@ -72,13 +75,17 @@ def list_email_links(
     ]
 
 
-@router.get("/{source_uuid}/emails/available", response_model=list[EmailConfigOption])
+@router.get("/{source_uuid}/emails/available", response_model=EmailConfigOptionPage)
 def list_available_email_configs(
     source_uuid: str,
+    limit: int = Query(PAGE_LIMIT_DEFAULT, ge=1, le=PAGE_LIMIT_MAX, description="Page size"),
+    cursor: str | None = Query(
+        None, description="`next_cursor` of the previous page; omit for the first"
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-) -> list[EmailConfigOption]:
+) -> EmailConfigOptionPage:
     """Configs this source could still be linked to (owner or admin).
 
     Consumed by the notification panel's picker. It exists because of an asymmetry
@@ -98,19 +105,22 @@ def list_available_email_configs(
     usernames, and every authenticated user can read this.
     """
     source = _get_source_or_404(db, source_uuid, ctx, need="read")
-    linked_ids = linked_config_ids(db, source.id)
-    configs = list_all_configs_by_name(db)
-    return [
-        EmailConfigOption(
-            uuid=str(cfg.uuid),
-            name=cfg.name,
-            provider=cfg.provider,
-            is_enabled=cfg.is_enabled,
-            has_default_recipients=bool(cfg.default_recipients and cfg.default_recipients.strip()),
-        )
-        for cfg in configs
-        if cfg.id not in linked_ids
-    ]
+    configs, next_cursor = list_configs_not_linked(db, source.id, limit=limit, cursor=cursor)
+    return EmailConfigOptionPage(
+        items=[
+            EmailConfigOption(
+                uuid=str(cfg.uuid),
+                name=cfg.name,
+                provider=cfg.provider,
+                is_enabled=cfg.is_enabled,
+                has_default_recipients=bool(
+                    cfg.default_recipients and cfg.default_recipients.strip()
+                ),
+            )
+            for cfg in configs
+        ],
+        next_cursor=next_cursor,
+    )
 
 
 @router.post("/{source_uuid}/emails")

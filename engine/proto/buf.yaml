@@ -7,6 +7,7 @@
 # detection (https://buf.build/docs/breaking/rules/), the strictest breaking category, which
 # also flags a moved or renamed file. The contract's own change rules (field numbers are never
 # reused, a request the engine cannot read is a new major) are in the header of engine.proto.
+---
 version: v2
 modules:
   - path: .

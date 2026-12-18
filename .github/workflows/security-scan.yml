@@ -1,3 +1,4 @@
+---
 name: Security Scanning
 
 # WHAT CAN FAIL THIS WORKFLOW
@@ -42,16 +43,16 @@ name: Security Scanning
 # a written reason and an expiry date, delete the `continue-on-error` lines on the gate steps so the
 # schedule blocks too. Every scan job uploads its report as an artifact kept for 30 days.
 
-on:
+"on":
   schedule:
     # Mondays 05:23 UTC.
-    - cron: '23 5 * * 1'
+    - cron: "23 5 * * 1"
   workflow_dispatch:
     inputs:
       component:
-        description: 'Component to scan (backend, frontend, or all)'
+        description: "Component to scan (backend, frontend, or all)"
         required: false
-        default: 'all'
+        default: "all"
         type: choice
         options:
           - all
@@ -73,18 +74,18 @@ jobs:
   dockerfile-lint:
     name: Lint Dockerfiles
     runs-on: ubuntu-latest
-    timeout-minutes: 10  # two hadolint runs
+    timeout-minutes: 10 # two hadolint runs
     permissions:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Run Hadolint on backend Dockerfile
         if: github.event_name == 'schedule' || inputs.component == 'all' || inputs.component == 'backend'
-        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387  # v3.5.0
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:
           dockerfile: backend/Dockerfile.prod
           config: .hadolint.yaml
@@ -92,7 +93,7 @@ jobs:
 
       - name: Run Hadolint on frontend Dockerfile
         if: github.event_name == 'schedule' || inputs.component == 'all' || inputs.component == 'frontend'
-        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387  # v3.5.0
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:
           dockerfile: frontend/Dockerfile.prod
           config: .hadolint.yaml
@@ -100,7 +101,7 @@ jobs:
 
   build-and-scan-backend:
     name: Build & Scan Backend
-    timeout-minutes: 120  # 13.8 GB image build + Trivy, Dockle, Syft, Grype
+    timeout-minutes: 120 # 13.8 GB image build + Trivy, Dockle, Syft, Grype
     if: github.event_name == 'workflow_dispatch' && (inputs.component == 'all' || inputs.component == 'backend')
     runs-on: ubuntu-latest
     permissions:
@@ -108,15 +109,15 @@ jobs:
       security-events: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build backend image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./backend
           file: ./backend/Dockerfile.prod
@@ -135,21 +136,21 @@ jobs:
       # which is a compose concern here. FATAL is "runs as root" / "credentials
       # baked into the image".
       - name: Run Dockle
-        uses: erzz/dockle-action@e8a7c41f36f1236ca3282b298d425ffbfdb2e922  # v1.4.1
+        uses: erzz/dockle-action@e8a7c41f36f1236ca3282b298d425ffbfdb2e922 # v1.4.1
         with:
           image: opentranscribe-backend:${{ github.sha }}
-          exit-code: '1'
+          exit-code: "1"
           failure-threshold: fatal
 
       - name: Generate SBOM with Syft
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610  # v0.24.0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
           image: opentranscribe-backend:${{ github.sha }}
           artifact-name: backend-sbom.spdx.json
           output-file: backend-sbom.spdx.json
 
       - name: Scan SBOM with Grype
-        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2  # v7.4.0
+        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7.4.0
         with:
           sbom: backend-sbom.spdx.json
           fail-build: true
@@ -157,7 +158,7 @@ jobs:
           only-fixed: true
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: backend-sbom
@@ -167,7 +168,7 @@ jobs:
 
   build-and-scan-frontend:
     name: Build & Scan Frontend
-    timeout-minutes: 60  # image build + the same scanners
+    timeout-minutes: 60 # image build + the same scanners
     if: github.event_name == 'workflow_dispatch' && (inputs.component == 'all' || inputs.component == 'frontend')
     runs-on: ubuntu-latest
     permissions:
@@ -175,15 +176,15 @@ jobs:
       security-events: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build frontend image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./frontend
           file: ./frontend/Dockerfile.prod
@@ -199,21 +200,21 @@ jobs:
           name: frontend
 
       - name: Run Dockle
-        uses: erzz/dockle-action@e8a7c41f36f1236ca3282b298d425ffbfdb2e922  # v1.4.1
+        uses: erzz/dockle-action@e8a7c41f36f1236ca3282b298d425ffbfdb2e922 # v1.4.1
         with:
           image: opentranscribe-frontend:${{ github.sha }}
-          exit-code: '1'
+          exit-code: "1"
           failure-threshold: fatal
 
       - name: Generate SBOM with Syft
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610  # v0.24.0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
           image: opentranscribe-frontend:${{ github.sha }}
           artifact-name: frontend-sbom.spdx.json
           output-file: frontend-sbom.spdx.json
 
       - name: Scan SBOM with Grype
-        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2  # v7.4.0
+        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7.4.0
         with:
           sbom: frontend-sbom.spdx.json
           fail-build: true
@@ -221,7 +222,7 @@ jobs:
           only-fixed: true
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: frontend-sbom
@@ -239,30 +240,30 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       # Report files for the artifact. exit-code stays '0' here; the gate steps below decide.
       - name: Trivy repository report (JSON)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'json'
-          output: 'trivy-fs.json'
-          severity: 'CRITICAL,HIGH'
-          skip-dirs: 'node_modules,venv,.venv'
+          scan-type: "fs"
+          scan-ref: "."
+          format: "json"
+          output: "trivy-fs.json"
+          severity: "CRITICAL,HIGH"
+          skip-dirs: "node_modules,venv,.venv"
 
       - name: Trivy config report (JSON)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          scan-type: 'config'
-          scan-ref: '.'
-          format: 'json'
-          output: 'trivy-config.json'
-          severity: 'CRITICAL,HIGH'
-          skip-dirs: 'node_modules,venv,.venv'
+          scan-type: "config"
+          scan-ref: "."
+          format: "json"
+          output: "trivy-config.json"
+          severity: "CRITICAL,HIGH"
+          skip-dirs: "node_modules,venv,.venv"
 
       - name: Summarize Trivy reports
         run: |
@@ -282,7 +283,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Trivy reports
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: dependency-scan
@@ -293,48 +294,48 @@ jobs:
           if-no-files-found: error
 
       - name: Run Trivy vulnerability scanner on repository
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'table'
-          severity: 'CRITICAL,HIGH'
-          skip-dirs: 'node_modules,venv,.venv'
+          scan-type: "fs"
+          scan-ref: "."
+          format: "table"
+          severity: "CRITICAL,HIGH"
+          skip-dirs: "node_modules,venv,.venv"
 
       # Gate on a manual dispatch, report-only on the schedule (see the header: ratchet).
       - name: Fail on fixable CRITICAL dependency CVEs
         continue-on-error: ${{ github.event_name == 'schedule' }}
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'table'
-          severity: 'CRITICAL'
+          scan-type: "fs"
+          scan-ref: "."
+          format: "table"
+          severity: "CRITICAL"
           ignore-unfixed: true
-          exit-code: '1'
-          skip-dirs: 'node_modules,venv,.venv'
+          exit-code: "1"
+          skip-dirs: "node_modules,venv,.venv"
 
       - name: Run Trivy config scanner
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          scan-type: 'config'
-          scan-ref: '.'
-          format: 'table'
-          severity: 'CRITICAL,HIGH'
-          skip-dirs: 'node_modules,venv,.venv'
+          scan-type: "config"
+          scan-ref: "."
+          format: "table"
+          severity: "CRITICAL,HIGH"
+          skip-dirs: "node_modules,venv,.venv"
 
       # `ignore-unfixed` is meaningless for misconfiguration: every finding is
       # fixable by editing the file it points at.
       - name: Fail on CRITICAL misconfiguration
         continue-on-error: ${{ github.event_name == 'schedule' }}
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          scan-type: 'config'
-          scan-ref: '.'
-          format: 'table'
-          severity: 'CRITICAL'
-          exit-code: '1'
-          skip-dirs: 'node_modules,venv,.venv'
+          scan-type: "config"
+          scan-ref: "."
+          format: "table"
+          severity: "CRITICAL"
+          exit-code: "1"
+          skip-dirs: "node_modules,venv,.venv"
 
   dependency-audit:
     # The report steps below stay tolerant of findings so the artifact and step summary are always
@@ -351,7 +352,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -393,7 +394,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload audit reports
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: dependency-audit
@@ -413,8 +414,15 @@ jobs:
   summary:
     name: Security Scan Summary
     runs-on: ubuntu-latest
-    timeout-minutes: 5  # renders needs.*.result only
-    needs: [dockerfile-lint, build-and-scan-backend, build-and-scan-frontend, dependency-scan, dependency-audit]
+    timeout-minutes: 5 # renders needs.*.result only
+    needs:
+      [
+        dockerfile-lint,
+        build-and-scan-backend,
+        build-and-scan-frontend,
+        dependency-scan,
+        dependency-audit,
+      ]
     if: always()
     # Only renders needs.*.result into the step summary; no checkout, no API calls.
     permissions: {}

@@ -258,7 +258,12 @@ def search_transcripts(
                 **payload["filters_applied"],
                 "syntax_ignored": syntax_ignored,
             }
-        _attach_visible_collections(db, ctx, payload["results"])
+        _attach_visible_collections(
+            db,
+            ctx,
+            payload["results"],
+            {hit.file_uuid: hit.file_id for hit in search_response.results},
+        )
     else:
         # Same shape a transcript-search response carries, with nothing found —
         # so a `summaries`-only caller still gets a well-formed SearchResponseSchema

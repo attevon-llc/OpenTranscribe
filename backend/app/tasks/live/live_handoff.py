@@ -49,10 +49,10 @@ def save_draft(
 
 def discard_file(db: Session, file_id: int) -> bool:
     """Remove a session's empty file through the one canonical destroy; ``True`` when it is gone."""
-    from app.models.media import MediaFile
     from app.services.files.file_cleanup_service import purge_media_file
+    from app.services.files.file_route_queries import get_file_by_id
 
-    media = db.get(MediaFile, file_id)
+    media = get_file_by_id(db, file_id)
     if media is None:
         return True
     return bool(purge_media_file(db, media).get("deleted"))

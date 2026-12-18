@@ -52,6 +52,7 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.models.erasure import ErasureLedgerEntry
+from app.services.privacy import erasure_ledger_queries
 from app.services.privacy import ledger_journal
 
 logger = logging.getLogger(__name__)
@@ -125,10 +126,7 @@ def restore_from_journal(db: Session) -> int:
     if not object_backend and not ledger_journal.journal_path().exists():
         return 0
 
-    known = {
-        str(u)
-        for (u,) in db.query(ErasureLedgerEntry.uuid).all()  # one column, not whole rows
-    }
+    known = set(erasure_ledger_queries.journalled_uuids(db))
     records = (
         ledger_journal.object_journal_records(known)
         if object_backend

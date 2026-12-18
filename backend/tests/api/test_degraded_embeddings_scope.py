@@ -140,6 +140,8 @@ def test_a_single_tenant_admin_gets_the_deployment_wide_counts(support_world, mo
     assert body["total_files"] == 3
     assert body["outside_scope_files"] == 0
     assert len(body["files"]) == 3
+    # BE-10: a listed file names its owner by no integer key.
+    assert all(set(f) == {"file_uuid", "title"} for f in body["files"])
 
 
 # --- the re-embed it previews covers every tenant, so it needs the deployment-scope right ----

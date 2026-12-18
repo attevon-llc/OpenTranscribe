@@ -1,17 +1,12 @@
 import contextlib
 import unicodedata
-from collections.abc import Callable
 
 from passlib.context import CryptContext
-from sqlalchemy.orm import Session
 
-from app.auth.utils import local_password_allowed
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.config import settings
 from app.core.env import env_str
 from app.core.env import testing_mode
-from app.models.user import User
-from app.utils.identity_email import identity_email_match
 
 
 def _get_pbkdf2_iterations() -> int:
@@ -306,53 +301,3 @@ def get_password_hash(password: str) -> str:
     Hash a password for storing
     """
     return pwd_context.hash(normalize_password(password))
-
-
-def authenticate_user(
-    db: Session,
-    email: str,
-    password: str,
-    *,
-    before_hash: Callable[[User], None] | None = None,
-) -> User | None:
-    """
-    Authenticate a user by email and password.
-
-    ``before_hash`` runs with the user row loaded and before the password hash is computed:
-    the login path passes ``session_utils.end_read_transaction`` so no pooled connection is
-    held across PBKDF2 (the slowest step of a login). It is a parameter because ``app.core``
-    may not import ``app.db`` (``pyproject.toml`` import-linter layers).
-
-    Note: LDAP users cannot authenticate via this function - they must use
-    LDAP authentication. This function is for local users only.
-
-    The address is matched the way ``app.auth.direct_auth`` matches it, through the one
-    identity-email rule (``app.utils.identity_email``: ``lower(email)`` equals the normalised
-    address). Login tries the raw-SQL path first and falls back here, and the two once
-    disagreed (issue #431); both also lower-cased only the INPUT, so an account stored as
-    ``Mixed@Example.com`` could never log in on either (audit D9).
-    """
-    where, order_by = identity_email_match(User.email, User.id, email)
-    user = db.query(User).filter(where).order_by(*order_by).first()
-    if not user:
-        return None
-
-    # One definition of the rule, shared with the raw-SQL path in
-    # app.auth.direct_auth. This check used to be inlined here WITHOUT the LDAP
-    # hard-block that direct_auth had, so an LDAP account with
-    # allow_local_fallback set reached the password comparison below.
-    allowed, _reason = local_password_allowed(
-        str(user.auth_type), bool(getattr(user, "allow_local_fallback", False))
-    )
-    if not allowed:
-        return None
-
-    # Empty password hash means user cannot authenticate locally
-    if not user.hashed_password:
-        return None
-
-    if before_hash is not None:
-        before_hash(user)
-    if not verify_password(password, str(user.hashed_password)):
-        return None
-    return user

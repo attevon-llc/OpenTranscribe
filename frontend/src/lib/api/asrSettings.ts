@@ -119,8 +119,6 @@ export interface UserASRSettingsUpdate {
 }
 
 export interface UserASRSettingsResponse {
-  /** Integer primary key — included in all backend responses */
-  id: number;
   uuid: string;
   name: string;
   provider: ASRProvider;
@@ -408,7 +406,7 @@ export class ASRSettingsApi {
    * Get all user ASR configurations.
    *
    * Backend returns:
-   *   { configs: [...], active_config_id: <int|null>, active_config_uuid: <uuid|null> }
+   *   { configs: [...], shared_configs: [...], active_config_uuid: <uuid|null> }
    *
    * Normalised to the consistent ASRSettingsList interface.
    */
@@ -652,8 +650,7 @@ export class ASRSettingsApi {
 // ---- Custom Vocabulary API ----
 
 export interface CustomVocabularyItem {
-  id: number;
-  user_id?: number | null;
+  uuid: string;
   term: string;
   domain: string;
   category?: string;
@@ -720,10 +717,10 @@ export class CustomVocabularyApi {
    * Update an existing vocabulary term
    */
   static async updateTerm(
-    id: number,
+    uuid: string,
     data: Partial<CustomVocabularyCreate & { is_active: boolean }>
   ): Promise<CustomVocabularyItem> {
-    const response = await axiosInstance.put(`${this.BASE_PATH}/${id}`, data);
+    const response = await axiosInstance.put(`${this.BASE_PATH}/${uuid}`, data);
     return response.data;
   }
 
@@ -731,8 +728,8 @@ export class CustomVocabularyApi {
    * Delete a vocabulary term
    * Backend returns 204 No Content on success.
    */
-  static async deleteTerm(id: number): Promise<void> {
-    await axiosInstance.delete(`${this.BASE_PATH}/${id}`);
+  static async deleteTerm(uuid: string): Promise<void> {
+    await axiosInstance.delete(`${this.BASE_PATH}/${uuid}`);
   }
 
   /**

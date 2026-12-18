@@ -48,10 +48,6 @@ from typing import Any
 
 from kombu.exceptions import KombuError
 from redis.exceptions import RedisError
-from sqlalchemy import func
-from sqlalchemy import or_
-from sqlalchemy import select
-from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -63,8 +59,12 @@ from app.services.audit import audit_outbox
 from app.services.audit.content_audit import AuditedResource
 from app.services.audit.content_audit import stage_content_event
 from app.services.holds.hold_guard import assert_not_held
-from app.services.holds.hold_guard import held_pred
-from app.services.holds.hold_guard import not_held_pred
+from app.services.organizations.organization_queries import get_organization
+from app.services.trash.trash_queries import clock_now
+from app.services.trash.trash_queries import lock_files
+from app.services.trash.trash_queries import mark_rows_due
+from app.services.trash.trash_queries import org_admin_ids
+from app.services.trash.trash_queries import restore_rows
 
 if TYPE_CHECKING:
     from app.core.request_scope import RequestScope
@@ -86,11 +86,6 @@ def trash_retention_days(db: Session) -> int:
     from app.services.system.system_settings_service import get_trash_retention_days
 
     return get_trash_retention_days(db)
-
-
-def _db_now(db: Session) -> Any:
-    """The database's wall clock, so a stamp and every later SQL comparison share one clock."""
-    return db.execute(select(func.clock_timestamp())).scalar_one()
 
 
 def _stage(
@@ -134,9 +129,7 @@ def trash_files(
     ids = sorted({int(f.id) for f in files})
     if not ids:
         return []
-    locked = (
-        db.query(MediaFile).filter(MediaFile.id.in_(ids)).order_by(MediaFile.id).with_for_update()
-    ).all()
+    locked = lock_files(db, ids)
     live = [f for f in locked if f.deleted_at is None]
     # Raises HoldRefusedError before anything is written; the caller's transaction (and with
     # it the row locks) ends with the request.
@@ -145,7 +138,7 @@ def trash_files(
         db.commit()
         return []
 
-    now = _db_now(db)
+    now = clock_now(db)
     purge_after = now + timedelta(days=trash_retention_days(db))
     for f in live:
         f.deleted_at = now
@@ -204,23 +197,7 @@ def restore_files(
     by_id = {int(f.id): f for f in files}
     if not by_id:
         return [], []
-    restored_ids = set(
-        db.execute(
-            update(MediaFile)
-            .where(
-                MediaFile.id.in_(sorted(by_id)),
-                MediaFile.deleted_at.is_not(None),
-                or_(
-                    MediaFile.purge_after > func.clock_timestamp(),
-                    held_pred(),
-                    MediaFile.is_quarantined.is_(True),
-                ),
-            )
-            .values(deleted_at=None, deleted_by_user_id=None, purge_after=None, trash_origin=None)
-            .returning(MediaFile.id)
-            .execution_options(synchronize_session=False)
-        ).scalars()
-    )
+    restored_ids = restore_rows(db, sorted(by_id))
     restored = [by_id[i] for i in sorted(restored_ids)]
     for f in restored:
         _stage(db, request, AuditEventType.FILE_RESTORE, actor, f, bypass, {"file_id": int(f.id)})
@@ -245,20 +222,7 @@ def _mark_due(
     by_id = {int(f.id): f for f in files}
     if not by_id:
         return [], []
-    marked_ids = set(
-        db.execute(
-            update(MediaFile)
-            .where(
-                MediaFile.id.in_(sorted(by_id)),
-                MediaFile.deleted_at.is_not(None),
-                not_held_pred(),
-                MediaFile.is_quarantined.is_(False),
-            )
-            .values(purge_after=func.least(MediaFile.purge_after, func.clock_timestamp()))
-            .returning(MediaFile.id)
-            .execution_options(synchronize_session=False)
-        ).scalars()
-    )
+    marked_ids = mark_rows_due(db, sorted(by_id))
     marked = [by_id[i] for i in sorted(marked_ids)]
     for f in marked:
         _stage(
@@ -325,9 +289,7 @@ def _trash_resource(db: Session, actor: User, org_id: int | None) -> AuditedReso
     """The trash being emptied: the organization's, or the actor's personal one."""
     if org_id is None:
         return AuditedResource("trash", str(actor.uuid), None, int(actor.id))
-    from app.models.organization import Organization
-
-    org = db.get(Organization, org_id)
+    org = get_organization(db, org_id)
     return AuditedResource("trash", str(org.uuid) if org else "", org_id, None)
 
 
@@ -380,20 +342,11 @@ def _notify(db: Session, files: Sequence[MediaFile], actor: User, notification_t
     Plain ``send_ws_event`` on purpose: this event announces the trash state itself, so it
     must not go through the availability-aware sender that drops a trashed file's events.
     """
-    from app.models.organization import OrganizationMembership
     from app.utils.websocket_notify import send_ws_event
 
     try:
         org_ids = {int(f.organization_id) for f in files if f.organization_id is not None}
-        admins: dict[int, set[int]] = {}
-        if org_ids:
-            for org_id, user_id in db.query(
-                OrganizationMembership.organization_id, OrganizationMembership.user_id
-            ).filter(
-                OrganizationMembership.organization_id.in_(org_ids),
-                OrganizationMembership.role == "org:admin",
-            ):
-                admins.setdefault(int(org_id), set()).add(int(user_id))
+        admins = org_admin_ids(db, org_ids) if org_ids else {}
         for f in files:
             recipients = {int(f.user_id), int(actor.id)}
             if f.organization_id is not None:

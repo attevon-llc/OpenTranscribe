@@ -2,8 +2,9 @@
 
 A leaf: it imports nothing of the purge at import time, so every purge module
 (:mod:`app.services.privacy.purge`, ``purge_voiceprints``, ``purge_residual``,
-``purge_profile_scope``, ``purge_file_guard``, ``purge_pending``, ``purge_report``) can import
-it at the top. ``PurgeScope``'s own imports of ``purge_profile_scope``, ``purge_file_guard`` and
+``purge_profile_scope_queries``, ``purge_file_guard``, ``purge_pending``, ``purge_report``) can
+import it at the top. ``PurgeScope``'s own imports of ``purge_profile_scope_queries``,
+``purge_scope_queries``, ``purge_file_guard_queries`` and
 the models stay inside its methods: they run at call time. The scopes and what a purge deletes
 are described in :mod:`app.services.privacy.purge`.
 """
@@ -16,8 +17,6 @@ from typing import Any
 from typing import Literal
 
 from sqlalchemy import false
-from sqlalchemy import or_
-from sqlalchemy import select
 
 from app.services.privacy.measure import GroupedCounts
 from app.services.privacy.measure import Residual
@@ -149,14 +148,15 @@ class PurgeScope:
         and name what a purge LEAVES; everything that deletes goes through :meth:`sql_filters`.
         """
         if self.kind == "profile":
-            from app.services.privacy import purge_profile_scope
+            from app.services.privacy import purge_profile_scope_queries
 
-            return purge_profile_scope.tenant_filters(self, model)
+            return purge_profile_scope_queries.tenant_filters(self, model)
         if self.kind == "files":
             from app.models.media import MediaFile
+            from app.services.privacy import purge_scope_queries
 
             if model is MediaFile:
-                return [or_(*(MediaFile.id.in_(c) for c in _id_chunks(self.file_ids)))]
+                return purge_scope_queries.files_by_id(self.file_ids)
             return [false()]
         if self.kind == "instance_all":
             return []
@@ -193,9 +193,9 @@ class PurgeScope:
         purged (its embedding is recomputed from what it has left).
         """
         if self.kind == "profile":
-            from app.services.privacy import purge_profile_scope
+            from app.services.privacy import purge_profile_scope_queries
 
-            return purge_profile_scope.sql_filters(self, model)
+            return purge_profile_scope_queries.sql_filters(self, model)
         filters = self.tenant_filters(model)
         from app.models.media import MediaFile
         from app.services.privacy.purge_file_guard import unprotected_file_pred
@@ -205,7 +205,7 @@ class PurgeScope:
         if self.kind == "files":
             return filters
         from app.models.speaker import SpeakerProfile
-        from app.services.privacy.purge_file_guard import profile_keeps_protected_voice
+        from app.services.privacy.purge_file_guard_queries import profile_keeps_protected_voice
 
         if model is SpeakerProfile:
             return [*filters, ~profile_keeps_protected_voice()]
@@ -219,21 +219,15 @@ class PurgeScope:
         pipeline created, so filtering on it matched nothing for an organization and everything
         in the personal workspace.
         """
-        from app.models.media import MediaFile
         from app.models.speaker import Speaker
 
         if self.kind == "profile":
-            from app.services.privacy import purge_profile_scope
+            from app.services.privacy import purge_profile_scope_queries
 
-            return purge_profile_scope.speaker_clauses(self, Speaker)
-        file_ids = select(MediaFile.id).where(*self.sql_filters(MediaFile))
-        return [Speaker.media_file_id.in_(file_ids)]
+            return purge_profile_scope_queries.speaker_clauses(self, Speaker)
+        from app.services.privacy import purge_scope_queries
 
-
-def _id_chunks(ids: tuple[int, ...]) -> list[list[int]]:
-    from app.services.privacy.purge_voiceprints import _CHUNK
-
-    return [list(ids[i : i + _CHUNK]) for i in range(0, len(ids), _CHUNK)]
+        return purge_scope_queries.speakers_of_scope_files(self)
 
 
 POSTGRES = "postgres"

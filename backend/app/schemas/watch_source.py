@@ -458,6 +458,13 @@ class EmailLinkCreate(BaseModel):
         return value
 
 
+class EmailConfigOptionPage(BaseModel):
+    """A keyset page of linkable configs in name order; ``next_cursor`` continues it."""
+
+    items: list["EmailConfigOption"]
+    next_cursor: str | None = None
+
+
 class EmailConfigOption(BaseModel):
     """An email config a source owner may link, as a MINIMAL projection.
 

@@ -176,9 +176,17 @@ def mark_failed_batch(db: Session, export_ids: list[int], error_code: str) -> in
     return int(getattr(result, "rowcount", 0) or 0)
 
 
-def mark_expired(db: Session, export_id: int) -> bool:
-    """``ready`` -> ``expired`` once the archive object is gone."""
-    return _move(db, export_id, ("ready",), status="expired")
+def mark_expired_batch(db: Session, export_ids: list[int]) -> int:
+    """``ready`` -> ``expired`` for the jobs whose archive object is gone, in one statement."""
+    if not export_ids:
+        return 0
+    result = db.execute(
+        update(_E)
+        .where(_E.id.in_(export_ids), _E.status == "ready")
+        .values(status="expired")
+        .execution_options(synchronize_session=False)
+    )
+    return int(getattr(result, "rowcount", 0) or 0)
 
 
 def due_expiry_batch(db: Session, now: datetime, limit: int) -> list[Row[Any]]:

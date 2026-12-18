@@ -40,6 +40,7 @@ from app.api.deps_context import require_org_admin
 from app.auth.audit_query import query_audit_logs
 from app.db.base import get_db
 from app.services.access.request_context import RequestContext
+from app.services.audit.audit_public_ids import with_public_ids
 from app.services.audit.org_audit_queries import member_id_for_uuid
 from app.services.audit.org_audit_queries import org_member_user_ids
 from app.services.audit.org_audit_view import with_display_fields
@@ -65,19 +66,16 @@ def _member_filter(
     ctx: RequestContext,
     member_ids: list[int],
     *,
-    by_id: int | None,
     by_uuid: UUID | None,
     detail: str,
 ) -> int | None:
-    """Resolve a user filter given as an id or a uuid to a member's id, or refuse with 403."""
-    if by_uuid is not None:
-        resolved = member_id_for_uuid(db, org_id_of(ctx), by_uuid)
-        if resolved is None or (by_id is not None and by_id != resolved):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
-        return resolved
-    if by_id is not None and by_id not in member_ids:
+    """Resolve a user filter given as a uuid to a member's id, or refuse with 403."""
+    if by_uuid is None:
+        return None
+    resolved = member_id_for_uuid(db, org_id_of(ctx), by_uuid)
+    if resolved is None or resolved not in member_ids:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
-    return by_id
+    return resolved
 
 
 def org_audit_query(
@@ -87,9 +85,7 @@ def org_audit_query(
     start_date: datetime | None,
     end_date: datetime | None,
     event_type: str | None,
-    user_id: int | None,
     user_uuid: UUID | None,
-    target_user_id: int | None,
     target_user_uuid: UUID | None,
     outcome: str | None,
     resource_type: str | None,
@@ -107,16 +103,9 @@ def org_audit_query(
         "start_date": start_date,
         "end_date": end_date,
         "event_type": event_type,
-        "user_id": _member_filter(
-            db, ctx, member_ids, by_id=user_id, by_uuid=user_uuid, detail=_NOT_A_MEMBER
-        ),
+        "user_id": _member_filter(db, ctx, member_ids, by_uuid=user_uuid, detail=_NOT_A_MEMBER),
         "target_user_id": _member_filter(
-            db,
-            ctx,
-            member_ids,
-            by_id=target_user_id,
-            by_uuid=target_user_uuid,
-            detail=_TARGET_NOT_A_MEMBER,
+            db, ctx, member_ids, by_uuid=target_user_uuid, detail=_TARGET_NOT_A_MEMBER
         ),
         "outcome": outcome,
         "resource_type": resource_type,
@@ -131,15 +120,8 @@ def get_org_audit_logs(
     start_date: datetime | None = Query(None, description="Start date for log query"),
     end_date: datetime | None = Query(None, description="End date for log query"),
     event_type: str | None = Query(None, description="Filter by event type"),
-    user_id: int | None = Query(
-        None, description="Filter by user ID — the actor (must be an org member)"
-    ),
     user_uuid: UUID | None = Query(
         None, description="Filter by the actor's uuid (must be an org member)"
-    ),
-    target_user_id: int | None = Query(
-        None,
-        description=("Filter by the affected/erased subject's user ID (must be an org member)"),
     ),
     target_user_uuid: UUID | None = Query(
         None, description="Filter by the subject's uuid (must be an org member)"
@@ -164,17 +146,16 @@ def get_org_audit_logs(
     org's member user-ids (the pre-v372 rule, kept so history written before
     org stamping stays readable; see ``build_org_scope_clause`` for the
     legacy-window caveat about shared members). Events stamped with another
-    org are never visible. The ``user_id`` filter, if given, is constrained to
+    org are never visible. The ``user_uuid`` filter, if given, is constrained to
     a member of the org (403 otherwise) so it can't be used to probe outside
-    the tenant. ``target_user_id`` (the subject — e.g. the erased user in a GDPR
+    the tenant. ``target_user_uuid`` (the subject — e.g. the erased user in a GDPR
     erasure, issue #443/#828) gets the identical membership guard: without it,
     an org-admin could enumerate erasure/action history for a user outside
     their own org merely by supplying an ID and reading whether any rows came
     back, even though the org-scope clause on the query itself already narrows
     the result set to nothing for a non-member — the guard exists so that
     probe fails loudly (403) rather than silently (empty list indistinguishable
-    from "no such events"). ``user_uuid`` / ``target_user_uuid`` are the same
-    filters by uuid, which is what the SPA holds.
+    from "no such events"). Integer user keys are not accepted (BE-10).
 
     Each event gains ``actor_display``, ``target_display`` and ``resource_display``, resolved at
     read time and only inside this organization (see ``services/org_audit_view``); an id that
@@ -187,9 +168,7 @@ def get_org_audit_logs(
             start_date=start_date,
             end_date=end_date,
             event_type=event_type,
-            user_id=user_id,
             user_uuid=user_uuid,
-            target_user_id=target_user_id,
             target_user_uuid=target_user_uuid,
             outcome=outcome,
             resource_type=resource_type,
@@ -201,6 +180,8 @@ def get_org_audit_logs(
     if result.get("logs"):
         result = {
             **result,
-            "logs": with_display_fields(db, org_id_of(ctx), int(ctx.user.id), result["logs"]),
+            "logs": with_public_ids(
+                db, with_display_fields(db, org_id_of(ctx), int(ctx.user.id), result["logs"])
+            ),
         }
     return result

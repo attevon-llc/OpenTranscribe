@@ -69,7 +69,7 @@ def test_masking_error_withholds_text_instead_of_returning_it_raw():
     silently became a data leak to whatever provider the user configured.
     """
     with patch(
-        "app.services.redaction.service.RedactionService.mask_segment",
+        "app.services.redaction.read_mask.mask_segment",
         side_effect=RuntimeError("detector exploded"),
     ):
         out = mask_segment_text(_segment(), _cfg())
@@ -89,7 +89,7 @@ def test_disabled_config_returns_text_unchanged():
 
 def test_successful_masking_returns_the_masked_text():
     with patch(
-        "app.services.redaction.service.RedactionService.mask_segment",
+        "app.services.redaction.read_mask.mask_segment",
         return_value=("my ssn is [PII]", []),
     ):
         assert mask_segment_text(_segment(), _cfg()) == "my ssn is [PII]"
@@ -112,7 +112,7 @@ def test_successful_masking_returns_the_masked_text():
 def test_builders_never_emit_raw_text_when_masking_fails(builder):
     """All three builders feed prompts; none may fall back to the original text."""
     with patch(
-        "app.services.redaction.service.RedactionService.mask_segment",
+        "app.services.redaction.read_mask.mask_segment",
         side_effect=RuntimeError("detector exploded"),
     ):
         out = builder([_segment()], _cfg())
@@ -124,7 +124,7 @@ def test_builders_never_emit_raw_text_when_masking_fails(builder):
 def test_build_speaker_segments_masks_at_all():
     """``build_speaker_segments`` took no config, so speaker ID sent raw text[:200]."""
     with patch(
-        "app.services.redaction.service.RedactionService.mask_segment",
+        "app.services.redaction.read_mask.mask_segment",
         return_value=("my ssn is [PII]", []),
     ):
         rows = build_speaker_segments([_segment()], redaction_cfg=_cfg())
@@ -136,7 +136,7 @@ def test_speaker_segments_mask_before_truncating():
     """Truncating first could slice a mask open and expose the tail of a span."""
     long_secret = "x" * 190 + SECRET
     with patch(
-        "app.services.redaction.service.RedactionService.mask_segment",
+        "app.services.redaction.read_mask.mask_segment",
         return_value=("x" * 190 + "my ssn is [PII]", []),
     ):
         rows = build_speaker_segments([_segment(long_secret)], redaction_cfg=_cfg())
@@ -369,7 +369,7 @@ def test_topic_extraction_service_masks_with_the_supplied_config():
     media_file = cast(Any, SimpleNamespace(id=5, user_id=7))
 
     with patch(
-        "app.services.redaction.service.RedactionService.mask_segment",
+        "app.services.redaction.read_mask.mask_segment",
         return_value=("my ssn is [PII]", []),
     ):
         text = service._get_transcript_text(media_file, _cfg())

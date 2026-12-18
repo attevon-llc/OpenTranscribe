@@ -234,7 +234,7 @@ preflight → bump → verify → build → test → scan → rehearse
   `--footprint tiny` and `--footprint small`), each against its own criterion `footprint-<name>`: the
   scenario's exit code, then a record for THIS commit in `.release/<version>/footprints.tsv`
   (`release-tests/lib/footprint-row.sh`; a missing record fails, it is never a pass). The final round
-  copies that file to `docs-site/docs/operations/_generated/footprints.tsv` and regenerates the page
+  copies that file into the docs site's `_generated/` folder (`generate-footprints-page.py` names the path) and regenerates the page
   (`scripts/build/generate-footprints-page.py`). It **requires the live
   stack stopped**: without approval it refuses (exit 3) and prints the command; with `--yes` or
   `RELEASE_AUTO_STOP_STACK=true` it runs `./opentr.sh stop`, rehearses, and restarts dev from a

@@ -54,6 +54,8 @@ TIER_B = 'B'
 
 
 class ArtifactSpec(NamedTuple):
+    """A test-artifact name pattern with its sweep tier and where the name is minted."""
+
     label: str
     shape: re.Pattern[str]  # FULL match required
     tier: str  # tier when the artifact is otherwise sweepable (an index can drop to B if non-empty)
@@ -294,6 +296,8 @@ TEST_BUCKET_SPECS: list[ArtifactSpec] = [
 
 
 class ObjectSpec(NamedTuple):
+    """A test object key pattern within a configured bucket."""
+
     label: str
     bucket_setting: str  # which configured bucket the key lives in
     list_prefix: str  # listing prefix (cheap server-side filter)
@@ -447,6 +451,8 @@ PROTECTED_BUCKET_NAMES = frozenset({'opentranscribe', 'transcribe-app'})
 
 
 class Finding(NamedTuple):
+    """One artifact the sweep looked at, with its tier and the reason it is or is not a candidate."""
+
     plane: str  # "index" | "database" | "bucket" | "tmp"
     name: str
     tier: str | None  # None = not a candidate
@@ -454,6 +460,7 @@ class Finding(NamedTuple):
 
 
 def match_spec(name: str, specs: list[ArtifactSpec]) -> ArtifactSpec | None:
+    """Return the first spec whose shape fully matches the name, or None."""
     for spec in specs:
         if spec.shape.fullmatch(name):
             return spec
@@ -461,6 +468,7 @@ def match_spec(name: str, specs: list[ArtifactSpec]) -> ArtifactSpec | None:
 
 
 def is_protected_index(name: str) -> bool:
+    """Return True for an index the sweep must never touch."""
     return name in PROTECTED_INDEX_NAMES or name.startswith(PROTECTED_INDEX_PREFIXES)
 
 
@@ -541,8 +549,11 @@ def classify_tmp(name: str, owner_uid: int, mtime: float, cutoff: int, my_uid: i
 
 
 def classify_pipeline(name: str) -> Finding:
-    """Decide one ingest pipeline. Pure. A pipeline has no creation time; it is only ever
-    a candidate by registered shape, and creating one is the first thing its fixture does."""
+    """Decide one ingest pipeline. Pure.
+
+    A pipeline has no creation time; it is only ever
+    a candidate by registered shape, and creating one is the first thing its fixture does.
+    """
     spec = match_spec(name, TEST_PIPELINE_SPECS)
     if spec is None:
         return Finding('pipeline', name, None, 'no registered test shape')
@@ -587,6 +598,7 @@ def classify_docker(
 
 
 def selected(finding: Finding, *, include_tier_b: bool) -> bool:
+    """Return True when the finding is deletable under the chosen tiers."""
     if finding.tier == TIER_A:
         return True
     return finding.tier == TIER_B and include_tier_b
@@ -602,6 +614,8 @@ BASE_PORTS = {'POSTGRES_PORT': 5176, 'MINIO_PORT': 5178, 'OPENSEARCH_PORT': 5180
 
 
 class ResolvedPort(NamedTuple):
+    """A store port with the place it was resolved from."""
+
     var: str
     port: int
     source: str  # "env" | "stack" | "dotenv"
@@ -638,6 +652,7 @@ class OpenSearchPlane:
     _CAT = {'format': 'json', 'h': 'index,docs.count,creation.date'}
 
     def __init__(self, session: Any, base_url: str) -> None:
+        """Bind to an HTTP session and the OpenSearch base URL."""
         self.session = session
         self.base_url = base_url.rstrip('/')
 
@@ -653,6 +668,7 @@ class OpenSearchPlane:
         )
 
     def list_findings(self, cutoff: int) -> list[Finding]:
+        """Classify every index and ingest pipeline."""
         resp = self.session.get(f'{self.base_url}/_cat/indices', params=self._CAT, timeout=30)
         resp.raise_for_status()
         findings = [self._index_finding(row, cutoff) for row in resp.json()]
@@ -692,6 +708,7 @@ class PostgresDatabasePlane:
     """Scratch databases on the target Postgres server."""
 
     def __init__(self, engine: Any, target_db: str) -> None:
+        """Bind to a database engine and the database the sweep runs against."""
         self.engine = engine
         self.protected = {target_db}
 
@@ -725,10 +742,16 @@ class PostgresDatabasePlane:
         )
 
     def list_findings(self, cutoff: int) -> list[Finding]:
+        """Classify every test database."""
         with self.engine.connect() as conn:
             return [self._classify(row, cutoff) for row in self._rows(conn)]
 
     def delete_one(self, finding: Finding, cutoff: int, *, include_tier_b: bool) -> bool:
+        """Drop one database after re-classifying it, so a stale finding cannot delete a live database.
+
+        Returns:
+            True when the database is gone or no longer a candidate.
+        """
         from sqlalchemy import text
 
         with self.engine.connect().execution_options(isolation_level='AUTOCOMMIT') as conn:
@@ -748,6 +771,7 @@ class MinioPlane:
     """Throwaway buckets, plus test-keyed objects inside the REAL media/cache buckets."""
 
     def __init__(self, client: Any, protected: set[str], configured: dict[str, str]) -> None:
+        """Bind to an object-store client, the protected buckets and the configured bucket names."""
         self.client = client
         self.protected = protected
         #: setting name -> bucket name, e.g. {'MEDIA_BUCKET_NAME': 'opentranscribe'}
@@ -770,12 +794,18 @@ class MinioPlane:
         return findings
 
     def list_findings(self, cutoff: int) -> list[Finding]:
+        """Classify every bucket and every test object in the configured buckets."""
         findings = [self._bucket_finding(b, cutoff) for b in self.client.list_buckets()]
         for spec in TEST_OBJECT_SPECS:
             findings += self._object_findings(cutoff, spec.bucket_setting, spec.list_prefix)
         return findings
 
     def delete_one(self, finding: Finding, cutoff: int, *, include_tier_b: bool) -> bool:
+        """Delete one bucket or object after re-checking it, refusing anything outside the configured buckets.
+
+        Returns:
+            True when the artifact is gone or no longer a candidate.
+        """
         if finding.plane == 'object':
             bucket, _, key = finding.name.partition('/')
             setting = next((k for k, v in self.configured.items() if v == bucket), None)
@@ -803,6 +833,7 @@ class TmpPlane:
     """Test trees and files directly under the system temp directory, owned by this user."""
 
     def __init__(self, root: Path) -> None:
+        """Bind to the directory that holds test scratch entries."""
         self.root = root
         self.uid = os.getuid()
 
@@ -814,6 +845,7 @@ class TmpPlane:
         return classify_tmp(path.name, st.st_uid, st.st_mtime, cutoff, self.uid)
 
     def list_findings(self, cutoff: int) -> list[Finding]:
+        """Classify every scratch entry that matches a test shape."""
         findings = []
         try:
             entries = sorted(self.root.iterdir())
@@ -828,6 +860,11 @@ class TmpPlane:
         return findings
 
     def delete_one(self, finding: Finding, cutoff: int, *, include_tier_b: bool) -> bool:
+        """Remove one scratch entry after re-classifying it, refusing paths outside the root.
+
+        Returns:
+            True when the entry is gone or no longer a candidate.
+        """
         path = self.root / finding.name
         if path.parent != self.root or '/' in finding.name:
             return False
@@ -855,6 +892,7 @@ class DockerPlane:
     """
 
     def __init__(self, docker: str) -> None:
+        """Bind to the docker executable."""
         self.docker = docker
 
     def _run(self, *args: str) -> str:
@@ -904,6 +942,7 @@ class DockerPlane:
         return ids
 
     def list_findings(self, cutoff: int) -> list[Finding]:
+        """Classify every container and network by name, labels and age."""
         findings = []
         for kind in ('container', 'network'):
             for ref in sorted(self._ids(kind)):
@@ -919,6 +958,11 @@ class DockerPlane:
         return findings
 
     def delete_one(self, finding: Finding, cutoff: int, *, include_tier_b: bool) -> bool:
+        """Remove one container or network after re-inspecting it.
+
+        Returns:
+            True when the artifact is gone or no longer a candidate.
+        """
         kind = finding.plane
         inspected = self._inspect_or_none(kind, finding.name)
         if inspected is None:

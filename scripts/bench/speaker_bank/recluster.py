@@ -59,9 +59,9 @@ def cluster(vectors: np.ndarray, rule: str, precision: str, threshold: float) ->
     if rule == 'nearest-centroid':
         if precision != 'fp32':
             raise BankError('the nearest-centroid rule has one precision (fp32)')
-        return app_clustering.nearest_centroid_groups(vectors, threshold)
+        return np.asarray(app_clustering.nearest_centroid_groups(vectors, threshold))
     sim = app_clustering.similarity_matrix(vectors, cast(app_clustering.Precision, precision))
-    return app_clustering.complete_linkage_groups(sim, threshold)
+    return np.asarray(app_clustering.complete_linkage_groups(sim, threshold))
 
 
 def fp16_report(vectors: np.ndarray, threshold: float, labels: np.ndarray) -> dict[str, Any]:

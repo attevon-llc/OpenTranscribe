@@ -109,6 +109,7 @@ class LLMBudgetExceededError(Exception):
         used: int = 0,
         retry_after_seconds: int | None = None,
     ) -> None:
+        """Initialize the LLMBudgetExceededError."""
         self.code = code
         self.scope = scope
         self.limit = limit
@@ -132,6 +133,7 @@ class BudgetLimits:
 
     @property
     def any(self) -> bool:
+        """Return whether any budget limit is set."""
         return self.user_daily_tokens > 0 or self.instance_monthly_tokens > 0
 
 
@@ -146,6 +148,7 @@ class Reservation:
 
     @property
     def held(self) -> bool:
+        """Return whether the budget holds the call."""
         return self.amount > 0 and self.month is not None
 
 

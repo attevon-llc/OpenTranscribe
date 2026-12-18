@@ -4,10 +4,8 @@
 # Ignore specific rules
 ---
 ignored:
-  - DL3008 # Pin versions in apt-get install (Debian/Ubuntu)
-  - DL3015 # Additional packages by --no-install-recommends (sometimes we need them)
-  - DL3018 # Pin versions in apk add (Alpine - can break builds)
-  - DL3059 # Multiple consecutive RUN instructions (acceptable for layer caching)
+  - DL3008 # apt pins conflict with the security-update layer (apt-get upgrade keyed by APT_SECURITY_REFRESH, test_image_security_patching.py); Debian drops superseded versions, so a pin breaks the build; the base is pinned by digest
+  - DL3018 # Alpine keeps one version per package per branch, so a pin breaks the build when the branch moves; the base is pinned by digest and the release images run apk upgrade
 
 # Trust specific registries
 trustedRegistries:
@@ -28,7 +26,9 @@ override:
   warning:
     - DL3003 # Use WORKDIR to switch to a directory
     - DL3007 # Using latest tag for image
+    - DL3015 # apt-get install without --no-install-recommends (info by default, which does not gate)
     - DL3042 # Avoid cache directory with pip
+    - DL3059 # Multiple consecutive RUN instructions (info by default, which does not gate)
   info:
     - DL3013 # Pin versions in pip install
     - DL3016 # Pin versions in npm install

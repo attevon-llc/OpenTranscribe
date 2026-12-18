@@ -26,7 +26,7 @@ import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest import mock
 
 SCHEMA = 'ot-speech-regions/v1'
@@ -41,7 +41,7 @@ def load(path: Path) -> dict[str, Any]:
         raise ValueError(f'{path}: schema {doc.get("schema")!r}, expected {SCHEMA!r}')
     for recording, entry in doc['recordings'].items():
         _check(recording, entry['chunks'], int(entry['samples']))
-    return doc
+    return cast(dict[str, Any], doc)
 
 
 def _check(recording: str, chunks: list[dict[str, int]], samples: int) -> None:

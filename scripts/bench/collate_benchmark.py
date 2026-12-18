@@ -90,7 +90,7 @@ def _f(row: dict, key: str) -> float | None:
 
 
 def load_per_file(results_dir: Path) -> dict[str, dict[int, list[dict]]]:
-    """phase -> conc -> list of completed per-file rows (from benchmark_files_*.csv).
+    """Phase -> conc -> list of completed per-file rows (from benchmark_files_*.csv).
 
     Used for the latency & contention view (per-file wall/queue/GPU times that the
     aggregate metrics.json doesn't expose). Conc parsed from the level dir name.
@@ -107,7 +107,7 @@ def load_per_file(results_dir: Path) -> dict[str, dict[int, list[dict]]]:
         csvs = sorted(d.glob('benchmark_files_*.csv'))
         if not csvs:
             continue
-        with open(csvs[-1], newline='') as fh:
+        with Path(csvs[-1]).open(newline='') as fh:
             rows = [r for r in csv.DictReader(fh) if r.get('status') == 'completed']
         if rows:
             out.setdefault(phase, {})[conc] = rows
@@ -175,6 +175,7 @@ def parse_label(label: str, batch: dict) -> tuple[str, int]:
 
 
 def load_rows(results_dir: Path) -> list[dict]:
+    """Load every run's ``metrics.json`` under a results directory into flat rows."""
     rows: list[dict] = []
     for mj in sorted(results_dir.glob('*/metrics.json')):
         data = json.loads(mj.read_text())
@@ -205,7 +206,8 @@ def _add_speedup(rows: list[dict]) -> None:
 
 
 def write_master_csv(rows: list[dict], out: Path) -> None:
-    with open(out, 'w', newline='') as f:
+    """Write all rows to the master CSV file."""
+    with Path(out).open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=MASTER_FIELDS, extrasaction='ignore')
         w.writeheader()
         for r in rows:
@@ -214,6 +216,7 @@ def write_master_csv(rows: list[dict], out: Path) -> None:
 
 
 def md_table(rows: list[dict]) -> list[str]:
+    """Render rows as Markdown table lines ordered by concurrency."""
     headers = [h for _, h in COLUMNS]
     lines = ['| ' + ' | '.join(headers) + ' |', '| ' + ' | '.join('---' for _ in headers) + ' |']
     for r in sorted(rows, key=lambda x: x.get('conc') or 0):
@@ -226,6 +229,7 @@ def md_table(rows: list[dict]) -> list[str]:
 
 
 def write_summary_md(rows: list[dict], out: Path, per_file: dict | None = None) -> None:
+    """Write the Markdown summary, grouped by benchmark phase."""
     by_phase: dict[str, list[dict]] = {}
     for r in rows:
         by_phase.setdefault(r['phase'], []).append(r)
@@ -253,6 +257,7 @@ def write_summary_md(rows: list[dict], out: Path, per_file: dict | None = None) 
 
 
 def main() -> None:
+    """Collate benchmark results into a master CSV and a Markdown summary."""
     ap = argparse.ArgumentParser(description='Collate benchmark metrics')
     ap.add_argument('--results-dir', default=str(DEFAULT_DIR))
     args = ap.parse_args()

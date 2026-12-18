@@ -204,6 +204,7 @@ class ReconciliationResult:
 
     @property
     def role_changed(self) -> bool:
+        """Return whether the mapping changed the user's role."""
         return self.role_after is not None and self.role_after != self.role_before
 
     def as_dict(self) -> dict:

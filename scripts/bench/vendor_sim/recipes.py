@@ -19,6 +19,7 @@ from __future__ import annotations
 import itertools
 import random
 from dataclasses import replace
+from typing import cast
 
 from vendor_sim import spans as sp
 from vendor_sim.model import Participant, Timeline
@@ -41,7 +42,7 @@ def slug(spec: str) -> str:
 
 
 def _label(participant: Participant) -> str:
-    return participant.id.partition(':')[2] or participant.id
+    return cast(str, participant.id.partition(':')[2] or participant.id)
 
 
 def _find(timeline: Timeline, token: str) -> Participant:

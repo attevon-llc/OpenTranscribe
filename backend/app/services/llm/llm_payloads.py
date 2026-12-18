@@ -36,8 +36,7 @@ class LLMPayloadMixin(LLMHost):
     """Per-provider payload building and response parsing (mixed into ``LLMService``)."""
 
     def _is_reasoning_model(self) -> bool:
-        """
-        Check if the current model is an OpenAI reasoning model.
+        """Check if the current model is an OpenAI reasoning model.
 
         OpenAI reasoning models (o1, o3, o4, gpt-5 series) don't support
         temperature, top_p, presence_penalty, or frequency_penalty parameters.
@@ -212,8 +211,7 @@ class LLMPayloadMixin(LLMHost):
         return payload
 
     def _prepare_payload(self, messages: list[dict[str, str]], **kwargs: Any) -> dict[str, Any]:
-        """
-        Prepare request payload for the API based on provider requirements.
+        """Prepare request payload for the API based on provider requirements.
 
         Converts standard OpenAI-format messages to provider-specific formats
         and adds appropriate parameters for each LLM provider.

@@ -34,7 +34,7 @@ import json
 import sys
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 SIDES = ('fw', 'native')
 SAMPLE_RATE = 16_000
@@ -55,7 +55,7 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
         missing = {'recording_id', 'manifest', 'audio_root', 'refs'} - set(entry)
         if missing:
             raise SystemExit(f'{path}: entry {entry} lacks {sorted(missing)}')
-    return files
+    return cast(list[dict[str, Any]], files)
 
 
 def plan_lines(files: list[dict[str, Any]]) -> list[str]:
@@ -120,18 +120,22 @@ def _by_window(words: list[tuple[str, float]], spans: list[tuple[float, float]])
 
 
 def start_agreement(run: Path, recording: str) -> dict[str, int] | None:
-    """Native word starts against faster-whisper's on the windows of identical tokens:
-    words compared, those within 20 ms and within 100 ms, windows compared. ``None`` unless
-    both sides, their tokens and the window dump are there."""
+    """Compare native word starts with faster-whisper's on windows of identical tokens.
+
+    Returns the words compared, those within 20 ms and within 100 ms, and the windows
+    compared. ``None`` unless both sides, their tokens and the window dump are there.
+    """
     spans = _window_spans(run, recording)
     if spans is None:
         return None
-    words = {s: _system_timed(run / s, recording) for s in SIDES}
-    tokens = {
-        s: _json(_one(run / s, 'tokens.*.json')) if (run / s).is_dir() else None for s in SIDES
-    }
-    if not all(words.values()) or not all(tokens.values()):
-        return None
+    words: dict[str, list[tuple[str, float]]] = {}
+    tokens: dict[str, dict[str, Any]] = {}
+    for s in SIDES:
+        side_words = _system_timed(run / s, recording)
+        side_tokens = _json(_one(run / s, 'tokens.*.json')) if (run / s).is_dir() else None
+        if not side_words or not side_tokens:
+            return None
+        words[s], tokens[s] = side_words, side_tokens
     toks = {s: tokens[s]['recordings'].get(recording, []) for s in SIDES}
     grouped = {s: _by_window(words[s], spans) for s in SIDES}
     out = {'words': 0, 'within_20ms': 0, 'within_100ms': 0, 'windows': 0}
@@ -203,7 +207,7 @@ def _metric(scores: dict[str, Any] | None, recording: str | None, key: str) -> f
     if scores is None:
         return None
     block = scores['aggregate'] if recording is None else scores['recordings'].get(recording, {})
-    return block.get(key, {}).get('value')
+    return cast(float | None, block.get(key, {}).get('value'))
 
 
 def summarize(run: Path, ids: list[str]) -> dict[str, Any]:
@@ -251,8 +255,10 @@ def render(rows: dict[str, Any]) -> str:
         for key, _ in METRICS:
             cells.append(f'{_cell(row[key]["fw"])} | {_cell(row[key]["native"])}')
         cells.append(f'{_cell(row["rtf"]["fw"])} | {_cell(row["rtf"]["native"])}')
-        for key in ('token_diff_windows', 'word_diffs'):
-            cells.append('-' if row[key] is None else str(row[key]))
+        cells.extend(
+            '-' if row[key] is None else str(row[key])
+            for key in ('token_diff_windows', 'word_diffs')
+        )
         agree = row['start_vs_fw']
         cells.append(
             '-'
@@ -273,6 +279,7 @@ def render(rows: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the chosen baseline-3 subcommand and return the exit status."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

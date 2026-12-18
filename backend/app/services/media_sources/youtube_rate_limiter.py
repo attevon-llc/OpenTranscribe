@@ -1,5 +1,4 @@
-"""
-YouTube download rate limiter and playlist staggering service.
+"""YouTube download rate limiter and playlist staggering service.
 
 Provides anti-bot detection measures for YouTube downloads:
 - Playlist staggering: Progressive delays when dispatching videos
@@ -62,7 +61,7 @@ def calculate_playlist_delays(video_count: int) -> list[int]:
 
         # Add jitter: -20% to +50% of base delay
         jitter_range = int(base_delay * 0.7)
-        jitter = random.randint(-jitter_range // 3, jitter_range)  # noqa: S311 - jitter / test randomness, not crypto  # nosec B311
+        jitter = random.randint(-jitter_range // 3, jitter_range)  # noqa: S311 - jitter / test randomness, not crypto  # nosec B311 - jitter / test randomness, not crypto
 
         delay = max(min_delay, base_delay + jitter)
         cumulative += delay
@@ -80,6 +79,7 @@ class YouTubeRateLimiter:
     """Redis-based rate limiter for YouTube downloads."""
 
     def __init__(self) -> None:
+        """Initialize the YouTubeRateLimiter."""
         self._redis: Redis | None = None
 
     @property
@@ -177,8 +177,10 @@ class YouTubeRateLimiter:
     def _seconds_until_oldest_expires(
         client: Redis, key: str, window_seconds: int, now: float
     ) -> int | None:
-        """Seconds until the OLDEST entry still counted in ``key`` ages out of
-        the window — the moment the count drops back under the limit.
+        """Return the seconds until the oldest counted entry ages out of the window.
+
+        Seconds until the OLDEST entry still counted in ``key`` ages out of the window —
+        the moment the count drops back under the limit.
 
         Args:
             client: The already-resolved Redis client.

@@ -37,6 +37,7 @@ def _tenant_arg(value: str) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser for the RAG benchmark."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         '--corpus',

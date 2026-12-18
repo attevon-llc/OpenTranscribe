@@ -34,12 +34,14 @@ def set_units(name: str) -> tuple[list[Any], list[dict[str, str]]]:
         if name == 'e21_5'
         else oc.read_inputs('e21/*.json')
     )
-    units = []
+    units: list[dict[str, str]] = []
     for path in paths:
         if path.parent.name != 'e21' or (ids is not None and path.stem not in ids):
             continue
-        for turn in oc.load_json(path)['turns']:
-            units.append({'id': f'e21-{path.stem}#{turn["idx"]}', 'text': turn['text']})
+        units.extend(
+            {'id': f'e21-{path.stem}#{turn["idx"]}', 'text': turn['text']}
+            for turn in oc.load_json(path)['turns']
+        )
     return paths, units
 
 

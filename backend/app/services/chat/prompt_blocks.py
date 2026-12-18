@@ -1,5 +1,7 @@
-"""Evidence rendering for RAG chat prompts: excerpts and the counted, recurrence
-and synthesis blocks.
+"""Evidence rendering for RAG chat prompts.
+
+Evidence rendering for RAG chat prompts: excerpts and the counted, recurrence and synthesis
+blocks.
 
 Every function here concatenates only (never ``str.format``/``Template``) and runs
 text through :mod:`app.services.chat.prompt_sanitize` first; see ``prompting.py``

@@ -31,10 +31,10 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
@@ -55,19 +55,25 @@ _TICKS_PER_SEC = 10_000_000
 
 
 class AzureASRProvider(ASRProvider):
+    """ASR provider for AzureASR."""
+
     def __init__(self, api_key: str, region: str = "eastus", model_name: str = "whisper"):
+        """Initialize the AzureASRProvider."""
         self._api_key = api_key
         self._region = region
         self._model_name = model_name
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "azure"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def validate_connection(self) -> tuple[bool, str, float]:
@@ -100,6 +106,7 @@ class AzureASRProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             import azure.cognitiveservices.speech as sdk
         except ImportError as err:
@@ -107,10 +114,10 @@ class AzureASRProvider(ASRProvider):
                 "azure-cognitiveservices-speech not installed. Run: pip install 'azure-cognitiveservices-speech>=1.35.0'"
             ) from err
 
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "Azure transcribe start: file=%s model=%s diarize=%s lang=%s",

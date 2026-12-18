@@ -127,11 +127,13 @@ class OutputRedactor:
     """
 
     def __init__(self, cfg: EffectiveRedactionConfig | None) -> None:
-        """Args:
-        cfg: The requesting user's effective config, or ``None`` when it could
-            not be resolved — which activates masking with every category on,
-            because "we cannot tell whether this needs masking" must not mean
-            "send it raw".
+        """Initialize the redactor.
+
+        Args:
+            cfg: The requesting user's effective config, or ``None`` when it could
+                not be resolved — which activates masking with every category on,
+                because "we cannot tell whether this needs masking" must not mean
+                "send it raw".
         """
         if cfg is None:
             logger.warning("Chat output redaction: no effective config; masking everything")

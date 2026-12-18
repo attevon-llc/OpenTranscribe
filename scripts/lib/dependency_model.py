@@ -55,9 +55,15 @@ class Source:
     """Where manifests are read from: a git ref or the working tree."""
 
     def paths(self) -> list[str]:
+        """List the file paths this source can provide."""
         raise NotImplementedError
 
     def read(self, path: str) -> str:
+        """Return the text of one file.
+
+        Raises:
+            ManifestError: If the file cannot be read.
+        """
         raise NotImplementedError
 
 
@@ -80,12 +86,15 @@ class RefSource(Source):
     """Files as committed at ``ref``, read with ``git show`` (nothing is checked out)."""
 
     def __init__(self, repo: Path, ref: str) -> None:
+        """Bind the source to a repository and git ref."""
         self.repo, self.ref = repo, ref
 
     def paths(self) -> list[str]:
+        """List every file in the ref's tree."""
         return _git(self.repo, 'ls-tree', '-r', '--name-only', self.ref).splitlines()
 
     def read(self, path: str) -> str:
+        """Return the file's content at the ref."""
         return _git(self.repo, 'show', f'{self.ref}:{path}')
 
 
@@ -93,13 +102,20 @@ class WorktreeSource(Source):
     """Files on disk: tracked plus untracked-but-not-ignored, so an uncommitted edit counts."""
 
     def __init__(self, repo: Path) -> None:
+        """Bind the source to a repository checkout."""
         self.repo = repo
 
     def paths(self) -> list[str]:
+        """List tracked and untracked-but-not-ignored files that exist on disk."""
         out = _git(self.repo, 'ls-files', '--cached', '--others', '--exclude-standard')
         return [p for p in out.splitlines() if (self.repo / p).is_file()]
 
     def read(self, path: str) -> str:
+        """Return the file's content from disk.
+
+        Raises:
+            ManifestError: If the file cannot be read as UTF-8.
+        """
         try:
             return (self.repo / path).read_text(encoding='utf-8')
         except (OSError, UnicodeDecodeError) as exc:

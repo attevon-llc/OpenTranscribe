@@ -34,12 +34,16 @@ class OpenSearchEmbeddingProvider:
     server_side = True
 
     def __init__(self, spec: EmbeddingSpec | None = None) -> None:
+        """Initialize the OpenSearchEmbeddingProvider."""
         self._spec = spec
 
     @property
     def spec(self) -> EmbeddingSpec:
-        """Resolved on first use: it reads the DB-backed model choice, which the hot paths
-        (bulk writes, every search) never need when they only ask ``server_side``."""
+        """Resolve the embedding spec on first use.
+
+        Resolved on first use: it reads the DB-backed model choice, which the hot paths
+        (bulk writes, every search) never need when they only ask ``server_side``.
+        """
         if self._spec is None:
             from .factory import active_catalog_model
             from .factory import spec_for

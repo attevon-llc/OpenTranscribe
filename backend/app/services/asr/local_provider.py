@@ -22,12 +22,15 @@ class LocalASRProvider(ASRProvider):
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "local"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return True
 
     def validate_connection(self) -> tuple[bool, str, float]:

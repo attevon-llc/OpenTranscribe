@@ -86,6 +86,7 @@ def _cli_text(root: Path, script: str) -> tuple[str, str]:
 
 
 def cli_sections(root: Path) -> dict:
+    """Inventory the commands and flags of the shell entry points under ``root``."""
     out: dict = {}
     for script, label in (('opentr.sh', 'cli.opentr'), ('opentranscribe.sh', 'cli.opentranscribe')):
         text, table = _cli_text(root, script)
@@ -107,6 +108,7 @@ def cli_sections(root: Path) -> dict:
 
 
 def frontend_sections(root: Path) -> dict:
+    """Inventory frontend routes and locale files under ``root``."""
     fe = root / 'frontend' / 'src'
     routes = {
         str(p.relative_to(fe / 'routes')): True
@@ -150,6 +152,7 @@ def frontend_sections(root: Path) -> dict:
 
 
 def backend_sections(tree: Path) -> dict:
+    """Inventory the backend (routes, tasks, schema, settings) by importing it from ``tree`` in a subprocess."""
     py = REPO / 'backend' / 'venv' / 'bin' / 'python'
     env = {'PATH': os.environ.get('PATH', ''), 'HOME': str(tree), **DUMMY_ENV}
     for d in ('TEMP_DIR', 'DATA_DIR', 'MODELS_DIR'):
@@ -173,10 +176,19 @@ def backend_sections(tree: Path) -> dict:
             f'backend extraction produced nothing (rc={r.returncode}):\n{r.stderr[-3000:]}'
         )
     # The temp tree path leaks into path-valued settings defaults; make it comparable.
-    return json.loads(out.read_text('utf-8').replace(str(tree), '<TREE>'))
+    inventory: dict = json.loads(out.read_text('utf-8').replace(str(tree), '<TREE>'))
+    return inventory
 
 
 def snapshot(ref: str) -> dict:
+    """Export a git ref to a scratch tree and inventory it.
+
+    Args:
+        ref: Git ref to archive.
+
+    Returns:
+        Mapping of section name to its entries.
+    """
     tree = Path(tempfile.mkdtemp(prefix='ot-redcheck.'))
     try:
         arc = subprocess.Popen(['git', '-C', str(REPO), 'archive', ref], stdout=subprocess.PIPE)
@@ -193,6 +205,7 @@ def snapshot(ref: str) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Compare the feature inventory of two refs and report differences not on the accept list."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest='mode', required=True)
     s = sub.add_parser('snapshot')

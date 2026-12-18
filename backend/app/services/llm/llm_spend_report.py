@@ -1,4 +1,6 @@
-"""Per-user LLM spend for the admin (issue #790): tokens from the enforcement counters, dollars
+"""Per-user LLM spend for the admin (issue #790).
+
+Per-user LLM spend for the admin (issue #790): tokens from the enforcement counters, dollars
 estimated from ``usage_event``.
 
 Tokens come from ``llm_token_budget`` (the numbers a limit is enforced against): today's

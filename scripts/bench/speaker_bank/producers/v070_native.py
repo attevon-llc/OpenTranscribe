@@ -30,6 +30,8 @@ MODELS_ENV = 'OT_BANK_NATIVE_MODELS_DIR'
 
 
 class V070NativeProducer:
+    """Produces chunk and speaker output with the v0.7.0 native diarizer sidecar."""
+
     name = 'v070-native'
     kinds: tuple[str, ...] = ('chunk', 'speaker')
     extras: dict[str, tuple[str, ...]] = {
@@ -38,6 +40,7 @@ class V070NativeProducer:
     }
 
     def __init__(self, base_url: str | None = None, models_dir: Path | None = None) -> None:
+        """Create the producer from a base URL and the sidecar model export directory."""
         self.base_url = base_url
         env = os.environ.get(MODELS_ENV)
         self.models_dir = models_dir or (Path(env) if env else None)
@@ -51,6 +54,7 @@ class V070NativeProducer:
         return {p.relative_to(self.models_dir).as_posix(): sha256_file(p) for p in files}
 
     def key_document(self, kind: str) -> dict[str, Any]:
+        """Return the key document that identifies the output of ``kind``."""
         model = model_ref('diar-native-community-1', REPOSITORY, 'sidecar-export', self._weights())
         identity = {
             'producer': self.name,
@@ -73,8 +77,7 @@ class V070NativeProducer:
     def produce(
         self, recording: Recording, labels: list[dict[str, Any]], kinds: list[str]
     ) -> dict[str, Product]:
-        import os as _os
-
+        """Diarize one recording with the native sidecar and return the requested kinds."""
         from app.services.transcription.config import TranscriptionConfig
         from app.transcription import diarizer_native
 
@@ -84,7 +87,7 @@ class V070NativeProducer:
         )
         client.load_model()
         out, wav = client._post_own_copy(samples, diarizer_native._diarize_budget_s(samples), False)
-        _os.unlink(wav)
+        Path(wav).unlink()
         excl = [
             (float(s['start']), float(s['end']), str(s['speaker']))
             for s in out.get('exclusive_segments', [])
@@ -106,7 +109,7 @@ class V070NativeProducer:
             'rttm': outputs.rttm_text(recording.recording_id, excl),
             'full.rttm': outputs.rttm_text(recording.recording_id, full),
             'hyp.json': outputs.hyp_document(recording, self.name, excl, {'engine': 'diar-native', 'num_speakers': out.get('num_speakers', len(present))}),
-        }  # fmt: skip
+        }  # fmt: skip # hand-aligned literal layout
         products: dict[str, Product] = {}
         if 'chunk' in kinds:
             products['chunk'] = Product({'centroids': centroids}, rows, files)

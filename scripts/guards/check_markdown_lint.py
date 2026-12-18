@@ -45,7 +45,7 @@ _VERSION = re.compile(r'markdownlint-cli2 v(?P<v>\d+\.\d+\.\d+)')
 
 def tool_version(tool: str) -> str:
     """Return the version ``markdownlint-cli2`` reports (its first output line), or ''."""
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # nosec B603 -- fixed argv
         [tool, '--help'], capture_output=True, text=True, check=False
     )
     match = _VERSION.search(proc.stdout + proc.stderr)
@@ -71,14 +71,14 @@ def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
     if found != PINNED:
         msg = f'{tool} {PINNED} required, got {found!r}'
         raise bl.ScanError(msg)
-    tracked = subprocess.run(  # fixed argv  # nosec B603 B607
+    tracked = subprocess.run(  # nosec B603 B607 -- fixed argv
         ['git', 'ls-files', '-z', '*.md'], cwd=root, capture_output=True, text=True, check=True
     ).stdout.split('\0')
     files = [f for f in tracked if f]
     if not files:
         msg = f'no tracked Markdown under {root}'
         raise bl.ScanError(msg)
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # nosec B603 -- fixed argv
         [tool, '--no-globs', *files], cwd=root, capture_output=True, text=True, check=False
     )
     if proc.returncode not in (0, 1):

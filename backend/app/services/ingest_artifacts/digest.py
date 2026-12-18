@@ -58,6 +58,7 @@ class SourceSentence:
 
     @property
     def word_count(self) -> int:
+        """Return the number of words in the digest."""
         return len(self.text.split())
 
 

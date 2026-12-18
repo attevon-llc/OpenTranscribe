@@ -109,13 +109,16 @@ class ASRDiarizationAdapter(DiarizationProvider):
 
     @property
     def provider_name(self) -> str:
+        """Return the wrapped ASR provider's identifier."""
         return self._asr.provider_name
 
     @property
     def model_name(self) -> str:
+        """Return the wrapped provider's model name."""
         return self._model_name
 
     def validate_connection(self) -> tuple[bool, str, float]:
+        """Check the wrapped provider's connection."""
         return self._asr.validate_connection()
 
     def diarize(

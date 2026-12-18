@@ -48,6 +48,7 @@ INSTALL = SCRIPTS / "ops" / "install-cosign.sh"
 PUBLISH_SH = SCRIPTS / "release" / "80-publish.sh"
 SMOKE_SH = SCRIPTS / "release" / "85-smoke.sh"
 BUILD_PUSH_SH = SCRIPTS / "build" / "docker-build-push.sh"
+BUILD_PUBLISH_LIB = SCRIPTS / "lib" / "docker-build-push" / "publish.sh"
 
 # No skipif: a renamed or deleted library must turn this module red, not into silent skips.
 pytestmark = pytest.mark.unit
@@ -918,7 +919,7 @@ def test_push_mode_signs_each_built_repo_once_per_digest_and_never_by_tag(signin
             "sed",
             "-n",
             "/^component_repo()/,/^}/p;/^sign_pushed_images()/,/^}/p",
-            str(BUILD_PUSH_SH),
+            str(BUILD_PUBLISH_LIB),
         ],
         capture_output=True,
         text=True,

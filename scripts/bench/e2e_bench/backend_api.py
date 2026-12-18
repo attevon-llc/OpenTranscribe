@@ -1,15 +1,18 @@
 """Backend HTTP access: auth, file metadata, reprocess, upload and task polling."""
 
 import logging
-import os
 import sys
 import time
+from pathlib import Path
+from typing import cast
 
 import requests
 
 from e2e_bench.config import POLL_INTERVAL, POLL_TIMEOUT
 
 logger = logging.getLogger(__name__)
+
+HTTP_TIMEOUT = 60
 
 
 def get_auth_token(backend_url: str, email: str, password: str, verify: bool = True) -> str:
@@ -18,9 +21,10 @@ def get_auth_token(backend_url: str, email: str, password: str, verify: bool = T
         f'{backend_url}/api/auth/token',
         data={'username': email, 'password': password},
         verify=verify,
+        timeout=HTTP_TIMEOUT,
     )
     resp.raise_for_status()
-    return resp.json()['access_token']
+    return cast(str, resp.json()['access_token'])
 
 
 def get_file_metadata(
@@ -34,6 +38,7 @@ def get_file_metadata(
         f'{backend_url}/api/files/{file_uuid}',
         headers={'Authorization': f'Bearer {token}'},
         verify=verify,
+        timeout=HTTP_TIMEOUT,
     )
     if resp.status_code == 200:
         data = resp.json()
@@ -56,6 +61,7 @@ def trigger_reprocess(backend_url: str, file_uuid: str, token: str, verify: bool
         f'{backend_url}/api/files/{file_uuid}/reprocess',
         headers={'Authorization': f'Bearer {token}'},
         verify=verify,
+        timeout=HTTP_TIMEOUT,
     )
     resp.raise_for_status()
     return True
@@ -77,18 +83,18 @@ def upload_file_via_api(
     import hashlib
     import mimetypes
 
-    path = os.path.abspath(fixture_path)
-    if not os.path.exists(path):
+    path = str(Path(fixture_path).resolve())
+    if not Path(path).exists():
         raise FileNotFoundError(path)
 
-    filename = os.path.basename(path)
+    filename = Path(path).name
     content_type, _ = mimetypes.guess_type(filename)
     content_type = content_type or 'application/octet-stream'
 
     # Client-side SHA-256 hash (matches uploadService.ts behavior)
     hash_start = time.time()
     h = hashlib.sha256()
-    with open(path, 'rb') as fp:
+    with Path(path).open('rb') as fp:
         for chunk in iter(lambda: fp.read(1024 * 1024), b''):
             h.update(chunk)
     file_hash = h.hexdigest()
@@ -102,7 +108,7 @@ def upload_file_via_api(
         headers.update(extra_headers)
 
     put_start = time.time()
-    with open(path, 'rb') as fp:
+    with Path(path).open('rb') as fp:
         files = {'file': (filename, fp, content_type)}
         resp = requests.post(
             f'{backend_url}/api/files',
@@ -149,6 +155,7 @@ def poll_task_completion(
             f'{backend_url}/api/files/{file_uuid}',
             headers={'Authorization': f'Bearer {token}'},
             verify=verify,
+            timeout=HTTP_TIMEOUT,
         )
         if resp.status_code == 200:
             status = resp.json().get('status', '')

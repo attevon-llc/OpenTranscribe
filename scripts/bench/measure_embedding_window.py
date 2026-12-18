@@ -39,10 +39,10 @@ half the ~256 the addendum assumed.
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import math
-import urllib.request
+
+import requests
 
 #: Appended probe. Rare enough that its presence must move any vector that can see it.
 TAIL = 'zebra kaleidoscope quantum marmalade'
@@ -92,11 +92,11 @@ logger = logging.getLogger(__name__)
 
 
 def _post(url: str, payload: dict) -> dict:
-    request = urllib.request.Request(
-        url, data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json'}
-    )
-    with urllib.request.urlopen(request, timeout=120) as response:  # operator-supplied host
-        result: dict = json.load(response)
+    if not url.startswith(('http://', 'https://')):
+        raise ValueError(f'url must be http(s), got {url!r}')
+    response = requests.post(url, json=payload, timeout=120)  # operator-supplied host
+    response.raise_for_status()
+    result: dict = response.json()
     return result
 
 
@@ -110,6 +110,7 @@ def embed(base: str, model_id: str, texts: list[str]) -> list[list[float]]:
 
 
 def cosine(a: list[float], b: list[float]) -> float:
+    """Return the cosine similarity of two equal-length vectors."""
     dot = sum(x * y for x, y in zip(a, b, strict=True))
     return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
 
@@ -129,6 +130,7 @@ def find_cutoff(base: str, model_id: str, words: list[str], high: int) -> int:
 
 
 def deployed_model_id(base: str) -> str:
+    """Return the id of the first deployed OpenSearch ML model."""
     body = _post(
         f'{base}/_plugins/_ml/models/_search',
         {'query': {'match_all': {}}, 'size': 1, '_source': ['model_id']},
@@ -137,6 +139,7 @@ def deployed_model_id(base: str) -> str:
 
 
 def real_corpus_words(base: str, index: str) -> list[str]:
+    """Return words from indexed transcript content to pad probe texts with."""
     body = _post(
         f'{base}/{index}/_search',
         {'size': 40, '_source': ['content'], 'query': {'match_all': {}}},
@@ -146,6 +149,7 @@ def real_corpus_words(base: str, index: str) -> list[str]:
 
 
 def main() -> int:
+    """Measure the embedding model's effective input window and print the result."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         '--opensearch',

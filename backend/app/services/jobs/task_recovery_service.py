@@ -1,5 +1,4 @@
-"""
-Task recovery service for handling recovery operations.
+"""Task recovery service for handling recovery operations.
 
 This service is responsible for performing recovery actions on tasks and files
 identified as problematic. It follows the single responsibility principle

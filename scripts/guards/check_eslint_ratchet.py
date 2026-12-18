@@ -114,6 +114,7 @@ def parse(raw: str, root: Path) -> tuple[dict[str, int], list[str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check eslint findings against the baseline; return non-zero on regression."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--root', type=Path, default=None, help='repo root (default: auto-detect)')
     parser.add_argument('--baseline', type=Path, default=None)

@@ -116,7 +116,7 @@ def _shared_hosts(client) -> set[str]:
 def _shared_context_owner_ids(client) -> set[str]:
     resp = client.get("/api/user-settings/organization-context/shared")
     assert resp.status_code == 200, resp.text
-    return {c["user_id"] for c in resp.json()["shared_contexts"]}
+    return {c["user_uuid"] for c in resp.json()["shared_contexts"]}
 
 
 # --------------------------------------------------------------------------- #
@@ -158,28 +158,28 @@ def test_org_member_in_personal_scope_sees_only_personal_shares(client, world):
 
 def test_shared_org_context_visible_to_same_org_member(client, world):
     with _acting_as(world.a2, world.org_a.id):
-        assert str(world.a1.id) in _shared_context_owner_ids(client)
+        assert str(world.a1.uuid) in _shared_context_owner_ids(client)
 
 
 def test_shared_org_context_hidden_from_other_org(client, world):
     with _acting_as(world.b1, world.org_b.id):
         owners = _shared_context_owner_ids(client)
-    assert str(world.a1.id) not in owners
-    assert str(world.p1.id) not in owners
+    assert str(world.a1.uuid) not in owners
+    assert str(world.p1.uuid) not in owners
 
 
 def test_shared_org_context_personal_scope_sees_only_personal(client, world):
     with _acting_as(world.p2, None):
         owners = _shared_context_owner_ids(client)
-    assert str(world.a1.id) not in owners
-    assert str(world.p1.id) in owners
+    assert str(world.a1.uuid) not in owners
+    assert str(world.p1.uuid) in owners
 
 
 def test_use_shared_org_context_rejected_across_orgs(client, world):
     with _acting_as(world.b1, world.org_b.id):
         resp = client.post(
             "/api/user-settings/organization-context/use-shared",
-            json={"user_id": str(world.a1.id)},
+            json={"user_uuid": str(world.a1.uuid)},
         )
     assert resp.status_code == 404, resp.text
     stored = (
@@ -197,10 +197,10 @@ def test_use_shared_org_context_allowed_within_org(client, world):
     with _acting_as(world.a2, world.org_a.id):
         resp = client.post(
             "/api/user-settings/organization-context/use-shared",
-            json={"user_id": str(world.a1.id)},
+            json={"user_uuid": str(world.a1.uuid)},
         )
     assert resp.status_code == 200, resp.text
-    assert resp.json()["using_shared_from"] == str(world.a1.id)
+    assert resp.json()["using_shared_from"] == str(world.a1.uuid)
 
 
 # --------------------------------------------------------------------------- #

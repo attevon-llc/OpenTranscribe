@@ -66,6 +66,7 @@ class SupportGrantView:
 
     @property
     def is_org_grant(self) -> bool:
+        """Return whether the bypass comes from an organisation-level grant."""
         return self.organization_id is not None
 
 
@@ -88,10 +89,12 @@ class PlatformBypass:
 
     @classmethod
     def none(cls) -> PlatformBypass:
+        """Return the empty bypass that grants nothing."""
         return cls()
 
     @property
     def under_grant(self) -> bool:
+        """Return whether the bypass comes from an active grant."""
         return self.grant is not None
 
     @property

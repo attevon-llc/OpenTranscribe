@@ -1,5 +1,4 @@
-"""
-Speaker Clustering Service for pre-clustering unnamed speakers across files.
+"""Speaker Clustering Service for pre-clustering unnamed speakers across files.
 
 Uses a hybrid approach:
 - Real-time: kNN against cluster centroids in OpenSearch + threshold assignment
@@ -56,6 +55,7 @@ class SpeakerClusteringService:
     """
 
     def __init__(self, db: Session):
+        """Initialize the SpeakerClusteringService."""
         self.db = db
         # A clustering pass relabels many speakers across many files at once, and
         # every one of those files was indexed long ago. Renames are recorded as

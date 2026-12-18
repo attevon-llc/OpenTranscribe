@@ -64,6 +64,7 @@ def dotted_name(node: ast.AST) -> str:
 
 
 def last_name(node: ast.AST) -> str:
+    """Return the final attribute or variable name of an expression, or an empty string."""
     if isinstance(node, ast.Attribute):
         return node.attr
     if isinstance(node, ast.Name):
@@ -231,6 +232,7 @@ def enclosing_scopes(tree: ast.AST) -> dict[ast.AST, str]:
 
 
 def nearest_scope(node: ast.AST, owner: dict[ast.AST, str], parents: dict[ast.AST, ast.AST]) -> str:
+    """Return the name of the closest enclosing function or class, or ``<module>``."""
     current: ast.AST | None = node
     while current is not None:
         if owner.get(current):
@@ -239,41 +241,37 @@ def nearest_scope(node: ast.AST, owner: dict[ast.AST, str], parents: dict[ast.AS
     return '<module>'
 
 
-def scan_source(source: str, rel: str) -> list[Finding]:
-    """Scan one module's source. Returns findings in deterministic (line) order."""
-    try:
-        tree = ast.parse(source)
-    except SyntaxError as exc:
-        return [
-            Finding('session-subprocess', rel, exc.lineno or 0, '<parse>', f'syntax error: {exc}')
-        ]
+class _Collector:
+    """Findings for one module, de-duplicated on ``(category, line, scope)``."""
 
-    parents: dict[ast.AST, ast.AST] = {}
-    for parent in ast.walk(tree):
-        for child in ast.iter_child_nodes(parent):
-            parents[child] = parent
-    owner = enclosing_scopes(tree)
-    bound = client_bindings(tree)
+    def __init__(self, rel: str) -> None:
+        self.rel = rel
+        self.findings: list[Finding] = []
+        self._seen: set[tuple[str, int, str]] = set()
 
-    findings: list[Finding] = []
-    seen: set[tuple[str, int, str]] = set()
-
-    def record(rule: Rule, call: ast.Call, scope: str, why: str) -> None:
-        key = (rule.category, call.lineno, scope)
-        if key in seen:
+    def add(self, category: str, call: ast.Call, scope: str, detail: str) -> None:
+        key = (category, call.lineno, scope)
+        if key in self._seen:
             return
-        seen.add(key)
-        findings.append(
-            Finding(
-                category=rule.category,
-                path=rel,
-                line=call.lineno,
-                scope=scope,
-                detail=f'{dotted_name(call.func) or last_name(call.func)}() {why}',
-            )
+        self._seen.add(key)
+        self.findings.append(
+            Finding(category=category, path=self.rel, line=call.lineno, scope=scope, detail=detail)
         )
 
-    # --- body rules: a slow call lexically inside a `with session_scope()` -------------
+    def record(self, rule: Rule, call: ast.Call, scope: str, why: str) -> None:
+        self.add(
+            rule.category, call, scope, f'{dotted_name(call.func) or last_name(call.func)}() {why}'
+        )
+
+
+def _body_rules(
+    tree: ast.AST,
+    owner: dict[ast.AST, str],
+    parents: dict[ast.AST, ast.AST],
+    bound: dict[str, str],
+    out: _Collector,
+) -> None:
+    """A slow call lexically inside a ``with session_scope()`` block."""
     for node in ast.walk(tree):
         if not isinstance(node, ast.With | ast.AsyncWith):
             continue
@@ -286,11 +284,15 @@ def scan_source(source: str, rel: str) -> list[Finding]:
                     continue
                 rule = classify(inner, bound)
                 if rule is not None:
-                    record(rule, inner, scope, 'runs with a DB transaction open')
+                    out.record(rule, inner, scope, 'runs with a DB transaction open')
         # A `with ThreadPoolExecutor(...)` inside the session body is caught above by its
         # constructor call; `as_completed`/`submit` inside it are the same block.
 
-    # --- interprocedural rule: a function that ACCEPTS a session and does slow work ----
+
+def _param_rules(
+    tree: ast.AST, owner: dict[ast.AST, str], bound: dict[str, str], out: _Collector
+) -> None:
+    """A function that ACCEPTS a session and does slow work."""
     for node in ast.walk(tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
@@ -311,33 +313,44 @@ def scan_source(source: str, rel: str) -> list[Finding]:
         for inner in ast.walk(node):
             if not isinstance(inner, ast.Call):
                 continue
-            rule = classify(inner, bound)
-            if rule is None:
+            if classify(inner, bound) is None:
                 continue
             if released_after is not None and inner.lineno > released_after:
                 continue
-            key = ('session-param-slow-work', inner.lineno, scope)
-            if key in seen:
-                continue
-            seen.add(key)
-            findings.append(
-                Finding(
-                    category='session-param-slow-work',
-                    path=rel,
-                    line=inner.lineno,
-                    scope=scope,
-                    detail=(
-                        f'{dotted_name(inner.func) or last_name(inner.func)}() runs inside a '
-                        f'function that accepts a caller-owned session ({param!r})'
-                    ),
-                )
+            out.add(
+                'session-param-slow-work',
+                inner,
+                scope,
+                f'{dotted_name(inner.func) or last_name(inner.func)}() runs inside a '
+                f'function that accepts a caller-owned session ({param!r})',
             )
 
-    findings.sort(key=lambda f: (f.line, f.category))
-    return findings
+
+def scan_source(source: str, rel: str) -> list[Finding]:
+    """Scan one module's source. Returns findings in deterministic (line) order."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:
+        return [
+            Finding('session-subprocess', rel, exc.lineno or 0, '<parse>', f'syntax error: {exc}')
+        ]
+
+    parents: dict[ast.AST, ast.AST] = {}
+    for parent in ast.walk(tree):
+        for child in ast.iter_child_nodes(parent):
+            parents[child] = parent
+    owner = enclosing_scopes(tree)
+    bound = client_bindings(tree)
+
+    out = _Collector(rel)
+    _body_rules(tree, owner, parents, bound, out)
+    _param_rules(tree, owner, bound, out)
+    out.findings.sort(key=lambda f: (f.line, f.category))
+    return out.findings
 
 
 def scan_file(path: Path, root: Path) -> list[Finding]:
+    """Scan one file, skipping any that is not valid UTF-8."""
     try:
         source = path.read_text()
     except UnicodeDecodeError:

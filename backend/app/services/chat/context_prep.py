@@ -144,8 +144,9 @@ def _run_serial_pipeline(
     recorder: TraceRecorder | None = None,
     exclude_file_uuids: list[str] | None = None,
 ) -> tuple[RetrievalResult, AggregationResult | None]:
-    """Phases 2+3 of `_prepare_context`: the pre-#403 counted-then-retrieve
-    pipeline, unchanged — this is the path every turn takes with the planner
+    """Phases 2+3 of ``_prepare_context``: the counted-then-retrieve pipeline.
+
+    The pre-#403 pipeline, unchanged: this is the path every turn takes with the planner
     off (or when it fired nothing), and it must stay BYTE IDENTICAL to before
     the fan-out existed. Split out purely to keep `_prepare_context` under
     ruff's complexity limit, the same reasoning `_resolve_plan`/`_resolve_

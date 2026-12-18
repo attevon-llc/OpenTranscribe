@@ -89,6 +89,8 @@ def list_clusters(
         per_page: Items per page.
         has_label: Filter by whether cluster has a label.
         search: Search in cluster labels.
+        organization_id: Active tenant scope, or None for personal scope.
+        self: The service instance.
 
     Returns:
         Dict with items, next_cursor, per_page, the section counts and, on the first page
@@ -343,6 +345,8 @@ def get_cluster_detail(
     Args:
         cluster_uuid: Cluster UUID.
         user_id: Owner user ID.
+        organization_id: Active tenant scope, or None for personal scope.
+        self: The service instance.
 
     Returns:
         Cluster detail dict, or None if not found.

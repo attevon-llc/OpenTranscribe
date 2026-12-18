@@ -114,6 +114,7 @@ def build_lock(specs: tuple[InputSpec, ...], paths: CorpusPaths) -> dict[str, An
 
 
 def write_lock(lock: dict[str, Any], directory: Path) -> Path:
+    """Write the slice lock into ``directory`` and return its path."""
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / LOCK_NAME
     path.write_text(json.dumps(lock, indent=2, sort_keys=True) + '\n', encoding='utf-8')
@@ -121,6 +122,7 @@ def write_lock(lock: dict[str, Any], directory: Path) -> Path:
 
 
 def read_lock(path: Path) -> dict[str, Any]:
+    """Read the slice lock from a file or directory, failing when it is unreadable."""
     if path.is_dir():
         path = path / LOCK_NAME
     try:

@@ -13,6 +13,9 @@ import logging
 import os
 import time
 from collections.abc import Callable
+from collections.abc import Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
@@ -23,30 +26,40 @@ from .types import ASRResult
 from .types import ASRSegment
 from .types import ASRWord
 
+if TYPE_CHECKING:
+    from google.cloud.speech import RecognizeResponse
+    from google.cloud.speech import WordInfo
+
 logger = logging.getLogger(__name__)
 # Provider SDK errors can quote credentials in their message: log frames only.
 logger.addFilter(MessageFreeTracebackFilter())
 
 
 class GoogleASRProvider(ASRProvider):
+    """ASR provider for GoogleASR."""
+
     def __init__(
         self,
         api_key: str | None = None,
         model_name: str = "chirp-3",
         credentials_file: str | None = None,
     ):
+        """Initialize the GoogleASRProvider."""
         self._api_key = api_key
         self._model_name = model_name
         self._credentials_file = credentials_file
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "google"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def _set_creds(self) -> None:
@@ -76,7 +89,9 @@ class GoogleASRProvider(ASRProvider):
             sanitized = self._sanitize_error(str(e), self._api_key)
             return False, sanitized, ms
 
-    def _speaker_run_segment(self, words: list, tag: int | None, confidence: float) -> ASRSegment:
+    def _speaker_run_segment(
+        self, words: Sequence[WordInfo], tag: int | None, confidence: float
+    ) -> ASRSegment:
         """One segment for a contiguous run of words that share a Google speaker tag.
 
         Google speaker_tag semantics: 0 = unknown / no tag assigned (callers pass
@@ -95,7 +110,9 @@ class GoogleASRProvider(ASRProvider):
             ],
         )
 
-    def _diarized_segments(self, word_list: list, confidence: float) -> list[ASRSegment]:
+    def _diarized_segments(
+        self, word_list: Sequence[WordInfo], confidence: float
+    ) -> list[ASRSegment]:
         """Group contiguous words by speaker_tag into one segment per speaker run.
 
         Preserves temporal order rather than grouping all words for the same speaker
@@ -117,7 +134,9 @@ class GoogleASRProvider(ASRProvider):
             segments.append(self._speaker_run_segment(cur_ws, cur_tag, confidence))
         return segments
 
-    def _segments_from_response(self, response, config: ASRConfig) -> list[ASRSegment]:
+    def _segments_from_response(
+        self, response: RecognizeResponse, config: ASRConfig
+    ) -> list[ASRSegment]:
         """Turn a Google recognition response into ASR segments."""
         segments: list[ASRSegment] = []
         for res in response.results:
@@ -147,6 +166,7 @@ class GoogleASRProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             from google.api_core.exceptions import ResourceExhausted
             from google.api_core.exceptions import TooManyRequests
@@ -157,10 +177,10 @@ class GoogleASRProvider(ASRProvider):
             ) from err
 
         # Validate the file exists before attempting network I/O.
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "Google transcribe start: file=%s model=%s diarize=%s lang=%s",
@@ -175,7 +195,7 @@ class GoogleASRProvider(ASRProvider):
             progress_callback(0.1, "Uploading to Google Cloud Speech…")
 
         client = speech.SpeechClient()
-        with open(audio_path, "rb") as f:
+        with Path(audio_path).open("rb") as f:
             audio_content = f.read()
 
         audio = speech.RecognitionAudio(content=audio_content)

@@ -154,8 +154,9 @@ def compare(
         else:
             matched += 1
             report.append(f'MATCH     {svc} {want[:19]}')
-    for svc in sorted(set(running) - set(record)):
-        report.append(f'UNCHECKED {svc} (not in the record)')
+    report.extend(
+        f'UNCHECKED {svc} (not in the record)' for svc in sorted(set(running) - set(record))
+    )
     missing = [svc for svc in required if svc not in running or svc not in record]
     if mismatched:
         return EXIT_MISMATCH, report

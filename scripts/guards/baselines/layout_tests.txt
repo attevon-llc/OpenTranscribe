@@ -65,7 +65,6 @@ backend/tests/test_profile_ids_org_scoping.py	1	a loose test file that TST-8 mov
 backend/tests/test_search_quality.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/test_selective_reprocess.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/test_speaker_constraints.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/test_speaker_gender_confirm.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/test_speaker_profile_sharing.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/test_speaker_tenant_gating.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/test_subtitle_archive.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty

@@ -222,7 +222,7 @@ def from_transcript(
     reference: dt.date | None = None,
     opening_segments: int = OPENING_SEGMENTS,
 ) -> DateCandidate | None:
-    """The meeting stating its own date out loud — **the source unique to this product.**
+    """The meeting stating its own date out loud — **the source unique to this product.**.
 
     Two conditions, both required, and both there to keep a mention from becoming a claim:
 

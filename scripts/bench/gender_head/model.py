@@ -14,6 +14,7 @@ import math
 from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 from safetensors import safe_open
@@ -172,7 +173,7 @@ def participant_weights(participants: Sequence[str], is_male: np.ndarray) -> np.
     weights = np.array(
         [0.5 / n_cls[cls_of[p]] / rows_of[p] for p in participants], dtype=np.float64
     )
-    return weights * (len(weights) / weights.sum())
+    return cast(np.ndarray, weights * (len(weights) / weights.sum()))
 
 
 def fit_linear(

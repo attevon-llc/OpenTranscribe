@@ -158,6 +158,7 @@ def token_timestamps(model, features, valid: int) -> dict:
 
 
 def main() -> None:
+    """Run the synthetic model through transformers and write the oracle outputs under ``--out``."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

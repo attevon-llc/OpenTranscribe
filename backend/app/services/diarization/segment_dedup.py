@@ -1,5 +1,4 @@
-"""
-Vectorized segment deduplication for transcription output.
+"""Vectorized segment deduplication for transcription output.
 
 Whisper's batched pipeline can return both coarse VAD-chunked segments AND
 their fine-grained sentence subsegments, creating overlapping/duplicate
@@ -43,8 +42,7 @@ def deduplicate_segments(
     segments: list[dict],
     overlap_threshold: float = 0.6,
 ) -> list[dict]:
-    """
-    Remove duplicate/overlapping segments from WhisperX output.
+    """Remove duplicate/overlapping segments from WhisperX output.
 
     Uses vectorized numpy operations for O(n log n) performance.
 
@@ -304,9 +302,10 @@ def _compute_coverage(
     target_start: float,
     target_end: float,
 ) -> float:
-    """
-    Compute what fraction of [target_start, target_end] is covered by
-    the union of intervals defined by sorted_starts and sorted_ends.
+    """Compute the fraction of the target span covered by the interval union.
+
+    Compute what fraction of [target_start, target_end] is covered by the union of intervals
+    defined by sorted_starts and sorted_ends.
 
     Uses a merge-intervals approach for O(n) performance.
 
@@ -545,8 +544,7 @@ def clean_segments(
     enable_sentence_splitting: bool = True,
     enable_dedup: bool = True,
 ) -> list[dict]:
-    """
-    Full segment cleaning pipeline: sentence split, dedup, clamp overlaps.
+    """Full segment cleaning pipeline: sentence split, dedup, clamp overlaps.
 
     This replaces the segment merging that WhisperX's align() function
     previously performed, using native word timestamps from faster-whisper.

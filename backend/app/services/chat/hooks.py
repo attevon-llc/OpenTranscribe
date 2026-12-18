@@ -35,6 +35,7 @@ class ChatQuotaExceededError(DomainError):
     status_code = 402
 
     def __init__(self, detail: str = "Chat quota exceeded"):
+        """Initialize the ChatQuotaExceededError."""
         super().__init__(detail)
 
 
@@ -115,9 +116,11 @@ def clear_hooks() -> None:
 
 
 def fire_before_message(ctx: ChatDispatchContext) -> None:
-    """Run pre-send hooks. ChatQuotaExceededError propagates (blocks the message);
-    any other hook failure is contained so a broken cloud layer can never stop
-    community chat."""
+    """Run pre-send hooks.
+
+    ChatQuotaExceededError propagates (blocks the message); any other hook failure is
+    contained so a broken cloud layer can never stop community chat.
+    """
     for hook in _before_message_hooks:
         try:
             hook(ctx)
@@ -128,8 +131,11 @@ def fire_before_message(ctx: ChatDispatchContext) -> None:
 
 
 def fire_message_complete(ctx: ChatCompletionContext) -> None:
-    """Run completion hooks. Failures are contained — a metering problem must
-    never turn a delivered answer into an error."""
+    """Run completion hooks.
+
+    Failures are contained — a metering problem must never turn a delivered answer into an
+    error.
+    """
     for hook in _message_complete_hooks:
         try:
             hook(ctx)

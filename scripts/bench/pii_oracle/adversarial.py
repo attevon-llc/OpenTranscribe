@@ -331,6 +331,5 @@ def phone_inputs() -> list[str]:
         out.append(
             f'{rng.choice(FILLER)} {rng.choice(CONTEXT["PHONE"])} {value} {rng.choice(FILLER)}'
         )
-    for _ in range(150):
-        out.append(' '.join(rng.choice(PHONES) for _ in range(rng.randint(1, 3))))
+    out.extend(' '.join(rng.choice(PHONES) for _ in range(rng.randint(1, 3))) for _ in range(150))
     return out

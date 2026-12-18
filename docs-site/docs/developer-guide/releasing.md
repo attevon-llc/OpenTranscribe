@@ -112,72 +112,49 @@ Re-run `build` without the flag (it removes the file) to build every leg before 
 
 ## Stages
 
+`./scripts/release/release.sh explain <stage>` prints what a stage does and whether it is reversible; the
+gates are in `scripts/release/release-criteria.yaml` and the knobs in each `NN-<stage>.sh` header.
+
 | Stage | Does | Leaves this machine? |
 |---|---|---|
-| `preflight` | Version agreement, clean worktree, remote ARM64 builder reachable, scanners present, `HUGGINGFACE_TOKEN`, model fixtures, disk, deployment matrix, CHANGELOG section (early notice), live-stack state (informational) | no |
-| `bump` | Writes all five version sources, promotes `[Unreleased]`, refreshes the committed roadmap snapshot, re-verifies, then commits `chore(release): bump version to X.Y.Z` | no |
-| `verify` | Fast gate: consistency, deployment matrix, manifest, structural tests, docs build, visual-baseline freshness, dependency audit (no critical/high advisory in the release tree) | no |
-| `build` | Local images with the version build-args — **pushes nothing**. `BUILD_TIME` and `SOURCE_DATE_EPOCH` come from the commit (`scripts/lib/build-identity.sh`), so one commit builds to one set of image IDs. Writes `legs.tsv` and `legs.meta` (sha, clean tree, host-arch-only) and, on a re-run at the same clean HEAD whose leg tags still name the recorded IDs, reuses them instead of building (`RELEASE_BUILD_FORCE=1` rebuilds). Opt-in `OT_BUILD_HOST_CONCURRENT=true` (default off, `OT_BUILD_HOST_JOBS`, default 2) builds the host-arch legs concurrently with per-leg logs replayed in order; every leg must still pass | no |
-| `test` | `run-dev-tests.sh --backend-only --e2e-smoke` (the integration gate plus the smoke E2E subset) on its **own isolated `--fresh` stack**, running the **legs `build` made** (`start dev --fresh rel-<version> --local-images vX.Y.Z`: the dev chain the suites are written against, on the shipped backend and engine images; it exits 3 when `legs.tsv` is missing), started once with the union of the overlays both `run-dev-tests.sh` calls need (asked via `--print-overlay-flags`, so neither call recreates the app tier) (name `rel-<version>`, port offset 400, NAS overlay never loaded, destroyed before and after with `fresh-destroy --keep-images`; the dev stack is neither needed nor touched). Override with `RELEASE_TEST_FRESH_NAME`, `RELEASE_TEST_PORT_OFFSET`; `RELEASE_TEST_KEEP=1` keeps it for diagnosis. A **preflight** runs before the build and again once the stack is healthy and exits 3 with the reason if: another `release.sh`/`run-dev-tests.sh`/`run-integration-tests.sh` or another `otfresh-*` stack is running; a scratch OpenSearch index takes over `RELEASE_TEST_OS_MAX_SECONDS` (5) to create and delete, or any cluster/index block is set; the data volumes are not tmpfs; or 1-min load is not below `RELEASE_TEST_MAX_LOAD` (40). It clears nothing. It records the image ID of every running service (`scripts/test/stack-images.py`, `tested-images.tsv`) and requires the backend and `ot-engine` IDs to equal the host-arch legs in `legs.tsv` (criterion `tested-images-recorded`). The engine role smoke runs once per stage: the second `run-dev-tests.sh` call gets `OT_ENGINE_SMOKE_AT_ENTRY=parent` | no |
-| `scan` | Reports are staged in the gitignored `.release/<version>/scan-reports/` (override `OT_SCAN_DIR`), so a scan never dirties tracked files; only `finish` copies the publishable set into `security/reports/`. Trivy/Grype against the **locally built** images, plus `scripts/guards/check-image-hygiene.sh` on every per-leg tag (`images-carry-no-dev-artifacts`: a leaked `mutants/`, test DB, cache, key or `.env` fails; an image it cannot inspect is `not-measured`). Vulnerability DBs are fetched once and pinned for every leg (`trivy image --download-db-only`, `grype db update`; `SCAN_DB_UPDATE=false` uses the DB on disk), and both DB versions are recorded in each `*-scan-verdict.json`. Components scan as background jobs (`SCAN_JOBS`, default 3, Trivy on `--cache-backend memory` while concurrent); inside a leg Trivy starts beside syft and only Grype waits for the SBOM. Every tool logs a `[scan-time]` start and end line per tool per leg | no |
-| `rehearse` | Cold-cache model download, then fresh-install, upgrade and lite-mode scenarios; **needs the live stack stopped** (it can stop and restore it for you, with approval). By default it installs from `origin/<branch>` and requires that to equal HEAD; `RELEASE_REHEARSE_SOURCE=local` installs from the local commit instead (see [Rehearsing an unpushed commit](#rehearsing-an-unpushed-commit)) | no |
-| `tag` | Refuses unless the ledger's `test`/`build`/`scan`/`rehearse` steps are `done` or `overridden` **at HEAD, or at an ancestor with only evidence-neutral paths changed since** (`artifacts-match-tagged-commit`; the per-stage neutral set is `evidence_neutral_paths` in `release-criteria.yaml`: CHANGELOG, `docs/**` and root `*.md` for all four, plus `docs-site/**` and `.release/**` for `test`/`rehearse` only because the docs image bakes `docs-site/` in; every stale stage named; `--force-tag "reason"` overrides). A commit that touched only `backend/tests/**` on top of those keeps `build`/`scan`/`rehearse` evidence only when every leg's local image ID still equals the one `build` recorded (`legs.tsv`) and `scripts/release-tests/**` is byte-identical; the reuse is written to `steps/<stage>.reuse` and `test` always re-runs. Then `shipped-images-equal-tested`: the host-arch backend and engine legs in `legs.tsv` must be, by image ID, the images `test` recorded running (`scripts/release/tested-legs-lib.sh`, the check `test` made); a rebuild after `test` fails here (missing record = not measured). Then annotated tag + push; cuts `release/<major>.<minor>` from the tag, or on a patch fast-forwards it to the tag (plain push, never forced; a branch that has diverged is refused with exit 1) | **yes** |
-| `publish` | Pushes the **already-built** legs (`docker push`, no rebuild, no re-scan) and assembles the `:vX.Y.Z` indexes; `:vX.Y.Z` only. Refuses before any push (exit 3) unless it can [sign](./release-signing.md#signing-the-published-images); then signs each index by digest and attaches each leg's SBOM as an attestation | **yes** |
-| `smoke` | Install from Docker Hub; first `cosign verify` every published index against the committed public key; verify each image's capability (CUDA vs CPU) and architecture; **needs the live stack stopped** (stops and restores it with the same approval as `rehearse`) | no |
-| `promote` | Move `:latest` **by digest** — refuses to move it backwards on a backport, or onto an index that does not verify; then verifies `:latest` | **yes** |
-| `finish` | GitHub release + assets | **yes** |
+| `preflight` | Version agreement, clean worktree, remote ARM64 builder reachable, scanners, `HUGGINGFACE_TOKEN`, model fixtures, disk, deployment matrix, CHANGELOG section | no |
+| `bump` | Writes the version sources, promotes `[Unreleased]`, refreshes the roadmap snapshot, commits `chore(release): bump version to X.Y.Z` | no |
+| `verify` | Fast gate: consistency, deployment matrix, manifest, structural tests, docs build, visual-baseline freshness, dependency audit | no |
+| `build` | Local images only (pushes nothing). `BUILD_TIME` and `SOURCE_DATE_EPOCH` come from the commit, so one commit builds to one set of image IDs. Writes `legs.tsv` (leg tag to image ID) and reuses it on a re-run at the same clean HEAD (`RELEASE_BUILD_FORCE=1` rebuilds) | no |
+| `test` | `run-dev-tests.sh --backend-only --e2e-smoke` on its own `--fresh` stack (`rel-<version>`, port offset 400, never the dev stack) running the legs `build` made; exit 3 when `legs.tsv` is missing. Records every running image ID (`tested-images.tsv`) and requires the backend and `ot-engine` IDs to equal the host-arch legs | no |
+| `scan` | Trivy and Grype on the locally built images plus `check-image-hygiene.sh` on every leg. Reports stay in `.release/<version>/scan-reports/`; only `finish` copies them into `security/reports/` | no |
+| `rehearse` | Cold-cache model download, then the fresh-install, upgrade and lite scenarios ([details](./release-rehearsals.md)); needs the live stack stopped (it can stop and restore it, with approval) | no |
+| `tag` | Refuses unless `test`/`build`/`scan`/`rehearse` are `done` or `overridden` at HEAD, or at an ancestor with only evidence-neutral paths changed since (`evidence_neutral_paths` in the criteria file). Then `shipped-images-equal-tested`, annotated tag and push, and cuts or fast-forwards `release/<major>.<minor>` (never forced) | **yes** |
+| `publish` | Pushes the already-built legs and assembles the `vX.Y.Z` indexes (no rebuild, no re-scan). Refuses unless it can [sign](./release-signing.md#signing-the-published-images); signs each index by digest and attaches the SBOM | **yes** |
+| `smoke` | Installs from Docker Hub, runs `cosign verify` on every index against the committed key, checks each image's capability and architecture; needs the live stack stopped | no |
+| `promote` | Moves `:latest` by digest; refuses to move it backwards or onto an index that does not verify | **yes** |
+| `finish` | GitHub release and assets | **yes** |
 
 ### Ordering rules that must not be reordered
 
-- **`build` → `scan` → `rehearse` → `publish`.** The bytes that reach Docker
-  Hub are the bytes `build` produced and `scan`/`rehearse` validated: `build`
-  records every leg's local image ID in `.release/<v>/legs.tsv`, and `publish`
-  refuses (exit 1, naming the leg, before any push) when a leg's ID no longer
-  matches, then pushes the local leg tags with `docker push` and assembles each
-  `vX.Y.Z` index from the pushed digests with `imagetools create`. It never
-  rebuilds and never re-scans. `:latest` moves only in `promote`, by digest.
-  Rebuilding after `scan`/`rehearse` therefore needs a fresh `scan`/`rehearse`
-  before `publish` (the ledger records the new IDs, so publish itself would
-  not catch a rebuild that was never re-validated).
-- **`tag` before `publish`**, so CI validates the metadata while the 13.8 GB
-  build runs.
-- **`promote` and `finish` last.** The GitHub Release is what the installer
-  resolves for "latest". There must never be a window where `releases/latest`
-  names a version whose images do not exist yet.
-- **`:latest` moves by `docker buildx imagetools create`**, a manifest copy — so
-  `:latest` and `:vX.Y.Z` are provably the same bytes, not two builds that happen
-  to share a source tree.
-- **The release branch is cut at `tag`, from the tag it just pushed — never from
-  `master`.** `70-tag.sh` derives `release/<major>.<minor>` from the version
-  (`v0.5.1` → `release/0.5`) after the tag exists, then asserts the tag is an
-  ancestor of `origin/release/<major>.<minor>` — asking origin, not the local
-  ref, because that is what a hotfix operator will clone. On a
-  patch the branch already exists, so a tag cut from somewhere other than
-  this branch fails right here; on the first cut of a minor the branch is
-  created from the tag, so the ancestry check holds by construction.
-- **`promote` refuses to move `:latest` backwards.** It resolves the newest
-  published release from git tags × Docker Hub before touching anything; if the
-  version being promoted is OLDER than that, the copy is skipped and `:latest`
-  is left alone — a pass, not a failure. See
+- **`build` then `scan` then `rehearse` then `publish`.** The bytes that reach Docker Hub are the ones
+  `build` produced and `scan`/`rehearse` validated. `publish` refuses (exit 1, naming the leg, before any
+  push) when a leg's ID no longer matches `legs.tsv`. A rebuild after `scan`/`rehearse` needs a fresh
+  `scan`/`rehearse`. `:latest` moves only in `promote`, by `imagetools create`, so `:latest` and `:vX.Y.Z`
+  are provably the same bytes.
+- **`tag` before `publish`**, so CI validates the metadata while the 13.8 GB build runs.
+- **`promote` and `finish` last.** The installer resolves "latest" from the GitHub Release, so no window may
+  exist where it names a version whose images do not exist yet.
+- **The release branch is cut at `tag`, from the tag it just pushed, never from `master`.** `70-tag.sh`
+  derives `release/<major>.<minor>` (`v0.5.1` gives `release/0.5`) and asserts the tag is an ancestor of
+  `origin/release/...`, asking origin, not the local ref.
+- **`promote` refuses to move `:latest` backwards.** An older version is a pass, not a failure; see
   [Cutting a patch release](#cutting-a-patch-release).
 
 ## Rehearsing an unpushed commit
 
-The scenarios download every `release-manifest.txt` file from `<raw base>/<branch>/`, by default
-`raw.githubusercontent.com`, so the default (`origin`) mode needs the branch pushed and equal to HEAD.
-`RELEASE_REHEARSE_SOURCE=local ./scripts/release/release.sh rehearse X.Y.Z` serves the local commit instead:
-`scripts/release/rehearse-local-source.sh` refuses a tree with uncommitted tracked changes, extracts
-`git archive HEAD` of the manifest's files under `.release/<version>/rehearse-src/`, and serves them as
-`<base>/vX.Y.Z/<path>` from Python's `http.server` wrapped in TLS on a free `127.0.0.1` port (a throwaway
-certificate, trusted through `CURL_CA_BUNDLE`; the installer fetches the signed file list over https only).
-It builds `release-artifacts.sums` for HEAD with the same builder `finish` signs, signs it with a throwaway
-P-256 key (never the release key, which only signs at `finish`), and gives the scenarios HEAD's installer
-with only its embedded keyring replaced by that key; it fails unless the copy differs from HEAD nowhere
-else. Scenarios A and C then install `OPENTRANSCRIBE_VERSION=vX.Y.Z`, the path a real `--version` user
-takes, with the signature and per-file hash checks on and no `--allow-unsigned`. Before any scenario
-runs, every served file is compared with `git show HEAD:<path>` and passed through the installer copy's
-own signature check. The server stops with the stage. Use `origin` (the default) for the real release run;
-the published key's half of the check is `finish`'s `signed-install-verified`.
+The scenarios download the `release-manifest.txt` files from the pushed branch, so the default mode needs
+the branch pushed and equal to HEAD. `RELEASE_REHEARSE_SOURCE=local ./scripts/release/release.sh rehearse X.Y.Z`
+serves the local commit instead (`scripts/release/rehearse-local-source.sh`): it refuses uncommitted tracked
+changes, serves `git archive HEAD` over TLS on a free `127.0.0.1` port, signs the file list with a throwaway key
+(never the release key) and swaps only that key into the installer copy. Scenarios A and C then take the
+`--version` path with the signature and hash checks on and no `--allow-unsigned`. Use `origin` for the real
+release run; the published key's half is `finish`'s `signed-install-verified`.
 
 ## How `run` schedules the stages
 
@@ -215,16 +192,13 @@ pushed (criterion `arm64-web-legs-run`, blocking: with no reachable `remote-arm6
 
 ## Running the test stage
 
-The `test` stage runs the dev gate against its own isolated `--fresh` stack, never the dev stack or
-live data, so its verdict does not depend on what a long-lived database happens to hold. It may run
-beside `build` then `scan`. Closing a release (git, docker, scratch, records, milestone) has a
-mechanical half in `scripts/release/release-tidy.sh`, which lists by default and acts only with `--yes`,
-delegating every deletion to `git branch -d`, `./opentr.sh fresh-destroy` (`rel-*` stacks only),
-`./opentr.sh test-cleanup` and `cargo clean --target-dir` (worktree build output). It also removes old
-rehearsal run folders (the newest per kind stays) and a stale full-copy engine model cache, and refuses
-both while a rehearsal is running. The runs folder defaults to `<main checkout>/.test-runs`
-(`OT_TEST_RUNS_DIR` overrides it), on the same filesystem as `models/` so the rehearsal's model cache
-hard-links the pinned weights instead of copying them.
+The `test` stage runs the dev gate on its own isolated `--fresh` stack, never the dev stack or live data
+(override with `RELEASE_TEST_FRESH_NAME`, `RELEASE_TEST_PORT_OFFSET`; `RELEASE_TEST_KEEP=1` keeps it). Its
+preflight exits 3 with the reason when another release or test run or `otfresh-*` stack is running, the data
+volumes are not tmpfs, or the load is over `RELEASE_TEST_MAX_LOAD`. Closing a release (git, docker, scratch,
+records) is `scripts/release/release-tidy.sh`: it lists by default and acts only with `--yes`, and it keeps the
+newest rehearsal run folder per kind. The runs folder is `<main checkout>/.test-runs` (`OT_TEST_RUNS_DIR`),
+on the same filesystem as `models/` so the model cache hard-links.
 
 ## Cutting a patch release
 
@@ -422,25 +396,13 @@ torch wheel at the pinned version, `onnxruntime-gpu` publishes no aarch64 wheels
 the engine ships no CUDA arm64 build. So the full image is **amd64-only**, and
 `opentranscribe.sh` defaults an arm64 host to the lite image with an explanation.
 
-`publish` first proves it is pushing the validated bytes: every declared leg must be in
-the build stage's record (`.release/<v>/legs.tsv`) with an unchanged local image ID
-(criterion `built-legs-match-ledger`, checked for all legs before any push), each pushed
-leg is read back from the registry (`registry-digest-matches-pushed`: the leg tag and the
-index both resolve to the digest `docker push` reported) and its config digest must equal the
-built image ID (`registry-leg-matches-built-image`). The arm64 legs were `--load`ed from the
-remote builder into the local daemon and are pushed from there. On a classic-store (overlay2)
-daemon the manifest is regenerated at push time, so the registry manifest digest is not the
-one BuildKit exported; the image config (hence the image ID) is the identity that survives,
-and that is what is compared. Then it verifies structure, not just existence — the pre-#680 check only grepped the
-manifest for an architecture string, which a *degraded but present* arm64 leg passes:
-
-1. each `-<cap>-<arch>` leg tag declares **exactly one** platform, the declared one;
-2. each `vX.Y.Z` index declares **exactly** the declared platform set — a missing platform
-   fails **and so does an extra one**;
-3. legs of the **same** capability are equivalent: identical layer count, size ratio within
-   1.25 (lite/frontend/docs) or 2.00 (full). Never compared across capabilities — the whole
-   point is that a CUDA image and a CPU image have no reason to be the same size, which is
-   why "arm64 is 8.4× smaller" went unnoticed for as long as it did.
+`publish` first proves it is pushing the validated bytes: every declared leg must match `legs.tsv`
+(`built-legs-match-ledger`, checked before any push), each pushed leg is read back from the registry
+(`registry-digest-matches-pushed`), and its config digest must equal the built image ID
+(`registry-leg-matches-built-image`; the image config is the identity that survives a classic-store push).
+Then it checks structure: each leg tag declares exactly one platform; each index declares exactly the
+declared set (an extra platform fails too); and legs of the same capability agree on layer count and size
+(ratio 1.25, or 2.00 for the full image), never across capabilities.
 
 Signing the published images, Release signing key: see [Signing images and the release key](./release-signing.md).
 
@@ -474,366 +436,49 @@ matrix runs the release twice.
 
 ## Remote ARM64 builder
 
-Configure your Mac Studio (or other ARM64 machine) as a remote builder for **10-20x faster ARM64 Docker builds** using native compilation instead of QEMU emulation.
-
-### Why Use This?
-
-Building multi-platform Docker images on x86_64 (Ubuntu/Intel) uses QEMU emulation for ARM64 builds, which is **extremely slow**:
-- **Without remote builder**: ARM64 builds take 2-3 hours (QEMU emulation)
-- **With remote builder**: ARM64 builds take 8-15 minutes (native Mac Studio)
-
-### How It Works
-
-1. **Ubuntu server** orchestrates the build and handles AMD64 compilation
-2. **Mac Studio** handles ARM64 compilation natively via SSH
-3. **Docker Buildx** automatically distributes platform-specific work
-4. Both platforms build **in parallel** and combine into a single multi-arch image
-5. Push to Docker Hub happens from Ubuntu server
-
-### Prerequisites
-
-**Remote machine (Mac Studio):**
-- Docker Desktop installed and running
-- SSH access configured from Ubuntu server
-- SSH key-based authentication (recommended)
-- Both machines on the same network
-
-**Ubuntu server:**
-- SSH client installed
-- Docker with buildx support
-- Ability to connect to Mac Studio via SSH
-
-### Quick Start
+arm64 legs build natively on an ARM64 machine on the LAN (a Mac Studio here) instead of under QEMU,
+which turns hours into minutes. The orchestrator builds the amd64 legs locally, buildx sends the arm64
+legs over SSH, and both land in one multi-arch index. Only `lite`, `frontend` and `docs` still build arm64.
 
 ```bash
-# 1. Test SSH connection to your Mac Studio first
-ssh user@mac-studio.local "echo 'Connection OK'"
-
-# 2. Run interactive setup
-./scripts/build/setup-remote-builder.sh setup
-
-# 3. Test the configuration
-./scripts/build/setup-remote-builder.sh test
-
-# 4. Use with docker-build-push.sh
-USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
+./scripts/build/setup-remote-builder.sh setup     # one-time; --host <user>@<ip>, --name <builder>
+./scripts/build/setup-remote-builder.sh test      # connectivity and build check
+./scripts/build/setup-remote-builder.sh remove    # drop the builder and the `remote-arm64` context
+USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh lite
 ```
 
-### Commands
-
-```bash
-# Interactive setup (recommended)
-./scripts/build/setup-remote-builder.sh setup
-
-# Setup with specific host
-./scripts/build/setup-remote-builder.sh setup --host user@192.168.1.100
-
-# Test connectivity and build capability
-./scripts/build/setup-remote-builder.sh test
-
-# Check current configuration
-./scripts/build/setup-remote-builder.sh status
-
-# Remove remote builder configuration
-./scripts/build/setup-remote-builder.sh remove
-
-# Get help
-./scripts/build/setup-remote-builder.sh help
-```
-
-### Setup Process
-
-The interactive setup will:
-
-1. **Prompt for remote host** (e.g., `user@mac-studio.local` or `user@192.168.1.100`)
-2. **Test SSH connectivity** to ensure access is working
-3. **Verify Docker** is running on the remote machine
-4. **Check platform** to confirm ARM64 architecture
-5. **Create Docker context** for remote connection
-6. **Create multi-node buildx builder**:
-   - Node 1 (local): `linux/amd64` builds
-   - Node 2 (remote): `linux/arm64` builds
-7. **Bootstrap the builder** (starts build containers on both nodes)
-
-### SSH Setup (One-Time)
-
-If you haven't set up SSH key-based authentication:
-
-```bash
-# On Ubuntu server, generate SSH key if needed
-ssh-keygen -t ed25519 -C "buildx-remote"
-
-# Copy public key to Mac Studio
-ssh-copy-id user@mac-studio.local
-
-# Test connection (should not prompt for password)
-ssh user@mac-studio.local "echo 'SSH key auth working'"
-```
-
-### Using the Remote Builder
-
-Once configured, use the remote builder with `build/docker-build-push.sh`:
-
-```bash
-# Enable remote builder
-export USE_REMOTE_BUILDER=true
-
-# Build and push (uses Mac Studio for ARM64)
-./scripts/build/docker-build-push.sh
-
-# Build specific component
-./scripts/build/docker-build-push.sh backend
-
-# Disable remote builder (use QEMU emulation)
-export USE_REMOTE_BUILDER=false
-./scripts/build/docker-build-push.sh
-```
-
-### Build Process Flow
-
-```text
-Ubuntu Server (AMD64)
-├─ Sends build context to both builders via SSH
-├─ Local builder: Compiles linux/amd64 natively (8-15 min)
-└─ Remote builder (Mac Studio): Compiles linux/arm64 natively (8-15 min)
-    └─ SSH connection to Mac Studio
-        └─ Docker builds ARM64 image natively
-
-Both images combined → Multi-arch manifest → Push to Docker Hub
-Total time: ~15-30 min (parallel builds)
-```
-
-### Performance Comparison
-
-| Build Method | Multi-arch backend build time (historical estimate; only `lite` and the web images still build arm64) | Speedup |
-|-------------|-------------------|---------|
-| QEMU emulation (without remote builder) | 2-3 hours | Baseline |
-| Native ARM64 (with remote builder) | 15-30 minutes | **10-20x faster** |
-
-### Verification
-
-After setup, verify the configuration:
-
-```bash
-# Check builder nodes
-./scripts/build/setup-remote-builder.sh status
-
-# Output should show:
-# Name:   opentranscribe-multiarch
-# Nodes:
-# - Node 1: local (linux/amd64)
-# - Node 2: remote-arm64 (linux/arm64)
-
-# Test a build
-./scripts/build/setup-remote-builder.sh test
-```
-
-### Troubleshooting
-
-**"Cannot connect via SSH"**
-- Ensure SSH is enabled on Mac Studio
-- Verify network connectivity: `ping mac-studio.local`
-- Test SSH manually: `ssh user@mac-studio.local "echo test"`
-- Set up SSH key authentication: `ssh-copy-id user@mac-studio.local`
-
-**"Docker is not accessible on remote machine"**
-- Ensure Docker Desktop is running on Mac Studio
-- Verify Docker works locally on Mac Studio: `docker ps`
-
-**"Remote machine is not ARM64"**
-- Check architecture on Mac Studio: `uname -m` (should show `arm64`)
-- The script will still work but won't provide the speed benefit
-
-**Build fails with "failed to ping builder"**
-- The remote builder may be sleeping. Restart builder:
-  ```bash
-  docker buildx inspect opentranscribe-multiarch --bootstrap
-  ```
-
-**"Unknown platform" errors**
-- Ensure both machines have buildx support:
-  ```bash
-  docker buildx version
-  ```
-
-### Advanced Configuration
-
-**Custom builder name:**
-```bash
-./scripts/build/setup-remote-builder.sh setup --name my-builder
-USE_REMOTE_BUILDER=true REMOTE_BUILDER_NAME=my-builder ./scripts/build/docker-build-push.sh
-```
-
-### Cleanup
-
-To remove the remote builder configuration:
-
-```bash
-# Remove builder and context
-./scripts/build/setup-remote-builder.sh remove
-
-# Manually remove if needed
-docker buildx rm opentranscribe-multiarch
-docker context rm remote-arm64
-```
-
-### Related Documentation
-
-- [Docker Buildx documentation](https://docs.docker.com/buildx/working-with-buildx/)
-- [docker-build-push.sh](#building-and-pushing-images-by-hand) - Main build script
-
----
+`setup-remote-builder.sh --help` lists every command and option. Needs Docker running on the remote,
+key-based SSH from this host, and `uname -m` printing `arm64` there. "Failed to ping builder" usually
+means the remote is asleep: `docker buildx inspect opentranscribe-multiarch --bootstrap`. Unset
+`USE_REMOTE_BUILDER` to fall back to QEMU.
 
 ## Building and pushing images by hand
 
-Builds the production images and pushes them to Docker Hub from your machine. **For a release use
-`./scripts/release/release.sh` instead** (see `scripts/CLAUDE.md` and
-`docs-site/docs/developer-guide/releasing.md`); it drives this script through its `build` and
-`publish` stages. `.github/workflows/docker-publish.yml` is retired, so GitHub Actions does not
-publish images.
-
-**Warning:** every path except `BUILD_MODE=local` ends in `buildx --push`. `:vX.Y.Z` (and
-`:latest`, unless `PUSH_LATEST=false`) reach Docker Hub when the build finishes.
-
-### Prerequisites
-
-1. **Docker with buildx support**
-2. **Docker Hub account** logged in:
-   ```bash
-   docker login
-   ```
-
-### Usage
+**For a release use `./scripts/release/release.sh`**; it drives `scripts/build/docker-build-push.sh`
+through its `build` and `publish` stages. `.github/workflows/docker-publish.yml` is retired, so GitHub
+Actions does not publish images. Every path except `BUILD_MODE=local` ends in `buildx --push`:
+`:vX.Y.Z` (and `:latest`, unless `PUSH_LATEST=false`) reach Docker Hub when the build finishes.
 
 ```bash
-./scripts/build/docker-build-push.sh [target]
+./scripts/build/docker-build-push.sh [backend|lite|frontend|docs|engine|all|auto|scan|cleanup|list-platforms]
+PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend   # explicit override
+BUILD_MODE=local ./scripts/build/docker-build-push.sh backend        # host arch, --load, pushes nothing
+DRY_RUN=true ./scripts/build/docker-build-push.sh all                # print the buildx calls
+SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh backend # while iterating
 ```
 
-| Target | Builds |
-|--------|--------|
-| `all` (default) | backend, lite, frontend, docs |
-| `backend` | full/CUDA backend (`opentranscribe-backend`) |
-| `lite` | CPU backend (`opentranscribe-backend-lite`) |
-| `frontend` / `docs` | frontend / docs image |
-| `auto` | only components whose files changed in git (a `backend` change builds backend and lite) |
-| `scan` | security scan only (pulls the published images; no build) |
-| `cleanup` | delete old partial version tags (`vX`, `vX.X`) from Docker Hub |
-| `list-platforms` | print `component<TAB>capability<TAB>platforms` and exit (needs no Docker) |
-| `help` | usage |
+`./scripts/build/docker-build-push.sh help` is the authoritative list of variables (`VERSION`,
+`DOCKERHUB_USERNAME`, `PLATFORMS`, `USE_REMOTE_BUILDER`, `PUSH_LATEST`, `BUILD_CACHE_REGISTRY`,
+`FAIL_ON_SECURITY_ISSUES`, `FAIL_ON_FIXABLE_HIGH`, `PUSH_SECURITY_REPORTS`). Run `docker login` first.
+A `dev-<git-sha>` `VERSION` builds a throwaway tag and never moves `latest`. Every built leg is scanned
+(Hadolint, Dockle, Trivy, Grype, Syft) into `./security/reports/`. Tags and platforms are the table in
+"What gets published, and under what tags" above.
 
-#### Environment Variables
+### Related files
 
-```bash
-# Version: VERSION env var, else the repo-root VERSION file, else v0.0.0 (a "v" is added if missing)
-VERSION=v1.2.3 ./scripts/build/docker-build-push.sh all
-
-# Use the remote ARM64 builder (10-20x faster than QEMU for arm64 legs)
-USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
-
-# Different Docker Hub namespace
-DOCKERHUB_USERNAME=myusername ./scripts/build/docker-build-push.sh
-
-# PLATFORMS is an explicit OVERRIDE, not a default: unset, each component builds only the
-# platforms it declares (./scripts/build/docker-build-push.sh list-platforms)
-PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend
-
-# Build without cache (default false here; build-all.sh defaults it to true)
-NO_CACHE=true ./scripts/build/docker-build-push.sh
-
-# Skip security scanning for faster iteration
-SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh
-```
-
-Other variables (see `./scripts/build/docker-build-push.sh help` for the authoritative list):
-`BUILD_MODE=local` (host-arch only, `--load`, pushes nothing), `PUSH_LATEST=false`,
-`BUILD_CACHE_REGISTRY`, `DRY_RUN=true` (print the buildx invocations and exit),
-`REMOTE_BUILDER_NAME`, `FAIL_ON_SECURITY_ISSUES`, `FAIL_ON_FIXABLE_HIGH`, `PUSH_SECURITY_REPORTS=true`
-(git-commits and pushes `security/reports/` to the current branch).
-
-### Image Tagging Strategy
-
-Capability lives in the repository (`opentranscribe-backend` is CUDA,
-`opentranscribe-backend-lite` is CPU) and is restated in the tag (issue #680):
-
-- `vX.Y.Z-<cap>-<arch>` legs, for example `vX.Y.Z-cuda-amd64`, `vX.Y.Z-cpu-amd64`, `vX.Y.Z-cpu-arm64`
-- `vX.Y.Z`: a multi-arch index assembled from that repository's own legs
-- `latest`: a digest copy of the index
-- `frontend` and `docs` carry no capability and get a single multi-platform `vX.Y.Z` / `latest`
-- a `dev-<git-sha>` VERSION builds a throwaway tag and never moves `latest`
-
-Ask the script for the platform set rather than copying it: `./scripts/build/docker-build-push.sh list-platforms`.
-
-### Features
-
-- Per-component platform table and capability legs
-- Smart change detection (`auto`)
-- Automatic Docker Hub login check
-- Buildx builder management (reuses `opentranscribe-builder`, or `opentranscribe-multiarch` with `USE_REMOTE_BUILDER=true`)
-- Security scanning of every built leg (Hadolint, Dockle, Trivy, Grype, Syft) into `./security/reports/`
-
-### Build Times
-
-arm64 legs under QEMU emulation take hours; with the [remote ARM64 builder](#remote-arm64-builder)
-they build natively in minutes. These figures vary a lot by host; the script's own `--help` and the
-[Performance Comparison](#performance-comparison) above are the reference.
-
-### Tips for Faster Builds
-
-1. **Use the remote ARM64 builder for any arm64 leg (today: `lite`, `frontend`, `docs`):**
-   ```bash
-   ./scripts/build/setup-remote-builder.sh setup     # one-time
-   USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
-   ```
-2. **Build a single platform for testing:** `PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend`
-3. **Use `auto` during development:** `./scripts/build/docker-build-push.sh auto`
-4. **Build only what you need:** `./scripts/build/docker-build-push.sh frontend`
-5. **Skip security scanning during iteration:** `SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh backend`
-6. **Build without publishing:** `BUILD_MODE=local ./scripts/build/docker-build-push.sh backend`
-
-### Troubleshooting
-
-**Error: "Cannot connect to Docker daemon"**
-```bash
-sudo systemctl start docker  # Linux
-# or open Docker Desktop on Mac/Windows
-```
-
-**Error: "Remote builder 'opentranscribe-multiarch' not found"**
-```bash
-./scripts/build/setup-remote-builder.sh setup
-# or unset USE_REMOTE_BUILDER to use QEMU emulation
-```
-
-**Error: "denied: requested access to resource is denied"**
-```bash
-docker login
-```
-
-**Build is very slow (arm64 taking hours)**
-```bash
-USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh      # recommended
-PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend  # single platform
-```
-
-### Pulling Images
-
-```bash
-docker pull davidamacey/opentranscribe-backend:latest
-docker pull davidamacey/opentranscribe-backend-lite:latest
-docker pull davidamacey/opentranscribe-frontend:latest
-
-# A specific release
-docker pull davidamacey/opentranscribe-backend:vX.Y.Z
-```
-
-### Related Files
-
-- `scripts/build/docker-build-push.sh` - Main build script
-- `scripts/security/security-scan.sh` - Scanner behind the post-build scan; `list-components` / `list-repos` print its component table
-- `backend/Dockerfile.prod` - Backend (CUDA) production Dockerfile
-- `backend/Dockerfile.lite` - Backend (CPU) production Dockerfile
-- `frontend/Dockerfile.prod` - Frontend production Dockerfile
-- `scripts/release/release.sh` - The release pipeline that normally drives this script
+- `scripts/build/docker-build-push.sh`, `scripts/build/setup-remote-builder.sh`, `scripts/security/security-scan.sh` (`list-components` / `list-repos`)
+- `backend/Dockerfile.prod` (CUDA and lite are two targets), `frontend/Dockerfile.prod`
+- `scripts/release/release.sh`, the pipeline that normally drives them
 
 ---
 

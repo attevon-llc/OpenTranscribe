@@ -4,6 +4,7 @@
 #[path = "common/fixture.rs"]
 mod fixture;
 
+use ot_engine_vad::regions::pad_regions;
 use ot_engine_vad::{VadFrames, regions};
 
 #[test]
@@ -36,4 +37,22 @@ fn no_speech_gives_no_regions_and_open_speech_ends_at_the_audio() {
     };
     let open_to_the_end = 1024..4 * 512 - 100;
     assert_eq!(regions(&tail, &params), Vec::from([open_to_the_end]));
+}
+
+/// Silero halves a gap with Python's `//`, which rounds down: `-3 // 2` is `-2`, so regions that
+/// overlap by three samples each give up two and end one sample apart. Rounding towards zero
+/// (`-1`) would leave them overlapping by one sample, the same audio decoded twice.
+#[test]
+fn an_odd_overlap_is_halved_downwards_like_pythons_floor_division() {
+    let mut speeches = [(100, 210), (207, 300)];
+    pad_regions(&mut speeches, 50, 1000);
+    assert_eq!(speeches, [(50, 208), (209, 350)]);
+
+    let mut even = [(100, 210), (206, 300)];
+    pad_regions(&mut even, 50, 1000);
+    assert_eq!(even, [(50, 208), (208, 350)]);
+
+    let mut odd_gap = [(100, 200), (203, 300)];
+    pad_regions(&mut odd_gap, 50, 1000);
+    assert_eq!(odd_gap, [(50, 201), (202, 350)]);
 }

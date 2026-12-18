@@ -102,7 +102,11 @@ pub fn regions(frames: &VadFrames, params: &RegionParams) -> Vec<Range<u64>> {
 
 /// Silero's padding pass: `pad` on each side, or half of the gap between two regions closer than
 /// `2 * pad`, clamped to `[0, audio_len]`.
-fn pad_regions(speeches: &mut [(i64, i64)], pad: i64, audio_len: i64) {
+///
+/// Half of the gap is Python's `gap // 2`, which rounds down: two regions that overlap by an odd
+/// count (the callers here never produce one) come apart with a one-sample gap, where rounding
+/// towards zero would leave them overlapping by one sample.
+pub fn pad_regions(speeches: &mut [(i64, i64)], pad: i64, audio_len: i64) {
     let n = speeches.len();
     for i in 0..n {
         if i == 0 {
@@ -111,8 +115,9 @@ fn pad_regions(speeches: &mut [(i64, i64)], pad: i64, audio_len: i64) {
         if i + 1 < n {
             let gap = speeches[i + 1].0 - speeches[i].1;
             if gap < 2 * pad {
-                speeches[i].1 += gap / 2;
-                speeches[i + 1].0 = (speeches[i + 1].0 - gap / 2).max(0);
+                let half = gap.div_euclid(2);
+                speeches[i].1 += half;
+                speeches[i + 1].0 = (speeches[i + 1].0 - half).max(0);
             } else {
                 speeches[i].1 = (speeches[i].1 + pad).min(audio_len);
                 speeches[i + 1].0 = (speeches[i + 1].0 - pad).max(0);

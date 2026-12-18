@@ -1,4 +1,3 @@
-backend/app/api/endpoints/auth/sessions.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/api/endpoints/files/upload.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/api/endpoints/privacy/privacy.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/api/endpoints/summaries/summarization.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
@@ -192,9 +191,8 @@ backend/app/services/redaction/rescan_coordination.py (core_builder)	1	pre-exist
 backend/app/services/redaction/rescan_coordination.py (execute)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/redaction/service.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/scheduled_erasure_service.py (orm_query)	10	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/scim/scim_group_service.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/scim/scim_queries.py (offset)	2	RFC 7644 section 3.4.2.4 startIndex is index-based by protocol
-backend/app/services/scim/scim_token_service.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
+backend/app/services/scim/scim_token_service.py (orm_query)	1	scim_token_service.list_tokens is a wire list; BE-10a converts it to cursor paging (K11, 2026-12-18)
 backend/app/services/search/index_inputs.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/search/index_retry.py (core_builder)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/search/index_retry.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes

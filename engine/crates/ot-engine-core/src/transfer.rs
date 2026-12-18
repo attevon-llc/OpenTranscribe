@@ -33,7 +33,7 @@ pub enum TransferKind {
 
 impl TransferKind {
     /// Every value.
-    pub const ALL: &'static [Self] = &[
+    pub(crate) const ALL: &'static [Self] = &[
         Self::Pcm,
         Self::Features,
         Self::Tokens,
@@ -45,7 +45,7 @@ impl TransferKind {
 
     /// The label value.
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::Pcm => "pcm",
             Self::Features => "features",
@@ -72,7 +72,7 @@ pub enum HostMemory {
 impl HostMemory {
     /// The label value.
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::Pinned => "pinned",
             Self::Pageable => "pageable",
@@ -93,7 +93,7 @@ pub enum Direction {
 impl Direction {
     /// The label value.
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::H2d => "h2d",
             Self::D2h => "d2h",

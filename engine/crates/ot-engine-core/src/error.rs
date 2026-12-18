@@ -65,7 +65,7 @@ impl EngineError {
 
     /// Label value of `ot_engine_jobs_total{outcome}` for a job that ended with this error.
     #[must_use]
-    pub const fn outcome(&self) -> crate::metrics::JobOutcome {
+    pub(crate) const fn outcome(&self) -> crate::metrics::JobOutcome {
         use crate::metrics::JobOutcome;
         match self {
             Self::ResourceExhausted { .. } | Self::Unavailable(_) => JobOutcome::Unavailable,

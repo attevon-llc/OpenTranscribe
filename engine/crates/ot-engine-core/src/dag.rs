@@ -33,12 +33,12 @@ use crate::metrics::{EdgeEnd, EdgeLabels, EdgeName, EngineMetrics, StageLabels};
 use crate::stage::{Stage, StageName};
 
 /// Where a finished (or failed) job's output goes.
-pub type ReplyTx<R> = oneshot::Sender<Result<R, StageError>>;
+pub(crate) type ReplyTx<R> = oneshot::Sender<Result<R, StageError>>;
 /// The receiving end of [`ReplyTx`].
-pub type ReplyRx<R> = oneshot::Receiver<Result<R, StageError>>;
+pub(crate) type ReplyRx<R> = oneshot::Receiver<Result<R, StageError>>;
 
 /// One job's item on an edge: its context, the payload, and where the result goes.
-pub struct Envelope<T, R> {
+pub(crate) struct Envelope<T, R> {
     /// The job.
     pub ctx: JobCtx,
     /// What the next stage consumes.
@@ -274,7 +274,7 @@ impl<In: Send + 'static, R: Send + 'static> Pipeline<In, R> {
 
     /// Waits for room at the head (timing the wait when it is full) and returns a slot that
     /// takes exactly one job. `None` when the pipeline is stopping.
-    pub async fn reserve(&self) -> Option<HeadSlot<'_, In, R>> {
+    pub(crate) async fn reserve(&self) -> Option<HeadSlot<'_, In, R>> {
         let permit = self.head.reserve().await?;
         Some(HeadSlot {
             permit,
@@ -298,7 +298,7 @@ impl<In: Send + 'static, R: Send + 'static> Pipeline<In, R> {
 }
 
 /// Room for one job at the head of a pipeline (an `mpsc` permit).
-pub struct HeadSlot<'a, In, R> {
+pub(crate) struct HeadSlot<'a, In, R> {
     permit: mpsc::Permit<'a, Envelope<In, R>>,
     depth: &'a Gauge,
 }
@@ -311,7 +311,7 @@ impl<In, R> std::fmt::Debug for HeadSlot<'_, In, R> {
 
 impl<In, R> HeadSlot<'_, In, R> {
     /// Puts the job on the head edge and returns where its result arrives.
-    pub fn send(self, ctx: JobCtx, input: In) -> ReplyRx<R> {
+    pub(crate) fn send(self, ctx: JobCtx, input: In) -> ReplyRx<R> {
         let (reply, rx) = oneshot::channel();
         self.permit.send(Envelope {
             ctx,

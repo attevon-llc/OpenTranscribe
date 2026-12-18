@@ -14,7 +14,7 @@
 //!   The attach-versus-finish race is therefore closed by construction; the multi-threaded
 //!   test `attach_racing_finish_always_sees_one_terminal` exercises it.
 //! - **Dispatch** is one task: it waits for room at the pipeline head
-//!   ([`Pipeline::reserve`]), then pops the next job in queue order. A full pipeline therefore
+//!   (`Pipeline::reserve`), then pops the next job in queue order. A full pipeline therefore
 //!   leaves jobs in the queue, where admission and cancellation still see them.
 //! - **Cancel** fires the job's token. A queued job leaves the queue at once; a running job's
 //!   stream ends with `Cancelled` at once and its budget follows the permit rules of
@@ -739,20 +739,8 @@ impl<In: Send + 'static, R: Send + Sync + 'static> JobRegistry<In, R> {
         self.inner.queue.depth(class)
     }
 
-    /// Jobs admitted and not yet ended.
-    #[must_use]
-    pub fn live_jobs(&self) -> usize {
-        *self.inner.live_count.borrow()
-    }
-
-    /// The admission controller this registry charges.
-    #[must_use]
-    pub fn admission(&self) -> &Admission {
-        &self.inner.admission
-    }
-
     /// Ends every live job with `err` (a fault, or the end of a drain).
-    pub fn abort_all(&self, err: &EngineError) -> usize {
+    pub(crate) fn abort_all(&self, err: &EngineError) -> usize {
         self.inner.abort_all(err)
     }
 

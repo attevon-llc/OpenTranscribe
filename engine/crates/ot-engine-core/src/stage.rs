@@ -32,7 +32,7 @@ pub enum StageName {
 
 impl StageName {
     /// Every stage, in pipeline order.
-    pub const ALL: &'static [Self] = &[
+    pub(crate) const ALL: &'static [Self] = &[
         Self::Queue,
         Self::Fetch,
         Self::Decode,
@@ -47,7 +47,7 @@ impl StageName {
 
     /// Index into per-stage arrays (`ALL[s.index()] == s`).
     #[must_use]
-    pub const fn index(self) -> usize {
+    pub(crate) const fn index(self) -> usize {
         self as usize
     }
 

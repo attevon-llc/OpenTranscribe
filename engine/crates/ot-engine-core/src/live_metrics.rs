@@ -4,7 +4,7 @@
 //! Label values are closed enums, declared with the engine's other labels in
 //! `metric_labels.rs`; every series is initialised to zero at start.
 //!
-//! The latency histograms share [`LATENCY_BUCKETS_MS`]: steps of at most 1.5x from 4 ms to 1 s,
+//! The latency histograms share `LATENCY_BUCKETS_MS`: steps of at most 1.5x from 4 ms to 1 s,
 //! where the live bounds sit, so a quantile read from them is within one such step (Prometheus,
 //! "Histograms and summaries": the error of `histogram_quantile` is bounded by the width of the
 //! bucket the quantile falls in). With doubling buckets a 150 ms bound sat inside 128-256 ms.
@@ -24,7 +24,7 @@ use crate::metric_labels::{
 };
 
 /// Upper bounds of every live latency histogram, milliseconds.
-pub const LATENCY_BUCKETS_MS: [u32; 23] = [
+pub(crate) const LATENCY_BUCKETS_MS: [u32; 23] = [
     1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 2048, 4096,
     8192, 16384,
 ];

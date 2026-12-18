@@ -53,7 +53,7 @@ pub enum RejectReason {
 
 impl RejectReason {
     /// Every value.
-    pub const ALL: &'static [Self] = &[
+    pub(crate) const ALL: &'static [Self] = &[
         Self::QueueFull,
         Self::AudioBudget,
         Self::DeviceBytes,
@@ -63,7 +63,7 @@ impl RejectReason {
 
     /// The label value.
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::QueueFull => "queue_full",
             Self::AudioBudget => "audio_budget",
@@ -216,7 +216,7 @@ impl Admission {
 
     /// The audio-seconds `spec` is charged at admission.
     #[must_use]
-    pub fn cost_of(&self, spec: &JobSpec) -> f64 {
+    pub(crate) fn cost_of(&self, spec: &JobSpec) -> f64 {
         spec.declared_duration.map_or(
             self.inner.limits.unknown_duration_s,
             AudioSeconds::sanitized,
@@ -295,7 +295,7 @@ impl Admission {
     }
 
     /// Counts a refusal decided outside [`Self::try_admit`] (a full class queue).
-    pub fn record_rejection(&self, reason: RejectReason) {
+    pub(crate) fn record_rejection(&self, reason: RejectReason) {
         self.inner
             .metrics
             .admission_rejections

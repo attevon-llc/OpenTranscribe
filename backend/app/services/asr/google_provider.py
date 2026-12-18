@@ -13,6 +13,8 @@ import logging
 import os
 import time
 from collections.abc import Callable
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
@@ -22,6 +24,10 @@ from .types import ASRConfig
 from .types import ASRResult
 from .types import ASRSegment
 from .types import ASRWord
+
+if TYPE_CHECKING:
+    from google.cloud.speech import RecognizeResponse
+    from google.cloud.speech import WordInfo
 
 logger = logging.getLogger(__name__)
 # Provider SDK errors can quote credentials in their message: log frames only.
@@ -76,7 +82,9 @@ class GoogleASRProvider(ASRProvider):
             sanitized = self._sanitize_error(str(e), self._api_key)
             return False, sanitized, ms
 
-    def _speaker_run_segment(self, words: list, tag: int | None, confidence: float) -> ASRSegment:
+    def _speaker_run_segment(
+        self, words: Sequence[WordInfo], tag: int | None, confidence: float
+    ) -> ASRSegment:
         """One segment for a contiguous run of words that share a Google speaker tag.
 
         Google speaker_tag semantics: 0 = unknown / no tag assigned (callers pass
@@ -95,7 +103,9 @@ class GoogleASRProvider(ASRProvider):
             ],
         )
 
-    def _diarized_segments(self, word_list: list, confidence: float) -> list[ASRSegment]:
+    def _diarized_segments(
+        self, word_list: Sequence[WordInfo], confidence: float
+    ) -> list[ASRSegment]:
         """Group contiguous words by speaker_tag into one segment per speaker run.
 
         Preserves temporal order rather than grouping all words for the same speaker
@@ -117,7 +127,9 @@ class GoogleASRProvider(ASRProvider):
             segments.append(self._speaker_run_segment(cur_ws, cur_tag, confidence))
         return segments
 
-    def _segments_from_response(self, response, config: ASRConfig) -> list[ASRSegment]:
+    def _segments_from_response(
+        self, response: RecognizeResponse, config: ASRConfig
+    ) -> list[ASRSegment]:
         """Turn a Google recognition response into ASR segments."""
         segments: list[ASRSegment] = []
         for res in response.results:

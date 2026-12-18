@@ -8,6 +8,9 @@ set -euo pipefail
 # Configuration
 INSTALL_DIR="/opt/opentranscribe"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The UID:GID the backend image runs as (appuser: uid 1000, gid 999; issue #580); the same default as
+# CONTAINER_UID_GID in scripts/lib/common.sh.
+CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
 # The shared helpers ship in the package beside this script's install tree (release-manifest.txt rows).
 for _lib in log.sh host.sh secrets.sh; do
@@ -376,7 +379,7 @@ accept_engine_licences() {
         done < <(docker images --format '{{.Repository}}:{{.Tag}}')
     fi
     [ -n "$image" ] || return 0
-    local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
+    local run=(docker run --rm -u "$CONTAINER_UID_GID" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
         -e "OT_OPERATOR=$(id -un)" -e "OT_OPERATOR_HOST=$(hostname)")
     [ -t 0 ] && [ -t 1 ] && tty=(-it)
     while IFS=$'\t' read -r name token state present; do
@@ -447,10 +450,9 @@ install_models() {
 
     # Set proper permissions for non-root container user (UID 1000)
     print_info "Setting model cache permissions for container compatibility..."
-    # appuser is uid 1000 / gid 999 in the backend image (issue #580).
-    chown -R 1000:999 "$INSTALL_DIR/models" 2>/dev/null || {
+    chown -R "$CONTAINER_UID_GID" "$INSTALL_DIR/models" 2>/dev/null || {
         print_warning "Could not set ownership to UID 1000 - you may need to run:"
-        echo "  sudo chown -R 1000:999 $INSTALL_DIR/models"
+        echo "  sudo chown -R $CONTAINER_UID_GID $INSTALL_DIR/models"
         echo "  Or use: $INSTALL_DIR/scripts/ops/fix-model-permissions.sh"
     }
     chmod -R 755 "$INSTALL_DIR/models"

@@ -18,8 +18,6 @@ backend/app/services/privacy/dsr_link_queries.py	1	uncovered at guard landing 20
 backend/app/services/privacy/dsr_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/privacy/export_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/search/search_reindex_queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/summaries/summary_prompt_queries.py	13	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/summaries/topic_suggestion_queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/transcripts/transcript_realign/repository.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/files/upload_prepare_queries.py	7	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/media_sources/user_media_source_queries.py	4	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests

@@ -40,6 +40,7 @@ DEP002 = [
   "google-api-core",  # via google-cloud-speech; its `google` namespace is claimed by google-cloud-speech
   "google-auth",  # via google-api-core
   "googleapis-common-protos",  # via google-api-core
+  "asgiref",  # via opentelemetry-instrumentation-asgi (FastAPI tracing)
   "protobuf",  # via google-api-core, opensearch-protobufs
   "python-multipart",  # FastAPI form/upload parsing imports it at request time (module name `multipart`)
   "uharfbuzz",  # optional text-shaping backend loaded by fpdf2 for transcript PDFs

@@ -532,7 +532,7 @@ class TestTokenExpiration:
         # Create an expired token manually
 
         from app.core.config import settings
-        from tests.jwt_compat import jwt
+        from tests.fixtures.jwt_compat import jwt
 
         expired_payload = {
             "sub": str(uuid4()),

@@ -1,6 +1,3 @@
----
----
-
 # Install for a small business (HTTPS on your office network)
 
 This page gets OpenTranscribe running on one server so everyone in the office can open it from
@@ -153,28 +150,14 @@ that HTTPS port, not to 443.
 
 ## Check the install from a phone or laptop
 
-`scripts/test/test-lan-install.sh` checks the install from the **client's** side of the network. Run it
-on a laptop on the same network as the server (not on the server: there every port answers). It
-is read-only and never signs in. It needs `bash`, `curl` and `openssl`.
-
-1. Copy `nginx/ssl/ca.crt` from the server to the laptop.
-2. Run it with the address you will really use (name and IP are separate runs):
-
-   ```bash
-   scripts/test/test-lan-install.sh --host opentranscribe.local --ca ./ca.crt
-   scripts/test/test-lan-install.sh --host 192.168.1.50 --ca ./ca.crt --expect-untrusted
-   ```
-
-   Add `--https-port 8443` if you changed `NGINX_HTTPS_PORT`.
-
-It checks that HTTPS answers with the certificate chaining to `ca.crt`, that the certificate names
-the address you used, that port 80 only redirects, that the plain app port (5173), the API port (5174) and the docs port (5183) are **not** reachable from the network, and that cookies carry
-`Secure`. `--expect-untrusted` adds a control: without `ca.crt` the certificate must be rejected,
-which shows the CA is not already trusted by accident. Exit code 0 means every check passed.
-
-The script cannot see a phone's trust store or microphone prompt. It prints a short checklist for
-those: install `ca.crt`, open the address with no warning, sign in, reload and stay signed in, and
-confirm the Record page asks for microphone access.
+Run `scripts/test/test-lan-install.sh --host <name-or-ip> --ca ./ca.crt` on a laptop on the same
+network (not on the server) with a copy of `nginx/ssl/ca.crt`; it is read-only, never signs in and
+needs `bash`, `curl` and `openssl`. Run name and IP separately (`--expect-untrusted` adds a control
+that the CA is not trusted by accident; `--https-port 8443` if you changed it). It checks the
+certificate chain and names, that port 80 only redirects, that ports 5173, 5174 and 5183 are **not**
+reachable from the network, and that cookies are `Secure`. Exit 0 means all passed. It cannot see a
+phone's trust store or microphone prompt: install `ca.crt`, open the address with no warning, sign
+in, reload, and confirm the Record page asks for microphone access.
 
 ## If the server's address changes
 

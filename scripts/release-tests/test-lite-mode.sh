@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # each phase function is run by name through `phase NN fn` (lib/scenario.sh), which ShellCheck cannot follow
 # Scenario C — lite-mode full pipeline rehearsal (mocked cloud ASR + mocked LLM).
 #
 # Where test-fresh-install.sh proves the one-liner install path and
@@ -25,7 +26,7 @@
 # This block used to say `--lite` was not a user-reachable deployment shape, resting on
 # three facts. All three were changed by #680, in one place, and are now asserted in the
 # positive by `test_lite_mode_is_reachable_by_a_shipped_deployment`
-# (backend/tests/unit/test_compose_file_selection.py):
+# (backend/tests/unit/tooling/test_compose_file_selection.py):
 #
 #   * `deploy/compose/docker-compose.lite.yml` IS in release-manifest.txt, so a real
 #     `curl … setup-opentranscribe.sh | bash` install downloads it.
@@ -118,6 +119,10 @@ TEST_SAMPLE_WAV="$REPO_ROOT/backend/tests/fixtures/media/sample_short.wav"
 DO_CLEANUP=0
 DO_FORCE=0
 
+# Defines functions only: the usage text below needs scenario_usage_head.
+# shellcheck source=lib/scenario.sh
+source "$LIB_DIR/scenario.sh"
+
 # ─── Argument parsing ───────────────────────────────────────────────────────
 while (( $# > 0 )); do
     case "$1" in
@@ -125,13 +130,8 @@ while (( $# > 0 )); do
         --force)     DO_FORCE=1 ;;
         --yes)       export OT_RELEASE_TEST_YES=1 ;;
         --help|-h)
+            scenario_usage_head "$0"
             cat <<EOF
-Usage: $0 [--cleanup] [--force] [--yes]
-
-Prerequisite: stop the live deployment first with \`./opentr.sh stop\`.
-After the test, restart it with \`./opentr.sh start dev\` (or whichever
-mode you were using).
-
 Env:
   TEST_PROJECT_NAME      default ot-reltest-lite  (used as label namespace)
   TEST_ROOT              default $OT_TEST_RUNS_DIR/<name>-<ts>
@@ -196,8 +196,6 @@ mkdir -p "$PHASE_DIR"
 TEST_ASSERT_LEDGER="$PHASE_DIR/assertions.ledger"
 export TEST_ASSERT_LEDGER
 (( DO_FORCE == 0 )) || rm -f "$TEST_ASSERT_LEDGER"
-# shellcheck source=lib/scenario.sh
-source "$LIB_DIR/scenario.sh"
 
 # ─── Phase implementations ──────────────────────────────────────────────────
 
@@ -209,7 +207,7 @@ phase_00_preflight() {
 }
 
 phase_01_build_lite_images() {
-    [[ -f "$REPO_ROOT/backend/Dockerfile.lite" ]] || gr_die "backend/Dockerfile.lite not found"
+    [[ -f "$REPO_ROOT/backend/Dockerfile.prod" ]] || gr_die "backend/Dockerfile.prod not found"
 
     if docker image inspect "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
         gr_ok "backend-lite image already present"
@@ -217,7 +215,8 @@ phase_01_build_lite_images() {
         gr_log "building lite backend image (no CUDA/faster-whisper; carries the ONNX export toolchain)"
         docker build \
             -t "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
-            -f "$REPO_ROOT/backend/Dockerfile.lite" \
+            -f "$REPO_ROOT/backend/Dockerfile.prod" --target lite \
+            --build-arg REQUIREMENTS=requirements-lite.txt \
             "$REPO_ROOT/backend"
     fi
     if docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
@@ -349,7 +348,7 @@ phase_03_pin_and_layer_overlays() {
     # Fail fast, before `up`: phase 07's engine wait would otherwise spend its whole budget.
     mc_require_engine_models "$model_cache_dir"
 
-    docker run --rm -v "$model_cache_dir:/m" busybox sh -c \
+    docker run --rm -v "$model_cache_dir:/m" busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 sh -c \
         "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 || \
         gr_warn "could not chown $model_cache_dir to 1000:999 (model downloads may fail)"
 

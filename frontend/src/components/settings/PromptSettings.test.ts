@@ -36,6 +36,7 @@ vi.mock('$lib/utils/clipboard', () => clipboard);
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import PromptSettings from './PromptSettings.svelte';
+import { pinHtml } from '$testMocks/domPin';
 
 const prompt = (o: Partial<SummaryPrompt>): SummaryPrompt =>
   ({
@@ -319,5 +320,76 @@ describe('view and copy', () => {
     await waitFor(() =>
       expect(document.querySelector('.settings-copy-button.copied')).not.toBeNull()
     );
+  });
+});
+
+// What the panel renders, pinned so the split into parts cannot change it. The snapshots hold the
+// normalised DOM (see `pinHtml`); the behaviour is covered above.
+describe('render pin', () => {
+  const COLLECTIONS = [{ uuid: 'c1', name: 'Team calls' }];
+  const ALL = [
+    prompt({
+      uuid: 'sys-uni',
+      name: 'Universal',
+      is_system_default: true,
+      description: 'Works for anything',
+      linked_collections: COLLECTIONS,
+    }),
+    prompt({
+      uuid: 'mine',
+      name: 'My prompt',
+      is_owner: true,
+      is_shared: true,
+      content_type: 'meeting',
+      description: 'Mine',
+      tags: ['a', 'b'],
+      linked_collections: COLLECTIONS,
+      prompt_text: 'Summarise {transcript}',
+    }),
+    prompt({
+      uuid: 'theirs',
+      name: 'Their prompt',
+      is_owner: false,
+      author_name: 'Dana',
+      author_role: 'admin',
+      shared_by_name: 'Eve',
+      tags: ['x'],
+    }),
+  ];
+
+  it('system, own and shared lists', async () => {
+    serve(ALL, 'mine');
+    const { container } = await mount();
+    expect(pinHtml(container)).toMatchSnapshot();
+  });
+
+  it('the empty custom-prompts state', async () => {
+    serve([ALL[0] as SummaryPrompt], 'sys-uni');
+    const { container } = await mount();
+    expect(pinHtml(container)).toMatchSnapshot();
+  });
+
+  it('the create modal with unsaved input', async () => {
+    serve(ALL, 'mine');
+    const { container } = await mount();
+    await fireEvent.click(container.querySelector('.create-config-button') as HTMLElement);
+    await fireEvent.input(document.querySelector('#name') as HTMLInputElement, {
+      target: { value: 'Draft' },
+    });
+    expect(pinHtml(document.body)).toMatchSnapshot('create');
+  });
+
+  it('the edit modal', async () => {
+    serve(ALL, 'mine');
+    const { container } = await mount();
+    await fireEvent.click(container.querySelector('.edit-button') as HTMLElement);
+    expect(pinHtml(document.body)).toMatchSnapshot();
+  });
+
+  it('the view modal', async () => {
+    serve(ALL, 'mine');
+    const { container } = await mount();
+    await fireEvent.click(container.querySelector('.view-button') as HTMLElement);
+    expect(pinHtml(document.body)).toMatchSnapshot();
   });
 });

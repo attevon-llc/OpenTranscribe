@@ -1,7 +1,7 @@
 """The instance-wide synonyms admin routes (#1076 SQ-L): who may call them and how they fail.
 
 The service seam (``apply_state``) is replaced with a recording stand-in: its own behaviour
-(file, reload, undo) is proved in ``tests/unit/test_synonyms_service.py``. What is asserted
+(file, reload, undo) is proved in ``tests/unit/search/test_synonyms_service.py``. What is asserted
 here is the wire contract: the admin gate, the 422 for an oversized or malformed body, and the
 status each failure maps to, with no raw failure text on the wire.
 """

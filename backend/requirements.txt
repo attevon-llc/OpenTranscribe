@@ -90,8 +90,8 @@ flower==2.2.0
 # guess. The system libpq5/libpq-dev Debian ships is current and gets Debian's own
 # security patches through the existing apt-get upgrade step; psycopg2-binary's vendored
 # copy gets neither that upgrade nor a new PyPI release on its own schedule. Needs
-# libpq-dev at BUILD time in every Dockerfile that installs this file (Dockerfile.prod,
-# Dockerfile.lite) and in CI (release-validate.yml, pre-commit.yml);
+# libpq-dev at BUILD time in every image stage that installs this file (the cuda and lite
+# targets of backend/Dockerfile.prod) and in CI (release-validate.yml, pre-commit.yml);
 # the runtime libpq5 is already pulled in transitively by postgresql-client.
 psycopg2==2.9.13
 minio==7.2.20
@@ -151,7 +151,7 @@ yt-dlp[default]==2026.10.26
 # its streaming socket_client module even for our REST-only transcribe_file() call path, and
 # that module imports `websockets.legacy.client`, which imports `BINARY` from
 # `websockets.frames` — a symbol websockets removed in 15.0. Caught by
-# tests/unit/test_provider_sdk_compat.py::TestDeepgramSdkContract. 7.6.0 fixes it upstream
+# tests/unit/tooling/test_provider_sdk_compat.py::TestDeepgramSdkContract. 7.6.0 fixes it upstream
 # (same websockets>=12.0 floor, so it's the SDK's own import chain that changed, not a
 # websockets pin) — verified via a real import + client.listen.v1.media.transcribe_file check.
 deepgram-sdk==7.19.0
@@ -270,6 +270,22 @@ jiter==0.19.0              # via openai
 mako==1.4.3                # via alembic
 markupsafe==3.0.4          # via jinja2, mako
 opentelemetry-api==1.45.2  # via google-api-core
+# Tracing (OBS-2): off unless TRACING_ENABLED. SDK 1.45.2 / contrib 0.66b2 is the release pair; the SDK pins the API exactly.
+asgiref==3.14.0  # via opentelemetry-instrumentation-asgi
+opentelemetry-sdk==1.45.2
+opentelemetry-semantic-conventions==0.66b2
+opentelemetry-exporter-otlp-proto-http==1.45.2
+opentelemetry-exporter-otlp-proto-common==1.45.2
+opentelemetry-proto==1.45.2
+opentelemetry-exporter-otlp-common==0.66b2
+opentelemetry-exporter-http-transport==0.66b2
+opentelemetry-instrumentation==0.66b2
+opentelemetry-util-http==0.66b2
+opentelemetry-instrumentation-asgi==0.66b2
+opentelemetry-instrumentation-fastapi==0.66b2
+opentelemetry-instrumentation-celery==0.66b2
+opentelemetry-instrumentation-sqlalchemy==0.66b2
+opentelemetry-instrumentation-httpx==0.66b2
 pyasn1==0.6.5              # via ldap3, pyasn1-modules
 pycparser==3.12            # via cffi
 pycryptodome==4.5.0        # via minio

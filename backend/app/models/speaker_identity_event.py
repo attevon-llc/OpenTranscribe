@@ -170,7 +170,7 @@ def _record_speaker_identity_history(
     """Append one history row per speaker whose name, link or suggestion this flush changes.
 
     Every ORM writer of those fields goes through the helpers of
-    ``app/utils/speaker_identity_source`` (``tests/unit/test_speaker_identity_source_discipline``),
+    ``app/utils/speaker_identity_source`` (``tests/unit/speakers/test_speaker_identity_source_discipline``),
     and every one of their writes reaches the database through a flush, so this is the one place
     that cannot be forgotten (the shape of ``content_hold``'s membership listener). The row is
     added to the same flush, so it commits or rolls back with the change. Bulk ``UPDATE``

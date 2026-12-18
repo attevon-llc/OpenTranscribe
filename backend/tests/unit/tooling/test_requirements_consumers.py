@@ -25,10 +25,17 @@ BACKEND = REPO_ROOT / "backend"
 #: requirements file -> the files that install it, each with the text that does so.
 CONSUMERS: dict[str, tuple[tuple[str, str], ...]] = {
     "backend/requirements.txt": (
-        ("backend/Dockerfile.prod", "-r requirements.txt"),
+        ("backend/Dockerfile.prod", "ARG REQUIREMENTS=requirements.txt"),
         ("backend/requirements-dev.txt", "-r requirements.txt"),
     ),
-    "backend/requirements-lite.txt": (("backend/Dockerfile.lite", "-r requirements-lite.txt"),),
+    "backend/requirements-lite.txt": (
+        ("backend/Dockerfile.prod", "-r ${REQUIREMENTS}"),
+        (
+            "scripts/lib/component-builds.sh",
+            "--target lite --build-arg REQUIREMENTS=requirements-lite.txt",
+        ),
+        ("scripts/build/docker-bake.hcl", 'REQUIREMENTS = "requirements-lite.txt"'),
+    ),
     "backend/requirements-test.txt": (
         ("backend/Dockerfile.test", "-r /tmp/requirements-test.txt"),
         ("backend/requirements-dev.txt", "-r requirements-test.txt"),
@@ -88,11 +95,11 @@ DEV_PIN_CONSUMERS: dict[str, tuple[str, str]] = {
     "axe-playwright-python": ("backend/tests/e2e/a11y_lib.py", "axe_playwright_python"),
     "pre-commit": ("scripts/dev/safe-precommit.sh", "pre-commit"),
     "nodeenv": ("via", "pre-commit"),
-    "identify": ("backend/tests/unit/test_precommit_i18n_locale_hook.py", "identify"),
+    "identify": ("backend/tests/unit/tooling/test_precommit_i18n_locale_hook.py", "identify"),
     "types-passlib": (".pre-commit-config.yaml", "types-passlib=="),
     "types-python-dateutil": (".pre-commit-config.yaml", "types-python-dateutil=="),
     "types-pyyaml": (".pre-commit-config.yaml", "types-PyYAML=="),
-    "packaging": ("backend/tests/unit/test_dependabot_yml_validity.py", "packaging"),
+    "packaging": ("backend/tests/unit/tooling/test_dependabot_yml_validity.py", "packaging"),
     "pillow": ("scripts/lib/visual_baseline_report.py", "PIL"),
     "playwright": ("scripts/release/warm_frontend.py", "playwright"),
     "python-slugify": ("backend/tests/e2e/trace_capture.py", "slugify"),

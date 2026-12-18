@@ -36,7 +36,7 @@ import yaml
 _DISPATCH_OPEN = re.compile(r'^case "\$\{1:-help\}" in\s*$')
 _ARM = re.compile(r'^ {4}([A-Za-z-][A-Za-z0-9|_-]*)\)')
 # A case pattern made only of flags: `--yes|-y)`, `--version)`.
-_FLAG_PATTERN = re.compile(r'^\s*((?:-{1,2}[A-Za-z0-9][A-Za-z0-9-]*(?:=\*)?\|?)+)\)')
+_FLAG_PATTERN = re.compile(r'^\s*((?:-{1,2}[A-Za-z0-9][A-Za-z0-9-]*(?:=\*)?\s*\|?\s*)+)\)')
 _FLAG = re.compile(r'-{1,2}[A-Za-z][A-Za-z0-9-]*')
 # A line that tells the user how to run the manager: its `--flag` words are documented flags.
 _USAGE_ECHO = re.compile(r'^\s*echo (?:-e )?".*(?:opentranscribe\.sh|frontend_cmd)[^"]*')
@@ -128,6 +128,11 @@ def surface(manager: str, common: str, setup: str, compose: str) -> list[str]:
     )
 
 
+#: The concerns scripts/lib/common.sh sources from beside itself since they were split out of it; a
+#: release before the split has none of them and contributes nothing.
+COMMON_MODULES = ('pg-restore.sh', 'stack-health.sh', 'voiceprint-backup.sh', 'backup.sh')
+
+
 def _read(path: Path) -> str:
     return path.read_text(encoding='utf-8') if path.is_file() else ''
 
@@ -170,6 +175,13 @@ def main(argv: list[str] | None = None) -> int:
         text['common'] = text['common'] or _read(args.tree / old_common)
     else:
         text = {k: _read(getattr(args, k)) if getattr(args, k) else '' for k in names}
+    modules = [f'scripts/lib/{m}' for m in COMMON_MODULES]
+    if args.git_ref:
+        text['common'] += '\n'.join(_git_show(args.repo, args.git_ref, m) for m in modules)
+    elif args.tree:
+        text['common'] += '\n'.join(_read(args.tree / m) for m in modules)
+    elif args.common:
+        text['common'] += '\n'.join(_read(args.common.parent / Path(m).name) for m in modules)
     if not text['manager'] and not text['setup'] and not text['compose']:
         print('nothing to read: no manager, installer or compose file found', file=sys.stderr)
         return 2

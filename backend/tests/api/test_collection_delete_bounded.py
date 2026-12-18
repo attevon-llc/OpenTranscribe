@@ -15,7 +15,7 @@ from fastapi import status
 
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 

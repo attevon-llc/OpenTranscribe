@@ -2,7 +2,7 @@
 
 The repository layer of :mod:`app.services.privacy.identity_reverify`. Every function takes the
 session first and never commits. The clause builders are the v449 backfill's own predicates,
-pinned to the migration's SQL by ``tests/unit/test_identity_source_reverify.py``. Plans:
+pinned to the migration's SQL by ``tests/unit/privacy/test_identity_source_reverify.py``. Plans:
 ``tests/unit/privacy/test_identity_reverify_plans.py``.
 """
 
@@ -38,7 +38,7 @@ def shape_clause() -> ColumnElement[bool]:
     It is ``v449.SHAPE_WHERE`` without its ``identity_source IS NULL``, so it also applies to the
     rows the backfill stamped.
 
-    ``tests/unit/test_identity_source_reverify.py`` pins this and :func:`evidence_clause` to the
+    ``tests/unit/privacy/test_identity_source_reverify.py`` pins this and :func:`evidence_clause` to the
     migration's SQL on the same rows.
     """
     return and_(

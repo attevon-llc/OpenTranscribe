@@ -33,7 +33,7 @@ OT_HELPER_IMAGE="redis:8.2.11-alpine3.22@sha256:da23c2478319ceb4903857d77a2fd7aa
 # (subdirectory list, and the ownership check looped over every subdirectory, not just the
 # parent) — it cannot fall back to a newer common.sh. A real install ran with these
 # diverged (missing diar-native, parent-only check); both are pinned by
-# backend/tests/unit/test_shipped_scripts_p0_regressions.py.
+# backend/tests/unit/tooling/test_shipped_scripts_p0_regressions.py.
 if [ -f ./scripts/lib/common.sh ]; then
     # shellcheck source=scripts/lib/common.sh
     . ./scripts/lib/common.sh
@@ -48,12 +48,19 @@ fi
 # common.sh: without it the upgrade runs, unwarned.
 # shellcheck source=scripts/lib/stale-env-values.sh
 [ -f ./scripts/lib/stale-env-values.sh ] && . ./scripts/lib/stale-env-values.sh
+# Deployment footprints (plan 05): the reader of deploy/footprints.tsv. Optional like common.sh:
+# without it an install runs the standard layout, and an OT_FOOTPRINT in .env is refused.
+# shellcheck source=scripts/lib/footprint.sh
+[ -f ./scripts/lib/footprint.sh ] && . ./scripts/lib/footprint.sh
+# `doctor` and `footprint`: the checks and commands both CLIs share. Optional like common.sh.
+# shellcheck source=scripts/lib/doctor.sh
+[ -f ./scripts/lib/doctor.sh ] && . ./scripts/lib/doctor.sh
 
 # Grace period (seconds) for CUDA-holding services on stop/down/restart (issue #782).
 # `:=` is safe to run whether or not common.sh (above) already assigned it -- unlike a
 # function, a variable needs no `declare -F` guard to avoid clobbering the value common.sh
 # set. Kept in sync with docker-compose.yml's `${OT_STOP_GRACE_GPU:-30}s` default by
-# backend/tests/unit/test_stop_grace_period_wiring.py.
+# backend/tests/unit/tooling/test_stop_grace_period_wiring.py.
 : "${OT_STOP_GRACE_GPU:=30}"
 
 # Seconds `start`, `restart` and `update` wait for the stack to become healthy: the backend's 600s
@@ -141,7 +148,7 @@ fi
 
 # Fallback definitions: this script is standalone and scripts/lib/common.sh may be absent or
 # older. Identical bodies to common.sh's ot_is_valid_hostname() / ot_detect_lan_ip();
-# common.sh's win when present. Pinned by backend/tests/unit/test_lan_install_scripts.py.
+# common.sh's win when present. Pinned by backend/tests/unit/tooling/test_lan_install_scripts.py.
 if ! declare -F ot_is_valid_hostname >/dev/null 2>&1; then
     ot_is_valid_hostname() {
         local name="${1:-}"
@@ -326,7 +333,7 @@ fix_model_cache_permissions() {
     fi
 
     # Kept in lockstep with scripts/lib/common.sh's subdirectory list — pinned by
-    # backend/tests/unit/test_shipped_scripts_p0_regressions.py, do not let these two
+    # backend/tests/unit/tooling/test_shipped_scripts_p0_regressions.py, do not let these two
     # lists diverge again. Unconditional (not gated behind "parent dir didn't exist"):
     # an install whose MODEL_CACHE_DIR already existed before a directory was added to
     # this list never re-entered the old `if [ ! -d ... ]` branch, so it was never
@@ -384,7 +391,7 @@ detect_nvidia_runtime() {
     # still writing, `docker info` takes SIGPIPE, and under `pipefail` a MATCH reads as a
     # NON-MATCH, intermittently (about 1 in 250 here). This file sets no pipefail, but the
     # same probe inverted in opentr.sh and setup-opentranscribe.sh, which do; grep -c reads to
-    # EOF and is right either way. See backend/tests/unit/test_opentr_docker_probe_sigpipe.py.
+    # EOF and is right either way. See backend/tests/unit/tooling/test_opentr_docker_probe_sigpipe.py.
     #
     # Check if NVIDIA Container Runtime is available
     if [ "$(docker info 2>/dev/null | grep -c "Runtimes.*nvidia")" -gt 0 ]; then
@@ -397,7 +404,7 @@ detect_nvidia_runtime() {
 # Fallback definitions: the canonical host_architecture()/effective_deployment_mode() live in
 # scripts/lib/common.sh; this script is sometimes run
 # without common.sh (see the sourcing note at the top), so keep identical bodies here.
-# Parity is pinned by backend/tests/unit/test_opentranscribe_fallbacks_match_common.py.
+# Parity is pinned by backend/tests/unit/tooling/test_opentranscribe_fallbacks_match_common.py.
 if ! declare -F host_architecture >/dev/null 2>&1; then
     host_architecture() {
         local machine
@@ -528,7 +535,7 @@ force_cpu_mode_requested() {
 
 # The live-session token key pair (issue #69): a private PEM for the API container and the public half
 # for the engine, created once and never printed. Same algorithm as scripts/lib/live_keys.sh, which this
-# standalone script cannot source (backend/tests/unit/test_live_keys_script.py runs all copies). Missing
+# standalone script cannot source (backend/tests/unit/tooling/test_live_keys_script.py runs all copies). Missing
 # openssl only leaves live transcription unavailable; every other service starts.
 ensure_live_keys() {
     local key="${OT_LIVE_KEY_FILE:-./secrets/ot_live_token_key}" dir kid
@@ -745,6 +752,27 @@ pin_frontend_bind_host() {
 apply_deployment_pins() {
     arm64_deployment_preflight
     pin_frontend_bind_host
+    apply_footprint_env
+}
+
+# OT_FOOTPRINT from the shell, else .env. Empty means the standard layout (C11).
+active_footprint() {
+    local name="${OT_FOOTPRINT:-}"
+    [ -n "$name" ] || name=$(read_env_value OT_FOOTPRINT)
+    echo "$name"
+}
+
+# Export the footprint's row (scripts/lib/footprint.sh never overrides a value the user set).
+# An unknown name, or a footprint with no reader installed, stops here with exit 2.
+apply_footprint_env() {
+    local name
+    name=$(active_footprint)
+    [ -n "$name" ] || return 0
+    if ! declare -F footprint_export >/dev/null; then
+        echo -e "${RED}❌ OT_FOOTPRINT=$name but scripts/lib/footprint.sh is missing: run './opentranscribe.sh update-full'${NC}" >&2
+        exit 2
+    fi
+    footprint_export "$name" .env || exit 2
 }
 
     # Lite (CPU-only) overlay. Before issue #680 this branch did not exist at all:
@@ -874,8 +902,29 @@ compose_overlay_demo() {
     return 0
 }
 
+    # The footprint's overlay, after every other overlay (plan 05, FP-4). A combination the home
+    # layout cannot run with exits 2 here, before anything starts.
+compose_overlay_footprint() {
+    local compose_files="$1" name args word
+    local files=()
+    name=$(active_footprint)
+    [ -n "$name" ] || return 0
+    declare -F footprint_overlay_args >/dev/null || {
+        echo -e "${RED}❌ OT_FOOTPRINT=$name but scripts/lib/footprint.sh is missing: run './opentranscribe.sh update-full'${NC}" >&2
+        return 2
+    }
+    for word in $compose_files; do
+        [ "$word" = "-f" ] || files+=("$word")
+    done
+    footprint_refuse "$name" "${files[@]}" || return 2
+    args=$(footprint_overlay_args "$name") || return 2
+    [ -n "$args" ] || return 0
+    printf ' %s' "$args"
+    echo -e "${BLUE}🏠 Footprint $name: home layout (${FOOTPRINT_HOME_OVERLAY:?set by scripts/lib/footprint.sh})${NC}" >&2
+}
+
 get_compose_files() {
-    local compose_files="-f docker-compose.yml"
+    local compose_files="-f docker-compose.yml" footprint_files
 
     # Architecture preflight FIRST, because it can change DEPLOYMENT_MODE and every
     # decision below reads it. Called here rather than only at the `start` case arm
@@ -910,6 +959,8 @@ get_compose_files() {
     compose_files="$compose_files$(compose_overlay_backup)"
     # #628: last, so its refusals win over every overlay above
     compose_files="$compose_files$(compose_overlay_demo "$compose_files")"
+    footprint_files=$(compose_overlay_footprint "$compose_files") || exit 2
+    compose_files="$compose_files$footprint_files"
     # Test seam, after everything: extra `-f FILE` arguments, e.g. the container-name renames that
     # address a --fresh stack (scripts/ops/demo/demo-target.sh). Unset on a real install.
     compose_files="$compose_files${OPENTRANSCRIBE_EXTRA_COMPOSE_FILES:+ $OPENTRANSCRIBE_EXTRA_COMPOSE_FILES}"
@@ -1480,6 +1531,10 @@ function show_help {
     echo "  health        Check service health"
     echo "  setup-ssl     Set up HTTPS (local CA + server certificate)"
     echo "  version       Show version and check for updates"
+    echo "  footprint [set <name>]"
+    echo "                Show the deployment footprint (tiny, small, standard), or switch to"
+    echo "                another one: refused while a job is queued or running; backs up .env"
+    echo "  doctor        Check Docker, GPU, disk, ports, models, health, footprint and files"
     echo "  help          Show this help message"
     echo ""
     echo "Examples:"
@@ -1492,6 +1547,8 @@ function show_help {
     echo "  ./opentranscribe.sh backup           # Dump the database to ./backups"
     echo "  ./opentranscribe.sh restore --yes ./backups/opentranscribe_backup_....sql"
     echo "  ./opentranscribe.sh setup-ssl"
+    echo "  ./opentranscribe.sh footprint set small  # home layout: fewer, merged workers"
+    echo "  ./opentranscribe.sh doctor"
     echo ""
 }
 
@@ -1597,6 +1654,28 @@ cmd_compose_files() {
     get_compose_files
 }
 
+# footprint [set <name>]: shared with opentr.sh (scripts/lib/doctor.sh); restarts through cmd_restart.
+cmd_footprint() {
+    check_environment
+    require_footprint_helpers
+    shift
+    footprint_command "./opentranscribe.sh" cmd_restart "$@"
+}
+
+# doctor: read-only checks, one fix printed per failed check (scripts/lib/doctor.sh).
+cmd_doctor() {
+    check_environment
+    require_footprint_helpers
+    doctor_run "./opentranscribe.sh"
+}
+
+require_footprint_helpers() {
+    if ! declare -F footprint_command >/dev/null || ! declare -F footprint_value >/dev/null; then
+        echo -e "${RED}❌ scripts/lib/doctor.sh or scripts/lib/footprint.sh is missing: run './opentranscribe.sh update-full'${NC}" >&2
+        exit 1
+    fi
+}
+
 cmd_download_models() {
     check_environment
     model_group="${2:-}"
@@ -1635,6 +1714,9 @@ cmd_logs() {
     compose_files=$(get_compose_files)
     read -r -a compose_chain <<< "$compose_files"
 
+    if declare -F footprint_logs_hint >/dev/null && footprint_logs_hint ./opentranscribe.sh "$service" "${compose_chain[1]}"; then
+        return 0
+    fi
     if [ -z "$service" ]; then
         echo -e "${BLUE}📋 Showing all logs (Ctrl+C to exit):${NC}"
         docker compose "${compose_chain[@]}" logs -f
@@ -2265,7 +2347,7 @@ cmd_backup_restore() {
     # into containers that are already running, so no pin is read by it. This is the ONE case arm below `case "${1:-help}" in` that
     # resolves `compose_files=$(get_compose_files)` without a preceding
     # apply_deployment_pins call, and it is exempt for that reason, not an oversight —
-    # backend/tests/unit/test_opentranscribe_arm64_pin_ordering.py asserts this arm is
+    # backend/tests/unit/tooling/test_opentranscribe_arm64_pin_ordering.py asserts this arm is
     # the ONLY exemption in the structural "every get_compose_files() consumer applies
     # the pins first" check, by name, so a second silent exemption would fail loudly.
     compose_files=$(get_compose_files)
@@ -2657,6 +2739,12 @@ case "${1:-help}" in
         ;;
     version)
         cmd_version "$@"
+        ;;
+    footprint)
+        cmd_footprint "$@"
+        ;;
+    doctor)
+        cmd_doctor "$@"
         ;;
     help|--help|-h)
         show_help

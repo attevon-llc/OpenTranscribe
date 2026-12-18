@@ -88,14 +88,13 @@ def export_org_audit_logs(
             resource_uuid=resource_uuid,
         ),
         limit=AUDIT_EXPORT_MAX_ROWS,
-        offset=0,
     )
     if "error" in result:
         # query_audit_logs words the failure generically; nothing of it is echoed.
         raise HTTPException(status_code=503, detail="Audit log export is unavailable.")
 
     logs = with_public_ids(db, with_display_fields(db, org_id, int(ctx.user.id), result["logs"]))
-    truncated = int(result["total"]) > len(logs)
+    truncated = result["next_cursor"] is not None
 
     ctx_info = get_request_context(request)
     audit_logger.log(

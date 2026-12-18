@@ -19,7 +19,7 @@ Rules:
 Every entry point that starts processing calls :func:`require_processing_allowed` (routes) or
 :func:`check_processing_allowed` (tasks that record a refusal instead of raising), and
 ``tasks/transcription/dispatch._run_pre_dispatch_gate`` calls it FIRST as the backstop.
-``tests/unit/test_processing_gate_coverage.py`` derives the entry points from the code and
+``tests/unit/privacy/test_processing_gate_coverage.py`` derives the entry points from the code and
 fails on an unchecked one.
 """
 

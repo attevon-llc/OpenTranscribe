@@ -30,9 +30,9 @@ from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 from tests.fixtures.space_handles import install_two_tenant_world
-from tests.unit._tenant_move_world import FakeMoveDb
-from tests.unit._tenant_move_world import a_run
-from tests.unit._tenant_move_world import build_world
+from tests.unit.support._tenant_move_world import FakeMoveDb
+from tests.unit.support._tenant_move_world import a_run
+from tests.unit.support._tenant_move_world import build_world
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 

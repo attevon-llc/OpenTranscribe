@@ -72,9 +72,7 @@ describe('OrgAuditLogPanel', () => {
     expect(
       screen.getByText('Opened a recording', { selector: '.event-label' })
     ).toBeInTheDocument();
-    expect(api.listAuditLogs).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 50, offset: 0 })
-    );
+    expect(api.listAuditLogs).toHaveBeenCalledWith(expect.objectContaining({ limit: 50 }));
   });
 
   it('shows a short id when the server could not resolve a title', async () => {
@@ -108,7 +106,7 @@ describe('OrgAuditLogPanel', () => {
 
     await waitFor(() =>
       expect(api.listAuditLogs).toHaveBeenLastCalledWith(
-        expect.objectContaining({ resource_uuid: RESOURCE, offset: 0 })
+        expect.objectContaining({ resource_uuid: RESOURCE })
       )
     );
   });

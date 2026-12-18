@@ -1,8 +1,15 @@
 # =============================================================================
-# OpenTranscribe Backend - Production Dockerfile
+# OpenTranscribe Backend - Production Dockerfile, two targets
 # Multi-stage build optimized for security with non-root user
 # No CUDA and no Python ML runtime: the engine image (engine/Dockerfile.prod) owns every
 # model and the GPU, so this one image serves GPU and CPU hosts alike (v0.8.0, plan RF-X).
+#
+# Targets (Docker docs, "Multi-stage builds": "You can specify a target build stage", and
+# BuildKit "only builds the stages that the target stage depends on"):
+#   cuda  opentranscribe-backend       the default (last stage), `docker build` with no --target
+#   lite  opentranscribe-backend-lite  --target lite --build-arg REQUIREMENTS=requirements-lite.txt
+# Both share every stage up to runtime-base; they differ by their labels and DEPLOYMENT_MODE.
+# This file replaced backend/Dockerfile.lite, whose copies of these stages kept drifting (CTR-3).
 # =============================================================================
 
 # Deno JS runtime — required by yt-dlp for YouTube PO-token generation.
@@ -41,7 +48,7 @@ FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefee
 WORKDIR /build
 
 # Install build dependencies (only in this stage)
-# libpq-dev: requirements.txt pins psycopg2 (source build), not psycopg2-binary
+# libpq-dev: the requirements files pin psycopg2 (source build), not psycopg2-binary
 # (issue #951) -- compiles against this, links the runtime image's libpq5
 # (pulled in transitively by postgresql-client below).
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -60,10 +67,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --user --upgrade pip
 
-# Copy only requirements first for better layer caching
-COPY requirements.txt ./
+# Copy only requirements first for better layer caching. REQUIREMENTS names the file: the lite
+# target passes requirements-lite.txt (its pin set equals requirements.txt by
+# tests/unit/tooling/test_lite_requirements_parity.py, so a lite build that forgets the
+# argument still resolves the same packages).
+ARG REQUIREMENTS=requirements.txt
+COPY ${REQUIREMENTS} ./
 
-# Install Python dependencies. `requirements.txt` is fully PINNED (issue #492):
+# Install Python dependencies. Each requirements file is fully PINNED (issue #492):
 # every spec is `==` or a direct URL, so this image and a local venv built from the
 # same file resolve to the same versions.
 #
@@ -73,7 +84,7 @@ COPY requirements.txt ./
 #
 # --user installs to /root/.local, which the final stage copies.
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --user --no-warn-script-location -r requirements.txt
+    pip install --user --no-warn-script-location -r ${REQUIREMENTS}
 
 # Content redaction needs nothing here since v0.8.0 (RF-R1): Presidio, spaCy with
 # en_core_web_sm and GLiNER are gone from the image; PII analysis and toxicity run in the
@@ -105,21 +116,19 @@ RUN set -eux; \
     cp /usr/share/doc/fonts-noto-cjk/copyright /fonts/copyright-fonts-noto-cjk
 
 # -----------------------------------------------------------------------------
-# Stage 2: Runtime Stage - Minimal production image with non-root user
+# Stage 2: Runtime base - everything both targets ship, with a non-root user
 # -----------------------------------------------------------------------------
-FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime-base
 
-# OCI annotations for container metadata and compliance
-LABEL org.opencontainers.image.title="OpenTranscribe Backend" \
-      org.opencontainers.image.description="AI-powered transcription backend with WhisperX and PyAnnote" \
-      org.opencontainers.image.vendor="OpenTranscribe" \
+# OCI annotations for container metadata and compliance (title and description per target)
+LABEL org.opencontainers.image.vendor="OpenTranscribe" \
       org.opencontainers.image.authors="OpenTranscribe" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.source="https://github.com/attevon-llc/OpenTranscribe" \
       org.opencontainers.image.documentation="https://github.com/attevon-llc/OpenTranscribe/blob/master/README.md"
 
-# Create non-root user for security
-# Add to video group for GPU access
+# Create non-root user for security. The video group is kept for both targets: it is what the
+# CUDA image always had, and on a host with no GPU device it grants nothing.
 RUN groupadd -r appuser && \
     useradd -r -g appuser -G video -u 1000 -m -s /bin/bash appuser && \
     mkdir -p /app /app/models /app/temp && \
@@ -213,7 +222,7 @@ ENV PATH=/home/appuser/.local/bin:$PATH \
 # huggingface_hub telemetry, DO_NOT_TRACK for any library honoring it, and deno's daily
 # dl.deno.land release check. Evidence per switch:
 # app/core/privacy_env.py (the in-code backstop); guarded by
-# tests/unit/test_telemetry_disabled.py.
+# tests/unit/system/test_telemetry_disabled.py.
 ENV HF_HUB_DISABLE_TELEMETRY=1 \
     DO_NOT_TRACK=1 \
     DENO_NO_UPDATE_CHECK=1
@@ -250,7 +259,7 @@ ENV APP_VERSION=${APP_VERSION}
 # Issue #661 E2: this used to be THREE separate mount points/volumes
 # (pipeline_scratch, transcription-temp and a sidecar scratch volume) — consolidated onto one
 # volume, pipeline_scratch, with two namespaces (<file_uuid>/, engine/). Kept as two RUN
-# blocks, mount point first: backend/tests/unit/test_chown_script_targets.py's
+# blocks, mount point first: backend/tests/unit/tooling/test_chown_script_targets.py's
 # ``_RESERVED_PATHS_RE`` greps the FIRST ``RUN mkdir -p ... &&`` line for the volume's own
 # mount point (what fix-shared-volume-perms.sh chowns) and ``_compose_volumes_for`` maps it
 # to a compose mount line; the namespace subdirs below are not compose mounts, so folding
@@ -332,3 +341,19 @@ ENV UVICORN_WORKERS=2 \
 
 # Production start: no reload; proxy-header flags and the Prometheus directory are in the script.
 CMD ["/app/scripts/api-start.sh"]
+
+# -----------------------------------------------------------------------------
+# Target lite: opentranscribe-backend-lite, for hosts with no GPU (the engine runs on CPU).
+# Build with --target lite --build-arg REQUIREMENTS=requirements-lite.txt.
+# -----------------------------------------------------------------------------
+FROM runtime-base AS lite
+LABEL org.opencontainers.image.title="OpenTranscribe Backend Lite" \
+      org.opencontainers.image.description="Cloud-only ASR backend (no GPU required) with multi-provider support"
+ENV DEPLOYMENT_MODE=lite
+
+# -----------------------------------------------------------------------------
+# Target cuda: opentranscribe-backend. Last, so a build with no --target produces it.
+# -----------------------------------------------------------------------------
+FROM runtime-base AS cuda
+LABEL org.opencontainers.image.title="OpenTranscribe Backend" \
+      org.opencontainers.image.description="AI-powered transcription backend with WhisperX and PyAnnote"

@@ -4,7 +4,7 @@ The browser calls this between ``/files/prepare`` and ``/files/complete`` to get
 the next batch of signed part URLs, and to ask which parts already landed when
 resuming. Everything here is a DB/authorization branch and runs ungated; the
 genuine sign → PUT → complete round trip lives in
-``tests/unit/test_multipart_upload.py`` behind the MinIO gate.
+``tests/unit/storage/test_multipart_upload.py`` behind the MinIO gate.
 """
 
 from __future__ import annotations

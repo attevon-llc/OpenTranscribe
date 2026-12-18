@@ -2,7 +2,7 @@
 
 Every entry also carries a :class:`BeatEffect` in :data:`BEAT_ENTRY_EFFECT`, read by the
 inertness checker (``app/core/inert.py``, issue #898) and enforced by
-``tests/unit/test_inert_checker.py``: an entry added here without a classification fails it.
+``tests/unit/core/test_inert_checker.py``: an entry added here without a classification fails it.
 """
 
 from enum import StrEnum

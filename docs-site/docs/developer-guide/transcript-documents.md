@@ -4,7 +4,7 @@ description: How Word and PDF transcript export is built, the audit events it wr
 ---
 
 Reference for developers and operators. For what Word and PDF export gives users, see
-[Document export](../features/document-export.md).
+[Document export](../user-guide/exporting-transcripts.md#document-export-word-and-pdf).
 
 ## How it works
 
@@ -43,7 +43,7 @@ The synchronous export route (`GET /api/files/{file_uuid}/export`) serves `txt`,
 - A file that was quarantined after the request was accepted is refused like a deleted one.
 - Document export is refused during a support-access session, like every other export.
 - Unredacted reveals are audited (surface `transcript_document_export`).
-- A finished document is one `content.export` audit event (surface `transcript`, format `docx` or `pdf`), recorded by the worker once the file exists and only while content access auditing is on ([content access auditing](../user-guide/admin-authentication-settings.md#content-access-auditing)). It carries ids and the format, never a title or text, and has no client address because the worker has no request.
+- A finished document is one `content.export` audit event (surface `transcript`, format `docx` or `pdf`), recorded by the worker once the file exists and only while content access auditing is on ([content access auditing](../compliance/audit-log.md#content-access-auditing)). It carries ids and the format, never a title or text, and has no client address because the worker has no request.
 
 ### Capability flag
 
@@ -60,8 +60,8 @@ slower because each line goes through the text-shaping engine; Latin lines skip 
 
 ## Fonts and licences
 
-PDF output needs fonts that cover the transcript's scripts. The backend images (`Dockerfile.prod`,
-`Dockerfile.lite`) copy a pinned set of **Noto** fonts from the Debian
+PDF output needs fonts that cover the transcript's scripts. The backend images (`backend/Dockerfile.prod`, all
+targets) copy a pinned set of **Noto** fonts from the Debian
 packages `fonts-noto-core` and `fonts-noto-cjk` into `/usr/share/fonts/opentranscribe/`, checked
 against SHA-256 sums (`backend/third_party/fonts/SHA256SUMS`) at build time. A PDF loads only the
 faces its text needs and embeds only the glyphs it uses. A missing font is a loud

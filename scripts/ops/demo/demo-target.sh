@@ -18,6 +18,12 @@
 # OPENTRANSCRIBE_EXTRA_COMPOSE_FILES, which opentranscribe.sh's get_compose_files appends last, so
 # `compose-files`, `update` and `update-full` all resolve the fresh stack's chain. Missing: exit 2.
 
+# run CMD...: print the command, then run it unless the caller set DRY_RUN=1.
+run() {
+    echo "+ $*"
+    [ "$DRY_RUN" = 1 ] || "$@"
+}
+
 demo_assert_target() {
     local lib here project want have rc=0
     here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

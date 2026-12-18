@@ -10,7 +10,7 @@ against REAL workers:
 * the ``/api/ws`` socket is routed with Playwright's ``Page.route_web_socket``
   (https://playwright.dev/python/docs/api/class-page#page-route-web-socket) connected to the
   real server, with a ``server.on_message`` relay (``ws_frames.FrameFilter``, pinned by
-  ``unit/test_e2e_ws_frame_filter.py``);
+  ``unit/tooling/test_e2e_ws_frame_filter.py``);
 * a real analytics re-run is requested, so the workers themselves emit the
   ``post_processing_status`` frames, and the snapshot is whatever the real server answers.
 

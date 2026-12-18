@@ -253,15 +253,15 @@ jobs:
           SKIP_OPENSEARCH: "True"
         run: |
           python -m pytest -o addopts="" -q \
-            tests/unit/test_alembic_chain.py \
-            tests/unit/test_model_registration.py \
-            tests/unit/test_version_consistency.py \
-            tests/unit/test_release_manifest.py \
-            tests/unit/test_install_upgrade_scripts.py \
-            tests/unit/test_upgrade_rollback.py \
-            tests/unit/test_upgrade_backup_restore_arms.py \
-            tests/unit/test_installer_download.py \
-            tests/unit/test_env_example_coverage.py
+            tests/unit/db/test_alembic_chain.py \
+            tests/unit/db/test_model_registration.py \
+            tests/unit/tooling/test_version_consistency.py \
+            tests/unit/tooling/test_release_manifest.py \
+            tests/unit/tooling/test_install_upgrade_scripts.py \
+            tests/unit/tooling/test_upgrade_rollback.py \
+            tests/unit/tooling/test_upgrade_backup_restore_arms.py \
+            tests/unit/tooling/test_installer_download.py \
+            tests/unit/core/test_env_example_coverage.py
 
   # Tags (and the timer and manual runs) only: deploy-docs.yml does not fire on a tag push, so
   # this is what proves a TAG's docs build. On a PR the `docs-build` pre-push hook in

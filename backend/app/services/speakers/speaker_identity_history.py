@@ -3,7 +3,7 @@
 ORM writes of a speaker's name, link or suggestion are recorded by the flush listener in
 :mod:`app.models.speaker_identity_event`. A bulk ``UPDATE speaker`` bypasses the flush, so the
 function that runs one records its rows here, in the same transaction
-(``tests/unit/test_speaker_identity_source_discipline.py`` fails a bulk write that does not).
+(``tests/unit/speakers/test_speaker_identity_source_discipline.py`` fails a bulk write that does not).
 
 The rows are append-only in the database (``speaker_identity_event_guard``, v462). The only
 deletes are the speaker's own ``ON DELETE CASCADE`` and :func:`forget_voiceprint_events`, which a

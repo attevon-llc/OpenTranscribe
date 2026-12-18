@@ -35,7 +35,7 @@ Detection only runs for users who have it enabled.
 the scan finishes** so there is never an un-redacted display window. The file page shows a
 live **"Redacting…" status chip** and, the moment detection completes, a WebSocket event
 **auto-loads the redacted transcript** — no refresh needed (same pattern as speaker/gender
-enrichment). Detection is fast (see Performance), so this is typically seconds.
+enrichment). Detection typically takes seconds.
 
 ## The detectors & models
 
@@ -43,14 +43,14 @@ Redaction combines **rule-based** detection (instant, deterministic) with **ligh
 ML** (for things rules can't catch, like names). You can enable/disable each detector in
 **Settings → Privacy & Redaction → Content Redaction**.
 
-| Detector | Method | Model / technique | Speed (CPU) | Notes |
-|---|---|---|---|---|
-| **Profanity** | Wordlist + regex | Curated English list, word-boundary matched | ~0.06 ms/seg | Custom words & allowlist are per-user, applied at read time |
-| **Structured PII** | Regex | [Microsoft Presidio](https://github.com/microsoft/presidio) pattern recognizers (email, phone, SSN, credit-card, IBAN, IP) | sub-ms | Deterministic; credit cards validated with the Luhn check |
-| **Names / orgs / locations** | NER | [spaCy](https://spacy.io) `en_core_web_sm` (default) | ~8 ms/seg | Fast, light, bundled with Presidio |
-| **Names (enhanced, opt-in)** | Zero-shot NER | [GLiNER](https://github.com/urchade/GLiNER) — [`knowledgator/gliner-pii-base-v1.0`](https://huggingface.co/knowledgator/gliner-pii-base-v1.0) | ~130 ms/seg (CPU) / ~5–15 ms (GPU), versus ~8 ms for spaCy | Higher accuracy on diverse/non-Western names; off by default for speed |
-| **Toxicity** | Text classification | [`unitary/toxic-bert`](https://huggingface.co/unitary/toxic-bert) (English), [`unitary/multilingual-toxic-xlm-roberta`](https://huggingface.co/unitary/multilingual-toxic-xlm-roberta) (multilingual) | ~8 ms/seg (batched) | Segment-level flag (toxic / obscene / threat / insult / identity-hate) |
-| **LLM (optional)** | Generative | Your configured LLM provider | provider-dependent | Catches context-dependent cases; off by default |
+| Detector | Method | Model / technique | Notes |
+|---|---|---|---|
+| **Profanity** | Wordlist + regex | Curated English list, word-boundary matched | Custom words & allowlist are per-user, applied at read time |
+| **Structured PII** | Regex | [Microsoft Presidio](https://github.com/microsoft/presidio) pattern recognizers (email, phone, SSN, credit-card, IBAN, IP) | Deterministic; credit cards validated with the Luhn check |
+| **Names / orgs / locations** | NER | [spaCy](https://spacy.io) `en_core_web_sm` (default) | Fast, light, bundled with Presidio |
+| **Names (enhanced, opt-in)** | Zero-shot NER | [GLiNER](https://github.com/urchade/GLiNER) — [`knowledgator/gliner-pii-base-v1.0`](https://huggingface.co/knowledgator/gliner-pii-base-v1.0) | Higher accuracy on diverse/non-Western names; off by default for speed |
+| **Toxicity** | Text classification | [`unitary/toxic-bert`](https://huggingface.co/unitary/toxic-bert) (English), [`unitary/multilingual-toxic-xlm-roberta`](https://huggingface.co/unitary/multilingual-toxic-xlm-roberta) (multilingual) | Segment-level flag (toxic / obscene / threat / insult / identity-hate) |
+| **LLM (optional)** | Generative | Your configured LLM provider | Catches context-dependent cases; off by default |
 
 **Where the models run (v0.7.0).** Every model in this table except the LLM runs in the
 engine, OpenTranscribe's Rust inference service: the Presidio recognizers and the spaCy
@@ -62,28 +62,7 @@ detector (for example GLiNER enabled but its model not installed), the scan fini
 reports that detector as **skipped**, and every masker that relies on it withholds text rather
 than sending it on unexamined. It never falls back to a weaker detector silently.
 
-## Performance
-
-Measured **CPU-only** on v0.7.0's in-process Python detectors, ~12-word segments
-(representative of diarized speech); the engine's own numbers are still being measured.
-Redaction runs in the background on a dedicated, horizontally-scalable service, so it never
-blocks transcription.
-
-| Configuration | Per segment | Realtime factor | 4.7-hour file |
-|---|---|---|---|
-| **Fast default** (regex PII + spaCy NER + batched toxicity) | **16 ms** | **259×** | **~65 s** |
-| Enhanced (GLiNER names enabled, CPU) | 145 ms (about 9× the default) | 29× | ~10 min |
-
-So a nearly **5-hour** recording is fully scanned in about **a minute** with the default
-configuration. Enabling GLiNER trades speed for higher name-recall; on an engine with a GPU
-it runs at a few milliseconds per segment.
-
-You can reproduce these numbers:
-
-```bash
-docker exec opentranscribe-celery-redaction \
-    python -m app.scripts.benchmark_redaction --segments 500 --hours 0.58
-```
+## Tuning
 
 ### Tuning
 
@@ -118,6 +97,8 @@ languages are shown in **Settings → Privacy & Redaction → Content Redaction*
 
 ## Settings
 
+{/*shot: settings-content-redaction*/}
+
 ### Per-user (Settings → Privacy & Redaction → Content Redaction)
 
 Off by default (opt-in). Each user controls, for their **own** uploads:
@@ -132,6 +113,8 @@ Off by default (opt-in). Each user controls, for their **own** uploads:
 - Whether exports are censored by default
 
 ### Admin governance (Settings → Privacy & Redaction → Redaction Policy)
+
+{/*shot: settings-redaction-policy*/}
 
 Administrators can **force** redaction for everyone (compliance floor). Forced categories
 cannot be disabled by individual users — they may only add *more* redaction. Admins can:
@@ -202,8 +185,8 @@ If a recording must not be heard or seen in full, restrict who can access the fi
 
 ## References
 
-- [Microsoft Presidio — PII detection & anonymization](https://github.com/microsoft/presidio)
-- [GLiNER (zero-shot NER)](https://github.com/urchade/GLiNER) · [paper](https://arxiv.org/abs/2311.08526) · [model](https://huggingface.co/knowledgator/gliner-pii-base-v1.0)
-- [spaCy NER](https://spacy.io/usage/linguistic-features#named-entities)
-- [Detoxify](https://github.com/unitaryai/detoxify) · [toxic-bert](https://huggingface.co/unitary/toxic-bert)
-- Amazon Transcribe: [toxicity](https://docs.aws.amazon.com/transcribe/latest/dg/toxicity.html) · [PII redaction](https://docs.aws.amazon.com/transcribe/latest/dg/pii-redaction.html)
+[Presidio](https://github.com/microsoft/presidio), [GLiNER](https://github.com/urchade/GLiNER),
+[spaCy NER](https://spacy.io/usage/linguistic-features#named-entities),
+[toxic-bert](https://huggingface.co/unitary/toxic-bert), Amazon Transcribe
+[toxicity](https://docs.aws.amazon.com/transcribe/latest/dg/toxicity.html) and
+[PII redaction](https://docs.aws.amazon.com/transcribe/latest/dg/pii-redaction.html).

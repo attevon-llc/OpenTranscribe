@@ -11,7 +11,7 @@ page-1 over-fetch window, so a total derived from the window would grow while pa
   reason without them, never skips): the total is identical on every page, is at least the
   keyword ground truth, and is flagged as an estimate.
 
-The unit-level twin is ``tests/unit/test_search_total_stable_across_pages.py``. Run against a
+The unit-level twin is ``tests/unit/search/test_search_total_stable_across_pages.py``. Run against a
 throwaway cluster, never the shared dev one::
 
     OPENSEARCH_PORT=55691 pytest \\

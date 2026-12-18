@@ -1,6 +1,6 @@
 """End-to-end check of the neural-search bootstrap self-heal against a real cluster (#625).
 
-Everything in ``backend/tests/unit/test_neural_bootstrap.py`` exercises the sequencing logic
+Everything in ``backend/tests/unit/embeddings/test_neural_bootstrap.py`` exercises the sequencing logic
 against stand-ins. This file is the one thing a stand-in cannot prove: that
 ``ensure_neural_search_bootstrap()`` really reaches a healthy state against real OpenSearch
 ML Commons, and that a SECOND call is a true no-op — no ``put_pipeline`` call — rather than

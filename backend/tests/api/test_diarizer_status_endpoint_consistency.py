@@ -24,7 +24,7 @@ pytestmark = pytest.mark.xdist_group("engine_health_state")
 
 @pytest.fixture(autouse=True)
 def _clear_probe_cache():
-    from tests.state_resets import reset_readiness_cache
+    from tests.fixtures.state_resets import reset_readiness_cache
 
     reset_readiness_cache()
     yield

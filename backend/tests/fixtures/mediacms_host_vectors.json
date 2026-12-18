@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by backend/tests/unit/test_mediacms_host_matching.py and frontend/src/lib/services/configService.test.ts. Candidates are what a real URL host looks like (ASCII, punycoded). expected = both sides agree. A configured value without a scheme means https; scheme, host and port must all match.",
+  "_comment": "Shared by backend/tests/unit/media_sources/test_mediacms_host_matching.py and frontend/src/lib/services/configService.test.ts. Candidates are what a real URL host looks like (ASCII, punycoded). expected = both sides agree. A configured value without a scheme means https; scheme, host and port must all match.",
   "vectors": [
     {"configured": "m.example.com", "candidate": "m.example.com", "scheme": "https", "expected": true},
     {"configured": "M.Example.com", "candidate": "m.example.COM", "scheme": "https", "expected": true},

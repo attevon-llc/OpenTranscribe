@@ -6,7 +6,7 @@ without a takedown) or by an organization (an active ``content_hold`` with ``aut
 'organization'``, set by an organization administrator). Every code path that would destroy a file or restart its clock asks THIS module,
 so a new hold source is one change here and not eleven guards to find. The read of
 ``MediaFile.legal_hold`` outside this module, the takedown services and the schemas is a bug:
-``tests/unit/test_hold_guard_single_source.py`` fails on it.
+``tests/unit/tooling/test_hold_guard_single_source.py`` fails on it.
 
 Two forms, for the two shapes of caller:
 
@@ -25,7 +25,7 @@ deployment keeps no transcript versions (issue #46), so an edit to a held file w
 the only copy of what was held. Every content write therefore refuses a held file
 (:func:`assert_content_mutable`, or ``app.api.hold_refusal.refuse_if_frozen`` on a route) and
 every background write skips a frozen one (:func:`frozen_states`, :func:`not_held_pred`);
-``tests/unit/test_hold_freeze_coverage.py`` fails on a write path that does neither. Revisit
+``tests/unit/holds/test_hold_freeze_coverage.py`` fails on a write path that does neither. Revisit
 when #46 ships: with append-only versions, edits could be allowed and every version preserved.
 """
 

@@ -3,7 +3,7 @@
 Tables ``search_embedding_space`` and ``search_tenant_space`` (v476) plus the one aggregate over
 ``media_file`` the model picker needs. Each function takes the caller's session and never
 commits; every query names the index it uses
-(``tests/unit/test_space_query_plans.py`` reads the plans). The run history is the existing
+(``tests/unit/search/test_space_query_plans.py`` reads the plans). The run history is the existing
 ``rebuild_run_queries.list_runs`` (keyset on ``(created_at, id)``): the run table is shared, so
 its reader is too.
 """

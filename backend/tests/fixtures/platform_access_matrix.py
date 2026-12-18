@@ -3,7 +3,7 @@
 Every way platform staff can act as another user or reach their content, enumerated from the
 live route table and an AST scan of ``app/``, never from prose. ``docs/security/
 platform-access-matrix.tsv`` is the committed rendering of ``build_rows()``; the unit test
-``tests/unit/test_platform_access_matrix.py`` fails when the two differ, and
+``tests/unit/auth/test_platform_access_matrix.py`` fails when the two differ, and
 ``scripts/build/generate-platform-access-matrix.py --write`` regenerates the file.
 
 Two kinds of row:
@@ -263,7 +263,7 @@ CATEGORY_TESTS = {
     "grant-gated": f"{MATRIX_TEST}::test_every_chokepoint_demands_a_valid_grant",
     "metadata-audited": f"{MATRIX_TEST}::test_cross_tenant_filename_listings_are_audited",
     "grant-lifecycle": "tests/api/test_support_access_lifecycle.py",
-    "takedown-action": "tests/test_takedown_quarantine.py",
+    "takedown-action": "tests/api/test_takedown_quarantine.py",
     "legal-hold-action": "tests/api/test_admin_holds.py",
 }
 

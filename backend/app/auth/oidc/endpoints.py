@@ -4,7 +4,7 @@ Two sources, in order: the provider's own ``.well-known/openid-configuration``
 document when a discovery URL is configured, and otherwise the realm-derived URL
 shape that predates discovery support (issue #353). The realm form is kept exactly
 as it was so every existing realm-based deployment behaves identically —
-``tests/unit/test_oidc_discovery.py::TestRealmFallbackUnchanged`` pins the six URLs
+``tests/unit/auth/test_oidc_discovery.py::TestRealmFallbackUnchanged`` pins the six URLs
 byte for byte.
 """
 

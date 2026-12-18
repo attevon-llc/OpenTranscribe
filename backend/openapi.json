@@ -17910,7 +17910,7 @@
         "type": "object"
       },
       "PostProcessingTask": {
-        "description": "A per-file task that runs after the transcript is committed.\n\nThe single source of truth for the ``tasks`` keys of the ``post_processing_status``\nWebSocket event and of ``GET /api/files/{uuid}/post-processing``\n(``app/services/files/post_processing_status.py``). The notification card files each key under\na tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,\npinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member\nwithout a tier fails there rather than rendering nowhere.\n\nVoiceprints and speaker matching are not here: the stage that owns them sends\n``transcription_status`` frames (stage ``speakers``) and the run's completion.",
+        "description": "A per-file task that runs after the transcript is committed.\n\nThe single source of truth for the ``tasks`` keys of the ``post_processing_status``\nWebSocket event and of ``GET /api/files/{uuid}/post-processing``\n(``app/services/files/post_processing_status.py``). The notification card files each key under\na tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,\npinned to this enum by ``tests/unit/speakers/test_post_processing_status.py``), so a new member\nwithout a tier fails there rather than rendering nowhere.\n\nVoiceprints and speaker matching are not here: the stage that owns them sends\n``transcription_status`` frames (stage ``speakers``) and the run's completion.",
         "enum": [
           "search_indexing",
           "file_facts",
@@ -18641,7 +18641,7 @@
         "type": "object"
       },
       "PrivacySettingsOut": {
-        "description": "Every privacy setting's effective value (after the platform bounds), by wire field.\n\nOne field per ``settings_registry.PRIVACY_SETTINGS`` entry, the key minus ``privacy.``;\n``tests/unit/test_privacy_settings_registry.py`` pins the two equal (names, types, choices).",
+        "description": "Every privacy setting's effective value (after the platform bounds), by wire field.\n\nOne field per ``settings_registry.PRIVACY_SETTINGS`` entry, the key minus ``privacy.``;\n``tests/unit/privacy/test_privacy_settings_registry.py`` pins the two equal (names, types, choices).",
         "properties": {
           "consent_record_retention_days": {
             "description": "0 = keep; else 365-3650.",
@@ -34697,16 +34697,22 @@
             }
           },
           {
-            "description": "Offset for pagination",
+            "description": "Opaque token from the previous page's `next_cursor`; omit for the first page",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "description": "Offset for pagination",
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque token from the previous page's `next_cursor`; omit for the first page",
+              "title": "Cursor"
             }
           }
         ],
@@ -43403,7 +43409,7 @@
     },
     "/api/auth/flower-authz": {
       "get": {
-        "description": "Allow the Flower dashboard for admins; deny everyone else with 401.\n\nArgs:\n    request: Forwarded by nginx's ``auth_request``; needed by the\n        account-lifecycle gate for its exempt-path and audit lookups.\n    current_user: Resolved from the Bearer header or the httpOnly access\n        cookie. An anonymous caller never reaches this body — the\n        dependency already raises 401.\n    db: Request session, reused by the lifecycle gate.\n\nReturns:\n    An empty 200 response. nginx discards the body and only reads the\n    status, so nothing is serialized on the hot path (this fires once per\n    Flower asset request).\n\nRaises:\n    HTTPException: 401 when the caller is authenticated but not admitted —\n        not an admin/super_admin, or blocked by the account-lifecycle gate\n        (deactivated, expired, unapproved, rejected, ``must_change_password``,\n        banner unacknowledged), or the deployment turned the\n        ``admin.flower`` capability off. Both checks are invoked **in the body rather\n        than as dependencies** because they raise 403; nginx's\n        ``auth_request`` treats only 401 as \"not authenticated\" and forwards\n        403 verbatim, so every denial is normalized to 401 here. That is why\n        this route is waived in ``tests/unit/test_lifecycle_gate_coverage.py``\n        — it enforces the gate, just not through the dependency tree.",
+        "description": "Allow the Flower dashboard for admins; deny everyone else with 401.\n\nArgs:\n    request: Forwarded by nginx's ``auth_request``; needed by the\n        account-lifecycle gate for its exempt-path and audit lookups.\n    current_user: Resolved from the Bearer header or the httpOnly access\n        cookie. An anonymous caller never reaches this body — the\n        dependency already raises 401.\n    db: Request session, reused by the lifecycle gate.\n\nReturns:\n    An empty 200 response. nginx discards the body and only reads the\n    status, so nothing is serialized on the hot path (this fires once per\n    Flower asset request).\n\nRaises:\n    HTTPException: 401 when the caller is authenticated but not admitted —\n        not an admin/super_admin, or blocked by the account-lifecycle gate\n        (deactivated, expired, unapproved, rejected, ``must_change_password``,\n        banner unacknowledged), or the deployment turned the\n        ``admin.flower`` capability off. Both checks are invoked **in the body rather\n        than as dependencies** because they raise 403; nginx's\n        ``auth_request`` treats only 401 as \"not authenticated\" and forwards\n        403 verbatim, so every denial is normalized to 401 here. That is why\n        this route is waived in ``tests/unit/startup/test_lifecycle_gate_coverage.py``\n        — it enforces the gate, just not through the dependency tree.",
         "operationId": "flower_authz_api_auth_flower_authz_get",
         "responses": {
           "200": {
@@ -43721,7 +43727,7 @@
     },
     "/api/auth/logout/all": {
       "post": {
-        "description": "Logout from all sessions by revoking all user's refresh tokens.\n\nThis endpoint revokes all refresh tokens for the current user,\neffectively logging them out from all devices/sessions.\nFor OIDC users, also terminates the federated identity-provider session.\n\nSecurity (FedRAMP AC-12):\n- Revokes all user's refresh tokens\n- Adds all token JTIs to Redis blacklist\n- Terminates the OIDC SSO session (if applicable)\n- Useful for security events (password change, compromised account)\n\nDeliberately on ``get_current_user``, not ``get_current_active_user``: this\nonly ever *reduces* the caller's own access, and the unconditional lifecycle\ngates (expiry, rejection, pending approval) have no exempt-path escape, so\ngating it would leave a rejected or expired account's refresh tokens rotating\nwith no way for the user to kill them. ``dependencies.py`` already lists this\npath in both ``PASSWORD_CHANGE_EXEMPT_PATHS`` and ``BANNER_EXEMPT_PATHS`` for\nthe same reason. Waived in ``tests/unit/test_lifecycle_gate_coverage.py``.\n\nArgs:\n    request: FastAPI request object\n    current_user: Current authenticated user\n    db: Database session\n\nReturns:\n    Success message with count of revoked sessions",
+        "description": "Logout from all sessions by revoking all user's refresh tokens.\n\nThis endpoint revokes all refresh tokens for the current user,\neffectively logging them out from all devices/sessions.\nFor OIDC users, also terminates the federated identity-provider session.\n\nSecurity (FedRAMP AC-12):\n- Revokes all user's refresh tokens\n- Adds all token JTIs to Redis blacklist\n- Terminates the OIDC SSO session (if applicable)\n- Useful for security events (password change, compromised account)\n\nDeliberately on ``get_current_user``, not ``get_current_active_user``: this\nonly ever *reduces* the caller's own access, and the unconditional lifecycle\ngates (expiry, rejection, pending approval) have no exempt-path escape, so\ngating it would leave a rejected or expired account's refresh tokens rotating\nwith no way for the user to kill them. ``dependencies.py`` already lists this\npath in both ``PASSWORD_CHANGE_EXEMPT_PATHS`` and ``BANNER_EXEMPT_PATHS`` for\nthe same reason. Waived in ``tests/unit/startup/test_lifecycle_gate_coverage.py``.\n\nArgs:\n    request: FastAPI request object\n    current_user: Current authenticated user\n    db: Database session\n\nReturns:\n    Success message with count of revoked sessions",
         "operationId": "logout_all_sessions_api_auth_logout_all_post",
         "responses": {
           "200": {
@@ -53707,16 +53713,22 @@
             }
           },
           {
-            "description": "Offset for pagination",
+            "description": "Opaque token from the previous page's `next_cursor`; omit for the first page",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "description": "Offset for pagination",
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque token from the previous page's `next_cursor`; omit for the first page",
+              "title": "Cursor"
             }
           }
         ],
@@ -66790,7 +66802,7 @@
     },
     "/api/watch-sources/{source_uuid}/emails/available": {
       "get": {
-        "description": "Configs this source could still be linked to (owner or admin).\n\nConsumed by the notification panel's picker. It exists because of an asymmetry\nthat otherwise makes that panel unbuildable: any source owner may link a config,\nbut ``GET /email-configs`` is **super_admin** — so an ordinary owner had the right\nto subscribe and no way to discover what to subscribe to.\n\nDeliberately source-scoped rather than a second listing under ``/email-configs``:\nthat prefix is in ``SUPER_ADMIN_PREFIXES``\n(``tests/unit/test_route_privilege_tiers.py``), and a non-super_admin route beneath\nit would fail that gate — correctly, since the gate exists to stop exactly this\nkind of quiet tier drift. Scoping it here also lets the server exclude what is\nalready linked instead of making the client subtract two lists.\n\nThe projection is minimal on purpose — see ``EmailConfigOption``. Do not widen it\nto ``EmailConfigResponse``: that carries the deployment's mail hostnames and\nusernames, and every authenticated user can read this.",
+        "description": "Configs this source could still be linked to (owner or admin).\n\nConsumed by the notification panel's picker. It exists because of an asymmetry\nthat otherwise makes that panel unbuildable: any source owner may link a config,\nbut ``GET /email-configs`` is **super_admin** — so an ordinary owner had the right\nto subscribe and no way to discover what to subscribe to.\n\nDeliberately source-scoped rather than a second listing under ``/email-configs``:\nthat prefix is in ``SUPER_ADMIN_PREFIXES``\n(``tests/unit/auth/test_route_privilege_tiers.py``), and a non-super_admin route beneath\nit would fail that gate — correctly, since the gate exists to stop exactly this\nkind of quiet tier drift. Scoping it here also lets the server exclude what is\nalready linked instead of making the client subtract two lists.\n\nThe projection is minimal on purpose — see ``EmailConfigOption``. Do not widen it\nto ``EmailConfigResponse``: that carries the deployment's mail hostnames and\nusernames, and every authenticated user can read this.",
         "operationId": "list_available_email_configs_api_watch_sources__source_uuid__emails_available_get",
         "parameters": [
           {

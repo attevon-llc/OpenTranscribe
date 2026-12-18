@@ -18,6 +18,7 @@
 #                              OPENTRANSCRIBE_FORCE_CPU, since that image ships no
 #                              CUDA runtime. This is distinct from FORCE_CPU alone,
 #                              which still runs the full CUDA image without a GPU.
+#   OPENTRANSCRIBE_FOOTPRINT   auto|tiny|small|standard. Same as --footprint.
 #
 # Env vars honored in unattended mode (all optional; any can be pre-set):
 #   PROJECT_DIR                Where to install (default: ./opentranscribe)
@@ -61,7 +62,7 @@ fi
 
 # Fallback definitions: this script is standalone and scripts/lib/common.sh may be absent or
 # older. Identical bodies to common.sh's ot_is_valid_hostname() / ot_detect_lan_ip();
-# common.sh's win when present. Pinned by backend/tests/unit/test_lan_install_scripts.py.
+# common.sh's win when present. Pinned by backend/tests/unit/tooling/test_lan_install_scripts.py.
 if ! declare -F ot_is_valid_hostname >/dev/null 2>&1; then
     ot_is_valid_hostname() {
         local name="${1:-}"
@@ -168,6 +169,10 @@ FORCE_CPU="${FORCE_CPU:-false}"
 # --lite implies --cpu: the lite image ships no CUDA runtime at all, so a GPU overlay over
 # it can only fail. The reverse is NOT true — --cpu on the full image is a supported shape
 # (CUDA runtime present, unused), which is why these stay two flags rather than one.
+# FOOTPRINT: the deployment footprint a fresh install writes as OT_FOOTPRINT (plan 05). Empty
+# means auto. A re-run over an existing .env never writes it (an upgrade keeps its layout).
+FOOTPRINT="${OPENTRANSCRIBE_FOOTPRINT:-}"
+
 LITE_MODE="false"
 if [[ -n "${OPENTRANSCRIBE_LITE:-}" ]]; then
     LITE_MODE="true"
@@ -1264,7 +1269,7 @@ _create_engine_secret() {
 
 # The live-session token key pair (issue #69): a private PEM for the API container and the public half
 # for the engine, created once and never printed. Same algorithm as scripts/lib/live_keys.sh, which this
-# standalone script cannot source (backend/tests/unit/test_live_keys_script.py runs all copies). Missing
+# standalone script cannot source (backend/tests/unit/tooling/test_live_keys_script.py runs all copies). Missing
 # openssl only leaves live transcription unavailable; every other service starts.
 _create_live_keys() {
     local key="${OT_LIVE_KEY_FILE:-./secrets/ot_live_token_key}" dir kid
@@ -1444,6 +1449,48 @@ configure_environment() {
 
     # Always re-write hardware settings (device may have changed since initial setup)
     _write_hardware_settings
+    _write_footprint_setting
+}
+
+# OT_FOOTPRINT (plan 05, FP-4): written once, on a fresh install. A re-run over an existing .env
+# keeps its line and writes none when it has none, so an upgrade stays on the layout it runs (C11).
+# The footprint table and its reader are the ones this release shipped (downloaded with the
+# manifest above); no copy of the table lives in this script. `auto` picks the largest footprint
+# whose measured needs the host meets, and standard when nothing measured fits (ruling R5).
+_write_footprint_setting() {
+    local requested="${FOOTPRINT:-auto}" name heap vram=0
+    if [[ "$_FRESH_INSTALL" != "true" ]]; then
+        if [[ -n "$FOOTPRINT" ]]; then
+            echo "ℹ️  Existing install: --footprint is not applied. Switch with: ./opentranscribe.sh footprint set $FOOTPRINT"
+        fi
+        return 0
+    fi
+    if [[ ! -f scripts/lib/footprint.sh || ! -f scripts/lib/doctor.sh ]]; then
+        if [[ "$requested" != auto ]]; then
+            print_error "--footprint $requested: this release ships no footprints (scripts/lib/footprint.sh)"
+            exit 2
+        fi
+        echo "ℹ️  This release has no deployment footprints: the standard layout is used"
+        return 0
+    fi
+    # shellcheck source=scripts/lib/footprint.sh
+    . ./scripts/lib/footprint.sh
+    # shellcheck source=scripts/lib/doctor.sh
+    . ./scripts/lib/doctor.sh
+    if [[ "$requested" == auto ]]; then
+        cpu_forced || vram=$(host_vram_gb)
+        name=$(footprint_auto_pick "$(host_ram_gb)" "$vram") || exit 2
+    else
+        footprint_value "$requested" layout >/dev/null || exit 2
+        name="$requested"
+    fi
+    _upsert_env OT_FOOTPRINT "$name"
+    # The row's search heap applies only where .env names none: leave the template's line out.
+    heap=$(footprint_value "$name" search_heap) || exit 2
+    if [[ "$heap" != "-" ]] && grep -q '^OPENSEARCH_JAVA_OPTS=' .env; then
+        _sed_env_inplace "s|^OPENSEARCH_JAVA_OPTS=|# set by the footprint (deploy/footprints.tsv): OPENSEARCH_JAVA_OPTS=|"
+    fi
+    print_success "Footprint: $name (OT_FOOTPRINT; change later with ./opentranscribe.sh footprint set <name>)"
 }
 
 # Persist NGINX_SERVER_NAME in .env (update a live or commented entry, else append).
@@ -2599,7 +2646,7 @@ print_installer_help() {
     cat <<'EOF'
 setup-opentranscribe.sh installs OpenTranscribe (Docker Compose) from a published release.
 
-Usage: setup-opentranscribe.sh [--cpu] [--lite] [--version vX.Y.Z] [--branch <ref>] [--allow-unsigned]
+Usage: setup-opentranscribe.sh [--cpu] [--lite] [--footprint <name>] [--version vX.Y.Z] [--branch <ref>] [--allow-unsigned]
 
 Options:
   --lite      Install the CPU-only 'lite' deployment: the much
@@ -2617,6 +2664,14 @@ Options:
               but containers cannot reach the GPU (for example
               WSL2 without a WSL-capable Windows driver, which
               fails with an nvidia-container-cli error).
+  --footprint auto|tiny|small|standard
+              How the stack is laid out. tiny and small run fewer,
+              merged workers (laptop, one consumer GPU); standard is
+              one worker per queue. auto (the default on a fresh
+              install) picks from this host's memory and GPU memory,
+              using only measured needs, else standard. Persists
+              OT_FOOTPRINT; a re-run never changes it (use
+              ./opentranscribe.sh footprint set <name>).
   --version vX.Y.Z
               Install a specific published release. Compose files
               are downloaded at that tag and images are pinned to
@@ -2634,6 +2689,7 @@ Options:
 Environment variables:
   OPENTRANSCRIBE_FORCE_CPU  Any non-empty value behaves like --cpu
   OPENTRANSCRIBE_LITE       Any non-empty value acts as --lite
+  OPENTRANSCRIBE_FOOTPRINT  Same as --footprint
   OPENTRANSCRIBE_UNATTENDED Non-empty = no prompts; use defaults and
                             pre-set variables (see the script header)
   OPENTRANSCRIBE_VERSION    Same as --version
@@ -2675,6 +2731,18 @@ parse_installer_args() {
                 # selects deploy/compose/docker-compose.lite.yml on every subsequent start, not just this one.
                 LITE_MODE="true"
                 FORCE_CPU="true"
+                ;;
+            --footprint)
+                # auto|tiny|small|standard, checked against the shipped table after download.
+                require_flag_value --footprint small "${1:-}"
+                case "$1" in
+                    *[!a-z]*)
+                        echo -e "${RED}❌ --footprint takes a footprint name (auto, tiny, small, standard), not '$1'${NC}" >&2
+                        exit 2
+                        ;;
+                esac
+                FOOTPRINT="$1"
+                shift
                 ;;
             --version)
                 # Pin to a specific release. Equivalent to OPENTRANSCRIBE_VERSION.

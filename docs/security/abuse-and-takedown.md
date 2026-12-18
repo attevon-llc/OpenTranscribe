@@ -113,7 +113,7 @@ holds the file is deleted from the cache bucket by the takedown itself (see
 that cannot be deleted is reported as an incomplete revocation. Enforced by `takedown_service.exclude_quarantined` (list/search
 pre-filters) and `takedown_service.is_hidden_for`, applied centrally in
 `services/uuid_helpers.get_file_by_uuid_with_permission` and explicitly on the
-thumbnail route; pinned by `backend/tests/test_takedown_quarantine.py` and the
+thumbnail route; pinned by `backend/tests/api/test_takedown_quarantine.py` and the
 `*_quarantine.py` suites under `backend/tests/api/`.
 
 ### Owner notice (DMCA §512(g))

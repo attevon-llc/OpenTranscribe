@@ -1,0 +1,43 @@
+# OpenTelemetry Collector for the monitoring profile (OBS-4).
+#
+# One OTLP/HTTP endpoint for the backend, the workers and the engine; the place a deployment
+# re-points to send traces elsewhere (change the exporter below). Docs read, for the pinned
+# image otel/opentelemetry-collector 0.167.0:
+#   configuration       https://opentelemetry.io/docs/collector/configuration/
+#   memory_limiter      https://github.com/open-telemetry/opentelemetry-collector/tree/main/processor/memorylimiterprocessor
+#   batch processor     https://github.com/open-telemetry/opentelemetry-collector/tree/main/processor/batchprocessor
+#   otlp exporter       https://github.com/open-telemetry/opentelemetry-collector/tree/main/exporter/otlpexporter
+
+---
+receivers:
+  otlp:
+    protocols:
+      http:
+        # The collector listens on localhost only unless told otherwise.
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # First in the pipeline, as the processor's README requires: refuses data under memory
+  # pressure instead of growing, so the collector cannot starve the stack.
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+    spike_limit_mib: 50
+  # Last: groups spans into bounded batches before export.
+  batch:
+    timeout: 5s
+    send_batch_size: 512
+    send_batch_max_size: 1024
+
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true # the compose network; the store has no port off the host's loopback
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/jaeger]

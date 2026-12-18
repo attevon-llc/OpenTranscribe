@@ -41,12 +41,7 @@ export IMGSIGN_DRY_RUN=false
 # criteria_assert_all_checked on an early exit: the later criteria genuinely were not checked
 # and the library exits 2 for that, which would rewrite this stage's 1/3 contract.
 publish_fail_out() {
-    local rc="$1" next="$2"
-    if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"publish","version":"%s","status":"fail","criteria":[%s],"next":[%s]}\n' \
-            "$VERSION" "$(criteria_json)" "$next"
-    fi
-    exit "$rc"
+    criteria_fail_out "$1" "$2"
 }
 
 # A host-arch-only build (RELEASE_HOST_ARCH_ONLY) has no arm64 legs: publishing it would push a
@@ -132,7 +127,7 @@ inspect_raw() {
 #
 # --- BEGIN push-built-legs ---
 # (extracted verbatim and driven against a fake docker by
-#  backend/tests/unit/test_publish_pushes_built_legs.py -- keep the markers)
+#  backend/tests/unit/tooling/test_publish_pushes_built_legs.py -- keep the markers)
 LEGS_FILE="${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}"
 if [[ ! -s "$LEGS_FILE" ]]; then
     record built-legs-match-ledger not-measured "no build ledger at ${LEGS_FILE}" \
@@ -386,7 +381,7 @@ report_check() {
 #
 # It deliberately RETURNS the verdict rather than calling `record` itself. A helper that did
 # `record "$criterion" ...` would hide the criterion id behind a variable, and the static
-# guard in backend/tests/unit/test_release_criteria_wiring.py — which is the only check on
+# guard in backend/tests/unit/tooling/test_release_criteria_wiring.py — which is the only check on
 # this wiring that runs without Docker Hub credentials — matches a literal `record <id>`. So
 # the shared precedence logic lives here and the three literal `record` calls stay at the call
 # sites, visible to both the guard and a reader.

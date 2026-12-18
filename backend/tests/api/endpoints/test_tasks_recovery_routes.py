@@ -32,7 +32,7 @@ import pytest
 from fastapi import status
 
 from app.models.task import Task as TaskModel
-from tests.user_owned_rows import make_media_file
+from tests.fixtures.user_owned_rows import make_media_file
 
 HEALTH = "/api/tasks/system/health"
 PROGRESS = "/api/tasks/progress/active"

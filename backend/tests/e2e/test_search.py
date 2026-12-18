@@ -26,7 +26,7 @@ from search_results import owned_result_card
 from timeouts import APP_SHELL_READY_MS
 from timeouts import LOGIN_FORM_READY_MS
 
-from tests.env_gate import gate_enabled
+from tests.fixtures.env_gate import gate_enabled
 from tests.fixtures.search_corpus import GOLD
 
 pytestmark = pytest.mark.search
@@ -394,7 +394,7 @@ class TestSearchKnownCorpusRanking:
 
     Every other test in this module is corpus-agnostic (skips when the dev corpus
     doesn't happen to contain a match). This class is the opposite: it seeds the
-    same self-contained 6-file corpus ``tests/test_search_quality.py`` uses
+    same self-contained 6-file corpus ``tests/api/test_search_quality.py`` uses
     (``tests/fixtures/search_corpus.py`` / ``search_corpus_stack.py``, injected via
     the production corpus-injection tool — real chunking/embedding/indexing, no
     ASR) and asserts the FIRST rendered result card is the known-correct file. The

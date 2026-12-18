@@ -18,7 +18,7 @@ correctly running deployment) when ``GPU_SCALE_DEFAULT_WORKER=1``.
 
 Flower's ``/api/workers`` is a one-shot startup snapshot (issue #609), not a live
 roster, so every read here passes ``?refresh=1`` and retries -- see
-``backend/tests/unit/test_flower_worker_discovery.py`` for the mechanism.
+``backend/tests/unit/tooling/test_flower_worker_discovery.py`` for the mechanism.
 
 The operator-facing CLI (``scripts/test/gpu-scale-smoke.sh``, still wired into
 ``scripts/test/test-matrix.sh`` Stage 2b) is UNCHANGED by this file. This test exists so the
@@ -40,8 +40,8 @@ import pytest
 import requests
 from dotenv import dotenv_values
 
-from tests.compose_project import compose_service_containers
-from tests.compose_project import default_worker_running
+from tests.fixtures.compose_project import compose_service_containers
+from tests.fixtures.compose_project import default_worker_running
 
 # ⚠️ `multi_gpu` goes on the TESTS THAT NEED THE TOPOLOGY, not on the module.
 #
@@ -176,7 +176,7 @@ def _gpu_scaled_container_running() -> bool:
 
     Scoped to the project under test -- a bare `--filter name=` would also match a
     concurrently-running `--fresh` deployment's scaled worker, so this would report
-    "--gpu-scale is up" about somebody else's stack. See `tests/compose_project.py`."""
+    "--gpu-scale is up" about somebody else's stack. See `tests/fixtures/compose_project.py`."""
     return bool(compose_service_containers("celery-worker-gpu-scaled"))
 
 

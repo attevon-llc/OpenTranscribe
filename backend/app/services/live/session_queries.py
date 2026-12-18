@@ -1,6 +1,6 @@
 """Every statement over ``live_session`` and the live ``media_file`` (the repository layer).
 
-Each query names the index it uses; ``tests/unit/test_live_session_query_plans.py`` reads the
+Each query names the index it uses; ``tests/unit/live/test_live_session_query_plans.py`` reads the
 plans. Nothing here commits: the caller owns the transaction.
 """
 

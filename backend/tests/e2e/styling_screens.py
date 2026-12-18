@@ -1,6 +1,6 @@
 """Screen manifest for the styling A/B tool (``styling_ab.py``).
 
-Pure data plus a validator, so ``tests/unit/test_styling_ab.py`` can import it without a
+Pure data plus a validator, so ``tests/unit/tooling/test_styling_ab.py`` can import it without a
 browser. Screen ids are STABLE: the lane cards in
 the styling layer design notes refer to them by name.
 

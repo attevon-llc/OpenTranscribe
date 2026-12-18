@@ -286,7 +286,12 @@ describe('getAuditLogs', () => {
     mockInstance.get.mockResolvedValue({ data: rows });
     const result = await AdminApi.getAuditLogs({ limit: 50 });
     expect(mockInstance.get).toHaveBeenCalledWith('/admin/audit-logs', { params: { limit: 50 } });
-    expect(result).toEqual({ logs: rows, total: rows.length, offset: 0, limit: rows.length });
+    expect(result).toEqual({
+      logs: rows,
+      total: rows.length,
+      next_cursor: null,
+      limit: rows.length,
+    });
   });
 
   it('passes through a well-formed object response unchanged', async () => {
@@ -305,7 +310,7 @@ describe('getAuditLogs', () => {
         },
       ],
       total: 42,
-      offset: 10,
+      next_cursor: 'abc',
       limit: 20,
     };
     mockInstance.get.mockResolvedValue({ data: shaped });
@@ -315,16 +320,18 @@ describe('getAuditLogs', () => {
 
   it('falls back to defaults for missing fields on an object response', async () => {
     // The object branch applies `??` per field, independently — a response missing
-    // just `offset` (say) must not fall through to the array-shape defaults either.
+    // just `next_cursor` (say) must not fall through to the array-shape defaults either.
     mockInstance.get.mockResolvedValue({ data: {} });
     const result = await AdminApi.getAuditLogs({});
-    expect(result).toEqual({ logs: [], total: 0, offset: 0, limit: 100 });
+    expect(result).toEqual({ logs: [], total: 0, next_cursor: null, limit: 100 });
   });
 
   it('preserves a legitimate zero rather than treating it as missing', async () => {
-    mockInstance.get.mockResolvedValue({ data: { logs: [], total: 0, offset: 0, limit: 0 } });
+    mockInstance.get.mockResolvedValue({
+      data: { logs: [], total: 0, next_cursor: null, limit: 0 },
+    });
     const result = await AdminApi.getAuditLogs({});
-    expect(result).toEqual({ logs: [], total: 0, offset: 0, limit: 0 });
+    expect(result).toEqual({ logs: [], total: 0, next_cursor: null, limit: 0 });
   });
 });
 

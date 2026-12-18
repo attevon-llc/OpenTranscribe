@@ -51,8 +51,8 @@ with `mark_waiting`, and add a `RedriveTarget` in `targets.py` (dispatch under t
 
 ## Tests
 
-`tests/unit/test_engine_roles.py` (policy, classification, message round trip, health parse,
-`Retry-After` from a real HTTP 503), `tests/unit/test_engine_role_self_healing.py` (a fake engine
+`tests/unit/engine_roles/test_engine_roles.py` (policy, classification, message round trip, health parse,
+`Retry-After` from a real HTTP 503), `tests/unit/search/test_engine_role_self_healing.py` (a fake engine
 that answers 503 then recovers, real task rows: bounded retries, waiting, one re-drive, the
 re-drive ceiling, the sweep pause, the voiceprint stage), `tests/api/test_admin_engine_roles.py`.
 Live-stack fixtures wait for indexing with `tests/fixtures/index_wait.py`, which fails at once on

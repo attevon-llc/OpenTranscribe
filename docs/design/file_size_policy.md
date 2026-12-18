@@ -6,7 +6,7 @@ is split whatever its length. A number never justifies a split on its own, and n
 trimming code to fit.
 
 Enforced by `scripts/guards/check_file_size.py` (pre-commit hook `guard-file-size`; tested by
-`backend/tests/unit/test_guard_file_size.py`). Baseline of files still over a hard cap:
+`backend/tests/unit/tooling/test_guard_file_size.py`). Baseline of files still over a hard cap:
 `scripts/guards/baselines/file_size.txt` (`path<TAB>lines<TAB>reason`; may only shrink).
 
 ## Limits
@@ -70,7 +70,7 @@ Re-measure with the snippet in the git history of this file (it imports
 Built. `python3 scripts/guards/size_report.py` prints the table, suggested limits and debt and
 compares against `baselines/size_stats.json` (exit 1 only if a group's lines above hard grow);
 `--write-snapshot` regenerates it (date rewritten only when figures change), `--json` for machine
-output. Pre-commit hook `guard-size-report`; tests `backend/tests/unit/test_guard_size_report.py`.
+output. Pre-commit hook `guard-size-report`; tests `backend/tests/unit/tooling/test_guard_size_report.py`.
 The bullets below are the original design.
 
 Goal: make the limits evidence-based and turn "how much work is left" into a number the pre-commit

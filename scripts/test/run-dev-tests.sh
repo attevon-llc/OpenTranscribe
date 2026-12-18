@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # _rdt_exit_cleanup is passed by name as an exit callback, which ShellCheck cannot follow
 #
 # scripts/test/run-dev-tests.sh — chained local dev-cycle test runner, one command, one report.
 #
@@ -62,7 +63,7 @@
 #   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 5 NOT MEASURED
 # 5, not 4: under the standard contract 4 already means operator abort — see EXIT_NOT_MEASURED.
 
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034 # VENV_PY, AUTH_CONFIG_CLI and ALL_OVERLAYS are read by the sourced lib/dev-test-overlays.sh
 # VENV_PY, AUTH_CONFIG_CLI, and ALL_OVERLAYS below are consumed by scripts/lib/dev-test-overlays.sh,
 # sourced further down -- the pre-commit shellcheck hook runs without -x, so it never follows the
 # `source` line to see the real usage despite the `# shellcheck source=` directive there (that
@@ -93,7 +94,7 @@ EXIT_NOT_MEASURED=5
 # EXIT_NOT_MEASURED, and scripts/test/run-integration-tests.sh's summary block. Named rather than
 # spelled inline at the comparison because there was previously nothing tying the three
 # together — change run-e2e.sh's constant and a NOT MEASURED e2e phase would have rendered
-# here as FAIL with every test green. backend/tests/unit/test_e2e_runner_skip_accounting.py
+# here as FAIL with every test green. backend/tests/unit/tooling/test_e2e_runner_skip_accounting.py
 # parses all three and fails if they disagree.
 PHASE_NOT_MEASURED_EXIT=4
 
@@ -470,7 +471,7 @@ fi
 # Gate on project_gpu_count's output being a COUNT before anything compares it numerically.
 #
 # A separate function purely so it can be driven directly by
-# backend/tests/unit/test_dev_test_gpu_scale_selection.py — the call site below is inside an
+# backend/tests/unit/tooling/test_dev_test_gpu_scale_selection.py — the call site below is inside an
 # `if $WITH_GPU_SCALE` block that would otherwise need the whole stack to reach. Echoes the
 # count on success, and on failure echoes what it got instead (for the caller's message) and
 # returns 1. Empty, "0", "two" and " " are all failures; "1" is a legitimate answer, so the

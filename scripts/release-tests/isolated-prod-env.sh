@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6)
 #
 # scripts/release-tests/isolated-prod-env.sh — run the prod+PKI check and the prod lite demo
 # check against a GENERATED, production-grade config, never the operator's .env.

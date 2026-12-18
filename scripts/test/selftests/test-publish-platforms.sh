@@ -30,7 +30,7 @@ FIXTURES="$SCRIPT_DIR/fixtures/manifest-fixtures.py"
 CHECKER="$REPO_ROOT/scripts/lib/manifest_platform_check.py"
 
 # Every repo file this suite makes an assertion ABOUT. This is a declared contract, not a
-# comment: backend/tests/unit/test_precommit_hook_file_scope.py reads this array and fails if
+# comment: backend/tests/unit/tooling/test_precommit_hook_file_scope.py reads this array and fails if
 # the `publish-platforms-not-a-pass` hook's `files:` pattern in .pre-commit-config.yaml does
 # not select every entry — AND if this array omits a path the script actually reads.
 #
@@ -43,7 +43,6 @@ CHECKER="$REPO_ROOT/scripts/lib/manifest_platform_check.py"
 SUBJECT_FILES=(
     setup-opentranscribe.sh
     backend/Dockerfile.prod
-    backend/Dockerfile.lite
     backend/app/services/asr/factory.py
     scripts/build/docker-build-push.sh
     scripts/engine/engine-image-build.sh
@@ -222,7 +221,10 @@ else
     bad "80-publish.sh never calls check-ratio at all — equivalence is not being checked"
 fi
 
-echo "== 9. every FROM ...@sha256: in Dockerfile.prod/Dockerfile.lite is multi-arch or per-TARGETARCH =="
+# The backend Dockerfiles (one since CTR-3: the cuda and lite images are its targets).
+BACKEND_DOCKERFILES=(Dockerfile.prod)
+
+echo "== 9. every FROM ...@sha256: in backend/Dockerfile.prod is multi-arch or per-TARGETARCH =="
 check_dockerfile_arch_safety() {
     local dockerfile="$1"
     # A single bare `FROM x@sha256:...` with no TARGETARCH selection anywhere in the file is
@@ -241,7 +243,7 @@ check_dockerfile_arch_safety() {
     fi
     return 1
 }
-for _df in Dockerfile.lite Dockerfile.prod; do
+for _df in "${BACKEND_DOCKERFILES[@]}"; do
     if check_dockerfile_arch_safety "$REPO_ROOT/backend/$_df"; then
         ok "$_df has no digest-pinned base that ignores TARGETARCH"
     else
@@ -505,7 +507,7 @@ if [ -z "$identity_args" ]; then
     bad "could not extract the identity build args from build-args.sh (cannot check)"
 else
     ok "extracted identity build args from the real function: $(echo "$identity_args" | tr '\n' ' ')"
-    for df in Dockerfile.prod Dockerfile.lite; do
+    for df in "${BACKEND_DOCKERFILES[@]}"; do
         undeclared=""
         for a in $identity_args; do
             grep -qE "^ARG[[:space:]]+${a}(=|$)" "$REPO_ROOT/backend/$df" || undeclared="$undeclared $a"
@@ -534,8 +536,9 @@ echo "== 21. the identity ARGs sit AFTER the expensive layers, not at the top of
 # BUILD_TIME changes on every single build and an ENV layer invalidates the remainder of
 # its stage, so declaring these above `COPY --from=builder`/`COPY . .` re-runs apt, the
 # useradd and a ~GB dependency copy on every build. Dockerfile.prod documents this; the
-# fix for #667 must not reintroduce it in the other two. Assert on ORDER, not presence.
-for df in Dockerfile.prod Dockerfile.lite; do
+# fix for #667 must not reintroduce it. Both targets (cuda, lite) share these lines in
+# runtime-base. Assert on ORDER, not presence.
+for df in "${BACKEND_DOCKERFILES[@]}"; do
     bt_line="$(grep -nE '^ARG[[:space:]]+BUILD_TIME' "$REPO_ROOT/backend/$df" | head -1 | cut -d: -f1)"
     copy_line="$(grep -nE '^COPY (--chown=[^ ]+ )?\. \.' "$REPO_ROOT/backend/$df" | head -1 | cut -d: -f1)"
     if [ -z "$bt_line" ] || [ -z "$copy_line" ]; then
@@ -788,10 +791,15 @@ echo "== 26. the engine is built, pushed, indexed and :latest-copied like the ba
 # so the real script runs end to end with no daemon and nothing built or pushed.
 SHIM_DIR="$TMP_ROOT/shim"
 mkdir -p "$SHIM_DIR"
-cat >"$SHIM_DIR/docker" <<'SHIM'
+# `buildx version` and `buildx bake --print` read the component table (Bake file, no daemon), so
+# they go to the real docker and are not logged; every build call is faked.
+REAL_DOCKER="$(command -v docker)"
+cat >"$SHIM_DIR/docker" <<SHIM
 #!/bin/bash
-echo "$*" >>"$SHIM_LOG"
-[ "$1" = version ] && echo linux/amd64
+[ "\$1 \$2" = "buildx version" ] && exec "$REAL_DOCKER" "\$@"
+[ "\$1 \$2 \$3" = "buildx bake -f" ] && exec "$REAL_DOCKER" "\$@"
+echo "\$*" >>"\$SHIM_LOG"
+[ "\$1" = version ] && echo linux/amd64
 exit 0
 SHIM
 chmod +x "$SHIM_DIR/docker"

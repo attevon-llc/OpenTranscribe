@@ -3,7 +3,7 @@
 The refresh-token lifecycle (``auth/refresh_tokens.py``, ``auth/token_service.py``), the
 concurrent-session ceiling (``auth/session_ceiling.py``), the sign-in cap check and the admin
 session list all read and write sessions here, in the repository layer, so every statement is
-plan-tested (``tests/unit/test_auth_query_plans.py``). It lives in ``app.auth`` because
+plan-tested (``tests/unit/auth/test_auth_query_plans.py``). It lives in ``app.auth`` because
 ``app.auth`` may not import ``app.services`` (the layers contract in ``pyproject.toml``).
 
 A user's live sessions are found through ``idx_refresh_token_active``

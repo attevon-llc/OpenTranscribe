@@ -45,12 +45,7 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 # checked, and the library exits 2 for that, which would turn this stage's gate failure (1)
 # into a pipeline-misuse code.
 build_fail_out() {
-    local rc="$1"
-    if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"build","version":"%s","status":"fail","criteria":[%s],"next":["fix the build, then re-run: ./scripts/release/release.sh build %s"]}\n' \
-            "$VERSION" "$(criteria_json)" "$VERSION"
-    fi
-    exit "$rc"
+    criteria_fail_out "$1" "\"fix the build, then re-run: ./scripts/release/release.sh build $VERSION\""
 }
 
 echo -e "${BLUE}Building ${VERSION} locally (nothing will be pushed)${NC}" >&2
@@ -136,7 +131,7 @@ fi
 #
 # --- BEGIN build-reuse ---
 # (extracted verbatim and driven against a fake docker by
-#  backend/tests/unit/test_build_reuses_legs_at_head.py — keep the markers)
+#  backend/tests/unit/tooling/test_build_reuses_legs_at_head.py — keep the markers)
 build_reuse_why=""
 build_reuse_ok() {
     local legs="$1" meta="$2" head rec_sha rec_clean rec_host_only tag want have
@@ -322,7 +317,7 @@ echo -e "${GREEN}built ${legs_built} architecture leg(s)${NC}" >&2
 #
 # --- BEGIN bare-tag-host-arch ---
 # (extracted verbatim and driven against a fake docker by
-#  backend/tests/unit/test_build_bare_tag_host_arch.py — keep the markers)
+#  backend/tests/unit/tooling/test_build_bare_tag_host_arch.py — keep the markers)
 declare -A ALL_REPO_FOR_COMPONENT=()
 while IFS=$'\t' read -r component repo; do
     [[ -n "$component" && -n "$repo" ]] || continue
@@ -390,7 +385,7 @@ fi
 #
 # --- BEGIN leg-image-ids ---
 # (extracted verbatim and driven against a fake docker by
-#  backend/tests/unit/test_publish_pushes_built_legs.py — keep the markers)
+#  backend/tests/unit/tooling/test_publish_pushes_built_legs.py — keep the markers)
 LEGS_FILE="${LEGS_FILE:-${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}}"
 leg_rows=()
 leg_problems=()
@@ -457,7 +452,7 @@ fi
 # is checked, not just `backend` (issue #680) — `all` also builds `lite` now,
 # and frontend/docs declare no APP_VERSION build-arg contract at all (frontend
 # takes its version from package.json, docs bakes OT_VERSION separately), so
-# only the two Dockerfile.prod/Dockerfile.lite-based backend images have an
+# only the two backend images (backend/Dockerfile.prod, targets cuda and lite) have an
 # APP_VERSION contract to verify. The engine has no APP_VERSION build arg either;
 # every leg `build_one_leg` builds carries the OCI label
 # org.opencontainers.image.version (build_identity_labels), which is the documented

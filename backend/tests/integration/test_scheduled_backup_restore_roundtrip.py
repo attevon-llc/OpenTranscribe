@@ -53,8 +53,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.docker_ops import TEST_ARTIFACT_LABEL
-from tests.docker_ops import no_compose_identity
+from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
+from tests.fixtures.docker_ops import no_compose_identity
 from tests.integration import throwaway_pg
 
 # These four have NO canonical home: they are ordinary test helpers that live in the sibling

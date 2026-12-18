@@ -89,7 +89,7 @@ OpenTranscribe enforces code quality through a multi-tool pre-commit pipeline. E
 | **frontend-build** | Frontend | Push stage: the same checks plus the production `vite build`. Catches import errors and build-time failures that would not surface during development. |
 | **docs-build** | Docs | Push stage: `docusaurus build` of `docs-site/` (broken links and anchors fail it). |
 | **eslint-typed** | Frontend | Push stage: type-aware typescript-eslint (unhandled promises, non-exhaustive switches). Split from the commit-stage eslint because building the TypeScript program takes minutes. |
-| **guard-stylelint**, **guard-stylelint-staged**, **guard-unused-css**, **guard-nuia**, **guard-knip** | Frontend | Ratcheted Stylelint, unused global CSS classes, `noUncheckedIndexedAccess`, and dead files/exports/import cycles. See [Testing](testing.md#frontend-static-checks). |
+| **guard-stylelint**, **guard-stylelint-staged**, **guard-unused-css**, **guard-nuia**, **guard-knip** | Frontend | Ratcheted Stylelint, unused global CSS classes, `noUncheckedIndexedAccess`, and dead files/exports/import cycles. See [Testing](./ratchet-guards.md#frontend-static-checks). |
 | **guard-deptry**, **guard-doc-references** | Python, docs | Declared vs imported backend packages, and living docs that name a path that no longer exists. |
 | **i18n-parity** | Frontend | Locale key parity, also on commits that touch only locale JSON. |
 | **prettier** | Frontend | Consistent formatting for TypeScript, Svelte, CSS, and JSON files. |
@@ -113,7 +113,7 @@ missing from its `additional_dependencies` is treated as `Any` and the hook can 
 `backend/venv/bin/mypy` rejects. The hook is therefore tied to the backend requirements: its `rev`
 and every dependency are exact pins equal to `backend/requirements*.txt`, so bump a package in the
 requirements file and the hook in the same commit.
-`backend/tests/unit/test_precommit_mypy_env_parity.py` names the package to fix, and CI runs
+`backend/tests/unit/tooling/test_precommit_mypy_env_parity.py` names the package to fix, and CI runs
 `scripts/guards/mypy-hook-negative-control.sh` to prove the hook still rejects mistyped code.
 
 Run the full pipeline manually:
@@ -152,8 +152,108 @@ Use GitHub Issues to report:
 - Feature requests
 - Documentation improvements
 
+## Writing documentation
+
+### Creating a New Page
+
+1. Create a Markdown file in the matching directory under `docs/`.
+2. Add frontmatter:
+
+   ```markdown
+   ---
+   title: Page Title
+   ---
+
+   # Page Heading
+   ```
+
+3. **Add the page to `sidebars.ts`.** The sidebar is an explicit list, not generated from the
+   file tree, so a page that is not listed there is not reachable from the navigation.
+4. Run `npm run build` and fix any broken link or anchor it reports.
+
+Describe the UI with its real labels from `frontend/src/lib/i18n/locales/en.json`, and make
+claims about processing match the code, not intent.
+
+### Markdown Features
+
+Docusaurus admonitions, tabs and syntax-highlighted code blocks all work, as do Mermaid diagrams
+(`markdown.mermaid` is enabled).
+
+```markdown
+:::tip Pro Tip
+This is a helpful tip!
+:::
+
+:::warning
+Be careful with this!
+:::
+```
+
+**Comments and blog truncation: MDX form only.** Every `.md` file here is
+compiled as MDX, which parses `{ ... }` as a JavaScript expression and rejects HTML comments.
+Use the MDX forms:
+
+```markdown
+{/* an ordinary comment */}
+
+{/* truncate */}
+```
+
+The CommonMark spellings (`<!-- comment -->`, `<!-- truncate -->`) fail the build. Custom heading
+IDs are not used: link to the generated slug (see `docs-site/CLAUDE.md`).
+
+Files whose name starts with `_` are partials, never routed; import them as MDX components.
+
+### Adding Images
+
+Put images under `static/img/` (screenshots under `static/img/screenshots/<area>/`) and
+reference them with an absolute path:
+
+```markdown
+![Alt text](/img/screenshots/gallery/example.png)
+```
+
+### Blog Posts
+
+Posts live in `blog/` as `YYYY-MM-DD-slug.md`:
+
+```markdown
+---
+slug: v0.6.0-release
+title: "Post title"
+authors: [opentranscribe]
+tags: [release, features]
+---
+
+Summary shown on the blog index.
+
+{/* truncate */}
+
+The rest of the post.
+```
+
+- `slug` must be unique across the blog.
+- `authors` must be keys from `blog/authors.yml` (currently `opentranscribe` and `davidamacey`).
+- Take `tags` from `blog/tags.yml`; add a tag there before using a new one.
+- `draft: true` keeps a post out of the production build (it still shows in `npm start`). Remove
+  it, and rename the file to the publication date, when the release goes out.
+
 ## Next Steps
 
 - [Architecture](./architecture.md)
 - [Testing Guide](./testing.md)
 - [GitHub Repository](https://github.com/attevon-llc/OpenTranscribe)
+
+## Docs site DNS records
+
+After setup, your DNS should look like this:
+
+```text
+Domain: opentranscribe.io (Squarespace)
+├── @ (root)          → Squarespace (A records)
+├── www               → Squarespace (CNAME)
+└── docs              → GitHub Pages (CNAME to davidamacey.github.io)
+```
+
+**Main site:** https://opentranscribe.io → Squarespace
+**Documentation:** https://docs.opentranscribe.io → GitHub Pages

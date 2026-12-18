@@ -73,7 +73,7 @@ VOICEPRINT = "voiceprint"
 VOICEPRINT_LINK = "voiceprint_link"
 HUMAN = "human"
 
-#: Every value the CHECK admits (NULL aside). ``tests/unit/test_v449_migration_consistency.py``
+#: Every value the CHECK admits (NULL aside). ``tests/unit/db/test_v449_migration_consistency.py``
 #: pins the migration's CHECK and the model's to this set.
 IDENTITY_SOURCES: frozenset[str] = frozenset({VOICEPRINT, VOICEPRINT_LINK, HUMAN})
 

@@ -29,7 +29,7 @@ from app.models.speaker import SpeakerProfile
 from app.services.access.platform_access import TenancyMode
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.files import file_availability
-from tests.unit._request_session import bridge_own_session
+from tests.unit.support._request_session import bridge_own_session
 
 _TITLE = "Brindlequay retrospective"
 

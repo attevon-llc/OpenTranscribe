@@ -42,7 +42,7 @@ down_revision = "v387_actor_fks_and_tag_share_check"
 branch_labels = None
 depends_on = None
 
-#: Module-level so ``tests/unit/test_v388_migration_consistency.py`` replays the real
+#: Module-level so ``tests/unit/db/test_v388_migration_consistency.py`` replays the real
 #: statements instead of asserting on this file's source text — the shape ``v386``'s missing
 #: test let through and ``v387`` established.
 ADD_COLUMN_SQL = """

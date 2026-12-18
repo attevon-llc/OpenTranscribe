@@ -1,4 +1,4 @@
-"""Worker process lifecycle hooks: fork init and the database-role check.
+"""Worker process lifecycle hooks: fork init, the database-role check, tracing setup and flush.
 
 Wired to celery's signals by ``connect_signals()``, which ``core/celery.py`` calls at the
 point in its registration order where these receivers originally sat. Receivers that need a
@@ -14,6 +14,11 @@ Nothing here may import ``celery_app``: this module is imported by ``core/celery
 import logging
 import os
 
+from app.core.tracing import setup_tracing
+from app.core.tracing import shutdown_tracing
+
+TRACING_SERVICE_NAME = "opentranscribe-worker"
+
 logger = logging.getLogger(__name__)
 
 
@@ -23,6 +28,9 @@ def connect_signals() -> None:
 
     signals.worker_process_init.connect(init_worker_process)
     signals.worker_init.connect(verify_database_role)
+    signals.worker_init.connect(init_pool_tracing)
+    signals.worker_process_shutdown.connect(flush_tracing)
+    signals.worker_shutdown.connect(flush_tracing)
 
 
 # Signal handlers for proper database connection management
@@ -58,9 +66,30 @@ def init_worker_process(**kwargs: object) -> None:
     # SQLAlchemy docs, "Using Connection Pools with Multiprocessing or os.fork()".
     engine.dispose(close=False)
 
+    # The batch processor's thread must start after the fork (OpenTelemetry Celery docs).
+    setup_tracing(TRACING_SERVICE_NAME)
+
     logger.info(
         "Celery fork init finished (pid=%s, elapsed=%.3fs)", pid, time.monotonic() - started
     )
+
+
+def init_pool_tracing(sender: object = None, **kwargs: object) -> None:
+    """Set tracing up in a worker whose pool never forks (``threads``, ``solo``).
+
+    ``worker_process_init`` fires only in prefork children, so the gpu, redaction and
+    gpu-scale workers (``--pool=threads``) would never trace. A prefork main process must
+    not do it here: its exporter thread would not survive the fork. At ``worker_init`` the
+    sender's ``pool_cls`` is still the name the operator passed.
+    """
+    pool = str(getattr(sender, "pool_cls", ""))
+    if "thread" in pool or "solo" in pool:
+        setup_tracing(TRACING_SERVICE_NAME)
+
+
+def flush_tracing(**kwargs: object) -> None:
+    """Flush the batch processor before a worker (or a prefork child) exits."""
+    shutdown_tracing()
 
 
 def verify_database_role(**kwargs: object) -> None:

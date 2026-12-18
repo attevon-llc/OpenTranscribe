@@ -9,7 +9,7 @@ statements left on the table (``app/services/local_models/licence_acceptance_que
 ``insert_if_new``, ``is_accepted``, ``accepted_versions``) are served by
 ``ix_model_licence_acceptance_model_version`` and the ``line_sha256`` unique index, and their plans
 are the same with and without this index, natural and with ``enable_seqscan = off``
-(``tests/unit/test_model_licence_acceptance_query_plans.py``, measured on 20,000 rows before this
+(``tests/unit/local_models/test_model_licence_acceptance_query_plans.py``, measured on 20,000 rows before this
 revision). Every import of the engine's acceptance file still paid to maintain it.
 
 Nothing depends on the index: no constraint owns it and ``pg_depend`` holds no entry for it.

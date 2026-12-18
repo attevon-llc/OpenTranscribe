@@ -86,7 +86,7 @@ def segment_provenance(
     return {
         # The literal, not KIND_SEGMENT_IDS: a TypedDict's Literal field cannot be
         # satisfied by a module-level `str` constant. The two are pinned equal by
-        # tests/unit/test_ingest_artifacts_provenance.py.
+        # tests/unit/ingest_artifacts/test_ingest_artifacts_provenance.py.
         "kind": "segment_ids",
         "segment_ids": sorted(set(segment_ids)),
         "start_time": round(float(start_time), 2),

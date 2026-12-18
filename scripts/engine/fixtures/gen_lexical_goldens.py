@@ -19,7 +19,7 @@ Outputs:
   NLTK stopword list, plus ``README.md`` with their source and licence.
 
 The Rust tests (``tests/lexical_goldens.rs``) compare the engine to the JSON;
-``backend/tests/unit/test_engine_lexical_goldens_current.py`` runs ``--check``::
+``backend/tests/unit/tooling/test_engine_lexical_goldens_current.py`` runs ``--check``::
 
     backend/venv/bin/python scripts/engine/fixtures/gen_lexical_goldens.py            # write
     backend/venv/bin/python scripts/engine/fixtures/gen_lexical_goldens.py --check    # diff only

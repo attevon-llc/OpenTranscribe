@@ -25,3 +25,15 @@ rendering. The server decides every outcome; these modules pick copy, tabs and w
 ## Conventions / patterns
 
 - Pure and testable; a colocated `*.test.ts` locks each module.
+
+## Settings modal state (per-modal factories, not singletons)
+
+`SettingsModal` creates one of each and passes the parts what they render; the modal itself keeps
+only routing, the section list and the badge counts.
+
+- `recordingForm.ts` — `createRecordingForm()`: Recording form fields, `changed`, `loading`, and
+  load / save / reset over `recordingSettings.ts`. A store, so the values survive a visit to another section.
+- `adminUsersState.ts` — `createAdminUsers()`: the Users table's list (server search, newest answer
+  wins), silent refresh, file recovery.
+- `adminStatsState.ts` — `createAdminStats(isAllowed)`: System statistics payload, first-load vs
+  refresh flags, the one 5 s GPU retry, and the `gpu-stats-updated` / `reindex-complete` handlers.

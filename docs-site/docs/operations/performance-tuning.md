@@ -150,96 +150,7 @@ docker compose $(./opentranscribe.sh compose-files 2>/dev/null) exec postgres ps
    FROM pg_stat_database WHERE datname = 'opentranscribe';"
 ```
 
-## OpenSearch Heap: What It Is Actually For
-
-**Heap is sized for the embedding model, not for your data.** This surprises people, and
-the numbers below are measured on a real cluster (2026-08-18, `opensearch:3.4.0`) rather
-than reasoned from documentation — an earlier version of this guidance was wrong on every
-figure.
-
-That applies to the legacy `opensearch` embedding provider. With the default (`SEARCH_EMBEDDING_PROVIDER=remote`, the engine computes the vectors) OpenSearch loads no model, so the model rows below do not apply; the heap figures for that case have not been re-measured.
-
-Measured on a working install: **25 indices, 52,053 documents, 188 MB on disk**, and
-Lucene segment memory **0.0 MB** (modern Lucene keeps it off-heap). Your transcripts are
-not what consumes heap.
-
-### The default is a locked cost
-
-```yaml
-OPENSEARCH_JAVA_OPTS=-Xms4g -Xmx4g   # docker-compose.yml default
-bootstrap.memory_lock=true
-```
-
-`Xms == Xmx` means the full 4 GB is claimed **at startup**, and `memory_lock` **pins it in
-RAM** where it cannot be swapped or reclaimed. On a 16 GB laptop that is 4 GB gone before
-Postgres, MinIO, Redis, the backend and the ASR models get anything.
-
-### Verified smaller profiles
-
-Each row was tested end to end — register the model, deploy it, and run a **real
-prediction**:
-
-| Heap | What it runs | Verified |
-|---|---|---|
-| **1 GB** | the default model (`all-MiniLM-L6-v2`, 87.5 MB) | ✅ returns 384-dim vectors |
-| **2 GB** | every English model, incl. `all-mpnet-base-v2` (418.7 MB) | ✅ returns 768-dim vectors |
-| **4 GB** | default; headroom for indexing bursts and multilingual models | ✅ |
-
-```bash
-# in .env — for a laptop or a small VM
-OPENSEARCH_JAVA_OPTS=-Xms2g -Xmx2g
-```
-
-Keep `Xms` equal to `Xmx`. A differing pair makes the JVM resize the heap at runtime
-(pause spikes), and `bootstrap.memory_lock` expects a fixed heap.
-
-### ⚠️ "Deployed" does not mean "working"
-
-`all-mpnet-base-v2` on a 1 GB heap reports `DEPLOY: COMPLETED` and then **fails to produce
-an embedding**. Any health check that reads model *state* calls that cluster healthy. If
-you shrink the heap, verify with a real prediction:
-
-```bash
-python3 scripts/guards/verify-embedding-models.py --url http://localhost:9200
-```
-
-### ⚠️ A high heap percentage is usually NOT a problem
-
-Java frees memory when it feels pressure, not when it finishes with it. A cluster sitting
-at 83–89% heap with **0 full GCs in 25 hours** and young-generation GCs averaging 12.6 ms
-is healthy — that number is mostly uncollected garbage, not live data. See
-[Monitoring](./monitoring.md) for how to tell a real breaker trip from a false one before
-adding heap that will not help.
-
-## OpenSearch Tuning
-
-### Refresh Interval
-
-By default, OpenSearch refreshes indices every 1 second. During bulk operations (reindexing, batch imports), increase the refresh interval:
-
-```bash
-# Set refresh interval to 30 seconds during bulk operations
-curl -X PUT http://localhost:5180/transcript_chunks/_settings \
-  -H 'Content-Type: application/json' \
-  -d '{"index": {"refresh_interval": "30s"}}'
-
-# Reset to default after bulk operation
-curl -X PUT http://localhost:5180/transcript_chunks/_settings \
-  -H 'Content-Type: application/json' \
-  -d '{"index": {"refresh_interval": "1s"}}'
-```
-
-### Neural Search Model
-
-The engine computes search embeddings by default (`all-MiniLM-L6-v2`, 384 dimensions), so OpenSearch runs no model; see [Neural Search Setup](../configuration/neural-search-setup.md). Only the legacy `opensearch` provider runs a sentence-transformer inside the OpenSearch JVM, on its CPU.
-
-Key ML Commons settings for that provider (already configured in `docker-compose.yml`):
-
-| Setting | Value | Purpose |
-|---------|-------|---------|
-| `plugins.ml_commons.only_run_on_ml_node` | false | Run ML on data nodes (single-node) |
-| `plugins.ml_commons.native_memory_threshold` | 99 | Allow high native memory for models |
-| `plugins.ml_commons.model_access_control_enabled` | false | Simplified access for single-node |
+OpenSearch Heap: What It Is Actually For, OpenSearch Tuning: see [Size and tune OpenSearch](./opensearch-tuning.md).
 
 ## Redis Optimization
 
@@ -268,75 +179,11 @@ docker exec opentranscribe-redis redis-cli info memory
 
 For most deployments, Redis memory usage stays under 100 MB. It primarily stores Celery task metadata and results, not large data.
 
-## LLM Throughput
-
-Summaries, chat answers and speaker identification all wait on the LLM, so their speed is set by a
-chain of limits: the **innermost one binds**. Raising an outer limit does nothing while an inner one
-is lower, so size the chain together. In order from the request outward:
-
-```text
-requests the caller sends at once  <  app concurrency limits  <  vLLM --max-num-seqs
-```
-
-### vLLM side
-
-The test overlay (`deploy/compose/dev/docker-compose.llm-test.yml`) starts vLLM with these flags; the same flags apply
-to any vLLM you point OpenTranscribe at.
-
-| Flag | Overlay default | Notes |
-|------|-----------------|-------|
-| `--max-num-seqs` | 16 (`LLM_TEST_VLLM_MAX_SEQS`) | Sequences decoded together. The hard ceiling on parallel requests; anything above it queues. |
-| `--max-num-batched-tokens` | 20000 (`LLM_TEST_VLLM_BATCHED_TOKENS`) | Do not raise it expecting more throughput. Measured on this host, 32768 was **worse**: the KV cache shrank and "Maximum concurrency" fell from 16.45x to 12.03x. |
-| `--limit-mm-per-prompt` | `{"image":0,"audio":0,"video":0}` | A text-only workload must zero every modality, including `"video":0`. A modality left at its default reserves memory that the KV cache then does not get. |
-
-Read the numbers vLLM actually gave you in its startup log instead of guessing:
-
-```bash
-docker logs <your-vllm-container> 2>&1 | rg "GPU KV cache size|Maximum concurrency"
-```
-
-`GPU KV cache size` is the total token budget; `Maximum concurrency for N tokens per request` is how
-many full-length requests fit at once. If that number is below `--max-num-seqs`, the KV cache binds
-first, not the sequence limit.
-
-Measured on 2026-08-21 (160-token answers, about 1,700-word prompts): 12 concurrent requests finished
-in about 7.1 s against 6.7 s for one, an 11.3x throughput gain with flat per-request latency. A
-single stream leaves the GPU mostly idle; parallelism is nearly free until a limit above binds.
-
-### App side
-
-| Limit | Where | Default | Effect |
-|-------|-------|---------|--------|
-| Summary slices in parallel | `services/llm_summarization.py` (`max_workers = min(num_chunks, 4)`) | 4, fixed in code | A long transcript is summarized in slices; at most 4 are in flight per summary, so one summary never uses more than 4 vLLM sequences. |
-| Chat streams per user | `chat.limits.max_concurrent_streams` (`core/chat_defaults.py`) | 6 | Simultaneous streaming answers one user can hold open. Edit in the admin chat settings. |
-| NLP Celery worker | `--concurrency ${NLP_CONCURRENCY:-4}` (`docker-compose.yml`) | 4 | Summaries and other LLM tasks that run at once. Total sequences wanted is roughly `NLP_CONCURRENCY x 4` for summaries. |
-
-Worked example: with `--max-num-seqs 16`, the NLP worker at 4 and 4 slices per summary asks vLLM for
-up to 16 sequences, exactly the server ceiling. Raise `NLP_CONCURRENCY` past 4 only after raising
-`--max-num-seqs` (and checking "Maximum concurrency" above still covers it); otherwise the extra
-tasks just queue inside vLLM and per-summary latency rises with no throughput gain.
-
-If vLLM runs out of memory, reduce `--max-num-seqs` or `--gpu-memory-utilization`. For slow first
-tokens add `--enable-prefix-caching`, and for requests that time out raise `--swap-space`.
-
-For evaluation runs, `scripts/bench/run-summary-eval.sh --concurrency N` applies the same reasoning to the
-summary-quality harness. See [Testing](../developer-guide/testing.md#summary-evaluation-concurrency).
+LLM Throughput: see [Run a self-hosted LLM server](./self-hosted-llm.md).
 
 ## Celery Worker Tuning
 
-### Worker Configuration
-
-Each worker type has different concurrency and lifecycle settings:
-
-| Worker | Queue(s) | Concurrency | max-tasks-per-child | Rationale |
-|--------|----------|-------------|---------------------|-----------|
-| GPU | `gpu` | 1 | 100,000 | Sequential GPU processing; keep models warm |
-| Download | `download` | 5 | 10 | I/O-bound; restart frequently to release file handles |
-| CPU | `cpu,utility,voiceprint-upgrade` | 8 | 20 | CPU-bound; restart to prevent memory leaks |
-| Redaction | `redaction` | 2 | 200 | Content-redaction scans; runs under `nice` |
-| Cloud ASR | `cloud-asr` | 16 | 50 | Waiting on cloud provider responses |
-| NLP | `nlp,celery` | 4 | 50 | LLM API calls; moderate concurrency |
-| Embedding | `embedding` | 1 | 500 | Single model loaded; keep warm |
+Worker Configuration: see [Workers and queues](../configuration/workers-and-queues.md).
 
 ### Tuning Concurrency
 

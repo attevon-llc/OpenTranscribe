@@ -27,7 +27,7 @@ Two rules hold everywhere:
 | **Rust** (`tools/engine-spikes/`) | rustfmt | clippy `-D warnings` | rustc | cargo-shear 1.14.1 | rustdoc warnings denied |
 | **Protobuf** (`engine/proto/`) | `buf format` 1.76.0 | `buf lint` (STANDARD, ratcheted) | `buf breaking` (FILE) against the merge base; generated Python stubs must match | n/a | n/a |
 | **Shell** | shfmt 3.15.0 | shellcheck 0.9.0 (warning level) | n/a | n/a | n/a |
-| **Dockerfile** | n/a | hadolint 2.14.0 | n/a | n/a | n/a |
+| **Dockerfile** | n/a | hadolint 2.17.0 | n/a | n/a | n/a |
 | **GitHub workflows** | n/a | actionlint 1.7.12, zizmor 1.31.1, check-jsonschema | n/a | n/a | n/a |
 | **Markdown** | prettier (frontend only) | markdownlint-cli2 0.24.2, narrow rule set, ratcheted | docusaurus build checks links | `guard-doc-references` (paths that no longer exist) | n/a |
 | **TOML, YAML, JSON** | prettier (frontend only) | check-toml, check-yaml, check-json | cargo-deny for `Cargo.toml` sources and licences | n/a | n/a |
@@ -39,7 +39,7 @@ Two rules hold everywhere:
 
 The hooks are tiered. The commit stage is the fast edit loop; the push stage carries the whole-tree
 jobs. CI runs **both** tiers (`pre-commit.yml`), except the Rust gates of `engine/`, which `engine.yml`
-runs through the same `scripts/engine/engine-cargo-hook.sh` arms (`backend/tests/unit/test_engine_gates_wired.py`
+runs through the same `scripts/engine/engine-cargo-hook.sh` arms (`backend/tests/unit/tooling/test_engine_gates_wired.py`
 fails when a hook and its CI step drift apart). `scripts/dev/lane-check.sh` runs the fast Python and
 frontend guards in one command; the guards that need a toolchain pre-commit provisions (buf, markdownlint,
 cargo) are run by their hooks.

@@ -52,7 +52,7 @@ worktree-specific script. What it does:
 Only postgres is provisioned: redis is already a per-worker fixture, and S3/OpenSearch tests are
 skipped (`SKIP_S3`/`SKIP_OPENSEARCH` forced); they need a `./opentr.sh start dev --fresh <name>`
 stack. Inspect leftovers with `docker ps -a --filter label=org.opentranscribe.purpose=throwaway-test-db`.
-Tests: `unit/test_run_backend_tests_throwaway_db.py` (stub `docker`; each property above has an
+Tests: `unit/tooling/test_run_backend_tests_throwaway_db.py` (stub `docker`; each property above has an
 assertion that fails if the property is removed).
 
 Why it exports what it does:
@@ -79,4 +79,4 @@ Why it exports what it does:
   3.8.0) fills its work queue in collection order and pops from the front, with no reorder unless
   `--loadscopereorder` is given. Every worker computes the same permutation from the same file,
   as xdist requires. Refresh the durations with pytest-split's `--store-durations`.
-  Tested by `unit/test_heaviest_first_order.py`.
+  Tested by `unit/tooling/test_heaviest_first_order.py`.

@@ -1,6 +1,6 @@
 # api/endpoints/tags — the tag plane
 
-Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/src/components/tags/CLAUDE.md`.
+Router conventions: `backend/app/api/CLAUDE.md`. The frontend side is `frontend/src/components/tags/CLAUDE.md`.
 
 - **`endpoints/tags/` is a package** (`crud` · `discovery` · `sharing` · `operations` + `_common`),
   split like `endpoints/files/`. Every module registers onto the ONE router in `_common` —
@@ -10,7 +10,7 @@ Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/sr
   must register before the `/{tag_uuid}` routes. Do NOT re-export third-party names through
   `_common` — ruff prunes them as unused there and the backend stops booting.
 - **Handlers validate and make one service call; the services are bound to a scope.**
-  `TagScope(user_id, organization_id)` (`services/tag_scope.py`, `TagScope.of(ctx)` for a request)
+  `TagScope(user_id, organization_id)` (`services/tags/tag_scope.py`, `TagScope.of(ctx)` for a request)
   and `TagWriteRights.of(ctx)` carry the caller. `TagCatalog(db, rights)` (`tag_catalog.py`)
   answers every read with the wire models, `can_write` already set, and owns the `GET /tags`
   cache (key from `tag_list_cache_key`). `TagMutations(db, rights)` (`tag_operations.py`, folding
@@ -23,7 +23,7 @@ Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/sr
   `TagResolver.closest` over the tags the caller can attach (`owned_or_system`), after
   `clean_tag_name`. The tag editor asks it instead of carrying a copy of the similarity ratio.
 - **The tag plane has THREE scopes, and mixing them up is the bug** (`v374_add_tag_user_id`).
-  The first two live in `services/tag_scope.py` so nothing re-derives them:
+  The first two live in `services/tags/tag_scope.py` so nothing re-derives them:
   | Scope | Rule | Used by |
   |---|---|---|
   | `visible_to()` | system **or** owned **or** explicitly shared (`v386`) **or** attached to an accessible file | `GET /tags` (the list) |
@@ -46,9 +46,9 @@ Moved intact from `backend/app/api/CLAUDE.md`. The frontend side is `frontend/sr
   `TagResolver.resolve(..., file_id=...)` consults `TagResolver.carried_by` first, so the second
   person to tag a shared file reuses the row instead of forking a same-named one. Without it the
   detail page renders the tag twice and the gallery's ALL-filter has to count `DISTINCT Tag.name`
-  to compensate. **Verified Aug 2026: `services/auto_label_service.py` is the ONLY caller that
+  to compensate. **Verified Aug 2026: `services/tags/auto_label_service.py` is the ONLY caller that
   passes it.** The interactive path `POST /tags/files/{uuid}/tags` → `crud.add_tag_to_file`
-  omits it, and so does `services/tag_bulk.py`, so those dedupe by tag *id* on `FileTag` — a
+  omits it, and so does `services/tags/tag_bulk.py`, so those dedupe by tag *id* on `FileTag` — a
   repeat post by one user is idempotent, but two users can attach same-named rows of their own to
   one shared file. Treat this as an invariant the auto-label path upholds and the human path does
   not, not as a global guarantee.

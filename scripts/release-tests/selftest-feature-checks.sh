@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the fc_* functions replace sourced ones on purpose as test stubs, and the helpers only they call
 # Self-test for lib/feature-checks.sh: proves each v0.6.0 rehearsal check can FAIL (task #14).
 #
 # WHY THIS EXISTS
@@ -14,7 +15,7 @@
 #
 # It does NOT prove the real backend behaves; it proves the checks notice when it does not. The
 # decision predicates have their own good/bad cases in
-# backend/tests/unit/test_release_feature_checks.py.
+# backend/tests/unit/tooling/test_release_feature_checks.py.
 #
 # Usage: ./scripts/release-tests/selftest-feature-checks.sh
 # Exit:  0 every case behaved - 1 a check failed to fire (or fired on a correct backend)

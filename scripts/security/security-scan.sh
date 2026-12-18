@@ -112,7 +112,7 @@ scan_label() {
 # is now a loud failure rather than a silent green scan.
 declare -A SCAN_COMPONENT_DOCKERFILE=(
     [backend]="backend/Dockerfile.prod"
-    [lite]="backend/Dockerfile.lite"
+    [lite]="backend/Dockerfile.prod"
     [frontend]="frontend/Dockerfile.prod"
     [docs]="docs-site/Dockerfile.prod"
     [engine]="engine/Dockerfile.prod"
@@ -263,7 +263,7 @@ generate_sbom() {
     #
     # A missing label WARNS rather than failing the scan: turning the SBOM step into a licence
     # gate would add a new release-blocking surface, and the declaration is already gated at
-    # commit time by backend/tests/unit/test_first_party_license_declarations.py, which fails
+    # commit time by backend/tests/unit/tooling/test_first_party_license_declarations.py, which fails
     # the unit suite on any production Dockerfile that drops it.
     # The helper's own exit codes keep those two apart (3 = the image said nothing, 1 = we
     # could not do the job), the same 1-vs-2 split this file already uses for findings vs

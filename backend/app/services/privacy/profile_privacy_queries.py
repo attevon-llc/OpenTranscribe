@@ -1,7 +1,7 @@
 """SQL the profile lifecycle needs: stale profiles and a profile's linked speakers (issue #1132).
 
 The repository layer for the profile expiry step of the retention sweep and the profile purge
-(lane L2): helpers never commit. Plans are pinned by ``tests/unit/test_privacy_rights_query_plans.py``.
+(lane L2): helpers never commit. Plans are pinned by ``tests/unit/privacy/test_privacy_rights_query_plans.py``.
 """
 
 from __future__ import annotations

@@ -7,7 +7,7 @@
 # Split of labour: this file owns transport (curl, `docker exec psql`) and recording
 # (as_record); lib/feature-checks.py owns every pass/fail DECISION about a response, so each
 # decision is exercised with a good and a bad input (selftest-feature-checks.sh,
-# backend/tests/unit/test_release_feature_checks.py).
+# backend/tests/unit/tooling/test_release_feature_checks.py).
 #
 # Rules this file follows because the harness runs under `set -euo pipefail` (scripts/CLAUDE.md,
 # issues #617/#618): every check function returns 0 and RECORDS its verdict; every probe is wrapped
@@ -46,7 +46,7 @@ FC_PROBE_PY="$FC_DIR/os-probe.py"
 FC_VOICE_NAME="Rehearsal Voice Name"
 FC_DRIFT_NAME="Rehearsal Drift Name"
 
-#: Check lists. `fc_run_all` runs exactly these; backend/tests/unit/test_release_feature_checks.py
+#: Check lists. `fc_run_all` runs exactly these; backend/tests/unit/tooling/test_release_feature_checks.py
 #: pins that every name is a defined function and that the docs list the same set.
 FC_CHECKS_COMMON=(
     fc_check_schema_and_head

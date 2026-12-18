@@ -1,6 +1,6 @@
 """``GET /api/search/facets``: collection visibility and the lookup's plan (#1076 SQ-F).
 
-The parameters are the shared filter dependency's: ``tests/unit/test_search_filter_params.py``.
+The parameters are the shared filter dependency's: ``tests/unit/search/test_search_filter_params.py``.
 """
 
 from __future__ import annotations

@@ -162,7 +162,7 @@ phase_03_prepare_v033_compose() {
     cp_force_pull_policy "$stage/$prod" always
     cp_pin_image_tag "$stage/$prod" backend "$FROM_VERSION"
     cp_pin_image_tag "$stage/$prod" frontend "$FROM_VERSION"
-    for svc in celery-worker celery-cpu-worker celery-nlp-worker celery-embedding-worker celery-download-worker celery-redaction celery-cloud-asr-worker celery-beat flower; do
+    for svc in celery-worker celery-cpu-worker celery-nlp-worker celery-embedding-worker celery-download-worker celery-redaction celery-cloud-asr-worker celery-beat flower internal-rpc; do
         cp_pin_image_tag "$stage/$prod" "$svc" "$FROM_VERSION" 2>/dev/null || true
     done
 
@@ -209,7 +209,7 @@ phase_03_prepare_v033_compose() {
     local model_cache="$shared_cache"
     mc_prepare_shared_cache "$model_cache"
 
-    docker run --rm -v "$model_cache:/models" busybox:latest \
+    docker run --rm -v "$model_cache:/models" busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 \
         sh -c "$(mc_scoped_chown_script /models 755)" >/dev/null 2>&1 ||
         gr_warn "could not chown model cache (may need sudo)"
 
@@ -506,7 +506,7 @@ _stage_manager_at() {
     # at phase 06b because scripts/ops/voiceprint-backup.py was not staged beside it — and the
     # reason was invisible, since that error went to stdout inside the artifact redirect.
     # Copied conditionally: an older tag legitimately predates the helper.
-    # backend/tests/unit/test_upgrade_manager_stage_helpers.py fails if common.sh ever
+    # backend/tests/unit/tooling/test_upgrade_manager_stage_helpers.py fails if common.sh ever
     # gains a sibling dependency that is not staged here.
     cp_copy_manager_helpers "$script_src" "$dst"
     cp "$src_stage/docker-compose.yml" "$dst/docker-compose.yml"

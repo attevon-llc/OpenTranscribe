@@ -307,7 +307,7 @@ class TestGetCurrentUserAlgorithmAllowlistIsEnforced:
         code (accepts, then finds no user) and the mutant (falls back to
         ``recommended``, rejects at decode) land on the same 401.
         """
-        from tests.jwt_compat import jwt as compat_jwt
+        from tests.fixtures.jwt_compat import jwt as compat_jwt
 
         user = _persist_user(db_session)
         monkeypatch.setattr(deps_module, "accepted_algorithms", lambda token_type: ["HS512"])
@@ -337,7 +337,7 @@ class TestGetCurrentUserAlgorithmAllowlistIsEnforced:
         ``["ES256"]`` only, and the token is signed with the recommended-but-not-
         configured ``HS256``.
         """
-        from tests.jwt_compat import jwt as compat_jwt
+        from tests.fixtures.jwt_compat import jwt as compat_jwt
 
         user = _persist_user(db_session)
         monkeypatch.setattr(deps_module, "accepted_algorithms", lambda token_type: ["ES256"])
@@ -477,7 +477,7 @@ class TestGetOptionalCurrentUserAlgorithmAllowlistIsEnforced:
     def test_a_non_recommended_but_configured_algorithm_is_still_accepted(
         self, db_session, monkeypatch
     ):
-        from tests.jwt_compat import jwt as compat_jwt
+        from tests.fixtures.jwt_compat import jwt as compat_jwt
 
         user = _persist_user(db_session)
         monkeypatch.setattr(deps_module, "accepted_algorithms", lambda token_type: ["HS512"])
@@ -507,7 +507,7 @@ class TestGetOptionalCurrentUserAlgorithmAllowlistIsEnforced:
         ``HS256`` token. A mutant falling back to joserfc's own ``recommended``
         set (which includes HS256) would wrongly accept it here.
         """
-        from tests.jwt_compat import jwt as compat_jwt
+        from tests.fixtures.jwt_compat import jwt as compat_jwt
 
         user = _persist_user(db_session)
         monkeypatch.setattr(deps_module, "accepted_algorithms", lambda token_type: ["ES256"])
@@ -646,7 +646,7 @@ class TestGetCurrentUserRefusesAForeignTokenTypeForARealUser:
 
     @pytest.mark.parametrize("token_type", ["refresh", "mfa"])
     def test_a_correctly_signed_non_access_token_is_a_401(self, db_session, token_type):
-        from tests.jwt_compat import jwt
+        from tests.fixtures.jwt_compat import jwt
 
         user = _persist_user(db_session)
         now = datetime.now(UTC)

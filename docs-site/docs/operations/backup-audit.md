@@ -58,7 +58,7 @@ excluded; per-object failures never abort a run; a Redis lock prevents overlappi
 never deletes at the destination**, so a source-side mass delete or ransomware event cannot propagate
 into it. Metrics are `media_mirror_last_success_timestamp_seconds` and `media_mirror_runs_total{result}`.
 Bucket versioning is an optional extra. Setup and restore:
-[Backup & Restore: Media Mirror](./backup-restore.md#media-mirror-in-app-incremental); for a one-off
+[Backup & Restore: Media Mirror](./scheduled-backups.md#media-mirror-in-app-incremental); for a one-off
 copy, `mc mirror` per [Backup & Restore: Storage backup](./backup-restore.md#minio--storage-backup).
 
 ## OpenSearch
@@ -104,7 +104,7 @@ the dumps. With backup encryption on, `opentranscribe-recovery.env.gpg` carries 
 self-sufficient for a restore. With encryption off, a no-secrets `RECOVERY-README.txt` (key names and
 SHA-256 fingerprints) documents what to preserve separately. The **gpg passphrase itself** is the one
 secret you must keep off the backup media. See
-[Backup & Restore: Recovery keys](./backup-restore.md#recovery-keys-travel-with-the-backup).
+[Backup & Restore: Recovery keys](./scheduled-backups.md#recovery-keys-travel-with-the-backup).
 
 ## Backup-failure visibility
 
@@ -113,7 +113,7 @@ admin Backups page reads. Every failed run, and any success with warnings (a pru
 snapshot or the recovery companion), sends a `backup_status` WebSocket notification to all admins. The
 Prometheus metrics above are persisted by the run task and projected onto `/metrics` at scrape time, so
 they survive restarts. See
-[Backup & Restore: failure alerting](./backup-restore.md#failure-alerting-metrics--notifications).
+[Backup & Restore: failure alerting](./scheduled-backups.md#failure-alerting-metrics--notifications).
 
 ## 3-2-1 for OpenTranscribe
 

@@ -1,7 +1,7 @@
 """Changing a voiceprint switch re-indexes the files whose speaker label it decides (#1280, D5).
 
 (The durable record, the audit events and the maintenance safety net are in
-``tests/unit/test_privacy_label_resync.py``; this suite is the routes-to-queue behaviour.)
+``tests/unit/privacy/test_privacy_label_resync.py``; this suite is the routes-to-queue behaviour.)
 
 The search chunks, digests and facts roster carry the canonical speaker label. A voice-matched
 name is left out of that label while voiceprints are off and returns when they are on, so the

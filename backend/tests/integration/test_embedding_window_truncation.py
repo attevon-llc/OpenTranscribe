@@ -32,7 +32,7 @@ import pytest
 
 from app.services.ingest_artifacts import sizing
 from app.services.ingest_artifacts.index_mapping import build_embedding_text
-from tests.helpers import estimate_wordpieces
+from tests.fixtures.helpers import estimate_wordpieces
 
 pytestmark = pytest.mark.integration
 

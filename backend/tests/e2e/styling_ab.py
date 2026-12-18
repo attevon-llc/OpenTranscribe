@@ -156,7 +156,7 @@ _SNAPSHOT_JS = """
 
 
 # ---------------------------------------------------------------------------
-# Pure parts (unit-tested in tests/unit/test_styling_ab.py)
+# Pure parts (unit-tested in tests/unit/tooling/test_styling_ab.py)
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Change:

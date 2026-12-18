@@ -1,7 +1,7 @@
 """Endpoint-level audit-record tests for the admin account-management surface.
 
 These are FedRAMP AU-2/AU-3/AU-12 and GDPR Art. 30 assertions, and they are
-deliberately **per ENDPOINT**. ``unit/test_audit_event_emitters.py`` asserts each
+deliberately **per ENDPOINT**. ``unit/auth/test_audit_event_emitters.py`` asserts each
 ``AuditEventType`` member is emitted *somewhere*, which is per MEMBER — that is
 exactly why an unaudited admin delete-user endpoint went unnoticed while
 ``ADMIN_USER_DELETE`` had an emitter elsewhere. Every member exercised below
@@ -192,7 +192,7 @@ def test_the_full_erasure_sequence_agrees_on_actor_and_subject_everywhere(
 class _FilteringFakeAuditOS:
     """An in-memory OpenSearch stand-in that actually FILTERS, not just records.
 
-    ``_FakeAuditOS`` elsewhere in this repo (``tests/test_org_admin_gdpr.py``) only
+    ``_FakeAuditOS`` elsewhere in this repo (``tests/api/test_org_admin_gdpr.py``) only
     captures the query body — enough to assert on the request shape, but it would
     let a filter that never reaches OpenSearch pass vacuously, since a query that
     is silently ignored returns everything and "everything" can equal "the right
@@ -223,7 +223,7 @@ class _FilteringFakeAuditOS:
         self.docs: list[dict] = []
         self.indices = self._Indices()
 
-    def index(self, index, body):  # matches opensearch-py's kwarg name
+    def index(self, index, body, **_kw):  # matches opensearch-py's kwarg name
         self.docs.append(dict(body))
 
     def search(self, index, body):

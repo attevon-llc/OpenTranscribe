@@ -41,7 +41,7 @@ __all__ = [
 # change so the private cloud repo fails loudly instead of drifting silently.
 # The import paths an extension may rely on are listed in
 # ``backend/tests/fixtures/extension_surface.txt`` and checked by
-# ``tests/unit/test_extension_import_surface.py``.
+# ``tests/unit/auth/test_extension_import_surface.py``.
 #
 # v15 (0.8.0, issue #1132): new seam ``app.services.privacy.settings_bounds``
 # (``PrivacySettingsBounds``, ``SettingBound``, ``set_privacy_settings_bounds_resolver`` /

@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 
 from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
+from tests.fixtures.query_budget import count_statements
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
-from tests.query_budget import count_statements
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams", "speaker_assignment_seams")
 

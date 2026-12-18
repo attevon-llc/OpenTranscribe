@@ -95,7 +95,7 @@ password field entirely rather than storing a credential the account will never 
 ### User table
 
 Columns for name, email, role, auth type and creation date, with badges for **inactive** and
-**unverified** accounts. A search bar filters by name or email.
+**unverified** accounts. A search bar filters by name or email on the server, so it covers every user, not only the rows loaded.
 
 ### Available actions
 

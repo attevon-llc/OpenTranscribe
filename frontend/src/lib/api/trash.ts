@@ -8,7 +8,7 @@ import { postBulkAction, type BulkFileResult } from '$lib/api/bulkActions';
  * it can be restored until `purge_after`, then a scheduled job deletes it forever. Which rows a
  * caller sees and which buttons apply are the server's answer (`can_restore`, `can_purge`):
  * the page only hides a button the API would refuse. URLs stay literal because
- * `backend/tests/unit/test_route_has_a_caller.py` finds a route's caller by its URL string.
+ * `backend/tests/unit/startup/test_route_has_a_caller.py` finds a route's caller by its URL string.
  */
 
 export interface TrashedFile {

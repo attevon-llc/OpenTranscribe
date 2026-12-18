@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the functions replace sourced ones on purpose as test stubs, and the helpers only they call
 # Regression test for issue #681 — "a component that was never scanned must never
 # read as a component that was scanned and found clean".
 #
@@ -42,7 +43,7 @@ BUILD_SCRIPT="$REPO_ROOT/scripts/build/docker-build-push.sh"
 
 # Every repo file this suite makes an assertion ABOUT — the same declared contract
 # scripts/test/selftests/test-publish-platforms.sh carries, read by
-# backend/tests/unit/test_precommit_hook_file_scope.py, which fails if this hook's `files:`
+# backend/tests/unit/tooling/test_precommit_hook_file_scope.py, which fails if this hook's `files:`
 # pattern in .pre-commit-config.yaml does not select every entry (or if this array omits a
 # path the script reads). This suite's pattern was already correct when the check was added;
 # the declaration exists so it CANNOT silently stop being correct, which is what happened to
@@ -395,7 +396,7 @@ case_resolver_refuses_unfetchable() {
 rc=0
 (
     set +e
-    # shellcheck disable=SC1091
+    # shellcheck disable=SC1091 # the real script under test; its main() is guarded by BASH_SOURCE
     . "$REPO_ROOT/scripts/security/security-scan.sh" >/dev/null 2>&1
     set +e
     case_resolver_refuses_unfetchable

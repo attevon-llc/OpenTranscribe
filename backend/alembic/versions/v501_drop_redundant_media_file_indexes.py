@@ -13,7 +13,7 @@ Why
   their predicate (PostgreSQL 17, "Partial Indexes"), so they serve it, and they also yield the
   review order and, for an organization, its tenant in the index condition. While the narrower
   index existed the planner read it instead: every takedown on the platform, filtered to one
-  organization afterwards, then sorted (``tests/unit/test_admin_file_query_plans.py``).
+  organization afterwards, then sorted (``tests/unit/files/test_admin_file_query_plans.py``).
 
 Nothing depends on either index (``pg_depend`` holds no entry for them; no constraint uses
 them, and no foreign key references ``media_file.uuid`` through the plain one).

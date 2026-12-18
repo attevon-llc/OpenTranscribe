@@ -27,7 +27,7 @@ from app.services.system.settings_registry import SettingStore
 from app.services.system.settings_resolver import SettingSource
 from app.services.system.settings_resolver import resolve_setting
 from app.services.system.settings_resolver import resolve_settings
-from tests.unit._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import load_revision_module
 
 pytestmark = pytest.mark.unit
 

@@ -9,12 +9,20 @@ from pathlib import Path
 
 from move_map import globs, ledger, python_refs, self_paths
 from move_map.ledger import Row
-from move_map.refs import MIN_DOTTED_PARTS, Moves, dotted_names
+from move_map.refs import ALIAS_CONFIGS, MIN_DOTTED_PARTS, Moves, dotted_names, read_aliases
 from move_map.text import rewrite_text
 
-#: Never rewritten and never checked: the plan and the ledger name old paths on purpose, and
-#: the changelog is history.
-EXCLUDED = ('docs/design/repo-hardening/', 'CHANGELOG.md')
+#: Never rewritten and never checked: the plan and the ledger name old paths on purpose, the
+#: changelog is history, and the tool and its tests are full of example paths (some of them
+#: real files) that must stay as written.
+EXCLUDED = (
+    'docs/design/repo-hardening/',
+    'CHANGELOG.md',
+    'scripts/dev/apply-move-map.py',
+    'scripts/dev/move_map/',
+    'backend/tests/unit/tooling/test_apply_move_map',
+    'backend/tests/unit/tooling/_move_map_tree.py',
+)
 EXIT_OK, EXIT_FOUND, EXIT_LEDGER = 0, 1, 2
 
 
@@ -38,6 +46,14 @@ class Tree:
             return file.read_bytes().decode('utf-8')
         except UnicodeDecodeError:
             return None
+
+    def aliases(self) -> dict[str, str] | None:
+        """The frontend's import aliases, from the first config file that declares any."""
+        for config in ALIAS_CONFIGS:
+            found = read_aliases(self.read(config) or '')
+            if found:
+                return found
+        return None
 
     def git(self, *arguments: str) -> None:
         """Run one git command in the checkout; a failure stops the tool."""
@@ -144,12 +160,12 @@ def rewritten(
 
 
 def select(rows: list[Row], work_item: str | None, under: str | None) -> list[Row]:
-    """The rows of one work item (all when None), narrowed to a path prefix when one is given."""
+    """The rows of one work item (all when None), narrowed to the old paths under a prefix."""
     return [
         row
         for row in rows
         if (work_item is None or row.work_item == work_item)
-        and (under is None or row.old.startswith(under) or row.new.startswith(under))
+        and (under is None or row.old.startswith(under))
     ]
 
 
@@ -169,7 +185,7 @@ def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
         return EXIT_LEDGER
     moving = {row.old: row.new for row in pending}
     paths = moving | {row.old: row.new for row in applied}
-    changed, lost, review = rewritten(tree, Moves.of(paths, moving, files), files)
+    changed, lost, review = rewritten(tree, Moves.of(paths, moving, files, tree.aliases()), files)
     # Move first, then write: a file is never left rewritten for a place it did not reach,
     # which a second run would shift again. A failed move undoes the ones before it.
     failure = None if dry_run else move_all(tree, pending)
@@ -215,7 +231,7 @@ def check(tree: Tree) -> int:
         for row in tree.rows
         if row.action == 'DELETE' and row.old not in files
     }
-    changed, _lost, review = rewritten(tree, Moves.of(paths, {}, files), files)
+    changed, _lost, review = rewritten(tree, Moves.of(paths, {}, files, tree.aliases()), files)
     problems += review
     for path, new in sorted(changed.items()):
         old_lines, new_lines = (tree.read(path) or '').splitlines(), new.splitlines()
@@ -271,7 +287,7 @@ def main(argv: list[str] | None, usage: str) -> int:
         '--self-paths', action='store_true', help='list own-location lines of moving files'
     )
     parser.add_argument(
-        '--under', metavar='PREFIX', help='with --rows: only rows whose old or new path starts so'
+        '--under', metavar='PREFIX', help='with --rows: only rows whose OLD path starts so'
     )
     parser.add_argument('--dry-run', action='store_true', help='with --rows: print, change nothing')
     parser.add_argument(

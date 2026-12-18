@@ -19,6 +19,13 @@ The ledger is every ``docs/design/repo-hardening/inventory/move-map*.tsv`` read 
     brought in. A moving Python file's ``parents[N]`` and ``.parent`` chains after ``__file__``
     are shifted in the same step. DELETE rows are printed, not removed. Nothing is staged
     except the moves: read ``git diff``, then ``git add``.
+    ``--under PREFIX`` narrows the rows to those whose OLD path starts with PREFIX; a row that
+    moves a file from elsewhere INTO the prefix is not taken.
+    Guard baselines (``scripts/guards/baselines/*.txt``) are rewritten like any other file, so
+    a baseline keyed by path then names the new paths; run the guard's ``--tighten`` after the
+    move so the baseline is re-sorted and re-counted before the commit.
+    A ``REVIEW path:line`` line is a reference the tool saw and would not settle (two files it
+    could be, a shell variable the file does not set): fix it by hand, or mark it ``keep``.
 ``--check``
     Exit 1 and one line per leftover reference to the old path of an APPLIED row (old path
     gone, new path tracked). Rows not applied yet are ignored.
@@ -35,9 +42,10 @@ simple statement and covers all of it. No file uses the marker yet.
 Exit codes: 0 done or clean, 1 findings (``--check``, ``--coverage``), 2 the ledger breaks a
 rule or a row is in a state the tool will not guess about (both paths tracked, or neither).
 
-Reference forms rewritten: ``move_map/refs.py`` (text), ``move_map/python_refs.py`` (syntax
-tree), ``move_map/self_paths.py``; reported only: ``move_map/globs.py``. Never rewritten:
-``docs/design/repo-hardening/`` and ``CHANGELOG.md``.
+Reference forms rewritten: ``move_map/text.py`` and ``refs.py`` (text), ``shell_refs.py``,
+``script_refs.py``, ``python_refs.py`` (syntax tree), ``self_paths.py``; reported only:
+``move_map/globs.py``. Never rewritten: ``docs/design/repo-hardening/``, ``CHANGELOG.md``, and
+this tool and its tests (their example paths).
 """
 
 from __future__ import annotations

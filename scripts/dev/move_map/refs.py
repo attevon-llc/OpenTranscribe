@@ -11,7 +11,8 @@ path from the repo root     ``backend/app/services/foo.py``; also ``./x``, ``$RO
 path from ``backend/``      ``app/services/foo.py`` (what ``cd backend && pytest ...`` names)
 path from ``frontend/``     ``src/lib/axios.ts`` or, from ``src/``, ``lib/axios.ts``; only in
                             files under ``frontend/``
-frontend alias              ``$lib/axios``, ``$lib/axios.ts`` (``$lib`` is ``frontend/src/lib``)
+frontend alias              ``$lib/axios``, ``$lib/axios.ts`` (``$lib`` is ``frontend/src/lib``;
+                            the aliases are read from ``frontend/kit.config.js``)
 dotted Python module        ``app.services.foo`` and ``app.services.foo.NAME``
 path from the file's folder ``../axios``, ``./Icon.svelte``, ``sub/page.md``: resolved from the
                             folder of the file that holds it, an import's extension optional;
@@ -36,7 +37,29 @@ IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 #: Import roots: a Python file under one of these is importable by its dotted path below it.
 PYTHON_ROOTS = ('backend/', '')
 FRONTEND = 'frontend/'
-ALIASES = ('lib', 'components', 'stores', 'styles', 'assets')
+#: The one alias SvelteKit defines itself; the rest are read from the frontend's own config
+#: (``kit.alias``, https://svelte.dev/docs/kit/configuration#alias), never listed here.
+DEFAULT_ALIASES = {'$lib': 'frontend/src/lib'}
+ALIAS_CONFIGS = ('frontend/kit.config.js', 'frontend/svelte.config.js', 'frontend/vite.config.ts')
+_ALIAS_BLOCK = re.compile(r'\balias\s*:\s*\{([^}]*)\}')
+_ALIAS_ENTRY = re.compile(
+    r"""['"]?([$@#~]?[\w-]+)['"]?\s*:\s*(?:path\.resolve\(\s*)?['"](?:\./)?([^'"]+)['"]"""
+)
+#: Kinds of file whose imports this repo's eslint rule wants written with an alias, not ``../``.
+SPECIFIER_HOLDERS = ('.ts', '.js', '.mjs', '.cjs', '.svelte')
+
+
+def read_aliases(config: str, folder: str = 'frontend') -> dict[str, str]:
+    """The ``alias: { $lib: './src/lib', ... }`` table of a config file, as alias -> repo folder."""
+    block = _ALIAS_BLOCK.search(config)
+    if block is None:
+        return {}
+    return {
+        alias: posixpath.normpath(posixpath.join(folder, target))
+        for alias, target in _ALIAS_ENTRY.findall(block.group(1))
+    }
+
+
 #: Extensions an import may leave off, in the order a bundler tries them.
 IMPORT_SUFFIXES = ('', '.ts', '.js', '.svelte.ts', '/index.ts', '/index.js')
 MIN_DOTTED_PARTS = 3
@@ -83,11 +106,20 @@ class Moves:
     moving: dict[str, str] = field(default_factory=dict)
     #: Every file that exists, or existed before an applied row moved it (old-tree names).
     known: frozenset[str] = frozenset()
+    #: Import alias -> the folder it stands for (``$lib`` -> ``frontend/src/lib``).
+    aliases: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_ALIASES))
 
     @classmethod
-    def of(cls, paths: dict[str, str], moving: dict[str, str], tracked: list[str]) -> Moves:
+    def of(
+        cls,
+        paths: dict[str, str],
+        moving: dict[str, str],
+        tracked: list[str],
+        aliases: dict[str, str] | None = None,
+    ) -> Moves:
         """Moves over a tree: ``tracked`` is what ``git ls-files`` lists now."""
-        return cls(paths, moving, frozenset(tracked) | paths.keys())
+        known = frozenset(tracked) | paths.keys()
+        return cls(paths, moving, known, aliases or dict(DEFAULT_ALIASES))
 
     def __post_init__(self) -> None:
         """Build, once, each form in which a moved path can be written."""
@@ -122,7 +154,7 @@ class Moves:
         )
 
     def _add_alias(self, old: str, new: str) -> None:
-        before, after = _alias_form(old), _alias_form(new)
+        before, after = self.alias_form(old), self.alias_form(new)
         if before is None or after is None:
             return
         self.alias[before] = after
@@ -150,23 +182,22 @@ class Moves:
                 return '.'.join([new, *parts[length:]])
         return name
 
+    def alias_form(self, path: str) -> str | None:
+        """A path under an alias root, written with the alias (``$lib/axios.ts``); else None."""
+        for alias, folder in self.aliases.items():
+            if path.startswith(folder + '/'):
+                return f'{alias}/{path[len(folder) + 1 :]}'
+        return None
+
     def target(self, path: str) -> str:
         """Where a path of the old tree is after the moves."""
         return self.paths.get(path, path)
 
 
-def _alias_form(path: str) -> str | None:
-    for alias in ALIASES:
-        prefix = f'{FRONTEND}src/{alias}/'
-        if path.startswith(prefix):
-            return f'${alias}/{path[len(prefix) :]}'
-    return None
-
-
-def _split_lead(token: str) -> tuple[str, str]:
+def _split_lead(token: str, moves: Moves) -> tuple[str, str]:
     """Cut ``./``, ``/`` or a ``$VAR/`` anchor off the front: what is left starts at the root."""
     match = re.match(r'(?:\./|/|\$[A-Za-z_][A-Za-z0-9_]*/)+', token)
-    if match is None or match.group(0).startswith(tuple(f'${alias}/' for alias in ALIASES)):
+    if match is None or match.group(0).startswith(tuple(f'{alias}/' for alias in moves.aliases)):
         return '', token
     return match.group(0), token[match.end() :]
 
@@ -178,8 +209,12 @@ def _dotted(token: str, moves: Moves) -> str | None:
     return None if new == token else new
 
 
-def _relative(token: str, holder: str, moves: Moves) -> str | None:
-    """A token read as a path from its holder's folder, re-anchored after the moves."""
+def _relative(token: str, holder: str, moves: Moves, specifier: bool = False) -> str | None:
+    """A token read as a path from its holder's folder, re-anchored after the moves.
+
+    ``specifier``: the token is what an import names. One that would be rewritten to ``../x``
+    is then written with the alias of the folder ``x`` is under, when it is under one.
+    """
     old_folder = posixpath.dirname(holder)
     new_folder = posixpath.dirname(moves.moving.get(holder, holder))
     resolved = posixpath.normpath(posixpath.join(old_folder, token))
@@ -198,7 +233,8 @@ def _relative(token: str, holder: str, moves: Moves) -> str | None:
         rewritten = posixpath.relpath(new, new_folder or '.')
         if token.startswith('./') or (token.startswith('../') and not rewritten.startswith('..')):
             rewritten = rewritten if rewritten.startswith('..') else f'./{rewritten}'
-        return rewritten
+        aliased = moves.alias_form(new) if specifier and rewritten.startswith('../') else None
+        return rewritten if aliased is None or rewritten == token else aliased
     return None
 
 
@@ -230,12 +266,14 @@ def container(token: str, moves: Moves) -> tuple[str | None, str | None]:
     return None, f'{core} may name {old}, now {new} ({why})'
 
 
-def rewrite_token(token: str, holder: str, moves: Moves, from_folder: bool = True) -> str:
+def rewrite_token(
+    token: str, holder: str, moves: Moves, from_folder: bool = True, specifier: bool = False
+) -> str:
     """One token of the file ``holder`` (its path before this run), after the moves.
 
     ``from_folder``: the token may be a path from the holder's own folder, when the holder is
     a kind of file that writes such paths. False for the text of a Markdown page outside its
-    link targets.
+    link targets. ``specifier``: the token is what an import statement names.
     """
     core = token.rstrip('.')
     tail = token[len(core) :]
@@ -243,11 +281,11 @@ def rewrite_token(token: str, holder: str, moves: Moves, from_folder: bool = Tru
         return token
     if core.startswith(('./', '../')):
         relative = from_folder and holder.endswith(FILE_RELATIVE)
-        new = _relative(core, holder, moves) if relative else None
+        new = _relative(core, holder, moves, specifier) if relative else None
         if new is None and core.startswith('./') and core[2:] in moves.paths:
             new = './' + moves.paths[core[2:]]
         return token if new is None else new + tail
-    lead, rest = _split_lead(core)
+    lead, rest = _split_lead(core, moves)
     # A bare link target of a page is a path from the page's folder before it is anything else.
     linked = from_folder and not lead and holder.endswith(BARE_RELATIVE)
     new = _relative(rest, holder, moves) if linked else None

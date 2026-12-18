@@ -92,3 +92,15 @@ def markdown_links(text: str) -> list[Span]:
         for match in _LINK.finditer(text)
         if not inside(code, match.start())
     ]
+
+
+_SPECIFIER = re.compile(
+    r'(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+|\brequire\(\s*'
+    r'|\bvi\.(?:mock|doMock|unmock|importActual|importMock)\s*(?:<[^>]*>)?\(\s*)'
+    r'["\']([^"\'\n]+)'
+)
+
+
+def module_specifiers(text: str) -> list[Span]:
+    """The span of every module specifier of a script: what ``import``, ``from`` and ``vi.mock`` name."""
+    return [match.span(1) for match in _SPECIFIER.finditer(text)]

@@ -31,7 +31,6 @@ image::user-guide/playing-media	1	Debt when the guard landed: pages over 200 lin
 image::user-guide/watch-sources	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 image::user-guide/without-an-ai-model	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::configuration/environment-variables	1222	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::configuration/neural-search-setup	397	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::developer-guide/architecture	588	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::developer-guide/contributing	259	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::developer-guide/diarization-boundary-correction	328	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
@@ -83,3 +82,5 @@ image::features/cloud-asr-testing	1	Page created by an AUD-6b split of features/
 image::features/cloud-asr-setup-api-key	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
 image::features/cloud-asr-setup-openai	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
 image::features/cloud-asr-setup-platforms	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
+image::configuration/neural-search-hybrid	1	Page created by an AUD-6b split of configuration/neural-search-setup; diagram only, no screen shown
+image::configuration/neural-search-troubleshooting	1	Page created by an AUD-6b split of configuration/neural-search-setup; troubleshooting text, no screen shown

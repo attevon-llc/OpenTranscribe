@@ -189,6 +189,8 @@ const sidebars: SidebarsConfig = {
         'features/llm-integration',
         'features/bring-your-own-model',
         'configuration/neural-search-setup',
+        'configuration/neural-search-hybrid',
+        'configuration/neural-search-troubleshooting',
         'operations/embeddings-server',
         'operations/embedding-spaces',
         'features/cloud-asr-providers',

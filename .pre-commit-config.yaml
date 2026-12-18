@@ -1182,19 +1182,13 @@ repos:
     hooks:
       - id: shfmt
         args: [--write, --indent, '4', --case-indent]
-        # NOT formatted, on purpose (5 scripts):
-        #   - opentranscribe.sh, setup-opentranscribe.sh, scripts/lib/engine-overlay.sh and
-        #     scripts/lib/stale-env-values.sh: another lane (ENV-3) is editing them. Format them once
-        #     it has merged.
-        #   - scripts/bench/fetch-rag-eval-data.sh: formatted it is 1011 lines, past the 1000-line cap
-        #     of check_file_size.py. Splitting its dataset tables into a sourced lib file adds a
-        #     `shellcheck disable=SC2034` and the suppression-count baseline (83) only falls, so the
-        #     split needs a phase-review allowlist entry first. Its array keys are already quoted.
-        # Delete the list, and the `exclude:` below, when they are all formatted.
+        # NOT formatted, on purpose (4 scripts): another lane (ENV-3) is editing opentranscribe.sh,
+        # setup-opentranscribe.sh, scripts/lib/engine-overlay.sh and scripts/lib/stale-env-values.sh.
+        # Format them once it has merged, then delete this list and the `exclude:` below.
         # Keys of an associative-array literal that contain `-` or `.` must be quoted
         # (`["mock-llm"]=x`): shfmt parses an unquoted `[mock-llm]` subscript as arithmetic and
         # rewrites it to `[mock - llm]`, a different key.
-        exclude: ^(opentranscribe\.sh|setup\-opentranscribe\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/stale\-env\-values\.sh|scripts/bench/fetch\-rag\-eval\-data\.sh)$
+        exclude: ^(opentranscribe\.sh|setup\-opentranscribe\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/stale\-env\-values\.sh)$
 
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html

@@ -157,156 +157,7 @@ DATA_DIR="${RAG_EVAL_DATA_DIR:-/mnt/nas/opentranscribe-benchmarks}"
 #       and NO number derived from it may appear in a published artefact.
 DATASETS=(qmsum ami icsi icsi-orig earnings meetingbank elitr elitr-bench)
 
-declare -A META=(
-    ["qmsum.TIER"]="A"
-    ["qmsum.NAME"]="QMSum — query-based multi-domain meeting summarization"
-    ["qmsum.LICENSE"]="MIT License"
-    ["qmsum.LICENSE_URL"]="https://github.com/Yale-LILY/QMSum/blob/main/LICENSE"
-    ["qmsum.HOMEPAGE"]="https://github.com/Yale-LILY/QMSum"
-    ["qmsum.URL"]="https://codeload.github.com/Yale-LILY/QMSum/tar.gz/83d7768c1f2b4dfeb091385d3dc7e239b8e5bb7e"
-    ["qmsum.SUBDIR"]="qmsum"
-    ["qmsum.ARCHIVE"]="QMSum-83d7768c1f2b4dfeb091385d3dc7e239b8e5bb7e.tar.gz"
-    ["qmsum.SHA256"]="b6970687b0f56dbd0a7f66a2ff15c501a3e57e6f60750971466c678cf5b17d7f"
-    ["qmsum.EXTRACT"]="QMSum-83d7768c1f2b4dfeb091385d3dc7e239b8e5bb7e"
-    ["qmsum.REFERER"]=""
-    ["qmsum.NOTE"]="Upstream transcripts re-distribute AMI (Product), ICSI (Academic) and
-              Welsh/Canadian parliamentary committee records (Committee). MIT covers
-              the QMSum annotations; the underlying corpora keep their own terms
-              (AMI: CC BY 4.0; ICSI: CC BY 4.0)."
-
-    ["ami.TIER"]="A"
-    ["ami.NAME"]="AMI Meeting Corpus — manual (NXT) annotations v1.6.2"
-    ["ami.LICENSE"]="Creative Commons Attribution 4.0 International (CC BY 4.0)"
-    ["ami.LICENSE_URL"]="https://groups.inf.ed.ac.uk/ami/corpus/license.shtml"
-    ["ami.HOMEPAGE"]="https://groups.inf.ed.ac.uk/ami/download/"
-    ["ami.URL"]="https://groups.inf.ed.ac.uk/ami/AMICorpusAnnotations/ami_public_manual_1.6.2.zip"
-    ["ami.SUBDIR"]="ami"
-    ["ami.ARCHIVE"]="ami_public_manual_1.6.2.zip"
-    ["ami.SHA256"]="b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d"
-    ["ami.EXTRACT"]="ami_public_manual_1.6.2"
-    # groups.inf.ed.ac.uk hot-link-protects the annotation archives: a request with
-    # no Referer from the download page is answered 403. This is not an auth wall.
-    ["ami.REFERER"]="https://groups.inf.ed.ac.uk/ami/download/"
-    ["ami.NOTE"]="Annotations only — no audio, no video. Attribution is REQUIRED by CC BY 4.0:
-              cite Carletta et al., 'The AMI Meeting Corpus: A Pre-Announcement' (MLMI 2005)."
-
-    ["icsi.TIER"]="A"
-    ["icsi.NAME"]="ICSI Meeting Corpus — NXT annotations + third-party contributions v1.0"
-    ["icsi.LICENSE"]="Creative Commons Attribution 4.0 International (CC BY 4.0)"
-    ["icsi.LICENSE_URL"]="https://groups.inf.ed.ac.uk/ami/icsi/license.shtml"
-    ["icsi.HOMEPAGE"]="https://groups.inf.ed.ac.uk/ami/icsi/download/"
-    ["icsi.URL"]="https://groups.inf.ed.ac.uk/ami/ICSICorpusAnnotations/ICSI_plus_NXT.zip"
-    ["icsi.SUBDIR"]="icsi"
-    ["icsi.ARCHIVE"]="ICSI_plus_NXT.zip"
-    ["icsi.SHA256"]="e4ab79a8b638bdd29121d744c452c680fe23791e406ffe5125e2f5b118923439"
-    ["icsi.EXTRACT"]="ICSI_plus_NXT"
-    # Same Edinburgh host as ami, same hot-link protection.
-    ["icsi.REFERER"]="https://groups.inf.ed.ac.uk/ami/icsi/download/"
-    ["icsi.NOTE"]="Annotations only — the ~70 h of audio is NOT fetched. LICENCE.txt inside the
-              archive states the corpus AND its annotations are CC BY 4.0, so the
-              third-party Contributions/ (topic segmentation, summarization, hotspots)
-              are covered too; their READMEs disclaim QUALITY, not licence. Attribution
-              REQUIRED: cite Janin et al., 'The ICSI Meeting Corpus' (ICASSP 2003).
-              Files are ISO-8859-1 NXT XML, exactly like ami."
-
-    ["icsi-orig.TIER"]="A"
-    ["icsi-orig.NAME"]="ICSI Meeting Corpus — original MRT-format transcripts + documentation"
-    ["icsi-orig.LICENSE"]="Creative Commons Attribution 4.0 International (CC BY 4.0)"
-    ["icsi-orig.LICENSE_URL"]="https://groups.inf.ed.ac.uk/ami/icsi/license.shtml"
-    ["icsi-orig.HOMEPAGE"]="https://groups.inf.ed.ac.uk/ami/icsi/download/"
-    ["icsi-orig.URL"]="https://groups.inf.ed.ac.uk/ami/ICSICorpusAnnotations/ICSI_original_transcripts.zip"
-    ["icsi-orig.SUBDIR"]="icsi"
-    ["icsi-orig.ARCHIVE"]="ICSI_original_transcripts.zip"
-    ["icsi-orig.SHA256"]="9db98ebdd61a085b4f45f24f46e9c9f6c6f26c3c9cd41643a3b9e74362c85de7"
-    ["icsi-orig.EXTRACT"]="ICSI_original_transcripts"
-    ["icsi-orig.REFERER"]="https://groups.inf.ed.ac.uk/ami/icsi/download/"
-    ["icsi-orig.NOTE"]="4 MB. Same speech as icsi in the simpler single-file MRT format plus the
-              corpus documentation. Kept because it is a far cheaper parse than NXT
-              when all you need is 'who said what', and it is the tie-breaker when the
-              NXT reader and the QMSum turn text disagree."
-
-    ["earnings.TIER"]="A"
-    ["earnings.NAME"]="Rev.com Earnings-21 + Earnings-22 — earnings-call transcripts"
-    ["earnings.LICENSE"]="Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)"
-    ["earnings.LICENSE_URL"]="https://github.com/revdotcom/speech-datasets/blob/main/earnings21/LICENSE.md"
-    ["earnings.HOMEPAGE"]="https://github.com/revdotcom/speech-datasets"
-    ["earnings.URL"]="https://codeload.github.com/revdotcom/speech-datasets/tar.gz/c05ab6fd8b4b627d123c922a22a39e993dd37635"
-    ["earnings.SUBDIR"]="earnings"
-    ["earnings.ARCHIVE"]="speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635.tar.gz"
-    ["earnings.SHA256"]="d1a63d9cee275c29582f8988abee246453ee632c85ff2552c4019b2eccc1944a"
-    ["earnings.EXTRACT"]="speech-datasets-c05ab6fd8b4b627d123c922a22a39e993dd37635"
-    ["earnings.REFERER"]=""
-    ["earnings.NOTE"]="CC BY-SA 4.0 covers THE TRANSCRIPTS (LICENSE.md is scoped to 'the transcripts
-              and associated text files'), which is all this fetches. ShareAlike:
-              a redistributed derivative of the transcript text must carry the same
-              licence — fine for reporting metrics, relevant if we ever ship a
-              processed copy. The tarball is pinned to a COMMIT because main moves.
-              media/ (audio), longform_reconstitution/ and coraal-multi/ are excluded
-              at extract time; they are ~590 MB the harness never reads."
-
-    ["meetingbank.TIER"]="B"
-    ["meetingbank.NAME"]="MeetingBank — 1,366 US city-council meetings (ACL 2023)"
-    ["meetingbank.LICENSE"]="CC BY-NC-ND 4.0 — NON-COMMERCIAL, NO DERIVATIVES"
-    ["meetingbank.LICENSE_URL"]="https://meetingbank.github.io/license/"
-    ["meetingbank.HOMEPAGE"]="https://zenodo.org/records/7989108"
-    ["meetingbank.URL"]="https://zenodo.org/records/7989108/files/MeetingBank.zip?download=1"
-    ["meetingbank.SUBDIR"]="meetingbank"
-    ["meetingbank.ARCHIVE"]="MeetingBank.zip"
-    ["meetingbank.SHA256"]="36a7c250b0a8895c18eba2f2d89cf1d12f32017626ce868450995dfaef43c191"
-    ["meetingbank.EXTRACT"]="MeetingBank"
-    ["meetingbank.REFERER"]=""
-    ["meetingbank.NOTE"]="TIER B AND ITS LICENCE IS MIS-ADVERTISED IN THREE PLACES. Zenodo's metadata
-              field says 'cc-by-4.0'; the HuggingFace mirrors say 'cc-by-nc-sa-4.0';
-              LICENSE.txt INSIDE this very archive and the authors' own project page
-              both say Attribution-NonCommercial-NoDerivatives 4.0. The file in the
-              package wins: treat it as NC-ND, local use only, no published metric.
-              Despite the 'Audio&Transcripts' directory name the archive holds ZERO
-              media — 1,366 JSON ASR transcripts with word-level timings and diarized
-              speaker indices. 'uploaded/' is a byte-identical duplicate of Metadata/
-              (an authors' packaging slip) and is excluded at extract time."
-
-    ["elitr.TIER"]="B"
-    ["elitr.NAME"]="ELITR Minuting Corpus — meetings with human minutes and span alignments"
-    ["elitr.LICENSE"]="CC BY-NC-SA 4.0 — NON-COMMERCIAL, ShareAlike"
-    ["elitr.LICENSE_URL"]="https://lindat.mff.cuni.cz/repository/xmlui/handle/11234/1-4692"
-    ["elitr.HOMEPAGE"]="https://ufal.mff.cuni.cz/elitr-minuting-corpus"
-    # The handle/bitstream URL serves a JavaScript interstitial, not the file. This is
-    # the DSpace REST content endpoint, which returns the bytes directly.
-    ["elitr.URL"]="https://lindat.mff.cuni.cz/repository/server/api/core/bitstreams/76466f35-1bac-47bf-958b-c235b1fb4966/content"
-    ["elitr.SUBDIR"]="elitr"
-    ["elitr.ARCHIVE"]="ELITR-minuting-corpus.zip"
-    ["elitr.SHA256"]="34868d54a983b46841c8a8c14153d48c913f40bd92e37b23a85f628be737cbe1"
-    ["elitr.EXTRACT"]="ELITR-minuting-corpus"
-    ["elitr.REFERER"]=""
-    ["elitr.NOTE"]="TIER B (CC BY-NC-SA 4.0, stated on the LINDAT item page). 120 EN + 59 CS
-              meetings, 403 human minutes, and — the reason it is here — MANUAL
-              ALIGNMENTS between minute items and transcript spans, which is a
-              qrels-shaped signal no other Tier B set provides. Already pseudonymised
-              to [PERSON5]/(PERSON8), so it doubles as a redaction fixture. Recordings
-              were withheld upstream for privacy; there is no audio to fetch."
-
-    ["elitr-bench.TIER"]="B"
-    ["elitr-bench.NAME"]="ELITR-Bench — 271 human QA pairs over 18 ELITR-minuting transcripts"
-    ["elitr-bench.LICENSE"]="SPLIT: QA layer CC BY 4.0 (LICENSE-DATA.txt in-repo); transcripts inherit ELITR-minuting's CC BY-NC-SA 4.0"
-    ["elitr-bench.LICENSE_URL"]="https://github.com/utter-project/ELITR-Bench/blob/main/LICENSE-DATA.txt"
-    ["elitr-bench.HOMEPAGE"]="https://github.com/utter-project/ELITR-Bench"
-    ["elitr-bench.URL"]="https://codeload.github.com/utter-project/ELITR-Bench/tar.gz/83649521b016e78b6293ceaf2585ea96f2ed9162"
-    ["elitr-bench.SUBDIR"]="elitr-bench"
-    ["elitr-bench.ARCHIVE"]="ELITR-Bench-8364952.tar.gz"
-    ["elitr-bench.SHA256"]="e93aeece8945934478718bc2b4c9c0ff233bcd62800fb4e749ec2bad343c9d98"
-    ["elitr-bench.EXTRACT"]="ELITR-Bench-83649521b016e78b6293ceaf2585ea96f2ed9162"
-    ["elitr-bench.REFERER"]=""
-    ["elitr-bench.NOTE"]="TIER B via the TRANSCRIPTS, not the QA layer (issue #521): data.zip in
-              this repo (password 'utter', an anti-contamination guard documented in its
-              README) holds only questions/answers/metadata under CC BY 4.0. The 18
-              transcripts are extracted FROM the elitr dataset above (CC BY-NC-SA) by
-              'python -m preparation.extract_transcripts' run at the repo root beside an
-              unzipped ELITR-minuting-corpus. Staged layout on the NAS: data/ = the 4 QA
-              JSONs, transcripts/ = the 18 extracted .txt files (meeting_en_dev_006 is
-              unattributed — no (PERSONn) markers in its source variant; measured).
-              96 of the 271 questions are the 'who' category — the speaker-attribution
-              axis nothing else in this table tests with human-written QA."
-)
+declare -A META=()
 
 # --- Multilingual / cross-lingual manifest (issue #403) -----------------------
 #
@@ -327,235 +178,30 @@ declare -A META=(
 # TIER is enforced, not decorative: tier B needs --accept-noncommercial.
 
 ML_DATASETS=(miracl miracl-corpus ciral ciral-corpus mrtydi mrtydi-corpus
-             mldr lareqa multi-eup voxpopuli-asr fleurs qrecc xlsum)
+    mldr lareqa multi-eup voxpopuli-asr fleurs qrecc xlsum)
 
-declare -A MLMETA=(
-    ["miracl.NAME"]="MIRACL v1.0 — topics and qrels (18 languages)"
-    ["miracl.LICENSE"]="Apache License 2.0"
-    ["miracl.LICENSE_URL"]="https://github.com/project-miracl/miracl/blob/main/LICENSE"
-    ["miracl.HOMEPAGE"]="https://huggingface.co/datasets/miracl/miracl"
-    ["miracl.TIER"]="A"
-    ["miracl.SOURCE"]="hf:miracl/miracl@5be20db9509754dadad47689368639fcec739c00"
-    ["miracl.INCLUDE"]="^miracl-v1\.0-"
-    ["miracl.EXCLUDE"]="^\$"
-    ["miracl.SUBDIR"]="multilingual/miracl"
-    ["miracl.NOTE"]="THE anchor for every non-English retrieval claim. Human graded relevance
-              judgements in TREC format, and the qrels carry explicit NEGATIVE (0)
-              rows as well as positives — the judged pool is known, so unjudged is
-              distinguishable from judged-irrelevant. de and yo are dev-only
-              ('surprise' languages, no train split)."
-
-    ["miracl-corpus.NAME"]="MIRACL v1.0 — Wikipedia passage corpus (18 languages)"
-    ["miracl-corpus.LICENSE"]="Apache License 2.0 (annotations); underlying text is Wikipedia, CC BY-SA"
-    ["miracl-corpus.LICENSE_URL"]="https://huggingface.co/datasets/miracl/miracl-corpus"
-    ["miracl-corpus.HOMEPAGE"]="https://huggingface.co/datasets/miracl/miracl-corpus"
-    ["miracl-corpus.TIER"]="A"
-    ["miracl-corpus.SOURCE"]="hf:miracl/miracl-corpus@d921ec7e349ce0d28daf30b2da9da5ee698bef0d"
-    ["miracl-corpus.INCLUDE"]="^miracl-corpus-v1\.0-"
-    ["miracl-corpus.EXCLUDE"]="^\$"
-    ["miracl-corpus.SUBDIR"]="multilingual/miracl-corpus"
-    ["miracl-corpus.NOTE"]="~15 GB and DELIBERATELY LEFT GZIPPED — decompressing all 18 languages
-              costs roughly 50 GB for no benefit, since the adapter streams .jsonl.gz.
-              Do not add an extract step. Apache-2.0 covers the segmentation; the
-              passage text is Wikipedia and keeps CC BY-SA, so attribute on publication."
-
-    ["ciral.NAME"]="CIRAL v1.0 — topics and qrels (Hausa, Somali, Swahili, Yoruba)"
-    ["ciral.LICENSE"]="Apache License 2.0"
-    ["ciral.LICENSE_URL"]="https://huggingface.co/datasets/CIRAL/ciral"
-    ["ciral.HOMEPAGE"]="https://huggingface.co/datasets/CIRAL/ciral"
-    ["ciral.TIER"]="A"
-    ["ciral.SOURCE"]="hf:CIRAL/ciral@b70d52ca77d3c462db447c65377aee0406512570"
-    ["ciral.INCLUDE"]="^ciral-"
-    ["ciral.EXCLUDE"]="^\$"
-    ["ciral.SUBDIR"]="multilingual/ciral"
-    ["ciral.NOTE"]="CROSS-lingual: the queries are ENGLISH, the passages are African-language.
-              The only Tier A source here that scores Hausa and Somali at all."
-
-    ["ciral-corpus.NAME"]="CIRAL v1.0 — passage corpus + English machine translations"
-    ["ciral-corpus.LICENSE"]="Apache License 2.0"
-    ["ciral-corpus.LICENSE_URL"]="https://huggingface.co/datasets/CIRAL/ciral-corpus"
-    ["ciral-corpus.HOMEPAGE"]="https://huggingface.co/datasets/CIRAL/ciral-corpus"
-    ["ciral-corpus.TIER"]="A"
-    ["ciral-corpus.SOURCE"]="hf:CIRAL/ciral-corpus@81644d6e18427ab79a36bb31141c9281239ba40c"
-    ["ciral-corpus.INCLUDE"]="passages-v1\.0/"
-    ["ciral-corpus.EXCLUDE"]="^\$"
-    ["ciral-corpus.SUBDIR"]="multilingual/ciral-corpus"
-    ["ciral-corpus.NOTE"]="Both passages-v1.0/ (native) and translated-passages-v1.0/ (English MT) are
-              fetched: the MT copy is the translate-then-retrieve control the paper
-              needs to separate 'the retriever is multilingual' from 'the translation
-              was good'."
-
-    ["mrtydi.NAME"]="Mr. TyDi v1.1 — topics, qrels and train/dev/test (11 languages)"
-    ["mrtydi.LICENSE"]="Apache License 2.0"
-    ["mrtydi.LICENSE_URL"]="https://huggingface.co/datasets/castorini/mr-tydi"
-    ["mrtydi.HOMEPAGE"]="https://huggingface.co/datasets/castorini/mr-tydi"
-    ["mrtydi.TIER"]="A"
-    ["mrtydi.SOURCE"]="hf:castorini/mr-tydi@1d43c80218d06d0ef80f5b172ccabd848b948bc1"
-    ["mrtydi.INCLUDE"]="^mrtydi-v1\.1-"
-    ["mrtydi.EXCLUDE"]="^\$"
-    ["mrtydi.SUBDIR"]="multilingual/mrtydi"
-    ["mrtydi.NOTE"]="Adds NO new language over MIRACL — that is the point. It is an independently
-              built, independently judged benchmark over the same languages, so it
-              tells you whether a ranking is a property of the retriever or of
-              MIRACL's pooling. Use ir-format-data/ (TREC topics + qrels)."
-
-    ["mrtydi-corpus.NAME"]="Mr. TyDi v1.1 — Wikipedia corpus (English EXCLUDED)"
-    ["mrtydi-corpus.LICENSE"]="Apache License 2.0 (annotations); underlying text is Wikipedia, CC BY-SA"
-    ["mrtydi-corpus.LICENSE_URL"]="https://huggingface.co/datasets/castorini/mr-tydi-corpus"
-    ["mrtydi-corpus.HOMEPAGE"]="https://huggingface.co/datasets/castorini/mr-tydi-corpus"
-    ["mrtydi-corpus.TIER"]="A"
-    ["mrtydi-corpus.SOURCE"]="hf:castorini/mr-tydi-corpus@3a3aa212bbe94a8cc0dc858710a3dad49d532054"
-    ["mrtydi-corpus.INCLUDE"]="^mrtydi-v1\.1-"
-    ["mrtydi-corpus.EXCLUDE"]="english"
-    ["mrtydi-corpus.SUBDIR"]="multilingual/mrtydi-corpus"
-    ["mrtydi-corpus.NOTE"]="The English corpus (4.7 GB of the 8.4 GB) is deliberately NOT fetched:
-              English is already scored by MIRACL-en and by the meeting corpora, and
-              Mr. TyDi's value here is the non-English half. Adding 'english' back to
-              INCLUDE is a conscious +4.7 GB, not a bug fix."
-
-    ["mldr.NAME"]="MLDR — multilingual LONG-document retrieval (13 languages)"
-    ["mldr.LICENSE"]="MIT License"
-    ["mldr.LICENSE_URL"]="https://huggingface.co/datasets/Shitao/MLDR"
-    ["mldr.HOMEPAGE"]="https://huggingface.co/datasets/Shitao/MLDR"
-    ["mldr.TIER"]="A"
-    ["mldr.SOURCE"]="hf:Shitao/MLDR@d67138e705d963e346253a80e59676ddb418810a"
-    ["mldr.INCLUDE"]="^mldr-v1\.0-"
-    ["mldr.EXCLUDE"]="train\.jsonl\.gz\$"
-    ["mldr.SUBDIR"]="multilingual/mldr"
-    ["mldr.NOTE"]="ITS QUERIES ARE SYNTHETIC — generated by GPT-3.5 from the passage they are
-              then judged relevant to. One positive per query, no pooling, no human in
-              the loop. That is a weaker judgement than MIRACL's and any number from it
-              must be labelled as such. Kept because it is the only multilingual set
-              whose documents are transcript-length (avg 4.7k tokens). train.jsonl.gz
-              is excluded: 6.2 GB of mined hard negatives no evaluation reads."
-
-    ["lareqa.NAME"]="LAReQA / XQuAD-R — 11-way parallel sentence retrieval"
-    ["lareqa.LICENSE"]="Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)"
-    ["lareqa.LICENSE_URL"]="https://github.com/google-research-datasets/lareqa/blob/master/LICENSE"
-    ["lareqa.HOMEPAGE"]="https://github.com/google-research-datasets/lareqa"
-    ["lareqa.TIER"]="A"
-    ["lareqa.SOURCE"]="url:https://raw.githubusercontent.com/google-research-datasets/lareqa/9bc8c7fb6dd8d01d72a05a93c2cb96882b0d299c/"
-    ["lareqa.FILES"]="LICENSE README.md xquad-r/ar.json xquad-r/de.json xquad-r/el.json
-                    xquad-r/en.json xquad-r/es.json xquad-r/hi.json xquad-r/ru.json
-                    xquad-r/th.json xquad-r/tr.json xquad-r/vi.json xquad-r/zh.json"
-    ["lareqa.SUBDIR"]="multilingual/lareqa"
-    ["lareqa.NOTE"]="18 MB that buys Greek, Turkish and Vietnamese — the cheapest language
-              coverage on this list. Retrieval unit is a SENTENCE, not a passage, so it
-              measures embedding alignment rather than end-to-end chunk retrieval;
-              report it as a separate task, never pooled with MIRACL nDCG."
-
-    ["multi-eup.NAME"]="Multi-EuP — European Parliament debates, 24 EU languages"
-    ["multi-eup.LICENSE"]="Apache License 2.0 (dataset); underlying EP data CC BY 4.0"
-    ["multi-eup.LICENSE_URL"]="https://huggingface.co/datasets/unimelb-nlp/Multi-EuP"
-    ["multi-eup.HOMEPAGE"]="https://aclanthology.org/2023.mrl-1.21"
-    ["multi-eup.TIER"]="A"
-    ["multi-eup.SOURCE"]="hf:unimelb-nlp/Multi-EuP@61b5e3b5e3ee730377cf8481ce5a741a928a087f"
-    ["multi-eup.INCLUDE"]="\.csv\$"
-    ["multi-eup.EXCLUDE"]="^\$"
-    ["multi-eup.SUBDIR"]="multilingual/multi-eup"
-    ["multi-eup.NOTE"]="Its 'qrels' are STRUCTURAL, not human: the query is a speech's own title and
-              the single relevant document is that speech. Real multilingual speech-derived
-              text across 24 EU languages (the widest here), but treat retrieval numbers
-              from it as a sanity check, not evidence."
-
-    ["voxpopuli-asr.NAME"]="VoxPopuli — ASR transcript annotations, 16 languages (NO AUDIO)"
-    ["voxpopuli-asr.LICENSE"]="CC0 1.0 Universal (public domain dedication)"
-    ["voxpopuli-asr.LICENSE_URL"]="https://github.com/facebookresearch/voxpopuli#license"
-    ["voxpopuli-asr.HOMEPAGE"]="https://github.com/facebookresearch/voxpopuli"
-    ["voxpopuli-asr.TIER"]="A"
-    ["voxpopuli-asr.SOURCE"]="url:https://dl.fbaipublicfiles.com/voxpopuli/annotations/asr/"
-    ["voxpopuli-asr.FILES"]="asr_en.tsv.gz asr_de.tsv.gz asr_fr.tsv.gz asr_es.tsv.gz asr_pl.tsv.gz
-                           asr_it.tsv.gz asr_ro.tsv.gz asr_hu.tsv.gz asr_cs.tsv.gz asr_nl.tsv.gz
-                           asr_fi.tsv.gz asr_hr.tsv.gz asr_sk.tsv.gz asr_sl.tsv.gz asr_et.tsv.gz
-                           asr_lt.tsv.gz"
-    ["voxpopuli-asr.SUBDIR"]="multilingual/voxpopuli-asr"
-    ["voxpopuli-asr.NOTE"]="NO QUERIES, NO QRELS — this scores nothing. It is the only genuinely
-              multilingual SPEECH transcript source here (real parliamentary speech,
-              speaker ids, segment timings), so it is what makes multilingual ingest
-              realistic. Transcripts only: the audio is hundreds of GB and unused."
-
-    ["fleurs.NAME"]="FLEURS — read-speech transcripts, 101 locales (NO AUDIO)"
-    ["fleurs.LICENSE"]="Creative Commons Attribution 4.0 International (CC BY 4.0)"
-    ["fleurs.LICENSE_URL"]="https://huggingface.co/datasets/google/fleurs"
-    ["fleurs.HOMEPAGE"]="https://huggingface.co/datasets/google/fleurs"
-    ["fleurs.TIER"]="A"
-    ["fleurs.SOURCE"]="hf:google/fleurs@70bb2e84b976b7e960aa89f1c648e09c59f894dd"
-    ["fleurs.INCLUDE"]="^data/[a-z_]+/[a-z]+\.tsv\$"
-    ["fleurs.EXCLUDE"]="^\$"
-    ["fleurs.SUBDIR"]="multilingual/fleurs"
-    ["fleurs.NOTE"]="NO QUERIES, NO QRELS. Isolated read-aloud sentences, not discourse — it
-              cannot stand in for conversational text. Its one job is breadth: 101
-              locales of reference transcript for language-detection and
-              tokenisation/chunking sanity checks. The audio tarballs are excluded."
-
-    ["qrecc.NAME"]="QReCC — open-domain CONVERSATIONAL question rewriting and retrieval"
-    ["qrecc.LICENSE"]="Creative Commons Attribution 3.0 (CC BY 3.0)"
-    ["qrecc.LICENSE_URL"]="https://huggingface.co/datasets/svakulenk0/qrecc"
-    ["qrecc.HOMEPAGE"]="https://github.com/apple/ml-qrecc"
-    ["qrecc.TIER"]="A"
-    ["qrecc.SOURCE"]="hf:svakulenk0/qrecc@433e142816781b4cb97022bc2bd245e138a82140"
-    ["qrecc.INCLUDE"]="\.json\$"
-    ["qrecc.EXCLUDE"]="^\$"
-    ["qrecc.SUBDIR"]="multilingual/qrecc"
-    ["qrecc.NOTE"]="ENGLISH ONLY — it is here for the multi-turn axis, not the language axis.
-              Each turn carries the context-dependent question, the human REWRITE, and
-              the gold answer URL, which is exactly the follow-up-question behaviour the
-              chat pipeline has to get right. Its 54M-passage collection is NOT fetched
-              (~25 GB); scoring full retrieval on it needs that collection first."
-
-    ["xlsum.NAME"]="XL-Sum — abstractive news summarisation, 45 languages"
-    ["xlsum.LICENSE"]="CC BY-NC-SA 4.0 — NON-COMMERCIAL, research use only"
-    ["xlsum.LICENSE_URL"]="https://huggingface.co/datasets/csebuetnlp/xlsum"
-    ["xlsum.HOMEPAGE"]="https://github.com/csebuetnlp/xl-sum"
-    ["xlsum.TIER"]="B"
-    ["xlsum.SOURCE"]="hf:csebuetnlp/xlsum@30fece425f9a3866e04321773ca7a80056d55ca6"
-    ["xlsum.INCLUDE"]="\.tar\.bz2\$"
-    ["xlsum.EXCLUDE"]="^\$"
-    ["xlsum.SUBDIR"]="multilingual/xlsum"
-    ["xlsum.NOTE"]="TIER B — the card states 'restricted to only non-commercial research
-              purposes'. Use it locally to exercise the summarise query class in 45
-              languages; NEVER put a number derived from it in a published artefact."
-
-    # --- Retrieval benchmark suites (RB_DATASETS) ----------------------------
-    # Same multi-file machinery, different purpose: these exist so the paper's
-    # QMSum nDCG@10 can be placed next to a PUBLISHED QMSum nDCG@10.
-    ["locov1.NAME"]="LoCoV1 — long-context retrieval benchmark (qmsum + summ_screen_fd)"
-    ["locov1.LICENSE"]="Apache License 2.0"
-    ["locov1.LICENSE_URL"]="https://huggingface.co/datasets/hazyresearch/LoCoV1-Queries"
-    ["locov1.HOMEPAGE"]="https://arxiv.org/abs/2402.07440"
-    ["locov1.TIER"]="A"
-    ["locov1.SOURCE"]="hf:hazyresearch/LoCoV1-Queries@8b55e17ef3ee008e38f9e0829612a11afb30cd67"
-    ["locov1.INCLUDE"]="qmsum|summ_screen_fd"
-    ["locov1.EXCLUDE"]="^\$"
-    ["locov1.SUBDIR"]="retrieval-benchmarks/locov1"
-    ["locov1.NOTE"]="Only the two CONVERSATIONAL subsets are pinned; LoCo's legal/gov/stackoverflow
-              subsets are the document arm's scope, not this one. Shape: queries carry
-              qid/query/answer_pids, documents carry pid/passage — so the qrels are
-              BINARY and DOCUMENT-level (one whole meeting per query), not chunk-level.
-              qmsum here is exactly QMSum's 35-meeting test split with 272 queries.
-              Its manifest is hand-pinned from BOTH the -Queries and -Documents repos,
-              so --refresh-manifest would only see half of it; re-pin by hand."
-
-    ["longembed.NAME"]="LongEmbed — QMSum long-context retrieval subset"
-    ["longembed.LICENSE"]="NO LICENCE STATED by the publisher (neither HF card nor GitHub repo)"
-    ["longembed.LICENSE_URL"]="https://huggingface.co/datasets/dwzhu/LongEmbed"
-    ["longembed.HOMEPAGE"]="https://arxiv.org/abs/2404.12096"
-    ["longembed.TIER"]="B"
-    ["longembed.SOURCE"]="hf:dwzhu/LongEmbed@10039a580487dacecf79db69166e17ace3ede392"
-    ["longembed.INCLUDE"]="^qmsum/"
-    ["longembed.EXCLUDE"]="^\$"
-    ["longembed.SUBDIR"]="retrieval-benchmarks/longembed"
-    ["longembed.NOTE"]="TIER B FOR AN UNUSUAL REASON: not non-commercial, but UNLICENSED. No licence
-              appears on the HF card or the GitHub repo, and absent a grant the default
-              is all-rights-reserved. Its content derives from QMSum (MIT), so the TASK
-              is reproducible — rebuild it from our own QMSum copy for anything
-              published and use these files only to prove the rebuild matches.
-              197 docs / 1,527 queries / 1,527 qrels rows, one gold doc per query."
-)
+declare -A MLMETA=()
 
 # Registered in MLMETA above and fetched by the same multi-file loop, but kept in a
 # separate array so each agent's generated MANIFEST.tsv stays its own file.
 RB_DATASETS=(locov1 longembed)
+
+# META and MLMETA are filled from rag-eval-datasets.tsv (format documented in its header), before
+# the sourced files below extend MLMETA.
+load_dataset_tables() {
+    local table key value
+    while IFS=$'\t' read -r table key value; do
+        if [[ -z "$table" || "$table" == "#"* ]]; then
+            continue
+        fi
+        printf -v value '%b' "$value"
+        case "$table" in
+            META) META["$key"]="$value" ;;
+            MLMETA) MLMETA["$key"]="$value" ;;
+        esac
+    done <"$(dirname "${BASH_SOURCE[0]}")/rag-eval-datasets.tsv"
+}
+load_dataset_tables
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/rag-eval-beir-meta.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/rag-eval-model-parity.sh"
@@ -578,7 +224,7 @@ MANIFEST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/rag-eval-manifests"
 PARALLEL="${RAG_EVAL_PARALLEL:-4}"
 
 case "${RAG_EVAL_ACCEPT_LICENSES:-}" in
-    1|true|TRUE|yes) ACCEPT=true ;;
+    1 | true | TRUE | yes) ACCEPT=true ;;
 esac
 
 while [[ $# -gt 0 ]]; do
@@ -593,12 +239,19 @@ while [[ $# -gt 0 ]]; do
         --accept-noncommercial) ACCEPT_NC=true ;;
         --refresh-manifest) REFRESH_MANIFEST=true ;;
         --only)
-            [[ $# -ge 2 ]] || { echo -e "${RED}--only needs a dataset key${NC}"; exit 2; }
-            ONLY="$2"; shift ;;
+            [[ $# -ge 2 ]] || {
+                echo -e "${RED}--only needs a dataset key${NC}"; exit 2
+            }
+            ONLY="$2"; shift
+            ;;
         # Header block only — stop at the first non-comment line, so the
         # in-body comments don't end up in --help.
-        -h|--help) awk 'NR>1 && /^#/ {sub(/^# ?/, ""); print; next} NR>1 {exit}' "$0"; exit 0 ;;
-        *) echo -e "${RED}Unknown option: $1${NC}"; exit 2 ;;
+        -h | --help)
+            awk 'NR>1 && /^#/ {sub(/^# ?/, ""); print; next} NR>1 {exit}' "$0"; exit 0
+            ;;
+        *)
+            echo -e "${RED}Unknown option: $1${NC}"; exit 2
+            ;;
     esac
     shift
 done
@@ -630,7 +283,8 @@ fi
 # --- Preconditions -----------------------------------------------------------
 for tool in curl sha256sum unzip tar; do
     command -v "$tool" >/dev/null 2>&1 || {
-        echo -e "${RED}Required tool not found: ${tool}${NC}"; exit 1; }
+        echo -e "${RED}Required tool not found: ${tool}${NC}"; exit 1
+    }
 done
 
 if [[ ! -d "$DATA_DIR" ]]; then
@@ -677,12 +331,16 @@ for key in "${DATASETS[@]}"; do
             echo -e "  archive  ${GREEN}✓ sha256 ok${NC} ($(human "$archive"))"
         else
             case $? in
-                2) echo -e "  archive  ${RED}✗ missing${NC} — $archive"
-                   FAILURES+=("$key: archive missing") ;;
-                *) echo -e "  archive  ${RED}✗ SHA256 MISMATCH${NC}"
-                   echo -e "           expected $want"
-                   echo -e "           actual   $(sha_of "$archive")"
-                   FAILURES+=("$key: checksum mismatch") ;;
+                2)
+                    echo -e "  archive  ${RED}✗ missing${NC} — $archive"
+                    FAILURES+=("$key: archive missing")
+                    ;;
+                *)
+                    echo -e "  archive  ${RED}✗ SHA256 MISMATCH${NC}"
+                    echo -e "           expected $want"
+                    echo -e "           actual   $(sha_of "$archive")"
+                    FAILURES+=("$key: checksum mismatch")
+                    ;;
             esac
         fi
         if [[ -d "$extract" ]]; then
@@ -752,8 +410,10 @@ ml_fetch_one() {
         fi
     fi
     curl -sfL --retry 5 --retry-delay 3 --retry-all-errors --connect-timeout 30 \
-         --max-time 7200 -A "$MLUA" -o "$out.part" "$url" || {
-        echo "DOWNLOAD-FAILED $rel"; rm -f "$out.part"; return 1; }
+        --max-time 7200 -A "$MLUA" -o "$out.part" "$url" || {
+            echo "DOWNLOAD-FAILED $rel"
+            rm -f "$out.part"; return 1
+        }
     got="$(sha256sum "$out.part" | cut -d' ' -f1)"
     if [[ "$want" != "-" && "$got" != "$want" ]]; then
         echo "SHA-MISMATCH $rel expected=$want actual=$got"
@@ -791,9 +451,15 @@ for key in "${ML_DATASETS[@]}" "${RB_DATASETS[@]}" "${BEIR_DATASETS[@]}" "${MP_D
 
     if $REFRESH_MANIFEST; then
         command -v jq >/dev/null 2>&1 || {
-            echo -e "  ${RED}✗ --refresh-manifest needs jq${NC}"; FAILURES+=("$key: jq missing"); echo ""; continue; }
+            echo -e "  ${RED}✗ --refresh-manifest needs jq${NC}"
+            FAILURES+=("$key: jq missing")
+            echo ""; continue
+        }
         echo -e "  ${YELLOW}↻ rebuilding pinned manifest from $(mlfield "$key" SOURCE)${NC}"
-        ml_build_manifest "$key" || { FAILURES+=("$key: manifest rebuild failed"); echo ""; continue; }
+        ml_build_manifest "$key" || {
+            FAILURES+=("$key: manifest rebuild failed")
+            echo ""; continue
+        }
     fi
 
     if [[ ! -f "$man" ]]; then
@@ -804,16 +470,24 @@ for key in "${ML_DATASETS[@]}" "${RB_DATASETS[@]}" "${BEIR_DATASETS[@]}" "${MP_D
         continue
     fi
 
-    total="$(wc -l < "$man")"
+    total="$(wc -l <"$man")"
 
     if $VERIFY_ONLY; then
-        missing=0; bad=0; ok=0
+        missing=0
+        bad=0
+        ok=0
         while IFS=$'\t' read -r want rel url; do
-            if [[ ! -f "$sub/$rel" ]]; then missing=$((missing+1))
-            elif [[ "$want" == "-" ]]; then ok=$((ok+1))
-            elif [[ "$(sha_of "$sub/$rel")" == "$want" ]]; then ok=$((ok+1))
-            else bad=$((bad+1)); echo -e "    ${RED}✗ ${rel}${NC}"; fi
-        done < "$man"
+            if [[ ! -f "$sub/$rel" ]]; then
+                missing=$((missing + 1))
+            elif [[ "$want" == "-" ]]; then
+                ok=$((ok + 1))
+            elif [[ "$(sha_of "$sub/$rel")" == "$want" ]]; then
+                ok=$((ok + 1))
+            else
+                bad=$((bad + 1))
+                echo -e "    ${RED}✗ ${rel}${NC}"
+            fi
+        done <"$man"
         if [[ $missing -eq 0 && $bad -eq 0 ]]; then
             echo -e "  ${GREEN}✓ ${ok}/${total} files, sha256 ok${NC} ($(human "$sub"))"
         else
@@ -830,9 +504,9 @@ for key in "${ML_DATASETS[@]}" "${RB_DATASETS[@]}" "${BEIR_DATASETS[@]}" "${MP_D
     # xargs rather than a serial loop: these corpora are hundreds of files and the
     # transfer, not the disk, is the bottleneck.
     if awk -F'\t' -v r="$sub" -v f="$FORCE" \
-           '{printf "%s\t%s\t%s\t%s\t%s\n", $1, $2, $3, r, f}' "$man" \
-       | xargs -d '\n' -P "$PARALLEL" -I{} bash -c \
-           'IFS=$'"'"'\t'"'"' read -r a b c d e <<< "$1"; ml_fetch_one "$a" "$b" "$c" "$d" "$e"' _ {}
+        '{printf "%s\t%s\t%s\t%s\t%s\n", $1, $2, $3, r, f}' "$man" |
+        xargs -d '\n' -P "$PARALLEL" -I{} bash -c \
+            'IFS=$'"'"'\t'"'"' read -r a b c d e <<< "$1"; ml_fetch_one "$a" "$b" "$c" "$d" "$e"' _ {}
     then
         if $REFRESH_MANIFEST; then ml_seal_manifest "$key"; fi
         echo -e "  ${GREEN}✓ ${total} files present and verified${NC} ($(human "$sub"))"
@@ -872,7 +546,7 @@ if ! $VERIFY_ONLY && ml_any_selected && [[ ${#FAILURES[@]} -eq 0 ]]; then
                     "$(mlfield "$key" HOMEPAGE)" \
                     "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             done
-        } > "$mlmanifest"
+        } >"$mlmanifest"
         echo -e "${BLUE}Multilingual manifest written:${NC} $mlmanifest"
     fi
 fi
@@ -899,7 +573,7 @@ if ! $VERIFY_ONLY && rb_any_selected && [[ ${#FAILURES[@]} -eq 0 ]]; then
                     "$(mlfield "$key" HOMEPAGE)" \
                     "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             done
-        } > "$rbmanifest"
+        } >"$rbmanifest"
         echo -e "${BLUE}Retrieval-benchmark manifest written:${NC} $rbmanifest"
     fi
 fi
@@ -937,7 +611,7 @@ if ! $VERIFY_ONLY && beir_any_selected && [[ ${#FAILURES[@]} -eq 0 ]]; then
                     "$(mlfield "$key" HOMEPAGE)" \
                     "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             done
-        } > "$beirmanifest"
+        } >"$beirmanifest"
         echo -e "${BLUE}BEIR manifest written:${NC} $beirmanifest"
     fi
 fi
@@ -967,7 +641,7 @@ if ! $VERIFY_ONLY && ! ml_only && ! rb_only && ! beir_only && ! mp_only && [[ ${
                 "$(stat -c%s "$archive")" "$(field "$key" LICENSE)" \
                 "$(field "$key" URL)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
         done
-    } > "$manifest"
+    } >"$manifest"
     echo -e "${BLUE}Manifest written:${NC} $manifest"
 fi
 

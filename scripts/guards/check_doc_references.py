@@ -49,7 +49,7 @@ SKIP_PREFIXES = ('docs/design/',)
 ROOT_FILE_RE = re.compile(r'`((?:docker-compose[\w.-]*\.ya?ml)|(?:[\w-]+\.sh))`')
 # The two commands whose subcommands docs spell out, and the dispatcher that defines them.
 COMMAND_RE = re.compile(r'(?<![\w/])\./(opentr|opentranscribe)\.sh[ \t]+([a-z][a-z0-9_-]*)')
-_DISPATCH_START = re.compile(r'^(\s*)case "\$\{?1(?::-[^}]*)?\}?" in\s*$')
+_DISPATCH_START = re.compile(r'^(\s*)case "\$\{?(?:1(?::-[^}]*)?|command)\}?" in\s*$')
 #: A CLI whose command table lives in a sourced module (opentr.sh dispatches from a function).
 _DISPATCHERS = {'opentr.sh': 'scripts/cli/opentr-dispatch.sh'}
 _DISPATCH_ARM = re.compile(
@@ -120,6 +120,16 @@ def module_resolves(mod: str) -> bool:
     return base.with_suffix('.py').exists() or (base / '__init__.py').exists() or base.is_dir()
 
 
+#: The offline package ships its own ``opentr.sh`` and helper files under other names; the
+#: ``offline-*`` docs pages name them as the package lays them out.
+OFFLINE_DOC_PREFIX = 'docs-site/docs/installation/offline-'
+OFFLINE_WRAPPER = 'scripts/ops/opentr-offline.sh'
+OFFLINE_PACKAGE_FILES = {
+    'uninstall.sh': 'scripts/ops/uninstall-offline-package.sh',
+    'scripts/common.sh': 'scripts/lib/offline-common.sh',
+}
+
+
 def subcommands(script: str) -> set[str]:
     """The arms of ``script``'s command dispatcher: the final ``case "$1" in`` at the least depth.
 
@@ -151,10 +161,13 @@ def subcommands(script: str) -> set[str]:
 _SUBCOMMANDS: dict[str, set[str]] = {}
 
 
-def _command_known(script: str, sub: str) -> bool:
-    if script not in _SUBCOMMANDS:
-        _SUBCOMMANDS[script] = subcommands(f'{script}.sh')
-    return sub in _SUBCOMMANDS[script]
+def _command_known(script: str, sub: str, offline: bool = False) -> bool:
+    key = f'{script}@offline' if offline and script == 'opentr' else script
+    if key not in _SUBCOMMANDS:
+        _SUBCOMMANDS[key] = subcommands(
+            OFFLINE_WRAPPER if key.endswith('@offline') else f'{script}.sh'
+        )
+    return sub in _SUBCOMMANDS[key]
 
 
 def _root_file_exists(name: str) -> bool:
@@ -181,19 +194,35 @@ def _commands(text: str) -> list[tuple[str, str]]:
     return found
 
 
-def find_stale(text: str) -> list[str]:
-    """Return the path and module references in ``text`` that no longer exist."""
-    stale = [m.group(1) for m in PATH_RE.finditer(text) if not resolves(m.group(1))]
+def _package_file_ok(ref: str) -> bool:
+    return ref in OFFLINE_PACKAGE_FILES and (ROOT / OFFLINE_PACKAGE_FILES[ref]).is_file()
+
+
+def find_stale(text: str, offline: bool = False) -> list[str]:
+    """Return the path and module references in ``text`` that no longer exist.
+
+    ``offline`` reads an offline-package page: ``opentr.sh`` is the package's own wrapper and
+    the package's file names map to their sources (``OFFLINE_PACKAGE_FILES``).
+    """
+    stale = [
+        m.group(1)
+        for m in PATH_RE.finditer(text)
+        if not resolves(m.group(1)) and not (offline and _package_file_ok(m.group(1)))
+    ]
     stale.extend(
         m.group(1)
         for m in MODULE_RE.finditer(text)
         if not module_resolves(m.group(1)) and not module_resolves(m.group(1).rsplit('.', 1)[0])
     )
     stale.extend(
-        m.group(1) for m in ROOT_FILE_RE.finditer(text) if not _root_file_exists(m.group(1))
+        m.group(1)
+        for m in ROOT_FILE_RE.finditer(text)
+        if not _root_file_exists(m.group(1)) and not (offline and _package_file_ok(m.group(1)))
     )
     stale.extend(
-        f'./{script}.sh {sub}' for script, sub in _commands(text) if not _command_known(script, sub)
+        f'./{script}.sh {sub}'
+        for script, sub in _commands(text)
+        if not _command_known(script, sub, offline)
     )
     return stale
 
@@ -235,7 +264,8 @@ def scan() -> dict[str, int]:
     allow = load_allowlist()
     found: dict[str, int] = {}
     for f in doc_files():
-        for ref in sorted(set(find_stale((ROOT / f).read_text(errors='replace')))):
+        offline = f.startswith(OFFLINE_DOC_PREFIX)
+        for ref in sorted(set(find_stale((ROOT / f).read_text(errors='replace'), offline))):
             if f'{f}::{ref}' not in allow:
                 found[f'{f}::{ref}'] = 1
     return found

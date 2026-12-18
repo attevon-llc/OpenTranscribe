@@ -15,14 +15,18 @@ restart; the `LDAP_*` environment variables remain a bootstrap seed and fallback
 
 {/*shot: auth-ldap*/}
 
-Every field is an `ldap_*` key with an `LDAP_*` environment spelling (`ldap_server` is `LDAP_SERVER`).
-Defaults: `ldap_enabled` false, `ldap_port` 636, `ldap_use_ssl` true, `ldap_use_tls` (StartTLS) false,
-`ldap_tls_skip_verify` false (insecure), `ldap_username_attr` `sAMAccountName`, `ldap_email_attr` `mail`,
-`ldap_name_attr` `cn`, `ldap_user_search_filter` `({username_attr}={username})`, `ldap_timeout` 10,
-`ldap_recursive_groups` false, `ldap_group_attr` `memberOf`. Also: `ldap_ca_cert_file`,
-`ldap_tls_server_name`, `ldap_bind_dn`, `ldap_bind_password` (sensitive), `ldap_search_base`,
-`ldap_admin_users`, `ldap_admin_groups`, `ldap_user_groups`. See
+Every field is an `ldap_*` key with an `LDAP_*` environment spelling. See
 [Environment variables](../configuration/environment-variables).
+
+| Area | Settings (`config key`, environment variable, default) |
+|---|---|
+| Enable | `ldap_enabled` (`LDAP_ENABLED`, `false`) |
+| Server | `ldap_server` (`LDAP_SERVER`, e.g. `ldaps://ad.example.com`), `ldap_port` (`LDAP_PORT`, `636`), `ldap_timeout` (`LDAP_TIMEOUT`, `10` seconds) |
+| Transport | `ldap_use_ssl` (`LDAP_USE_SSL`, `true`), `ldap_use_tls` (`LDAP_USE_TLS`, StartTLS, `false`), `ldap_ca_cert_file` (`LDAP_CA_CERT_FILE`), `ldap_tls_server_name` (`LDAP_TLS_SERVER_NAME`), `ldap_tls_skip_verify` (`LDAP_TLS_SKIP_VERIFY`, `false`, insecure) |
+| Bind and search | `ldap_bind_dn` (`LDAP_BIND_DN`), `ldap_bind_password` (`LDAP_BIND_PASSWORD`, sensitive), `ldap_search_base` (`LDAP_SEARCH_BASE`) |
+| Attributes | `ldap_username_attr` (`LDAP_USERNAME_ATTR`, `sAMAccountName`), `ldap_email_attr` (`LDAP_EMAIL_ATTR`, `mail`), `ldap_name_attr` (`LDAP_NAME_ATTR`, `cn`) |
+| Filter | `ldap_user_search_filter` (`LDAP_USER_SEARCH_FILTER`, `({username_attr}={username})`) |
+| Groups | `ldap_admin_users` (`LDAP_ADMIN_USERS`), `ldap_admin_groups` (`LDAP_ADMIN_GROUPS`), `ldap_user_groups` (`LDAP_USER_GROUPS`), `ldap_recursive_groups` (`LDAP_RECURSIVE_GROUPS`, `false`), `ldap_group_attr` (`LDAP_GROUP_ATTR`, `memberOf`) |
 
 `{username_attr}` in the filter is replaced with `ldap_username_attr`, so the filter stays
 correct across directory types:

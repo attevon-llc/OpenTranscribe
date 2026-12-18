@@ -2,7 +2,7 @@
 
 AST-scans ``backend/app`` for object-store client calls (minio-py and boto3 method names),
 maps each to the IAM action it needs, and fails when the "Complete IAM policy reference"
-section of ``object-storage.md`` -- its table and its example policy -- omits one. A new
+section of ``s3-permissions.md`` -- its table and its example policy -- omits one. A new
 ``client.<something>`` call that this test cannot classify also fails, so the mapping cannot
 silently fall behind the code.
 """
@@ -18,7 +18,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 APP = REPO_ROOT / "backend" / "app"
-DOC = REPO_ROOT / "docs-site" / "docs" / "operations" / "object-storage.md"
+DOC = REPO_ROOT / "docs-site" / "docs" / "operations" / "s3-permissions.md"
 SECTION = "### Complete IAM policy reference"
 
 pytestmark = pytest.mark.skipif(not DOC.exists(), reason="docs-site not present in this checkout")

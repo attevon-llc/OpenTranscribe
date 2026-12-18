@@ -10,7 +10,7 @@ import pytest
 
 from app.db.base import SessionLocal
 from app.db.base import engine
-from tests.db_locks import acquire_ddl_lock_shared
+from tests.fixtures.db_locks import acquire_ddl_lock_shared
 
 
 @pytest.fixture(scope="function")
@@ -54,7 +54,7 @@ def production_txn_session():
     transaction = connection.begin()
     # This test opens its own connection, so `db_session`'s advisory lock cannot reach
     # it — take the shared form here or a `ddl_exclusive` test on another xdist worker
-    # can deadlock against these `user` writes (see tests/db_locks.py).
+    # can deadlock against these `user` writes (see tests/fixtures/db_locks.py).
     acquire_ddl_lock_shared(connection)
     session = SessionLocal(bind=connection, join_transaction_mode="create_savepoint")
     try:

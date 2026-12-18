@@ -172,7 +172,7 @@ def _mark_upload_dispatch_failed(db: Session, file_id: int, user_id: int, exc: E
 
     Best-effort, never raises: the caller re-raises the real failure either way.
     """
-    from app.utils.task_utils import update_media_file_status
+    from app.services.files.file_status import update_media_file_status
 
     text = str(exc) if isinstance(exc, DomainError) else getattr(exc, "message", None)
     message = text or str(exc) or exc.__class__.__name__

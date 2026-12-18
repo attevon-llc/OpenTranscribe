@@ -3,7 +3,7 @@
 Two modules, both mounted under ``/api/admin/auth-config``:
 
 * ``auth_email_delivery.py`` — ``GET``/``PUT /email/designation``. Had **no
-  functional coverage**: ``unit/test_auth_mail_designation.py`` covers the
+  functional coverage**: ``unit/auth/test_auth_mail_designation.py`` covers the
   service, nothing issued a request. The designated row carries password resets,
   invitations and verification links, so a designation that silently stops
   resolving surfaces only as undelivered credentials.

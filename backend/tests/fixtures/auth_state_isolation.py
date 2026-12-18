@@ -1,6 +1,6 @@
 """Snapshot/restore isolation for the `session`/`lockout` cached-state globals.
 
-Extracted from `tests/unit/test_auth_state_degradation.py` (originally landed in commit
+Extracted from `tests/unit/auth/test_auth_state_degradation.py` (originally landed in commit
 `ca7f4c06`, issue #810) so every file that reaches into these module globals can opt in with
 one `pytestmark`, not just the one file that happened to define the fixture first.
 

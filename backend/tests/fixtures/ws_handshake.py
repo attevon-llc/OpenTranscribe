@@ -29,7 +29,7 @@ from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.config import settings
 from app.core.security import get_password_hash
 from app.models.user import User
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 
 #: The handshake's refusal for a token it will not accept.
 INVALID_TOKEN_CLOSE = 4003

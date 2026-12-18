@@ -94,11 +94,14 @@ EXIT_NOT_MEASURED=5
 # EXIT_NOT_MEASURED, and scripts/test/run-integration-tests.sh's summary block. Named rather than
 # spelled inline at the comparison because there was previously nothing tying the three
 # together — change run-e2e.sh's constant and a NOT MEASURED e2e phase would have rendered
-# here as FAIL with every test green. backend/tests/unit/test_e2e_runner_skip_accounting.py
+# here as FAIL with every test green. backend/tests/unit/tooling/test_e2e_runner_skip_accounting.py
 # parses all three and fails if they disagree.
 PHASE_NOT_MEASURED_EXIT=4
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
 
 # shellcheck source=scripts/lib/artifacts-dir.sh
 source "$REPO_ROOT/scripts/lib/artifacts-dir.sh"
@@ -150,7 +153,7 @@ GATE_E2E_SMOKE=false
 # same-config variation), so flipping the default would trade a report produced every run for
 # a saving that cannot reliably be observed. The flag is for tight iteration on one phase.
 NO_COVERAGE=false
-HOST_VENV=false  # --host-venv: backend pytest on backend/venv, not the stack's image
+HOST_VENV=false # --host-venv: backend pytest on backend/venv, not the stack's image
 
 usage() {
     cat <<'EOF'
@@ -258,35 +261,64 @@ fi
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --full)          RUN_BACKEND=true; RUN_E2E=true; RUN_FRONTEND=true ;;
-        --fast)          RUN_BACKEND=true; RUN_FRONTEND=true; E2E_SMOKE=true ;;
-        --backend-only)  RUN_BACKEND=true ;;
-        --e2e-only)      RUN_E2E=true; E2E_ONLY_EXPLICIT=true ;;
-        --e2e-release)   RUN_E2E=true; E2E_RELEASE=true; E2E_ONLY_EXPLICIT=true ;;
+        --full)
+            RUN_BACKEND=true
+            RUN_E2E=true
+            RUN_FRONTEND=true
+            ;;
+        --fast)
+            RUN_BACKEND=true
+            RUN_FRONTEND=true
+            E2E_SMOKE=true
+            ;;
+        --backend-only) RUN_BACKEND=true ;;
+        --e2e-only)
+            RUN_E2E=true
+            E2E_ONLY_EXPLICIT=true
+            ;;
+        --e2e-release)
+            RUN_E2E=true
+            E2E_RELEASE=true
+            E2E_ONLY_EXPLICIT=true
+            ;;
         --frontend-only) RUN_FRONTEND=true ;;
-        --all-overlays)  ALL_OVERLAYS=true ;;
-        --overlay-only)  OVERLAY_ONLY=true ;;
+        --all-overlays) ALL_OVERLAYS=true ;;
+        --overlay-only) OVERLAY_ONLY=true ;;
         --with-gpu-scale) WITH_GPU_SCALE=true ;;
         --search-quality) SEARCH_QUALITY=true ;;
         --e2e-smoke) GATE_E2E_SMOKE=true ;;
-        --no-coverage)   NO_COVERAGE=true ;;
-        --host-venv)     HOST_VENV=true ;;
-        --no-overlays)   NO_OVERLAYS=true ;;
+        --no-coverage) NO_COVERAGE=true ;;
+        --host-venv) HOST_VENV=true ;;
+        --no-overlays) NO_OVERLAYS=true ;;
         --list-overlays) LIST_OVERLAYS=true ;;
-        --print-overlay-flags) LIST_OVERLAYS=true; PRINT_OVERLAY_FLAGS=true ;;
-        --dry-run)       DRY_RUN=true ;;
+        --print-overlay-flags)
+            LIST_OVERLAYS=true
+            PRINT_OVERLAY_FLAGS=true
+            ;;
+        --dry-run) DRY_RUN=true ;;
         --with-gpu-diarization) WITH_GPU_DIARIZATION=true ;;
-        --with-mutation-tests)  WITH_MUTATION_TESTS=true ;;
-        --with-pipeline-smoke)  WITH_PIPELINE_SMOKE=true ;;
-        --with-summary-eval)    WITH_SUMMARY_EVAL=true ;;
+        --with-mutation-tests) WITH_MUTATION_TESTS=true ;;
+        --with-pipeline-smoke) WITH_PIPELINE_SMOKE=true ;;
+        --with-summary-eval) WITH_SUMMARY_EVAL=true ;;
         --artifacts)
-            [[ $# -ge 2 && -n "$2" ]] || { echo -e "${RED}error:${NC} --artifacts needs a directory" >&2; exit "$EXIT_MISUSE"; }
-            artifacts_set_root "$2"; shift ;;
-        --fresh|--project)
-            [[ $# -ge 2 ]] || { echo -e "${RED}error:${NC} $1 needs a value" >&2; exit "$EXIT_MISUSE"; }
-            TARGET_ARGS=("$1" "$2"); shift ;;
-        -h|--help)       usage; exit 0 ;;
-        *) echo -e "${RED}error:${NC} unknown option: $1" >&2; usage; exit "$EXIT_MISUSE" ;;
+            [[ $# -ge 2 && -n "$2" ]] || {
+                echo -e "${RED}error:${NC} --artifacts needs a directory" >&2; exit "$EXIT_MISUSE"
+            }
+            artifacts_set_root "$2"; shift
+            ;;
+        --fresh | --project)
+            [[ $# -ge 2 ]] || {
+                echo -e "${RED}error:${NC} $1 needs a value" >&2; exit "$EXIT_MISUSE"
+            }
+            TARGET_ARGS=("$1" "$2"); shift
+            ;;
+        -h | --help)
+            usage; exit 0
+            ;;
+        *)
+            echo -e "${RED}error:${NC} unknown option: $1" >&2
+            usage; exit "$EXIT_MISUSE"
+            ;;
     esac
     shift
 done
@@ -297,7 +329,10 @@ if $OVERLAY_ONLY; then
             "--full/--fast/--backend-only/--e2e-only/--frontend-only" >&2
         exit "$EXIT_MISUSE"
     fi
-    RUN_BACKEND=true; RUN_E2E=true; ALL_OVERLAYS=true; NO_COVERAGE=true
+    RUN_BACKEND=true
+    RUN_E2E=true
+    ALL_OVERLAYS=true
+    NO_COVERAGE=true
 fi
 
 # --e2e-only always wants the full suite, even under --fast's smoke default.
@@ -308,7 +343,9 @@ fi
 if ! $RUN_BACKEND && ! $RUN_E2E && ! $RUN_FRONTEND && ! $WITH_GPU_DIARIZATION && ! $WITH_MUTATION_TESTS && ! $WITH_PIPELINE_SMOKE && ! $WITH_SUMMARY_EVAL; then
     if $LIST_OVERLAYS || $DRY_RUN; then
         echo -e "${YELLOW}==>${NC} no phase flag given — resolving overlays as if --full were passed"
-        RUN_BACKEND=true; RUN_E2E=true; RUN_FRONTEND=true
+        RUN_BACKEND=true
+        RUN_E2E=true
+        RUN_FRONTEND=true
     else
         echo -e "${RED}error:${NC} no phase selected" >&2
         usage
@@ -388,7 +425,7 @@ if $LIST_OVERLAYS || $DRY_RUN; then
     if $WITH_GPU_SCALE; then
         echo ""
         echo "  --with-gpu-scale: project GPU count = $(project_gpu_count)" \
-             "(distinct engine cards: ENGINE_GPU_DEVICE_IDS, else ENGINE_GPU_DEVICE_ID + GPU_SCALE_DEVICE_ID)"
+            "(distinct engine cards: ENGINE_GPU_DEVICE_IDS, else ENGINE_GPU_DEVICE_ID + GPU_SCALE_DEVICE_ID)"
     fi
     if $WITH_GPU_DIARIZATION; then
         echo ""
@@ -401,12 +438,12 @@ if $LIST_OVERLAYS || $DRY_RUN; then
     if $WITH_PIPELINE_SMOKE; then
         echo ""
         echo "  --with-pipeline-smoke: would ensure --with-llm-test is up, then run" \
-             "RUN_PIPELINE_SMOKE=1 against tests/e2e/test_full_pipeline_smoke.py"
+            "RUN_PIPELINE_SMOKE=1 against tests/e2e/test_full_pipeline_smoke.py"
     fi
     if $WITH_SUMMARY_EVAL; then
         echo ""
         echo "  --with-summary-eval: would ensure --with-llm-test is up, then run" \
-             "scripts/bench/run-summary-eval.sh --inputs smoke --runs 1 --judge none (NOT a gate verdict)"
+            "scripts/bench/run-summary-eval.sh --inputs smoke --runs 1 --judge none (NOT a gate verdict)"
     fi
     echo ""
     echo "(--list-overlays/--dry-run: nothing started)"
@@ -458,7 +495,7 @@ sys.exit(2)
     # Started below, ONCE, together with --gpu-scale / --with-llm-test when those are asked for.
     NEED_OVERLAY_SETUP=true
 fi
-if [[ ( "$RUN_E2E" == "true" && "$E2E_SMOKE" == "false" ) || "$WITH_PIPELINE_SMOKE" == "true" ]]; then
+if [[ ("$RUN_E2E" == "true" && "$E2E_SMOKE" == "false") || "$WITH_PIPELINE_SMOKE" == "true" ]]; then
     if ! curl -sf "http://localhost:${FRONTEND_PORT:?}" >/dev/null 2>&1; then
         echo -e "${RED}error:${NC} dev frontend not reachable at :${FRONTEND_PORT} — run ./opentr.sh start dev first" >&2
         exit "$EXIT_PRECONDITION"
@@ -471,7 +508,7 @@ fi
 # Gate on project_gpu_count's output being a COUNT before anything compares it numerically.
 #
 # A separate function purely so it can be driven directly by
-# backend/tests/unit/test_dev_test_gpu_scale_selection.py — the call site below is inside an
+# backend/tests/unit/tooling/test_dev_test_gpu_scale_selection.py — the call site below is inside an
 # `if $WITH_GPU_SCALE` block that would otherwise need the whole stack to reach. Echoes the
 # count on success, and on failure echoes what it got instead (for the caller's message) and
 # returns 1. Empty, "0", "two" and " " are all failures; "1" is a legitimate answer, so the
@@ -499,15 +536,15 @@ if $WITH_GPU_SCALE; then
     # treating the machine as single-GPU is a documented cost, not a safe default.
     if ! PROJECT_GPU_COUNT="$(validate_project_gpu_count "$(project_gpu_count)")"; then
         echo -e "${RED}error:${NC} --with-gpu-scale: could not determine this project's GPU count" \
-             "($PROJECT_GPU_COUNT)." >&2
+            "($PROJECT_GPU_COUNT)." >&2
         echo -e "  project_gpu_count needs python-dotenv in ${YELLOW}backend/venv${NC} and a" \
-             "readable ${YELLOW}.env${NC} — a git worktree has neither unless they were linked in." >&2
+            "readable ${YELLOW}.env${NC} — a git worktree has neither unless they were linked in." >&2
         echo -e "  Refusing to guess: an unmeasured '1 GPU' would skip the multi-GPU leg silently." >&2
         exit "$EXIT_PRECONDITION"
     fi
     if [[ "$PROJECT_GPU_COUNT" -lt 2 ]]; then
         echo -e "${YELLOW}==>${NC} --with-gpu-scale: only 1 GPU available for this project" \
-             "(one engine card in ENGINE_GPU_DEVICE_IDS, or ENGINE_GPU_DEVICE_ID == GPU_SCALE_DEVICE_ID) — not starting the --gpu-scale topology"
+            "(one engine card in ENGINE_GPU_DEVICE_IDS, or ENGINE_GPU_DEVICE_ID == GPU_SCALE_DEVICE_ID) — not starting the --gpu-scale topology"
         # ⚠️ NO `--deselect=tests/integration/test_gpu_scale_smoke_live.py` here, deliberately.
         # A FILE-level deselect is wider than the condition it is reacting to: two of that
         # file's three tests carry `multi_gpu` (they need a running celery-worker-gpu-scaled),
@@ -520,10 +557,10 @@ if $WITH_GPU_SCALE; then
         # file as well removed a test that had been deliberately left selectable.
     else
         echo -e "${YELLOW}==>${NC} --with-gpu-scale: $PROJECT_GPU_COUNT distinct project GPUs configured" \
-             "— bringing up the --gpu-scale worker topology"
+            "— bringing up the --gpu-scale worker topology"
         EXTRA_START_FLAGS+=(--gpu-scale)
         echo -e "  ${YELLOW}NOTE:${NC} this run does not revert the --gpu-scale topology automatically —" \
-             "run './opentr.sh start dev' (no --gpu-scale) afterward to drop back to the single default worker."
+            "run './opentr.sh start dev' (no --gpu-scale) afterward to drop back to the single default worker."
     fi
 fi
 
@@ -538,7 +575,7 @@ if $WITH_PIPELINE_SMOKE || $WITH_SUMMARY_EVAL; then
         echo -e "${YELLOW}==>${NC} --with-pipeline-smoke: llm-test-vllm already up ($LLM_TEST_CONTAINER) — leaving it"
     else
         echo -e "${YELLOW}==>${NC} --with-pipeline-smoke: bringing up --with-llm-test (real GPU-backed model," \
-             "can take several minutes on a cold model download)"
+            "can take several minutes on a cold model download)"
         # Set BEFORE the start: a start or health wait that fails (exit 3) or is interrupted
         # still stops the GPU-holding container from the exit trap. No poll afterwards: the one
         # start below is `up --wait`, which waits for llm-test-vllm's healthcheck
@@ -613,7 +650,8 @@ source "$REPO_ROOT/scripts/lib/dev-test-quiesce.sh"
 
 # shellcheck source=scripts/lib/engine-smoke-phase.sh
 source "$REPO_ROOT/scripts/lib/engine-smoke-phase.sh"
-ENGINE_SMOKE_FAILED=false; engine_smoke_phase || ENGINE_SMOKE_FAILED=true # first; a failure keeps the two phases below from starting
+ENGINE_SMOKE_FAILED=false
+engine_smoke_phase || ENGINE_SMOKE_FAILED=true # first; a failure keeps the two phases below from starting
 if [[ "$RUN_BACKEND" == "true" ]] && ! $ENGINE_SMOKE_FAILED; then
     backend_flags=(--cleanup)
     $OVERLAY_ONLY && backend_flags=(--overlay-only "${backend_flags[@]}")
@@ -718,7 +756,8 @@ for i in "${!PHASE_NAMES[@]}"; do
         PASS) ;;
         "NOT MEASURED"*)
             # A real failure anywhere still wins: NOT MEASURED must never downgrade a FAIL.
-            [[ "$overall_rc" -eq 0 ]] && overall_rc=$EXIT_NOT_MEASURED ;;
+            [[ "$overall_rc" -eq 0 ]] && overall_rc=$EXIT_NOT_MEASURED
+            ;;
         *) overall_rc=$EXIT_GATE ;;
     esac
 done

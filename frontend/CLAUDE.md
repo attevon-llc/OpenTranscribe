@@ -112,4 +112,4 @@ second client-side exporter believing this exception still applies.
 
 `Dockerfile.dev`/`Dockerfile.prod`/`docs-site/Dockerfile.prod`: `npm ci` under an npm cache mount (dev as `USER node`,
 uid 1000; prod/docs `/root/.npm`), nginx html owned via `COPY --chown` and never a later `chown -R` layer, no apk build
-tools. Guards: `backend/tests/unit/test_frontend_docker_build_efficiency.py`.
+tools. Guards: `backend/tests/unit/tooling/test_frontend_docker_build_efficiency.py`.

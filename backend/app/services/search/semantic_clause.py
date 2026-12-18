@@ -22,7 +22,7 @@ space's model.
 
 A provider failure returns ``None`` and counts a fallback; callers then build their BM25-only
 body, exactly as when neural search is unavailable. It never raises into a handler.
-``tests/unit/test_semantic_clause_single_builder.py`` fails on an inline clause anywhere else.
+``tests/unit/tooling/test_semantic_clause_single_builder.py`` fails on an inline clause anywhere else.
 """
 
 from __future__ import annotations

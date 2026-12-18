@@ -18,7 +18,7 @@ import pytest
 from app.auth import lockout
 from app.auth import lockout_store
 from app.auth.lockout import LockoutRecord
-from app.core.process_auth_settings import publish_process_auth_setting
+from app.auth.process_auth_settings import publish_process_auth_setting
 
 
 @pytest.fixture

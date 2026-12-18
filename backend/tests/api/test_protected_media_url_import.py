@@ -42,9 +42,9 @@ from app.services.media_sources.protected_media_plugins.mediacms import Mediacms
 from app.services.media_sources.protected_media_types import MediaCredentials
 from app.services.media_sources.protected_media_types import MediaRequest
 from app.utils.encryption import encrypt_api_key
-from tests.helpers import media_file_count
-from tests.helpers import set_youtube_policy
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import media_file_count
+from tests.fixtures.helpers import set_youtube_policy
+from tests.fixtures.helpers import stub_public_dns
 
 MEDIA_URL = "https://m.example.com/view?m=abc"
 SECRET = "hunter2-protected"

@@ -1,6 +1,6 @@
 """Live-kombu proof for ``app.core.celery_metrics.queue_snapshot`` (issue #892).
 
-The unit tests in ``tests/unit/test_celery_queue_depth.py`` assume kombu really
+The unit tests in ``tests/unit/system/test_celery_queue_depth.py`` assume kombu really
 shards a queue into 10 priority sub-lists and really records a fetched-but-
 unacknowledged message in its ``unacked`` hash. This test proves both, against
 the REAL installed kombu and the REAL ``opentranscribe-redis`` container --
@@ -31,7 +31,7 @@ from kombu import Queue
 from app.core.celery_metrics import queue_snapshot
 from app.services.system.stats_helpers import get_queue_depths
 from tests.fixtures.redis_accessors import route_redis_accessors
-from tests.stack_preflight import stack_port
+from tests.fixtures.stack_preflight import stack_port
 
 # ``xdist_group`` is the ONLY isolation available here, and it is required.
 #

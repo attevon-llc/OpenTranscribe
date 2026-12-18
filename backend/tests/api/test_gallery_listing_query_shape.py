@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from app.tasks.transcription.speaker_processor import create_or_get_speaker
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 FILES = "/api/files"
 

@@ -33,10 +33,10 @@ from joserfc.jwk import OctKey
 from joserfc.jwt import JWTClaimsRegistry
 from sqlalchemy.orm import Session
 
+from app.auth.auth_settings import get_auth_settings
 from app.auth.mfa import MFAService
 from app.auth.mfa_policy import mfa_required_for_user
 from app.auth.session import get_redis_client
-from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_OIDC
 from app.core.auth_types import AUTH_TYPE_PKI
 from app.core.auth_types import TOKEN_TYPE_MFA
@@ -53,7 +53,7 @@ from app.services.auth.mfa_queries import get_user_mfa
 logger = logging.getLogger(__name__)
 
 
-MFA_TOKEN_BLACKLIST_PREFIX = "mfa:jti:"  # noqa: S105 - a Redis key prefix, not a credential  # nosec B105 - not a credential
+MFA_TOKEN_BLACKLIST_PREFIX = "mfa:jti:"  # noqa: S105 - a Redis key prefix, not a credential
 
 #: Values of the ``mfa_scope`` claim. See the module docstring for why they differ.
 MFA_SCOPE_VERIFY = "verify"
@@ -70,7 +70,7 @@ def mfa_token_ttl_seconds() -> int:
     being replayed. Those two must not diverge — a blacklist entry that expires
     before the token does re-opens the replay window the claim exists to close.
     """
-    from app.core.process_auth_settings import get_process_auth_settings
+    from app.auth.process_auth_settings import get_process_auth_settings
 
     return get_process_auth_settings().mfa_token_expire_minutes * 60
 

@@ -2,7 +2,7 @@
 
 Real Postgres, real routes; object storage, OpenSearch and the speaker-aggregate refresh are
 stubbed at ``purge_media_file``'s seams (the same fixture as
-``unit/test_purge_media_file_write_phase.py``). Each case would fail before #1213:
+``unit/files/test_purge_media_file_write_phase.py``). Each case would fail before #1213:
 
 (a) an ordinary purge keeps the answer text and marks it ``source_deleted``;
 (b) a GDPR erasure empties it (``withdrawn``) and the export shows the tombstone, not the text;

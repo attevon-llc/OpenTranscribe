@@ -4,7 +4,7 @@ Reads of ``media_file`` that scope a move to one tenant, the move's rows of ``se
 and the writes of ``search_tenant_space`` / ``search_embedding_space`` a move needs beyond
 ``space_queries`` (pin the organizations that follow the personal row, clear a pending space).
 Each function takes the caller's session and never commits; every query names the index it uses
-(``tests/unit/test_tenant_move_query_plans.py`` reads the plans). The run RECORD itself (insert,
+(``tests/unit/search/test_tenant_move_query_plans.py`` reads the plans). The run RECORD itself (insert,
 state changes) stays in ``rebuild_run_queries``: the run table is shared.
 
 A tenant is ``organization_id`` (``None`` = the personal scope, ``media_file.organization_id IS

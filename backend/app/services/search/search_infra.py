@@ -2,7 +2,7 @@
 
 The query path checks its infrastructure once per process (per pipeline id, see
 below) rather than once per request. Tests drop the cache with
-``tests.helpers.reset_search_infrastructure_state``; nothing in app code needs to.
+``tests.fixtures.helpers.reset_search_infrastructure_state``; nothing in app code needs to.
 """
 
 import logging

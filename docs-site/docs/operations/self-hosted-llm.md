@@ -2,6 +2,7 @@
 title: "Run a self-hosted LLM server"
 description: "Run a self-hosted LLM server"
 ---
+{/*shot: llm-connections-connect*/}
 
 Part of [Performance Tuning](./performance-tuning.md).
 
@@ -57,7 +58,7 @@ If vLLM runs out of memory, reduce `--max-num-seqs` or `--gpu-memory-utilization
 tokens add `--enable-prefix-caching`, and for requests that time out raise `--swap-space`.
 
 For evaluation runs, `scripts/bench/run-summary-eval.sh --concurrency N` applies the same reasoning to the
-summary-quality harness. See [Testing](../developer-guide/testing.md#summary-evaluation-concurrency).
+summary-quality harness. See [Testing](../developer-guide/testing-fixtures.md#summary-evaluation-concurrency).
 
 ### LLM Firewall (Self-Hosted Models)
 

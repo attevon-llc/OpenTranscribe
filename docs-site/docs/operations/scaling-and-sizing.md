@@ -18,7 +18,7 @@ write or chat, so no figure from another host transfers to yours.
 Use the concurrent-user load test (`scripts/bench/perf/load/`, a [Locust](https://docs.locust.io/en/stable/)
 scenario). It runs only against an isolated `--fresh` stack, never against your live data, and needs
 a git checkout. The full runbook, the user roles it simulates and its pass/fail limits are in
-[Scale and query performance testing](../developer-guide/performance-testing.md#concurrent-users).
+[Scale and query performance testing](../developer-guide/load-testing.md#concurrent-users).
 
 For each run record requests per second, p50 and p95 by group (gallery, file page, search, auth),
 the error share by cause, the API's database connections from `pg_stat_activity`, Postgres and API

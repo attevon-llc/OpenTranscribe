@@ -4,7 +4,7 @@ Read before changing a field boost, a score term or a fusion default on the Sear
 
 Every arm is an **env-only measurement knob** (`core/settings_search.py`, #566) that defaults to
 the production behaviour. A winner flips a default in a later commit after a measured both-corpus
-win; nothing here changes ranking until then. `tests/unit/test_plain_query_body_unchanged.py`
+win; nothing here changes ranking until then. `tests/unit/search/test_plain_query_body_unchanged.py`
 (the SQ-Q byte-identical fixture) runs with every knob at its default.
 
 | knob | default | what it changes | code |

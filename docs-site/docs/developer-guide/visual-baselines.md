@@ -55,7 +55,7 @@ provenance sidecar per image, and stops the stack again. `--keep` leaves it runn
   capture port owned by another project, and a stack with no bind mount of this checkout at `/app`
   (prod overlays serve pre-built images, so a capture there photographs the published UI). The
   port and surface constants are read out of `test_visual_regression.py` and `opentr.sh` at run
-  time, and `backend/tests/unit/test_visual_baseline_update_tool.py` asserts every check is
+  time, and `backend/tests/unit/tooling/test_visual_baseline_update_tool.py` asserts every check is
   actually invoked.
 - **Provenance per surface.** Each accepted baseline gets a JSON sidecar at
   `backend/tests/e2e/screenshot-provenance/<surface>-<theme>.json` with the reason, the commit,

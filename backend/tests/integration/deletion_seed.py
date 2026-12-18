@@ -157,7 +157,7 @@ def redis_client(db: int) -> Any:
 
     import redis
 
-    from tests.stack_preflight import stack_port
+    from tests.fixtures.stack_preflight import stack_port
 
     return redis.Redis(
         host=os.environ.get("REDIS_HOST", "localhost"),

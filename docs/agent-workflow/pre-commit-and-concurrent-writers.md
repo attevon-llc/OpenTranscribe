@@ -54,7 +54,7 @@ Hook inventory is in `.pre-commit-config.yaml`. **The mypy hook runs in its own 
 sees the packages listed in its `additional_dependencies`** — a `py.typed` package missing from that list is `Any`
 there and the hook goes green on code `backend/venv/bin/mypy` rejects (#1271: 0 findings from the hook, 55 from the
 venv, same 2,269 files, found only by comparing them). Its `rev` and every dependency are therefore exact pins that
-must equal `backend/requirements*.txt`, and `backend/tests/unit/test_precommit_mypy_env_parity.py` derives the rest
+must equal `backend/requirements*.txt`, and `backend/tests/unit/tooling/test_precommit_mypy_env_parity.py` derives the rest
 (every typed import under `backend/` must be a hook dependency or sit in that test's `EXEMPT` table with a reason:
 torch, transformers and friends are checked by the venv only). Bumping a package means changing it in
 `backend/requirements*.txt` **and** the hook in the same commit. `scripts/guards/mypy-hook-negative-control.sh [--ref REF]`

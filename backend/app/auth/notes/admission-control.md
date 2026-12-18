@@ -19,7 +19,7 @@ minting an account for **every identity in a corporate tenant** on first login.
 - **An empty allow-list admits everyone.** Reading it as "admit nobody" would lock out every
   existing OIDC deployment on upgrade. Only a non-empty list restricts.
 - **Blocked means denied**, not "exempt from the allow-list", and is evaluated first.
-- The check runs at the **top of `sync_oidc_user_to_db`** — before the create branch and before
+- The check runs at the **top of `find_oidc_account`** (first step of `idp_login_sync.sync_oidc_user_to_db`) — before the create branch and before
   the email-match link. Creating first would leave a row behind for a refused identity;
   linking first would hand one a foothold on an existing account. It re-runs on **every** login,
   so removing someone from the group locks them out rather than only affecting new users.

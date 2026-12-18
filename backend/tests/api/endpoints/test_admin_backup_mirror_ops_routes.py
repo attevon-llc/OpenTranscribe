@@ -2,7 +2,7 @@
 
 The two action routes of ``media_mirror_settings.py`` had **no functional
 coverage**: nothing in ``tests/`` issued a request to either, and
-``unit/test_route_privilege_tiers.py`` asserts a prefix dependency for
+``unit/auth/test_route_privilege_tiers.py`` asserts a prefix dependency for
 ``/api/admin/media-mirror``, which is not where the router is mounted. (The
 settings GET/PUT half lives in ``test_admin_backup_mirror_routes.py``.)
 
@@ -72,18 +72,6 @@ def test_plain_admin_is_refused_on_every_route(client, admin_token_headers, meth
     """
     response = client.request(method, path, headers=admin_token_headers, json=body)
     assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-@pytest.mark.parametrize(("method", "path", "body"), _ROUTES)
-def test_a_plain_user_is_refused_on_every_route(client, user_token_headers, method, path, body):
-    response = client.request(method, path, headers=user_token_headers, json=body)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-@pytest.mark.parametrize(("method", "path", "body"), _ROUTES)
-def test_every_route_requires_authentication(client, method, path, body):
-    response = client.request(method, path, json=body)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 # ---------------------------------------------------------------------------

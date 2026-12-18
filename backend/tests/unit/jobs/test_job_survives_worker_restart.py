@@ -15,8 +15,8 @@ import pytest
 
 from app.core import task_replay as tr
 from app.services.jobs import lost_task_reclaim as reclaim
-from tests.unit._fake_liveness_redis import FakeRedis
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 NAME = "detect_speaker_attributes"
 

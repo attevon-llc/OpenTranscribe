@@ -28,10 +28,12 @@ set -euo pipefail
 
 # Standalone-safe logging (guardrails.sh defines these when present).
 if ! declare -F gr_log >/dev/null 2>&1; then
-    gr_log()  { echo "[versions] $*"; }
-    gr_ok()   { echo "[versions] ✓ $*"; }
+    gr_log() { echo "[versions] $*"; }
+    gr_ok() { echo "[versions] ✓ $*"; }
     gr_warn() { echo "[versions] ⚠ $*" >&2; }
-    gr_die()  { echo "[versions] ✗ FATAL: $*" >&2; exit 1; }
+    gr_die() {
+        echo "[versions] ✗ FATAL: $*" >&2; exit 1
+    }
 fi
 
 # ---------------------------------------------------------------- normalisation
@@ -73,7 +75,7 @@ ver_to_version() {
         return
     fi
     local raw
-    raw="$(tr -d '[:space:]' < "$REPO_ROOT/VERSION")"
+    raw="$(tr -d '[:space:]' <"$REPO_ROOT/VERSION")"
     [[ -n "$raw" ]] || gr_die "VERSION file is empty"
     ver_is_valid "$raw" || gr_die "VERSION file holds '$raw', expected vX.Y.Z"
     ver_normalize "$raw"
@@ -124,7 +126,7 @@ ver_image_published() {
         stamp="$(awk '{print $3}' <<<"$line")"
         # A pre-TTL entry has no third field. Treat it as expired rather than as fresh: those
         # are exactly the never-expiring /tmp entries this change exists to retire.
-        if [[ -n "$cached" && -n "$stamp" ]] && (( now - stamp < OT_HUB_CACHE_TTL_S )); then
+        if [[ -n "$cached" && -n "$stamp" ]] && ((now - stamp < OT_HUB_CACHE_TTL_S)); then
             [[ "$cached" == "yes" ]]
             return
         fi
@@ -135,7 +137,7 @@ ver_image_published() {
         result="yes"
     fi
     mkdir -p "$(dirname "$cache")" 2>/dev/null || true
-    printf '%s %s %s\n' "$key" "$result" "$now" >> "$cache" 2>/dev/null || true
+    printf '%s %s %s\n' "$key" "$result" "$now" >>"$cache" 2>/dev/null || true
     [[ "$result" == "yes" ]]
 }
 
@@ -176,7 +178,9 @@ ver_release_dependency_images() {
 # by name, so the derivation's shortfall is visible in the log, not a failed hop.
 ver_release_installable() {
     local tag="$1" images image
-    ver_hub_has_release "$tag" || { gr_warn "skipping $tag: tagged in git but not published to Docker Hub"; return 1; }
+    ver_hub_has_release "$tag" || {
+        gr_warn "skipping $tag: tagged in git but not published to Docker Hub"; return 1
+    }
     if ! images="$(ver_release_dependency_images "$tag")"; then
         gr_warn "skipping $tag: cannot read its docker-compose.yml to check the images it pins"
         return 1
@@ -195,8 +199,8 @@ ver_release_installable() {
 
 # Candidate release tags, newest first, excluding pre-releases.
 ver_release_tags() {
-    git -C "$REPO_ROOT" tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname \
-        | grep -Ev -- '-(rc|beta|alpha|dev)' || true
+    git -C "$REPO_ROOT" tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname |
+        grep -Ev -- '-(rc|beta|alpha|dev)' || true
 }
 
 # The release we upgrade FROM. Git tags are the candidate list; Docker Hub is the
@@ -336,9 +340,11 @@ ver_upgrade_sources() {
         series="$(_ver_series "$tag")"
         already=0
         for s in "${seen_series[@]:-}"; do
-            [[ "$s" == "$series" ]] && { already=1; break; }
+            [[ "$s" == "$series" ]] && {
+                already=1; break
+            }
         done
-        (( already == 1 )) && continue
+        ((already == 1)) && continue
 
         # Dedupe the series BEFORE the Hub probe: once a series has answered (found
         # published), an older tag in the SAME series costs nothing. An UNPUBLISHED
@@ -347,7 +353,7 @@ ver_upgrade_sources() {
         if ver_release_installable "$tag"; then
             result+=("$tag")
             seen_series+=("$series")
-            (( ${#result[@]} >= minors )) && break
+            ((${#result[@]} >= minors)) && break
         else
             [[ " ${unavailable[*]:-} " == *" $series "* ]] || unavailable+=("$series")
         fi
@@ -363,19 +369,19 @@ ver_upgrade_sources() {
     for s in ${unavailable[@]+"${unavailable[@]}"}; do
         [[ " ${seen_series[*]:-} " == *" $s "* ]] || missing+=("$s")
     done
-    if (( ${#result[@]} > 0 && ${#result[@]} < minors )); then
+    if ((${#result[@]} > 0 && ${#result[@]} < minors)); then
         local -a heads=() notes=()
         local chosen head h dup
         for chosen in "${result[@]}"; do
             heads+=("$(ver_tag_alembic_head "$chosen")")
             notes+=("")
         done
-        while read -r tag && (( ${#result[@]} < minors )); do
+        while read -r tag && ((${#result[@]} < minors)); do
             ver_is_valid "$tag" && ver_lt "$tag" "$to" || continue
             [[ " ${result[*]} " == *" $tag "* ]] && continue
             ver_release_installable "$tag" || continue
             head="$(ver_tag_alembic_head "$tag")"
-            [[ -n "$head" ]] || continue  # an unreadable chain proves no difference
+            [[ -n "$head" ]] || continue # an unreadable chain proves no difference
             dup=0
             for h in "${heads[@]}"; do [[ "$h" == "$head" ]] && dup=1; done
             ((dup == 0)) || continue
@@ -391,7 +397,7 @@ ver_upgrade_sources() {
         return 0
     fi
 
-    if (( ${#result[@]} > 0 )); then
+    if ((${#result[@]} > 0)); then
         printf '%s\n' "${result[@]}"
     fi
     return 0
@@ -454,7 +460,7 @@ ver_warn_if_unreleased() {
     local found
     found="$(gh release list --limit 50 --json tagName --jq '.[].tagName' 2>/dev/null || true)"
     [[ -n "$found" ]] || return 0
-    if ! grep -qx -- "$tag" <<< "$found"; then
+    if ! grep -qx -- "$tag" <<<"$found"; then
         gr_warn "$tag has Docker Hub images but no GitHub Release — was a release abandoned?"
     fi
 }

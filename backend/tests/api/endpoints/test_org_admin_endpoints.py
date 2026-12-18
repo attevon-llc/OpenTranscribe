@@ -1,6 +1,6 @@
 """``/api/org-admin`` over HTTP — the three irreversible tenant surfaces.
 
-``tests/test_org_admin_gdpr.py`` covers the *service* functions and calls
+``tests/api/test_org_admin_gdpr.py`` covers the *service* functions and calls
 ``get_org_audit_logs`` as a plain Python function. Not one request in the repo ever
 reached these routes through the router, which left four properties completely
 unasserted — every one of them a control whose removal is silent:
@@ -507,7 +507,9 @@ class TestOrgAuditLogRead:
         assert sent["scope_org_id"] == org.id
         assert set(sent["scope_user_ids"]) == {normal_user.id, other_user.id}
 
-    def test_negative_offset_is_422(self, client, org_admin_request, audit_query_recorder):
-        response = client.get(AUDIT_LOGS_PATH, params={"offset": -1}, headers=org_admin_request)
+    def test_a_malformed_cursor_is_422(self, client, org_admin_request, audit_query_recorder):
+        response = client.get(
+            AUDIT_LOGS_PATH, params={"cursor": "not-a-cursor"}, headers=org_admin_request
+        )
         assert response.status_code == 422, response.text
         assert audit_query_recorder == []

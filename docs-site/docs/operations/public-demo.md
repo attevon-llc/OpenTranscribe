@@ -39,15 +39,15 @@ order; each step names the section that has the detail.
 
 1. [Prerequisites](#prerequisites)
 2. [Instance and security group](#why-a-separate-instance) and [sizing](./public-demo-aws.md#instance-size-and-cost)
-3. [Cloudflare DNS, SSL mode and Origin CA](#behind-cloudflare-on-aws-demoopentranscribeapp)
+3. [Cloudflare DNS, SSL mode and Origin CA](./public-demo-aws.md#behind-cloudflare-on-aws-demoopentranscribeapp)
 4. [Install with the demo and Cloudflare overlays](#set-up-the-host)
 5. [Place the seed bundle and run the first reset](./public-demo-seed-bundle.md#building-the-seed-bundle)
 6. [The nightly reset timer](#nightly-reset)
 7. [Auto-upgrade on release and the status file](#upgrades)
 8. [Billing and disk alarms](./public-demo-aws.md#billing-and-disk-alarms)
-9. [Verification checklist](#verification-checklist)
-10. [Rollback](#rollback)
-11. [Troubleshooting](#troubleshooting)
+9. [Verification checklist](./public-demo-verification.md#verification-checklist)
+10. [Rollback](./public-demo-verification.md#rollback)
+11. [Troubleshooting](./public-demo-verification.md#troubleshooting)
 
 ## Prerequisites
 
@@ -119,77 +119,6 @@ With `DEMO_MODE=true` in `.env`, `./opentranscribe.sh` adds `deploy/compose/dock
 compose files by itself. From a repository checkout, `./opentr.sh start prod --build --demo`
 does the same (`--demo` implies `--lite`).
 
-### Behind Cloudflare on AWS (demo.opentranscribe.app)
-
-The demo runs on a small AWS instance, with DNS and TLS through Cloudflare (proxied, orange
-cloud). Visitors reach Cloudflare, Cloudflare reaches nginx on the instance.
-
-1. **DNS.** In Cloudflare, add an `A` (and `AAAA` if the instance has IPv6) record for
-   `demo` pointing at the instance's Elastic IP, with the proxy status **Proxied**.
-2. **Origin certificate.** In Cloudflare, SSL/TLS, Origin Server, create an Origin CA
-   certificate for `demo.opentranscribe.app`. Save the certificate and key on the instance as
-   `nginx/ssl/server.crt` and `nginx/ssl/server.key` (key mode 600, never committed). The
-   installer picks them up and loads the nginx overlay.
-3. **SSL mode.** In Cloudflare, SSL/TLS, Overview, choose **Full (strict)**, so Cloudflare
-   validates the origin certificate instead of accepting any. (Flexible would send visitor
-   traffic to the instance in clear text.) See
-   [Encryption modes](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/) and
-   [Origin CA certificates](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/).
-4. **Lock the AWS security group** so only Cloudflare can reach the web ports: allow inbound
-   TCP 443 (and 80 only if you want the redirect) from
-   [Cloudflare's published ranges](https://developers.cloudflare.com/fundamentals/concepts/cloudflare-ip-addresses/)
-   (`https://www.cloudflare.com/ips-v4` and `/ips-v6`) and nothing else; keep SSH to your own
-   address. A security group holds 60 rules by default, so put the ranges in a managed prefix
-   list ([AWS: managed prefix lists](https://docs.aws.amazon.com/vpc/latest/userguide/managed-prefix-lists.html))
-   and refer to it from the rule. With the group locked, nobody can bypass Cloudflare's rate
-   limiting and firewall by hitting the instance directly.
-5. **Per-visitor limits.** Cloudflare connects from its own addresses, so without more every
-   visitor would share one rate-limit bucket. `deploy/compose/docker-compose.demo-cloudflare.yml` (added
-   automatically when `DEMO_MODE=true` and the nginx overlay is in use) makes nginx follow
-   Cloudflare's guidance in
-   [Restoring original visitor IPs](https://developers.cloudflare.com/support/troubleshooting/restoring-visitor-ips/restoring-original-visitor-ips/):
-   `set_real_ip_from` for each Cloudflare range and `real_ip_header CF-Connecting-IP`, from
-   `nginx/cloudflare-real-ip.conf`
-   ([nginx realip module](https://nginx.org/en/docs/http/ngx_http_realip_module.html)). nginx
-   uses the header only when the connecting peer is a Cloudflare address; from anyone else it
-   is ignored, so it cannot be forged. The backend never reads `CF-Connecting-IP` itself, and
-   `RATE_LIMIT_TRUSTED_PROXIES` stays at its default (nginx only). Do not add Cloudflare's
-   ranges there.
-6. **Keep the ranges current.** The committed file is a pinned snapshot. Refresh it, review
-   the diff and commit:
-
-   ```bash
-   scripts/ops/demo/refresh-cloudflare-ips.sh           # rewrite from Cloudflare's lists
-   scripts/ops/demo/refresh-cloudflare-ips.sh --check   # exit 1 when the snapshot is stale
-   ```
-
-   Run the same lists into the security-group prefix list when they change. Cloudflare rarely
-   changes them, and announces changes on its IP ranges page.
-
-**Live check.** From any machine, `curl -sI https://demo.opentranscribe.app/health` returns 200
-through Cloudflare. Then, from your own address (not Cloudflare):
-`curl -sk --resolve demo.opentranscribe.app:443:<instance ip> https://demo.opentranscribe.app/`
-must time out (the security group refuses it). To prove the header handling, temporarily open
-the group to your address, then send `CF-Connecting-IP: 198.51.100.7` directly: the nginx
-access log must show your own address, not `198.51.100.7`. Through Cloudflare, the log must
-show the visitor's real address (compare with `curl -s https://www.cloudflare.com/cdn-cgi/trace`
-from the same machine). Finally, hit `POST /api/auth/login` with a nonexistent account from two
-different networks until one is limited: the other must still get a normal 401.
-
-nginx then passes the backend exactly one `X-Forwarded-For` address, the visitor it resolved: it
-**replaces** the header rather than appending to it, so whatever a visitor typed there never
-reaches the rate limiter. To check it, send `POST /api/auth/login` for a nonexistent account 60
-times from one machine, each with a different made-up `X-Forwarded-For`: it must be limited
-after `RATE_LIMIT_AUTH_PER_MINUTE` attempts exactly as it is without the header.
-
-Other TLS terminators (an AWS load balancer, CloudFront) are not covered by this overlay: give
-nginx their subnet with `set_real_ip_from`, `real_ip_header X-Forwarded-For` and
-`real_ip_recursive on` in a file mounted into `/etc/nginx/conf.d/` (the same way this overlay
-mounts `nginx/cloudflare-real-ip.conf`), never a range covering the whole internet, since anyone
-could then pick their own address with an `X-Forwarded-For` header.
-
-`DEMO_RATE_LIMIT_PER_MINUTE` (default 120) is the per-visitor ceiling on every route.
-
 ## Nightly reset
 
 `scripts/ops/demo/demo-reset.sh` puts the demo back to its seed every night at 04:00 UTC and after
@@ -227,84 +156,3 @@ running, `4` the rollback failed too.
 The host stores no credential: it reads public release information and pulls public images.
 
 Building the seed bundle: see [Build the public demo seed bundle](./public-demo-seed-bundle.md).
-
-## Verification checklist
-
-Run every item once before the demo is public, and again after the first upgrade.
-
-- [ ] `curl -sI https://demo.opentranscribe.app/health` answers 200 through Cloudflare.
-- [ ] Direct to the instance, bypassing Cloudflare, times out (see the live check above).
-- [ ] The login page shows "Try the demo", the version and the last upgrade time; clicking it
-      signs in with no password, and the six collections appear in the library with their files.
-- [ ] Each seeded file page shows its credit and licence.
-- [ ] Every write route answers `403 demo_read_only`, and the WebSocket is refused.
-- [ ] `docker compose exec backend python -m app.scripts.assert_inert` (through
-      `./opentr.sh shell backend` in a checkout) exits 0. It reports NOT MEASURED (exit 3) when
-      fewer than 300 routes were modelled or an import could not be resolved, and it is only
-      INERT on a demo when it has probed that `DEMO_MODE` refuses every publish. `demo-reset.sh`
-      runs it before nginx starts, so a reset (and an upgrade, which resets) that is not
-      provably inert leaves the site closed.
-- [ ] Database row counts do not change after browsing, apart from sign-in sessions.
-- [ ] Two visitors behind the proxy are limited separately (the Cloudflare live check above).
-- [ ] The finished conversations open in the chat sidebar, with citations; sending a message
-      is refused.
-- [ ] `systemctl list-timers 'opentranscribe-demo-*'` shows both timers, and
-      `scripts/ops/demo/demo-reset.sh --dry-run` and `scripts/ops/demo/demo-upgrade.sh --dry-run`
-      print their plans.
-- [ ] After a reset (run it once by hand), the site is open again and the library is seeded.
-- [ ] `demo-status.json` exists after the first upgrade and has the contract below.
-- [ ] Both alarms and the budget exist, and a test alarm (`aws cloudwatch set-alarm-state`)
-      reaches the mailbox.
-- [ ] An upgrade from one pre-release to the next succeeds, and a broken one rolls back.
-
-### The `demo-status.json` contract
-
-`demo-upgrade.sh` writes it, in the install directory (or `DEMO_STATUS_FILE`), after each
-upgrade attempt, and the API reads it (mounted read-only) for the login page. The release
-`finish` stage can poll it through `DEMO_STATUS_CMD` or `DEMO_STATUS_FILE`.
-
-```json
-{"tag": "v0.7.0", "previous_tag": "v0.6.1", "result": "upgraded", "at": "2026-11-20T04:12:09+00:00"}
-```
-
-`result` is `upgraded`, `rolled-back` (then `tag` is the version now running and `previous_tag`
-the one that failed) or `rollback-failed` (the demo is down; nginx stays stopped).
-
-## Rollback
-
-An upgrade rolls itself back when the new version's `/health` does not answer, then reseeds.
-To roll back by hand (for example after a bad release that passed `/health`):
-
-```bash
-sudo systemctl stop opentranscribe-demo-upgrade.timer     # stop it re-upgrading
-cd /opt/opentranscribe
-./opentranscribe.sh update --rollback && ./opentranscribe.sh update-full
-DEMO_SEED_BUNDLE=/opt/opentranscribe-demo-seed/current scripts/ops/demo/demo-reset.sh
-```
-
-Pin the good release with `DEMO_TARGET_TAG=<tag>` in the service environment before enabling the
-timer again. Because every upgrade ends in a reset from the seed, the one-way migration chain
-never blocks a rollback. Exit code 4 from the upgrade script means the rollback also failed:
-the site is closed on purpose, so fix the cause and run the reset.
-
-## Troubleshooting
-
-| Symptom | Likely cause and fix |
-|---|---|
-| Site closed after a reset, nginx stopped | A reset step failed on purpose. Read `journalctl -u opentranscribe-demo-reset.service`, fix, rerun `demo-reset.sh`. |
-| Reset takes more than 20 minutes | The search model is still loading; the `up --wait` allows `DEMO_UP_TIMEOUT` (900 s). If it times out, check memory (`free -m`): resize to `t4g.xlarge`. |
-| `demo-reset.sh` exits 3 | Another reset or upgrade holds the lock. Wait; do not delete the lock while one runs. |
-| All visitors share one rate limit | The Cloudflare overlay is not in use: `DEMO_MODE=true`, the nginx overlay and `nginx/cloudflare-real-ip.conf` must all be present. Run `./opentranscribe.sh update-full`, refresh with `scripts/ops/demo/refresh-cloudflare-ips.sh`. |
-| Cloudflare 525 or 526 | Origin certificate missing or wrong: `nginx/ssl/server.crt` and `.key` must be the Origin CA pair for the hostname, SSL mode Full (strict). |
-| Cloudflare 522 | The security group does not allow Cloudflare's ranges (refresh the prefix list), or nginx is stopped. |
-| Seeder refuses | `DEMO_USER_EMAIL` or `DEMO_USER_PASSWORD` is not set, or the bundle fails `demo_seed validate`; the message names the item. |
-| Upgrade never fires | `systemctl list-timers`; the host needs outbound access to `api.github.com`; a `DEMO_TARGET_TAG` pin stops following latest. |
-| Disk alarm | Old images: `docker image prune -f`. |
-
-## Checks before going public
-
-- Every write route answers `403 demo_read_only` and the WebSocket is refused.
-- `python -m app.scripts.assert_inert` reports no task published after browsing every page.
-- Database row counts do not change after browsing, apart from sign-in sessions.
-- Two visitors behind the proxy are limited separately.
-- An upgrade from one pre-release to the next succeeds, and a broken one rolls back.

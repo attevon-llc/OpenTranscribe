@@ -83,7 +83,7 @@ separately, so a green gate is never read as a clean tree.
 zero findings, which is indistinguishable from a clean codebase — this repo's most repeated
 failure mode, and the reason four separate gates were found silently not working. Every
 detector has a must-fire case AND the clean cases (the real three-phase fix shapes) must stay
-silent. ``backend/tests/unit/test_session_lifetime_audit.py`` runs the same cases under
+silent. ``backend/tests/unit/tooling/test_session_lifetime_audit.py`` runs the same cases under
 pytest, so the suite fails if a detector goes blind even when nobody remembers the flag.
 """
 

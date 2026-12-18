@@ -67,6 +67,11 @@ def scripts_errors(root: Path) -> dict[str, int]:
                 # One cache per package layout: mypy reports a module under the path its
                 # cache entry was written for, so a moved package kept its old path.
                 str(state / f'mypy-{zlib.crc32(" ".join(targets).encode()):08x}'),
+                # This ratchet predates the typed-defs rule and the per-module import list of
+                # [tool.mypy]; both are for backend/app, so the scripts run keeps its old terms.
+                '--allow-untyped-defs',
+                '--allow-incomplete-defs',
+                '--ignore-missing-imports',
                 '--no-color-output',
                 '--no-error-summary',
                 '--show-error-codes',

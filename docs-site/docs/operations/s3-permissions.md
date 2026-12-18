@@ -82,7 +82,7 @@ ends.
 ### Complete IAM policy reference
 
 This section lists every S3 action the backend calls, derived from the code. A unit test
-(`backend/tests/unit/test_s3_iam_docs_cover_code.py`) scans the backend for object-store client
+(`backend/tests/unit/tooling/test_s3_iam_docs_cover_code.py`) scans the backend for object-store client
 calls and fails when this table or the example policy omits one, so it stays current. The
 sections above describe the quarantine and version-delete subsets; this is the full list.
 

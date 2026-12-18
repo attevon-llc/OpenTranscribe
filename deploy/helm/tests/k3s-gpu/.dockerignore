@@ -1,0 +1,4 @@
+# Build context of the k3s GPU node image: only the two files it copies or reads.
+*
+!Dockerfile
+!device-plugin.yaml

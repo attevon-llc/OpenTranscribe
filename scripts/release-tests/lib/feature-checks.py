@@ -3,7 +3,7 @@
 
 The shell side owns transport (curl, docker exec psql) and recording (as_record). This file
 owns every YES/NO decision about a response, so each decision can be exercised with a good AND a
-bad input (backend/tests/unit/test_release_feature_checks.py, selftest-feature-checks.sh) rather
+bad input (backend/tests/unit/tooling/test_release_feature_checks.py, selftest-feature-checks.sh) rather
 than being read and trusted. A check whose bad input still passes is worse than no check.
 
 CLI:   feature-checks.py PREDICATE [ARGS...] [< JSON on stdin]

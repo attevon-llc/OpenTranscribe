@@ -280,6 +280,25 @@ updates:
         patterns:
           - "*"
 
+  # The k3s GPU node image of the chart test leg (deploy/helm/tests/k3s-gpu): the k3s and CUDA base
+  # FROM lines. Built per run, never published. tool-versions.env repeats both pins and
+  # test_helm_scripts.py fails until a bump moves it too (Dependabot rewrites FROM lines only).
+  - package-ecosystem: "docker"
+    directory: "/deploy/helm/tests/k3s-gpu"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      helm-test-docker:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      helm-test-docker-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
   # Docs site (Docusaurus) — one grouped PR.
   #
   # This ecosystem was MISSING entirely, which is why enabling security updates
@@ -305,7 +324,7 @@ updates:
 
   # ─── Ecosystems that carried a lockfile or Dockerfile with NO entry above (SEC-1) ────────────
   # Dependabot only watches a directory it is told about, so each of these lockfiles drifted until a
-  # human ran a scanner: backend/tests/unit/test_dependabot_yml_validity.py now fails when a tracked
+  # human ran a scanner: backend/tests/unit/tooling/test_dependabot_yml_validity.py now fails when a tracked
   # package-lock.json, Cargo.lock, Dockerfile* or requirements*.txt has no entry for its directory.
   # Every entry carries both `applies-to` groups for the reason in the header.
 

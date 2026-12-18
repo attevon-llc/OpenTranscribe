@@ -3,7 +3,7 @@
 Plan sections 7.3 and 9.4. One seeded file holds more matching chunks than two pages; the list
 must return every one of them once, in time order, with the same total on every page, read the
 other file's matches never, and leave no point in time open once the last page is served. The
-unit twin is ``tests/unit/test_infile_paging.py``.
+unit twin is ``tests/unit/search/test_infile_paging.py``.
 
 Run against a throwaway cluster, never the shared dev one::
 

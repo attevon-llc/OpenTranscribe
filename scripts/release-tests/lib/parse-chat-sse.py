@@ -11,7 +11,7 @@ the issue for the four independent proofs.
 
 A newline-delimited scheme cannot fix this: any answer or error message that itself
 contains a newline can forge a record boundary (see the adversarial-content test case in
-`backend/tests/unit/test_release_chat_sse_parser.py`). `json.dumps` escapes embedded
+`backend/tests/unit/tooling/test_release_chat_sse_parser.py`). `json.dumps` escapes embedded
 newlines, so packing the whole result into ONE line of JSON makes that structurally
 impossible — that is the property this file exists to provide, not just relocate.
 

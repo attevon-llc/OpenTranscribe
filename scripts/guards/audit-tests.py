@@ -127,7 +127,7 @@ assertions around the media-download hang. A detector that does not look at the 
 tests in the tree is not a gate.
 
 Exits 1 when any finding is not in the allowlist, so this can gate a commit. The allowlist
-lives at ``backend/tests/audit-allowlist.txt``: one ``<file>::<test>::<category>  # reason``
+lives at ``backend/tests/parity/audit-allowlist.txt``: one ``<file>::<test>::<category>  # reason``
 per line. The category is REQUIRED — an entry keyed only by test would exempt that test from
 every detector at once, which is how a `failure-masking` exemption silently granted a
 `no-assertion` one too. Adding an entry is a deliberate, reviewable act; widening an
@@ -146,7 +146,7 @@ reported as stale, exactly like an entry whose finding vanished entirely. That i
 two detectors matching *nothing*, which reports 0 findings and is indistinguishable from a
 clean suite — the exact failure mode this script exists to prevent. Every detector needs a
 case that must fire and the tree of clean cases must stay silent.
-``backend/tests/unit/test_audit_tests_selftest.py`` runs the same cases under pytest, so the
+``backend/tests/unit/tooling/test_audit_tests_selftest.py`` runs the same cases under pytest, so the
 suite fails if a detector goes blind even when nobody remembers the flag.
 """
 

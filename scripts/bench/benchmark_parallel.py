@@ -11,7 +11,6 @@ Dispatches batches of 1, 3, 5, 8, 12, 20 files simultaneously, measures:
 
 Requires:
     - ENABLE_BENCHMARK_TIMING=true in .env
-    - ENABLE_VRAM_PROFILING=true in .env (optional, for per-task VRAM)
     - All services running with --gpu-scale
     - PostgreSQL accessible via docker exec
 

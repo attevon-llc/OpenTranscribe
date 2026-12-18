@@ -19,7 +19,7 @@ credit in the advisory, say so in the report — we are glad to give it.
 Security fixes land on the **latest released minor version**, shipped as a
 `0.x.y` patch release cut from that minor's `release/<major>.<minor>` branch —
 see [Cutting a patch
-release](https://docs.opentranscribe.app/docs/developer-guide/releasing#cutting-a-patch-release)
+release](https://docs.opentranscribe.app/docs/developer-guide/release-run-details#cutting-a-patch-release)
 for the mechanism. **Older minors are not patched.** There is no branch and no
 tooling for backporting a fix past the latest minor once a newer one exists —
 if you are running an older minor, upgrading to the latest is the supported

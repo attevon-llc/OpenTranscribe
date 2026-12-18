@@ -12,7 +12,7 @@ import threading
 import pytest
 
 from app.services.redaction import detector_probe
-from tests.probe_join import join_inflight_detector_probe
+from tests.fixtures.probe_join import join_inflight_detector_probe
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 """Which audit events can a route (or a dependency, or a task) reach? A static answer.
 
-Used by ``unit/test_compliance_audit_route_coverage.py``. The walk starts at a callable,
+Used by ``unit/auth/test_compliance_audit_route_coverage.py``. The walk starts at a callable,
 parses its body, resolves every called name through the function's globals (plus the
 imports made inside the body, which this codebase uses heavily to keep modules light),
 follows ``task.delay``/``task.apply_async`` into the task body, and collects every

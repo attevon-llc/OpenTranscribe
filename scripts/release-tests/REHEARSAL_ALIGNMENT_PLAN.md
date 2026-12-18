@@ -153,12 +153,12 @@ service of `docker-compose.yml`, so every chain carries it and the rehearsals wa
    on stdout (the existing banners keep going to stderr). One small addition to the
    shipped script, and the seam that makes the selection logic both assertable by the
    rehearsal and unit-testable without GPU hardware.
-2. `backend/tests/unit/test_compose_file_selection.py`: exercise
+2. `backend/tests/unit/tooling/test_compose_file_selection.py`: exercise
    `get_compose_files`/`detect_nvidia_runtime`/`is_blackwell_gpu`/`force_cpu_mode_requested`
    through that command with `docker`/`nvidia-smi` stubbed on `PATH` — Blackwell,
    non-Blackwell nvidia, no nvidia, forced-CPU, nginx with/without certs, backup
    overlay, and the missing-overlay silent-fallback case. Plus the finding-E guard.
-   Follows the existing `backend/tests/unit/test_install_upgrade_scripts.py`
+   Follows the existing `backend/tests/unit/tooling/test_install_upgrade_scripts.py`
    convention (pytest + subprocess + stubs); this repo has no `.bats` harness.
 3. `scripts/release-tests/lib/compose-chain.sh`: `cc_*` helpers to resolve the chain
    through the shipped command, derive the EXPECTED chain independently from host

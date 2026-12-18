@@ -298,7 +298,7 @@ def test_delete_user(client, admin_token_headers, normal_user, db_session):
     ``normal_user`` fixture — an account owning nothing, so every ``if <ids>:`` branch
     in both helpers was skipped and the assertion held regardless of their contents.
     """
-    from tests.user_owned_rows import seed_owned_rows
+    from tests.fixtures.user_owned_rows import seed_owned_rows
 
     owned = seed_owned_rows(db_session, normal_user)
     owned.assert_all_present(db_session)

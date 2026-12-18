@@ -8,7 +8,7 @@ import axiosInstance from '$lib/axios';
  * `backend/app/api/endpoints/files/bulk_actions.py`) and answers 422 above it. A larger
  * selection is sent here as consecutive requests of at most that many files, and the
  * per-file results are concatenated in order, so callers see one result per file exactly
- * as before. The URL stays literal because `backend/tests/unit/test_route_has_a_caller.py`
+ * as before. The URL stays literal because `backend/tests/unit/startup/test_route_has_a_caller.py`
  * finds a route's caller by its URL string.
  */
 export const BULK_ACTION_MAX_FILES = 500;

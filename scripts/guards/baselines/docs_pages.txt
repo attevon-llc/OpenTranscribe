@@ -30,35 +30,6 @@ image::user-guide/live-transcription	1	Debt when the guard landed: pages over 20
 image::user-guide/playing-media	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 image::user-guide/watch-sources	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 image::user-guide/without-an-ai-model	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::authentication/ldap	230	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::authentication/oidc	433	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::authentication/overview	427	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::configuration/environment-variables	1222	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::configuration/neural-search-setup	459	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/architecture	588	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/contributing	259	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/diarization-boundary-correction	328	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/engine-kernels	334	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/full-test-matrix	283	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/performance-testing	810	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/privacy-controls-internals	527	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/rag-design-and-validation	286	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/releasing	859	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/roadmap	415	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/testing	529	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::developer-guide/watch-sources	285	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::features/bring-your-own-model	233	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::features/content-redaction	209	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::installation/offline-installation	849	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::installation/small-business-lan	201	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::operations/engine-preview	252	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::operations/monitoring	348	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::operations/performance-tuning	303	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::operations/production-deployment	542	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::operations/public-demo	310	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::operations/runbooks	304	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::operations/security-hardening	375	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::user-guide/admin-search-and-data	240	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 image::authentication/mfa	1	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 image::authentication/scim	1	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 image::features/chat-settings	1	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
@@ -68,12 +39,9 @@ image::features/whisper-models	1	Page created by an AUD-10 split or block move (
 image::operations/self-hosted-llm	1	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 image::operations/voiceprint-upgrade	1	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 image::user-guide/managing-files	1	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::developer-guide/privacy-purge-and-retention	214	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::developer-guide/ratchet-guards	224	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::developer-guide/release-rehearsals	366	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::operations/hardening-data-stores	229	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::operations/runbooks-data-stores	395	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::operations/runbooks-processing	280	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::operations/s3-quarantine	254	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::features/transcription	790	Carry-over block placed verbatim by AUD-10; the density pass AUD-4 to AUD-7 shortens it
-long::operations/fips-mode	748	Carry-over block placed verbatim by AUD-10; the density pass AUD-4 to AUD-7 shortens it
+image::features/cloud-asr-testing	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
+image::features/cloud-asr-setup-api-key	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
+image::features/cloud-asr-setup-openai	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
+image::features/cloud-asr-setup-platforms	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
+image::configuration/neural-search-hybrid	1	Page created by an AUD-6b split of configuration/neural-search-setup; diagram only, no screen shown
+image::configuration/neural-search-troubleshooting	1	Page created by an AUD-6b split of configuration/neural-search-setup; troubleshooting text, no screen shown

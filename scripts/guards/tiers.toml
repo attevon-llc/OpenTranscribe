@@ -50,7 +50,7 @@ markers = ["pki"]
 description = "Schema-changing tests that need the whole database to themselves, plus the helpers that serialise them."
 runs = "leg 1.2 (scripts/test/run-backend-tests.sh)"
 needs = ["database"]
-paths = ["backend/tests/db_*.py"]
+paths = ["backend/tests/fixtures/db_*.py"]
 markers = ["ddl_exclusive"]
 
 [tier.integration]
@@ -104,4 +104,11 @@ description = "Release rehearsal: fresh install, upgrade from the last release, 
 runs = "leg 3 (scripts/release/65-rehearse.sh)"
 needs = ["stack", "docker"]
 paths = ["scripts/release-tests/**"]
+markers = []
+
+[tier.helm-chart]
+description = "Helm chart test leg: static checks from pinned images, then the k3d CPU and GPU installs."
+runs = "leg 1.11 (deploy/helm/tests/static.sh); leg 3, Scenario H (scripts/release/65-rehearse.sh)"
+needs = ["docker"]
+paths = ["deploy/helm/tests/**"]
 markers = []

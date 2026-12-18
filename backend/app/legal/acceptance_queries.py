@@ -1,7 +1,7 @@
 """Every statement over ``legal_acceptance`` that reads or pages it (the DB side of ``app.legal``).
 
 Writes go through :func:`app.legal.acceptance.record_acceptance`, which owns its commit. The
-reads here never commit; each is plan-tested (``tests/unit/test_legal_acceptance_query_plans.py``
+reads here never commit; each is plan-tested (``tests/unit/privacy/test_legal_acceptance_query_plans.py``
 for the page, ``tests/unit/legal/test_legal_query_plans.py`` for the lookups).
 """
 

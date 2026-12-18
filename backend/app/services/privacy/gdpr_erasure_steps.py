@@ -215,7 +215,7 @@ def _delete_owner_scoped_rows(db: Session, user_id: int, summary: dict[str, Any]
     **This list is hand-maintained and its twin is
     ``services/user_deletion_service._delete_user_owned_records``.** The two are independent
     and nothing in the application compares them;
-    ``tests/unit/test_user_deletion_fk_coverage.py`` derives the FKs from the live
+    ``tests/unit/models/test_user_deletion_fk_coverage.py`` derives the FKs from the live
     schema and requires both paths to account for each one.
     """
     profiles = _deletable_profiles(db, queries.profiles_scope(db, user_id=user_id), summary)

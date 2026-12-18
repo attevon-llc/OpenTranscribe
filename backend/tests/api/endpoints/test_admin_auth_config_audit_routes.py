@@ -13,7 +13,7 @@ is the only thing that proves the filter is applied rather than merely present.
 ``POST /{category}/test`` is partly covered by
 ``api/test_auth_config_endpoints.py`` (403 for a plain user, 400 for an
 unsupported category, the LDAP "no server" envelope) and
-``unit/test_oidc_discovery.py`` / ``unit/test_oidc_test_connection.py`` at the
+``unit/auth/test_oidc_discovery.py`` / ``unit/auth/test_oidc_test_connection.py`` at the
 function level. What was missing over HTTP: the anonymous 401, the plain-``admin``
 403, and the OIDC branch's own short-circuit. Only the branches that return
 *before* any socket is opened are exercised — no test here performs outbound
@@ -26,8 +26,8 @@ import pytest
 from fastapi import status
 from fixtures.cursor_pages import api_rows
 
-from app.services.auth import auth_config_keys
-from app.services.auth.auth_config_service import MAX_AUDIT_LOG_LIMIT
+from app.auth import auth_config_keys
+from app.auth.auth_config_service import MAX_AUDIT_LOG_LIMIT
 
 BASE = "/api/admin/auth-config"
 
@@ -263,7 +263,7 @@ def test_a_category_with_no_connection_test_is_a_400(client, super_admin_token_h
 # local login therefore never reached the compliance record at all
 # (FedRAMP AU-2/AU-3/AU-12, GDPR Art. 30).
 #
-# These are ENDPOINT-level tests on purpose. ``unit/test_audit_event_emitters.py``
+# These are ENDPOINT-level tests on purpose. ``unit/auth/test_audit_event_emitters.py``
 # asserts each ``AuditEventType`` member is emitted *somewhere*, which is per
 # MEMBER, not per ENDPOINT: ``ADMIN_SETTINGS_CHANGE`` already had emitters in the
 # SCIM-token, group-mapping, chat and mail-delivery routes, so it would have

@@ -52,7 +52,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 # namespace package once `backend/` is actually on sys.path (verified directly with plain
 # Python — the failure is pytest's collection boundary, not an import-system limitation). Doing
 # it here, once, lets e2e modules use the same dotted imports as the main suite (e.g.
-# `tests.env_gate`) instead of a second, e2e-only copy of shared logic.
+# `tests.fixtures.env_gate`) instead of a second, e2e-only copy of shared logic.
 _backend_dir = str(_REPO_ROOT / "backend")
 if _backend_dir not in sys.path:
     sys.path.insert(0, _backend_dir)
@@ -77,9 +77,9 @@ from timeouts import APP_SHELL_READY_MS
 from timeouts import LOGIN_FORM_READY_MS
 from trace_capture import TraceCapturePlugin
 
-from tests.stack_preflight import e2e_stack_problem
-from tests.stack_preflight import missing_stack_problem
-from tests.stack_preflight import resolved_urls
+from tests.fixtures.stack_preflight import e2e_stack_problem
+from tests.fixtures.stack_preflight import missing_stack_problem
+from tests.fixtures.stack_preflight import resolved_urls
 
 importlib.import_module("tests.conftest")  # side effects only, see above
 

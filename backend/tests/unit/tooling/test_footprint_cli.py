@@ -361,7 +361,7 @@ def install(
     vram_mib: int = 24576,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
     """Run the installer's own ``_write_footprint_setting`` over a downloaded tree."""
-    from tests.unit._shell_extract import extract_functions
+    from tests.unit.support._shell_extract import extract_functions
 
     root, env = tree(tmp_path)
     (root / ".env").write_text(TEMPLATE, encoding="utf-8")
@@ -464,7 +464,7 @@ def test_the_installer_embeds_no_copy_of_the_table() -> None:
 
 @pytest.mark.parametrize(("args", "rc"), [("--footprint ../x", 2), ("--footprint", 2)])
 def test_the_flag_parser_rejects_a_bad_value(args: str, rc: int) -> None:
-    from tests.unit._shell_extract import extract_functions
+    from tests.unit.support._shell_extract import extract_functions
 
     snippet = (
         "RED=''; NC=''\n"
@@ -480,7 +480,7 @@ def test_the_flag_parser_rejects_a_bad_value(args: str, rc: int) -> None:
 
 
 def test_the_flag_parser_takes_a_name() -> None:
-    from tests.unit._shell_extract import extract_functions
+    from tests.unit.support._shell_extract import extract_functions
 
     snippet = (
         "RED=''; NC=''\n"

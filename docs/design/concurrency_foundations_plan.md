@@ -33,7 +33,7 @@ Line references are to the tree at the commit that adds this file.
 | F6 | WebSocket fan-out iterated live collections across awaits: lost notifications for everyone | Medium | **Fixed** (C5) |
 | F7 | WebSocket handshake authenticated on the event loop | Medium | **Fixed** (C4) |
 | F8 | `/llm/status` (polled by every tab) and `/files/{uuid}/summary-status` held the request transaction across the provider health check | Medium | **Fixed** (C2); caching the result is R5 |
-| F9 | Connection budget is per PROCESS, documented as per container; defaults can reach 270 against `max_connections=200` | Medium | **Fixed** on `v070/concurrency2`: prefork pools 2 + 0, threads pools 2 + 3, worst case about 165; `tests/unit/test_db_connection_budget.py` (old defaults: 280, 285 with the gpu-scale worker) |
+| F9 | Connection budget is per PROCESS, documented as per container; defaults can reach 270 against `max_connections=200` | Medium | **Fixed** on `v070/concurrency2`: prefork pools 2 + 0, threads pools 2 + 3, worst case about 165; `tests/unit/core/test_db_connection_budget.py` (old defaults: 280, 285 with the gpu-scale worker) |
 | F10 | A prefork child's `engine.dispose()` closed the parent's connections | Medium | **Fixed** (C1) |
 | F11 | WebSocket fan-out is sequential with no send timeout (one slow client delays the subscriber for all) | Medium | **Fixed** on `v070/concurrency2`: TaskGroup fan-out, 5 s `asyncio.timeout` per send, a stalled socket is dropped and closed |
 | F12 | Per-IP rate limits on page-load endpoints throttle many users behind one NAT or an untrusted proxy | Medium (config) | The 14 authenticated routes that limited per IP (chat among them) are per user on `v070/concurrency2`, guarded by `tests/api/test_per_user_rate_limits.py`; the pre-auth limits stay per IP and R8 (documentation) still applies to them |
@@ -195,7 +195,7 @@ allowlisted with written reasons (`services/opensearch_service/speaker_metadata.
 `services/watch_sources/processing.py::_finalize_media_ingest`, `scripts/guards/allowlists/session-lifetime-allowlist.txt`).
 The tool covers Celery `session_scope()` bodies and functions that take a `Session` and call a
 recognised slow API by name. Request handlers are covered behaviourally by
-`backend/tests/unit/test_endpoint_session_lifetime.py`. Neither saw the following.
+`backend/tests/unit/backup/test_endpoint_session_lifetime.py`. Neither saw the following.
 
 **F2 (High, fixed in C3).** `send_message` (`backend/app/api/endpoints/chat/messages.py:434`, release at `:461`): `_prepare_turn` commits,
 then `db.refresh(user_message)` and `llm_reasoning.resolve_enable_thinking(db, ...)` reopen the
@@ -307,7 +307,7 @@ which emulates priorities with one list per priority step and offers no per-prod
 Searched for process-wide locks, advisory locks and row locks on shared rows.
 
 - Process-wide `threading.Lock`s in request paths (`core/settings_cache.py:51`,
-  `legal/processing_gate.py:78`, `core/process_auth_settings.py:39`, `services/privacy/policy.py:508`,
+  `legal/processing_gate.py:78`, `auth/process_auth_settings.py:39`, `services/privacy/policy.py:508`,
   `auth/session.py:171`, `auth/lockout_store.py:96` and others) guard in-memory dict reads and
   writes only; none is held across a database or network call. On a cache miss many threads may
   each read the same row once (a small stampede, bounded by the TTL). No finding.
@@ -335,13 +335,13 @@ only the test files copied in; green = the same test on the fixed tree. Runs use
 
 | Commit | Test | Red (old code) | Green |
 |---|---|---|---|
-| C1 | `tests/unit/test_celery_fork_init.py::TestForkedChildLeavesParentConnectionsAlone` | `OperationalError: server closed the connection unexpectedly`; with the dispose deleted instead: `the child kept the inherited connection in its pool` | pass |
-| C2 | `tests/unit/test_endpoint_session_lifetime.py::test_llm_status_dials_the_provider_outside_the_transaction`, `::test_summary_status_dials_the_provider_outside_the_transaction` | `the request transaction was held across the network call (llm_health_check): [('llm_health_check', True)]` (both) | pass |
-| C3 | `tests/test_chat_endpoints.py::test_send_releases_the_request_transaction_before_the_reply_streams` | `[('provider_stream', True)]` | pass |
+| C1 | `tests/unit/db/test_celery_fork_init.py::TestForkedChildLeavesParentConnectionsAlone` | `OperationalError: server closed the connection unexpectedly`; with the dispose deleted instead: `the child kept the inherited connection in its pool` | pass |
+| C2 | `tests/unit/backup/test_endpoint_session_lifetime.py::test_llm_status_dials_the_provider_outside_the_transaction`, `::test_summary_status_dials_the_provider_outside_the_transaction` | `the request transaction was held across the network call (llm_health_check): [('llm_health_check', True)]` (both) | pass |
+| C3 | `tests/api/test_chat_endpoints.py::test_send_releases_the_request_transaction_before_the_reply_streams` | `[('provider_stream', True)]` | pass |
 | C4 | `tests/api/test_websocket_concurrency.py::test_cookie_handshake_authenticates_off_the_event_loop`, `::test_first_message_handshake_authenticates_off_the_event_loop`; `::test_the_mounted_ws_route_is_still_the_endpoint` | `auth ran on the event loop` (both); the route test was proved red against the first draft of this fix, where the `@router.websocket` decorator ended up on the new helper (the dead-code ratchet hook caught it at commit time; the in-process WebSocket tests mount the endpoint directly and could not) | pass |
 | C5 | `tests/api/test_websocket_concurrency.py::test_a_broadcast_survives_a_user_connecting_mid_fan_out`, `::test_a_broadcast_survives_sockets_joining_and_leaving_mid_fan_out`, `::test_a_personal_message_reaches_every_tab_when_one_closes_mid_send` | `RuntimeError: dictionary changed size during iteration`; the departed user's slot walked into the newcomer; the next tab got nothing | pass |
 | C6 | `tests/api/test_db_pool_metrics.py` | the `db_pool_*` series are absent from `/metrics` | pass |
-| C7 | `tests/unit/test_load_scenario_routes.py` | new code, so no old-code red; while it was written it failed on two real scenario defects (writes lost the CSRF header after a re-login cleared the cookie jar; a declared route no task used) | pass |
+| C7 | `tests/unit/startup/test_load_scenario_routes.py` | new code, so no old-code red; while it was written it failed on two real scenario defects (writes lost the CSRF header after a re-login cleared the cookie jar; a declared route no task used) | pass |
 
 Neighbouring suites re-run green with the fixes: the chat endpoint suite, the LLM status and
 summary-status API suites, the WebSocket revocation suites, `test_handler_blocking_io.py`,
@@ -358,7 +358,7 @@ identities, no Locust import), `routes.py` (route table, coverage map, seed need
 modules, `profiles.py`, `sampler.py`, `summarize.py`, `thresholds.toml`, `run.sh`, `scripts/bench/perf/load/requirements.txt` (Locust 2.47.0 and its dependencies,
 exact pins, own venv), `scripts/bench/perf/load/README.md` (the runbook), the "Concurrent users" section
 of `docs-site/docs/developer-guide/performance-testing.md`, and the smoke test
-`backend/tests/unit/test_load_scenario_routes.py`.
+`backend/tests/unit/startup/test_load_scenario_routes.py`.
 
 Locust docs: "Writing a locustfile" (https://docs.locust.io/en/stable/writing-a-locustfile.html),
 "Configuration" and custom arguments (https://docs.locust.io/en/stable/configuration.html,
@@ -431,7 +431,7 @@ a product decision and a test that a bulk import of N files cannot delay another
 more than K run lengths.
 
 **R3. Release the request transaction before OpenSearch in search (F4).** The phase split already
-used by `repair_indices` (`backend/tests/unit/test_endpoint_session_lifetime.py`, section 2): read
+used by `repair_indices` (`backend/tests/unit/backup/test_endpoint_session_lifetime.py`, section 2): read
 the collection filter and hidden files as plain data, `db.close()`, run the OpenSearch query and
 masking, then reopen for anything that needs Postgres. Teach `scripts/session_lifetime_audit` the
 search service's slow methods (`HybridSearchService.search`, `.count`, `.get_suggestions`) so the

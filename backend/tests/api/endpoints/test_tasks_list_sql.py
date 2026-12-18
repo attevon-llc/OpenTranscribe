@@ -22,7 +22,7 @@ from fixtures.cursor_pages import walk_pages
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.task import Task as TaskModel
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 
 def _file(db, user, name, status=FileStatus.COMPLETED, **extra):

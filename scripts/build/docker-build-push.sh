@@ -39,6 +39,14 @@ REPO_ENGINE="${DOCKERHUB_USERNAME}/opentranscribe-engine"
 COMMIT_SHA=$(git rev-parse --short HEAD)
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
+# Usage text needs no Docker, and loading the component table runs `docker buildx bake --print`.
+case "${1:-}" in
+    help | --help | -h)
+        show_usage
+        exit 0
+        ;;
+esac
+
 # shellcheck source=scripts/lib/component-platforms.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/component-platforms.sh"
 # shellcheck source=scripts/lib/component-builds.sh
@@ -90,7 +98,7 @@ PUSH_LATEST="${PUSH_LATEST:-true}"
 # `--cache-to` is push-mode only and why nothing here forces the remote builder.
 BUILD_CACHE_REGISTRY="${BUILD_CACHE_REGISTRY:-false}"
 
-# Print the buildx invocations and exit without building.
+# Print each leg's resolved Bake definition (`bake --print`) and build nothing.
 DRY_RUN="${DRY_RUN:-false}"
 
 # Build identity baked into the images. The backend build context is ./backend,

@@ -30,7 +30,7 @@ from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from tests.conftest import TestingSessionLocal
 from tests.conftest import engine
-from tests.user_owned_rows import make_user
+from tests.fixtures.user_owned_rows import make_user
 
 _WRITE_VERBS = ("INSERT", "UPDATE", "DELETE")
 

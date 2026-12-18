@@ -24,13 +24,13 @@ from app.api.endpoints.auth.mfa_tokens import _user_can_setup_mfa
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.auth_settings import DynamicAuthSettings
 from app.auth.direct_auth import create_access_token as direct_create_token
 from app.auth.password_aging import get_days_until_expiration
 from app.auth.password_aging import is_password_expired
 from app.auth.service_accounts import assert_interactive_account
 from app.auth.token_service import token_service
 from app.auth.utils import local_password_allowed
-from app.core.auth_settings import DynamicAuthSettings
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.auth_types import AUTH_TYPE_OIDC
 from app.core.auth_types import AUTH_TYPE_PKI

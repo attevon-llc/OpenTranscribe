@@ -28,8 +28,9 @@ from app_plan import assert_no_seq_scan
 from app_plan import capture
 from plan_worlds import LIBRARY_SEED
 
+from app.auth import auth_config_queries
+from app.auth.auth_config_service import AUDIT_KEYSET
 from app.services.accounts import user_queries as uq
-from app.services.auth import auth_config_queries as acq
 from app.services.auth import auth_mail_queries as amq
 from app.services.auth import auth_token_queries as atq
 from app.services.auth import demo_session_queries as dsq
@@ -38,7 +39,6 @@ from app.services.auth import group_mapping_queries as gmq
 from app.services.auth import invitation_queries as iq
 from app.services.auth import mfa_queries as mq
 from app.services.auth import session_cap_queries as scq
-from app.services.auth.auth_config_service import AUDIT_KEYSET
 
 pytestmark = pytest.mark.unit
 
@@ -49,10 +49,12 @@ def _calls(db: Any, h: Any) -> dict[str, Callable[[], object]]:
     uid = h["big_a"]
     now = datetime.now(UTC)
     return {
-        "get_config": lambda: acq.get_config(db, "ldap_enabled"),
-        "list_category": lambda: acq.list_category(db, "ldap"),
-        "existing_config_keys": lambda: acq.existing_config_keys(db, ["a", "b", "c"]),
-        "audit_rows": lambda: acq.audit_rows(
+        "get_config": lambda: auth_config_queries.get_config(db, "ldap_enabled"),
+        "list_category": lambda: auth_config_queries.list_category(db, "ldap"),
+        "existing_config_keys": lambda: auth_config_queries.existing_config_keys(
+            db, ["a", "b", "c"]
+        ),
+        "audit_rows": lambda: auth_config_queries.audit_rows(
             db,
             config_key=None,
             config_keys=["a", "b"],
@@ -125,7 +127,7 @@ def test_the_batched_reads_issue_one_statement_however_many_keys(seed_session, s
     for count in (3, 300):
         keys = [f"key_{i}" for i in range(count)]
         for call in (
-            lambda keys=keys: acq.existing_config_keys(db, keys),
+            lambda keys=keys: auth_config_queries.existing_config_keys(db, keys),
             lambda ids=ids * (count // 3): uq.get_email_by_user_id(db, ids),
         ):
             statements = [c for c in capture(db, call) if "SAVEPOINT" not in c.statement.upper()]

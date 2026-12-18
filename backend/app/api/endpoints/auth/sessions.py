@@ -493,7 +493,7 @@ async def logout_all_sessions(
     gating it would leave a rejected or expired account's refresh tokens rotating
     with no way for the user to kill them. ``dependencies.py`` already lists this
     path in both ``PASSWORD_CHANGE_EXEMPT_PATHS`` and ``BANNER_EXEMPT_PATHS`` for
-    the same reason. Waived in ``tests/unit/test_lifecycle_gate_coverage.py``.
+    the same reason. Waived in ``tests/unit/startup/test_lifecycle_gate_coverage.py``.
 
     Args:
         request: FastAPI request object

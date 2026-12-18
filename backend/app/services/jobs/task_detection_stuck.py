@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.broker_orphans import dead_unqueued_run_ids
 from app.core.enums import FileStatus
+from app.core.task_config import RECOVERY_SWEEP_BATCH_SIZE
 from app.core.task_config import TaskRecoveryConfig
 from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
 from app.core.task_liveness import RunState
@@ -62,7 +63,7 @@ class TaskDetectionStuckMixin:
 
         # Find potentially stuck tasks
         potential_stuck_tasks = task_row_queries.active_tasks_not_updated_since(
-            db, stale_time, with_file=True
+            db, stale_time, limit=RECOVERY_SWEEP_BATCH_SIZE, with_file=True
         )
 
         # Filter based on duration. A transcription's Task row is created when it is
@@ -113,7 +114,9 @@ class TaskDetectionStuckMixin:
         stuck_threshold = now - timedelta(minutes=5)  # Files stuck for 5+ minutes
 
         # Get PROCESSING files with stale task_last_update — filter in SQL
-        processing_files = file_job_queries.processing_files_with_stale_update(db, stuck_threshold)
+        processing_files = file_job_queries.processing_files_with_stale_update(
+            db, stuck_threshold, limit=RECOVERY_SWEEP_BATCH_SIZE
+        )
 
         if not processing_files:
             logger.info("Identified 0 stuck files without active Celery tasks")
@@ -230,7 +233,9 @@ class TaskDetectionStuckMixin:
         """
         cutoff_time = datetime.now(UTC) - timedelta(hours=self.config.ORPHANED_TASK_THRESHOLD)
 
-        candidates = task_row_queries.active_tasks_not_updated_since(db, cutoff_time)
+        candidates = task_row_queries.active_tasks_not_updated_since(
+            db, cutoff_time, limit=RECOVERY_SWEEP_BATCH_SIZE
+        )
 
         # A transcription quiet for an hour is usually just waiting for a GPU worker; only
         # one that is provably dead is orphaned (#1020).
@@ -274,7 +279,7 @@ class TaskDetectionStuckMixin:
         now = datetime.now(UTC)
         stuck_threshold = now - timedelta(minutes=5)
         abandoned_files = file_job_queries.abandoned_file_candidates(
-            db, stuck_threshold, load_user=True
+            db, stuck_threshold, limit=RECOVERY_SWEEP_BATCH_SIZE, load_user=True
         )
 
         # Filter to only include files with no truly active tasks.
@@ -378,7 +383,9 @@ class TaskDetectionStuckMixin:
         now = datetime.now(UTC)
         stuck_threshold = now - timedelta(minutes=5)
 
-        processing_files = file_job_queries.abandoned_file_candidates(db, stuck_threshold)
+        processing_files = file_job_queries.abandoned_file_candidates(
+            db, stuck_threshold, limit=RECOVERY_SWEEP_BATCH_SIZE
+        )
 
         # Batch-fetch all active tasks for processing files (avoids N+1)
         proc_file_ids = [mf.id for mf in processing_files]

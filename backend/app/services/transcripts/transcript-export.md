@@ -19,7 +19,7 @@ added to `VALID_FORMATS` without a builder used to be silently served as CSV.
   (the backend stays translation-free; the labels the frontend sends cover only the transcript lines).
 - **JSON v2** — `schemas/transcript_export_v2.TranscriptExportV2` is the one model: the exporter builds it, the importer (L-IMP2)
   reads it, and the published JSON Schema `docs-site/static/schemas/opentranscribe-transcript-v2.json` is generated from it by
-  `scripts/build/generate-transcript-schema.py --write` (`--check` runs in `tests/unit/test_json_export_v2.py`). v1 fields (`filename`,
+  `scripts/build/generate-transcript-schema.py --write` (`--check` runs in `tests/unit/transcript_import/test_json_export_v2.py`). v1 fields (`filename`,
   `duration`, `segments[].speaker`) stay, so a v1 reader still reads a v2 file. `summary.data` is the masked summary without its
   top-level `metadata`; `summary.template` is that block's stamp.
 - **`words` carry the ORIGINAL words**, so a segment's timings are written only when masking left its text unchanged, and only

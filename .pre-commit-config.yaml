@@ -46,7 +46,7 @@ repos:
       # test_saml_sp.py hands the SP config builder a placeholder PEM whose body is the word
       # `fake`: the header is real, the key is not.
       - id: detect-private-key
-        exclude: ^backend/tests/unit/test_saml_sp\.py$
+        exclude: ^backend/tests/unit/auth/test_saml_sp\.py$
 
   # Python formatting and linting with Ruff (replaces Black, isort, flake8). One lint base, the root
   # pyproject.toml (single quotes); backend/pyproject.toml `extend`s it and changes only what the
@@ -59,9 +59,9 @@ repos:
     hooks:
       - id: ruff-check
         args: [--fix, --show-fixes]
-        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/|^engine/crates/.*\.py$
+        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes|deploy/helm/tests)/|^engine/crates/.*\.py$
       - id: ruff-format
-        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/|^engine/crates/.*\.py$
+        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes|deploy/helm/tests)/|^engine/crates/.*\.py$
 
   # A `# type:` comment is invisible to mypy's strict settings and to readers; use an annotation.
   - repo: https://github.com/pre-commit/pygrep-hooks
@@ -75,7 +75,7 @@ repos:
   # ships py.typed but is missing here resolves to Any, so the hook passes code that
   # backend/venv/bin/mypy rejects (#1271: 0 findings from the hook against 55 from the venv over
   # the same 2,269 files). The contract, enforced by
-  # backend/tests/unit/test_precommit_mypy_env_parity.py (do not hand-maintain it from memory):
+  # backend/tests/unit/tooling/test_precommit_mypy_env_parity.py (do not hand-maintain it from memory):
   #   * `rev` equals the mypy== pin in backend/requirements-dev.txt;
   #   * every dependency is an exact pin equal to backend/requirements*.txt;
   #   * every module under backend/ whose distribution ships py.typed is listed here, except the
@@ -169,7 +169,7 @@ repos:
   # Frontend formatting with Prettier. pre-commit/mirrors-prettier is archived, so prettier runs as
   # a local node hook (https://pre-commit.com/#node): pre-commit installs exactly the pinned
   # `prettier@` below, which must equal frontend/package.json's prettier
-  # (backend/tests/unit/test_prettier_hook_version_parity.py).
+  # (backend/tests/unit/tooling/test_prettier_hook_version_parity.py).
   # Svelte files are formatted by prettier-plugin-svelte (README:
   # https://github.com/sveltejs/prettier-plugin-svelte; 4.x is the line for prettier 3 with
   # Svelte 5), pinned here and in frontend/package.json to the same version, with `svelte` as its
@@ -210,7 +210,7 @@ repos:
   # [pre-commit] — so demoting the build without adding the second CI invocation would have
   # deleted the frontend build from CI while leaving the workflow green.
   # `.github/workflows/pre-commit.yml` runs both stages, and
-  # backend/tests/unit/test_precommit_stage_ci_parity.py fails if that ever stops being true.
+  # backend/tests/unit/tooling/test_precommit_stage_ci_parity.py fails if that ever stops being true.
   - repo: local
     hooks:
       - id: frontend-check
@@ -318,6 +318,16 @@ repos:
         entry: quay.io/helmpack/chart-testing:v3.15.0@sha256:54317f2d93730ea9ca1236e3d79cd95d74110b8d733b6ab124e5829209b5f4e4 helm lint --strict deploy/helm/opentranscribe -f deploy/helm/opentranscribe/ci/cpu-values.yaml
         pass_filenames: false
         files: ^deploy/helm/
+      # The whole chart gate, push stage: the same deploy/helm/tests/static.sh the helm.yml workflow runs
+      # (helm lint, kubeconform, schema, ct lint, trivy config, compose parity). CI skips this hook
+      # in pre-commit.yml (CHART_GATE_HOOKS) because helm.yml already runs it.
+      - id: helm-static
+        name: Chart static checks (lint, kubeconform, schema, ct, trivy, compose parity)
+        language: system
+        entry: deploy/helm/tests/static.sh
+        pass_filenames: false
+        files: ^(deploy/helm/|docker-compose\.yml$|deploy/compose/docker-compose\.prod\.yml$|VERSION$)
+        stages: [pre-push]
       # The chart README is generated from values.yaml by helm-docs; the hook regenerates it and
       # pre-commit fails the commit when that changed the file (stage the regenerated README).
       # https://github.com/norwoodj/helm-docs/tree/v1.16.1
@@ -837,6 +847,18 @@ repos:
         language: system
         pass_filenames: false
         files: ^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
+      - id: env-reference-current
+        name: environment variable reference matches the code
+        entry: backend/venv/bin/python scripts/build/generate-env-reference.py --check
+        language: system
+        pass_filenames: false
+        files: ^(backend/app/.*\.py|docker-compose\.yml|deploy/compose/.*\.yml|opentranscribe\.sh|setup-opentranscribe\.sh|opentr\.sh|scripts/(lib|ops)/[^/]+\.sh|scripts/lib/admin-editable-env\.txt|frontend/src/.*\.(ts|svelte)|\.env\.example|docs-site/docs/configuration/environment-variables\.md|scripts/build/generate-env-reference\.py)$
+      - id: cli-reference-current
+        name: command line reference page matches the contract snapshot
+        entry: backend/venv/bin/python scripts/build/generate-cli-reference.py --check
+        language: system
+        pass_filenames: false
+        files: ^(backend/tests/unit/snapshots/contracts/current\.txt|docs-site/docs/configuration/cli-reference\.md|scripts/build/generate-cli-reference\.py)$
       - id: guard-yaml-lint
         name: YAML lint ratchet (yamllint, baselined)
         entry: python scripts/guards/check_yaml_lint.py
@@ -996,7 +1018,7 @@ repos:
         entry: python3 scripts/guards/audit-tests.py backend/tests
         language: system
         pass_filenames: false
-        files: ^(backend/tests/.*\.py|backend/tests/audit-allowlist\.txt|scripts/guards/audit-tests\.py|scripts/guards/audit_tests/.*\.py)$
+        files: ^(backend/tests/.*\.py|backend/tests/parity/audit-allowlist\.txt|scripts/guards/audit-tests\.py|scripts/guards/audit_tests/.*\.py)$
 
   # DB session-lifetime gate (issue #440) — a session held across slow non-DB work keeps a
   # transaction open, and a plain SELECT holds ACCESS SHARE for its life. That QUEUES
@@ -1182,17 +1204,9 @@ repos:
     hooks:
       - id: shfmt
         args: [--write, --indent, '4', --case-indent]
-        # NOT formatted, on purpose (28 scripts; formatting them was tried and measured):
-        #   - 25 are read as text by unit tests (backend/tests/unit/test_opentr_*, test_release_*,
-        #     test_test_matrix_*, test_run_integration_tests_*, ...) that regex their layout: the
-        #     6-space `case` arms of opentr.sh, indentation-anchored function bodies, line patterns
-        #     in the release-tests scenarios. Reformatting breaks them (78 failures measured).
-        #   - 3 would grow past their scripts/guards/baselines/file_size.txt entry, which may
-        #     only shrink: run-mutation-tests.sh, update-visual-baselines.sh,
-        #     fetch-rag-eval-data.sh (which also has unquoted array keys shfmt cannot parse).
-        # To bring one in: update the tests that parse it, split it under its size baseline, then
-        # delete it from this list.
-        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/lib/common\.sh|scripts/test/e2e/update\-visual\-baselines\.sh|scripts/bench/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/bench/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/test/run\-dev\-tests\.sh|scripts/test/run\-integration\-tests\.sh|scripts/test/run\-mutation\-tests\.sh|scripts/test/test\-matrix\.sh|setup\-opentranscribe\.sh)$
+        # Keys of an associative-array literal that contain `-` or `.` must be quoted
+        # (`["mock-llm"]=x`): shfmt parses an unquoted `[mock-llm]` subscript as arithmetic and
+        # rewrites it to `[mock - llm]`, a different key.
 
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html
@@ -1272,7 +1286,7 @@ repos:
       # :latest with no lite image — would have sailed through with nothing running.
       #
       # It is kept honest from both ends by
-      # backend/tests/unit/test_precommit_hook_file_scope.py: the suite declares its own
+      # backend/tests/unit/tooling/test_precommit_hook_file_scope.py: the suite declares its own
       # subjects in a SUBJECT_FILES array, that test asserts this regex selects every entry,
       # AND that the array itself lists every repo path the script actually reads. Add a
       # subject to the suite and forget either place and the unit suite fails.
@@ -1281,7 +1295,7 @@ repos:
         entry: scripts/test/selftests/test-publish-platforms.sh
         language: system
         pass_filenames: false
-        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(build/docker-build-push\.sh|engine/engine-image-build\.sh|security/security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh|docker-build-push/(platforms|build-args)\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|test/selftests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
+        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.prod|app/services/asr/factory\.py)|scripts/(build/(docker-build-push\.sh|docker-bake\.hcl)|engine/engine-image-build\.sh|security/security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh|component-platforms\.sh|docker-build-push/(platforms|build-args)\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|test/selftests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
 
   # Rust gates of the native Whisper spike crate (fmt, clippy -D warnings, test --locked, doc,
   # deny). Scoped to that crate only: workspace-wide hooks for `tools/engine-spikes/` replace

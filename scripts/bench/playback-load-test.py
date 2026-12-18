@@ -59,7 +59,7 @@ UPLOAD_PREFIX = 'loadtest-'
 _EXTINF = re.compile(r'#EXTINF:([0-9.]+)')
 
 
-# --- pure helpers (unit-tested: backend/tests/unit/test_playback_load_test.py) ---------------
+# --- pure helpers (unit-tested: backend/tests/unit/tooling/test_playback_load_test.py) ---------------
 
 
 def percentile(values: list[float], q: float) -> float:

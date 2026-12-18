@@ -9,12 +9,12 @@ call a small set of API routes without a person signing in. It can do less than 
 holds only the scopes it was issued, it expires, it can be revoked at any time, and it has its own
 rate and job limits.
 
-:::note[API first, admin screen next]
-The admin API below is complete. The Settings → Authentication → **Service tokens** tab that
-drives it lands in the same release; until then use the API with a super_admin session.
-:::
+The **Service tokens** tab of Settings → Authentication drives the admin API below
+(super_admin); the API can be used directly with a super_admin session.
 
 ## Service accounts
+
+{/*shot: auth-service-tokens*/}
 
 Tokens belong to a **service account**, not to a person. A service account:
 

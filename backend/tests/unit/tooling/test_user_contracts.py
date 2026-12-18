@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import common_text
+from tests.unit.support._shell_extract import common_text
 
 ROOT = Path(__file__).resolve().parents[4]
 SNAPSHOTS = ROOT / "backend" / "tests" / "unit" / "snapshots" / "contracts"

@@ -172,7 +172,7 @@ FRESH_LLM_TEST_PORT_VARS=(
 # deploy/compose/dev/docker-compose.pki-dev.yml publishes BOTH — declares no container_name (backend
 # and frontend are already re-pinned by FRESH_NAMED_SERVICES), but DOES publish
 # ports, so the --with-pki exemption in
-# backend/tests/unit/test_opentr_fresh_aux_isolation.py was wrong (issue: PKI
+# backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py was wrong (issue: PKI
 # test-env injection design doc, finding #5) and is isolated here instead.
 FRESH_PKI_PORT_VARS=(
     "PKI_HTTPS_PORT=5182" # PKI nginx mTLS listener  → :8443

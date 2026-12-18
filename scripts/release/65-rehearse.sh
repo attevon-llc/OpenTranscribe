@@ -1,8 +1,9 @@
 #!/bin/bash
 # shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6); the interrupt handler is called only from it
-# The four release scenarios: D the model downloader from a cold cache, then A fresh
-# install, B upgrade from the previous release, and C the lite (CPU-only, cloud-ASR)
-# deployment. D runs first because A seeds its model cache from D's output.
+# The five release scenarios: D the model downloader from a cold cache, then A fresh
+# install, B upgrade from the previous release, C the lite (CPU-only, cloud-ASR)
+# deployment, and H the Helm chart on throwaway k3d clusters (CPU, then GPU). D runs first
+# because A seeds its model cache from D's output.
 #
 # This is the stage that proves the release, and the only one that needs the live
 # stack STOPPED — the scenarios run under the installer's stock container names
@@ -45,7 +46,9 @@ cd "$REPO_ROOT" || exit 2
 # beside `scan`, and a later full `rehearse` reuses the evidence when it is still valid. It
 # stops no stack, records no criteria and exits 0 only when D's own run exited 0.
 COLD_ONLY=false
-if [[ "${1:-}" == "--cold-cache-only" ]]; then COLD_ONLY=true; shift; fi
+if [[ "${1:-}" == "--cold-cache-only" ]]; then
+    COLD_ONLY=true; shift
+fi
 
 VERSION="${1:-${RELEASE_VERSION:-}}"
 JSON_OUT="${JSON_OUT:-false}"
@@ -53,7 +56,11 @@ JSON_OUT="${JSON_OUT:-false}"
 # --patch resolved a waivable patch delta. Empty on every other invocation, so
 # the normal path below is completely unaffected.
 PATCH_SKIP_REASON="${OT_PATCH_SKIP_REASON:-}"
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
 
 # Severities come from release-criteria.yaml; the pass/fail outcome comes from here. See
 # criteria-lib.sh — the contract is bidirectional, so an id recorded but not declared, or
@@ -126,8 +133,8 @@ teardown_scenario_stack_on_interrupt() {
     # splatting a command substitution is fragile (SC2046). `-r` makes an empty list a
     # no-op instead of invoking docker with no arguments.
     printf '%s\n' "$stragglers" | xargs -r docker stop >/dev/null 2>&1 || true
-    docker ps -aq --filter "label=com.opentranscribe.release-test" 2>/dev/null \
-        | xargs -r docker rm >/dev/null 2>&1 || true
+    docker ps -aq --filter "label=com.opentranscribe.release-test" 2>/dev/null |
+        xargs -r docker rm >/dev/null 2>&1 || true
 
     local leftover_vols
     leftover_vols="$(docker volume ls -q --filter "name=^opentranscribe_" 2>/dev/null || true)"
@@ -142,8 +149,8 @@ teardown_scenario_stack_on_interrupt() {
 # seeded from it, and from the EXIT trap on every other path.
 purge_cold_cache() {
     [[ -n "$COLD_CACHE_ROOT" && -d "$COLD_CACHE_ROOT/cache" ]] || return 0
-    TEST_ROOT="$COLD_CACHE_ROOT" ./scripts/release-tests/test-cold-model-download.sh --purge-cache --yes >/dev/null 2>&1 \
-        || echo -e "${YELLOW}could not remove $COLD_CACHE_ROOT/cache — remove it by hand${NC}" >&2
+    TEST_ROOT="$COLD_CACHE_ROOT" ./scripts/release-tests/test-cold-model-download.sh --purge-cache --yes >/dev/null 2>&1 ||
+        echo -e "${YELLOW}could not remove $COLD_CACHE_ROOT/cache — remove it by hand${NC}" >&2
 }
 
 restore_live_stack() {
@@ -158,7 +165,7 @@ restore_live_stack() {
     # Deferred restores (RELEASE_DEFER_STACK_RESTORE=1) leave the stack down for `smoke`; see
     # live-stack-lib.sh. A stack the operator stopped by hand is never started here.
     local stopped_by_us="$STACK_STOPPED_BY_US"
-    STACK_STOPPED_BY_US=false   # idempotent: EXIT fires after an explicit call
+    STACK_STOPPED_BY_US=false # idempotent: EXIT fires after an explicit call
     lsl_restore_after_stage "$VERSION" "$stopped_by_us"
 }
 # On EXIT so an aborted or failed scenario still puts the host back. INT/TERM too: a
@@ -224,7 +231,9 @@ scenario_d_run() {
 cold_evidence_reusable() {
     [[ -z "${COLD_CACHE_ROOT:-}" && -f "$COLD_ROOT_FILE" && -f "$COLD_IMAGE_FILE" ]] || return 1
     local root recorded current criterion seen
-    root="$(<"$COLD_ROOT_FILE")"; recorded="$(<"$COLD_IMAGE_FILE")"; current="$(backend_image_id)"
+    root="$(<"$COLD_ROOT_FILE")"
+    recorded="$(<"$COLD_IMAGE_FILE")"
+    current="$(backend_image_id)"
     [[ -n "$recorded" && "$recorded" == "$current" && -d "$root" ]] || return 1
     for criterion in download weights; do
         seen="$(python3 "$COLD_CACHE_ORACLE" outcome --root "$root" --criterion "$criterion" || true)"
@@ -245,12 +254,12 @@ if [[ "$COLD_ONLY" == "true" ]]; then
         exit 0
     fi
     mkdir -p "$COLD_STATE_DIR"
-    rm -f "$COLD_ROOT_FILE" "$COLD_IMAGE_FILE"   # never leave a stale pair beside a new run
+    rm -f "$COLD_ROOT_FILE" "$COLD_IMAGE_FILE" # never leave a stale pair beside a new run
     cold_image_before="$(backend_image_id)"
     scenario_d_run
     if [[ $cold_rc -eq 0 && -n "$cold_image_before" ]]; then
-        printf '%s\n' "$COLD_CACHE_ROOT" > "$COLD_ROOT_FILE"
-        printf '%s\n' "$cold_image_before" > "$COLD_IMAGE_FILE"
+        printf '%s\n' "$COLD_CACHE_ROOT" >"$COLD_ROOT_FILE"
+        printf '%s\n' "$cold_image_before" >"$COLD_IMAGE_FILE"
     fi
     exit $cold_rc
 fi
@@ -319,16 +328,21 @@ fi
 # --- END stock-port-owners-check ---
 record live-stack-stopped pass
 
-fresh_rc=0; upgrade_rc=0; lite_rc=0
+fresh_rc=0
+upgrade_rc=0
+lite_rc=0
 # Scenario A once per footprint (plan 05, FP-5). `standard` is the run above, with no footprint named;
 # tiny and small are two more runs of the same scenario. Each writes one record to this file.
-fp_tiny_rc=0; fp_small_rc=0; fp_teardown_rc=0
+fp_tiny_rc=0
+fp_small_rc=0
+fp_teardown_rc=0
 FOOTPRINT_RECORDS="$REPO_ROOT/.release/${VERSION}/footprints.tsv"
 # shellcheck source=scripts/release-tests/lib/footprint-row.sh
 source "$REPO_ROOT/scripts/release-tests/lib/footprint-row.sh"
 # The sources Scenario B upgrades from, and the file its phase 17b writes one verdict line per variant
 # and source to (scripts/release-tests/lib/upgrade-variants.sh). Both stay empty when nothing ran.
-upgrade_sources=(); UPGRADE_VARIANT_VERDICT_FILE=""
+upgrade_sources=()
+UPGRADE_VARIANT_VERDICT_FILE=""
 # Scenario C's teardown status. Separate from lite_rc on purpose — whether the lite
 # deployment works is a fact about the RELEASE; whether this host then released its ports
 # is a fact about the HOST. It still reaches the exit-code aggregation below, because
@@ -337,6 +351,8 @@ upgrade_sources=(); UPGRADE_VARIANT_VERDICT_FILE=""
 # does. Initialised here, not in the branch, so a --patch waiver (which runs no scenarios
 # at all) still has it defined under `set -u`.
 lite_teardown_rc=0
+# Scenario H's two installs (deploy/helm/tests). 0 here, like the others, so a --patch waiver has them.
+helm_cpu_rc=0; helm_gpu_rc=0
 
 # Names still held by a previous scenario's stack, as a single string ("" = none).
 #
@@ -352,7 +368,7 @@ rehearse_timed() {
     local label="$1" t0=$SECONDS rc=0; shift
     echo -e "${BLUE}${label} started $(date -u +%FT%TZ)${NC}" >&2
     "$@" || rc=$?
-    echo -e "${BLUE}${label} done duration_s=$(( SECONDS - t0 )) rc=${rc}${NC}" >&2
+    echo -e "${BLUE}${label} done duration_s=$((SECONDS - t0)) rc=${rc}${NC}" >&2
     return "$rc"
 }
 
@@ -509,8 +525,8 @@ else
         echo -e "${BLUE}Rehearsing the deployment files from branch: ${TO_BRANCH}${NC}" >&2
     fi
 
-
-    mkdir -p "$(dirname "$FOOTPRINT_RECORDS")"; rm -f "$FOOTPRINT_RECORDS"
+    mkdir -p "$(dirname "$FOOTPRINT_RECORDS")"
+    rm -f "$FOOTPRINT_RECORDS"
     export FOOTPRINT_RECORDS_FILE="$FOOTPRINT_RECORDS"
     echo -e "${BLUE}Scenario A — fresh install${NC}" >&2
     rehearse_timed "Scenario A" ./scripts/release-tests/test-fresh-install.sh --yes || fresh_rc=$?
@@ -551,7 +567,8 @@ else
         echo -e "${BLUE}Scenario C — lite (CPU-only) deployment, mocked cloud ASR + mocked LLM${NC}" >&2
         # The demo leg (lib/demo-leg.sh) writes its own verdict here: a distinct criterion,
         # so a red demo start names itself instead of failing "lite-mode" wholesale.
-        DEMO_LEG_VERDICT_FILE="$(mktemp -t ot-demo-leg.XXXXXX)"; : > "$DEMO_LEG_VERDICT_FILE"
+        DEMO_LEG_VERDICT_FILE="$(mktemp -t ot-demo-leg.XXXXXX)"
+        : >"$DEMO_LEG_VERDICT_FILE"
         export DEMO_LEG_VERDICT_FILE
         rehearse_timed "Scenario C" ./scripts/release-tests/test-lite-mode.sh --yes || lite_rc=$?
     fi
@@ -578,6 +595,31 @@ else
         echo -e "${YELLOW}The NEXT rehearsal will refuse to start until it is gone. Clean up with:${NC}" >&2
         echo -e "${YELLOW}    ./scripts/release-tests/test-lite-mode.sh --cleanup --yes${NC}" >&2
     fi
+
+    # Scenario H — the Helm chart (plan 14 "Test leg", steps 2 and 3): deploy/helm/tests/install-cpu.sh,
+    # then install-gpu.sh, back to back, never two clusters at once. Each creates a uniquely named,
+    # labelled k3d cluster, loads this release's own host legs (no first-party pull), installs with
+    # `helm install --wait`, runs the smoke and `helm test`, uninstalls, and deletes only its cluster.
+    # The GPU is the one UUID in OT_HELM_GPU_UUID, reserved by the operator first (host lock); unset,
+    # the GPU install did not run, which is not-measured and blocks like a failure.
+    helm_aliases="$(mktemp -t ot-helm-aliases.XXXXXX)"
+    # shellcheck source=deploy/helm/tests/lib/release-images.sh
+    source "$REPO_ROOT/deploy/helm/tests/lib/release-images.sh"
+    if mapfile -t helm_images < <(hr_chart_images "$REPO_ROOT/.release/${VERSION}/legs.tsv" "$VERSION" "$helm_aliases") &&
+        ((${#helm_images[@]} == 3)); then
+        echo -e "${BLUE}Scenario H — Helm chart, CPU install${NC}" >&2
+        rehearse_timed "Scenario H (cpu)" deploy/helm/tests/install-cpu.sh --yes "${helm_images[@]}" || helm_cpu_rc=$?
+        if [[ -n "${OT_HELM_GPU_UUID:-}" ]]; then
+            echo -e "${BLUE}Scenario H — Helm chart, GPU install on ${OT_HELM_GPU_UUID}${NC}" >&2
+            rehearse_timed "Scenario H (gpu)" deploy/helm/tests/install-gpu.sh --yes "${helm_images[@]}" || helm_gpu_rc=$?
+        else
+            echo -e "${YELLOW}Scenario H: OT_HELM_GPU_UUID is not set; the GPU install did not run${NC}" >&2
+            helm_gpu_rc=3
+        fi
+    else
+        helm_cpu_rc=3; helm_gpu_rc=3
+    fi
+    hr_remove_aliases "$helm_aliases"
 fi
 
 # Gap 2 (RELEASE_SPEED_PLAN section 6): the frontend/docs arm64 legs were scanned and
@@ -587,8 +629,8 @@ fi
 # daemon (built with --load), so it is streamed to the remote daemon first (small nginx
 # images). Prints "<outcome><TAB><detail>"; never exits the stage by itself.
 HOST_ONLY=0
-if [[ "${RELEASE_HOST_ARCH_ONLY:-}" == "1" || "${RELEASE_HOST_ARCH_ONLY:-}" == "true" \
-      || -f "$REPO_ROOT/.release/${VERSION}/host-arch-only" ]]; then
+if [[ "${RELEASE_HOST_ARCH_ONLY:-}" == "1" || "${RELEASE_HOST_ARCH_ONLY:-}" == "true" ||
+    -f "$REPO_ROOT/.release/${VERSION}/host-arch-only" ]]; then
     HOST_ONLY=1
 fi
 arm64_web_legs_outcome() {
@@ -599,7 +641,7 @@ arm64_web_legs_outcome() {
     if [[ -n "$PATCH_SKIP_REASON" ]]; then
         printf 'not-measured\t%s\n' "$PATCH_SKIP_REASON"; return
     fi
-    if (( HOST_ONLY )); then
+    if ((HOST_ONLY)); then
         printf 'not-measured\thost-arch-only build: no arm64 legs to run\n'; return
     fi
     if ! docker context inspect "$ctx" >/dev/null 2>&1; then
@@ -627,10 +669,10 @@ arm64_web_legs_outcome() {
         if ! why="$(docker --context "$ctx" run --rm ${hosts[@]+"${hosts[@]}"} "$tag" nginx -t 2>&1)"; then
             failed+=("${tag}: nginx -t failed on arm64: $(grep -m1 'emerg' <<<"$why" || true)")
         fi
-    done < "$legs"
-    if (( ${#failed[@]} )); then
+    done <"$legs"
+    if ((${#failed[@]})); then
         printf 'fail\t%s\n' "${failed[*]}"
-    elif (( checked == 0 )); then
+    elif ((checked == 0)); then
         printf 'not-measured\tlegs.tsv lists no frontend/docs arm64 leg\n'
     else
         printf 'pass\t%d arm64 web leg(s) ran nginx -t\n' "$checked"
@@ -654,7 +696,7 @@ scenario_outcome() {
     fi
     case "$rc" in
         0) echo pass ;;
-        3|4) echo not-measured ;;
+        3 | 4) echo not-measured ;;
         *) echo fail ;;
     esac
 }
@@ -665,9 +707,13 @@ record fresh-install "$(scenario_outcome "$fresh_rc" "$PATCH_SKIP_REASON")" \
 # that passed but left no record (or a deleted one) is a fail, never a pass.
 footprint_outcome() {
     local name="$1" rc="$2" word
-    [[ -z "$PATCH_SKIP_REASON" ]] || { printf 'not-measured\t%s\n' "$PATCH_SKIP_REASON"; return; }
+    [[ -z "$PATCH_SKIP_REASON" ]] || {
+        printf 'not-measured\t%s\n' "$PATCH_SKIP_REASON"; return
+    }
     word="$(scenario_outcome "$rc" "")"
-    [[ "$word" == pass ]] || { printf '%s\ttest-fresh-install.sh --footprint %s rc=%s\n' "$word" "$name" "$rc"; return; }
+    [[ "$word" == pass ]] || {
+        printf '%s\ttest-fresh-install.sh --footprint %s rc=%s\n' "$word" "$name" "$rc"; return
+    }
     fpr_outcome "$FOOTPRINT_RECORDS" "$name" "$(git rev-parse --short HEAD)"
 }
 fp_standard_line="$(footprint_outcome standard "$fresh_rc")"
@@ -686,21 +732,30 @@ record upgrade-from-previous "$(scenario_outcome "$upgrade_rc" "$PATCH_SKIP_REAS
 # source with no line (phase 17b never ran, or --no-variants) is not-measured, never a pass.
 variant_outcome() {
     local src variant line failed=() missing=()
-    [[ -z "$PATCH_SKIP_REASON" ]] || { printf 'not-measured\t%s\n' "$PATCH_SKIP_REASON"; return; }
-    ((${#upgrade_sources[@]})) || { printf 'not-measured\tScenario B listed no upgrade source\n'; return; }
+    [[ -z "$PATCH_SKIP_REASON" ]] || {
+        printf 'not-measured\t%s\n' "$PATCH_SKIP_REASON"; return
+    }
+    ((${#upgrade_sources[@]})) || {
+        printf 'not-measured\tScenario B listed no upgrade source\n'; return
+    }
     for src in "${upgrade_sources[@]}"; do
         for variant in "$@"; do
             line=""
             [[ -s "$UPGRADE_VARIANT_VERDICT_FILE" ]] &&
                 line="$(awk -F'\t' -v v="$variant" -v s="$src" '$1 == v && $2 == s { l = $0 } END { print l }' "$UPGRADE_VARIANT_VERDICT_FILE")"
-            if [[ -z "$line" ]]; then missing+=("${variant} from ${src}")
-            elif [[ "$(cut -f3 <<<"$line")" != pass ]]; then failed+=("${variant} from ${src}: $(cut -f4 <<<"$line")")
+            if [[ -z "$line" ]]; then
+                missing+=("${variant} from ${src}")
+            elif [[ "$(cut -f3 <<<"$line")" != pass ]]; then
+                failed+=("${variant} from ${src}: $(cut -f4 <<<"$line")")
             fi
         done
     done
-    if ((${#failed[@]})); then printf 'fail\t%s\n' "${failed[*]}"
-    elif ((${#missing[@]})); then printf 'not-measured\tno verdict for %s\n' "${missing[*]}"
-    else printf 'pass\t%s from %s\n' "$*" "${upgrade_sources[*]}"
+    if ((${#failed[@]})); then
+        printf 'fail\t%s\n' "${failed[*]}"
+    elif ((${#missing[@]})); then
+        printf 'not-measured\tno verdict for %s\n' "${missing[*]}"
+    else
+        printf 'pass\t%s from %s\n' "$*" "${upgrade_sources[*]}"
     fi
 }
 b_doc_line="$(variant_outcome doc-unset doc-pinned)"
@@ -717,16 +772,26 @@ record lite-mode "$(scenario_outcome "$lite_rc" "$PATCH_SKIP_REASON")" \
 # The demo leg of Scenario C. Empty/absent verdict = the leg never ran = not-measured, never a pass.
 demo_leg_outcome() {
     local line=""
-    [[ -z "$PATCH_SKIP_REASON" ]] || { printf 'not-measured\t%s\n' "$PATCH_SKIP_REASON"; return; }
+    [[ -z "$PATCH_SKIP_REASON" ]] || {
+        printf 'not-measured\t%s\n' "$PATCH_SKIP_REASON"; return
+    }
     [[ -n "${DEMO_LEG_VERDICT_FILE:-}" && -s "$DEMO_LEG_VERDICT_FILE" ]] && line="$(tail -n 1 "$DEMO_LEG_VERDICT_FILE")"
     case "${line%%$'\t'*}" in
-        pass|fail) printf '%s\n' "$line" ;;
+        pass | fail) printf '%s\n' "$line" ;;
         *) printf 'not-measured\tScenario C wrote no demo-leg verdict\n' ;;
     esac
 }
 demo_line="$(demo_leg_outcome)"
 record lite-demo-overlay "${demo_line%%$'\t'*}" "${demo_line#*$'\t'}" \
     "read the demo leg lines of Scenario C's REPORT.md" "${PATCH_SKIP_REASON:+waived}"
+# Scenario H: one criterion per install. rc 3 (a tool, the host, the GPU or the legs missing) is
+# not-measured, which blocks like a failure: a release that ships the chart needs both green.
+record helm-cpu-install "$(scenario_outcome "$helm_cpu_rc" "$PATCH_SKIP_REASON")" \
+    "${PATCH_SKIP_REASON:-deploy/helm/tests/install-cpu.sh rc=$helm_cpu_rc}" \
+    "read the Scenario H (cpu) output and .claude/tmp/helm-logs/<cluster>/" "${PATCH_SKIP_REASON:+waived}"
+record helm-gpu-install "$(scenario_outcome "$helm_gpu_rc" "$PATCH_SKIP_REASON")" \
+    "${PATCH_SKIP_REASON:-deploy/helm/tests/install-gpu.sh rc=$helm_gpu_rc}" \
+    "reserve an idle GPU, set OT_HELM_GPU_UUID, and read the Scenario H (gpu) output" "${PATCH_SKIP_REASON:+waived}"
 
 # Scenario D, one criterion per question so a red one names what broke. Each reads the
 # scenario's evidence through the oracle; a missing file is not-measured, never a pass.
@@ -754,13 +819,15 @@ cold_fix="read $COLD_CACHE_ROOT/REPORT.md and groups/<group>.log"
 cold_derived=0
 cold_tally() {
     case "${1%%$'\t'*}" in
-        fail)         cold_derived=1 ;;
-        not-measured) (( cold_derived == 1 )) || cold_derived=3 ;;
+        fail) cold_derived=1 ;;
+        not-measured) ((cold_derived == 1)) || cold_derived=3 ;;
     esac
 }
-cold_line="$(cold_outcome download)"; cold_tally "$cold_line"
+cold_line="$(cold_outcome download)"
+cold_tally "$cold_line"
 record cold-cache-model-download "${cold_line%%$'\t'*}" "${cold_line#*$'\t'}" "$cold_fix" "${PATCH_SKIP_REASON:+waived}"
-cold_line="$(cold_outcome weights)"; cold_tally "$cold_line"
+cold_line="$(cold_outcome weights)"
+cold_tally "$cold_line"
 record cold-cache-weights-present "${cold_line%%$'\t'*}" "${cold_line#*$'\t'}" "$cold_fix" "${PATCH_SKIP_REASON:+waived}"
 # A --patch waiver is recorded waived (a warning), exactly like A-C, and moves no exit code.
 if [[ -z "$PATCH_SKIP_REASON" && $cold_rc -eq 0 ]]; then
@@ -771,7 +838,7 @@ fi
 # Gap 2: blocking. An unreachable arm64 host blocks; the recorded override is --force-rehearse "reason".
 arm64_line="$(arm64_web_legs_outcome)"
 arm64_waiver="${PATCH_SKIP_REASON:+waived}"
-(( HOST_ONLY )) && arm64_waiver=waived
+((HOST_ONLY)) && arm64_waiver=waived
 record arm64-web-legs-run "${arm64_line%%$'\t'*}" "${arm64_line#*$'\t'}" \
     "make the arm64 host reachable (docker context remote-arm64) and re-run rehearse, or --force-rehearse \"reason\" (recorded in the ledger)" "$arm64_waiver"
 
@@ -787,14 +854,14 @@ criteria_assert_all_checked
 # rehearsal had run and failed, when none had run at all. `record` above reports; it
 # deliberately does not decide the exit code, so declaring criteria did not change 0/1/3/4.
 rc=0
-if [[ $fresh_rc -eq 4 || $upgrade_rc -eq 4 || $lite_rc -eq 4 || $lite_teardown_rc -eq 4 || $fp_teardown_rc -eq 4 || $fp_tiny_rc -eq 4 || $fp_small_rc -eq 4 || $cold_rc -eq 4 ]]; then
+if [[ $fresh_rc -eq 4 || $upgrade_rc -eq 4 || $lite_rc -eq 4 || $lite_teardown_rc -eq 4 || $fp_teardown_rc -eq 4 || $fp_tiny_rc -eq 4 || $fp_small_rc -eq 4 || $cold_rc -eq 4 || $helm_cpu_rc -eq 4 || $helm_gpu_rc -eq 4 ]]; then
     rc=4
-elif [[ $fresh_rc -eq 3 || $upgrade_rc -eq 3 || $lite_rc -eq 3 || $lite_teardown_rc -eq 3 || $fp_teardown_rc -eq 3 || $fp_tiny_rc -eq 3 || $fp_small_rc -eq 3 || $cold_rc -eq 3 ]]; then
+elif [[ $fresh_rc -eq 3 || $upgrade_rc -eq 3 || $lite_rc -eq 3 || $lite_teardown_rc -eq 3 || $fp_teardown_rc -eq 3 || $fp_tiny_rc -eq 3 || $fp_small_rc -eq 3 || $cold_rc -eq 3 || $helm_cpu_rc -eq 3 || $helm_gpu_rc -eq 3 ]]; then
     rc=3
-elif [[ $fresh_rc -ne 0 || $upgrade_rc -ne 0 || $lite_rc -ne 0 || $lite_teardown_rc -ne 0 || $fp_teardown_rc -ne 0 || $fp_tiny_rc -ne 0 || $fp_small_rc -ne 0 || $cold_rc -ne 0 ]]; then
+elif [[ $fresh_rc -ne 0 || $upgrade_rc -ne 0 || $lite_rc -ne 0 || $lite_teardown_rc -ne 0 || $fp_teardown_rc -ne 0 || $fp_tiny_rc -ne 0 || $fp_small_rc -ne 0 || $cold_rc -ne 0 || $helm_cpu_rc -ne 0 || $helm_gpu_rc -ne 0 ]]; then
     rc=1
 fi
-[[ $rc -eq 0 ]] && echo -e "${GREEN}all four scenarios passed${NC}" >&2
+[[ $rc -eq 0 ]] && echo -e "${GREEN}all five scenarios passed${NC}" >&2
 
 if [[ "$JSON_OUT" == "true" ]]; then
     printf '{"stage":"rehearse","version":"%s","status":"%s","criteria":[%s],"next":%s}\n' \

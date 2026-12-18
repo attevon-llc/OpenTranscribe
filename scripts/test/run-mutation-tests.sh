@@ -83,7 +83,11 @@ VENV_BIN="${OT_MUTATION_VENV:-$BACKEND/venv}/bin"
 #: The directory mutmut runs in, holding its mutants/ cache (a test points it elsewhere). Exported because the sourced lib/mutation-evidence.sh reads it.
 export MUTANTS_ROOT="$BACKEND"
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
 
 # Run artifacts live in the REPO, not /tmp, and the reason is the ratchet.
 #
@@ -135,14 +139,14 @@ declare -A MODULE_PATH=(
 
 declare -A MODULE_TESTS=(
     [spans]="tests/redaction/test_apply_redactions.py tests/redaction/test_apply_redactions_mutants.py tests/redaction/test_span_merge_boundaries.py tests/redaction/test_word_offset_alignment.py tests/redaction/test_non_ascii_masking.py tests/redaction/test_strict_and_shifted_word_offsets.py"
-    [password_policy]="tests/unit/test_auth_config_behaviour.py tests/test_fedramp_compliance.py tests/unit/test_account_lifecycle.py tests/unit/test_auth_policy_source_of_truth.py tests/unit/test_password_policy_controls.py tests/unit/test_password_policy_mutants.py tests/unit/test_password_policy_profiles.py tests/unit/test_password_blocklist_hashes.py tests/unit/test_password_control_wiring.py tests/unit/test_password_policy_config_validation.py tests/unit/test_password_policy_profile_mutants.py"
-    # tests/unit/test_verify_token_claims.py is here because it was WRITTEN from this module's
+    [password_policy]="tests/unit/auth/test_auth_config_behaviour.py tests/api/test_fedramp_compliance.py tests/unit/auth/test_account_lifecycle.py tests/unit/auth/test_auth_policy_source_of_truth.py tests/unit/auth/test_password_policy_controls.py tests/unit/auth/test_password_policy_mutants.py tests/unit/auth/test_password_policy_profiles.py tests/unit/auth/test_password_blocklist_hashes.py tests/unit/auth/test_password_control_wiring.py tests/unit/schemas/test_password_policy_config_validation.py tests/unit/auth/test_password_policy_profile_mutants.py"
+    # tests/unit/auth/test_verify_token_claims.py is here because it was WRITTEN from this module's
     # survivors ("Written from surviving mutants (issue #431)") and then never added to the
     # selection — so the very mutants it kills would have come back as survivors on the next
     # run, which is failure mode 1 (a test that is not selected kills nothing) applied to the
     # fix for failure mode 1. Adding a test file here can only lower a count; leaving one out
     # manufactures findings.
-    [security]="tests/api/endpoints/test_auth_comprehensive.py tests/unit/test_token_type_binding.py tests/test_fips_140_3.py tests/unit/test_bcrypt_test_rounds.py tests/unit/test_local_auth_policy.py tests/unit/test_jwt_algorithm_downgrade.py tests/unit/test_verify_token_claims.py tests/unit/test_security_survivor_mutants.py tests/unit/test_security_password_normalization_mutants.py"
+    [security]="tests/api/endpoints/test_auth_comprehensive.py tests/unit/auth/test_token_type_binding.py tests/api/test_fips_140_3.py tests/unit/core/test_bcrypt_test_rounds.py tests/unit/auth/test_local_auth_policy.py tests/unit/auth/test_jwt_algorithm_downgrade.py tests/unit/auth/test_verify_token_claims.py tests/unit/auth/test_security_survivor_mutants.py tests/unit/core/test_security_password_normalization_mutants.py"
     # ⚠️ THIS LIST IS THE MEASUREMENT. An omitted file is not a smaller run — it is a
     # batch of FALSE survivors that look exactly like real findings. The first run of
     # this target reported 41 survivors in `_enforce_proxy_identity_consistency` and
@@ -155,14 +159,14 @@ declare -A MODULE_TESTS=(
     # the module nor its helpers -- they drive it over HTTP and through the provider
     # registry -- so nothing static could derive them. The coverage pre-flight below
     # measures the property directly instead.
-    [dependencies]="tests/unit/test_route_privilege_tiers.py tests/unit/test_account_lifecycle.py tests/unit/test_account_approval.py tests/unit/test_mfa_enforcement.py tests/unit/test_flower_access.py tests/unit/test_banner_acknowledgment.py tests/unit/test_token_type_binding.py tests/unit/test_access_token_revocation_epoch.py tests/unit/test_credential_gate_fail_closed.py tests/api/test_proxy_auth_endpoint.py tests/test_cloud_seams.py tests/unit/test_proxy_identity_consistency.py tests/unit/test_lifecycle_denial_audit_records.py tests/unit/test_optional_current_user.py tests/unit/test_external_token_auth.py tests/unit/test_external_session_absolute_timeout.py tests/unit/auth_dependencies/test_dependencies_survivor_mutants.py tests/unit/auth_dependencies/test_dependencies_enforcement_mutants.py tests/unit/auth_dependencies/test_privileged_dependency_mutants.py tests/unit/test_dependencies_session_plane_mutants.py tests/unit/auth_dependencies/test_dependencies_call_contracts.py tests/unit/auth_dependencies/test_service_token_branch_contracts.py tests/unit/test_lifecycle_gates_attribute_defaults.py"
+    [dependencies]="tests/unit/auth/test_route_privilege_tiers.py tests/unit/auth/test_account_lifecycle.py tests/unit/auth/test_account_approval.py tests/unit/auth/test_mfa_enforcement.py tests/unit/auth/test_flower_access.py tests/unit/auth/test_banner_acknowledgment.py tests/unit/auth/test_token_type_binding.py tests/unit/auth/test_access_token_revocation_epoch.py tests/unit/auth/test_credential_gate_fail_closed.py tests/api/test_proxy_auth_endpoint.py tests/api/test_cloud_seams.py tests/unit/auth/test_proxy_identity_consistency.py tests/unit/auth/test_lifecycle_denial_audit_records.py tests/unit/auth/test_optional_current_user.py tests/unit/auth/test_external_token_auth.py tests/unit/auth/test_external_session_absolute_timeout.py tests/unit/auth_dependencies/test_dependencies_survivor_mutants.py tests/unit/auth_dependencies/test_dependencies_enforcement_mutants.py tests/unit/auth_dependencies/test_privileged_dependency_mutants.py tests/unit/auth/test_dependencies_session_plane_mutants.py tests/unit/auth_dependencies/test_dependencies_call_contracts.py tests/unit/auth_dependencies/test_service_token_branch_contracts.py tests/unit/auth/test_lifecycle_gates_attribute_defaults.py"
     # Coverage pre-flight caught this list at 56% of the module on its first real run:
     # it omitted test_lockout_atomicity.py (named for the module it tests) and
     # test_auth_config_behaviour.py, both of which import app.auth.lockout directly, plus
     # the login path that drives it end to end. Now 80.4%.
-    [lockout]="tests/unit/test_lockout_audit_logs.py tests/unit/test_lockout_identifier_canonical.py tests/unit/test_auth_state_degradation.py tests/test_fedramp_controls.py tests/unit/test_lockout_inmemory_store_bounded.py tests/unit/test_lockout_atomicity.py tests/unit/test_auth_config_behaviour.py tests/api/test_auth_endpoints.py tests/unit/test_lockout_survivor_mutants.py tests/unit/test_lockout_admin_surface.py tests/unit/test_lockout_admin_listing.py"
-    [lockout_store]="tests/unit/test_lockout_identifier_canonical.py tests/unit/test_auth_state_degradation.py tests/test_fedramp_controls.py tests/unit/test_lockout_inmemory_store_bounded.py tests/unit/test_lockout_atomicity.py tests/unit/test_auth_config_behaviour.py tests/api/test_auth_endpoints.py tests/unit/test_lockout_survivor_mutants.py tests/unit/test_lockout_store_mutants.py"
-    [lockout_admin]="tests/unit/test_lockout_identifier_canonical.py tests/unit/test_auth_state_degradation.py tests/test_fedramp_controls.py tests/unit/test_lockout_inmemory_store_bounded.py tests/unit/test_lockout_atomicity.py tests/unit/test_auth_config_behaviour.py tests/api/test_auth_endpoints.py tests/unit/test_lockout_survivor_mutants.py tests/unit/test_lockout_admin_surface.py tests/unit/test_lockout_admin_listing.py tests/test_admin_security.py tests/unit/test_lockout_admin_erasure_and_audit.py tests/unit/test_lockout_audit_logs.py"
+    [lockout]="tests/unit/auth/test_lockout_audit_logs.py tests/unit/auth/test_lockout_identifier_canonical.py tests/unit/auth/test_auth_state_degradation.py tests/api/test_fedramp_controls.py tests/unit/auth/test_lockout_inmemory_store_bounded.py tests/unit/auth/test_lockout_atomicity.py tests/unit/auth/test_auth_config_behaviour.py tests/api/test_auth_endpoints.py tests/unit/auth/test_lockout_survivor_mutants.py tests/unit/auth/test_lockout_admin_surface.py tests/unit/auth/test_lockout_admin_listing.py"
+    [lockout_store]="tests/unit/auth/test_lockout_identifier_canonical.py tests/unit/auth/test_auth_state_degradation.py tests/api/test_fedramp_controls.py tests/unit/auth/test_lockout_inmemory_store_bounded.py tests/unit/auth/test_lockout_atomicity.py tests/unit/auth/test_auth_config_behaviour.py tests/api/test_auth_endpoints.py tests/unit/auth/test_lockout_survivor_mutants.py tests/unit/auth/test_lockout_store_mutants.py"
+    [lockout_admin]="tests/unit/auth/test_lockout_identifier_canonical.py tests/unit/auth/test_auth_state_degradation.py tests/api/test_fedramp_controls.py tests/unit/auth/test_lockout_inmemory_store_bounded.py tests/unit/auth/test_lockout_atomicity.py tests/unit/auth/test_auth_config_behaviour.py tests/api/test_auth_endpoints.py tests/unit/auth/test_lockout_survivor_mutants.py tests/unit/auth/test_lockout_admin_surface.py tests/unit/auth/test_lockout_admin_listing.py tests/api/test_admin_security.py tests/unit/auth/test_lockout_admin_erasure_and_audit.py tests/unit/auth/test_lockout_audit_logs.py"
     # HISTORY, kept because the reasoning still applies to the next target like it:
     # this entry used to warn that ~every OIDCStateStore mutant would survive, because
     # `store_state`/`get_state`/`delete_state` had no test at all and the target
@@ -171,9 +175,10 @@ declare -A MODULE_TESTS=(
     # distinction it drew -- a target can report survivors because nothing tests the
     # code, not because the tests are weak -- is now checked mechanically by the
     # coverage pre-flight rather than remembered in a comment.
-    [session]="tests/unit/test_session_lifetime.py tests/unit/test_auth_state_degradation.py tests/unit/test_oidc_state_single_use.py tests/unit/test_session_survivor_mutants.py tests/unit/test_in_memory_store_keys_and_sets.py"
-); MODULE_TESTS[lifecycle_gates]="${MODULE_TESTS[dependencies]}"; MODULE_TESTS[external_token]="${MODULE_TESTS[dependencies]}"
-
+    [session]="tests/unit/auth/test_session_lifetime.py tests/unit/auth/test_auth_state_degradation.py tests/unit/auth/test_oidc_state_single_use.py tests/unit/auth/test_session_survivor_mutants.py tests/unit/auth/test_in_memory_store_keys_and_sets.py"
+)
+MODULE_TESTS[lifecycle_gates]="${MODULE_TESTS[dependencies]}"
+MODULE_TESTS[external_token]="${MODULE_TESTS[dependencies]}"
 
 # Warn when a target's cached mutmut verdicts were produced by a DIFFERENT test list.
 #
@@ -194,12 +199,11 @@ warn_if_test_list_changed() {
     tests_hash=$(printf '%s' "$tests" | sha256sum | cut -c1-16)
     hash_file="$out_dir/$key.testhash"
     prev_hash=$(cat "$hash_file" 2>/dev/null || true)
-    printf '%s' "$tests_hash" > "$hash_file"
+    printf '%s' "$tests_hash" >"$hash_file"
     if [[ -n "$prev_hash" && "$prev_hash" != "$tests_hash" && -d "$mutants_dir" ]]; then
         echo stale
     fi
 }
-
 
 # ---------------------------------------------------------------------------
 # EVIDENCE — what makes a log a MEASUREMENT rather than a file
@@ -215,7 +219,7 @@ warn_if_test_list_changed() {
 #    improvement.
 # 2. NOTHING BOUND A LOG TO THE SOURCE IT MEASURED. No commit, no hash, no mtime. A log from
 #    an arbitrarily old tree passed indefinitely. Live example, found by this change:
-#    app/core/security.py and tests/test_fips_140_3.py (in MODULE_TESTS[security]) both
+#    app/core/security.py and tests/api/test_fips_140_3.py (in MODULE_TESTS[security]) both
 #    changed in c0c462aa, hours after security.log was written — and --check-baseline still
 #    reported "✓ holding at 133". Regenerating mutmut's mutants from today's source confirms
 #    the drift independently: the log names 10 mutants the current file cannot produce.
@@ -250,11 +254,14 @@ source "$SCRIPT_DIR/../lib/mutation-evidence.sh"
 # count is not a smaller finding, it is not a finding at all.
 mutation_run_exit_code() {
     local failed=$1 lowcov=$2 stale=$3 nocov=$4
-    if (( lowcov > 0 || stale > 0 || nocov > 0 )); then echo 4; return; fi
-    if (( failed > 0 )); then echo 1; return; fi
+    if ((lowcov > 0 || stale > 0 || nocov > 0)); then
+        echo 4; return
+    fi
+    if ((failed > 0)); then
+        echo 1; return
+    fi
     echo 0
 }
-
 
 # shellcheck source=../lib/mutation-verify.sh
 source "$SCRIPT_DIR/../lib/mutation-verify.sh"
@@ -292,7 +299,8 @@ check_baseline() {
     max_survivors=$(printf '%s' "$line" | cut -f2)
     min_coverage=$(printf '%s' "$line" | cut -f3)
 
-    dotted="${MODULE_PATH[$key]%.py}"; dotted="${dotted//\//.}"
+    dotted="${MODULE_PATH[$key]%.py}"
+    dotted="${dotted//\//.}"
 
     # The log must be evidence that THIS module was actually mutated. A stale or truncated log
     # yields zero matching survivor lines, which the comparison below would read as a perfect
@@ -330,8 +338,8 @@ check_baseline() {
     local esc blk end_line rec_total rec_surv rec_nc run_total run_surv
     local cnt_total cnt_surv cnt_nc
     esc="${dotted//./[.]}"
-    blk=$(tr '\r' '\n' < "$log" | sed $'s/\033\\[[0-9;]*m//g' \
-          | sed -n "/^$SUMMARY_BEGIN key=$key /,/^$SUMMARY_END key=$key /p")
+    blk=$(tr '\r' '\n' <"$log" | sed $'s/\033\\[[0-9;]*m//g' |
+        sed -n "/^$SUMMARY_BEGIN key=$key /,/^$SUMMARY_END key=$key /p")
     end_line=$(grep -m1 -F "$SUMMARY_END key=$key " <<<"$blk" || true)
     if [[ -z "$end_line" ]]; then
         echo -e "${YELLOW}$key: $log has no completed-run marker — NOT MEASURED.${NC}" >&2
@@ -349,14 +357,14 @@ check_baseline() {
     cnt_surv=$(printf '%s\n' "$blk" | grep -cE "^${esc}[.][^[:space:]]+: survived$" || true)
     cnt_nc=$(printf '%s\n' "$blk" | grep -cE "^${esc}[.][^[:space:]]+: not checked$" || true)
 
-    if [[ -z "$rec_total" ]] || (( rec_total == 0 )); then
+    if [[ -z "$rec_total" ]] || ((rec_total == 0)); then
         echo -e "${YELLOW}$key: the run recorded $rec_total mutants — NOT MEASURED.${NC}" >&2
         echo -e "${YELLOW}  Zero mutants is an empty backend/mutants/ or a glob that matched${NC}" >&2
         echo -e "${YELLOW}  nothing, not a module with no findings.${NC}" >&2
         return 4
     fi
     # The recount is what catches a log truncated (or edited) AFTER the marker was written.
-    if (( cnt_total != rec_total || cnt_surv != rec_surv )); then
+    if ((cnt_total != rec_total || cnt_surv != rec_surv)); then
         echo -e "${YELLOW}$key: summary block disagrees with its own marker — NOT MEASURED.${NC}" >&2
         echo -e "${YELLOW}  marker says mutants=$rec_total survived=$rec_surv; the block holds${NC}" >&2
         echo -e "${YELLOW}  $cnt_total / $cnt_surv. The log was truncated or edited after the run.${NC}" >&2
@@ -365,7 +373,7 @@ check_baseline() {
     # mutmut leaves everything it never reached as "not checked". A run that mutmut aborted
     # part-way still reaches the summary, and its remaining mutants say so — this is the arm
     # that catches a partial run which DID write a marker.
-    if (( cnt_nc > 0 || rec_nc > 0 )); then
+    if ((cnt_nc > 0 || rec_nc > 0)); then
         echo -e "${YELLOW}$key: $cnt_nc of $cnt_total mutants were never checked — NOT MEASURED.${NC}" >&2
         echo -e "${YELLOW}  mutmut stopped before finishing the module. The survivors it did${NC}" >&2
         echo -e "${YELLOW}  record are a PREFIX of the run, not a lower count — this is the shape${NC}" >&2
@@ -391,14 +399,16 @@ check_baseline() {
         return 4
     fi
     local now_src now_tests rec_src rec_tests
-    now_src=$(module_source_sha "$key"); rec_src=$(meta_value "$meta" source_sha)
+    now_src=$(module_source_sha "$key")
+    rec_src=$(meta_value "$meta" source_sha)
     if [[ -z "$now_src" || "$now_src" != "$rec_src" ]]; then
         echo -e "${YELLOW}$key: ${MODULE_PATH[$key]} has changed since the run — NOT MEASURED.${NC}" >&2
         echo -e "${YELLOW}  measured ${rec_src:0:12}… , current ${now_src:0:12}… (run at${NC}" >&2
         echo -e "${YELLOW}  $(meta_value "$meta" run_at), commit $(meta_value "$meta" git_commit)).${NC}" >&2
         return 4
     fi
-    now_tests=$(module_tests_sha "$key" || true); rec_tests=$(meta_value "$meta" tests_sha)
+    now_tests=$(module_tests_sha "$key" || true)
+    rec_tests=$(meta_value "$meta" tests_sha)
     if [[ -z "$now_tests" || "$now_tests" != "$rec_tests" ]]; then
         echo -e "${YELLOW}$key: MODULE_TESTS content has changed since the run — NOT MEASURED.${NC}" >&2
         # Name the files, because "a test changed" is the interesting half: a test ADDED after
@@ -406,7 +416,8 @@ check_baseline() {
         local rec_line f h
         while read -r rec_line; do
             [[ -n "$rec_line" ]] || continue
-            f=${rec_line%% *}; h=${rec_line##* }
+            f=${rec_line%% *}
+            h=${rec_line##* }
             if [[ ! -f "$BACKEND/$f" ]]; then
                 echo -e "${YELLOW}    gone:    $f${NC}" >&2
             elif [[ "$(sha_of_file "$BACKEND/$f")" != "$h" ]]; then
@@ -441,11 +452,11 @@ check_baseline() {
     echo -e "${BLUE}$key: $survivors survivor(s) of $cnt_total vs baseline $max_survivors; coverage ${coverage}% vs floor ${min_coverage}%${NC}"
 
     local failed=0
-    if (( survivors > max_survivors )); then
+    if ((survivors > max_survivors)); then
         echo -e "${RED}✗ survivors ROSE ($max_survivors -> $survivors). A predicate lost its test,${NC}" >&2
         echo -e "${RED}  or new untested code landed. Do NOT raise the baseline to make this pass.${NC}" >&2
         failed=1
-    elif (( survivors < max_survivors )); then
+    elif ((survivors < max_survivors)); then
         echo -e "${GREEN}✓ improved ($max_survivors -> $survivors) — lower the baseline in${NC}"
         echo -e "${GREEN}  scripts/test/mutation-baselines.tsv so the ratchet holds the new level.${NC}"
     else
@@ -454,7 +465,7 @@ check_baseline() {
     # Coverage guards the count's MEANING: below the floor, survivors measure test selection.
     # (The "no coverage recorded" case is handled above, as NOT MEASURED — it used to warn
     # here and fall through to a pass.)
-    if (( coverage < min_coverage )); then
+    if ((coverage < min_coverage)); then
         echo -e "${RED}✗ coverage fell (${min_coverage}% -> ${coverage}%): the survivor count above${NC}" >&2
         echo -e "${RED}  measures test SELECTION, not test strength. Fix MODULE_TESTS first.${NC}" >&2
         failed=1
@@ -467,7 +478,7 @@ check_baseline() {
 # removed from the security suites (they run by DEFAULT now), so nothing selected below is
 # gated. A skipped test still kills no mutant, so keep MODULE_TESTS honest about files that
 # skip for other reasons (a missing service, an absent optional dependency).
-# `backend/tests/unit/test_gate_run_env_vars_are_live.py` fails on any `RUN_*` set here that no
+# `backend/tests/unit/tooling/test_gate_run_env_vars_are_live.py` fails on any `RUN_*` set here that no
 # test reads.
 
 # Sourced (a unit test): every function above is defined; stop before reading .env or running.
@@ -489,7 +500,7 @@ if [[ -f "$REPO_ROOT/.env" ]]; then
     set -a
     # shellcheck disable=SC1090  # a filtered subset of .env, by design
     source <(grep -E '^(POSTGRES_(USER|PASSWORD|DB)|MINIO_ROOT_(USER|PASSWORD)|MEDIA_BUCKET_NAME)=' \
-             "$REPO_ROOT/.env" || true)
+        "$REPO_ROOT/.env" || true)
     set +a
 fi
 
@@ -508,36 +519,69 @@ COMPARE_B=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --check)   MODE=check ;;
-        --list)    MODE=list ;;
-        --all)     MODE=run; MODULE=ALL ;;
+        --check) MODE=check ;;
+        --list) MODE=list ;;
+        --all)
+            MODE=run
+            MODULE=ALL
+            ;;
         --results) MODE=results ;;
-        --clean)   MODE=clean ;;
-        --show)    MODE=show; SHOW_ID="${2:-}"; shift ;;
-        --verify)  MODE=verify; SHOW_ID="${2:-}"; shift ;;
+        --clean) MODE=clean ;;
+        --show)
+            MODE=show
+            SHOW_ID="${2:-}"; shift
+            ;;
+        --verify)
+            MODE=verify
+            SHOW_ID="${2:-}"; shift
+            ;;
         # Refuse a second --module rather than silently keeping the last one. Passing
         # `--module lockout --module session` looked like it ran both and ran only session,
         # so the missing module read as "no findings there" — the same silently-dropped-work
         # shape this script's own MODULE_TESTS bug had. One module at a time is deliberate
         # (see the header); make the misuse loud instead of plausible.
-        --check-baseline) MODE=baseline; MODULE="${2:-}"; shift ;;
+        --check-baseline)
+            MODE=baseline
+            MODULE="${2:-}"; shift
+            ;;
         --module)
             if [[ -n "$MODULE" ]]; then
                 echo -e "${RED}--module given twice ('$MODULE' then '${2:-}').${NC}" >&2
                 echo -e "${RED}Run one module at a time, or use --all.${NC}" >&2
                 exit 2
             fi
-            MODE=run; MODULE="${2:-}"; shift ;;
+            MODE=run
+            MODULE="${2:-}"; shift
+            ;;
         --dry-run) DRY_RUN=true ;;
         --fresh)
-            [[ -n "${2:-}" && "${2:-}" != -* ]] || { echo -e "${RED}--fresh needs a NAME.${NC}" >&2; exit 2; }
-            FRESH_NAME="$2"; shift ;;
-        --parallel) PARALLEL=true; MODE=run; MODULE=ALL ;;
-        --modules) PAR_MODULES="${2:-}"; shift ;;
-        --jobs) PAR_JOBS="${2:-}"; shift ;;
-        --compare-verdicts) MODE=compare; COMPARE_A="${2:-}"; COMPARE_B="${3:-}"; shift 2 ;;
-        -h|--help) sed -n '2,55p' "$0" | sed 's/^# \?//'; exit 0 ;;
-        *) echo -e "${RED}Unknown option: $1${NC}" >&2; exit 2 ;;
+            [[ -n "${2:-}" && "${2:-}" != -* ]] || {
+                echo -e "${RED}--fresh needs a NAME.${NC}" >&2; exit 2
+            }
+            FRESH_NAME="$2"; shift
+            ;;
+        --parallel)
+            PARALLEL=true
+            MODE=run
+            MODULE=ALL
+            ;;
+        --modules)
+            PAR_MODULES="${2:-}"; shift
+            ;;
+        --jobs)
+            PAR_JOBS="${2:-}"; shift
+            ;;
+        --compare-verdicts)
+            MODE=compare
+            COMPARE_A="${2:-}"
+            COMPARE_B="${3:-}"; shift 2
+            ;;
+        -h | --help)
+            sed -n '2,55p' "$0" | sed 's/^# \?//'; exit 0
+            ;;
+        *)
+            echo -e "${RED}Unknown option: $1${NC}" >&2; exit 2
+            ;;
     esac
     shift
 done
@@ -571,7 +615,9 @@ check_preconditions() {
 # Modes that do not mutate anything
 # ---------------------------------------------------------------------------
 if [[ "$MODE" == compare ]]; then
-    [[ -n "$COMPARE_A" && -n "$COMPARE_B" ]] || { echo -e "${RED}--compare-verdicts needs two logs${NC}" >&2; exit 2; }
+    [[ -n "$COMPARE_A" && -n "$COMPARE_B" ]] || {
+        echo -e "${RED}--compare-verdicts needs two logs${NC}" >&2; exit 2
+    }
     exec python3 "$SCRIPT_DIR/../lib/mutation_isolation.py" compare "$COMPARE_A" "$COMPARE_B"
 fi
 
@@ -609,7 +655,9 @@ fi
 cd "$BACKEND" || exit 2
 
 if [[ "$MODE" == results ]]; then
-    [[ -x "$VENV_BIN/mutmut" ]] || { echo -e "${RED}mutmut not installed${NC}" >&2; exit 1; }
+    [[ -x "$VENV_BIN/mutmut" ]] || {
+        echo -e "${RED}mutmut not installed${NC}" >&2; exit 1
+    }
     "$VENV_BIN/mutmut" results
     rc=$?
     echo
@@ -619,7 +667,9 @@ if [[ "$MODE" == results ]]; then
 fi
 
 if [[ "$MODE" == show ]]; then
-    [[ -n "$SHOW_ID" ]] || { echo -e "${RED}--show needs a mutant id (see --results)${NC}" >&2; exit 2; }
+    [[ -n "$SHOW_ID" ]] || {
+        echo -e "${RED}--show needs a mutant id (see --results)${NC}" >&2; exit 2
+    }
     exec "$VENV_BIN/mutmut" show "$SHOW_ID"
 fi
 
@@ -643,20 +693,23 @@ if [[ "$MODE" == baseline ]]; then
         check_baseline "$key"
         case $? in
             0) local_measured=$((local_measured + 1)) ;;
-            4) unmeasured+=("$key") ;;      # stale/wrong log — checked nothing
-            *) local_measured=$((local_measured + 1)); rc=1 ;;
+            4) unmeasured+=("$key") ;; # stale/wrong log — checked nothing
+            *)
+                local_measured=$((local_measured + 1))
+                rc=1
+                ;;
         esac
     done
 
     total=${#MODULE_PATH[@]}
-    if (( ${#unmeasured[@]} > 0 )); then
-        IFS=' ' read -r -a _sorted <<< "$(printf '%s\n' "${unmeasured[@]}" | sort | tr '\n' ' ')"
+    if ((${#unmeasured[@]} > 0)); then
+        IFS=' ' read -r -a _sorted <<<"$(printf '%s\n' "${unmeasured[@]}" | sort | tr '\n' ' ')"
         echo -e "${YELLOW}⊘ NOT MEASURED (${#unmeasured[@]}/$total): ${_sorted[*]}${NC}" >&2
         echo -e "${YELLOW}  These modules are ratcheting NOTHING in this run. Measure with:${NC}" >&2
         echo -e "${YELLOW}    ./scripts/test/run-mutation-tests.sh --module <name>${NC}" >&2
     fi
 
-    if (( local_measured == 0 )); then
+    if ((local_measured == 0)); then
         echo -e "${RED}✗ the ratchet checked 0 of $total modules — this proves nothing.${NC}" >&2
         echo -e "${RED}  Exiting 4 (NOT MEASURED) so no caller can render this as a pass.${NC}" >&2
         # Not exit 1: nothing regressed. Not exit 0: nothing was verified either. A gate
@@ -676,15 +729,15 @@ if [[ "$MODE" == baseline ]]; then
     # It stays OVERRIDABLE, because skipping an unmeasured module is deliberate (a measurement
     # is 30-90 minutes and opt-in) — but the override is explicit and named, so choosing it is
     # visible in the caller rather than assumed in the exit code.
-    if (( ${#unmeasured[@]} > 0 )) && (( rc == 0 )); then
+    if ((${#unmeasured[@]} > 0)) && ((rc == 0)); then
         if [[ "${MUTATION_RATCHET_PARTIAL_OK:-}" == "1" ]]; then
             echo -e "${YELLOW}⊘ partial ($local_measured/$total) — accepted because" \
-                    "MUTATION_RATCHET_PARTIAL_OK=1${NC}" >&2
+                "MUTATION_RATCHET_PARTIAL_OK=1${NC}" >&2
             exit 0
         fi
         echo -e "${YELLOW}⊘ partial ($local_measured/$total): exiting 4 (NOT MEASURED).${NC}" >&2
         echo -e "${YELLOW}  Nothing regressed in what WAS checked, but ${#unmeasured[@]} module(s)" \
-                "ratcheted nothing.${NC}" >&2
+            "ratcheted nothing.${NC}" >&2
         echo -e "${YELLOW}  Measure them, or set MUTATION_RATCHET_PARTIAL_OK=1 to accept it${NC}" >&2
         echo -e "${YELLOW}  deliberately — but do not let a partial run read as a full one.${NC}" >&2
         exit 4
@@ -704,7 +757,8 @@ if [[ "$MODE" == verify ]]; then
     # wrong module's test list — which would silently verify against the wrong suite.
     verify_key=""
     for k in "${!MODULE_PATH[@]}"; do
-        dotted="${MODULE_PATH[$k]%.py}"; dotted="${dotted//\//.}"
+        dotted="${MODULE_PATH[$k]%.py}"
+        dotted="${dotted//\//.}"
         case "$SHOW_ID" in "$dotted".*) verify_key="$k" ;; esac
     done
     [[ -n "$verify_key" ]] || {
@@ -759,7 +813,6 @@ fi
 
 $DRY_RUN || check_preconditions || exit 1
 echo
-
 
 FAILED=()
 #: Percent of the target module the SELECTED tests must execute before survivors mean
@@ -848,12 +901,12 @@ for key in "${MODULES[@]}"; do
         # [tool.coverage.report] show_missing puts the line list in the LAST column.
         cov_pct=$(cd "$BACKEND" && "$VENV_BIN/python" -m pytest $tests \
             -o addopts= -p no:cacheprovider -q --no-header \
-            --cov="$(dirname "$path")" --cov-report=term 2>/dev/null \
-            | awk -v f="$path" '$1 == f {
+            --cov="$(dirname "$path")" --cov-report=term 2>/dev/null |
+            awk -v f="$path" '$1 == f {
                    for (i = NF; i > 0; i--) if ($i ~ /%$/) { gsub(/%/, "", $i); print $i; break }
                }' | tail -1 | cut -d. -f1)
         if [[ -n "${cov_pct:-}" ]]; then
-            if (( cov_pct < MIN_TARGET_COVERAGE )); then
+            if ((cov_pct < MIN_TARGET_COVERAGE)); then
                 echo -e "${RED}    ⚠ selected tests cover only ${cov_pct}% of $path${NC}"
                 echo -e "${RED}      Survivors below ${MIN_TARGET_COVERAGE}% measure SELECTION, not weakness —${NC}"
                 echo -e "${RED}      add the missing test files to MODULE_TESTS[$key] before believing them.${NC}"
@@ -899,8 +952,8 @@ for key in "${MODULES[@]}"; do
     # THE COMPLETION RECORD. Reached only if the run above returned, which is what makes its
     # absence meaningful.
     finalize_run_evidence "$key" "$log" "${cov_pct:-}" "$stale_flag" "$lowcov_flag"
-    echo -e "    evidence: $OUT_DIR/$key.meta ($(meta_value "$OUT_DIR/$key.meta" mutants) mutants,"\
-            "$(meta_value "$OUT_DIR/$key.meta" survived) survived)"
+    echo -e "    evidence: $OUT_DIR/$key.meta ($(meta_value "$OUT_DIR/$key.meta" mutants) mutants," \
+        "$(meta_value "$OUT_DIR/$key.meta" survived) survived)"
     echo
 done
 

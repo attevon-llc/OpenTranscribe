@@ -112,7 +112,7 @@ patch_release_kind() {
 # explicit choice, #784): the issue's own text names only
 # backend/alembic/versions/** and a Dockerfile diff, and the entries below
 # extend that. Every entry needs a written reason, same convention as
-# backend/tests/audit-allowlist.txt's mandatory-reason entries — a `grep -F`
+# backend/tests/parity/audit-allowlist.txt's mandatory-reason entries — a `grep -F`
 # that matches nothing here would waive EVERY rehearsal, silently.
 declare -a PATCH_REHEARSAL_TRIGGERS=(
     # a migration is neither skippable nor revertible-by-pulling-the-previous-

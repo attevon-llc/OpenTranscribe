@@ -7,6 +7,9 @@ These sections of the [Admin Panel](./admin-panel.md) configure how people sign 
 
 ## Authentication Configuration
 
+{/*shot: auth-settings-tabs*/}
+{/*shot: auth-service-tokens*/}
+
 **Super Admin only.** The **Authentication** section (re-run the first-run wizard from its header) configures every identity source at
 runtime, without restarting services. Precedence is **database → environment variable → coded
 default**, so once you save a panel the stored value wins.
@@ -22,7 +25,7 @@ default**, so once you save a panel the stored value wins.
 | **Trusted Header** | Identity asserted by a trusted reverse proxy (see [Trusted-header (proxy)](../authentication/proxy)) |
 | **SAML 2.0** | SAML 2.0 service provider — IdP metadata/entity ID, ACS/SLS endpoint settings, attribute mapping, admission groups (same group-list syntax as OIDC) |
 | **Group mappings** | Bind LDAP/OIDC group claims to an in-app group and/or a role grant, with a dry-run tester ([IdP group mapping](../authentication/groups)) |
-| **SCIM provisioning** | Bearer tokens for SCIM 2.0 provisioning from an IdP — create, view status, and revoke (see [SCIM Provisioning](../authentication/scim.md#scim-provisioning)) |
+| **SCIM provisioning** | Bearer tokens for SCIM 2.0 provisioning from an IdP — create, view status, and revoke (see [SCIM Provisioning](../authentication/scim.md#create-and-rotate-a-token)) |
 | **Directory sync** | Periodic reconciliation of LDAP-backed accounts against the directory: disables accounts the directory no longer reports and re-applies group mappings (off by default; has a dry-run mode and a cap on disables per run) |
 | **Sessions** | Token lifetimes, idle and absolute session timeouts, concurrent-session limit and policy |
 | **Auth Email** | Which email configuration carries authentication mail (see [Auth email designation](#auth-email-designation)) |

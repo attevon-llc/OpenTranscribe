@@ -19,12 +19,12 @@ from app.core.enums import TranscriptionStage
 from app.core.task_config import TaskRecoveryConfig
 from app.db.session_utils import end_read_transaction
 from app.models.media import MediaFile
+from app.services.files.file_status import update_media_file_status
 from app.services.jobs import file_job_queries
 from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.system import system_settings_service
 from app.services.transcripts.transcript_segment_queries import file_has_transcript
-from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +169,9 @@ class TaskRecoveryRetryMixin:
         active_task_counts = task_row_queries.active_task_counts(
             db, [int(f.id) for f in problem_files]
         )
+        # One status write per file, on purpose: each file's recovery is independent, so one
+        # failure must not undo the others. The selection feeding this loop is bounded by
+        # RECOVERY_SWEEP_BATCH_SIZE (``task_detection_*``).
         for media_file in problem_files:
             try:
                 # Check if retry is allowed based on system settings
@@ -251,6 +254,9 @@ class TaskRecoveryRetryMixin:
         """
         stats = {"files_recovered": 0, "tasks_retried": 0}
 
+        # One status write per file, on purpose: each file's recovery is independent, so one
+        # failure must not undo the others. The selection feeding this loop is bounded by
+        # RECOVERY_SWEEP_BATCH_SIZE (``task_detection_*``).
         for media_file in stuck_files:
             try:
                 logger.warning(
@@ -293,6 +299,9 @@ class TaskRecoveryRetryMixin:
             "files_exhausted": 0,
         }
 
+        # One status write per file, on purpose: each file's recovery is independent, so one
+        # failure must not undo the others. The selection feeding this loop is bounded by
+        # RECOVERY_SWEEP_BATCH_SIZE (``task_detection_*``).
         for media_file in oom_files:
             stats["files_checked"] += 1
 
@@ -383,6 +392,9 @@ class TaskRecoveryRetryMixin:
         stats = {"files_checked": 0, "files_retried": 0, "files_failed": 0}
 
         tasks_by_file = task_row_queries.tasks_of_files(db, [int(f.id) for f in error_files])
+        # One status write per file, on purpose: each file's recovery is independent, so one
+        # failure must not undo the others. The selection feeding this loop is bounded by
+        # RECOVERY_SWEEP_BATCH_SIZE (``task_detection_*``).
         for media_file in error_files:
             stats["files_checked"] += 1
 
@@ -444,6 +456,9 @@ class TaskRecoveryRetryMixin:
         """
         stats = {"files_marked_error": 0}
 
+        # One status write per file, on purpose: each file's recovery is independent, so one
+        # failure must not undo the others. The selection feeding this loop is bounded by
+        # RECOVERY_SWEEP_BATCH_SIZE (``task_detection_*``).
         for media_file in stuck_files:
             try:
                 logger.warning(

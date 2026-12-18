@@ -56,7 +56,7 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
 
     **The signing algorithm is ``core.security.signing_algorithm`` — the one owner of
     that decision — and every verifier accepts via ``core.security.accepted_algorithms``,**
-    so issuer and verifiers move together. ``tests/unit/test_jwt_algorithm_single_owner.py``
+    so issuer and verifiers move together. ``tests/unit/tooling/test_jwt_algorithm_single_owner.py``
     fails if this module builds its own algorithm list again.
 
     HS256 is an approved FIPS algorithm (HMAC per FIPS 198-1 over SHA-256 per

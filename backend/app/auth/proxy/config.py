@@ -34,7 +34,7 @@ DEFAULT_GROUPS_SEPARATOR = ","
 #: the point: privilege over HTTP is opt-in here, not the default it is elsewhere.
 DEFAULT_ROLE_HEADER = ""
 #: Header carrying the shared secret, when one is configured.
-SHARED_SECRET_HEADER = "X-OpenTranscribe-Proxy-Secret"  # noqa: S105 - a header name, not a credential  # nosec B105 - a header name, not a credential
+SHARED_SECRET_HEADER = "X-OpenTranscribe-Proxy-Secret"  # noqa: S105 - a header name, not a credential
 
 
 @dataclass(frozen=True)
@@ -76,7 +76,7 @@ class ProxyConfig:
         Returns:
             The effective configuration.
         """
-        from app.core.auth_settings import get_auth_settings
+        from app.auth.auth_settings import get_auth_settings
 
         auth = get_auth_settings(db)
         return cls(

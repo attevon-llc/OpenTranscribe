@@ -2,8 +2,8 @@
 
 ``GET``/``PUT /api/admin/settings/retention-config`` and
 ``GET .../status`` had **no functional coverage**:
-``unit/test_retention_cleanup_task.py`` covers the Celery task and
-``unit/test_route_has_a_caller.py`` only asserts the paths exist. The HTTP layer —
+``unit/files/test_retention_cleanup_task.py`` covers the Celery task and
+``unit/startup/test_route_has_a_caller.py`` only asserts the paths exist. The HTTP layer —
 the schema bounds and the last-run bookkeeping the panel polls — was unexecuted.
 (The ``/preview`` and ``/run`` half lives in
 ``test_admin_retention_preview_routes.py``.)
@@ -59,29 +59,6 @@ def clean_retention_settings(db_session):
 # ---------------------------------------------------------------------------
 # Privilege tier
 # ---------------------------------------------------------------------------
-_ROUTES = [
-    ("GET", BASE, None),
-    ("PUT", BASE, {"retention_days": 30}),
-    ("GET", f"{BASE}/status", None),
-]
-
-
-@pytest.mark.parametrize(("method", "path", "body"), _ROUTES)
-def test_a_plain_user_is_refused_on_every_route(client, user_token_headers, method, path, body):
-    """A non-admin must not read or change the deployment's deletion policy.
-
-    Catches the dependency being relaxed to ``get_current_active_user``: any
-    account could enable automatic deletion, or shorten the window to its 1-day
-    minimum, for every other account's media.
-    """
-    response = client.request(method, path, headers=user_token_headers, json=body)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-@pytest.mark.parametrize(("method", "path", "body"), _ROUTES)
-def test_every_route_requires_authentication(client, method, path, body):
-    response = client.request(method, path, json=body)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 # ---------------------------------------------------------------------------

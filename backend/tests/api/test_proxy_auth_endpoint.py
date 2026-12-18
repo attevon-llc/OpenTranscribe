@@ -1,6 +1,6 @@
 """``POST /api/auth/proxy/authenticate`` and the per-request consistency check.
 
-The unit suite (``tests/unit/test_proxy_header_auth.py``) covers the trust rules in
+The unit suite (``tests/unit/auth/test_proxy_header_auth.py``) covers the trust rules in
 isolation. This one exercises them through the real router, because two of the
 feature's properties only exist at that level:
 
@@ -26,13 +26,13 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
+from app.auth.auth_config_service import AuthConfigService
 from app.core.config import settings
 from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.main import app
 from app.models.user import User
 from app.models.user_mfa import UserMFA
-from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("proxy_auth")
 

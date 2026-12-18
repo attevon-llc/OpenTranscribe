@@ -125,13 +125,13 @@ after the drainer's next pass (normally well under a second) instead of before t
 
 ## 6. Tests
 
-Lane (no database): `tests/unit/test_audit_bulk_delivery.py` (fake client: per-item
+Lane (no database): `tests/unit/auth/test_audit_bulk_delivery.py` (fake client: per-item
 201/409/400/429, transport failure, month grouping, line written once, `_line_written` stripped),
-`tests/unit/test_audit_spool_log.py` (log() spools and indexes nothing, falls back when the
+`tests/unit/auth/test_audit_spool_log.py` (log() spools and indexes nothing, falls back when the
 spool fails, wire document unchanged, nothing spooled when indexing is off), drainer coalescing and
 fork restart. Each shown red on the old code.
 
-Pending wave run (need PostgreSQL / OpenSearch): the updated `tests/unit/test_audit_outbox.py`
+Pending wave run (need PostgreSQL / OpenSearch): the updated `tests/unit/audit/test_audit_outbox.py`
 (bulk fake), `tests/integration/test_audit_spool_live.py` (real spool insert, relay, document in
 a throwaway index, OpenSearch down then up loses nothing, slow OpenSearch does not slow `log()`),
 the FIPS/security suites and lifecycle gates (they read the index; those that read immediately

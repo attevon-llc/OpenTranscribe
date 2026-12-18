@@ -131,7 +131,7 @@ fi
 #
 # --- BEGIN build-reuse ---
 # (extracted verbatim and driven against a fake docker by
-#  backend/tests/unit/test_build_reuses_legs_at_head.py — keep the markers)
+#  backend/tests/unit/tooling/test_build_reuses_legs_at_head.py — keep the markers)
 build_reuse_why=""
 build_reuse_ok() {
     local legs="$1" meta="$2" head rec_sha rec_clean rec_host_only tag want have
@@ -317,7 +317,7 @@ echo -e "${GREEN}built ${legs_built} architecture leg(s)${NC}" >&2
 #
 # --- BEGIN bare-tag-host-arch ---
 # (extracted verbatim and driven against a fake docker by
-#  backend/tests/unit/test_build_bare_tag_host_arch.py — keep the markers)
+#  backend/tests/unit/tooling/test_build_bare_tag_host_arch.py — keep the markers)
 declare -A ALL_REPO_FOR_COMPONENT=()
 while IFS=$'\t' read -r component repo; do
     [[ -n "$component" && -n "$repo" ]] || continue
@@ -385,7 +385,7 @@ fi
 #
 # --- BEGIN leg-image-ids ---
 # (extracted verbatim and driven against a fake docker by
-#  backend/tests/unit/test_publish_pushes_built_legs.py — keep the markers)
+#  backend/tests/unit/tooling/test_publish_pushes_built_legs.py — keep the markers)
 LEGS_FILE="${LEGS_FILE:-${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}}"
 leg_rows=()
 leg_problems=()

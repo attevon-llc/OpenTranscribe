@@ -3,61 +3,35 @@ title: Performance Tuning
 description: Optimize transcription speed, GPU utilization, and system performance
 ---
 
-This guide covers tuning OpenTranscribe for maximum throughput on your hardware. The transcription pipeline, GPU utilization, database, search, and task queue settings all contribute to overall performance. To size a deployment for a number of concurrent people (database connections, API workers, memory), see [Scaling and Sizing](scaling-and-sizing.md).
+Tuning for throughput on your hardware. To size a deployment for a number of concurrent people (database connections, API workers, memory), see [Scaling and Sizing](scaling-and-sizing.md).
 
 ## Transcription Performance
 
 ### What the engine decides for you
 
-In v0.7.0 the Rust engine owns batching, precision and device placement. There are no `BATCH_SIZE`, `COMPUTE_TYPE`, `TORCH_DEVICE` or `WHISPER_COMPUTE_TYPE` settings any more (they were read by the removed Python paths). The engine reads the card it opens, picks a GPU profile from its name and memory (`gpu.profile = "auto"`), and the profile and `engine/config/defaults.toml` set the VRAM budget, the Whisper lane size and the batch classes. See [Engine](./engine-preview.md#configuration-and-the-pending-values) to read or change them (`./opentr.sh engine config print --effective`).
+The Rust engine owns batching, precision and device placement; there are no `BATCH_SIZE`, `COMPUTE_TYPE`, `TORCH_DEVICE` or `WHISPER_COMPUTE_TYPE` settings. The engine reads the card it opens, picks a GPU profile from its name and memory (`gpu.profile = "auto"`), and the profile and `engine/config/defaults.toml` set the VRAM budget, the Whisper lane size and the batch classes. See [Engine](./engine-preview.md#configuration-and-the-pending-values) to read or change them (`./opentr.sh engine config print --effective`).
 
 What you can still choose:
 
 | Lever | Where | Effect |
 |---|---|---|
-| Model | `WHISPER_MODEL` or Settings, Transcription | `large-v3-turbo` (default) is much faster than `large-v3`; Parakeet (setting **Auto**) is faster still for the languages it covers |
+| Model | Settings, Transcription (the engine runs one Whisper model; `WHISPER_MODEL` other than the default is read as `large-v3-turbo`) | `large-v3-turbo` (default) is much faster than `large-v3`; Parakeet (setting **Auto**) is faster still for the languages it covers |
 | Beam size | `WHISPER_BEAM_SIZE` (default 5) | `1` is greedy decoding: faster, slightly less accurate |
 | Jobs in parallel | `--gpu-scale`, `ENGINE_GPU_DEVICE_IDS`, `GPU_SCALE_WORKERS`, `OT_ENGINE_MAX_INFLIGHT` | One engine per listed card, and more jobs in flight on each |
 | VRAM budget and lane size | engine profile or operator file (`OT_ENGINE__GPU__VRAM_BUDGET_MB`, `models.whisper-large-v3-turbo.native.lane.groups`) | Smaller values fit smaller cards at lower speed |
 | Reserved memory | `ENGINE_RESERVED_EXTERNAL_MB` | Keeps VRAM free for a neighbour that bursts faster than the engine samples |
 
-```bash
-WHISPER_BEAM_SIZE=1   # fastest, slightly less accurate
-```
-
 **Low-VRAM cards.** There is no hybrid mode. On a 12 GB card the engine was measured with the budget lowered: 8 GB runs at full speed, about 6.6 GB runs with a lane of 4 groups (10 to 20 percent slower for one job), about 6.2 GB with 2 groups (about 1.5 to 1.7 times slower for one job), both slower again when jobs share the lane, and 6 GB or less refuses Whisper with the reason (speaker detection alone fits in about 4 GB). The figures and their conditions are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration).
 
-**On the CPU** (a host without a card, or the `cpu` profile) the engine runs the same Whisper model graph on its own CPU threads. Two things keep that path fast, with no setting: the decoder's weights are packed once when the model loads, so each decoding step reads them in the layout the matrix kernel wants instead of repacking them on every call (this costs some extra RAM for the packed copy), and the voice-activity model runs on the engine's shared CPU pool rather than a single thread. Both give bit-identical results to the unpacked path on x86-64 with FMA (other CPU kernels are not yet checked). How much of the machine the engine takes is `cpu.profile`: `server` (the default) uses every core, `desktop` half of them at a lower priority (`OT_ENGINE__CPU__PROFILE=desktop`).
+**On the CPU** (no card, or the `cpu` profile) the engine runs the same Whisper graph on its own threads, with decoder weights packed once at model load (some extra RAM) and the voice-activity model on the shared CPU pool; results are bit-identical to the unpacked path on x86-64 with FMA. `cpu.profile` (`OT_ENGINE__CPU__PROFILE`) is `server` (every core, the default) or `desktop` (half of them at a lower priority).
 
-**INT8 weights** are chosen per installed Whisper model in **Settings → Transcription & Speakers → Model library** (see [Model precision](../features/model-precision.md)); for the main slot the operator switch is `models.whisper-large-v3-turbo.native.weights`: `"f16"` (the default) or `"i8"`, which serves an export whose encoder linear layers are INT8 (on a card only; the CPU path computes in FP32 from the FP16 export). It stays `f16`: INT8 was measured against FP16 on 2026-12-08 (RTX 3080 Ti, AMI dev, 18 meetings, 9.67 h, 94,430 reference words, speaker detection off, one engine job at a time) and gives up accuracy for its speed. With `"i8"` set, `./scripts/ops/download-models.sh` also writes the INT8 export.
-
-| Whisper large-v3-turbo, AMI dev | FP16 (default) | INT8 | INT8 minus FP16 |
-|---|---|---|---|
-| Word error rate | 27.84 % | 28.03 % | +0.18 points (13 of 18 files worse, worst +0.64) |
-| Speed, whole job | 224x real time | 252x real time | +12 % |
-| Engine process VRAM peak | 4612 MiB | 4164 MiB | about -450 MiB |
-| Word start, median error | 60 ms | 60 ms | 0 ms |
-
-The accuracy bound for switching the default was +0.1 points of pooled word error rate and of the worst file; INT8 is over it on both, and a repeat run gave the same figures to six digits, so the difference is not noise. INT8 stays an opt-in for cards short of memory.
+**INT8 weights** are chosen per Whisper model in **Settings → Transcription & Speakers → Transcription → Model library** ([Model precision](../features/model-precision.md)); for the main slot the operator switch is `models.whisper-large-v3-turbo.native.weights`: `"f16"` (default) or `"i8"` (INT8 encoder linear layers, cards only; with `"i8"` set, `./scripts/ops/download-models.sh` also writes the export). It stays `f16`: measured on 2026-12-08 (RTX 3080 Ti, AMI dev, 9.67 h) INT8 raised pooled word error rate by 0.18 points (27.84 % to 28.03 %; 13 of 18 files worse), ran 12 % faster (224x to 252x real time) and used about 450 MiB less VRAM peak. That is over the +0.1 point bound for switching the default, and a repeat run matched to six digits. INT8 stays an opt-in for cards short of memory.
 
 **Transcription VRAM is constant per batch**; it does not scale with audio duration. Longer files process more windows at the same peak.
 
 ### Model Selection Impact
 
-| Model | Speed | English | Multilingual | Translation |
-|-------|-------|---------|--------------|-------------|
-| `large-v3-turbo` (default) | Much faster | Excellent | Good | **No** |
-| `large-v3` | Slow | Excellent | Best | Yes |
-| `large-v2` | Slow | Excellent | Good | Yes |
-| Parakeet TDT 0.6B v3 | Fastest | Excellent | 25 European languages | **No** |
-
-Use `large-v3-turbo` unless you need translation to English or maximum non-English accuracy. The model list and the Whisper-or-Parakeet routing are in [Local transcription models](../features/local-transcription-models.md).
-
-```bash
-WHISPER_MODEL=large-v3-turbo
-```
-
-The local model can also be chosen in the admin UI, which takes precedence over the environment variable.
+`large-v3-turbo` (default) is much faster than `large-v3` with excellent English accuracy; use `large-v3` for translation to English or the best non-English accuracy, and Parakeet TDT 0.6B v3 (25 European languages, no translation) for the most speed. The model list and routing are in [Local transcription models](../features/local-transcription-models.md); the model is chosen in the admin UI.
 
 ## GPU Optimization
 
@@ -125,13 +99,7 @@ Every pool belongs to one process, and the worst case across the API and every w
 formula, the sizing table, API workers versus replicas, and probe settings are in
 [Scaling and sizing](./scaling-and-sizing.md#3-size-the-database-connection-budget).
 
-Additional hardcoded tuning (in `docker-compose.yml`):
-
-| Parameter | Value | Purpose |
-|-----------|-------|---------|
-| `wal_buffers` | 16 MB | Write-ahead log buffer size |
-| `checkpoint_completion_target` | 0.9 | Spread checkpoint I/O over time |
-| `default_statistics_target` | 100 | Statistics sampling for query planner |
+`wal_buffers` (16 MB), `checkpoint_completion_target` (0.9) and `default_statistics_target` (100) are fixed in `docker-compose.yml`.
 
 ### Recommended Configurations by System RAM
 
@@ -154,30 +122,7 @@ OpenSearch Heap: What It Is Actually For, OpenSearch Tuning: see [Size and tune 
 
 ## Redis Optimization
 
-Redis serves as the Celery broker and result backend.
-
-### Memory Configuration
-
-```bash
-# Check current memory usage
-docker exec opentranscribe-redis redis-cli info memory
-
-# Key metrics to watch:
-# used_memory_human - current usage
-# maxmemory_human - configured limit (0 = unlimited)
-# evicted_keys - keys removed due to memory pressure
-```
-
-### Recommendations
-
-| Setting | Default | Recommendation |
-|---------|---------|---------------|
-| `maxmemory` | Unlimited | Set to 256 MB - 1 GB depending on workload |
-| `maxmemory-policy` | `noeviction` | Use `allkeys-lru` if memory-constrained |
-| Persistence | RDB snapshots | Default is fine; disable AOF for performance |
-| Password | None | Set `REDIS_PASSWORD` in `.env` for production |
-
-For most deployments, Redis memory usage stays under 100 MB. It primarily stores Celery task metadata and results, not large data.
+Redis is the Celery broker and result backend and usually stays under 100 MB (`docker exec opentranscribe-redis redis-cli info memory`: watch `used_memory_human`, `maxmemory_human`, `evicted_keys`). Defaults: `maxmemory` unlimited (set 256 MB to 1 GB if you want a cap), `maxmemory-policy` `noeviction` (`allkeys-lru` if memory-constrained), RDB snapshots (fine; disable AOF for speed), and set `REDIS_PASSWORD` for production.
 
 LLM Throughput: see [Run a self-hosted LLM server](./self-hosted-llm.md).
 
@@ -197,7 +142,7 @@ REDACTION_CONCURRENCY=2     # Redaction worker concurrency
 CLOUD_ASR_CONCURRENCY=16    # Cloud ASR worker concurrency
 ```
 
-**GPU worker concurrency** should stay at 1 for most setups. The sequential pipeline (transcribe then diarize) is designed for single-task processing to manage VRAM. Only increase for high-VRAM GPUs (48 GB+) with thread pool mode.
+**GPU worker concurrency** only sets how many engine jobs one `gpu` worker keeps waiting on; the engine's admission and VRAM budget bound the real parallelism, so leave it at 1.
 
 **NLP worker concurrency** can be increased if your LLM provider handles concurrent requests well. With self-hosted vLLM, match this to `--max-num-seqs` on the LLM server.
 
@@ -209,12 +154,7 @@ Celery prefetches tasks by default, which causes uneven distribution for long-ru
 
 ### Object store performance
 
-The bundled object store (Silo, `minio` service) holds all uploaded media files. For large batch imports:
-
-- Use SSD storage for the object store data volume
-- Ensure the Docker volume is on a fast filesystem (ext4 or XFS on SSD)
-- For NAS/NFS storage: mount with `noatime,async` for better write performance
-- The default settings are sufficient for most deployments
+The bundled object store (Silo, the `minio` service) holds all media. For large batch imports use SSD storage on a fast filesystem (ext4 or XFS); for NAS/NFS mount with `noatime,async`. The defaults suit most deployments.
 
 ### Model Cache Location
 
@@ -227,29 +167,9 @@ MODEL_CACHE_DIR=/path/to/fast/ssd/models
 
 For NFS/NAS model storage: the initial model load will be slower (~30s vs ~5s on local SSD). This only affects cold starts and engine restarts; a loaded model stays resident until the governor evicts it.
 
-## Benchmark Reference (v0.6.x baseline)
-
-These figures are from the v0.4.0 to v0.6.x Python pipeline (faster-whisper with CTranslate2 `int8_float16`, and in-process pyannote), kept as history. They are not the engine's numbers and were measured on a different card (an NVIDIA RTX A6000, 49 GB); the one comparison of the two pipelines on the same card and the same files is in [Engine kernels](../developer-guide/engine-kernels.md#what-the-kernels-bought-measured), and the preliminary engine figures are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration). All use one 3.3-hour recording (11,893s).
-
-### Pipeline Performance
-
-| Configuration | Total Time | Transcription | Diarization | Speaker Assignment |
-|--------------|-----------|---------------|-------------|-------------------|
-| Native pipeline (batch_size=32, beam=5) | **332s** | **105s** | **192s** | **0.5s** |
-
-In that pipeline local word timestamps came from Whisper's cross-attention (DTW) and speakers were matched to words with an interval-tree lookup.
-
-### Solo Processing Times by Duration (A6000)
-
-| Audio Duration | Transcription | Diarization | Total |
-|---------------|---------------|-------------|-------|
-| 0.5 hours | 18.7s | 31.4s | 54.6s |
-| 1.0 hours | 38.8s | 62.5s | 103.2s |
-| 2.2 hours | 72.8s | 131.4s | 217.2s |
-| 3.2 hours | 112.9s | 202.5s | 326.4s |
-| 4.7 hours | 183.7s | 441.8s | 707.4s |
-
 ## Scaling Decision Matrix
+
+Engine figures: [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration); the two pipelines on one card: [Engine kernels](../developer-guide/engine-kernels.md#what-the-kernels-bought-measured).
 
 | Symptom | Root Cause | Solution | Cost |
 |---------|-----------|----------|------|
@@ -265,39 +185,14 @@ In that pipeline local word timestamps came from Whisper's cross-attention (DTW)
 
 ### Running more than one `backend` replica
 
-The shipped compose files run **one** backend (it has a fixed `container_name`). On an
-orchestrator you can run more, provided the deployment does three things:
+The shipped compose files run **one** backend (a fixed `container_name`). On an orchestrator you can run more if:
 
-1. **Migrations run once, before the rollout**, as a Job running `python -m app.startup.migrate`,
-   and every API replica runs with `RUN_MIGRATIONS_ON_STARTUP=false`. Replicas then never race
-   Alembic, and a replica that starts before the Job finishes answers 503 on `/health/ready`
-   until the schema is at head (see [How migrations run](./upgrading.md#how-migrations-run)).
-2. **All replicas share one Redis.** The startup steps that act on shared state
-   (`search_index_maintenance`, the OpenSearch index repair, recovery and backfill dispatches,
-   the media-bucket setup) are elected through Redis, so one replica per rollout runs each.
-   The old warning on this page, that concurrent `search_index_maintenance` dispatches could
-   corrupt a reindex, was about these steps before they were elected.
-3. **Engine models are provisioned once.** Replicas share one `ENGINE_MODELS_DIR`; provision it
-   once with `./scripts/ops/download-models.sh` before starting them, so replicas never write the
-   same files, and check each engine with `./opentr.sh engine healthcheck --ready`.
+1. **Migrations run once, before the rollout**, as a Job running `python -m app.startup.migrate`, and every API replica sets `RUN_MIGRATIONS_ON_STARTUP=false`; a replica that starts early answers 503 on `/health/ready` until the schema is at head ([How migrations run](./upgrading.md#how-migrations-run)).
+2. **All replicas share one Redis.** The startup steps on shared state (`search_index_maintenance`, index repair, recovery and backfill dispatches, media-bucket setup) are elected through Redis, so one replica per rollout runs each.
+3. **Engine models are provisioned once** into a shared `ENGINE_MODELS_DIR` with `./scripts/ops/download-models.sh`; check each engine with `./opentr.sh engine healthcheck --ready`.
 
-Multi-replica operation is not yet part of the release test matrix. Scaling the **workers**
-(`REDACTION_CONCURRENCY`, additional Celery worker replicas, `--gpu-scale` on a checkout's
-`./opentr.sh start`) is still the first lever for throughput.
+Multi-replica operation is not in the release test matrix. Scaling the workers (`REDACTION_CONCURRENCY`, more Celery worker replicas, `--gpu-scale`) is still the first lever.
 
 ### When to Scale Vertically vs. Horizontally
 
-**Scale vertically (upgrade hardware):**
-- Moving from 8 GB to 24 GB GPU eliminates VRAM constraints for most files
-- More system RAM improves PostgreSQL and OpenSearch caching
-- NVMe SSD dramatically improves model loading and media I/O
-
-**Scale horizontally (add workers):**
-- Multiple GPU workers on separate GPUs for parallel transcription
-- Additional CPU workers for utility tasks
-- Separate machines for LLM inference (vLLM/Ollama on dedicated GPU)
-
-**Use cloud APIs instead of self-hosting:**
-- When GPU hardware cost exceeds API usage cost
-- For occasional/bursty workloads that do not justify dedicated hardware
-- Configure a provider in **Settings > LLM Provider Configuration** (or `LLM_PROVIDER` in `.env`)
+Scale vertically for VRAM (8 to 24 GB removes constraints for most files), RAM (PostgreSQL and OpenSearch caching) and NVMe (model loading, media I/O). Scale horizontally with more engines on separate GPUs, more CPU workers, and separate machines for LLM inference. Use cloud APIs when GPU cost exceeds API cost or the load is bursty; configure a provider under **Settings > LLM Provider Configuration**.

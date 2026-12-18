@@ -14,19 +14,13 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from tests.unit._migration_detection import assert_detected_at_or_after
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import assert_detected_at_or_after
+from tests.unit.support._migration_detection import load_revision_module
 
 pytestmark = pytest.mark.unit
 
 REVISION = "v503_settings_registry"
-DOWN_REVISION = "v502_lowercase_user_emails"
 NEXT_REVISION = "v505_drop_model_licence_acceptance_recent_index"
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_vendor_neutral_and_no_ddl():

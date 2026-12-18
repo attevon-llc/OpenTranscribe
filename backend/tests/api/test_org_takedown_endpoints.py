@@ -461,7 +461,12 @@ class TestOrganizationTakedown:
         ]
 
         def _serve(**kwargs):
-            return {"logs": stored, "total": len(stored), "offset": 0, "limit": kwargs["limit"]}
+            return {
+                "logs": stored,
+                "total": len(stored),
+                "next_cursor": None,
+                "limit": kwargs["limit"],
+            }
 
         for module in ("organizations.org_admin", "audit.org_admin_audit"):
             monkeypatch.setattr(f"app.api.endpoints.{module}.query_audit_logs", _serve)

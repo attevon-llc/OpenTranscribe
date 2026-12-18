@@ -10,7 +10,7 @@ layer that is off turns the feature off. These schemas are the request and respo
 * the three purge endpoints, which delete data a switch only hides.
 
 ``locked_by`` names the highest layer that turned a feature off, so a UI can say who to ask. The
-layer names are the policy module's (``Layer``); ``tests/unit/test_privacy_schemas.py`` pins the
+layer names are the policy module's (``Layer``); ``tests/unit/privacy/test_privacy_schemas.py`` pins the
 two vocabularies together.
 
 Error bodies that carry a ``code`` (HTTP 409 and 403) have ``detail`` shaped

@@ -1,6 +1,6 @@
 # Documented extension surface: the import paths an out-of-tree extension may rely on.
 #
-# Read by tests/unit/test_extension_import_surface.py. Every entry must resolve on this tree.
+# Read by tests/unit/auth/test_extension_import_surface.py. Every entry must resolve on this tree.
 # Moving, renaming or deleting one is a seam change: bump CLOUD_SEAM_VERSION
 # (app/auth/constants.py), set "seam_version" below to match, add a "moved" line, and record
 # the move in docs/design/v<release>_downstream_changes.md.
@@ -44,7 +44,7 @@ app.auth.audit:AuditLogger
 app.auth.audit:audit_logger
 app.auth.audit_events:AuditEventType
 app.auth.audit_events:AuditOutcome
-app.auth.audit_query:query_audit_logs(start_date, end_date, event_type, user_id, target_user_id, outcome, resource_type, resource_uuid, scope_user_ids, scope_org_id, limit, offset, index_pattern)
+app.auth.audit_query:query_audit_logs(start_date, end_date, event_type, user_id, target_user_id, outcome, resource_type, resource_uuid, scope_user_ids, scope_org_id, limit, cursor, index_pattern)
 app.utils.client_ip:resolve_client_ip
 
 # Capabilities

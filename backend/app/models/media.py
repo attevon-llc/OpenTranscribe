@@ -421,7 +421,7 @@ class MediaFile(OwnerSinceMixin, Base):
     source_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     # Trash state (issue #1101, v463). NULL ``deleted_at`` = live. Read only through
-    # ``app.services.files.file_availability`` (``tests/unit/test_file_availability_single_source.py``):
+    # ``app.services.files.file_availability`` (``tests/unit/tooling/test_file_availability_single_source.py``):
     # a trashed file is unavailable on every normal read surface, for everyone.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_by_user_id: Mapped[int | None] = mapped_column(
@@ -451,7 +451,7 @@ class MediaFile(OwnerSinceMixin, Base):
 
     # Declared here, not only in v391, because a constraint the database enforces and
     # Python never states is invisible until it fires at runtime — see
-    # ``tests/unit/test_orm_ddl_divergence.py``, whose allowlist is empty by
+    # ``tests/unit/db/test_orm_ddl_divergence.py``, whose allowlist is empty by
     # measurement. The two that carry design rather than hygiene:
     #
     #   * ``ck_media_file_recorded_date_provenance`` makes a date with no recorded
@@ -689,4 +689,4 @@ def exclude_open_live_files() -> ColumnElement[bool]:
 
 # Issue #1162: clear a file's infrastructure-requeue count on every terminal status write.
 # Registered here so every process that can write a MediaFile status has it.
-_register_infra_requeue_reset()
+_register_infra_requeue_reset(MediaFile)

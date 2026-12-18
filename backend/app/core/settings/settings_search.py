@@ -12,6 +12,7 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 from app.core.env import env_bool
+from app.core.env import env_str
 
 
 class SearchSettings(BaseSettings):
@@ -76,7 +77,7 @@ class SearchSettings(BaseSettings):
         that default (and its clamp) entirely whenever the var is actually set. A negative
         ``OPENSEARCH_CHUNKS_INDEX_SHARDS`` env var reached ``settings.OPENSEARCH_CHUNKS_INDEX_
         SHARDS`` unclamped until this validator was added — caught by
-        ``tests/unit/test_index_topology.py::test_negative_values_are_clamped_to_the_topology_floor``
+        ``tests/unit/search/test_index_topology.py::test_negative_values_are_clamped_to_the_topology_floor``
         failing against the ``max()``-only version of this field.
         """
         floor = 1 if info.field_name == "OPENSEARCH_CHUNKS_INDEX_SHARDS" else 0
@@ -184,7 +185,7 @@ class SearchSettings(BaseSettings):
     #             download nothing; OPENSEARCH_NEURAL_MODEL_ID names the model to use.
     # A managed OpenSearch domain rejects the "local" path outright: registering a model
     # from a file:// or arbitrary https:// URL needs cluster settings AWS does not expose.
-    OPENSEARCH_EMBEDDING_MODE: str = os.getenv("OPENSEARCH_EMBEDDING_MODE", "local")
+    OPENSEARCH_EMBEDDING_MODE: str = env_str("OPENSEARCH_EMBEDDING_MODE", "local")
     # Pre-registered ML Commons model id, used when OPENSEARCH_EMBEDDING_MODE=managed.
     OPENSEARCH_NEURAL_MODEL_ID: str = os.getenv("OPENSEARCH_NEURAL_MODEL_ID", "")
 

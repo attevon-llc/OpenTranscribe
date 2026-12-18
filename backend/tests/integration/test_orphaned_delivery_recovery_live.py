@@ -32,7 +32,7 @@ import importlib
 import json
 import os
 import signal
-import subprocess  # starts a celery worker under test, fixed argv  # nosec B404
+import subprocess  # starts a celery worker under test, fixed argv
 import sys
 import time
 import uuid
@@ -51,7 +51,7 @@ from app.core.queues import CPUPriority
 from app.models.media import MediaFile
 from app.models.task import Task
 from tests.fixtures.redis_accessors import route_redis_accessors
-from tests.stack_preflight import stack_port
+from tests.fixtures.stack_preflight import stack_port
 
 pytestmark = [
     pytest.mark.integration,
@@ -237,9 +237,9 @@ def _send(broker, worker_app, media_file: MediaFile, task: Task, *, block: bool)
 def test_a_sigkilled_workers_stage_is_requeued_at_the_front_within_seconds(
     broker, worker_app, workers, db_session, normal_user, monkeypatch
 ):
-    from app.core.broker_orphans import reclaim_orphaned_deliveries
     from app.core.celery_metrics import queue_snapshot
     from app.core.task_config import task_recovery_config
+    from app.services.transcription.orphan_reaper import reclaim_orphaned_deliveries
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_STALE", _STALE)
     monkeypatch.setattr(
@@ -323,8 +323,8 @@ def test_a_worker_restarted_in_place_does_not_shield_its_predecessors_stage(
     held. It does not: live workers report Celery message ids, and the restarted process never
     received this one.
     """
-    from app.core.broker_orphans import reclaim_orphaned_deliveries
     from app.core.task_config import task_recovery_config
+    from app.services.transcription.orphan_reaper import reclaim_orphaned_deliveries
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_STALE", _STALE)
     monkeypatch.setattr(
@@ -391,7 +391,7 @@ def test_a_cold_shutdown_hands_a_running_stage_back_to_the_head_of_its_queue(
     cancel REJECTS with requeue: the message leaves ``unacked`` and is back on its priority
     list marked ``redelivered``. (billiard 4.3.0 let the cancel ACK it instead, dropping the
     message; that is the bug the 4.3.1 pin closes -- see
-    ``tests/unit/test_billiard_shutdown_is_not_acked.py::
+    ``tests/unit/tooling/test_billiard_shutdown_is_not_acked.py::
     test_the_shutdown_systemexit_is_reported_as_a_lost_worker_not_a_result``.) A WARM
     shutdown, plain SIGTERM, never applies the soft timeout; it waits for running tasks with
     no limit.
@@ -400,11 +400,11 @@ def test_a_cold_shutdown_hands_a_running_stage_back_to_the_head_of_its_queue(
     it as lost -- it is first in line, and re-dispatching it would run it twice -- and a fresh
     worker must run the restored stage exactly once.
     """
-    from app.core.broker_orphans import reclaim_orphaned_deliveries
     from app.core.task_config import task_recovery_config
     from app.core.task_liveness import RunState
     from app.core.task_liveness import probe_runs
     from app.services.jobs.task_recovery_service import TaskRecoveryService
+    from app.services.transcription.orphan_reaper import reclaim_orphaned_deliveries
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_STALE", 0)
     # The run row is seconds old; the reclaim grace (issue #1178) is compressed like the stale age.
@@ -565,10 +565,10 @@ def test_a_dead_workers_stage_for_a_file_being_cancelled_is_discarded_not_requeu
     spent one of the file's infrastructure requeues and put the stage back at the HEAD of the
     queue, ahead of every live submission -- re-running work the user asked to stop.
     """
-    from app.core.broker_orphans import reclaim_orphaned_deliveries
     from app.core.redis import get_request_redis
     from app.core.task_config import task_recovery_config
     from app.core.task_liveness import INFRA_REQUEUES_KEY
+    from app.services.transcription.orphan_reaper import reclaim_orphaned_deliveries
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_STALE", _STALE)
     monkeypatch.setattr(
@@ -631,9 +631,9 @@ def test_a_lost_run_of_a_file_being_cancelled_is_not_redispatched(
     including one the user had cancelled, which put the file back to PENDING under a brand-new
     run that carries no cancellation flag: the cancelled file was transcribed after all.
     """
-    from app.core.broker_orphans import reclaim_orphaned_deliveries
     from app.core.task_config import task_recovery_config
     from app.services.jobs.task_recovery_service import TaskRecoveryService
+    from app.services.transcription.orphan_reaper import reclaim_orphaned_deliveries
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_STALE", 0)
     monkeypatch.setattr(
@@ -686,8 +686,8 @@ def test_a_dead_workers_untracked_task_is_requeued_at_the_front(
     it is put back at the head of its queue like a stage, and a fresh worker runs it first.
     """
     from app.core.broker_orphans import read_unacked
-    from app.core.broker_orphans import reclaim_orphaned_deliveries
     from app.core.task_config import task_recovery_config
+    from app.services.transcription.orphan_reaper import reclaim_orphaned_deliveries
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_UNTRACKED_STALE", _STALE)
     worker_a = workers()
@@ -750,8 +750,8 @@ def test_a_dead_workers_eta_task_is_requeued_only_after_its_eta(
     restored once its ETA has passed -- never before, which would only make a live worker
     hold it again.
     """
-    from app.core.broker_orphans import reclaim_orphaned_deliveries
     from app.core.task_config import task_recovery_config
+    from app.services.transcription.orphan_reaper import reclaim_orphaned_deliveries
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_UNTRACKED_STALE", _STALE)
     worker = workers()
@@ -795,9 +795,9 @@ def test_an_untracked_orphan_defers_to_task_replay_and_stops_at_its_cap(
     broker, worker_app, monkeypatch, state, outcome, left_in_unacked, on_queue
 ):
     from app.core import task_replay
-    from app.core.broker_orphans import UNTRACKED_REQUEUES_KEY
-    from app.core.broker_orphans import reclaim_orphaned_deliveries
     from app.core.task_config import task_recovery_config
+    from app.services.transcription.orphan_reaper import UNTRACKED_REQUEUES_KEY
+    from app.services.transcription.orphan_reaper import reclaim_orphaned_deliveries
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_UNTRACKED_STALE", _STALE)
     transport = dict(worker_app.app.conf.broker_transport_options)

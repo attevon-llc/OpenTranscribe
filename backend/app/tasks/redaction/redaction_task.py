@@ -25,12 +25,15 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 import redis
+from celery.signals import worker_ready
 from redis.lock import Lock
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
+from app.core.config import settings
 from app.core.constants.notifications import NOTIFICATION_TYPE_REDACTION_STATUS
 from app.core.enums import PostProcessingTask
+from app.core.env import env_bool
 from app.core.queues import RedactionPriority
 from app.core.redaction_defaults import REDACTION_MODEL_VERSION
 from app.core.redaction_defaults import REDACTION_STATUS_DONE
@@ -400,3 +403,23 @@ def _notify(user_id: int, file_id: int, result: dict) -> None:
         )
     except Exception as exc:
         logger.warning("Failed to send redaction notification: %s", exc, exc_info=True)
+
+
+@worker_ready.connect
+def probe_redaction_detectors(**kwargs: object) -> None:
+    """Ask the engine once, at worker start, whether it serves the redaction detectors.
+
+    Only the dedicated celery-redaction worker sets ``PRELOAD_REDACTION_MODELS=true``, so an
+    engine outage is logged at its start, not mid-scan. ⚠️ ``worker_ready`` runs in the
+    MainProcess main thread, which also runs celery's event loop: the probe is one bounded
+    engine call, and a failure is logged, never raised (every scan fails closed on its own).
+    Celery imports this module (an ``include=`` entry) before it sends ``worker_ready``.
+    """
+    if not env_bool("PRELOAD_REDACTION_MODELS", False):
+        return
+    try:
+        from app.services.redaction.detector_probe import probe_detectors
+
+        probe_detectors(use_gliner=settings.REDACTION_PII_USE_GLINER)
+    except Exception as e:  # an operator signal; every scan fails closed on its own
+        logger.warning(f"Redaction detector probe failed: {e}", exc_info=True)

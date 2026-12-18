@@ -9,10 +9,10 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   safety firewall and `lib/{compose-patch,api-client,assertions,versions,model-cache}.sh`.
 
   ⚠️ **Scenario D, `test-cold-model-download.sh`, is the ONLY thing that runs
-  `download-models.sh` from an empty cache, and `rehearse` runs it first.** v0.6.0 shipped a
+  `scripts/ops/download-models.sh` from an empty cache, and `rehearse` runs it first.** v0.6.0 shipped a
   pyannote group that exits 1 for every user while A-C passed, because they install with
   `OPENTRANSCRIBE_UNATTENDED=1` (the installer then skips `download_ai_models`) and seed a warm
-  cache. Provisioning is engine-only now: D runs this checkout's `download-models.sh` once (the
+  cache. Provisioning is engine-only now: D runs this checkout's `scripts/ops/download-models.sh` once (the
   engine image's `models pull | convert | export-whisper | verify` for every set a default install provisions (not the `optional` or licensed ones unless `OT_ENGINE_OPTIONAL_SETS` names them), then the
   `punkt_tab` data), CPU-only, against the backend and engine images under test; every `docker run` it
   makes goes through a labelling shim on PATH so a deadline stops exactly those containers.
@@ -21,8 +21,8 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   A passing D exports
   `OT_COLD_CACHE_SEED` and Scenario A seeds from it. Needs no token; with `DOWNLOADER_IMAGE=`,
   `OT_ENGINE_IMAGE=`, `DOWNLOADER_SH=` or `OT_RELEASE_TEST_ALLOW_STALE_IMAGE=` it can fail but
-  never pass. It replaced `scripts/test-model-download.sh` (`:latest`, `--gpus all`, wired into
-  nothing), which was deleted. Tests: `backend/tests/unit/test_release_cold_model_download.py`.
+  never pass. It replaced the old model-download test script (`:latest`, `--gpus all`, wired into
+  nothing), which was deleted. Tests: `backend/tests/unit/tooling/test_release_cold_model_download.py`.
   Do not "speed it up" by seeding the cache: an empty cache is the whole measurement. It
   refuses a non-empty root, bounds the run (`OT_COLD_CACHE_PROVISION_TIMEOUT_S`,
   `OT_COLD_CACHE_DEADLINE_S`; a deadline is rc 124 or missing, never a pass), and `--purge-cache` removes the cache with the
@@ -68,11 +68,11 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   (`OT_HUB_CACHE_TTL_S`, default 6 h).** It used to be `${TEST_ROOT:-${TMPDIR:-/tmp}}/.hub-tags`,
   wrong in both directions at once: `TEST_ROOT` is a per-run timestamped directory, so a
   rehearsal re-probed every tag and the memo saved nothing in the case it exists for; and with
-  `TEST_ROOT` unset (`release.sh status`, `90-promote.sh`) it fell back to a bare `/tmp` file
+  `TEST_ROOT` unset (`release.sh status`, `scripts/release/90-promote.sh`) it fell back to a bare `/tmp` file
   that **never expired**, so a cached "no" for a tag published five minutes later stayed "no"
   forever — which makes a real published release invisible to the tooling that decides what to
   rehearse against. Entries are `<image> <yes|no> <epoch>`; a stampless (pre-TTL) entry is
-  treated as expired, not fresh. `backend/tests/unit/test_hub_tag_cache_ttl.py` sources the real
+  treated as expired, not fresh. `backend/tests/unit/tooling/test_hub_tag_cache_ttl.py` sources the real
   function against a fake `docker` and counts probes — a grep for the TTL variable would pass
   against a version that defines it and never reads it.
 
@@ -95,7 +95,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   Independently of any one file, `gr_preflight` registers `gr_capture_stack_diagnostics`
   (`lib/stack-evidence.sh`) as an EXIT check: every scenario run, pass or fail, writes
   `docker ps -a`, each container's state and its log to `$TEST_ROOT/diagnostics/` while the stack
-  is still up. `65-rehearse.sh` tears scenarios down with `OT_RELEASE_TEST_KEEP_EVIDENCE=1`, which
+  is still up. `scripts/release/65-rehearse.sh` tears scenarios down with `OT_RELEASE_TEST_KEEP_EVIDENCE=1`, which
   removes only `install/`; it used to delete A's and C's whole TEST_ROOT, REPORT.md included
   (rehearsal run 2).
 
@@ -127,14 +127,14 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
 - **Stack ownership** (`lib/stack-ownership.sh`; 2026-12-10 a killed rehearsal left 20 containers
   and 11 volumes that blocked every later run). `gr_preflight` writes
   `$OT_TEST_RUNS_DIR/.stack-owners/<project>.owner` before the first `up` and holds an flock on
-  `<project>.lock`. Under `65-rehearse.sh` (`OT_RELEASE_TEST_TEARDOWN_ON_EXIT=1`) the EXIT check
+  `<project>.lock`. Under `scripts/release/65-rehearse.sh` (`OT_RELEASE_TEST_TEARDOWN_ON_EXIT=1`) the EXIT check
   tears the project down after the diagnostics capture, signals included; standalone runs leave it
   up. Later preflights, `--cleanup` and `reap-abandoned-stacks.sh` reap a recorded project whose
   lock is free (marker-probed, labelled only). No record or a live owner still refuses;
   `otfresh-*`, `transcribe-app` and `*homepage*` are never reaped. Tests:
-  `unit/test_release_stack_ownership.py`, selftest case 11.
+  `backend/tests/unit/tooling/test_release_stack_ownership.py`, selftest case 11.
 
-- **Harness self-test** — `release-tests/selftest-cleanup.sh` (29 checks). Run it
+- **Harness self-test** — `scripts/release-tests/selftest-cleanup.sh` (29 checks). Run it
   after ANY change to `lib/guardrails.sh`: it exercises the code that deletes
   volumes, and caught the live-data marker check deleting a volume it should have
   refused (the marker was read from the host, where the root-owned mountpoint made
@@ -143,7 +143,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   `gr_fingerprint_repo_backups`/`gr_assert_repo_backups_untouched`,
   `gr_assert_not_repo_cwd`) — the tail runs `DROP DATABASE`, which none of the
   earlier cases needed to guard against.
-  `release-tests/selftest-rollback-fault-injection.sh` (6 cases, ~1 minute) is the
+  `scripts/release-tests/selftest-rollback-fault-injection.sh` (6 cases, ~1 minute) is the
   sibling for `lib/db-snapshot.sh`: it proves `test-upgrade.sh`'s rollback-tail
   assertions can actually FAIL (a truncated dump, a stale comparison oracle, a
   skipped damage step) against a throwaway isolated Postgres container, never the
@@ -153,3 +153,43 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   wrong data — psql treats an unterminated `COPY ... FROM stdin` at EOF as simply
   ending the copy, not a parse error — so that fault mode's rehearsal assertion
   is a content digest, never `restore`'s exit code.
+
+## v0.6.0 feature checks (`lib/feature-checks.sh`)
+
+Each scenario ends with a phase that calls `fc_run_all <mode>`: fresh install **phase 07** (`full`),
+upgrade **phase 11b** (`upgrade`, forward path only; it skips itself under `--only-rollback` and always
+runs before the rollback tail, which restores the pre-upgrade backup over its irreversible purge), lite
+**phase 07b** (`lite`, read-only subset). The summary is its own last phase (fresh 08, lite 07c, upgrade
+18), so the checks are counted in the scenario's exit code and need no new release criterion: they are
+part of the existing rehearse outcome. Resumable like every phase (`.phase/<n>.done`).
+
+| Check function | Proves | fresh | upgrade | lite |
+|---|---|---|---|---|
+| `fc_check_schema_and_head` | DB at the alembic head derived from the graph (floor v449) and the five v449 `speaker` columns | yes | yes | yes |
+| `fc_check_upgrade_backfill` | `system_settings` `privacy.identity_source_backfill` recorded; pre-upgrade speakers kept `display_name` | no | yes | no |
+| `fc_check_privacy_api` | `GET/PUT /admin/privacy-policy` round trip (and 422s), `GET /privacy/effective` shape | yes | yes | yes |
+| `fc_check_org_endpoints_404` | organization routes answer 404 on a community install | yes | yes | yes |
+| `fc_check_aws_bucket_message` | AWS ASR test with no bucket fails naming `AWS_TRANSCRIBE_BUCKET` | yes | yes | yes |
+| `fc_check_post_processing` | two labels: every notification stage is terminal and not failed; Gender row `skipped` when attributes pre-exist | yes | yes | yes |
+| `fc_check_thumbnail` | the newest completed VIDEO (FAIL, never skip, when none completed: the scenario uploads `release-test-clip-v.mp4`) has a stored thumbnail object, read through the app's storage client (`os-probe.py thumbnail`), non-empty and whose magic bytes are WebP (`RIFF....WEBP`). Thumbnail failure is logged by the app, never raised; the engine refuses to start serving media with an FFmpeg that lacks libwebp, so this is the end-to-end proof that thumbnails reach storage | yes | yes | yes |
+| `fc_check_neural_index` | the chunk index (`os-probe.py embeddings`) holds chunks for the newest completed file with speakers and every one carries an `embedding_model` (the app's own text-only marker); FAIL on zero chunks or any text-only chunk while neural search is enabled; a deployment that disables it by configuration is recorded as an explicit SKIP naming the setting, never a pass. Polled up to `FC_EMBED_TIMEOUT_S` (indexing is a follow-on task) | yes | yes | yes |
+| `fc_check_exports` | txt/json/csv/srt/vtt/md and docx/pdf (via the job stream) are real files (magic bytes, headings) | yes | yes | yes |
+| `fc_check_voiceprints_toggle` | voiceprints off hides a voice-made name, on restores it (seeded by SQL, row restored after) | yes | yes | no |
+| `fc_check_label_index_resync` | on the REAL chunk index (`lib/os-probe.py` inside the backend container): a SQL-only name change is seen by the app's own drift scan; hiding then showing voiceprints makes the label leave then re-enter the index through the actual resync worker, and the drift scan is clean after each | yes | yes | no |
+| `fc_check_audited_purge` | purge refused while on (409), then accepted; per-store counts, `residual_ok`, audit reference and audit-store event; name reverted. Also on real OpenSearch: an UNSTAMPED speaker document is gone from every index afterwards, a decoy outside the scope stays, and the status residual names all ten measures (incl. speaker/profile/cluster docs), each 0 | yes | yes | no |
+| `fc_check_upgrade_populated` | the upgrade ran over a populated database: row counts of media_file, transcript_segment, speaker and task before and after (none empty before, none lost); the v449 record's `stamped` equals the speakers carrying an `identity_source`; v448 resolved duplicate and superseded active `task` rows seeded BEFORE the upgrade (older failed `superseded by <id>`, newest kept, nothing deleted), the unique index exists, no active duplicate remains and a second one is refused | no | yes | no |
+| `fc_check_gpu_pipeline` | the newest completed file has segments, speakers and a diarization engine, and the worker log holds no torchcodec failure. Fails (never skips) when `TEST_USE_GPU=true` and the card is not visible; records an explicit SKIP only for the documented `--cpu` opt-out | yes | yes | no |
+
+`lib/os-probe.py` is piped into `docker exec -i <container> python -` by `fc_probe`: it reads the stores the API does not expose (chunk and speaker indices) and prints one JSON object; every verdict is still a predicate in `feature-checks.py`. `FC_SELFTEST_VERBOSE=1 selftest-feature-checks.sh` prints the FAIL lines of any control that misbehaved.
+
+What it does **not** prove: no real voiceprint match is driven (the name is seeded), the audit-store
+readback and the "attributes pre-exist" branch SKIP where the deployment cannot exercise them, and the
+lite scenario skips the mutating checks, the GPU check and the populated-upgrade check. Also not proven:
+the chunk-index relabel is driven through the instance voiceprint switch only (the user and
+organization switches share the code but are not flipped here); the purge check removes documents it
+seeds itself, never a real embedding it did not write; the GPU check does not
+compare transcript text with a reference (quality is `benchmark_rag`/the DER gates); the v448 index
+build is exercised on a corpus of a few rows, so its lock time on a large `task` table is unmeasured.
+Decisions live in `lib/feature-checks.py` (a good and a bad
+case each: `backend/tests/unit/tooling/test_release_feature_checks.py`); `selftest-feature-checks.sh` runs every
+check against an in-memory backend model, clean and then with one defect injected at a time.

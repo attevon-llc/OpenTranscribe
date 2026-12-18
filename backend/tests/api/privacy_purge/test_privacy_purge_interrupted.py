@@ -34,7 +34,7 @@ from tests.fixtures.privacy_purge import REVERIFY_LEASE_KEY
 from tests.fixtures.privacy_purge import purge_via_api
 from tests.fixtures.privacy_purge import seed
 from tests.fixtures.privacy_purge import turn_off
-from tests.unit._fake_liveness_redis import install_fake_request_redis
+from tests.unit.support._fake_liveness_redis import install_fake_request_redis
 
 VOICEPRINTS_ONLY = {"targets": ["voiceprints"], "confirm": "PURGE"}
 

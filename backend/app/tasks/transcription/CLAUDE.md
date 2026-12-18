@@ -1,13 +1,13 @@
 # tasks/transcription — the 3-stage chain, gates, and failure handling
 
-Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifetime rule and queue wiring stay in `backend/app/tasks/CLAUDE.md`; engine detail: `backend/app/services/diarization/CLAUDE.md`.
+Stage-by-stage detail for `backend/app/tasks/CLAUDE.md`. The session-lifetime rule and queue wiring stay in `backend/app/tasks/CLAUDE.md`; engine detail: `backend/app/services/diarization/CLAUDE.md`.
 
 - `transcription/` — the 3-stage chain: `preprocess.py` (CPU: engine probe and WAV render, MinIO temp; no ffmpeg or exiftool in Python: `probe_metadata.py` maps `Media.Probe`, `waveform_peaks.py` stores the engine's peaks)
   → `core.py` (cloud) / `engine_task.py` + `engine_save.py` (local: transcription + inline speakers + DB save) → `postprocess.py`
   (CPU: voiceprints, indexing, downstream dispatch). `dispatch.py` orchestrates the chain and
   routes `transcription.gpu_transcribe` (the cloud-ASR body) **at call time** — that's why
   it's deliberately absent from `task_routes`. The legacy single-task
-  `transcription.process_file` path (`legacy_task.py`, `background.py`) is deleted (#1225).
+  `transcription.process_file` path is deleted (#1225).
 - **Every stage runs from the pipeline plan (#1225).** `dispatch._plan_for_dispatch` resolves
   `services/pipeline_plan` ONCE (`plan_for_user`), refuses a blocking issue before any publish
   (file ERROR, `error_category` from the fixed sentence, `PipelinePlanRefusedError`), and puts
@@ -20,7 +20,7 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   (`inline_native`) or dispatches it (`embedding_stage`, CPU). **One metering terminus per
   run**: postprocess when nothing was handed off, the post stage when it ran, the embedding
   stage for `embedding_stage` runs (`closes_pipeline`; the post stage dispatches it with
-  `closes_pipeline=False`). Pinned cell by cell in `tests/unit/test_pipeline_execution_matrix.py`.
+  `closes_pipeline=False`). Pinned cell by cell in `tests/unit/transcription/test_pipeline_execution_matrix.py`.
 - **Voiceprint and gender stages are gated by the privacy policy (#1280), in three tiers.**
   (1) The plan: `PlanInputs.voiceprints_allowed` (dispatch passes the FILE's organization and id, from
   its row) makes `speaker_id.execution` `none` plus an info issue `voiceprints_disabled`; the per-job
@@ -52,7 +52,7 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   no session open → `finalize_segments` re-split → write phase → voiceprint stage once
   (inline with this server's vectors, else `extract_speaker_embeddings_task` on `cpu`). A
   vendor failure is non-fatal: transcript kept, `CLOUD_DIARIZATION_FAILED_MESSAGE` recorded.
-- `services/voiceprint_extractor.py` (used by `speaker_embedding_task.py`) — the voiceprint
+- `services/speakers/voiceprint_extractor.py` (used by `speaker_embedding_task.py`) — the voiceprint
   stage's ONE interface: `extract(AudioSource(bucket, key, stream), turns) -> Voiceprints`
   (per-speaker 256-d community-1 vectors from `ot-engine` `Embed` at `INTERACTIVE`, with the
   engine's fingerprint; the engine reads the object, so no scratch WAV is staged).
@@ -71,7 +71,7 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   `check_for_stuck_files` never re-selects it) and raises `LegalAcceptanceRequiredError` (a
   `DispatchBlockedError`, dict `detail`). Tasks that start processing without going through
   dispatch (AI steps, manual rediarize, URL imports, watch scans) call the gate in their own body
-  and return `skipped`. `tests/unit/test_processing_gate_coverage.py` derives the processing tasks
+  and return `skipped`. `tests/unit/privacy/test_processing_gate_coverage.py` derives the processing tasks
   from `task_routes` (nlp/redaction/download queues, `GPU_PREFERRED_TASKS`, the call-time-routed
   chain links): a new one fails until it calls the gate or is exempted with a reason.
 
@@ -140,7 +140,7 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   feeds the `task_rows_superseded_active` gauge, and `v448` makes a second active row per file and step
   impossible: `create_task_record` supersedes the older one when a step starts again. Don't write a second
   definition of "superseded" (the migration repeats the rule in SQL; keep them in step).
-- **ONE retry policy: `services/transcription_retry.py`.** Every way a run ends early goes
+- **ONE retry policy: `services/transcription/transcription_retry.py`.** Every way a run ends early goes
   through it — a stage that raised (`_handle_transcription_failure`, preprocess's
   `_mark_pipeline_error`), a worker that died (`core/broker_orphans.py` reaper, and the health
   check's `recover_stuck_task`). Don't add a parallel path. Two classes:
@@ -167,7 +167,7 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   run queued only on a normal return, `Retry` or `Reject(requeue=True)`, never on a teardown
   exception. Detection of a dead worker's stage takes `BROKER_ORPHAN_STALE_SECONDS` (120) plus up
   to one `BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS` (60) sweep. Pinned by
-  `unit/test_billiard_shutdown_is_not_acked.py`.
+  `unit/tooling/test_billiard_shutdown_is_not_acked.py`.
 
 ## The engine chain (the v0.8.0 batch pipeline design notes)
 

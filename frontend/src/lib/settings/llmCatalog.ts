@@ -4,7 +4,7 @@
  * Every provider-specific affordance (which credential fields, whether a base URL is editable,
  * which model-listing route, which notes) comes from a catalog field, never from a provider
  * name: a provider the server adds appears in the picker and the form with no UI change.
- * `backend/tests/unit/test_no_provider_branches_outside_registry.py` is the server half of that
+ * `backend/tests/unit/core/test_no_provider_branches_outside_registry.py` is the server half of that
  * rule and `llmNoProviderLiterals.test.ts` the client half.
  */
 import type { components } from '$lib/api/generated/openapi';

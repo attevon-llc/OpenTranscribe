@@ -24,7 +24,7 @@ AUTH_TYPE_SERVICE = "service"
 # ``user.hashed_password`` for every account that has no local password (external auth and
 # service accounts). Not a bcrypt hash, so no verification can ever match it. Lives here so
 # the service-account shape CHECK can be rendered from it; ``app.auth.constants`` re-exports it.
-EXTERNAL_AUTH_NO_PASSWORD = "!EXTERNAL_AUTH_NO_LOCAL_PASSWORD!"  # noqa: S105 - placeholder marker, not a credential  # nosec B105 - placeholder marker, not a credential
+EXTERNAL_AUTH_NO_PASSWORD = "!EXTERNAL_AUTH_NO_LOCAL_PASSWORD!"  # noqa: S105 - placeholder marker, not a credential
 
 # All valid core auth types. Registry-based external providers (cloud edition)
 # define their own auth-type strings in the cloud layer and register via
@@ -32,7 +32,7 @@ EXTERNAL_AUTH_NO_PASSWORD = "!EXTERNAL_AUTH_NO_LOCAL_PASSWORD!"  # noqa: S105 - 
 #
 # This list is what the application actually supports; the DB CHECK constraint
 # (DB_ADMITTED_AUTH_TYPES below) must always be a superset of it, which
-# tests/unit/test_v380_migration_consistency.py pins.
+# tests/unit/auth/test_v380_migration_consistency.py pins.
 VALID_AUTH_TYPES = [
     AUTH_TYPE_LOCAL,
     AUTH_TYPE_LDAP,
@@ -45,7 +45,7 @@ VALID_AUTH_TYPES = [
 # The value set the database CHECKs (``ck_user_auth_type_valid`` on ``user`` and
 # ``ck_user_invitation_auth_type_valid`` on ``user_invitation``) admit. THE single home
 # of that set: the model-declared CHECK bodies are rendered from it
-# (``auth_type_check_sql``), and ``tests/unit/test_auth_type_allowlist_single_source.py``
+# (``auth_type_check_sql``), and ``tests/unit/auth/test_auth_type_allowlist_single_source.py``
 # pins the latest migration that sets the constraint (v473) to it, so the model, the
 # migrations and this constant cannot drift apart silently (issue #866).
 #
@@ -98,6 +98,6 @@ def service_account_shape_check_sql() -> str:
 # narrow purpose is accepted wherever any token is accepted — the MFA half-token
 # is handed to a client that has NOT yet passed the second factor, so treating it
 # as an access token silently bypasses MFA entirely.
-TOKEN_TYPE_ACCESS = "access"  # noqa: S105 - JWT type-claim label, not a credential  # nosec B105 - JWT type-claim label, not a credential
-TOKEN_TYPE_REFRESH = "refresh"  # noqa: S105 - JWT type-claim label, not a credential  # nosec B105 - JWT type-claim label, not a credential
-TOKEN_TYPE_MFA = "mfa"  # noqa: S105 - JWT type-claim label, not a credential  # nosec B105 - JWT type-claim label, not a credential
+TOKEN_TYPE_ACCESS = "access"  # noqa: S105 - JWT type-claim label, not a credential
+TOKEN_TYPE_REFRESH = "refresh"  # noqa: S105 - JWT type-claim label, not a credential
+TOKEN_TYPE_MFA = "mfa"  # noqa: S105 - JWT type-claim label, not a credential

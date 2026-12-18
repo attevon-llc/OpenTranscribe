@@ -29,12 +29,12 @@ from app.core.task_liveness import mark_queued
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.files.file_route_queries import get_file_by_public_uuid
+from app.services.files.file_status import update_media_file_status
 from app.services.jobs.task_endpoint_queries import file_status_counts
 from app.services.jobs.task_status import create_task_record
 from app.services.jobs.task_status import update_task_status
 from app.services.transcription.pipeline_plan import PipelinePlan
 from app.services.transcription.transcription_fairness import over_fair_share
-from app.utils.task_utils import update_media_file_status
 
 from .engine_routing import EngineRoute
 from .engine_routing import resolve_engine_route

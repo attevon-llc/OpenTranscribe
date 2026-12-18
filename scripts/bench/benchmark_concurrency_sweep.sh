@@ -13,7 +13,7 @@
 #
 # Prerequisites:
 #   - A --fresh stack the sweep may recreate (the script starts it: ./opentr.sh start dev --fresh NAME)
-#   - ENABLE_BENCHMARK_TIMING=true and ENABLE_VRAM_PROFILING=true in .env (read by opentr.sh)
+#   - ENABLE_BENCHMARK_TIMING=true in .env (read by opentr.sh)
 #   - backend/venv activated
 #   - docs/results/benchmark-corpus/corpus.json present
 #

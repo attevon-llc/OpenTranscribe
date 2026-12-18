@@ -20,6 +20,7 @@ from app.core.task_liveness import supersede_run
 from app.db.session_utils import get_refreshed_object
 from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.files.file_status import update_media_file_status
 from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_recovery_retry import TaskRecoveryRetryMixin
@@ -29,7 +30,6 @@ from app.services.transcripts.transcript_segment_queries import file_has_transcr
 from app.utils.error_classification import get_retry_delay
 from app.utils.error_classification import should_retry
 from app.utils.error_classification import stored_category
-from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
 
@@ -180,6 +180,9 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
         """
         recovered_count = 0
 
+        # One status write per file, on purpose: each file's recovery is independent, so one
+        # failure must not undo the others. The selection feeding this loop is bounded by
+        # RECOVERY_SWEEP_BATCH_SIZE (``task_detection_*``).
         for task in orphaned_tasks:
             try:
                 logger.info(f"Marking orphaned task {task.id} as failed")
@@ -223,6 +226,9 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
         """
         stats = {"files_reset": 0, "files_completed": 0}
 
+        # One status write per file, on purpose: each file's recovery is independent, so one
+        # failure must not undo the others. The selection feeding this loop is bounded by
+        # RECOVERY_SWEEP_BATCH_SIZE (``task_detection_*``).
         for media_file in abandoned_files:
             try:
                 # Check if transcription actually completed
@@ -273,6 +279,9 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
         for task in task_row_queries.active_tasks_of_files(db, [int(f.id) for f in stuck_files]):
             if task.media_file_id is not None:
                 active_by_file.setdefault(int(task.media_file_id), []).append(task)
+        # One status write per file, on purpose: each file's recovery is independent, so one
+        # failure must not undo the others. The selection feeding this loop is bounded by
+        # RECOVERY_SWEEP_BATCH_SIZE (``task_detection_*``).
         for media_file in stuck_files:
             try:
                 # The category the failure site stored — never re-derived from prose (#959)

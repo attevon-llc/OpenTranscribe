@@ -118,7 +118,7 @@ def run_inactivity_sweep(db: Session) -> dict:
     unwinds the TOPMOST transaction, not the innermost unit of work, so one bad row
     would take the caller's earlier — already "committed" — work down with it. The
     `production_txn_session` fixture in
-    `tests/unit/test_account_lifecycle_service.py` documents the measured shape of
+    `tests/unit/accounts/test_account_lifecycle_service.py` documents the measured shape of
     that failure.
 
     Returns:

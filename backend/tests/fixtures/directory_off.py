@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 
 from app.api.endpoints.auth import login as login_module
-from app.core import auth_settings as auth_settings_module
+from app.auth import auth_settings
 
 
 class _DirectoryOff:
@@ -37,10 +37,10 @@ class _DirectoryOff:
 
 @pytest.fixture
 def directory_off(monkeypatch) -> None:
-    real = auth_settings_module.get_auth_settings
+    real = auth_settings.get_auth_settings
 
     def _pinned(db, *args, **kwargs):
         return _DirectoryOff(real(db, *args, **kwargs))
 
-    monkeypatch.setattr(auth_settings_module, "get_auth_settings", _pinned)
+    monkeypatch.setattr(auth_settings, "get_auth_settings", _pinned)
     monkeypatch.setattr(login_module, "get_auth_settings", _pinned)

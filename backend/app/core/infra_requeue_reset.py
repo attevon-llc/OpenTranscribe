@@ -25,19 +25,17 @@ the entry, which is harmless: no transcription run of that file is in flight the
 
 from __future__ import annotations
 
+import functools
 import logging
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from sqlalchemy import event
-from sqlalchemy import inspect
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import UOWTransaction
+from sqlalchemy.orm.attributes import instance_state
 
 from app.core.enums import FileStatus
-
-if TYPE_CHECKING:
-    from app.models.media import MediaFile
 
 logger = logging.getLogger(__name__)
 
@@ -50,16 +48,25 @@ _PENDING_KEY = "infra_requeue_clear_file_uuids"
 _registered = False
 
 
-def _terminal_status_written(obj: MediaFile) -> bool:
-    added = inspect(obj).attrs.status.history.added
+class _WatchedFile(Protocol):
+    """What the listener reads off a file row (``app.models.media.MediaFile`` is one)."""
+
+    @property
+    def uuid(self) -> object:
+        """The row's public id; ``None`` until the row is flushed."""
+        ...
+
+
+def _terminal_status_written(obj: _WatchedFile) -> bool:
+    added = instance_state(obj).attrs.status.history.added
     return any(value in TERMINAL_FILE_STATUSES for value in added)
 
 
-def _collect(session: Session, _flush_context: UOWTransaction) -> None:
-    from app.models.media import MediaFile
-
+def _collect(
+    session: Session, _flush_context: UOWTransaction, *, file_model: type[_WatchedFile]
+) -> None:
     for obj in list(session.new) + list(session.dirty):
-        if not isinstance(obj, MediaFile):
+        if not isinstance(obj, file_model):
             continue
         try:
             if _terminal_status_written(obj) and obj.uuid is not None:
@@ -82,12 +89,18 @@ def _forget(session: Session) -> None:
     session.info.pop(_PENDING_KEY, None)
 
 
-def register() -> None:
-    """Attach the listeners to every ``Session`` in the process (idempotent)."""
+def register(file_model: type[_WatchedFile]) -> None:
+    """Attach the listeners to every ``Session`` in the process (idempotent).
+
+    Args:
+        file_model: The ORM class whose ``status`` writes are watched. ``app.models.media``
+            passes ``MediaFile`` when it registers, so this foundation module names no model
+            (core sits below ``app.models`` in the layers contract).
+    """
     global _registered
     if _registered:
         return
-    event.listen(Session, "after_flush", _collect)
+    event.listen(Session, "after_flush", functools.partial(_collect, file_model=file_model))
     event.listen(Session, "after_commit", _clear)
     event.listen(Session, "after_rollback", _forget)
     _registered = True

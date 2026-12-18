@@ -498,9 +498,9 @@ def warn_inert_max_tasks_per_child(**kwargs: object) -> None:
     )
 
 
-# Worker lifecycle receivers (fork init, database-role check, model preload) live in
-# celery_worker_lifecycle. They are connected here so `worker_ready` keeps its order: the
-# warning above, preload, task-route validation, then the metrics listener below.
+# Worker lifecycle receivers (fork init, database-role check) live in celery_worker_lifecycle.
+# `worker_ready` runs the warning above, task-route validation, the metrics listener below,
+# then the redaction probe that tasks/redaction/redaction_task.py connects when it is imported.
 celery_worker_lifecycle.connect_signals()
 
 
@@ -535,7 +535,7 @@ def unrouted_task_names() -> list[str]:
 def _validate_task_routes() -> None:
     """Log a warning per registered task missing from task_routes (worker startup).
 
-    The enforcing version of this check is ``tests/unit/test_task_routes_complete.py``;
+    The enforcing version of this check is ``tests/unit/core/test_task_routes_complete.py``;
     this log line is the backstop for a deployment that loads extra task modules.
     """
     unrouted = unrouted_task_names()

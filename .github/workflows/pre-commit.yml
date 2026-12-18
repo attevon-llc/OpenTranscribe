@@ -47,7 +47,7 @@ permissions: {}
 
 env:
   # Commit-stage hooks a push-stage hook fully supersedes (table + proof:
-  # backend/tests/unit/test_superseded_hook_skips.py). Skipped ONLY in the commit-stage leg,
+  # backend/tests/unit/tooling/test_superseded_hook_skips.py). Skipped ONLY in the commit-stage leg,
   # because the pre-push leg of this same workflow re-checks the same files. Not for local
   # commits, which run the pre-commit stage alone. SKIP: https://pre-commit.com/#temporarily-disabling-hooks
   SUPERSEDED_COMMIT_HOOKS: frontend-check,bandit,guard-stylelint-staged,guard-suppressions
@@ -63,9 +63,13 @@ env:
   # per PR, not two. Skipped in both legs here (the id skips the staged and the tree tier).
   SEAM_GUARD_HOOKS: guard-naming-leaks
   # The engine Rust gates run in engine.yml (one runner, with cargo-deny installed), so both legs
-  # skip them here instead of running each twice. backend/tests/unit/test_engine_gates_wired.py
+  # skip them here instead of running each twice. backend/tests/unit/tooling/test_engine_gates_wired.py
   # fails if this list and the engine hooks or engine.yml disagree.
   ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny,engine-shear,engine-kernels
+  # helm-static (pre-push) runs deploy/helm/tests/static.sh, which helm.yml already runs in CI as its
+  # own required check, so the pre-push leg here skips it instead of running the chart gate twice.
+  # backend/tests/unit/tooling/test_superseded_hook_skips.py pins the entry equal to helm.yml's run.
+  CHART_GATE_HOOKS: helm-static
   FRONTEND_ONLY_HOOKS: frontend-check,i18n-parity,frontend-build,guard-style-literals,guard-eslint-ratchet,guard-svelte-unused,guard-nuia,guard-unused-css,guard-knip,guard-knip-production,eslint-typed,guard-stylelint-staged,guard-stylelint
 
 jobs:
@@ -73,7 +77,7 @@ jobs:
   # runs, the commit tier took ~8-9 min and the push tier ~7-8 min back to back in one job, so
   # the job was ~17 min of which neither half needs the other. Every hook still runs in exactly
   # the leg of its stage; `Run Pre-commit Hooks` below is the required check and fails unless
-  # BOTH legs succeed (backend/tests/unit/test_ci_sharding.py pins that).
+  # BOTH legs succeed (backend/tests/unit/tooling/test_ci_sharding.py pins that).
   pre-commit-stage:
     name: Pre-commit hooks (${{ matrix.stage }})
     needs: changes
@@ -194,7 +198,7 @@ jobs:
       # trailing-whitespace/end-of-file-fixer declare pre-push in their own stages and can
       # rewrite files here too.
       #
-      # backend/tests/unit/test_precommit_stage_ci_parity.py fails the build if any stage a
+      # backend/tests/unit/tooling/test_precommit_stage_ci_parity.py fails the build if any stage a
       # hook is assigned to has no CI invocation. That includes guard-hidden-mypy (the errors a
       # `type: ignore` hides, whole-tree mypy over a stripped copy), which only runs here.
       - name: Run pre-commit (pre-push stage)
@@ -206,7 +210,7 @@ jobs:
           # Needs the backend venv's torch; the backend-tests job runs the same
           # `generate-openapi.py --check` as a required step. The frontend-only hooks are also
           # skipped when the PR does not touch the frontend (see the pre-commit stage above).
-          SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0},{1},{2}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.FRONTEND_ONLY_HOOKS) || format('openapi-snapshot,{0},{1}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS) }}
+          SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0},{1},{2},{3}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS, env.FRONTEND_ONLY_HOOKS) || format('openapi-snapshot,{0},{1},{2}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS) }}
 
       # Loads the FFmpeg.wasm core cached above in Chromium through @ffmpeg/ffmpeg's own worker
       # and extracts audio from a committed MP4. It proves what no other step does: the core
@@ -226,7 +230,7 @@ jobs:
       # a typed package missing from its additional_dependencies makes mypy treat it as Any and
       # pass code that backend/venv mypy rejects. This runs the real hook on deliberately
       # mistyped code in a throwaway repo and fails the build unless every line is rejected.
-      # backend/tests/unit/test_precommit_mypy_env_parity.py checks the config statically.
+      # backend/tests/unit/tooling/test_precommit_mypy_env_parity.py checks the config statically.
       - name: Prove the mypy hook still rejects mistyped code
         if: matrix.stage == 'pre-commit'
         run: scripts/guards/mypy-hook-negative-control.sh
@@ -558,7 +562,7 @@ jobs:
 
       # Fails on any un-allowlisted test that passes whether the code works or not.
       # Also prints the DEFERRED-WORK (BACKLOG) count from
-      # backend/tests/audit-allowlist.txt, so a green gate is never mistaken for a
+      # backend/tests/parity/audit-allowlist.txt, so a green gate is never mistaken for a
       # clean tree, and fails on a stale allowlist entry so the list can only shrink.
       - name: Audit backend test quality
         # Once per run, not once per shard: it does not depend on which tests ran.
@@ -809,13 +813,13 @@ jobs:
       # was gated behind RUN_<X>_TESTS...`) and only the exports were left behind, so a step
       # called "security-gated suites" gated nothing. Commit b75ecc5b removed the local half;
       # this is its CI twin, which the same commit missed.
-      # backend/tests/unit/test_gate_run_env_vars_are_live.py now scans these workflows too
+      # backend/tests/unit/tooling/test_gate_run_env_vars_are_live.py now scans these workflows too
       # and fails on any RUN_* here that no test reads.
       #
       # FIPS_MODE is the one real claim: app/core/config.py reads it at import, so running
       # these files a second time under it genuinely exercises different code.
       #
-      # `tests/test_admin_endpoints.py` is NOT in the list. It is not in the gate script's
+      # `tests/api/test_admin_endpoints.py` is NOT in the list. It is not in the gate script's
       # FIPS_MODE_SUITES either, and `pytest tests/` above has already run it — re-running it
       # here bought a duplicate EXECUTION and zero tests.
       # RUN_SEARCH_QUALITY_TESTS is deliberately absent as well: it IS live, but it drives a
@@ -825,10 +829,10 @@ jobs:
         env:
           FIPS_MODE: "true"
         run: >-
-          pytest tests/pki_auth tests/test_mfa_security.py
-          tests/test_llm_settings.py tests/test_fedramp_compliance.py
-          tests/test_fedramp_controls.py tests/test_fips_140_3.py
-          tests/test_auth_config_service.py tests/test_admin_security.py
+          pytest tests/pki_auth tests/api/test_mfa_security.py
+          tests/api/test_llm_settings.py tests/api/test_fedramp_compliance.py
+          tests/api/test_fedramp_controls.py tests/api/test_fips_140_3.py
+          tests/api/test_auth_config_service.py tests/api/test_admin_security.py
           -o addopts="" -n auto --dist loadgroup -q --tb=short
 
   # The frontend suite runs ONCE per PR: in the pre-push leg above, as the `frontend-build`

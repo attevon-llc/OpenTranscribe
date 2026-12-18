@@ -33,7 +33,7 @@ source "$SCRIPT_DIR/lib/db-snapshot.sh"
 source "$SCRIPT_DIR/lib/assertions.sh"
 
 # shellcheck source=scripts/lib/selftest.sh
-source "$SCRIPT_DIR/../../scripts/lib/selftest.sh"
+source "$SCRIPT_DIR/../lib/selftest.sh"
 ST_STYLE=colour
 
 cleanup() {

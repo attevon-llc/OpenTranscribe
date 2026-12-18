@@ -52,7 +52,7 @@ registration bound to stays valid. Public hooks only, and a no-op on pytest
 versions that do not re-create the collectors.
 
 Registered from the root conftest via ``pytest_plugins`` rather than defined
-there, so ``unit/test_conftest_fixture_visibility.py`` can load *this exact
+there, so ``unit/tooling/test_conftest_fixture_visibility.py`` can load *this exact
 module* into a synthetic tree with ``-p`` and pin the real behaviour instead of
 a copy that could drift.
 

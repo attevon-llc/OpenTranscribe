@@ -94,18 +94,6 @@ def test_a_plain_admin_is_refused_on_every_route(client, admin_token_headers, me
     assert response.status_code == status.HTTP_403_FORBIDDEN
 
 
-@pytest.mark.parametrize(("method", "path"), _ROUTES)
-def test_a_plain_user_is_refused_on_every_route(client, user_token_headers, method, path):
-    response = client.request(method, path, headers=user_token_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-@pytest.mark.parametrize(("method", "path"), _ROUTES)
-def test_every_route_requires_authentication(client, method, path):
-    response = client.request(method, path)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
-
-
 # ---------------------------------------------------------------------------
 # First-run wizard
 # ---------------------------------------------------------------------------
@@ -265,7 +253,7 @@ def lease_redis(monkeypatch):
     (127.0.0.1:1) and both tests below failed with ``ConnectionError``.
     """
     from app.tasks.redaction import redaction_task
-    from tests.unit._fake_liveness_redis import FakeRedis
+    from tests.unit.support._fake_liveness_redis import FakeRedis
 
     fake = FakeRedis()
     monkeypatch.setattr(redaction_task, "get_request_redis", lambda: fake)

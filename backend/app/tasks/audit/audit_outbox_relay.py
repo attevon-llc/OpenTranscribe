@@ -21,7 +21,7 @@ TASK_NAME = "audit.outbox_relay"
 
 # Workers do NOT install ``services/audit_spool``: no user request waits on a worker's event, and
 # a spool pool in every prefork child would put up to 5 more connections per process against
-# PostgreSQL's ``max_connections`` (``tests/unit/test_db_connection_budget.py``). A worker
+# PostgreSQL's ``max_connections`` (``tests/unit/core/test_db_connection_budget.py``). A worker
 # indexes its events synchronously, with the fallback file behind it, and this task is the
 # backstop for the API's rows. SQLAlchemy's guidance for forked workers is a pool per process
 # or no pooling ("Using Connection Pools with Multiprocessing or os.fork()"); not building one

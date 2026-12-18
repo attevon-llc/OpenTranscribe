@@ -15,12 +15,12 @@ import tomllib
 import pytest
 
 from app.core import local_asr_catalog as catalog
-from tests.unit._shell_extract import COMMON
-from tests.unit._shell_extract import DOWNLOADER
-from tests.unit._shell_extract import INSTALLER
-from tests.unit._shell_extract import REPO_ROOT
-from tests.unit._shell_extract import extract_function
-from tests.unit._shell_extract import run_shell
+from tests.unit.support._shell_extract import COMMON
+from tests.unit.support._shell_extract import DOWNLOADER
+from tests.unit.support._shell_extract import INSTALLER
+from tests.unit.support._shell_extract import REPO_ROOT
+from tests.unit.support._shell_extract import extract_function
+from tests.unit.support._shell_extract import run_shell
 
 pytestmark = pytest.mark.unit
 
@@ -31,9 +31,9 @@ DEFAULT = catalog.DEFAULT_MODEL_ID
 def _accepted_names() -> list[str]:
     """The names ``choose_whisper_model`` accepts: the alternatives of its validating case arm."""
     body = extract_function(INSTALLER, "choose_whisper_model")
-    arm = re.search(r'case "\$user_model" in\s+([\w.|-]+)\)', body)
+    arm = re.search(r'case "\$user_model" in\s+([\w.|\s-]+)\)', body)
     assert arm, "choose_whisper_model has no validating case arm"
-    return arm.group(1).split("|")
+    return [name.strip() for name in arm.group(1).split("|")]
 
 
 def _listed_names() -> set[str]:

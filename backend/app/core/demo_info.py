@@ -2,7 +2,7 @@
 
 Pure helpers: the next reset instant and the last-upgrade time. The reset schedule is the
 systemd timer in ``scripts/ops/demo/systemd/opentranscribe-demo-reset.timer``
-(``tests/unit/test_demo_info.py`` pins this constant to that file); the upgrade time is read
+(``tests/unit/core/test_demo_info.py`` pins this constant to that file); the upgrade time is read
 from the ``demo-status.json`` that ``scripts/ops/demo/demo-upgrade.sh`` writes and the demo
 overlay mounts read-only at ``DEMO_STATUS_FILE``.
 """

@@ -39,7 +39,7 @@ export type BedrockServerCredentialStatus = Schemas['BedrockServerCredentialStat
  * model, past the 60 s default every other call uses. The server bounds the probe at 3 x
  * `LLM_REASONING_PROBE_TIMEOUT_S` (240 s, `backend/app/core/llm_defaults.py`); this waits a
  * little longer than that and stays under nginx's 300 s `proxy_read_timeout`.
- * `backend/tests/unit/test_llm_reasoning_probe_bounds.py` pins all three numbers together.
+ * `backend/tests/unit/llm/test_llm_reasoning_probe_bounds.py` pins all three numbers together.
  */
 export const REASONING_PROBE_TIMEOUT_MS = 270_000;
 

@@ -1115,7 +1115,7 @@ off by default.
   missing). Gated by the `exports.documents` capability (default on, enforced on the server).
   New dependencies: python-docx (MIT), fpdf2 (LGPL-3.0, unmodified), uharfbuzz (Apache-2.0); the
   backend images now carry about 26 MB of pinned Noto fonts (SIL OFL 1.1), recorded in `NOTICE`.
-  See [Document export](docs-site/docs/features/document-export.md).
+  See [Document export](docs-site/docs/user-guide/exporting-transcripts.md).
 - **Markdown transcript export (#564).** A **Markdown (.md)** entry exports the transcript with
   YAML front matter (title, language, participants, export date, redaction state) and
   speaker-labelled turns, escaped so transcript text cannot become Markdown structure.

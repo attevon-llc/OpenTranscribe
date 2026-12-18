@@ -16,7 +16,8 @@ the kit's. Over every tracked ``*.md`` and ``*.mdx`` file outside fenced code bl
 * a ``localhost:N`` or ``127.0.0.1:N`` within 40 characters of a compose service name must be a
   host port that service publishes (``port``, from the ``ports:`` of ``docker-compose.yml`` and
   the overlays of ``deploy/compose/overlays.tsv``). A ``service:port`` pair, a path segment and
-  the word ``docs`` outside backticks are not service names.
+  the word ``docs`` outside backticks are not service names. In a table row only the cell that
+  holds the address is searched.
 
 Plans and history (``design/``, ``plans/``, ``research/``, ``releases/``, ``CHANGELOG.md``) may
 name settings and routes they will add; their links are still checked.
@@ -185,6 +186,12 @@ def _wrong_ports(line: str, ports: dict[str, set[int]]) -> Iterator[tuple[int, s
     """``(port, services)`` for each address in ``line`` that no named service publishes."""
     for ref in PORT_REF.finditer(line):
         window = line[max(0, ref.start() - _PORT_WINDOW) : ref.end() + _PORT_WINDOW]
+        if line.lstrip().startswith('|'):
+            # A table row's cells are separate facts: a "read by: backend" column names no
+            # service the address in another cell belongs to.
+            start = line.rfind('|', 0, ref.start()) + 1
+            end = line.find('|', ref.end())
+            window = line[start : end if end != -1 else len(line)]
         named = [
             svc
             for svc in ports

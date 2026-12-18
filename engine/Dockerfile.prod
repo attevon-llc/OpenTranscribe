@@ -19,7 +19,7 @@
 # being developed (scripts/engine/engine-image-build.sh with ENGINE_PATCH_SCRIPTRS=<clone>).
 #
 # Every FROM (except `scratch`) is pinned by digest; the rust tag must equal engine/rust-toolchain.toml
-# (backend/tests/unit/test_engine_gates_wired.py checks both). To bump a base, resolve the tag
+# (backend/tests/unit/tooling/test_engine_gates_wired.py checks both). To bump a base, resolve the tag
 # to its digest in the registry and change tag and digest together.
 
 # -----------------------------------------------------------------------------

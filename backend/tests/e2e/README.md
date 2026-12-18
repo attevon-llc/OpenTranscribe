@@ -24,4 +24,4 @@ stack. The suite has its own `pytest.ini`. Media fixtures are generated with ffm
 
 `styling_ab.py` is not a pytest suite: it compares two frontends screen by screen through
 `scripts/test/e2e/styling-ab.sh`. Usage, self-check and negative control:
-[Before/after screenshots of a styling change](../../../docs-site/docs/developer-guide/testing.md#beforeafter-screenshots-of-a-styling-change).
+[Before/after screenshots of a styling change](../../../docs-site/docs/developer-guide/styling-ab.md).

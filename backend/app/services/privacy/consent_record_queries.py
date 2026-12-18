@@ -4,7 +4,7 @@ The repository layer: every statement over ``voiceprint_consent_record`` and ove
 ``speaker_profile.consent_state`` / ``consent_record_id`` / ``restricted_at`` lives here. Helpers
 never commit; the caller's transaction writes the state and its record together (plan D2). Every
 list is keyset-paged newest first on an index named in its docstring; the plans are pinned by
-``tests/unit/test_privacy_rights_query_plans.py``.
+``tests/unit/privacy/test_privacy_rights_query_plans.py``.
 """
 
 from __future__ import annotations

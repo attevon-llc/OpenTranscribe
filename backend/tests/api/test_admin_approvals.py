@@ -3,7 +3,7 @@
 Tier is **admin**, not super_admin: deciding who gets an account is user
 management, and only deployment configuration is super_admin. The switch that
 creates the queue (``require_account_approval``) is the super_admin half and lives
-under ``/admin/auth-config``. ``tests/unit/test_route_privilege_tiers.py`` walks the
+under ``/admin/auth-config``. ``tests/unit/auth/test_route_privilege_tiers.py`` walks the
 live dependency tree and would fail if these landed at the wrong tier; the test
 here checks the other direction — that a plain user is actually refused.
 """
@@ -142,7 +142,7 @@ class TestApprovalUnblocksTheAccount:
         self, client, db_session, admin_token_headers, super_admin_user
     ):
         """End to end: held -> 403 with the code -> approved -> 200, same token."""
-        from app.services.auth.auth_config_service import AuthConfigService
+        from app.auth.auth_config_service import AuthConfigService
 
         AuthConfigService.bulk_update_category(
             db=db_session,
@@ -152,7 +152,7 @@ class TestApprovalUnblocksTheAccount:
         )
 
         email = f"e2e-{uuid_pkg.uuid4().hex[:8]}@example.com"
-        password = "Str0ng!Passphrase99"  # nosec B105
+        password = "Str0ng!Passphrase99"
         assert (
             client.post(
                 "/api/auth/register",

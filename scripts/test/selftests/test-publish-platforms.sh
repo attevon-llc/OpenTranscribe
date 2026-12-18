@@ -30,7 +30,7 @@ FIXTURES="$SCRIPT_DIR/fixtures/manifest-fixtures.py"
 CHECKER="$REPO_ROOT/scripts/lib/manifest_platform_check.py"
 
 # Every repo file this suite makes an assertion ABOUT. This is a declared contract, not a
-# comment: backend/tests/unit/test_precommit_hook_file_scope.py reads this array and fails if
+# comment: backend/tests/unit/tooling/test_precommit_hook_file_scope.py reads this array and fails if
 # the `publish-platforms-not-a-pass` hook's `files:` pattern in .pre-commit-config.yaml does
 # not select every entry — AND if this array omits a path the script actually reads.
 #
@@ -791,10 +791,16 @@ echo "== 26. the engine is built, pushed, indexed and :latest-copied like the ba
 # so the real script runs end to end with no daemon and nothing built or pushed.
 SHIM_DIR="$TMP_ROOT/shim"
 mkdir -p "$SHIM_DIR"
-cat >"$SHIM_DIR/docker" <<'SHIM'
+# `buildx version` and `buildx bake ... --print` read the component table (Bake file, no daemon), so
+# they go to the real docker and are not logged; every other call, including a `buildx bake` that
+# would BUILD, is faked and recorded: this test must never start a real build.
+REAL_DOCKER="$(command -v docker)"
+cat >"$SHIM_DIR/docker" <<SHIM
 #!/bin/bash
-echo "$*" >>"$SHIM_LOG"
-[ "$1" = version ] && echo linux/amd64
+[ "\$1 \$2" = "buildx version" ] && exec "$REAL_DOCKER" "\$@"
+[ "\$1 \$2 \$3" = "buildx bake -f" ] && [[ " \$* " == *" --print "* ]] && exec "$REAL_DOCKER" "\$@"
+echo "\$*" >>"\$SHIM_LOG"
+[ "\$1" = version ] && echo linux/amd64
 exit 0
 SHIM
 chmod +x "$SHIM_DIR/docker"
@@ -808,10 +814,13 @@ if engine_run push engine; then
 else
     bad "docker-build-push.sh engine failed: $(tail -3 "$TMP_ROOT/run.out")"
 fi
-if grep -qE 'buildx build --platform linux/amd64 --file engine/Dockerfile.prod .*--build-arg ENGINE_TARGET_CACHE_ID=.* --tag davidamacey/opentranscribe-engine:dev-abc1234-cuda-amd64 .*--push \.$' "$TMP_ROOT/docker.log"; then
-    ok "the engine leg is built from engine/Dockerfile.prod with its cache id, tagged -cuda-amd64, and pushed"
+engine_bake="$(grep -E '^buildx bake .* engine$' "$TMP_ROOT/docker.log")"
+if [[ "$engine_bake" == *"--set engine.platform=linux/amd64"* && "$engine_bake" == *"--push "* &&
+    "$engine_bake" == *"--set engine.tags=davidamacey/opentranscribe-engine:dev-abc1234-cuda-amd64"* &&
+    "$engine_bake" == *"--set engine.args.ENGINE_TARGET_CACHE_ID="* ]]; then
+    ok "the engine leg is one Bake target run with its cache id, tagged -cuda-amd64, and pushed"
 else
-    bad "no engine leg build with the expected arguments: $(grep 'buildx build' "$TMP_ROOT/docker.log")"
+    bad "no engine leg bake with the expected arguments: $(grep 'buildx bake' "$TMP_ROOT/docker.log")"
 fi
 if grep -q 'imagetools create --tag davidamacey/opentranscribe-engine:dev-abc1234 davidamacey/opentranscribe-engine:dev-abc1234-cuda-amd64' "$TMP_ROOT/docker.log"; then
     ok "the engine index is assembled from the engine's own leg (a dev tag, which is never signed and never moves :latest)"

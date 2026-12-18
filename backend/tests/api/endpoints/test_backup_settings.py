@@ -3,7 +3,7 @@
 The module had **no functional coverage**: the only mention of
 ``/api/admin/backup`` in ``tests/`` was ``test_route_privilege_tiers.py``, which
 asserts the prefix's dependency and never issues a request.
-``unit/test_backup_service.py`` covers the *service* (cron parsing, GFS pruning,
+``unit/backup/test_backup_service.py`` covers the *service* (cron parsing, GFS pruning,
 settings round-trip) but nothing in the HTTP layer — so the response assembly,
 the ValueError→400 mapping, and the "the S3 secret is write-only" rule were all
 unexecuted.
@@ -19,8 +19,8 @@ Pinned here:
 * ``/list`` and ``/test-s3`` degrade to data instead of raising.
 
 ``xdist_group("backup_system_settings")``: these tests upsert the same
-``backup.*`` ``SystemSettings`` keys as ``unit/test_backup_service.py``,
-``unit/test_backup_metrics.py`` and ``unit/test_backup_alerts.py``. Two xdist
+``backup.*`` ``SystemSettings`` keys as ``unit/backup/test_backup_service.py``,
+``unit/backup/test_backup_metrics.py`` and ``unit/backup/test_backup_alerts.py``. Two xdist
 workers inserting overlapping keys in different orders deadlock on
 ``system_settings_key_key`` (issue #389), so this file joins their group.
 """

@@ -1,6 +1,6 @@
 """The stale-chunk-tail prune (issue #400), executed by a real OpenSearch.
 
-``tests/unit/test_search_chunk_pruning.py`` covers the same fix against an in-memory
+``tests/unit/search/test_search_chunk_pruning.py`` covers the same fix against an in-memory
 stand-in. That stand-in is careful — it evaluates the real query bodies and *raises* on
 any clause it does not understand — but it can only prove that we believe OpenSearch
 executes a ``bool``/``filter``/``range`` ``delete_by_query`` the way the fix assumes. It

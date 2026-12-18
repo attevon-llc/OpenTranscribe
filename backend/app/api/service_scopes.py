@@ -10,7 +10,7 @@ Human sessions are unaffected: a scope restricts service tokens only.
 
 To open a route: replace each of its auth dependencies with the alias for the scope, use
 ``media_*_grant_refusal`` instead of ``Depends(refuse_under_support_grant)``, and add one row
-to ``tests/fixtures/service_token_routes.py``. ``tests/unit/test_service_token_scope_declarations.py``
+to ``tests/fixtures/service_token_routes.py``. ``tests/unit/auth/test_service_token_scope_declarations.py``
 fails when the route and the table disagree, or when only some auth paths were converted.
 """
 

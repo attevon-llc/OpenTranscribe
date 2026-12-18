@@ -1,6 +1,6 @@
 """The super-admin audit export shares its reader and writer with the org export (#1277).
 
-``tests/test_admin_endpoints.py`` skips its export tests whenever the OpenSearch audit sink is off
+``tests/api/test_admin_endpoints.py`` skips its export tests whenever the OpenSearch audit sink is off
 (conftest forces it off), so nothing else covers what the route does with the rows. Here the
 reader is replaced, and what is pinned is the shared writer's output, the cap passed to the query,
 the truncation header and the export's own audit event.
@@ -19,12 +19,12 @@ from app.core.config import settings
 EXPORT = "/api/admin/audit-logs/export"
 
 
-def _stub(monkeypatch, logs, total):
+def _stub(monkeypatch, logs, total, next_cursor=None):
     calls: list[dict] = []
 
     def _fake(**kwargs):
         calls.append(kwargs)
-        return {"logs": logs, "total": total, "offset": 0, "limit": kwargs["limit"]}
+        return {"logs": logs, "total": total, "next_cursor": next_cursor, "limit": kwargs["limit"]}
 
     monkeypatch.setattr("app.auth.audit_query.query_audit_logs", _fake)
     monkeypatch.setattr(settings, "AUDIT_LOG_TO_OPENSEARCH", True)
@@ -42,7 +42,7 @@ def test_the_platform_export_uses_the_shared_columns_cap_and_audit(
         "resource_type": "media_file",
         "details": {"k": "v"},
     }
-    calls = _stub(monkeypatch, [event], total=10_001)
+    calls = _stub(monkeypatch, [event], total=10_001, next_cursor="more")
     written: list[dict] = []
     monkeypatch.setattr(audit_logger, "log", lambda **kw: written.append(kw))
 

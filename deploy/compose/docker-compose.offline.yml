@@ -52,6 +52,9 @@ services:
     # No volumes needed - temp files live in container only
     environment:
       RUN_MIGRATIONS_ON_STARTUP: "false"
+      # The local-models API answers from the cache only when this is on; the offline installers
+      # used to write it into .env, which every service loads, and no longer do.
+      HF_HUB_OFFLINE: "1"
 
   celery-worker:
     image: davidamacey/opentranscribe-backend:latest

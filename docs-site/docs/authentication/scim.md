@@ -1,76 +1,78 @@
 ---
 title: "SCIM provisioning"
-description: "SCIM provisioning"
+description: "Let your identity provider create, update and deactivate OpenTranscribe accounts over SCIM 2.0."
 ---
 
 Part of [Authentication Overview](./overview.md).
 
-## SCIM 2.0 provisioning
+SCIM 2.0 (RFC 7643 and RFC 7644) lets your identity provider create, update and deactivate
+accounts and groups directly, instead of waiting for each person's first login (JIT
+provisioning). Use it when you want offboarding in the directory to take effect in
+OpenTranscribe without anyone signing in.
 
-For deployments that want their IdP to create, update and deactivate accounts directly (rather
-than relying on JIT provisioning at login), OpenTranscribe exposes a SCIM 2.0 (RFC 7643/7644)
-endpoint at **`/scim/v2`** — mounted at the application root, not under `/api`, because RFC 7644
-§3.1 fixes the base path and every connector appends `/Users` / `/Groups` to it itself.
+## Endpoint and credential
 
-Authentication is a bearer token (`scim_token`, hashed at rest) issued and revoked by a
-super_admin at **Settings → Authentication → SCIM provisioning** (`/api/admin/scim-tokens`). A SCIM connector
-cannot create or touch a `super_admin`, and cannot write a role; group membership it creates is
-tagged `source='scim'`, which is shielded from directory-sync reconciliation and vice versa.
+- **Base URL:** `/scim/v2` on your site address. It is mounted at the application root, not
+  under `/api`, because RFC 7644 fixes the base path and every connector appends `/Users` or
+  `/Groups` to it.
+- **Credential:** a bearer token. Only its SHA-256 digest is stored.
+- **Errors** are SCIM Error resources, not the `{"detail": ...}` body the rest of the API uses, so a
+  connector log shows a SCIM `scimType` instead of a bare status code.
 
-### Service tokens for API clients
+## Create and rotate a token
 
-SCIM tokens provision accounts. A program that needs to *use* the API (upload media, read
-transcripts, delete them) authenticates instead with a scoped, expiring, revocable **service
-token** that belongs to a non-person service account. See
-[Service tokens for API clients](./service-tokens.md).
+A super admin manages tokens at **Settings → Authentication → SCIM provisioning**. This is
+the only place tokens are created, viewed or revoked.
 
-### Filter support
+| Field | Meaning |
+|---|---|
+| **Name** | A label to tell tokens apart, for example "Okta production" |
+| **Expires** | Optional expiry date; blank means the token never expires |
+| **Status** | Active or Revoked |
+| **Last used** | When a SCIM request last authenticated with this token |
 
-Only `<attribute> eq "<value>"` is implemented (`userName` or `externalId` for `/Users`,
-`displayName` for `/Groups`); any other filter is refused with `400 invalidFilter`.
+Choose **Add token**. The plaintext token is shown once, right after creation. If it is lost,
+revoke it and create another.
 
-### Rate limiting
+To rotate, create a new token, put it in the connector, then revoke the old one. There is no
+in-place regenerate. Revocation is immediate and final: every request bearing that token is
+refused from then on.
 
-`/scim/v2` carries no per-IP rate limit: the bearer token is 256 random bits and a directory sync
-legitimately bursts from a few egress IPs.
+## What a connector can and cannot do
 
-### Soft-disable semantics
+- It cannot create or modify a `super_admin`.
+- It cannot write a role. Roles come from group mappings (see [Groups](./groups.md)).
+- Group membership it creates is tagged `source='scim'`. Directory-sync reconciliation
+  (LDAP, OIDC) leaves those memberships alone, and SCIM leaves directory-sync's alone.
+- Account writes go through the same service as the admin screens, so a change that revokes
+  access also revokes sessions.
 
-Both `PATCH .../Users/{id}` with `active: false` and `DELETE .../Users/{id}` **disable the
-account and revoke its sessions** — neither one deletes it. `DELETE` is a soft-disable, not a
-hard delete: a connector dropping someone from its assignment scope (removed from an Okta app
-group, for example) must not erase their transcripts, only their access. Re-adding the same
-identity to the connector's scope re-enables the same account rather than minting a duplicate.
+### Deactivation is a soft disable
 
-See `backend/app/auth/CLAUDE.md` for the exact `PATCH` surface that is supported — it is a
-closed, explicitly documented list; an unsupported path is `400 invalidPath`, never a silent
+`PATCH .../Users/{id}` with `active: false` and `DELETE .../Users/{id}` both **disable the
+account and revoke its sessions**. Neither deletes it. A connector that drops someone from its
+assignment scope, for example removing a person from an Okta app group, must not erase their
+transcripts, only their access. Adding the same identity back to the scope re-enables the same
+account rather than creating a duplicate.
+
+### Filters and patch paths
+
+Only `<attribute> eq "<value>"` is implemented: `userName` or `externalId` for `/Users`,
+`displayName` for `/Groups`. Any other filter is refused with `400 invalidFilter`, because a
+partial filter implementation returns wrong answers that a client then acts on.
+
+The supported `PATCH` paths are a closed list defined in
+`backend/app/api/endpoints/scim/patch_ops.py`. An unsupported path is `400 invalidPath`, never a
 200 for a change that did not happen.
 
-### SCIM Provisioning
+## Rate limiting
 
-The **SCIM** tab manages the bearer tokens that authenticate an identity provider's SCIM 2.0
-push provisioning against `/scim/v2` — this is the only place tokens are created, viewed, or
-revoked. See [SCIM 2.0 provisioning](./scim.md) for the
-protocol-level detail.
+`/scim/v2` has no per-IP rate limit. The token carries 256 random bits, and a directory sync
+legitimately sends hundreds of requests in a burst from a few egress addresses; a per-IP limit
+would throttle the whole tenant.
 
-| Field | Description |
-|-------|--------------|
-| **Name** | A label to tell tokens apart (e.g. "Okta production") |
-| **Expires** | Optional expiry date; leave blank for a token that never expires |
-| **Status** | Active or Revoked |
-| **Last used** | Timestamp of the most recent SCIM request authenticated with this token |
+## SCIM tokens and service tokens
 
-Click **Add Token** to create one. The plaintext token is shown exactly once, immediately after
-creation — only its SHA-256 digest is stored, so if it's lost there is no way to retrieve it,
-only to revoke it and create a replacement.
-
-**Rotating a token** means creating a new one, updating the directory's SCIM connector to use
-it, and then revoking the old one — there is no in-place "regenerate" that keeps the same token
-row. Revocation is one-way and immediate: every SCIM request bearing that token is refused from
-that point on.
-
-A SCIM connector authenticated this way can create, update, and deactivate user accounts, but it
-can never create or modify a `super_admin`, and it can never write a role directly — group
-membership it creates is tagged `source='scim'`, kept separate from LDAP/OIDC directory-sync
-reconciliation. Deactivating a user (`active: false` or `DELETE`) disables the account and
-revokes its sessions without deleting it or its transcripts.
+SCIM tokens provision accounts. A program that needs to use the API (upload media, read or
+delete transcripts) uses a scoped, expiring **service token** that belongs to a non-person
+service account instead. See [Service tokens for API clients](./service-tokens.md).

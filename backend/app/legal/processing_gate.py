@@ -19,7 +19,7 @@ Rules:
 Every entry point that starts processing calls :func:`require_processing_allowed` (routes) or
 :func:`check_processing_allowed` (tasks that record a refusal instead of raising), and
 ``tasks/transcription/dispatch._run_pre_dispatch_gate`` calls it FIRST as the backstop.
-``tests/unit/test_processing_gate_coverage.py`` derives the entry points from the code and
+``tests/unit/privacy/test_processing_gate_coverage.py`` derives the entry points from the code and
 fails on an unchecked one.
 """
 
@@ -96,7 +96,7 @@ def invalidate_cache() -> None:
 
 
 def _cache_disabled() -> bool:
-    # The same escape hatches as ``core/settings_cache``: TTL 0, and the test suite, where
+    # The same escape hatches as ``services/system/settings_cache``: TTL 0, and the test suite, where
     # settings rows live in a rolled-back savepoint and a cached answer would leak across tests.
     from app.core.config import settings
 
@@ -231,8 +231,8 @@ def mark_file_refused(db: Session, file_id: int, refusal: ProcessingRefusal) -> 
     so automatic retry and recovery never pick it up again (they would only be refused again).
     """
     from app.core.enums import FileStatus
+    from app.services.files.file_status import update_media_file_status
     from app.utils.error_classification import ErrorCategory
-    from app.utils.task_utils import update_media_file_status
 
     media_file = gate_queries.media_file(db, file_id)
     if media_file is None:

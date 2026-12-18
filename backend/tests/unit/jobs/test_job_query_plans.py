@@ -28,11 +28,13 @@ from app_plan import capture
 from plan_worlds import LIBRARY_SEED
 from sqlalchemy import text
 
+from app.core.task_config import RECOVERY_SWEEP_BATCH_SIZE as B
 from app.core.tenancy import UNSCOPED
 from app.models.task import Task
 from app.services.jobs import file_job_queries as fjq
 from app.services.jobs import task_row_queries as trq
 from app.services.jobs import task_row_supersede_queries as tsq
+from app.services.jobs.task_detection_errors import UNRECOVERABLE_DOWNLOAD_ERRORS
 
 pytestmark = pytest.mark.unit
 
@@ -70,19 +72,27 @@ def _calls(db: Any, h: Any) -> dict[str, Callable[[], object]]:
         ),
         "stuck_file_candidates": lambda: fjq.stuck_file_candidates(db, old, "x"),
         "stuck_file_candidates_one": lambda: fjq.stuck_file_candidates(db, old, "x", fid),
-        "downloading_files": lambda: fjq.downloading_files(db),
+        "downloading_files": lambda: fjq.downloading_files(db, limit=B),
         "stranded_playlist_claims": lambda: fjq.stranded_playlist_claims(db, 1, "a", "b", "c"),
-        "error_files_with_category": lambda: fjq.error_files_with_category(db, "gpu_oom"),
-        "error_files_with_categories": lambda: fjq.error_files_with_categories(db, ["unknown"]),
-        "processing_or_pending_files": lambda: fjq.processing_or_pending_files(db, None, UNSCOPED),
+        "error_files_with_category": lambda: fjq.error_files_with_category(
+            db, "gpu_oom", below_retry_count=3, limit=B
+        ),
+        "error_files_with_categories": lambda: fjq.error_files_with_categories(
+            db, ["unknown"], below_retry_count=3, limit=B
+        ),
+        "processing_or_pending_files": lambda: fjq.processing_or_pending_files(
+            db, None, UNSCOPED, limit=B
+        ),
         "processing_or_pending_files_of_user": lambda: fjq.processing_or_pending_files(
-            db, h["big_a"], UNSCOPED
+            db, h["big_a"], UNSCOPED, limit=B
         ),
-        "pending_download_error_files": lambda: fjq.pending_download_error_files(db, old),
+        "pending_download_error_files": lambda: fjq.pending_download_error_files(
+            db, old, UNRECOVERABLE_DOWNLOAD_ERRORS, limit=B
+        ),
         "processing_files_with_stale_update": lambda: fjq.processing_files_with_stale_update(
-            db, old
+            db, old, limit=B
         ),
-        "abandoned_file_candidates": lambda: fjq.abandoned_file_candidates(db, old),
+        "abandoned_file_candidates": lambda: fjq.abandoned_file_candidates(db, old, limit=B),
         "stale_pending_files": lambda: fjq.stale_pending_files(db, old),
         "completed_files_matured": lambda: fjq.completed_files_matured(db, now, 30),
         "file_ids_with_topics": lambda: fjq.file_ids_with_topics(db, fids),
@@ -115,7 +125,7 @@ def _calls(db: Any, h: Any) -> dict[str, Callable[[], object]]:
             db, fids, ["transcription"], old
         ),
         "active_tasks_not_updated_since": lambda: trq.active_tasks_not_updated_since(
-            db, old, with_file=True
+            db, old, limit=B, with_file=True
         ),
         "stuck_llm_tasks": lambda: trq.stuck_llm_tasks(db, old),
         "failed_by_recovery_tasks": lambda: trq.failed_by_recovery_tasks(db, "Task recovered", old),

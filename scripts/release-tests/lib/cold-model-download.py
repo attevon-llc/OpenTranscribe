@@ -11,7 +11,7 @@ Provisioning is engine-only now (`scripts/ops/download-models.sh`: `ot-engine mo
 export-whisper | verify` for every set of engine/models/manifest.toml, plus the punkt_tab data), and
 the scenario runs that script from an empty cache. This file is the part that has to be RIGHT
 rather than merely run, so it is plain Python with unit tests
-(backend/tests/unit/test_release_cold_model_download.py). Stdlib only: it runs on the release
+(backend/tests/unit/tooling/test_release_cold_model_download.py). Stdlib only: it runs on the release
 host, not in an image.
 
 Subcommands:

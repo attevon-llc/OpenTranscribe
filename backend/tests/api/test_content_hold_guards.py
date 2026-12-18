@@ -4,7 +4,7 @@
 row in ``content_hold``, so each of those places had to start asking ``hold_guard`` instead. Each
 test below is one of them with an org-held file, paired with the control that the same call
 succeeds once the hold is released (so a refusal can never mean "this path always refuses").
-``tests/unit/test_hold_guard_single_source.py`` fails when a new reader of ``legal_hold`` appears.
+``tests/unit/tooling/test_hold_guard_single_source.py`` fails when a new reader of ``legal_hold`` appears.
 """
 
 from __future__ import annotations

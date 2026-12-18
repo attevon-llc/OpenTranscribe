@@ -46,7 +46,7 @@ from typing import Any
 
 import pytest
 
-from tests.docker_ops import TEST_ARTIFACT_LABEL
+from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
 
 pytestmark = [
     pytest.mark.integration,

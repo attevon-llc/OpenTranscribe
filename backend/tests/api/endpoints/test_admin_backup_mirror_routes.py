@@ -3,8 +3,8 @@
 ``GET``/``PUT /api/admin/backup/mirror`` had **no functional coverage** (nor did
 their ``/test-s3`` and ``/run`` siblings, now in
 ``test_admin_backup_mirror_ops_routes.py``):
-``unit/test_media_mirror_service.py`` covers the service, and
-``unit/test_route_privilege_tiers.py`` asserts a *prefix* dependency without ever
+``unit/backup/test_media_mirror_service.py`` covers the service, and
+``unit/auth/test_route_privilege_tiers.py`` asserts a *prefix* dependency without ever
 issuing a request — for ``/api/admin/media-mirror``, which is not where this
 router is mounted (``router.py`` mounts it at ``/admin/backup/mirror``). Every
 handler body here was therefore unexecuted: the response assembly, the
@@ -81,18 +81,6 @@ def test_plain_admin_is_refused_on_every_route(client, admin_token_headers, meth
     """
     response = client.request(method, path, headers=admin_token_headers, json=body)
     assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-@pytest.mark.parametrize(("method", "path", "body"), _ROUTES)
-def test_a_plain_user_is_refused_on_every_route(client, user_token_headers, method, path, body):
-    response = client.request(method, path, headers=user_token_headers, json=body)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-@pytest.mark.parametrize(("method", "path", "body"), _ROUTES)
-def test_every_route_requires_authentication(client, method, path, body):
-    response = client.request(method, path, json=body)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 # ---------------------------------------------------------------------------

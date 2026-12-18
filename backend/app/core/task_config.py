@@ -22,6 +22,10 @@ logger = logging.getLogger(__name__)
 RECOVERED_AFTER_STUCK = "Task recovered after being stuck in processing"
 #: Marks the recovery-attempt counter appended to that message.
 RECOVERY_ATTEMPT_MARKER = "recovery_attempt_"
+#: The most rows one detection or recovery sweep selects per query. A pass changes the status
+#: of what it handles, so rows past the bound are reached on the next pass (every few minutes);
+#: the bound keeps one pass's memory, runtime and lock time fixed however large the backlog.
+RECOVERY_SWEEP_BATCH_SIZE = 500
 
 
 def _default_max_task_durations() -> dict[str, int]:

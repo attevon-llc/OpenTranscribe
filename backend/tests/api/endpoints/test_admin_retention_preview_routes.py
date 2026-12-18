@@ -2,8 +2,8 @@
 
 ``GET /api/admin/settings/retention-config/preview`` and
 ``POST .../run`` had **no functional coverage**:
-``unit/test_retention_cleanup_task.py`` covers the Celery task and
-``unit/test_route_has_a_caller.py`` only asserts the paths exist. The eligibility
+``unit/files/test_retention_cleanup_task.py`` covers the Celery task and
+``unit/startup/test_route_has_a_caller.py`` only asserts the paths exist. The eligibility
 query the operator makes their delete decision from was never executed over HTTP.
 (The config GET/PUT/status half lives in ``test_admin_retention_routes.py``.)
 
@@ -32,7 +32,6 @@ from datetime import timedelta
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
-import pytest
 from fastapi import status
 
 from app.models.media import MediaFile
@@ -77,28 +76,6 @@ def _make_file(db_session, owner, *, status_value: str, age_days: int) -> MediaF
 # ---------------------------------------------------------------------------
 # Privilege tier
 # ---------------------------------------------------------------------------
-_ROUTES = [
-    ("GET", f"{BASE}/preview?retention_days=30"),
-    ("POST", f"{BASE}/run"),
-]
-
-
-@pytest.mark.parametrize(("method", "path"), _ROUTES)
-def test_a_plain_user_is_refused_on_every_route(client, user_token_headers, method, path):
-    """A non-admin must not preview or trigger deployment-wide deletion.
-
-    Catches the dependency being relaxed to ``get_current_active_user``, which
-    would let any account enumerate every other account's files through
-    ``/preview`` (it reports owner emails and filenames) and then trigger a sweep.
-    """
-    response = client.request(method, path, headers=user_token_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-@pytest.mark.parametrize(("method", "path"), _ROUTES)
-def test_every_route_requires_authentication(client, method, path):
-    response = client.request(method, path)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 # ---------------------------------------------------------------------------

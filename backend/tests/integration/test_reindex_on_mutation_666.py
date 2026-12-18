@@ -59,7 +59,7 @@ def throwaway_indices(monkeypatch):
     from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search import pipelines
-    from tests.helpers import reset_search_infrastructure_state
+    from tests.fixtures.helpers import reset_search_infrastructure_state
 
     client = get_opensearch_client()
     assert client is not None, "SKIP_OPENSEARCH said a cluster was reachable but it is not"

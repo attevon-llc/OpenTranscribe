@@ -307,7 +307,7 @@ because a worker started with an old `.env` would otherwise silently keep runnin
   `POSTGRES_APP_USER` is non-empty in `.env` or in the shell, with a `🔒 DB role split overlay
   AUTO-LOADED` banner like the NAS one. Verify with `./opentr.sh start dev --dry-run`.
 - `--fresh` isolation: the overlay declares no `container_name` or ports. Add it to the written
-  exemption table of `backend/tests/unit/test_opentr_fresh_aux_isolation.py` only if that test
+  exemption table of `backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py` only if that test
   enumerates auto-loaded overlays. Read the test first.
 - `scripts/lib/common.sh:restore_database`: after a successful restore, print "the backend
   re-applies app-role grants on its next start". No code change is needed, because reconcile runs

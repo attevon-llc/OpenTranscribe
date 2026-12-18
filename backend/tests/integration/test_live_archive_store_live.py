@@ -10,7 +10,7 @@ What the pinned image has to prove for the segmented archive:
     and only the contiguous run of parts is kept;
 (c) the server carries the configured ``stale_uploads_expiry``.
 
-The store is started by ``tests/docker_ops`` (labelled ``ot-test-artifact``, removed by name in
+The store is started by ``tests/fixtures/docker_ops`` (labelled ``ot-test-artifact``, removed by name in
 ``finally``), never the dev stack. The policy under test is the one the ``minio-init`` script
 in ``docker-compose.yml`` writes.
 
@@ -48,8 +48,8 @@ import app.services.storage.client as client_minio_service
 from app.core.config import settings
 from app.services.files import multipart_upload
 from app.services.live import archive_recovery
-from tests.docker_ops import remove_container
-from tests.docker_ops import run_container
+from tests.fixtures.docker_ops import remove_container
+from tests.fixtures.docker_ops import run_container
 from tests.fixtures.net import free_port
 
 pytestmark = pytest.mark.integration

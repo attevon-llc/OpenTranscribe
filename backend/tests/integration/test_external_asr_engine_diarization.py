@@ -29,9 +29,9 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
-from engine_store import engine_store_presign
 
 from app.core.config import settings
+from tests.fixtures.engine_store import engine_store_presign
 
 pytestmark = pytest.mark.integration
 
@@ -122,7 +122,7 @@ def test_byo_transcript_plus_engine_diarization_labels_every_word(
     byo_server, staged_media, monkeypatch
 ):
     # The gate runs on the host network, so the app signs for localhost; the engine fetches only
-    # its allow-listed store host (tests/engine_store.py).
+    # its allow-listed store host (tests/fixtures/engine_store.py).
     monkeypatch.setattr("app.engine_client.media.get_internal_presigned_url", engine_store_presign)
     from app.services.asr.openai_compatible_provider import OpenAICompatibleProvider
     from app.services.asr.types import ASRConfig

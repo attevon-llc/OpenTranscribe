@@ -2,7 +2,7 @@
 
 Every ``StrEnum`` whose values appear in a CHECK constraint of revision
 ``v479_add_voiceprint_upgrade`` must stay equal to that CHECK's literal list;
-``tests/unit/test_voiceprint_upgrade_vocab_matches_checks.py`` compares them against the
+``tests/unit/voiceprint_upgrade/test_voiceprint_upgrade_vocab_matches_checks.py`` compares them against the
 revision source. ``ItemReason`` and ``PauseReason`` are deliberately NOT in a CHECK: the phase
 logic may add a reason without a migration, and the repository rejects a value outside the enum.
 

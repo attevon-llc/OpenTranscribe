@@ -1,6 +1,6 @@
 # backend/tests/eval — the RAG evaluation harness
 
-Moved intact from `backend/tests/CLAUDE.md`. Design and the traps of measuring RAG quality: `docs-site/docs/developer-guide/rag-evaluation.md`.
+Design and the traps of measuring RAG quality: `docs-site/docs/developer-guide/rag-evaluation.md`.
 
 ## `tests/eval/` — the RAG evaluation harness (issue #403 Stage 1)
 
@@ -49,7 +49,7 @@ Three things to know before touching it:
   defaults are pinned to the shipped `chat.rag.*` constants by `test_eval_fusion_arm.py` (they
   used to be 20/3 — every `--stage rerank` number described a deployment nobody runs).
   `metrics.json`'s `retrieval.fusion` records the *resolved* strategy and pipeline id, so no arm
-  can be unattributable; per-query latency lands in `runinfo.json`, outside the deterministic
+  can be unattributable; per-query latency lands in the run-info JSON (`runinfo`), outside the deterministic
   claim. **Never quote a single latency run** — one put `rrf-60` at +50% p95 and it did not
   reproduce.
 - ⚠️ **`--stage rerank` is scored in the order the PROMPT receives, not by score.**
@@ -65,7 +65,7 @@ Three things to know before touching it:
   precondition for any phase-over-phase delta, and it is measured, not assumed.
 - **Baselines under `tests/eval/baselines/` are committed controls.** `metrics.json` and
   `metrics.md` are byte-identical across runs by construction; anything non-deterministic
-  (elapsed time, target) lives in `runinfo.json`, outside the claim. Regenerate one only when the
+  (elapsed time, target) lives in the run-info JSON (`runinfo`), outside the claim. Regenerate one only when the
   corpus composition genuinely changes, and say so in the PR.
 - **`scripts/bench/probe_chat_rag.py` (issue #72) is the one tool in this family that drives the real
   chat HTTP path** (login -> scoped conversation -> POST message -> SSE -> re-fetch

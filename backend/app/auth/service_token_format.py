@@ -20,7 +20,7 @@ from uuid import UUID
 from app.auth.bearer_secret import constant_time_equals
 from app.auth.bearer_secret import sha256_hex
 
-TOKEN_PREFIX = "otst_"  # noqa: S105 - the token type's public prefix, not a credential  # nosec B105 - the token type's public prefix, not a credential
+TOKEN_PREFIX = "otst_"  # noqa: S105 - the token type's public prefix, not a credential
 
 _TOKEN_RE = re.compile(r"otst_([0-9a-f]{32})_([A-Za-z0-9_-]{43})")
 

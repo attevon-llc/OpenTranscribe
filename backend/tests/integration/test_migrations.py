@@ -6,7 +6,7 @@ Ported from the shared standards kit's ``templates/alembic/test_migrations.py`` 
   (``python -m app.startup.migrate --no-seed``, i.e. ``app.db.migrations.run_migrations``, which
   also builds the indexes no revision creates), then the model-vs-schema drift is checked with
   ``scripts/guards/check-schema-drift.py``'s own comparison, gated on the categories
-  ``tests/unit/test_schema_drift.py`` gates. Not ``alembic check``: its diff is never empty here
+  ``tests/unit/tooling/test_schema_drift.py`` gates. Not ``alembic check``: its diff is never empty here
   (about 800 naming differences; ``backend/alembic/env.py``).
 * **Round trip.** From head down to the revision the last release shipped, then up again; the
   schema at the floor must equal that release's own schema, and the schema back at head must
@@ -17,11 +17,11 @@ Ported from the shared standards kit's ``templates/alembic/test_migrations.py`` 
   ``alembic_version`` is ``test_schema_detection_untracked_legacy_db.py``'s, not repeated here.
 
 What the kit's other tests became here: one head and one base are
-``tests/unit/test_alembic_chain.py``; "revisions import no application code" and explicit
+``tests/unit/db/test_alembic_chain.py``; "revisions import no application code" and explicit
 names are rules R8 and R7 of ``scripts/guards/check_migration_safety.py`` (a static check needs
 no database); ``op.f()`` does not apply, the models use no naming convention by design.
 
-Every database here is a private scratch database (``tests/unit/_migration_scratch.py``,
+Every database here is a private scratch database (``tests/unit/support/_migration_scratch.py``,
 ``ot_<tag>_<hex>_test``, dropped ``WITH (FORCE)`` afterwards, swept by ``./opentr.sh
 test-cleanup`` if a run dies). Its schema changes lock nothing any other worker uses, so the
 tests carry no ``ddl_exclusive`` (``tests/notes/ddl-isolation-lock.md``; the marker acts only
@@ -53,8 +53,8 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 from tests.fixtures.db_template import run_migrate_step
-from tests.unit._migration_detection import _chain_order
-from tests.unit._migration_scratch import scratch_database
+from tests.unit.support._migration_detection import _chain_order
+from tests.unit.support._migration_scratch import scratch_database
 from tests.unit.tooling._catalog_text import canonical_array_casts
 
 pytestmark = pytest.mark.integration
@@ -62,7 +62,7 @@ pytestmark = pytest.mark.integration
 _BACKEND = Path(__file__).resolve().parents[2]
 _RELEASED = _BACKEND / "tests" / "fixtures" / "released_schemas"
 _DRIFT_SCRIPT = _BACKEND.parent / "scripts" / "guards" / "check-schema-drift.py"
-#: The categories ``tests/unit/test_schema_drift.py`` gates (a missing table or column raises at
+#: The categories ``tests/unit/tooling/test_schema_drift.py`` gates (a missing table or column raises at
 #: runtime; index and constraint names differ by design, see ``check-schema-drift.py``).
 _GATED_DRIFT = ("tables", "columns")
 #: Each test runs the whole chain once or twice; the suite default of 300 s is one migrate step.

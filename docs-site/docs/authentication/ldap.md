@@ -13,29 +13,20 @@ restart; the `LDAP_*` environment variables remain a bootstrap seed and fallback
 
 ## Configuration reference
 
-| Field | Config key | Environment variable | Default |
-|---|---|---|---|
-| Enabled | `ldap_enabled` | `LDAP_ENABLED` | `false` |
-| Server | `ldap_server` | `LDAP_SERVER` | — (`ldaps://ad.example.com`) |
-| Port | `ldap_port` | `LDAP_PORT` | `636` |
-| Use SSL (LDAPS) | `ldap_use_ssl` | `LDAP_USE_SSL` | `true` |
-| Use StartTLS | `ldap_use_tls` | `LDAP_USE_TLS` | `false` |
-| CA certificate file | `ldap_ca_cert_file` | `LDAP_CA_CERT_FILE` | — |
-| TLS server name | `ldap_tls_server_name` | `LDAP_TLS_SERVER_NAME` | — |
-| Skip certificate verification *(insecure)* | `ldap_tls_skip_verify` | `LDAP_TLS_SKIP_VERIFY` | `false` |
-| Bind DN | `ldap_bind_dn` | `LDAP_BIND_DN` | — |
-| Bind password *(sensitive)* | `ldap_bind_password` | `LDAP_BIND_PASSWORD` | — |
-| Search base | `ldap_search_base` | `LDAP_SEARCH_BASE` | — |
-| Username attribute | `ldap_username_attr` | `LDAP_USERNAME_ATTR` | `sAMAccountName` |
-| Email attribute | `ldap_email_attr` | `LDAP_EMAIL_ATTR` | `mail` |
-| Name attribute | `ldap_name_attr` | `LDAP_NAME_ATTR` | `cn` |
-| User search filter | `ldap_user_search_filter` | `LDAP_USER_SEARCH_FILTER` | `({username_attr}={username})` |
-| Timeout (s) | `ldap_timeout` | `LDAP_TIMEOUT` | `10` |
-| Admin usernames | `ldap_admin_users` | `LDAP_ADMIN_USERS` | — |
-| Admin groups | `ldap_admin_groups` | `LDAP_ADMIN_GROUPS` | — |
-| Required user groups | `ldap_user_groups` | `LDAP_USER_GROUPS` | — |
-| Recursive group lookup | `ldap_recursive_groups` | `LDAP_RECURSIVE_GROUPS` | `false` |
-| Group attribute | `ldap_group_attr` | `LDAP_GROUP_ATTR` | `memberOf` |
+{/*shot: auth-ldap*/}
+
+Every field is an `ldap_*` key with an `LDAP_*` environment spelling. See
+[Environment variables](../configuration/environment-variables).
+
+| Area | Settings (`config key`, environment variable, default) |
+|---|---|
+| Enable | `ldap_enabled` (`LDAP_ENABLED`, `false`) |
+| Server | `ldap_server` (`LDAP_SERVER`, e.g. `ldaps://ad.example.com`), `ldap_port` (`LDAP_PORT`, `636`), `ldap_timeout` (`LDAP_TIMEOUT`, `10` seconds) |
+| Transport | `ldap_use_ssl` (`LDAP_USE_SSL`, `true`), `ldap_use_tls` (`LDAP_USE_TLS`, StartTLS, `false`), `ldap_ca_cert_file` (`LDAP_CA_CERT_FILE`), `ldap_tls_server_name` (`LDAP_TLS_SERVER_NAME`), `ldap_tls_skip_verify` (`LDAP_TLS_SKIP_VERIFY`, `false`, insecure) |
+| Bind and search | `ldap_bind_dn` (`LDAP_BIND_DN`), `ldap_bind_password` (`LDAP_BIND_PASSWORD`, sensitive), `ldap_search_base` (`LDAP_SEARCH_BASE`) |
+| Attributes | `ldap_username_attr` (`LDAP_USERNAME_ATTR`, `sAMAccountName`), `ldap_email_attr` (`LDAP_EMAIL_ATTR`, `mail`), `ldap_name_attr` (`LDAP_NAME_ATTR`, `cn`) |
+| Filter | `ldap_user_search_filter` (`LDAP_USER_SEARCH_FILTER`, `({username_attr}={username})`) |
+| Groups | `ldap_admin_users` (`LDAP_ADMIN_USERS`), `ldap_admin_groups` (`LDAP_ADMIN_GROUPS`), `ldap_user_groups` (`LDAP_USER_GROUPS`), `ldap_recursive_groups` (`LDAP_RECURSIVE_GROUPS`, `false`), `ldap_group_attr` (`LDAP_GROUP_ATTR`, `memberOf`) |
 
 `{username_attr}` in the filter is replaced with `ldap_username_attr`, so the filter stays
 correct across directory types:
@@ -62,9 +53,7 @@ Two separate questions, two separate settings:
 
 Group DNs are compared case-insensitively, which is what LDAP itself does.
 
-`require_account_approval` (Authentication → Local Auth) applies here too: with it on, a
-directory user provisioned for the first time lands `approval_status = pending` and needs an
-administrator to release them from the queue.
+`require_account_approval` applies here too: a new directory user lands `pending` until an admin releases them.
 
 Beyond those, [IdP group mapping](./groups) turns any directory group into an in-app group
 and/or a role grant, applied at login *and* on the directory-sync sweep. An identity provider
@@ -72,18 +61,9 @@ can grant at most `admin`; `super_admin` is local-only.
 
 ## Login inputs
 
-Users can sign in with either their directory username or their email address; the login form
-is the same one local accounts use, which is why turning off `local_enabled` does not hide it.
-
-```bash
-# Directory username
-curl -X POST https://yourdomain.com/api/auth/token \
-  -d "username=john.doe&password=<directory-password>"
-
-# Email address
-curl -X POST https://yourdomain.com/api/auth/token \
-  -d "username=john.doe@example.com&password=<directory-password>"
-```
+Users sign in with their directory username or email address, on the same form local accounts use
+(so turning off `local_enabled` does not hide it): `POST /api/auth/token` with `username=john.doe`
+or `username=john.doe@example.com`.
 
 Account lockout is keyed on a **canonical identifier per account**, so a user reachable by both
 spellings has one lockout budget rather than two.
@@ -131,6 +111,8 @@ Four rules shape it:
 
 ### Settings
 
+{/*shot: auth-directory-sync*/}
+
 There are **no directory-sync environment variables** — all of it is `SystemSettings`,
 configurable in the admin panel's Directory sync tab (`Settings → Authentication →
 Directory sync`; `GET/PUT /admin/directory-sync`, `/status`, `POST /run`). The sweep reads six
@@ -145,12 +127,10 @@ Directory sync`; `GET/PUT /admin/directory-sync`, `/status`, `POST /run`). The s
 | `directory_sync.last_run_at` | — | Written by the scheduler |
 | `directory_sync.last_result` | — | JSON report of the last pass |
 
-The defaults are deliberately timid: **an operator has to opt in twice**, once to run the sweep
-and once to let it act. A directory that answers "gone" for everybody — wrong search base,
-wrong group DN — is indistinguishable from mass offboarding, and `max_disables_per_run` is what
-stops one bad configuration from disabling the deployment in a single pass. Group-membership
-changes are *not* counted against that cap: it bounds deactivation, and a membership change is
-recoverable by re-adding the row.
+The defaults are timid on purpose: **an operator opts in twice**, once to run the sweep and once to
+let it act. A directory answering "gone" for everybody (wrong search base) looks like mass
+offboarding, and `max_disables_per_run` bounds deactivation per pass; group-membership changes are
+not counted, being recoverable.
 
 Celery beat runs `directory.sync_check_schedule` every 15 minutes on the CPU queue; when the
 cron is due it dispatches `directory.sync_run`. Changing the schedule needs no beat restart.
@@ -167,17 +147,10 @@ between the two directory paths.
 
 ## Development / testing
 
-```bash
-./opentr.sh start dev --with-ldap-test
-```
-
-- LDAPS server `localhost:6360` (from the backend: `lldap-test`, port `6360`, **Use SSL** on)
-- Plain LDAP `localhost:3890` is for host-side seeding only; the backend refuses plaintext binds
-- CA certificate file for the backend: `/etc/opentranscribe/ldap-test-ca.crt` (mounted by the
-  overlay; the certificate is verified, never skipped)
-- Web UI `http://localhost:17170`
-- Admin `admin` / `admin_password`
-- Base DN `dc=example,dc=com`
+`./opentr.sh start dev --with-ldap-test` starts an LDAPS test server: from the backend `lldap-test`
+port `6360` with **Use SSL** on and CA file `/etc/opentranscribe/ldap-test-ca.crt` (the overlay
+mounts it; the certificate is verified). Plain LDAP on `localhost:3890` is for host-side seeding
+only. Web UI `http://localhost:17170`, admin `admin` / `admin_password`, base DN `dc=example,dc=com`.
 
 ## Security
 
@@ -218,13 +191,8 @@ between the two directory paths.
 
 ## Production checklist
 
-- [ ] LDAPS (or StartTLS) with a valid certificate
-- [ ] Read-only bind account
-- [ ] Configuration saved through the admin UI, **Test Connection** green
-- [ ] `ldap_user_groups` set if the directory should also control *admission*
-- [ ] Admin privilege granted through `ldap_admin_groups` or a group mapping, verified with the
-      mapping test endpoint
-- [ ] Firewall allows outbound LDAP from the backend container
-- [ ] Directory sync enabled in dry-run, reviewed, then armed
-- [ ] `local_enabled` / `allow_registration` set to match "the directory owns identity" — see
-      [the identity-source model](./overview#the-identity-source-model)
+LDAPS or StartTLS with a valid certificate; a read-only bind account; **Test Connection** green;
+`ldap_user_groups` set if the directory should control *admission*; admin privilege via
+`ldap_admin_groups` or a group mapping, verified with the mapping test; outbound LDAP allowed from
+the backend container; directory sync run in dry-run, reviewed, then armed; `local_enabled` and
+`allow_registration` set to match [the identity-source model](./overview#the-identity-source-model).

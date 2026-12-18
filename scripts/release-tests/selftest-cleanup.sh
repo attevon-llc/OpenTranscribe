@@ -51,7 +51,7 @@ source "$SCRIPT_DIR/lib/guardrails.sh"
 trap - EXIT
 
 # shellcheck source=scripts/lib/selftest.sh
-source "$SCRIPT_DIR/../../scripts/lib/selftest.sh"
+source "$SCRIPT_DIR/../lib/selftest.sh"
 ST_STYLE=colour
 
 vol_exists() { docker volume inspect "$1" >/dev/null 2>&1; }

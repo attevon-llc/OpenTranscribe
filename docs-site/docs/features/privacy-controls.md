@@ -12,6 +12,11 @@ inventory and enforcement details are in the
 
 ## What the two switches control
 
+{/*shot: settings-speaker-recognition-card*/}
+{/*shot: settings-speaker-voice-attributes*/}
+{/*shot: upload-speakers-consent-step*/}
+{/*shot: settings-redaction-policy*/}
+
 | Switch | When on (the default) | When off |
 |---|---|---|
 | **Voiceprint matching** (cross-file speaker recognition) | Each speaker in a recording gets a voiceprint. New speakers are matched against saved voiceprints, name suggestions come from those matches, and speakers are grouped into clusters across recordings. | No voiceprint is created, stored, matched, suggested from or clustered. Speakers are still told apart **within** a recording (`SPEAKER_00`, `SPEAKER_01`), because that uses temporary data that is never stored. |
@@ -186,12 +191,10 @@ A voiceprint counts as used when a person links, unlinks or edits its profile, a
 suggestion for it, or an automatic match writes a link. Files held by a legal or organization hold
 are never swept. The sweep removes voiceprints and recomputes each affected profile; it never deletes
 a profile. How a file is judged due is in the
-[internals](../developer-guide/privacy-purge-and-retention.md#voiceprint-retention-sweep).
+[internals](../developer-guide/privacy-profile-lifecycle.md#voiceprint-retention-sweep).
 
 ## Related
 
 - [Erase my account](../user-guide/erase-my-account.md) for self-service account erasure.
 - [Speaker diarization](./speaker-diarization.md) for how speakers are detected.
 - [Content redaction](./content-redaction.md) for the redaction floor an organization can add to.
-- [Upgrading to 0.6.0](../operations/upgrading-to-0-6-x.md#privacy-controls) for what changes on an
-  existing deployment.

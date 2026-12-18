@@ -98,7 +98,9 @@ fails when it is stale.
 | `scripts/build/gen-engine-proto.sh` | Generate (or drift-check) the Python stubs of the ot-engine contract. |
 | `scripts/build/generate-acknowledgements.py` | Generate the acknowledgements page and the NOTICE block from ``credits.json``, and check them. |
 | `scripts/build/generate-architecture-diagrams.sh` | Regenerate the interactive architecture diagrams shown at /architecture on the docs site from their checked-in specs. |
+| `scripts/build/generate-cli-reference.py` | Generate the command line reference page, and check that it is current. |
 | `scripts/build/generate-engine-model-catalog.py` | Generate or verify ``engine/config/models.gen.json``, the engine's model descriptors. |
+| `scripts/build/generate-env-reference.py` | Generate the environment variable reference from the code (plan 04 ENV-3). |
 | `scripts/build/generate-footprints-page.py` | Generate the deployment footprints page, and check that it is current. |
 | `scripts/build/generate-openapi.py` | Generate or verify the committed OpenAPI schema snapshot (issue #798, step 1). |
 | `scripts/build/generate-pipeline-docs.py` | Generate or verify the docs-site tables that describe the processing pipeline (#1230). |
@@ -244,7 +246,7 @@ fails when it is stale.
 | `scripts/release/40-build.sh` | Build the release candidate LOCALLY. |
 | `scripts/release/50-scan.sh` | Scan the LOCALLY BUILT images. |
 | `scripts/release/60-test.sh` | The existing pre-merge gates, run against the release candidate. |
-| `scripts/release/65-rehearse.sh` | The four release scenarios: D the model downloader from a cold cache, then A fresh install, B upgrade from the previous release, and C the lite (CPU-only, cloud-ASR) deployment. |
+| `scripts/release/65-rehearse.sh` | The five release scenarios: D the model downloader from a cold cache, then A fresh install, B upgrade from the previous release, C the lite (CPU-only, cloud-ASR) deployment, and H the Helm chart on throwaway k3d clusters (CPU, then GPU). |
 | `scripts/release/70-tag.sh` | Create and push the annotated release tag. |
 | `scripts/release/80-publish.sh` | Push of the ALREADY-BUILT :vX.Y.Z legs and assembly of the :vX.Y.Z indexes. |
 | `scripts/release/85-smoke.sh` | Install from Docker Hub and verify capability, post-publish. |

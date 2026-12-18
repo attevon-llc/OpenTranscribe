@@ -18,8 +18,8 @@ from fastapi import status
 
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.auth_config_service import AuthConfigService
 from app.core.exceptions import AccessDeniedError
-from app.services.auth.auth_config_service import AuthConfigService
 
 BASE = "/api/admin/auth-config"
 INTERNAL_DETAIL = "An internal error occurred. Please try again."

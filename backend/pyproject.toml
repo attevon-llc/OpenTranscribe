@@ -152,18 +152,6 @@ layers = [
 exhaustive = false
 unmatched_ignore_imports_alerting = "error"
 ignore_imports = [
-  "app.auth.approval -> app.services.auth.auth_config_service",  # upward import, function level: removal planned (layering)
-  "app.auth.ldap_auth -> app.services.auth.idp_group_mapping_service",  # upward import, function level: removal planned (layering)
-  "app.auth.oidc.provisioning -> app.services.auth.idp_group_mapping_service",  # upward import, function level: removal planned (layering)
-  "app.auth.proxy.provisioning -> app.services.auth.idp_group_mapping_service",  # upward import, function level: removal planned (layering)
-  "app.core.auth_settings -> app.services.auth.auth_config_service",  # upward import, function level: removal planned (layering)
-  "app.core.broker_orphans -> app.services.transcription.transcription_retry",  # upward import, function level: removal planned (layering)
-  "app.core.capabilities -> app.models.user",  # type-checking only: removal planned (layering)
-  "app.core.celery_worker_lifecycle -> app.services.redaction.detector_probe",  # upward import, function level: removal planned (layering)
-  "app.core.celery_worker_lifecycle -> app.services.watch_sources.fs_events",  # upward import, function level: removal planned (layering)
-  "app.core.infra_requeue_reset -> app.models.media",  # upward import, function level: removal planned (layering)
-  "app.core.process_auth_settings -> app.services.auth.auth_config_service",  # upward import, function level: removal planned (layering)
-  "app.core.settings.settings_cache -> app.services.system.system_settings_service",  # upward import, function level: removal planned (layering)
   "app.models.media -> app.services.takedown.media_revocation",  # TYPE_CHECKING-only annotation import (v0.6.1 revocation report): no runtime edge
   "app.services.tags.auto_label_service -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.holds.content_hold_service -> app.tasks.privacy.erasure_reconciliation",  # deliberate late binding: Celery task lookup
@@ -193,8 +181,6 @@ ignore_imports = [
   "app.services.watch_sources.fs_events.dispatcher -> app.tasks.watch_sources.watch_source_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
-  "app.utils.task_utils -> app.models.media",  # upward import, module level: removal planned (layering)
-  "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
 ]
 
 [[tool.importlinter.contracts]]
@@ -218,7 +204,6 @@ unmatched_ignore_imports_alerting = "error"
 ignore_imports = [
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
-  "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
 ]
 
 [tool.pytest.ini_options]
@@ -253,7 +238,7 @@ markers = [
     "models: tests requiring ML model weights in this process — skipped in fast CI",
     "ddl_exclusive: performs schema DDL (DROP/ALTER TABLE) needing full DB-wide exclusivity, not just self-consistency — see tests/conftest.py's advisory-lock isolation (issue #389)",
     "multi_gpu: needs a MULTI-WORKER GPU topology (--gpu-scale), i.e. a running celery-worker-gpu-scaled container — NOT merely a second card. run-integration-tests.sh deselects these when that topology is absent and selects them when it is present, so they are visibly absent from the count rather than inflating it as skips",
-    "overlay_gated: needs an overlay container that only run-dev-tests.sh brings up (--with-mock-asr / --with-mock-llm / --with-watch) and SKIPS without it. run-dev-tests.sh --overlay-only selects exactly these, so the pre-release matrix runs them without repeating the rest of the gate. Every test that needs one of those overlays must carry it; tests/unit/test_overlay_gated_selection.py fails when one does not",
+    "overlay_gated: needs an overlay container that only run-dev-tests.sh brings up (--with-mock-asr / --with-mock-llm / --with-watch) and SKIPS without it. run-dev-tests.sh --overlay-only selects exactly these, so the pre-release matrix runs them without repeating the rest of the gate. Every test that needs one of those overlays must carry it; tests/unit/tooling/test_overlay_gated_selection.py fails when one does not",
     "host_venv_only: needs a package the gate's test image deliberately does not carry (transformers, for the paper scorer's Whisper text normaliser; pyannote.audio, for the speaker-bank swap's Python cells; the engine is the only model runtime; and the eval-only metric packages of requirements-eval.txt, a licence boundary). The container gate DESELECTS these in its unit, integration and GPU phases so they are visibly absent rather than counted as skips; the host venv and CI still run them. Skip on the missing package inside the test, never at module level: a module-level skip fires at collection, before -m can deselect it",
     "opt_in_gate: deliberately not part of any default run — an expensive or deployment-scoped check behind its own RUN_* variable (RUN_INDEX_AUDIT). The marker exists so the gate can DESELECT them rather than count them as skips: a permanently-skipping test inflates the skip total toward the ceiling and buries the skips that mean something",
 ]

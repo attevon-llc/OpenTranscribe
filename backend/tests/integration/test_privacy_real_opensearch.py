@@ -1,6 +1,6 @@
 """The privacy planes against a REAL OpenSearch: label resync, drift detection, purge residual.
 
-``tests/unit/test_privacy_purge_opensearch_scope.py`` and ``tests/api/test_privacy_switch_relabels_index.py``
+``tests/unit/privacy/test_privacy_purge_opensearch_scope.py`` and ``tests/api/test_privacy_switch_relabels_index.py``
 drive the same code against an in-memory ``FakeOpenSearch`` and a recorder for the re-index
 dispatch. They prove the decisions; they cannot prove that the queries the code SENDS are
 accepted by a real cluster, that a terms aggregation over the real ``speaker`` mapping returns

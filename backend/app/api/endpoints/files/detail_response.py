@@ -182,7 +182,7 @@ def set_file_urls(db_file: MediaFile, bypass: PlatformBypass = PlatformBypass.no
             thumbnail URL is capped to a few minutes (issue #1122).
     """
     from app.services.files.file_availability import is_unavailable_for
-    from app.services.storage.minio_service import get_file_url
+    from app.services.storage.presigned import get_file_url
 
     # Fail closed: a taken-down file gets no media URLs here, whoever called. Callers filter
     # quarantined rows first, but this is the one place a thumbnail URL is minted for a list

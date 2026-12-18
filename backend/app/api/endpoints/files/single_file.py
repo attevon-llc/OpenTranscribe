@@ -225,7 +225,7 @@ def get_media_file_stream_url(
     has not finished (the same condition that withholds the transcript).
     """
     from app.core.config import settings
-    from app.services.storage.minio_service import get_file_url
+    from app.services.storage.presigned import get_file_url
 
     # Validate media_type
     if media_type not in ("video", "thumbnail", "audio"):

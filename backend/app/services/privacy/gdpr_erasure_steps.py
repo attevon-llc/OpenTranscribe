@@ -84,7 +84,7 @@ def _erase_avatar_objects(avatar_paths: list[str], errors: list[dict[str, Any]])
     names the failure class only: ``summary`` is an API response body, and a storage
     key or driver message is not an authored fact (#914).
     """
-    from app.services.storage.minio_service import delete_file
+    from app.services.storage.objects import delete_file
 
     for path in avatar_paths:
         try:

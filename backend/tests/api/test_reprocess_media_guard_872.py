@@ -106,7 +106,7 @@ def storage_probe(monkeypatch):
             return result
 
         monkeypatch.setattr(
-            "app.services.storage.minio_service.object_exists_and_size",
+            "app.services.storage.objects.object_exists_and_size",
             fake_object_exists_and_size,
         )
 

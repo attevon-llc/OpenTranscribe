@@ -488,7 +488,7 @@ def test_purge_plan_returns_plain_data(db_session, normal_user):
 def test_delete_file_storage_artifacts_takes_no_session(monkeypatch):
     deleted: list[str] = []
     cleared: list[tuple] = []
-    monkeypatch.setattr("app.services.storage.minio_service.delete_file", deleted.append)
+    monkeypatch.setattr("app.services.storage.objects.delete_file", deleted.append)
     monkeypatch.setattr(
         vps.VideoProcessingService, "_ensure_cache_bucket_exists", lambda self: None
     )
@@ -639,8 +639,8 @@ def test_complete_upload_touches_storage_after_ending_the_read(
         _assert_plain(path, "_fingerprint_object")
         return "fp-complete"
 
-    monkeypatch.setattr("app.services.storage.minio_service.object_exists_and_size", _exists)
-    monkeypatch.setattr("app.services.storage.minio_service.range_read", _range_read)
+    monkeypatch.setattr("app.services.storage.objects.object_exists_and_size", _exists)
+    monkeypatch.setattr("app.services.storage.objects.range_read", _range_read)
     monkeypatch.setattr(cu, "_fingerprint_object", _fingerprint)
 
     response = cu.complete_upload(

@@ -269,7 +269,7 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
       can hold ``/files/complete``'s own verification (B1) hostage for far
       longer than one sweep interval, so a row can sit PENDING long past its
       grace window even though the browser's PUT already landed the bytes.
-      Only :func:`~app.services.minio_service.object_exists_and_size` returning
+      Only :func:`~app.services.storage.objects.object_exists_and_size` returning
       ``None`` (a confirmed ``NoSuchKey``) counts as "the object is gone" — a
       real object (upload landed, ``/complete`` just never ran) or a storage
       error (can't tell either way) both leave the row untouched this pass, the
@@ -294,8 +294,8 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
     """
     from app.models.media import FileStatus
     from app.models.media import MediaFile
-    from app.services.storage.minio_service import delete_file
-    from app.services.storage.minio_service import object_exists_and_size
+    from app.services.storage.objects import delete_file
+    from app.services.storage.objects import object_exists_and_size
 
     base_minutes = max(1, int(max_age_minutes))
     cutoff = datetime.now(UTC) - timedelta(minutes=base_minutes)

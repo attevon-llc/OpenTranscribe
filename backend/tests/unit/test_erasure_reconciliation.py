@@ -298,7 +298,7 @@ def test_releasing_a_legal_hold_dispatches_the_sweep(db_session):
         ) as dispatch,
         patch("app.services.takedown.takedown_notices.audit_logger"),
         patch("app.services.takedown.takedown_service.notify_owner_release"),
-        patch("app.services.storage.minio_service.set_object_legal_hold", return_value=True),
+        patch("app.services.storage.object_controls.set_object_legal_hold", return_value=True),
     ):
         release_file(db_session, media, actor=TakedownActor.platform(admin), clear_legal_hold=True)
 

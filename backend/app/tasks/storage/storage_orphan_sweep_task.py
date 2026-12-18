@@ -171,7 +171,7 @@ def run_storage_orphan_sweep(dry_run: bool = True, force: bool = False) -> dict[
         Counters and a capped listing (see :func:`_empty_result`). ``error`` is a fixed
         code, never exception text; the cause goes to the server log.
     """
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     result = _empty_result(dry_run, force)
     bucket = settings.MEDIA_BUCKET_NAME

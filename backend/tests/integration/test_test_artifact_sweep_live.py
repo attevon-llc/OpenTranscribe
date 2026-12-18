@@ -105,7 +105,7 @@ def test_a_forged_finding_for_a_production_index_is_refused_at_delete(os_plane) 
 def minio_client():
     if os.environ.get("SKIP_S3", "").lower() == "true":
         pytest.skip("needs a reachable MinIO (SKIP_S3 is set)")
-    from app.services.storage.minio_service import minio_client as client
+    from app.services.storage.client import minio_client as client
 
     return client
 

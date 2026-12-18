@@ -34,9 +34,9 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
 from app.services.media.thumbnail import generate_thumbnail_from_url
-from app.services.storage.minio_service import delete_file
-from app.services.storage.minio_service import get_file_url
-from app.services.storage.minio_service import upload_file
+from app.services.storage.objects import delete_file
+from app.services.storage.objects import upload_file
+from app.services.storage.presigned import get_file_url
 
 logger = logging.getLogger(__name__)
 

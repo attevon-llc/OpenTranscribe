@@ -107,7 +107,7 @@ def _run(
     db, scope: str, user: User, org: Organization, delete_file, embedding_removed: bool = True
 ) -> dict[str, Any]:
     with (
-        patch("app.services.storage.minio_service.delete_file", delete_file),
+        patch("app.services.storage.objects.delete_file", delete_file),
         patch(
             "app.services.opensearch_service.remove_profile_embedding",
             return_value=embedding_removed,

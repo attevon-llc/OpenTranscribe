@@ -129,13 +129,13 @@ def check_objects(root: Path, dataset: str, manifest: dict[str, Any]) -> Check:
         return Check(
             "object-head-sample", "not-measured", "media mode is rows: no objects were stored"
         )
-    from app.services.storage import minio_service
+    import app.services.storage.objects as objects_minio_service
 
     files = list(df.read_jsonl(df.dataset_dir(root, dataset) / "files.jsonl"))
     gone = [
         f["storage_path"]
         for f in sample_every(files, HEAD_FRACTION)
-        if minio_service.object_exists_and_size(f["storage_path"]) is None
+        if objects_minio_service.object_exists_and_size(f["storage_path"]) is None
     ]
     return Check(
         "object-head-sample",

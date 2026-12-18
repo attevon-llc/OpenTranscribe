@@ -54,7 +54,7 @@ _SESSION_SCOPE = f"{_DISPATCH}.session_scope"
 _GROUP = f"{_DISPATCH}.group"
 
 # Lazy imports inside on_pipeline_error / dispatch_batch_transcription — patch at source.
-_CLEANUP_TEMP = "app.services.storage.minio_service.cleanup_temp_audio"
+_CLEANUP_TEMP = "app.services.storage.temp_audio.cleanup_temp_audio"
 _SEND_ERROR = "app.services.notifications.transcription_notifications.send_error_notification"
 _GET_REDIS = "app.core.redis.get_redis"
 

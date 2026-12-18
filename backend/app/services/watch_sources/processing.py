@@ -348,7 +348,7 @@ def _finalize_media_ingest(
     db.execute(sa_text("SET LOCAL idle_in_transaction_session_timeout = 0"))
 
     storage_path = get_safe_storage_filename(filename, owner_id, int(db_file.id))
-    from app.services.storage.minio_service import upload_file_tuned
+    from app.services.storage.objects import upload_file_tuned
 
     with open(local_path, "rb") as fp:
         upload_file_tuned(

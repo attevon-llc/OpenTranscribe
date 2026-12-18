@@ -156,7 +156,7 @@ def test_etag_quoting_is_stripped():
 
 def test_plan_below_threshold_is_a_single_put(minio_backend, monkeypatch):
     monkeypatch.setattr(
-        "app.services.storage.minio_service.presigned_put_url",
+        "app.services.storage.presigned.presigned_put_url",
         lambda name: f"https://example/{name}",
     )
     plan = mp.build_upload_plan("media/x.wav", "audio/wav", 1024)
@@ -212,8 +212,8 @@ def test_multipart_round_trip_against_real_storage(minio_backend):
     """create → sign → PUT two parts → complete → verify → delete."""
     import requests
 
-    from app.services.storage.minio_service import delete_file
-    from app.services.storage.minio_service import object_exists_and_size
+    from app.services.storage.objects import delete_file
+    from app.services.storage.objects import object_exists_and_size
 
     object_name = f"tests/multipart/{uuid.uuid4()}.bin"
     part_size = sb.MULTIPART_MIN_PART_BYTES

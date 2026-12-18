@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.storage import minio_service
+import app.services.storage.objects as objects_minio_service
+import app.services.storage.presigned as presigned_minio_service
 from app.tasks.transcription import preprocess
 
 URL = "http://minio:9000/media/user_7/a.flac?X-Amz-Signature=x"
@@ -20,9 +21,11 @@ def seams(monkeypatch):
     calls: dict[str, list] = {"download": [], "metadata": [], "wav": []}
 
     monkeypatch.setattr(
-        minio_service, "download_file", lambda name, *a, **k: calls["download"].append(name)
+        objects_minio_service, "download_file", lambda name, *a, **k: calls["download"].append(name)
     )
-    monkeypatch.setattr(minio_service, "get_internal_presigned_url", lambda name, expires: URL)
+    monkeypatch.setattr(
+        presigned_minio_service, "get_internal_presigned_url", lambda name, expires: URL
+    )
     monkeypatch.setattr(preprocess, "send_progress_notification", lambda *a, **k: None)
     monkeypatch.setattr(
         preprocess,

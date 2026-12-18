@@ -103,7 +103,7 @@ def is_unfinished_upload(db: Session, db_file: MediaFile) -> bool:
     bytes landed. Any doubt (storage error, history present) reads as finished, so
     the file is trashed rather than destroyed.
     """
-    from app.services.storage.minio_service import object_exists_and_size
+    from app.services.storage.objects import object_exists_and_size
 
     if db_file.thumbnail_path or db_file.playback_path or db_file.completed_at:
         return False

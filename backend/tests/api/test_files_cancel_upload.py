@@ -27,7 +27,7 @@ from fastapi import status
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 
-_EXISTS = "app.services.storage.minio_service.object_exists_and_size"
+_EXISTS = "app.services.storage.objects.object_exists_and_size"
 
 
 @pytest.fixture(autouse=True)

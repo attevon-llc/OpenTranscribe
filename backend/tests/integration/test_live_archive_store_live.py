@@ -44,9 +44,10 @@ from botocore.exceptions import ClientError
 from minio import Minio
 from minio.error import S3Error
 
+import app.services.storage.client as client_minio_service
+from app.core.config import settings
 from app.services.files import multipart_upload
 from app.services.live import archive_recovery
-from app.services.storage import minio_service
 from tests.docker_ops import remove_container
 from tests.docker_ops import run_container
 from tests.fixtures.net import free_port
@@ -257,8 +258,8 @@ def test_recovery_completes_the_contiguous_parts_of_an_unfinished_upload(
 
     monkeypatch.setattr(multipart_upload, "minio_client", store.root)
     monkeypatch.setattr(multipart_upload, "_bucket", lambda: BUCKET)
-    monkeypatch.setattr(minio_service, "minio_client", store.root)
-    monkeypatch.setattr(minio_service.settings, "MEDIA_BUCKET_NAME", BUCKET)
+    monkeypatch.setattr(client_minio_service, "minio_client", store.root)
+    monkeypatch.setattr(settings, "MEDIA_BUCKET_NAME", BUCKET)
 
     # The prefix-scoped listing must see the upload the engine left behind (plan 1.1).
     assert multipart_upload.incomplete_upload_ids(key) == [upload_id]

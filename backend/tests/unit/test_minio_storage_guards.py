@@ -11,9 +11,11 @@ import datetime
 
 import pytest
 
+import app.services.storage.client as client_minio_service
+import app.services.storage.object_controls as object_controls_minio_service
+import app.services.storage.presigned as presigned_minio_service
 from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.services.storage import minio_bucket_admin
-from app.services.storage import minio_service
 from app.services.storage import storage_backend
 from app.services.storage import storage_presign_identity
 
@@ -46,7 +48,7 @@ class _FakeClient:
 @pytest.fixture
 def root(monkeypatch):
     client = _FakeClient("root")
-    monkeypatch.setattr(minio_service, "minio_client", client)
+    monkeypatch.setattr(client_minio_service, "minio_client", client)
     return client
 
 
@@ -59,7 +61,9 @@ def presign(monkeypatch):
 
 def test_quarantine_tag_is_set_and_other_tags_are_kept(root):
     root.tags = {"keep": "me"}
-    assert minio_service.write_object_quarantine_tag("obj", True).outcome == "applied"
+    assert (
+        object_controls_minio_service.write_object_quarantine_tag("obj", True).outcome == "applied"
+    )
     assert root.written == {
         "keep": "me",
         STORAGE_QUARANTINE_TAG_KEY: storage_presign_identity.QUARANTINE_TAG_VALUE,
@@ -68,7 +72,9 @@ def test_quarantine_tag_is_set_and_other_tags_are_kept(root):
 
 def test_quarantine_tag_is_cleared_and_other_tags_are_kept(root):
     root.tags = {"keep": "me", STORAGE_QUARANTINE_TAG_KEY: "true"}
-    assert minio_service.write_object_quarantine_tag("obj", False).outcome == "applied"
+    assert (
+        object_controls_minio_service.write_object_quarantine_tag("obj", False).outcome == "applied"
+    )
     assert root.written == {"keep": "me"}
 
 
@@ -77,20 +83,20 @@ def test_quarantine_tag_failure_is_reported_not_raised(root, monkeypatch):
         raise RuntimeError("storage down")
 
     monkeypatch.setattr(root, "get_object_tags", boom)
-    result = minio_service.write_object_quarantine_tag("obj", True)
+    result = object_controls_minio_service.write_object_quarantine_tag("obj", True)
     assert result.outcome == "failed"
     assert result.error_code == "RuntimeError"
-    assert result.failed_action == minio_service.TAG_READ_ACTION
+    assert result.failed_action == object_controls_minio_service.TAG_READ_ACTION
 
 
 def test_get_file_url_clamps_expiry_and_signs_with_presign_identity(root, presign):
-    assert minio_service.get_file_url("obj", expires=_OVER_CEILING).startswith("http")
+    assert presigned_minio_service.get_file_url("obj", expires=_OVER_CEILING).startswith("http")
     assert presign.presigned == [datetime.timedelta(seconds=_CEILING)]
     assert root.presigned == []
 
 
 def test_download_url_clamps_expiry_and_signs_with_presign_identity(root, presign):
-    minio_service.get_presigned_download_url("obj", expires=_OVER_CEILING)
+    presigned_minio_service.get_presigned_download_url("obj", expires=_OVER_CEILING)
     assert presign.presigned == [datetime.timedelta(seconds=_CEILING)]
     assert root.presigned == []
 
@@ -104,6 +110,6 @@ def test_class_presigned_url_clamps_expiry_and_signs_with_presign_identity(root,
 
 
 def test_internal_presign_stays_on_root_client(root, presign):
-    minio_service.get_internal_presigned_url("obj", expires=_OVER_CEILING)
+    presigned_minio_service.get_internal_presigned_url("obj", expires=_OVER_CEILING)
     assert root.presigned == [datetime.timedelta(seconds=_CEILING)]
     assert presign.presigned == []

@@ -46,11 +46,13 @@ def test_temp_wav_fetch_outage_falls_back_to_the_engine_decode_with_a_traceback(
     def _original(url, path, **_kwargs):
         raise _ReachedOriginalFallbackError
 
-    from app.services.storage import minio_service
+    import app.services.storage.presigned as presigned_minio_service
     from app.tasks.transcription import audio_processor
 
     monkeypatch.setattr(rediarize_task, "download_temp_audio", _down)
-    monkeypatch.setattr(minio_service, "get_internal_presigned_url", lambda *_a, **_k: "url")
+    monkeypatch.setattr(
+        presigned_minio_service, "get_internal_presigned_url", lambda *_a, **_k: "url"
+    )
     monkeypatch.setattr(audio_processor, "write_wav", _original)
     with caplog.at_level(logging.WARNING, logger=rediarize_task.logger.name):
         with pytest.raises(_ReachedOriginalFallbackError):

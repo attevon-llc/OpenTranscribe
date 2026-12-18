@@ -41,7 +41,7 @@ PUT_TAGS = "s3:PutObjectTagging"
 
 def _root():
     """The ROOT client, read before any test swaps ``minio_service.minio_client``."""
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     return minio_client
 
@@ -116,13 +116,15 @@ def _put(client, bucket: str, key: str) -> None:
 
 
 def test_a_real_access_denied_on_put_object_tagging_names_the_action(bucket, limited_client):
-    from app.services.storage import minio_service
+    import app.services.storage.object_controls as object_controls_minio_service
 
     root = _root()
     key = "user_1/file_1/original.mp4"
     _put(limited_client, bucket, key)
 
-    write = minio_service.write_object_quarantine_tag(key, True, client=limited_client)
+    write = object_controls_minio_service.write_object_quarantine_tag(
+        key, True, client=limited_client
+    )
 
     assert write.outcome == "failed"
     assert write.error_code == "AccessDenied"

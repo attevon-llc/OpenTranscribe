@@ -304,7 +304,7 @@ def _skip_stage(
     completes and meters the parent run when this stage is its terminus, tells the user, and
     releases the temp audio. Reports ``skipped``, never ``success``.
     """
-    from app.services.storage.minio_service import cleanup_temp_audio
+    from app.services.storage.temp_audio import cleanup_temp_audio
     from app.utils.task_utils import update_task_status
 
     file_id = inputs["file_id"]
@@ -366,7 +366,7 @@ def extract_speaker_embeddings_task(
         closes_pipeline: Whether this stage is the run's completion terminus (completes and
             meters the parent task). False after a post stage, which already did both.
     """
-    from app.services.storage.minio_service import cleanup_temp_audio
+    from app.services.storage.temp_audio import cleanup_temp_audio
     from app.utils.task_utils import update_task_status
 
     task_id = self.request.id
@@ -482,7 +482,7 @@ def _wait_for_voiceprint_engine(
     closed as completed meanwhile (its transcript is saved, only the voiceprints are late).
     The engine reads the media object itself, so the re-run needs no temp audio.
     """
-    from app.services.storage.minio_service import cleanup_temp_audio
+    from app.services.storage.temp_audio import cleanup_temp_audio
     from app.utils.task_utils import update_task_status
 
     attempt = int(task.request.retries)
@@ -515,7 +515,7 @@ def _fail_embedding_task(
     e: Exception,
 ) -> dict:
     """Record the voiceprint stage as failed, release its temp WAV and close the run."""
-    from app.services.storage.minio_service import cleanup_temp_audio
+    from app.services.storage.temp_audio import cleanup_temp_audio
     from app.utils.task_utils import update_task_status
 
     with contextlib.suppress(Exception), session_scope() as db:

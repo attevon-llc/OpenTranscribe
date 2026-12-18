@@ -170,7 +170,7 @@ def redis_client(db: int) -> Any:
 
 
 def _put(bucket: str, key: str, payload: bytes, content_type: str) -> None:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     if not minio_client.bucket_exists(bucket):
         raise RuntimeError(f"bucket {bucket!r} is missing on the target MinIO")

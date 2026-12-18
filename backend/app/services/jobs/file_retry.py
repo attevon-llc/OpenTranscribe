@@ -134,7 +134,7 @@ def media_object_is_resolvable(media_file: MediaFile) -> bool:
         # upload/streaming/thumbnail paths already read.
         return True
 
-    from app.services.storage.minio_service import object_exists_and_size
+    from app.services.storage.objects import object_exists_and_size
 
     try:
         return object_exists_and_size(str(storage_path)) is not None

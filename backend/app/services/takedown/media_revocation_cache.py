@@ -98,7 +98,7 @@ def record_bulk_export(
 
 
 def _list(prefix: str, client: Minio | None = None) -> list[str]:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     storage = client or minio_client
     return [
@@ -111,8 +111,8 @@ def _list(prefix: str, client: Minio | None = None) -> list[str]:
 def _listing_failure(role: ObjectRole, error: Exception) -> ObjectTagResult:
     from minio.error import S3Error
 
-    from app.services.storage.minio_service import LIST_ACTION
-    from app.services.storage.minio_service import QuarantineTagWrite
+    from app.services.storage.object_controls import LIST_ACTION
+    from app.services.storage.object_controls import QuarantineTagWrite
     from app.services.takedown.media_revocation import ObjectTagResult
 
     code = error.code if isinstance(error, S3Error) else type(error).__name__
@@ -146,8 +146,8 @@ def remove_cache_copies(
             (:func:`legacy_audio_keys`) that do not carry the id.
         client: Storage client (the bounded takedown client in production).
     """
-    from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
-    from app.services.storage.minio_service import remove_object_reported
+    from app.services.storage.errors import STORAGE_UNAVAILABLE_ERRORS
+    from app.services.storage.object_controls import remove_object_reported
     from app.services.takedown.media_revocation import ObjectTagResult
 
     bucket = settings.CACHE_BUCKET_NAME
@@ -256,7 +256,7 @@ def remove_if_quarantined(
         with session_scope() as db:
             if is_review_admin(db, requester_id):
                 return False
-    from app.services.storage.minio_service import remove_object_reported
+    from app.services.storage.object_controls import remove_object_reported
 
     result = remove_object_reported(settings.CACHE_BUCKET_NAME, cache_key)
     if result.outcome == "failed":

@@ -26,7 +26,7 @@ from app.services.media_sources.media_download_formats import DownloadOptions
 from app.services.media_sources.media_download_thumbnails import _get_thumbnail_with_fallback
 from app.services.media_sources.protected_media_types import DownloadedMedia
 from app.services.media_sources.protected_media_types import MediaRequest
-from app.services.storage.minio_service import upload_file_tuned
+from app.services.storage.objects import upload_file_tuned
 from app.utils.media_types import guess_media_mime
 
 logger = logging.getLogger(__name__)

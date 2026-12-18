@@ -76,7 +76,7 @@ def embedding_task_env(db_session, monkeypatch):
     monkeypatch.setattr("app.services.privacy.gates.session_scope", tracker.scope)
 
     monkeypatch.setattr(
-        "app.services.storage.minio_service.cleanup_temp_audio", lambda file_uuid: None
+        "app.services.storage.temp_audio.cleanup_temp_audio", lambda file_uuid: None
     )
 
     # --- the engine (it reads the object itself: nothing is downloaded or transcoded) ---

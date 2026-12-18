@@ -283,7 +283,7 @@ class TestBulkExportWorker:
             "app.services.files.download_events.publish_bulk_event", lambda *a, **kw: None
         )
         monkeypatch.setattr(
-            "app.services.storage.minio_service.get_presigned_download_url",
+            "app.services.storage.presigned.get_presigned_download_url",
             lambda *a, **kw: "http://minio.invalid/x.zip",
         )
         monkeypatch.setattr("app.core.redis.get_redis", lambda: _NoopRedis())

@@ -211,7 +211,7 @@ def purge_account_external_copies(plan: AccountPurgePlan) -> list[dict[str, Any]
 
     for avatar_path in plan.avatar_paths:
         try:
-            from app.services.storage.minio_service import delete_file
+            from app.services.storage.objects import delete_file
 
             if getattr(delete_file(avatar_path), "unverified", False):
                 residual.append(

@@ -335,7 +335,7 @@ def voiceprint_world(db_session, normal_user, monkeypatch):
         patch("app.utils.task_utils.create_task_record", side_effect=create_or_reuse),
         patch.object(mod, "voiceprints_allowed", return_value=True),
         patch.object(mod, "_extract_aggregated_embeddings", side_effect=unavailable),
-        patch("app.services.storage.minio_service.cleanup_temp_audio"),
+        patch("app.services.storage.temp_audio.cleanup_temp_audio"),
     ):
         yield mod.extract_speaker_embeddings_task, media, pipeline_id, calls, db_session
 

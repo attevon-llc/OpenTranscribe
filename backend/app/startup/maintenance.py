@@ -90,7 +90,7 @@ def _setup_minio() -> None:
     """
     try:
         from app.services.storage import storage_backend
-        from app.services.storage.minio_service import minio_client
+        from app.services.storage.client import minio_client
         from app.utils.boot_once import run_once_per_boot
 
         bucket_name = settings.MEDIA_BUCKET_NAME

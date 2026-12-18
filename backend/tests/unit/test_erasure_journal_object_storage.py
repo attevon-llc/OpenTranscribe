@@ -65,7 +65,7 @@ class _InMemoryObjectStore:
 
 
 def _real_store(bucket: str) -> Any:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     minio_client.make_bucket(bucket)
     return minio_client

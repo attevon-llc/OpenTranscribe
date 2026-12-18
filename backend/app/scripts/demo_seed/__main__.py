@@ -136,10 +136,10 @@ def _seed_item(item: SeedItem, bundle_version: str, user_id: int) -> str:
 
     Returns the seeded file's UUID, which conversations cite.
     """
+    import app.services.storage.objects as objects_minio_service
     from app.db.base import SessionLocal
     from app.models.media import MediaFile
     from app.scripts.corpus_injection import injector
-    from app.services.storage import minio_service
 
     with SessionLocal() as db:
         record, _ = injector.inject_meeting(
@@ -173,7 +173,7 @@ def _seed_item(item: SeedItem, bundle_version: str, user_id: int) -> str:
     content_type = mimetypes.guess_type(item.media.name)[0] or "application/octet-stream"
     size = item.media.stat().st_size
     with item.media.open("rb") as fh:
-        minio_service.upload_file(fh, size, storage_path, content_type)
+        objects_minio_service.upload_file(fh, size, storage_path, content_type)
 
     with SessionLocal() as db:
         db.query(MediaFile).filter(MediaFile.id == record.media_file_id).update(

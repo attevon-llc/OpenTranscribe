@@ -36,11 +36,11 @@ from app.services.privacy.export import service
 from app.services.privacy.export.archive_schema import as_scope
 from app.services.privacy.export.collect import ExportTarget
 from app.services.privacy.export.writer import ExportTooLargeError
-from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
-from app.services.storage.minio_service import delete_file
-from app.services.storage.minio_service import ensure_bucket_exists
-from app.services.storage.minio_service import minio_client
-from app.services.storage.minio_service import storage_failure
+from app.services.storage.client import minio_client
+from app.services.storage.errors import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.errors import storage_failure
+from app.services.storage.objects import delete_file
+from app.services.storage.objects import ensure_bucket_exists
 
 logger = logging.getLogger(__name__)
 

@@ -210,8 +210,8 @@ def _remove_avatar_objects(profile: SpeakerProfile) -> None:
         StorageError: Something survived or the store did not answer (503). Nothing has been
             deleted from the database yet, so the caller can simply retry.
     """
-    from app.services.storage.minio_service import delete_file
-    from app.services.storage.minio_service import delete_prefix
+    from app.services.storage.objects import delete_file
+    from app.services.storage.objects import delete_prefix
 
     path = str(profile.avatar_path) if profile.avatar_path else None
     if path is None:

@@ -40,7 +40,7 @@ def on_pipeline_error(file_uuid: str, task_id: str) -> None:
     """
     from app.services.access.uuid_helpers import get_file_by_uuid
     from app.services.notifications.transcription_notifications import send_error_notification
-    from app.services.storage.minio_service import cleanup_temp_audio
+    from app.services.storage.temp_audio import cleanup_temp_audio
     from app.utils import benchmark_timing
 
     logger.warning(f"Pipeline error handler triggered for file {file_uuid}")

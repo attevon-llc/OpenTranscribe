@@ -17,13 +17,13 @@ import pytest
 from celery.exceptions import Retry
 
 import app.core.constants.playback as playback_constants
+import app.services.storage.objects as objects_minio_service
 from app.engine_client import playback as engine_playback
 from app.models.media import MediaFile
 from app.services.playback import pre_render_service as service
 from app.services.playback import pre_render_storage as storage
 from app.services.playback import settings as playback_settings
 from app.services.playback.decision import PlaybackRoute
-from app.services.storage import minio_service
 from app.services.system import system_settings_service
 from app.tasks.playback import playback_pre_render as tasks
 
@@ -90,9 +90,9 @@ def bucket(monkeypatch) -> Storage:
         fake.on_upload(key)
         return key
 
-    monkeypatch.setattr(minio_service, "upload_file", _upload)
-    monkeypatch.setattr(minio_service, "delete_prefix", fake.deleted_prefixes.append)
-    monkeypatch.setattr(minio_service, "delete_file", fake.deleted_objects.append)
+    monkeypatch.setattr(objects_minio_service, "upload_file", _upload)
+    monkeypatch.setattr(objects_minio_service, "delete_prefix", fake.deleted_prefixes.append)
+    monkeypatch.setattr(objects_minio_service, "delete_file", fake.deleted_objects.append)
     monkeypatch.setattr(
         service, "get_internal_presigned_url", lambda key, expires: f"http://s/{key}"
     )

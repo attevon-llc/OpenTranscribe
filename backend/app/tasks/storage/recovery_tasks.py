@@ -90,8 +90,8 @@ def youtube_metadata_fetch(self: Any, user_id: int, limit: int | None = None) ->
     Returns:
         ``{ids_discovered, fetched, already_present, failed, total_cached}``.
     """
+    from app.services.storage.client import minio_client
     from app.services.storage.minio_bucket_admin import MinIOService
-    from app.services.storage.minio_service import minio_client
 
     svc = MinIOService()
     summary = {
@@ -248,7 +248,7 @@ def _tier_b_probe_duration(storage_path: str) -> float | None:
     """Re-probe the MinIO object in the engine. Network I/O — no DB session."""
     from app.services.media.probe_metadata import container_duration
     from app.services.media.probe_metadata import probe_source
-    from app.services.storage.minio_service import get_internal_presigned_url
+    from app.services.storage.presigned import get_internal_presigned_url
 
     try:
         url = get_internal_presigned_url(storage_path, expires=3600)

@@ -70,7 +70,7 @@ class TestPrepareFileDistinguishesSkipFromFailure:
 
         fake_minio = MagicMock()
         fake_minio.stat_object.side_effect = Exception("NoSuchKey")
-        monkeypatch.setattr("app.services.storage.minio_service.minio_client", fake_minio)
+        monkeypatch.setattr("app.services.storage.client.minio_client", fake_minio)
 
         with pytest.raises(pipeline_mod.PermanentFileError):
             pipeline_mod.prepare_file("file-uuid-1")

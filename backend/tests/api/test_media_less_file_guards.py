@@ -13,13 +13,13 @@ import uuid
 import pytest
 from fastapi import status
 
+import app.services.storage.client as client_minio_service
 from app.core.media_origin import IMPORTED_CONTENT_TYPE
 from app.core.media_origin import NO_MEDIA_PREFIX
 from app.core.media_origin import SOURCE_KIND_IMPORT
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.services.storage import minio_service
 
 pytestmark = pytest.mark.unit
 
@@ -33,7 +33,7 @@ class _Tripwire:
 
 @pytest.fixture(autouse=True)
 def storage_tripwire(monkeypatch):
-    monkeypatch.setattr(minio_service, "minio_client", _Tripwire())
+    monkeypatch.setattr(client_minio_service, "minio_client", _Tripwire())
 
 
 def _make(db_session, owner, *, imported: bool) -> MediaFile:

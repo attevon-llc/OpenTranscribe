@@ -155,7 +155,7 @@ def test_status_reports_running_and_last_run(client, admin_token_headers, seams)
 
 def test_a_failed_listing_returns_a_fixed_code_not_the_exception_text(monkeypatch):
     """The sweep reports ``storage_listing_failed``; the cause stays in the server log."""
-    from app.services.storage import minio_service
+    import app.services.storage.client as client_minio_service
     from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     class _Boom:
@@ -163,7 +163,7 @@ def test_a_failed_listing_returns_a_fixed_code_not_the_exception_text(monkeypatc
             raise RuntimeError("SECRET-endpoint-detail http://internal:9000")
 
     monkeypatch.setattr(sweeper, "_get_all_file_ids_from_db", lambda: {1})
-    monkeypatch.setattr(minio_service, "minio_client", _Boom())
+    monkeypatch.setattr(client_minio_service, "minio_client", _Boom())
 
     result = sweeper.run_storage_orphan_sweep(dry_run=True)
 

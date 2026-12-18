@@ -50,8 +50,8 @@ from app.services.files.file_provenance import record_diarization
 from app.services.media.temp_audio_probe import temp_audio_available
 from app.services.privacy.gates import gender_allowed
 from app.services.privacy.gates import voiceprints_allowed
-from app.services.storage.minio_service import cleanup_temp_audio
-from app.services.storage.minio_service import download_temp_audio
+from app.services.storage.temp_audio import cleanup_temp_audio
+from app.services.storage.temp_audio import download_temp_audio
 from app.utils import benchmark_timing
 from app.utils.task_utils import create_task_record
 from app.utils.task_utils import update_media_file_status
@@ -159,7 +159,7 @@ def _prepare_audio(
     directly; (2) the preprocessed MinIO-temp WAV; (3) a WAV the engine decodes from the
     original in MinIO.
     """
-    from app.services.storage.minio_service import get_internal_presigned_url
+    from app.services.storage.presigned import get_internal_presigned_url
     from app.tasks.transcription.audio_processor import write_wav
     from app.utils import scratch_volume
 

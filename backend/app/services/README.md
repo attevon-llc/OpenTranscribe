@@ -43,7 +43,7 @@ Most services are plain modules of functions that take a `Session`; a few are cl
 ### Media, storage and files
 | Module | Purpose |
 |---|---|
-| `minio_service.py`, `storage_backend.py`, `storage_presign_identity.py`, `multipart_upload.py`, `storage_recovery_service.py` | Object storage (MinIO or native S3), presigning, browser-side multipart upload, orphan re-ingestion |
+| `storage/{client,errors,objects,presigned,object_controls,temp_audio}.py`, `storage_backend.py`, `storage_presign_identity.py`, `multipart_upload.py`, `storage_recovery_service.py` | Object storage (MinIO or native S3), presigning, browser-side multipart upload, orphan re-ingestion |
 | `media_download_service.py`, `youtube_rate_limiter.py`, `protected_media_providers.py`, `media_source_access.py`, `media_source_resolution.py` | yt-dlp URL ingestion and rate limiting; which per-user media sources a user may use (own, plus shared within a tenant); which configured sources, TLS setting and stored credentials apply to a host |
 | `media_mirror_engine.py`, `media_mirror_service.py` | Incremental media mirror (MinIO to a configured S3 destination) |
 | `playback/` | How each upload plays in a browser: the route decision, signed HLS URLs, sessions on the engine, the settings (see `playback/` and `app/services/CLAUDE.md`) |
@@ -106,7 +106,7 @@ There is no `transcription_service.py` (deleted in issue #450; it was imported b
 ### LLM service (`llm_service.py`)
 A synchronous client on purpose (Celery tasks, no asyncio conflicts). `create_from_user_settings(user_id)` resolves a user's configuration and falls back to `create_from_system_settings()`; both can return `None` when no provider is configured, and callers must handle that. `LLMService.is_configured_for_user(db, user_id)` is the one answer to "is an LLM configured". Summaries use the BLUF format (action items, decisions, speaker analysis) with multi-section stitching for long transcripts, in the 12 output languages of `LLM_OUTPUT_LANGUAGES` (`core/constants.py`). Speaker-identification suggestions are never auto-applied. Details: `services/CLAUDE.md`.
 
-### MinIO / object storage (`minio_service.py`)
+### MinIO / object storage (`storage/objects.py`, `storage/presigned.py`)
 Module-level functions (not a class) for upload, download, delete, presigned URLs and object tagging, plus a small `MinIOService` class (`minio_bucket_admin.py`) for bucket-oriented operations. Media playback and downloads use presigned URLs: clients get them from `GET /files/{uuid}/stream-url` (playback) or `POST /files/{uuid}/prepare-download`, and the browser reads directly from storage (HTTP range requests included), not through an API byte proxy.
 
 ```python

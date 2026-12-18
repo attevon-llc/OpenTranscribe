@@ -166,7 +166,7 @@ def prepare_file(
         raise PermanentFileError(f"{file_uuid} has no storage_path")
 
     # Guard: check MinIO object exists — also a FAILURE for the same reason.
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     try:
         minio_client.stat_object(settings.MEDIA_BUCKET_NAME, storage_path)

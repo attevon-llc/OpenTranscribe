@@ -121,7 +121,7 @@ def test_list_profiles_reports_a_presigned_avatar_url(
     db_session.commit()
 
     with patch(
-        "app.services.storage.minio_service.get_file_url",
+        "app.services.storage.presigned.get_file_url",
         return_value="https://signed.example/a.png",
     ) as mock_url:
         resp = client.get(f"{PREFIX}/profiles", headers=user_token_headers)
@@ -143,7 +143,7 @@ def test_list_profiles_survives_an_avatar_url_failure(
     db_session.commit()
 
     with patch(
-        "app.services.storage.minio_service.get_file_url",
+        "app.services.storage.presigned.get_file_url",
         side_effect=StorageUnavailableError("minio down"),
     ):
         resp = client.get(f"{PREFIX}/profiles", headers=user_token_headers)

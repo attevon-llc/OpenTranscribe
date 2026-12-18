@@ -114,7 +114,7 @@ def _no_receipt_measurement():
         # purge_media_file reaches the real MinIO client through here; with no store reachable
         # each file spent ~12 s in urllib3 retry backoff (#1368). Tests that assert on storage
         # outcomes patch this themselves, which takes precedence.
-        patch("app.services.storage.minio_service.delete_file", return_value=True),
+        patch("app.services.storage.objects.delete_file", return_value=True),
         patch(
             "app.services.media.video_processing_service.VideoProcessingService."
             "_ensure_cache_bucket_exists",
@@ -1332,7 +1332,7 @@ class TestPartialErasureIsReportedAsPartial:
             raise RuntimeError("MinIO: connection refused")
 
         with (
-            patch("app.services.storage.minio_service.delete_file", _boom),
+            patch("app.services.storage.objects.delete_file", _boom),
             patch(
                 "app.services.media.video_processing_service.VideoProcessingService.clear_derived_cache",
                 return_value=None,
@@ -1368,7 +1368,7 @@ class TestPartialErasureIsReportedAsPartial:
         _mk_file_with_speaker(db_session, user)
 
         with (
-            patch("app.services.storage.minio_service.delete_file", lambda _object_name: None),
+            patch("app.services.storage.objects.delete_file", lambda _object_name: None),
             patch(
                 "app.services.media.video_processing_service.VideoProcessingService.clear_derived_cache",
                 return_value=None,

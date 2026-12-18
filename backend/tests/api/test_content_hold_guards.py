@@ -30,7 +30,7 @@ from app.services.holds.hold_guard import REPROCESS_REFUSAL
 from app.services.holds.hold_guard import held_pred
 from app.services.holds.hold_guard import hold_state
 from app.services.holds.hold_guard import not_held_pred
-from app.services.storage.minio_service import QuarantineTagWrite
+from app.services.storage.object_controls import QuarantineTagWrite
 
 REASON = "Litigation matter 2026-14"
 
@@ -407,7 +407,7 @@ def test_releasing_the_platforms_hold_does_not_lift_the_object_lock_an_org_hold_
 
     with (
         patch(
-            "app.services.storage.minio_service.write_object_quarantine_tag",
+            "app.services.storage.object_controls.write_object_quarantine_tag",
             return_value=QuarantineTagWrite("applied"),
         ),
         patch(
@@ -415,7 +415,9 @@ def test_releasing_the_platforms_hold_does_not_lift_the_object_lock_an_org_hold_
             return_value=True,
         ),
         patch("app.services.takedown.media_revocation_cache.remove_cache_copies", return_value=[]),
-        patch("app.services.storage.minio_service.set_object_legal_hold", side_effect=_record_lock),
+        patch(
+            "app.services.storage.object_controls.set_object_legal_hold", side_effect=_record_lock
+        ),
     ):
         quarantine_file(
             gov.db,

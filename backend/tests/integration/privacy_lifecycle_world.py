@@ -115,7 +115,7 @@ def count_docs(ids: list[str]) -> int:
 
 def avatar_exists(key: str) -> bool:
     from app.core.config import settings
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     try:
         minio_client.stat_object(settings.MEDIA_BUCKET_NAME, key)

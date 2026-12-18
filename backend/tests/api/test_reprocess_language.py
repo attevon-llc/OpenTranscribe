@@ -19,7 +19,7 @@ def dispatched(monkeypatch):
     """The storage probe says the object exists; capture the pipeline dispatch."""
     monkeypatch.setenv("SKIP_S3", "False")
     monkeypatch.setattr(
-        "app.services.storage.minio_service.object_exists_and_size", lambda name: (name, 1024)
+        "app.services.storage.objects.object_exists_and_size", lambda name: (name, 1024)
     )
     monkeypatch.setattr(
         "app.api.endpoints.files.reprocess_dispatch.env_bool", lambda *a, **k: False

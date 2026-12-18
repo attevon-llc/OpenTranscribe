@@ -189,7 +189,7 @@ def _run_preprocess(
 ) -> dict:
     """The preprocess stage body (see ``preprocess_for_transcription``)."""
     from app.services.access.uuid_helpers import get_file_by_uuid
-    from app.services.storage.minio_service import upload_temp_audio
+    from app.services.storage.temp_audio import upload_temp_audio
 
     step_start = time.perf_counter()
 
@@ -346,7 +346,7 @@ def _preprocess_media(
     """
     from concurrent.futures import ThreadPoolExecutor
 
-    from app.services.storage.minio_service import get_internal_presigned_url
+    from app.services.storage.presigned import get_internal_presigned_url
 
     if is_video:
         send_progress_notification(

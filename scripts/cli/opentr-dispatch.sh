@@ -210,6 +210,14 @@ opentr_dispatch() {
             opentr_cmd_bench "$@"
             ;;
 
+        footprint)
+            opentr_cmd_footprint "$@"
+            ;;
+
+        doctor)
+            opentr_cmd_doctor "$@"
+            ;;
+
         help | --help | -h)
             show_help
             ;;

@@ -12,6 +12,7 @@ from app.core.redis import get_redis
 from app.db.session_utils import session_scope
 from app.services.search.reindex_cancel import consume_pending_cancel
 from app.services.search.reindex_lock import REINDEX_LOCK_KEY
+from app.services.search.reindex_lock import REINDEX_LOCK_TTL_SECONDS
 from app.tasks.search.reindex_completion import _handle_reindex_completion
 from app.tasks.search.reindex_index_ops import _check_and_recreate_stale_index
 from app.tasks.search.reindex_index_ops import _ensure_neural_pipeline_ready
@@ -23,6 +24,7 @@ from app.tasks.search.reindex_run_state import _clear_stale_progress
 from app.tasks.search.reindex_run_state import _is_cancellation_requested
 from app.tasks.search.reindex_run_state import _reindex_keys
 from app.tasks.search.reindex_run_state import _release_reindex_lock
+from app.tasks.search.reindex_run_state import _renew_reindex_lock
 from app.tasks.search.reindex_run_state import _send_reindex_progress
 
 logger = logging.getLogger(__name__)
@@ -225,7 +227,7 @@ def reindex_transcripts_task(
     # is the mutual exclusion, and run-scoping it would grant the concurrency.
     redis_lock = get_redis()
     lock_key = REINDEX_LOCK_KEY.format(user_id=user_id)
-    if not redis_lock.set(lock_key, task_id, nx=True, ex=3600):
+    if not redis_lock.set(lock_key, task_id, nx=True, ex=REINDEX_LOCK_TTL_SECONDS):
         logger.warning(f"Reindex already running for user {user_id}, skipping")
         return {"status": "skipped", "message": "Reindex already in progress"}
 
@@ -466,6 +468,7 @@ def reindex_batch_task(
         if cancelled:
             break
         batch_ids = file_ids[batch_start : batch_start + page_size]
+        _renew_reindex_lock(redis, user_id, run_id)
 
         # Phase 1 — read the whole page out as plain dicts, then CLOSE the
         # session. The old shape held one transaction open across up to 50

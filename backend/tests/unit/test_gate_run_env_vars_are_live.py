@@ -1,6 +1,6 @@
 """Every ``RUN_*`` gate a gate script hands to pytest must be read by an actual test.
 
-``scripts/run-integration-tests.sh`` exported seven of them —
+``scripts/test/run-integration-tests.sh`` exported seven of them —
 ``RUN_PKI_TESTS RUN_MFA_TESTS RUN_LLM_TESTS RUN_FEDRAMP_TESTS RUN_FIPS_TESTS
 RUN_AUTH_CONFIG_TESTS RUN_ADVANCED_ADMIN_TESTS`` — and **no test read any of them**. The
 module-level ``skipif`` gates had been removed from all eight security suites (each now opens

@@ -43,11 +43,6 @@ class TestSuperAdminGate:
         assert resp.status_code == 403
         assert "super_admin" in resp.json()["detail"]
 
-    def test_status_normal_user_403(self, client, user_token_headers):
-        resp = client.get(f"{_BASE}/status", headers=user_token_headers)
-        assert resp.status_code == 403
-        assert "super_admin" in resp.json()["detail"]
-
     def test_get_category_regular_admin_403(self, client, admin_token_headers):
         resp = client.get(f"{_BASE}/ldap", headers=admin_token_headers)
         assert resp.status_code == 403
@@ -91,21 +86,6 @@ class TestSuperAdminReads:
         ):
             assert category in body
             assert isinstance(body[category], list)
-
-    def test_get_status_shape(self, client, super_admin_token_headers):
-        resp = client.get(f"{_BASE}/status", headers=super_admin_token_headers)
-        assert resp.status_code == 200
-        body = resp.json()
-        for key in (
-            "ldap_enabled",
-            "oidc_enabled",
-            "pki_enabled",
-            "mfa_enabled",
-            "password_policy_enabled",
-            "login_banner_enabled",
-        ):
-            assert key in body
-            assert isinstance(body[key], bool)
 
     def test_get_category_valid(self, client, super_admin_token_headers):
         resp = client.get(f"{_BASE}/mfa", headers=super_admin_token_headers)

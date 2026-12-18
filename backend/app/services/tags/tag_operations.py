@@ -10,10 +10,8 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from typing import Any
-from typing import cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult
 from sqlalchemy import and_
 from sqlalchemy import case
 from sqlalchemy import delete
@@ -35,7 +33,6 @@ from app.services.tags.tag_fold import lock_tags
 from app.services.tags.tag_fold import release_stored_names
 from app.services.tags.tag_scope import TagScope
 from app.services.tags.tag_scope import TagWriteRights
-from app.services.tags.tag_scope import in_tenant
 from app.services.tags.tag_scope import is_system_tag
 from app.services.tags.tag_scope import system_tag
 from app.services.tags.tag_scope import tenant_key
@@ -235,36 +232,6 @@ class TagMutations:
             self.db.delete(tag)
         self._commit(TagChange(changed, self.scope.user_id, wide))
         return self._result(impact, deleted_uuids=gone)
-
-    def sweep_unused(self, *, all_users: bool) -> int:
-        """Delete tags no file carries anywhere; system tags always stay.
-
-        "Unused" is measured across the deployment, not against the caller's files: a tag on
-        a file its owner can no longer open still counts as used. Watch-source names are left
-        as they are.
-
-        Args:
-            all_users: Every account's tags, instead of the caller's own in this tenant.
-
-        Returns:
-            How many tags were deleted.
-        """
-        carried = select(FileTag.id).where(FileTag.tag_id == Tag.id).exists()
-        sweep = delete(Tag).where(~carried, ~system_tag())
-        if not all_users:
-            caller = self.scope
-            sweep = sweep.where(
-                Tag.user_id == caller.user_id, in_tenant(caller.user_id, caller.organization_id)
-            )
-        outcome = cast(
-            "CursorResult[Any]",
-            self.db.execute(sweep, execution_options={"synchronize_session": "fetch"}),
-        )
-        swept = int(outcome.rowcount or 0)
-        if swept:
-            self._commit(TagChange((), self.scope.user_id, all_users))
-            logger.info("Deleted %d unused tags (all_users=%s)", swept, all_users)
-        return swept
 
     # --- promotion --------------------------------------------------------------------------
 

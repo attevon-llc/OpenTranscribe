@@ -43,7 +43,7 @@ Seed with `--seed-benchmark` (or the e2e seed corpus), then check:
    `opensearch-neural-search`.
 2. A2 Startup bootstrap: backend log shows the model registered and deployed, ingest and search
    pipelines present (`_ingest/pipeline`, `_search/pipeline`).
-3. A3 `python scripts/verify-embedding-models.py` against the stack: default model registers,
+3. A3 `python scripts/guards/verify-embedding-models.py` against the stack: default model registers,
    deploys and returns 384 dimensions from a real prediction at the shipped heap. Compare with
    the 3.4.0 floors recorded in `docker-compose.yml`; a changed floor is a finding.
 4. A4 Offline registration path (`file://` from `/ml-models`) still works with

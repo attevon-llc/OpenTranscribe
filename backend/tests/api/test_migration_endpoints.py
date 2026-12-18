@@ -1,6 +1,6 @@
 """Characterization tests for the two admin migration endpoint modules:
 
-- ``embedding_migration.py``         → ``/api/embeddings/migration/*`` (status, stop, finalize)
+- ``embedding_migration.py``         → ``/api/embeddings/migration/*`` (status)
 - ``speaker_attribute_migration.py`` → ``/api/speaker-attributes/migration/*``
 
 All routes are guarded by ``get_current_active_superuser``, which requires the
@@ -11,12 +11,11 @@ does not.
 
 Celery dispatch is no-opped by the conftest ``_skip_celery_dispatch`` fixture:
 ``task.delay(...)`` returns a fake ``AsyncResult`` with ``id == "test-task-id"``.
-The attribute ``/start`` and the embedding ``/finalize`` tests assert that fake envelope is surfaced.
+The attribute ``/start`` test asserts that fake envelope is surfaced.
 
 The migration lock and progress records live in Redis, which is not reachable under tests
 (``SKIP_REDIS``). The ``migration_state_store`` fixture stands an in-memory store in for it, so
-the dispatch path is deterministic and ``/stop`` / ``DELETE /progress`` report the not-running
-paths.
+the dispatch path is deterministic and ``/stop`` reports the not-running path.
 """
 
 from __future__ import annotations
@@ -45,20 +44,11 @@ ATTRIBUTE = "/api/speaker-attributes/migration"
 # (method, path) tuples covering one representative route per module's verbs.
 _GATED_GET = [
     f"{EMBEDDING}/status",
-    f"{EMBEDDING}/progress",
-    f"{EMBEDDING}/mode",
     f"{ATTRIBUTE}/status",
 ]
 _GATED_POST = [
-    f"{EMBEDDING}/stop",
-    f"{EMBEDDING}/finalize",
-    f"{EMBEDDING}/force-complete",
     f"{ATTRIBUTE}/start",
     f"{ATTRIBUTE}/stop",
-]
-_GATED_DELETE = [
-    f"{EMBEDDING}/progress",
-    f"{ATTRIBUTE}/progress",
 ]
 
 
@@ -72,11 +62,6 @@ def test_post_routes_unauthorized(client, path):
     assert client.post(path).status_code == status.HTTP_401_UNAUTHORIZED
 
 
-@pytest.mark.parametrize("path", _GATED_DELETE)
-def test_delete_routes_unauthorized(client, path):
-    assert client.delete(path).status_code == status.HTTP_401_UNAUTHORIZED
-
-
 @pytest.mark.parametrize("path", _GATED_GET)
 def test_get_routes_non_superuser_forbidden(client, user_token_headers, path):
     response = client.get(path, headers=user_token_headers)
@@ -87,13 +72,6 @@ def test_get_routes_non_superuser_forbidden(client, user_token_headers, path):
 @pytest.mark.parametrize("path", _GATED_POST)
 def test_post_routes_non_superuser_forbidden(client, user_token_headers, path):
     response = client.post(path, headers=user_token_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "Not enough permissions - super_admin required"
-
-
-@pytest.mark.parametrize("path", _GATED_DELETE)
-def test_delete_routes_non_superuser_forbidden(client, user_token_headers, path):
-    response = client.delete(path, headers=user_token_headers)
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert response.json()["detail"] == "Not enough permissions - super_admin required"
 
@@ -125,49 +103,6 @@ def test_embedding_status_admin_ok(client, super_admin_token_headers):
         assert "v4_document_count" in body
 
 
-def test_embedding_progress_admin_ok(client, super_admin_token_headers):
-    """Progress returns the not-running default envelope under SKIP_REDIS."""
-    response = client.get(f"{EMBEDDING}/progress", headers=super_admin_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["running"] is False
-    for key in ("total_files", "processed_files", "failed_files"):
-        assert key in body
-
-
-def test_embedding_mode_admin_ok(client, super_admin_token_headers):
-    """The /mode route returns mode-info (defaults to v4 when OpenSearch is down)."""
-    response = client.get(f"{EMBEDDING}/mode", headers=super_admin_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert "mode" in body
-    assert "dimension" in body
-
-
-def test_embedding_stop_not_running(client, super_admin_token_headers):
-    """Stop with no migration running reports not_running."""
-    response = client.post(f"{EMBEDDING}/stop", headers=super_admin_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json()["status"] == "not_running"
-
-
-def test_embedding_finalize_dispatches_fake_task(client, super_admin_token_headers):
-    """Finalize (no running migration) dispatches the swap task → fake id."""
-    response = client.post(f"{EMBEDDING}/finalize", headers=super_admin_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["status"] == "started"
-    assert body["task_id"] == FAKE_TASK_ID
-
-
-def test_embedding_clear_progress_when_not_running(client, super_admin_token_headers):
-    """DELETE /progress clears when idle (Redis unavailable → clear_status False)."""
-    response = client.delete(f"{EMBEDDING}/progress", headers=super_admin_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    # Redis is down in tests → clear_status() returns False → error envelope.
-    assert response.json()["status"] in ("cleared", "error")
-
-
 # ---------------------------------------------------------------------------
 # speaker_attribute_migration.py
 # ---------------------------------------------------------------------------
@@ -196,9 +131,3 @@ def test_attribute_stop_not_running(client, super_admin_token_headers):
     response = client.post(f"{ATTRIBUTE}/stop", headers=super_admin_token_headers)
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["status"] == "not_running"
-
-
-def test_attribute_clear_progress(client, super_admin_token_headers):
-    response = client.delete(f"{ATTRIBUTE}/progress", headers=super_admin_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json()["status"] in ("cleared", "error")

@@ -8,7 +8,7 @@ key with a drifted row already present, so it inserts successfully while every
 data-table ``COPY`` fails — leaving TWO rows in ``alembic_version``, which Alembic can no
 longer migrate from. That is silent *corruption*, not a no-op.
 
-This test drives the REAL ``scripts/common.sh`` helpers (``pg_drop_and_recreate_database``,
+This test drives the REAL ``scripts/lib/common.sh`` helpers (``pg_drop_and_recreate_database``,
 ``pg_replay_dump``, ``pg_verify_restore``) the shipped ``opentr.sh restore`` uses, against a
 throwaway, network-isolated Postgres container — never the dev stack's live database.
 
@@ -23,7 +23,7 @@ Safety posture:
 
 Deliberately **no** ``RUN_*`` env-var gate — this repo has been burned before by a stale gate
 hiding a real test (issue #431: 240 security tests gated off behind stale env vars).
-``scripts/run-integration-tests.sh`` already globs ``tests/integration/``, so this needs no
+``scripts/test/run-integration-tests.sh`` already globs ``tests/integration/``, so this needs no
 harness change; it only needs Docker, which the module-level ``skipif`` checks for.
 
 Run directly: ``cd backend && PYTHONPATH=. pytest -m integration
@@ -58,7 +58,7 @@ _postgres_image_tag = throwaway_pg.postgres_image_tag
 _wait_ready = throwaway_pg.wait_ready
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_COMMON_SH = _REPO_ROOT / "scripts" / "common.sh"
+_COMMON_SH = _REPO_ROOT / "scripts" / "lib" / "common.sh"
 _DB_USER = "postgres"
 
 _SEED_SQL = """
@@ -177,7 +177,7 @@ def _query(container: str, dbname: str, sql: str) -> str:
 
 
 def _call_common_fn(name: str, *args: str) -> subprocess.CompletedProcess[str]:
-    """Invoke a real ``scripts/common.sh`` function — the exact code opentr.sh ships."""
+    """Invoke a real ``scripts/lib/common.sh`` function — the exact code opentr.sh ships."""
     return _run(
         ["bash", "-c", f'source "{_COMMON_SH}"; {name} "$@"', "--", *args], cwd=str(_REPO_ROOT)
     )

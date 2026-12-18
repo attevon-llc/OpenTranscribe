@@ -1,4 +1,4 @@
-"""The offline half of scripts/check-requirements-resolve.py.
+"""The offline half of scripts/guards/check-requirements-resolve.py.
 
 The script's real job (``pip install --dry-run`` against PyPI) needs the network and runs in
 CI. What can be proven offline is the logic that decides pass/fail from a pip report: which
@@ -12,7 +12,9 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "check-requirements-resolve.py"
+SCRIPT = (
+    Path(__file__).resolve().parents[3] / "scripts" / "guards" / "check-requirements-resolve.py"
+)
 
 
 def _load() -> ModuleType:

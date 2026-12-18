@@ -33,7 +33,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from sqlalchemy import text
+from app.services.organizations.tenant_stamp_queries import ambiguous_rows
+from app.services.organizations.tenant_stamp_queries import org_profile_uuids as org_profile_uuids
+from app.services.organizations.tenant_stamp_queries import run_stamp_statements
 
 logger = logging.getLogger(__name__)
 
@@ -94,8 +96,9 @@ def backfill_tenant_stamps(
     stamped: dict[str, int] = dict.fromkeys(_STATEMENT_TABLES, 0)
     savepoint = None if apply else conn.begin_nested()
     try:
-        for table, statement in zip(_STATEMENT_TABLES, revision.STAMP_STATEMENTS, strict=True):
-            stamped[table] += conn.execute(text(statement), {"cutoff": cutoff}).rowcount
+        changed = run_stamp_statements(conn, revision.STAMP_STATEMENTS, cutoff)
+        for table, rows in zip(_STATEMENT_TABLES, changed, strict=True):
+            stamped[table] += rows
     finally:
         if savepoint is not None:
             savepoint.rollback()
@@ -109,7 +112,7 @@ def backfill_tenant_stamps(
             "reason": row["reason"],
             "candidates": list(row["candidates"] or []),
         }
-        for row in conn.execute(text(revision.AMBIGUOUS_REPORT_SQL), {"cutoff": cutoff}).mappings()
+        for row in ambiguous_rows(conn, revision.AMBIGUOUS_REPORT_SQL, cutoff)
     ]
     return {
         "applied": apply,
@@ -118,17 +121,6 @@ def backfill_tenant_stamps(
         "ambiguous": ambiguous,
         "ambiguous_count": len(ambiguous),
     }
-
-
-def org_profile_uuids(conn: Any) -> dict[str, int]:
-    """``{profile uuid: organization_id}`` for every organization profile with a voiceprint."""
-    rows = conn.execute(
-        text(
-            "SELECT uuid, organization_id FROM speaker_profile "
-            "WHERE organization_id IS NOT NULL AND COALESCE(embedding_count, 0) > 0"
-        )
-    )
-    return {str(r[0]): int(r[1]) for r in rows}
 
 
 def sync_profile_voiceprint_tenants(

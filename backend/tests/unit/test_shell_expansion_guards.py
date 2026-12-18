@@ -1,14 +1,14 @@
-"""Every unguarded ``$VAR`` in ``opentr.sh`` / ``scripts/common.sh`` / ``opentranscribe.sh``
+"""Every unguarded ``$VAR`` in ``opentr.sh`` / ``scripts/lib/common.sh`` / ``opentranscribe.sh``
 must be defaulted.
 
 ``opentr.sh`` runs under ``set -uo pipefail``, where referencing an unset variable **aborts the
 script**. That is the right setting — a silently empty ``--gpus device=`` is worse than a hard
 stop — but it makes every optional ``.env`` variable a landmine. ``opentranscribe.sh`` (issue
-#613) sources ``scripts/common.sh`` too, but runs only ``set -e`` — no ``set -u`` — so an
+#613) sources ``scripts/lib/common.sh`` too, but runs only ``set -e`` — no ``set -u`` — so an
 unguarded expansion there is empty rather than fatal. It is scanned anyway to keep the guard
 uniform across the code the two front ends now share:
 
-``scripts/common.sh`` read a bare ``[ -n "$GPU_DEVICE_ID" ]`` while ``opentr.sh`` defaulted five
+``scripts/lib/common.sh`` read a bare ``[ -n "$GPU_DEVICE_ID" ]`` while ``opentr.sh`` defaulted five
 *other* optional variables and not that one. Result: ``./opentr.sh`` died with ``GPU_DEVICE_ID:
 unbound variable`` in **any checkout without a ``.env``** — which is every git worktree, since
 ``.env`` is gitignored and never comes along, and every fresh clone whose ``.env`` omits the key.
@@ -43,7 +43,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 #: — an unguarded expansion there is empty rather than fatal). Scanning all three keeps the
 #: guard uniform across the code `common.sh` now shares between them, even though only two of
 #: the three scripts can actually abort on an unset variable.
-_SCRIPTS = ("opentr.sh", "scripts/common.sh", "opentranscribe.sh")
+_SCRIPTS = ("opentr.sh", "scripts/lib/common.sh", "opentranscribe.sh")
 
 #: Variables **bash itself** maintains, which therefore cannot be unset at reference time.
 #: Deliberately excludes `USER`, `LOGNAME`, `TERM`, `LANG`, `TMPDIR` and `EDITOR`: those are

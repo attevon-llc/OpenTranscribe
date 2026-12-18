@@ -26,7 +26,7 @@ tokenizer-side, not word-side: 126 content wordpieces plus ``[CLS]`` and ``[SEP]
 ``all_config`` advertises ``max_position_embeddings: 512`` — so it is only knowable by
 measuring, which is precisely why G8 asked.
 
-Reproduce with ``scripts/measure_embedding_window.py``.
+Reproduce with ``scripts/bench/measure_embedding_window.py``.
 
 ## What that implies for the digest
 

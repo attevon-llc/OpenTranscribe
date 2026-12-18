@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/security-scan.sh: the grype leg of a scan, with the OpenVEX documents it
+# Sourced by scripts/security/security-scan.sh: the grype leg of a scan, with the OpenVEX documents it
 # applies. Needs print_header/print_info/print_success/print_error, OUTPUT_DIR and FAIL_ON_CRITICAL
 # from the caller, EXIT_COULD_NOT_SCAN and scan_report_count (lib/scan-verdict.sh), and SCRIPT_DIR set to scripts/.
 

@@ -30,7 +30,7 @@ def test_the_https_proxy_runs_the_same_nginx_as_the_frontend_and_docs_images():
     )
     image = overlay["services"]["nginx"]["image"]
     assert image == _from_tag(REPO_ROOT / "frontend" / "Dockerfile.prod")
-    assert image == _from_tag(REPO_ROOT / "docs-site" / "Dockerfile")
+    assert image == _from_tag(REPO_ROOT / "docs-site" / "Dockerfile.prod")
 
 
 def test_dependabot_watches_the_root_compose_files_with_the_compose_ecosystem():

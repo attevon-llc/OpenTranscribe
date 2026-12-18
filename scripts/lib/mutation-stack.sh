@@ -166,7 +166,7 @@ mutation_parallel_run() {
             export OT_MUTATION_OUT_DIR="$OUT_DIR" OT_MUTATION_VENV="$BACKEND/venv" \
                 OT_MUTATION_MAX_CHILDREN="$children" OT_MUTATION_PARALLEL_JOBS="$jobs" \
                 OT_MUTATION_ISOLATION="db:$db,redis_index:$idx"
-            "$wt/scripts/run-mutation-tests.sh" --module "$key" >"$OUT_DIR/$key.console" 2>&1
+            "$wt/scripts/test/run-mutation-tests.sh" --module "$key" >"$OUT_DIR/$key.console" 2>&1
             echo $? >"$rc_dir/$key"
         ) &
     done <<<"$plan_tsv"
@@ -182,7 +182,7 @@ mutation_parallel_report() {
     shift
     for key in "$@"; do
         crc=$(cat "$rc_dir/$key" 2>/dev/null || echo 4)
-        base=$(grep -P "^${key}\t" "$REPO_ROOT/scripts/mutation-baselines.tsv" | cut -f2)
+        base=$(grep -P "^${key}\t" "$REPO_ROOT/scripts/test/mutation-baselines.tsv" | cut -f2)
         jrc=0
         _mut_iso judge --module "$key" --log "$OUT_DIR/$key.log" ${base:+--baseline "$base"} || jrc=$?
         echo "  child exit $crc, judge exit $jrc ($key)"

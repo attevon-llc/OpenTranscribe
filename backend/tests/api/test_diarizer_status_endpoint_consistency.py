@@ -1,10 +1,8 @@
-"""``/admin/stats`` and ``/system/stats`` must describe speaker detection identically.
+"""``/system/stats`` describes speaker detection through ``describe_speaker_detection()``.
 
-Both endpoints call the same ``describe_speaker_detection()`` (``app/engine_client/health.py``)
-for the diarization panel. This pins the agreement down at the HTTP response level, not just
-at the unit level, where an import mistake in one endpoint could reintroduce a second
-implementation without either module-level suite noticing. The engine is the only local
-detector, so the panels report one backend and whether it can serve right now (``refusing``).
+``describe_speaker_detection`` lives in ``app/engine_client/health.py``. This pins the panel at
+the HTTP response level. The engine is the only local detector, so the panel reports one
+backend and whether it can serve right now (``refusing``).
 """
 
 from __future__ import annotations
@@ -56,43 +54,32 @@ def _engine_answering(readyz: int) -> Iterator[str]:
             httpd.server_close()
 
 
-def _diarization_panels(client, admin_token_headers, user_token_headers):
-    admin_resp = client.get("/api/admin/stats", headers=admin_token_headers)
+def _diarization_panel(client, user_token_headers):
     system_resp = client.get("/api/system/stats", headers=user_token_headers)
-    assert admin_resp.status_code == status.HTTP_200_OK
     assert system_resp.status_code == status.HTTP_200_OK
-    return admin_resp.json()["models"]["diarization"], system_resp.json()["models"]["diarization"]
+    return system_resp.json()["models"]["diarization"]
 
 
-def test_admin_and_system_stats_agree_when_the_engine_is_unreachable(
-    client, admin_token_headers, user_token_headers, monkeypatch: pytest.MonkeyPatch
+def test_system_stats_reports_the_engine_when_it_is_unreachable(
+    client, user_token_headers, monkeypatch: pytest.MonkeyPatch
 ):
     monkeypatch.setattr("app.engine_client.health._DEFAULT_URL", f"http://127.0.0.1:{free_port()}")
 
-    admin_diar, system_diar = _diarization_panels(client, admin_token_headers, user_token_headers)
+    panel = _diarization_panel(client, user_token_headers)
 
-    for panel in (admin_diar, system_diar):
-        assert panel["name"] == DIARIZATION_MODEL_NAME
-        assert panel["effective_backend"] == ENGINE_ID
-        assert panel["refusing"] is True
-    assert admin_diar["description"] == system_diar["description"]
-    assert "not ready" in admin_diar["description"]
-    assert admin_diar["engine"]["live"] is False
-    assert admin_diar["engine"]["ready"] is False
+    assert panel["name"] == DIARIZATION_MODEL_NAME
+    assert panel["effective_backend"] == ENGINE_ID
+    assert panel["refusing"] is True
+    assert "not ready" in panel["description"]
 
 
-def test_admin_and_system_stats_agree_when_the_engine_is_ready(
-    client, admin_token_headers, user_token_headers, monkeypatch: pytest.MonkeyPatch
+def test_system_stats_reports_the_engine_when_it_is_ready(
+    client, user_token_headers, monkeypatch: pytest.MonkeyPatch
 ):
     with _engine_answering(readyz=200) as url:
         monkeypatch.setattr("app.engine_client.health._DEFAULT_URL", url)
 
-        admin_diar, system_diar = _diarization_panels(
-            client, admin_token_headers, user_token_headers
-        )
+        panel = _diarization_panel(client, user_token_headers)
 
-    for panel in (admin_diar, system_diar):
-        assert panel["effective_backend"] == ENGINE_ID
-        assert panel["refusing"] is False
-    assert admin_diar["description"] == system_diar["description"]
-    assert admin_diar["engine"]["ready"] is True
+    assert panel["effective_backend"] == ENGINE_ID
+    assert panel["refusing"] is False

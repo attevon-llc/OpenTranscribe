@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../../../assets/logo-banner.png" alt="OpenTranscribe Logo" width="250">
+  <img src="../../../.github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="250">
 
   # Background Tasks Documentation
 </div>
@@ -118,7 +118,7 @@ The speaker tasks live in dedicated modules:
 
 ## Analytics Tasks (`analytics.py`)
 
-`analytics.analyze_transcript` computes per-file analytics (word counts, speaker talk time, turn-taking, interruptions, pace) through `services/analytics_service.py` and stores them in the `analytics` table. `POST /api/files/{uuid}/analytics/refresh` recomputes on demand.
+`analytics.analyze_transcript` computes per-file analytics (word counts, speaker talk time, turn-taking, interruptions, pace) through `services/analytics_service.py` and stores them in the `analytics` table. It is recomputed after a speaker or transcript edit.
 
 ## AI Summarization Tasks (`summarization.py`)
 
@@ -216,7 +216,7 @@ Failure handlers classify the error once (`ErrorCategorizationService.classify_f
 
 ## 🚀 Performance Notes
 
-- **Never hold a database session across slow work** (MinIO, ffmpeg, model loads, LLM or HTTP calls). Read in a short `session_scope`, return plain data, do the slow work with no session open, then write in a short session. `scripts/audit-session-lifetime.py` enforces this and is part of the commit gate. Details and worked example: `app/tasks/CLAUDE.md`.
+- **Never hold a database session across slow work** (MinIO, ffmpeg, model loads, LLM or HTTP calls). Read in a short `session_scope`, return plain data, do the slow work with no session open, then write in a short session. `scripts/guards/audit-session-lifetime.py` enforces this and is part of the commit gate. Details and worked example: `app/tasks/CLAUDE.md`.
 - **GPU memory**: models load per worker; do not import a model-loading module into a task that runs on the wrong queue.
 - **Temporary files**: use `tempfile.TemporaryDirectory()` or the shared scratch volume helpers (`utils/scratch_volume.py`).
 
@@ -224,7 +224,7 @@ Failure handlers classify the error once (`ErrorCategorizationService.classify_f
 
 Task tests live in `backend/tests/` (mostly `tests/unit/`), run against the live dev stack's PostgreSQL. Call the task function directly (a bound task's `.run(...)`, or `.apply(...)` to go through Celery's eager machinery) and mock only external network services. The stage tasks take a pipeline-plan dict; build one with `services/pipeline_plan.resolve_pipeline_plan(...).to_context()` rather than hand-writing it.
 
-Useful structural tests: `test_task_routes_complete.py` (routing), the `test_*_session_lifetime.py` modules (session scope), `test_pipeline_execution_matrix.py` (pipeline plan cells). Run with `./scripts/run-backend-tests.sh tests/unit`; see `backend/README.md`.
+Useful structural tests: `test_task_routes_complete.py` (routing), the `test_*_session_lifetime.py` modules (session scope), `test_pipeline_execution_matrix.py` (pipeline plan cells). Run with `./scripts/test/run-backend-tests.sh tests/unit`; see `backend/README.md`.
 
 ## 🔧 Adding New Tasks
 

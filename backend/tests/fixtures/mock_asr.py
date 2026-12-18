@@ -1,4 +1,4 @@
-"""Fixtures for the mock cloud ASR provider (``scripts/mock-asr-server.py``).
+"""Fixtures for the mock cloud ASR provider (``scripts/test/mock-asr-server.py``).
 
 Mirrors ``fixtures/mock_llm.py`` exactly, for the same reason: pointing the real
 ``gladia`` provider at a real HTTP server exercises the genuine path — upload
@@ -64,7 +64,7 @@ HOST_PORT = int(
 # at <hostname>:<this>, whatever the host mapping is, so it must NOT follow the host offset.
 CONTAINER_PORT = 5198
 CONTAINER_HOSTNAME = "mock-asr"
-SERVER = Path(__file__).resolve().parents[3] / "scripts" / "mock-asr-server.py"
+SERVER = Path(__file__).resolve().parents[3] / "scripts" / "test" / "mock-asr-server.py"
 
 
 def _wait_until_serving(port: int, deadline_s: float = 10.0) -> bool:

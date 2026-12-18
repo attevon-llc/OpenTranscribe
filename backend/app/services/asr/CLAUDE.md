@@ -47,7 +47,7 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   per-family file allow-list, size, VRAM hint, language set, tasks, timestamp grid, timing offset,
   licence facts and the engine's `engine_id`. Stdlib only. `local.models` in the provider catalog,
   `schemas/processing_request.VALID_LOCAL_ASR_MODELS`, the model library, the engine install and
-  `scripts/download-models.py` all read it (`test_catalog_drives_every_list.py`). Existing ids are
+  `scripts/ops/download-models.py` all read it (`test_catalog_drives_every_list.py`). Existing ids are
   stored in `asr.local_model` and `media_file.requested_whisper_model` and never change.
   The model library installs a model THROUGH THE ENGINE (`services/local_models/engine_install.py`:
   `AdminService.InstallModelSet` on the model's manifest set, `<engine id>-native` for a Whisper
@@ -78,9 +78,9 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   restricted model's download also needs `acknowledged_licence_id` (400 `licence_not_acknowledged`,
   `licence_acknowledgement.py`); a manifest-pinned licence needs the recorded acceptance
   (`licence_acceptance.require_accepted`, 409 `licence_not_accepted`). The docs licence table is
-  generated (`scripts/generate-pipeline-docs.py`). Not done: the engine registry's own refusal
+  generated (`scripts/build/generate-pipeline-docs.py`). Not done: the engine registry's own refusal
   under the hosted profile (`[catalog] profile` in the engine TOML).
-- **The engine's descriptors are generated from the catalog**: `scripts/generate-engine-model-catalog.py
+- **The engine's descriptors are generated from the catalog**: `scripts/build/generate-engine-model-catalog.py
   --write` writes `engine/config/models.gen.json` (schema `ot-engine-models/v1`); the
   `engine-model-catalog-drift` hook runs `--check`, which also fails when a catalog `repo_id` or
   `revision` differs from the `engine/models/manifest.toml` set of the same `engine_id`, or when an

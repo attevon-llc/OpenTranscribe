@@ -86,7 +86,7 @@ def _assert_may_restore(
     account (an admin's, say) that the platform owner took away.
     """
     client_ip, user_agent = _get_client_info(request)
-    subject = db.get(User, entry.subject_user_id) if entry.subject_user_id is not None else None
+    subject = removal.subject_user(db, entry)
     if subject is not None:
         _enforce_update_user_privilege_boundaries(subject, current_user, {}, client_ip, user_agent)
     if entry.actor_kind == "super_admin" and current_user.role != ROLE_SUPER_ADMIN:

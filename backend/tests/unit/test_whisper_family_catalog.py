@@ -21,7 +21,7 @@ from app.core import local_asr_catalog as catalog
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPT = REPO / "scripts" / "generate-engine-model-catalog.py"
+SCRIPT = REPO / "scripts" / "build" / "generate-engine-model-catalog.py"
 NATIVE_FILES = {"config.json", "generation_config.json", "tokenizer.json", "model.safetensors"}
 
 #: faster-whisper 1.2.1's ``_MODELS`` keys, read from the package on 2026-12-08; ``large`` and

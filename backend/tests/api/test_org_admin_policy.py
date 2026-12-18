@@ -459,8 +459,8 @@ def test_a_floor_saved_through_the_api_masks_a_members_export(
     media_file = _org_file_with_a_cached_word_span(db_session, normal_user, org)
     org_context(org_id=org.id, org_role="org:admin", only_for=normal_user.id)
 
-    export = f"/api/files/{media_file.uuid}/subtitles"
-    before = client.get(export, headers=user_token_headers, params={"subtitle_format": "srt"})
+    export = f"/api/files/{media_file.uuid}/export"
+    before = client.get(export, headers=user_token_headers, params={"format": "srt"})
     assert before.status_code == status.HTTP_200_OK
     assert FORCED_WORD in before.text, "control: with no floor the word ships raw"
 
@@ -471,7 +471,7 @@ def test_a_floor_saved_through_the_api_masks_a_members_export(
     )
     assert saved.status_code == status.HTTP_200_OK, saved.text
 
-    after = client.get(export, headers=user_token_headers, params={"subtitle_format": "srt"})
+    after = client.get(export, headers=user_token_headers, params={"format": "srt"})
     assert after.status_code == status.HTTP_200_OK
     assert CLEAN_TEXT in after.text
     assert FORCED_WORD not in after.text, "the stored organization floor did not reach the export"
@@ -509,9 +509,9 @@ def test_a_stored_floor_and_a_registered_resolver_both_mask(
     org_context(org_id=org.id, org_role="org:member", only_for=normal_user.id)
 
     response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles",
+        f"/api/files/{media_file.uuid}/export",
         headers=user_token_headers,
-        params={"subtitle_format": "srt"},
+        params={"format": "srt"},
     )
     assert response.status_code == status.HTTP_200_OK
     assert FORCED_WORD not in response.text, "the stored organization floor was lost"

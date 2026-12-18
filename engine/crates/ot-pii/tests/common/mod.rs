@@ -16,7 +16,7 @@ pub(crate) type TestResult = Result<(), Box<dyn std::error::Error>>;
 /// `[entity, start, end, score, recognizer, score bits]`.
 pub(crate) type Row = (String, usize, usize, f64, String, String);
 
-/// One chunk of `scripts/pii_oracle/dump_patterns.py`.
+/// One chunk of `scripts/bench/pii_oracle/dump_patterns.py`.
 #[derive(Deserialize)]
 pub(crate) struct Chunk {
     pub id: String,

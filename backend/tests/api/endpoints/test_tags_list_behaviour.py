@@ -89,20 +89,6 @@ def test_list_orders_by_usage_descending_then_name(
     assert mine == [(heavy.name, 2), (alpha.name, 1), (beta.name, 1), (unused.name, 0)]
 
 
-def test_unused_endpoint_is_ordered_by_name(client, db_session, normal_user, user_token_headers):
-    stem = uuid.uuid4().hex[:6]
-    for suffix in ("c", "a", "b"):
-        make_tag(db_session, f"{stem}-{suffix}", user_id=normal_user.id)
-
-    rows = client.get("/api/tags/unused", headers=user_token_headers).json()
-
-    assert [r["name"] for r in rows if r["name"].startswith(stem)] == [
-        f"{stem}-a",
-        f"{stem}-b",
-        f"{stem}-c",
-    ]
-
-
 def test_list_row_shape(client, db_session, normal_user, user_token_headers):
     tag = make_tag(db_session, word("shape"), user_id=normal_user.id)
 

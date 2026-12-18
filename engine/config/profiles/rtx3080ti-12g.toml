@@ -36,7 +36,7 @@ headroom_mb = 928
 # for a 1 s sample sets ENGINE_RESERVED_EXTERNAL_MB to its peak.
 reserved_external_mb = 0
 # N3 criterion (1), 2026-12-06, measured by the baseline-3 app run on GPU 1
-# (`scripts/benchmark_parallel.py --upload --pipeline-backend engine --asr-runtime native`, engine
+# (`scripts/bench/benchmark_parallel.py --upload --pipeline-backend engine --asr-runtime native`, engine
 # /metrics after; benchmark/results/v080/baseline3/v080-engine-app/README.json): with 512 MB every
 # ASR window of the three files was featurised from device pages, Whisper's PCM H2D was 115.8 MB
 # per audio hour and the only feature upload was the language probes (2.3 MB). The size: a job
@@ -60,7 +60,7 @@ concurrency = 3
 # S4, 2026-12-05, measured by `spike-embed-drift --mode s4` over 134 windows generated from the
 # baseline-3 reference RTTMs (`--mode gen-windows`): FP32 against TF32 cosine min 0.9999975,
 # p1 0.9999989 (n 134), above the 0.999 floor the plan sets for choosing TF32; DER through
-# `scripts/score_diar_parity.py` is unchanged (AMI collar 0.25: 0.1857 FP32, 0.1859 TF32;
+# `scripts/bench/score_diar_parity.py` is unchanged (AMI collar 0.25: 0.1857 FP32, 0.1859 TF32;
 # Karpathy 0.0822 both) and TF32 runs 475-498x against FP32's 333x real time (S1). The v4
 # sidecar reference leg (py/embed_reference.py) needs a running sidecar and is not in this row.
 embedding_math = "tf32"
@@ -73,7 +73,7 @@ weights_mb = 33
 # 2026-12-13 (wave Dec-13 step 6), measured by the lease watch (`ot_engine_vram_lease_error_bytes`,
 # the card's free memory fall since speakrs loaded, less other models' leases, the gender
 # classifier's and the live copy's included) on this card with live sessions running beside batch
-# work (`scripts/stack-app-runs.py t15 --mode LB --engine nvidia_streaming --sessions 2
+# work (`scripts/bench/stack-app-runs.py t15 --mode LB --engine nvidia_streaming --sessions 2
 # --batch-files 10`, AMI; .claude/tmp/wv13/lease/samples.jsonl and engine-full.log): the engine
 # warned twice that speakrs took more than its 2731 MiB lease, 3,462,190,056 and 3,644,642,280 B,
 # and /healthz `measured_mib` peaked at 3476. The lease is the larger sample, 3475.8 MiB, plus 10 %

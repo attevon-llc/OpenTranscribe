@@ -10,12 +10,12 @@
 set -uo pipefail
 
 # Source common functions
-# shellcheck source=scripts/common.sh
-source ./scripts/common.sh
-# shellcheck source=scripts/opentr-targets.sh
-source ./scripts/opentr-targets.sh
-# shellcheck source=scripts/opentr-info.sh
-source ./scripts/opentr-info.sh
+# shellcheck source=scripts/lib/common.sh
+source ./scripts/lib/common.sh
+# shellcheck source=scripts/cli/opentr-targets.sh
+source ./scripts/cli/opentr-targets.sh
+# shellcheck source=scripts/cli/opentr-info.sh
+source ./scripts/cli/opentr-info.sh
 # shellcheck source=scripts/lib/ldap-test-overlay.sh
 source ./scripts/lib/ldap-test-overlay.sh
 # shellcheck source=scripts/lib/fresh-prod.sh
@@ -119,7 +119,7 @@ require_env_file_or_die() {
 }
 
 # Default the optional .env-sourced variables this script reads — directly or
-# through scripts/common.sh — so `set -u` doesn't abort when they're absent from
+# through scripts/lib/common.sh — so `set -u` doesn't abort when they're absent from
 # .env. These are all genuinely optional (storage paths, nginx server name, GPU
 # device id, ports).
 #
@@ -143,7 +143,7 @@ require_env_file_or_die() {
 : "${PKI_HTTP_PORT:=}"
 : "${OT_PORT_PROBE:=}"  # fresh_port_in_use test hook (#1367)
 # Grace period (seconds) for CUDA-holding services on stop/down/restart (issue #782).
-# scripts/common.sh (sourced above) already assigns this with `${OT_STOP_GRACE_GPU:-30}`,
+# scripts/lib/common.sh (sourced above) already assigns this with `${OT_STOP_GRACE_GPU:-30}`,
 # which satisfies `set -u` on its own — this entry exists for the drift-guard contract
 # test_stop_grace_period_wiring.py enforces (opentr.sh's defaults block, common.sh's
 # assignment, and the compose `${OT_STOP_GRACE_GPU:-Ns}` default must all agree on 30).
@@ -201,7 +201,7 @@ show_help() {
   echo "  stop --fresh [name]                    - Stop a fresh deployment (volumes kept)"
   echo "  status --fresh [name]                  - Status of a fresh deployment"
   echo "  fresh-list [--names]                   - List all fresh deployments + their volumes (--names: bare names, one per line)"
-  echo "  scale-data <subcommand> --fresh <name> - Build/verify/snapshot the multi-user scale dataset (plan, build, verify, ...; see scripts/scale-data.sh)"
+  echo "  scale-data <subcommand> --fresh <name> - Build/verify/snapshot the multi-user scale dataset (plan, build, verify, ...; see scripts/bench/scale-data.sh)"
   echo "  fresh-destroy <name> [--yes] [--keep-images] - Remove a fresh deployment (containers+volumes,"
   echo "                                           confirmed; --yes skips the prompt, needed without a tty;"
   echo "                                           --keep-images keeps its image tags for a --no-build restart)"
@@ -248,7 +248,7 @@ show_help() {
   echo "  --with-pki           - Enable PKI certificate authentication (mTLS). Works in dev (via"
   echo "                         deploy/compose/dev/docker-compose.pki-dev.yml, a built nginx in front of the"
   echo "                         bind-mounted dev backend) and prod. Generates its own test-env"
-  echo "                         fragment (scripts/pki/generate-test-env.sh) — never touches .env."
+  echo "                         fragment (scripts/ops/pki/generate-test-env.sh) — never touches .env."
   echo "  --with-ldap-test     - Start LDAP test container (dev or prod; LDAPS localhost:6360, UI :17170)"
   echo "  --with-mock-llm      - Start mock LLM provider (localhost:5199) so chat/AI features"
   echo "                         work without a GPU or API key. Models: mock-gpt, mock-echo,"
@@ -331,7 +331,7 @@ show_help() {
   echo "  bench collate                            - Aggregate per-level metrics into the master tables"
   echo ""
   echo "HTTPS/SSL Setup (for microphone recording from other devices):"
-  echo "  1. Generate certificates: ./scripts/generate-ssl-cert.sh opentranscribe.local --auto-ip"
+  echo "  1. Generate certificates: ./scripts/ops/generate-ssl-cert.sh opentranscribe.local --auto-ip"
   echo "  2. Add to .env: NGINX_SERVER_NAME=opentranscribe.local"
   echo "  3. Start production (nginx is skipped in dev): ./opentr.sh start prod"
   echo "  See https://docs.opentranscribe.app/docs/installation/small-business-lan"
@@ -673,7 +673,7 @@ add_nginx_overlay() {
         echo "   Expected: $CERT_FILE and $KEY_FILE"
         echo ""
         echo "   Generate certificates with:"
-        echo "   ./scripts/generate-ssl-cert.sh $NGINX_SERVER_NAME --auto-ip"
+        echo "   ./scripts/ops/generate-ssl-cert.sh $NGINX_SERVER_NAME --auto-ip"
         echo ""
         echo "   Or disable NGINX by commenting out NGINX_SERVER_NAME in .env"
         exit 1
@@ -706,7 +706,7 @@ add_nginx_overlay() {
 # $COMPOSE_FILES — start_app()/reset() add PKI after that base chain.
 #
 # Certificate generation and the test-env fragment are delegated to
-# scripts/pki/generate-test-env.sh, which is the ONLY thing that decides
+# scripts/ops/pki/generate-test-env.sh, which is the ONLY thing that decides
 # whether certs need (re)issuing — see that script's header. This function
 # never opens .env; PKI_HTTPS_PORT/PKI_HTTP_PORT are read from whatever the
 # shell already has (a fresh deployment will have offset them beforehand).
@@ -729,21 +729,21 @@ add_pki_overlay() {
 
   # --dry-run writes nothing: skip generating; the overlay is still listed in the chain.
   if [ -z "$DRY_RUN_FLAG" ]; then
-    if ! ./scripts/pki/generate-test-env.sh --quiet \
+    if ! ./scripts/ops/pki/generate-test-env.sh --quiet \
       --https-port "${PKI_HTTPS_PORT:-5182}" --http-port "${PKI_HTTP_PORT:-5187}"; then
-      echo "❌ Failed to generate PKI test env (scripts/pki/generate-test-env.sh)"
+      echo "❌ Failed to generate PKI test env (scripts/ops/pki/generate-test-env.sh)"
       exit 1
     fi
     set -a
-    # shellcheck source=scripts/pki/test-certs/pki-test.env
-    source scripts/pki/test-certs/pki-test.env
+    # shellcheck source=scripts/ops/pki/test-certs/pki-test.env
+    source scripts/ops/pki/test-certs/pki-test.env
     set +a
   fi
 
-  COMPOSE_FILES="$COMPOSE_FILES -f $pki_compose_file -f scripts/pki/test-certs/pki-test.compose.yml"
+  COMPOSE_FILES="$COMPOSE_FILES -f $pki_compose_file -f scripts/ops/pki/test-certs/pki-test.compose.yml"
   echo "🔐 Adding PKI authentication overlay ($pki_compose_file + generated test-env fragment)"
   echo "   Access URL: ${PKI_E2E_URL:-https://localhost:${PKI_HTTPS_PORT:-5182}}"
-  echo "   Import client certificate from: scripts/pki/test-certs/clients/"
+  echo "   Import client certificate from: scripts/ops/pki/test-certs/clients/"
   if [ "$ENVIRONMENT" = "dev" ]; then
     echo "   ℹ️  Dev PKI frontend is a BUILT image — a *frontend* change still needs"
     echo "      ./opentr.sh rebuild-frontend. Only the backend hot-reloads."
@@ -1499,7 +1499,7 @@ print_data_paths() {
 }
 
 # `fresh-list` — list all known fresh deployments (by generated overlay) plus
-# their running containers and volumes. `--names`: bare names only (scripts/release-tidy.sh).
+# their running containers and volumes. `--names`: bare names only (scripts/release/release-tidy.sh).
 fresh_list() {
   local names_only=false; [ "${1:-}" = "--names" ] && names_only=true
   $names_only || echo "🧪 Fresh deployments:"
@@ -1997,7 +1997,7 @@ start_app() {
     if [ -n "$WITH_PKI_FLAG" ]; then
       if [ "$ENVIRONMENT" = "dev" ]; then # prod's PKI overlay is recorded by fresh_prod_dispatch
         _port_vars+=("${FRESH_PKI_PORT_VARS[@]}")
-        _aux_files+=("deploy/compose/dev/docker-compose.pki-dev.yml" "scripts/pki/test-certs/pki-test.compose.yml")
+        _aux_files+=("deploy/compose/dev/docker-compose.pki-dev.yml" "scripts/ops/pki/test-certs/pki-test.compose.yml")
       fi
     fi
     fresh_prod_dispatch
@@ -2139,7 +2139,7 @@ start_app() {
   export BUILD_ENV="$ENVIRONMENT"
 
   # Side-effecting host preparation. Skipped under --dry-run so the compose chain
-  # can be resolved and validated cheaply (scripts/validate-deployments.sh runs this
+  # can be resolved and validated cheaply (scripts/guards/validate-deployments.sh runs this
   # ~20 times). The model-cache steps in particular will `docker pull` a multi-GB
   # backend image when the cache is cold, which a validation loop must never do.
   # detect_and_configure_hardware above is deliberately NOT skipped: it is read-only
@@ -2231,7 +2231,7 @@ start_app() {
 
   # Add PKI overlay if requested (dev routes to deploy/compose/dev/docker-compose.pki-dev.yml,
   # prod to deploy/compose/docker-compose.pki.yml; cert generation + the test-env fragment
-  # are handled inside add_pki_overlay -> scripts/pki/generate-test-env.sh)
+  # are handled inside add_pki_overlay -> scripts/ops/pki/generate-test-env.sh)
   add_pki_overlay
 
   add_flag_overlay WITH_MOCK_LLM_FLAG
@@ -2299,7 +2299,7 @@ start_app() {
       WATCH_HOST_PATH="${WATCH_HOST_PATH:-./watch}"
       [ -n "$DRY_RUN_FLAG" ] || mkdir -p "$WATCH_HOST_PATH"
       # Match the non-root container user so imports can read/write. appuser is
-      # uid 1000 / gid 999 (see CONTAINER_UID_GID in scripts/common.sh) — the owner
+      # uid 1000 / gid 999 (see CONTAINER_UID_GID in scripts/lib/common.sh) — the owner
       # bit is what the import path needs, but keep the GID honest.
       [ -n "$DRY_RUN_FLAG" ] || chown_watch_folder "$WATCH_HOST_PATH"
       export WATCH_HOST_PATH
@@ -2430,7 +2430,7 @@ start_app() {
     echo "   Command that WOULD run:"
     echo "     docker compose $COMPOSE_FILES up -d ${BUILD_CMD:-} $RECREATE_CMD"
     [ -n "$FRESH_FLAG" ] && echo "   (fresh mode: NAS overlay omitted by design; real data untouched)"
-    [ -n "$SEED_BENCHMARK_FLAG" ] && echo "   (would seed benchmark media via scripts/seed-fresh-deployment.sh after healthy)"
+    [ -n "$SEED_BENCHMARK_FLAG" ] && echo "   (would seed benchmark media via scripts/dev/seed-fresh-deployment.sh after healthy)"
     return 0
   fi
 
@@ -2458,7 +2458,7 @@ start_app() {
     # Keycloak (issue #630): this list previously covered every aux test overlay except
     # keycloak-test/authentik-test, so a bound 8180 failed deep inside `compose up --wait`
     # instead of failing fast here. Only Keycloak is added — Authentik is out of scope
-    # (scripts/run-dev-tests.sh's overlay table deliberately excludes it; see that file).
+    # (scripts/test/run-dev-tests.sh's overlay table deliberately excludes it; see that file).
     [ -n "$WITH_KEYCLOAK_TEST_FLAG" ] && _pf_ports+=("${FRESH_KEYCLOAK_PORT_VARS[@]}")
     # Drop ports whose service is profile-gated and not being started -- see
     # OT_PROFILE_GATED_PORT_VARS. Checking them refuses the run over a port nothing in
@@ -2542,15 +2542,15 @@ start_app() {
   if [ -n "$SEED_BENCHMARK_FLAG" ]; then
     if [ -z "$FRESH_FLAG" ]; then
       echo "⚠️  --seed-benchmark is only honored in fresh mode (--fresh); skipping."
-    elif [ -f "scripts/seed-fresh-deployment.sh" ]; then
+    elif [ -f "scripts/dev/seed-fresh-deployment.sh" ]; then
       # BACKEND_PORT was exported with the offset already applied.
       local _seed_backend_port="${BACKEND_PORT:-5174}"
       echo ""
       echo "🌱 Seeding benchmark media into fresh deployment '${FRESH_NAME}' (backend :${_seed_backend_port})..."
       BACKEND_URL="http://localhost:${_seed_backend_port}" \
-        bash scripts/seed-fresh-deployment.sh || echo "⚠️  Seeding did not complete (non-fatal)."
+        bash scripts/dev/seed-fresh-deployment.sh || echo "⚠️  Seeding did not complete (non-fatal)."
     else
-      echo "⚠️  --seed-benchmark requested but scripts/seed-fresh-deployment.sh not found."
+      echo "⚠️  --seed-benchmark requested but scripts/dev/seed-fresh-deployment.sh not found."
     fi
   fi
 }
@@ -2655,7 +2655,7 @@ reset_and_init() {
 
   # Add PKI overlay if requested (dev routes to deploy/compose/dev/docker-compose.pki-dev.yml,
   # prod to deploy/compose/docker-compose.pki.yml; cert generation + the test-env fragment
-  # are handled inside add_pki_overlay -> scripts/pki/generate-test-env.sh)
+  # are handled inside add_pki_overlay -> scripts/ops/pki/generate-test-env.sh)
   add_pki_overlay
 
   add_flag_overlay WITH_MOCK_LLM_FLAG
@@ -2699,7 +2699,7 @@ reset_and_init() {
       WATCH_HOST_PATH="${WATCH_HOST_PATH:-./watch}"
       [ -n "$DRY_RUN_FLAG" ] || mkdir -p "$WATCH_HOST_PATH"
       # Match the non-root container user so imports can read/write. appuser is
-      # uid 1000 / gid 999 (see CONTAINER_UID_GID in scripts/common.sh) — the owner
+      # uid 1000 / gid 999 (see CONTAINER_UID_GID in scripts/lib/common.sh) — the owner
       # bit is what the import path needs, but keep the GID honest.
       [ -n "$DRY_RUN_FLAG" ] || chown_watch_folder "$WATCH_HOST_PATH"
       export WATCH_HOST_PATH
@@ -2812,7 +2812,7 @@ reset_and_init() {
   print_access_info
 }
 
-# backup_database / restore_database moved to scripts/common.sh (issue #613),
+# backup_database / restore_database moved to scripts/lib/common.sh (issue #613),
 # parameterized by a leading compose-files chain and front-end name so opentr.sh and
 # opentranscribe.sh share exactly one implementation of the DROP DATABASE restore path.
 # common.sh is sourced at the top of this file, so both functions are already in scope.
@@ -2922,7 +2922,7 @@ restart_all() {
 }
 
 # Helper: stop all containers from both dev and prod compose chains, plus stragglers
-# Drain (b): container-driven counterpart to ot_drain_gpu_workers() (scripts/common.sh),
+# Drain (b): container-driven counterpart to ot_drain_gpu_workers() (scripts/lib/common.sh),
 # for stop_all_containers() specifically -- it runs BOTH a dev and a prod compose chain
 # below, so no single chain is guaranteed to be the one that actually started a given
 # service (e.g. after an overlay changed between the run that created a container and
@@ -3290,12 +3290,12 @@ case "$1" in
 
   test-cleanup)
     shift
-    exec ./scripts/cleanup-test-leftovers.sh "$@"
+    exec ./scripts/dev/cleanup-test-leftovers.sh "$@"
     ;;
 
   scale-data)
     shift
-    exec ./scripts/scale-data.sh "$@"
+    exec ./scripts/bench/scale-data.sh "$@"
     ;;
 
   fresh-destroy)
@@ -3647,7 +3647,7 @@ case "$1" in
           BENCH_SCRIPT="/tmp/benchmark_upload_baseline.py"
           DEFAULT_CSV="/tmp/master_full_$(date +%Y%m%d_%H%M%S).csv"
         else
-          BENCH_SCRIPT="scripts/benchmark_upload_baseline.py"
+          BENCH_SCRIPT="scripts/bench/benchmark_upload_baseline.py"
           DEFAULT_CSV="/tmp/branch_after_$(date +%Y%m%d_%H%M%S).csv"
         fi
         [[ -z "$OUTPUT_CSV" ]] && OUTPUT_CSV="$DEFAULT_CSV"
@@ -3655,7 +3655,7 @@ case "$1" in
         if [[ ! -f "$BENCH_SCRIPT" ]]; then
           echo "❌ Benchmark script not found: $BENCH_SCRIPT"
           if [[ "$CURRENT_BRANCH" == "master" ]]; then
-            echo "   Copy it first: git show feat/upload-speed-improvement:scripts/benchmark_upload_baseline.py > /tmp/benchmark_upload_baseline.py"
+            echo "   Copy it first: git show feat/upload-speed-improvement:scripts/bench/benchmark_upload_baseline.py > /tmp/benchmark_upload_baseline.py"
           fi
           exit 1
         fi
@@ -3694,7 +3694,7 @@ case "$1" in
         ;;
 
       all|phase)
-        # End-to-end engine benchmark orchestrator (scripts/run_benchmark.py).
+        # End-to-end engine benchmark orchestrator (scripts/bench/run_benchmark.py).
         # Fully self-contained: it stands up the isolated otbench stack, uploads
         # the corpus like a user, collects metrics, and tears down per phase.
         # Never touches dev/NAS data (project otbench, *_bench_data volumes only).
@@ -3713,12 +3713,12 @@ case "$1" in
           ORCH_ARGS=(--phases "$PHASE_NAME" "${@:4}")
         fi
         echo "🧪 End-to-end engine benchmark — branch: $(git branch --show-current)"
-        backend/venv/bin/python scripts/run_benchmark.py "${ORCH_ARGS[@]}"
+        backend/venv/bin/python scripts/bench/run_benchmark.py "${ORCH_ARGS[@]}"
         ;;
 
       collate)
         # Aggregate all per-level metrics.json into master + whitepaper tables.
-        backend/venv/bin/python scripts/collate_benchmark.py "${@:3}"
+        backend/venv/bin/python scripts/bench/collate_benchmark.py "${@:3}"
         ;;
 
       parity)

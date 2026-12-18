@@ -58,7 +58,7 @@ logger = logging.getLogger(__name__)
 # pg_dump execution
 # =============================================================================
 #: Custom-format (-Fc) is a load-bearing contract, not an implementation detail:
-#: scripts/common.sh's pg_replay_custom_dump / pg_verify_custom_restore can only
+#: scripts/lib/common.sh's pg_replay_custom_dump / pg_verify_custom_restore can only
 #: read this format, and ./opentr.sh restore dispatches on its PGDMP magic bytes.
 #: Changing it requires changing those too (issue #600).
 PG_DUMP_FORMAT = "custom"

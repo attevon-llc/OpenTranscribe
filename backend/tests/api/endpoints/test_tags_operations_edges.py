@@ -394,35 +394,6 @@ def test_promote_404_detail_carries_no_internal_id(
 # ---------------------------------------------------------------------------
 
 
-def test_cleanup_in_an_org_deletes_only_the_callers_own_unreferenced_org_tags(support_world):
-    w = support_world
-    w.roles[w.admin.id] = (w.org.id, "org:admin")
-    mine_in_org = make_tag(w.db, word("mine-org"), user_id=w.admin.id, org_id=w.org.id)
-    colleagues = make_tag(w.db, word("colleague-org"), user_id=w.owner.id, org_id=w.org.id)
-    unattributed = make_tag(w.db, word("orphan-org"), user_id=None, org_id=w.org.id)
-    mine_in_other_org = make_tag(
-        w.db, word("mine-other"), user_id=w.admin.id, org_id=w.other_org.id
-    )
-    mine_personal = make_tag(w.db, word("mine-personal"), user_id=w.admin.id)
-    referenced = make_tag(w.db, word("referenced"), user_id=w.admin.id, org_id=w.org.id)
-    attach(w.db, w.file, referenced)
-    doomed_id = mine_in_org.id
-    kept_ids = [
-        t.id for t in (colleagues, unattributed, mine_in_other_org, mine_personal, referenced)
-    ]
-
-    response = w.client.delete("/api/tags/cleanup", headers=w.admin_headers)
-
-    assert response.status_code == 200, response.text
-    assert response.json() == {
-        "deleted_count": 1,
-        "scope": "mine",
-        "message": "1 unused tags deleted successfully",
-    }
-    assert not _exists(w.db, doomed_id)
-    assert all(_exists(w.db, kept) for kept in kept_ids)
-
-
 # ---------------------------------------------------------------------------
 # D3: ownership on TagMutationResult.tag
 # ---------------------------------------------------------------------------

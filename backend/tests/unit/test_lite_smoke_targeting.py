@@ -1,4 +1,4 @@
-"""scripts/lite-smoke.sh resolves its stack by compose label, never by container-name substring.
+"""scripts/test/lite-smoke.sh resolves its stack by compose label, never by container-name substring.
 
 Executes the real script against a fake `docker` that lists ANOTHER project's containers first.
 Not covered: a real stack, or nvidia-smi reporting real device memory (a fake one reports none).
@@ -18,7 +18,7 @@ from tests.unit._fake_docker_ps import FAKE_DOCKER_HEAD
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPT = REPO / "scripts" / "lite-smoke.sh"
+SCRIPT = REPO / "scripts" / "test" / "lite-smoke.sh"
 
 FAKE_DOCKER = (
     FAKE_DOCKER_HEAD

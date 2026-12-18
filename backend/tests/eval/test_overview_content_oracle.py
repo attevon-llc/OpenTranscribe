@@ -1,4 +1,4 @@
-"""``scripts/overview_content_oracle.py`` (#532 follow-up, Unit U9) — pure scoring glue.
+"""``scripts/bench/overview_content_oracle.py`` (#532 follow-up, Unit U9) — pure scoring glue.
 
 Loaded via ``importlib``, same convention as ``test_build_probe_question_set.py``: the
 module lives under ``scripts/`` and is never installed as a package. Nothing here touches
@@ -20,7 +20,7 @@ pytestmark = pytest.mark.unit
 
 
 def _module():
-    path = Path(__file__).resolve().parents[3] / "scripts" / "overview_content_oracle.py"
+    path = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "overview_content_oracle.py"
     spec = importlib.util.spec_from_file_location("overview_content_oracle_under_test", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

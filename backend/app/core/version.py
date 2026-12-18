@@ -7,7 +7,7 @@ for the repo checkout (dev), otherwise "unknown".
 Why the env var matters more than it looks: the backend image is built with
 ``context: ./backend``, so the repo-root VERSION file is **not** inside the
 image. A prod container has no VERSION to find and depends entirely on
-``--build-arg APP_VERSION`` being passed. ``scripts/docker-build-push.sh``
+``--build-arg APP_VERSION`` being passed. ``scripts/build/docker-build-push.sh``
 passes it; the hand-written ``docker build`` commands in the old release
 checklists did not, which is why by-the-book images reported "unknown" — and
 why AboutModal's version-mismatch warning silently stopped working (it

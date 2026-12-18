@@ -14,7 +14,7 @@ on:
   # No pull_request trigger. Issue #793 added one because a broken Docusaurus build was only
   # caught by a failed deploy after merge; that hole is now closed by the `docs-build` pre-push
   # hook, which CI's pre-commit.yml runs in its pre-push leg on every PR that touches docs-site
-  # (scripts/docs-build.sh, the same `npm run build`). A PR used to build Docusaurus three
+  # (scripts/build/docs-build.sh, the same `npm run build`). A PR used to build Docusaurus three
   # times (that hook, this job, release-validate.yml's docs job); it now builds it once.
   # This workflow builds only to deploy: push to master, the daily roadmap refresh, a manual run.
   # The roadmap page is DERIVED from the issue tracker and regenerated in the build
@@ -87,7 +87,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if python3 scripts/generate-roadmap.py; then
+          if python3 scripts/build/generate-roadmap.py; then
             echo "Roadmap regenerated from the live tracker."
           else
             echo "::warning::generate-roadmap.py failed — deploying the COMMITTED roadmap.json, which may be stale. The page still builds; re-run this workflow once the API is reachable."

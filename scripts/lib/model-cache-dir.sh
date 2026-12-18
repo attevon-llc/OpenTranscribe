@@ -78,7 +78,7 @@ require_model_cache_dir() {
     if [ "$populated" -eq 0 ]; then
         echo "FAIL: $dir holds no model cache (huggingface/ and torch/ are absent or empty)." >&2
         echo "      Running against it would measure nothing. Populate it with" >&2
-        echo "      ./scripts/download-models.sh, or point MODEL_CACHE_DIR at the real cache." >&2
+        echo "      ./scripts/ops/download-models.sh, or point MODEL_CACHE_DIR at the real cache." >&2
         return 3
     fi
     return 0

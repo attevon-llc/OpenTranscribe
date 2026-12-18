@@ -53,18 +53,3 @@ def test_duplicate_and_clash_checks_exclude_the_row_itself(normal_user, db_sessi
     assert found is not None and found.id == first.id
     assert q.own_term_clashes(db_session, normal_user.id, None, "dup", "general", second.id)
     assert not q.own_term_clashes(db_session, normal_user.id, None, "dup", "general", first.id)
-
-
-def test_delete_own_can_be_limited_to_one_domain_and_spares_others_terms(
-    normal_user, admin_user, db_session
-):
-    _term(db_session, normal_user.id, "a", "legal")
-    _term(db_session, normal_user.id, "b", "medical")
-    theirs = _term(db_session, admin_user.id, "a", "legal")
-    q.delete_own_vocabulary(db_session, normal_user.id, None, domain="legal")
-    db_session.expire_all()
-    assert {t.term for t in q.list_own_vocabulary(db_session, normal_user.id, None)} == {"b"}
-    assert q.find_vocabulary_term(db_session, theirs.id) is not None
-    q.delete_own_vocabulary(db_session, normal_user.id, None)
-    db_session.expire_all()
-    assert q.list_own_vocabulary(db_session, normal_user.id, None) == []

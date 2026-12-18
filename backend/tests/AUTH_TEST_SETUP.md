@@ -41,7 +41,7 @@ module (or `python backend/tests/e2e/ldap_fixture_users.py`) if this table and t
 
 ### PKI Certificates
 
-Test certificates at `scripts/pki/test-certs/clients/`:
+Test certificates at `scripts/ops/pki/test-certs/clients/`:
 
 | Certificate | DN | Role | PFX Password |
 |---|---|---|---|
@@ -50,7 +50,7 @@ Test certificates at `scripts/pki/test-certs/clients/`:
 | `john.doe.crt` / `john.doe.p12` | CN=John Doe, O=Department of Testing | user | `changeit` |
 | `jane.smith.crt` / `jane.smith.p12` | CN=Jane Smith, O=Department of Testing | user | `changeit` |
 
-**CA Certificate:** `scripts/pki/test-certs/ca/ca.crt`
+**CA Certificate:** `scripts/ops/pki/test-certs/ca/ca.crt`
 
 ---
 
@@ -67,7 +67,7 @@ Test certificates at `scripts/pki/test-certs/clients/`:
 ```
 The overlay (`deploy/compose/dev/docker-compose.ldap-test.yml` + `deploy/compose/dev/docker-compose.ldap-test-trust.yml`) serves LDAPS
 on `localhost:6360` (certificate from the repo test CA, issued by
-`scripts/pki/issue-test-server-cert.sh`) and keeps plaintext `ldap://localhost:3890` for
+`scripts/ops/pki/issue-test-server-cert.sh`) and keeps plaintext `ldap://localhost:3890` for
 host-side seeding only. The backend refuses plaintext binds and verifies the certificate, so it
 connects with `LDAP_SERVER=ldaps://lldap-test`, `LDAP_PORT=6360` and
 `LDAP_CA_CERT_FILE=/etc/opentranscribe/ldap-test-ca.crt` (mounted by the trust overlay). The trust

@@ -272,7 +272,8 @@ def test_backend_dockerfile_env(dockerfile: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "dockerfile", ["frontend/Dockerfile.prod", "frontend/Dockerfile.dev", "docs-site/Dockerfile"]
+    "dockerfile",
+    ["frontend/Dockerfile.prod", "frontend/Dockerfile.dev", "docs-site/Dockerfile.prod"],
 )
 def test_npm_update_notifier_off_in_build_stages(dockerfile: str) -> None:
     text = (REPO_ROOT / dockerfile).read_text()

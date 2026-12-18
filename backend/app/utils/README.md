@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../../../assets/logo-banner.png" alt="OpenTranscribe Logo" width="200">
+  <img src="../../../.github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="200">
 
   # Utilities Documentation
 </div>
@@ -129,7 +129,6 @@ get_task_summary_for_media_file(db, file_id)
 cancel_active_task(db, file_id)  # phase one of a two-phase stop (writes CANCELLING)
 check_for_stuck_files(db, stuck_threshold_hours=2.0)
 recover_stuck_file(db, file_id)
-is_file_safe_to_delete(db, file_id)
 reset_file_for_retry(db, file_id, reset_retry_count=False)
 ```
 
@@ -157,7 +156,7 @@ In endpoints, validate input and raise `fastapi.HTTPException` (400) directly or
 
 ## 🧪 Testing Utilities
 
-Utility tests live in `backend/tests/unit/` and run with `./scripts/run-backend-tests.sh tests/unit` (see `backend/README.md`). For example:
+Utility tests live in `backend/tests/unit/` and run with `./scripts/test/run-backend-tests.sh tests/unit` (see `backend/README.md`). For example:
 
 ```python
 def test_internal_error():

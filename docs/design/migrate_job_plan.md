@@ -65,7 +65,7 @@ steps were also written for one process.
 
 5. **Paths that bypass `depends_on`** (`--no-deps`, `compose start`) and would otherwise
    leave a `false` backend at 503:
-   - `scripts/common.sh` adds `compose_run_migrate`, which runs
+   - `scripts/lib/common.sh` adds `compose_run_migrate`, which runs
      `docker compose run --rm --no-deps migrate` when the chain defines the service.
      Restore calls it before restarting the app services.
    - `perform_phased_restart` (`opentranscribe.sh update` / `update-full`) now checks the

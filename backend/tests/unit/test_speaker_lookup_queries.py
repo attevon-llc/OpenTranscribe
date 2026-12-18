@@ -70,52 +70,6 @@ def test_speakers_by_id_keys_rows_by_id(db_session, normal_user):
     assert found == {a.id: a, b.id: b}
 
 
-def test_profile_name_lookups_differ_in_how_they_compare(db_session, normal_user):
-    prof = _profile(db_session, normal_user, "Ada Lovelace")
-    look = speaker_lookup_queries
-    assert look.profile_by_id(db_session, prof.id) is prof
-    assert look.profile_uuid(db_session, prof.id) == str(prof.uuid)
-    assert look.profile_by_exact_name(db_session, normal_user.id, "Ada Lovelace", None) is prof
-    assert look.profile_by_exact_name(db_session, normal_user.id, "ada lovelace", None) is None
-    assert look.profile_by_name_pattern(db_session, normal_user.id, "ada lovelace", None) is prof
-    assert look.profile_id_by_lowercased_name(db_session, normal_user.id, "ada lovelace", None) == (
-        prof.id
-    )
-
-
-def test_profile_name_lookups_ignore_another_tenant(db_session, normal_user):
-    _profile(db_session, normal_user, "Grace")
-    other_tenant = 2_000_000_001
-    assert (
-        speaker_lookup_queries.profile_by_exact_name(
-            db_session, normal_user.id, "Grace", other_tenant
-        )
-        is None
-    )
-    assert (
-        speaker_lookup_queries.profile_id_by_lowercased_name(
-            db_session, normal_user.id, "grace", other_tenant
-        )
-        is None
-    )
-
-
-def test_profile_named_like_falls_back_to_own_profiles_without_an_accessible_list(
-    db_session, normal_user, admin_user
-):
-    mine = _profile(db_session, normal_user, "Marie Curie")
-    theirs = _profile(db_session, admin_user, "Marie Antoinette")
-    find = speaker_lookup_queries.profile_named_like
-    assert find(db_session, "curie", accessible_profile_ids=None, user_id=normal_user.id) is mine
-    assert (
-        find(db_session, "antoinette", accessible_profile_ids=None, user_id=normal_user.id) is None
-    )
-    assert (
-        find(db_session, "antoinette", accessible_profile_ids=[theirs.id], user_id=normal_user.id)
-        is theirs
-    )
-
-
 def test_speaker_labels_for_profile_lists_linked_speakers(db_session, normal_user):
     prof = _profile(db_session, normal_user, "Linus")
     mf = _file(db_session, normal_user)

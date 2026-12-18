@@ -90,15 +90,6 @@ def _users_page(
     return split_page(rows, limit, keyset)
 
 
-def list_users_by_id(db: Session, cursor: str | None, limit: int) -> tuple[list[User], str | None]:
-    """A keyset page of accounts ordered by primary key, and the cursor after it.
-
-    Raises:
-        InvalidCursorError: ``cursor`` is not an account-list cursor (the API answers 422).
-    """
-    return _users_page(db.query(User), USER_ID_KEYSET, cursor, limit)
-
-
 def list_users_by_name(
     db: Session, cursor: str | None, limit: int
 ) -> tuple[list[User], str | None]:

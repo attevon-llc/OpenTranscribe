@@ -125,44 +125,12 @@ class TestCalculatePlaylistDelays:
 class TestGracefulDegradation:
     """The two documented "fail open" paths, exercised without touching a real Redis."""
 
-    def test_a_disabled_feature_never_even_looks_at_redis(self, monkeypatch):
-        set_youtube_policy(monkeypatch, user_rate_limit_enabled=False)
-        limiter = yrl.YouTubeRateLimiter()
-
-        def _poisoned(_self):
-            raise AssertionError("redis property must not be read while the feature is disabled")
-
-        monkeypatch.setattr(type(limiter), "redis", property(_poisoned))
-
-        assert limiter.check_rate_limit(123) == (True, "", None)
-        limiter.record_download(123)  # must be a no-op, not raise
-        assert limiter.get_remaining_quota(123) == {
-            "hourly_remaining": -1,
-            "daily_remaining": -1,
-            "hourly_limit": -1,
-            "daily_limit": -1,
-        }
-
     def test_an_unreachable_redis_allows_the_request(self, monkeypatch):
         set_youtube_policy(monkeypatch, user_rate_limit_enabled=True)
         limiter = yrl.YouTubeRateLimiter()
         monkeypatch.setattr(type(limiter), "redis", property(lambda self: None))
 
         assert limiter.check_rate_limit(123) == (True, "", None)
-
-    def test_an_unreachable_redis_reports_the_unlimited_sentinel(self, monkeypatch):
-        set_youtube_policy(monkeypatch, user_rate_limit_enabled=True)
-        limiter = yrl.YouTubeRateLimiter()
-        monkeypatch.setattr(type(limiter), "redis", property(lambda self: None))
-
-        quota = limiter.get_remaining_quota(123)
-
-        assert quota == {
-            "hourly_remaining": -1,
-            "daily_remaining": -1,
-            "hourly_limit": -1,
-            "daily_limit": -1,
-        }
 
 
 @pytest.mark.skipif(

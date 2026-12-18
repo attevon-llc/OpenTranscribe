@@ -138,7 +138,7 @@ any member / any speaker linked to the profile) or, where the path assigns by NA
 | LLM speaker ID (`speaker_identification_task._store_speaker_predictions`) | none | skips a blocked name (and a speaker that already carries a voiceprint suggestion). It never moves the canonical label: see "A speaker's label comes from a human or a voiceprint" below |
 
 **The explicit override.** Naming ONE speaker as a profile — typing the name
-(`auto_create_or_assign_profile`), `assign-profile`, verify `accept`, or a `batch-verify`
+(`auto_create_or_assign_profile`) or a `batch-verify`
 of exactly one speaker with `override_unassignment: true` (the Inbox's per-speaker
 accept/assign, which is where an unassigned speaker lands and where a wrong unassignment
 is undone) — calls `lift_profile_blacklist`: it drops the speaker's blacklist row for that
@@ -154,7 +154,6 @@ explicit actions lift it; `override_unassignment` with more than one speaker is 
 | Batch `name` honours a correction like `accept` (it used to bypass it) | `batch_verify_speakers` |
 | **An automatic path never overwrites an identity a speaker already has**: `has_other_identity` = linked to another profile, or named (typed, or an accepted suggestion) something other than the profile. `find_or_create_cluster`, Re-cluster Phase 2.5 and profile propagation skip such a speaker; `merge_clusters` leaves it in the source and reports it (except members of the SOURCE's own profile — merging two named clusters says the names are one person) | `speaker_identity_rules.has_other_identity` / `identity_conflicts_with_cluster` |
 | **Decision 5: a speaker linked to another profile is no longer in the old profile's cluster.** `reconcile_speaker_impact` releases, from every promoted cluster it refreshes, members linked to a different profile — so renaming, assigning, accepting, batch-assigning or retroactively matching a member away takes it out (no blacklist: the new link already says who it is) | `speaker_cleanup._release_members_of_other_profiles` |
-| **Rejecting an identification is an unassignment**: `verify?action=reject` leaves the linked profile's clusters through `detach_from_cluster` (blacklist both halves) and records a profile blacklist (`rejected_by_user`) for the linked profile and the profile its suggestion named | `speakers._reject_speaker_suggestion` |
 | **A moved segment leaves the old speaker's voiceprint**: the reassignment task re-embeds the source and the target from the segments each holds now (one engine `Embed` call), and both rewritten documents keep the file's tenant (they were rewritten without `organization_id`, i.e. as personal) | `speaker_embedding_reassignment_task._reembed_speakers` |
 | **A correction survives a re-run of the file** (rediarize, re-transcribe, retry), which deletes the speakers and, by CASCADE, their corrections: stashed by the corrected speaker's time spans before the delete, re-applied when the re-run saves its segments to every new speaker whose speech is ≥ `INHERIT_SHARE` (0.5) inside them | `speaker_correction_carryover` (table `v438`) |
 | Suggestions never offer a refused identity (speaker list, profile suggestions endpoint), and the voice-match suggestion of `_handle_no_speaker_match` (a >=0.75 voiceprint one moves the canonical label) skips a refused name or cannot-link partner | `SmartSpeakerSuggestionService.without_refused`, `SpeakerMatchingService._refusals` |
@@ -280,5 +279,5 @@ analysis, consistency repair) are removed. Voiceprints come from `ot-engine` `Em
 install reaches v5 through the voiceprint upgrade (`services/voiceprint_upgrade/`,
 `tasks/voiceprint_upgrade/`), which re-embeds through the engine. The 10 s window rule
 (repeat-fill short clips, evenly spaced tiles for long ones, at most 60) is the engine's
-(`engine/crates/ot-engine-diar/src/embed.rs`); `scripts/speaker_bank/windows.py` restates it for
+(`engine/crates/ot-engine-diar/src/embed.rs`); `scripts/bench/speaker_bank/windows.py` restates it for
 the host tooling and `test_speaker_bank_windows.py` pins the constants to the engine's.

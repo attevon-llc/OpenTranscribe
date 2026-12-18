@@ -1,4 +1,4 @@
-"""``scripts/engine_metrics_snapshot.py``: two ``/metrics`` scrapes become ``eff.*`` values.
+"""``scripts/bench/engine_metrics_snapshot.py``: two ``/metrics`` scrapes become ``eff.*`` values.
 
 Pure text in, JSON out: the fixtures are two Prometheus text expositions of the engine's metrics
 (plan section 2.5), one taken before a run and one after. Hand-computed expectations below.
@@ -19,9 +19,9 @@ import pytest
 pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO / "scripts" / "engine_metrics_snapshot.py"
+_SCRIPT = _REPO / "scripts" / "bench" / "engine_metrics_snapshot.py"
 _FIXTURES = _REPO / "backend" / "tests" / "fixtures" / "engine_metrics"
-_GATE = _REPO / "scripts" / "parity_gate.py"
+_GATE = _REPO / "scripts" / "bench" / "parity_gate.py"
 
 
 def _load():

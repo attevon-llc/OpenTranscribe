@@ -76,13 +76,6 @@ class SummaryResponse(BaseModel):
 # queried the retired ``transcript_summaries`` index (#67) and nothing else.
 
 
-class SpeakerIdentificationResponse(BaseModel):
-    message: str
-    task_id: str
-    file_id: UUID  # Changed from int to UUID
-    speaker_count: int
-
-
 class SummaryTaskRequest(BaseModel):
     force_regenerate: bool = False
     prompt_uuid: str | None = None

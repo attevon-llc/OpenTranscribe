@@ -38,6 +38,8 @@ from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User
 from app.services.accounts import user_deletion_service
 from app.services.live import voiceprint_events
+from app.services.organizations import organization_queries as org_queries
+from app.services.organizations import removed_member_queries as queries
 from app.services.privacy import erasure_ledger_service as ledger
 from app.services.privacy import scheduled_erasure_service as scheduled
 from app.services.system.system_settings_service import get_setting
@@ -76,19 +78,6 @@ class RemovalResult:
         return self.entry is not None
 
 
-def _is_org_member(db: Session, user_id: int) -> bool:
-    """Whether the account belongs to any organization. The community edition has no
-    memberships, so there the removal stays the immediate deletion it always was."""
-    from app.models.organization import OrganizationMembership
-
-    return (
-        db.query(OrganizationMembership.user_id)
-        .filter(OrganizationMembership.user_id == user_id)
-        .first()
-        is not None
-    )
-
-
 def remove_account(
     db: Session, user: User, actor: User, *, client: dict[str, Any] | None = None
 ) -> RemovalResult:
@@ -100,7 +89,7 @@ def remove_account(
             (nothing was deactivated).
     """
     days = grace_days(db)
-    if days == 0 or not _is_org_member(db, int(user.id)):
+    if days == 0 or not org_queries.is_org_member(db, int(user.id)):
         return RemovalResult(residual_errors=user_deletion_service.delete_user_account(db, user))
 
     user_id = int(user.id)
@@ -140,17 +129,7 @@ def remove_account(
 
 def open_removals(db: Session) -> list[ErasureLedgerEntry]:
     """Administrator-initiated account removals waiting out their grace, soonest first."""
-    return (
-        db.query(ErasureLedgerEntry)
-        .filter(
-            ErasureLedgerEntry.subject_type == "user",
-            ErasureLedgerEntry.status == "deferred",
-            ErasureLedgerEntry.deferred_reason == "grace_period",
-            ErasureLedgerEntry.actor_kind.in_(ADMIN_ACTOR_KINDS),
-        )
-        .order_by(ErasureLedgerEntry.scheduled_for.asc(), ErasureLedgerEntry.id.asc())
-        .all()
-    )
+    return list(queries.open_removals(db, ADMIN_ACTOR_KINDS))
 
 
 def restore_account(
@@ -172,8 +151,7 @@ def restore_account(
         raise scheduled.ScheduledErasureError(
             "not_cancellable", "This request cannot be restored here.", entry=entry
         )
-    user_id = entry.subject_user_id
-    user = db.get(User, user_id) if user_id is not None else None
+    user = subject_user(db, entry)
     if user is not None and (entry.counters or {}).get(RESTORE_REACTIVATES_KEY) == 1:
         user.is_active = True
     try:
@@ -191,18 +169,16 @@ def removal_display_names(db: Session, entries: list[ErasureLedgerEntry]) -> dic
     ids = {int(e.subject_user_id) for e in entries if e.subject_user_id is not None}
     if not ids:
         return {}
-    rows = db.query(User.id, User.full_name, User.email).filter(User.id.in_(ids))
-    return {int(r.id): str(r.full_name or r.email) for r in rows}
+    return queries.display_names(db, ids)
+
+
+def subject_user(db: Session, entry: ErasureLedgerEntry) -> User | None:
+    """The account a removal entry is about, or None once it no longer exists."""
+    return (
+        queries.get_user(db, entry.subject_user_id) if entry.subject_user_id is not None else None
+    )
 
 
 def find_removal(db: Session, ledger_uuid: uuid_pkg.UUID) -> ErasureLedgerEntry | None:
     """An administrator's account removal by ledger uuid (open or not), else None."""
-    return (
-        db.query(ErasureLedgerEntry)
-        .filter(
-            ErasureLedgerEntry.uuid == ledger_uuid,
-            ErasureLedgerEntry.subject_type == "user",
-            ErasureLedgerEntry.actor_kind.in_(ADMIN_ACTOR_KINDS),
-        )
-        .first()
-    )
+    return queries.find_removal(db, ledger_uuid, ADMIN_ACTOR_KINDS)

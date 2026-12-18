@@ -13,7 +13,6 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 
-from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.auth.audit import audit_logger
@@ -22,11 +21,11 @@ from app.auth.audit_events import AuditOutcome
 from app.core.constants.access import SUPPORT_ACCESS_PENDING_EXPIRY_HOURS
 from app.core.exceptions import DomainError
 from app.models.organization import Organization
-from app.models.organization import OrganizationMembership
 from app.models.support_access import SupportAccessGrant
 from app.models.user import User
 from app.schemas.support_access import BreakGlassBody
 from app.schemas.support_access import CreateGrantBody
+from app.services.access import support_grant_queries as queries
 from app.services.access.support_access_service import coded_error
 from app.services.access.support_access_service import compute_status
 from app.utils.websocket_notify import send_ws_event
@@ -63,19 +62,12 @@ def _resolve_target(
         raise _invalid_target()
     try:
         if organization_uuid is not None:
-            org = (
-                db.query(Organization)
-                .filter(
-                    Organization.uuid == uuid_pkg.UUID(organization_uuid),
-                    Organization.is_active.is_(True),
-                )
-                .first()
-            )
+            org = queries.active_organization_by_uuid(db, uuid_pkg.UUID(organization_uuid))
             if org is None:
                 raise _invalid_target("Organization not found or inactive.")
             return org, None
         assert subject_user_uuid is not None
-        subject = db.query(User).filter(User.uuid == uuid_pkg.UUID(subject_user_uuid)).first()
+        subject = queries.user_by_uuid(db, uuid_pkg.UUID(subject_user_uuid))
     except ValueError:
         raise _invalid_target() from None
     if subject is None or not subject.is_active:
@@ -90,17 +82,11 @@ def _recipients(db: Session, grant: SupportAccessGrant, exclude_user_id: int) ->
     if grant.target_kind == "personal":
         ids = [grant.subject_user_id] if grant.subject_user_id is not None else []
     else:
-        rows = (
-            db.query(OrganizationMembership.user_id)
-            .join(User, User.id == OrganizationMembership.user_id)
-            .filter(
-                OrganizationMembership.organization_id == grant.organization_id,
-                OrganizationMembership.role == "org:admin",
-                User.is_active.is_(True),
-            )
-            .all()
+        ids = (
+            queries.active_org_admin_ids(db, int(grant.organization_id))
+            if grant.organization_id is not None
+            else []
         )
-        ids = [int(r[0]) for r in rows]
     return [i for i in ids if i != exclude_user_id]
 
 
@@ -212,19 +198,7 @@ def _decide(
 ) -> bool:
     """Apply a decision iff the grant is still undecided, unrevoked and unlapsed."""
     cutoff = datetime.now(UTC) - timedelta(hours=SUPPORT_ACCESS_PENDING_EXPIRY_HOURS)
-    result = db.execute(
-        update(SupportAccessGrant)
-        .where(
-            SupportAccessGrant.id == grant.id,
-            SupportAccessGrant.decision.is_(None),
-            SupportAccessGrant.grant_mode == "approved",
-            SupportAccessGrant.revoked_at.is_(None),
-            SupportAccessGrant.requested_at > cutoff,
-        )
-        .values(**values)
-        .returning(SupportAccessGrant.id)
-    )
-    won = result.first() is not None
+    won = queries.decide_grant(db, int(grant.id), values, cutoff)
     db.commit()
     db.expire(grant)
     return won
@@ -329,13 +303,9 @@ def revoke(
     """End a pending or active grant now. Idempotent on a grant that is already over."""
     if compute_status(grant) not in ("pending", "active"):
         return grant
-    result = db.execute(
-        update(SupportAccessGrant)
-        .where(SupportAccessGrant.id == grant.id, SupportAccessGrant.revoked_at.is_(None))
-        .values(revoked_at=datetime.now(UTC), revoked_by_user_id=actor.id)
-        .returning(SupportAccessGrant.id)
+    won = queries.revoke_grant(
+        db, int(grant.id), revoked_at=datetime.now(UTC), revoked_by=int(actor.id)
     )
-    won = result.first() is not None
     db.commit()
     db.expire(grant)
     if not won:

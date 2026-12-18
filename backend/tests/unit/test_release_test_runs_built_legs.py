@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 LIB = REPO_ROOT / "scripts" / "release" / "tested-legs-lib.sh"
 STAGE = REPO_ROOT / "scripts" / "release" / "60-test.sh"
 TAG = REPO_ROOT / "scripts" / "release" / "70-tag.sh"
-RELEASE = REPO_ROOT / "scripts" / "release.sh"
+RELEASE = REPO_ROOT / "scripts" / "release" / "release.sh"
 
 LEGS = (
     "backend\tu/opentranscribe-backend\tlinux/amd64\tu/b:v1-cuda-amd64\tsha256:back\n"
@@ -74,7 +74,9 @@ def test_the_stage_starts_on_the_legs_and_tag_reuses_the_same_check() -> None:
     assert re.search(r'fresh_stack_up "\$FRESH_NAME" .*\$OT_GATE_START_FLAGS', stage), (
         "starts on the legs"
     )
-    assert "legs.tsv" in stage and "./scripts/release.sh build" in stage, "no legs: precondition"
+    assert "legs.tsv" in stage and "./scripts/release/release.sh build" in stage, (
+        "no legs: precondition"
+    )
     assert "tested-legs-lib.sh" in stage and "tested-legs-lib.sh" in TAG.read_text(encoding="utf-8")
     assert not (REPO_ROOT / "scripts" / "release" / "image_parity.py").exists()
 

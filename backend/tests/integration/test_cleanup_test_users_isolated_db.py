@@ -1,4 +1,4 @@
-"""Integration proof for ``scripts/cleanup-test-users.py`` against a throwaway Postgres.
+"""Integration proof for ``scripts/dev/cleanup-test-users.py`` against a throwaway Postgres.
 
 Issue #601: the script had ZERO test coverage and three real bugs (see
 ``backend/tests/unit/test_cleanup_test_users_safety.py`` for the full writeup â€” Bug A: an
@@ -62,7 +62,7 @@ pytestmark = [
 ]
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO_ROOT / "scripts" / "cleanup-test-users.py"
+_SCRIPT = _REPO_ROOT / "scripts" / "dev" / "cleanup-test-users.py"
 _COMPOSE_FILE = _REPO_ROOT / "docker-compose.yml"
 _DB_USER = "postgres"
 
@@ -75,7 +75,7 @@ _NEAR_MISS_EMAIL = "testuserX@example.com"  # no literal '_' after 'testuser' â€
 
 _SEED_STATEMENTS = (
     # full_name and auth_type: the service-account tier matches full_name where auth_type is
-    # 'service' (scripts/cleanup-test-users.py), so a table without them fails every query.
+    # 'service' (scripts/dev/cleanup-test-users.py), so a table without them fails every query.
     (
         'CREATE TABLE "user" (id serial PRIMARY KEY, email text UNIQUE NOT NULL, '
         "full_name text, auth_type text NOT NULL DEFAULT 'local')"

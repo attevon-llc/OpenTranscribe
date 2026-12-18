@@ -7,7 +7,7 @@
 # job runs in the `ot-engine` service, and the app finds it through two variables the compose
 # file sets on every backend and worker: OT_ENGINE_URL (a name on the compose network) and
 # OT_ENGINE_INTERNAL_SECRET_FILE (the mounted secret). A gate phase runs on the HOST network
-# (--network host, scripts/gate-container-python.sh) and the engine publishes no port, so
+# (--network host, scripts/test/gate-container-python.sh) and the engine publishes no port, so
 # neither variable existed there and `engine_registered()` was false: every test that goes
 # through the engine failed "no engine is registered".
 #

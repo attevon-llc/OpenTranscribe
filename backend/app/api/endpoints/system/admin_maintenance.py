@@ -25,7 +25,6 @@ from app.models.user import User
 from app.services.access.request_context import RequestContext
 from app.services.accounts.account_security_service import assert_not_last_super_admin
 from app.services.accounts.user_queries import get_user_by_uuid
-from app.services.speakers.speaker_profile_queries import list_all_speaker_profiles
 from app.services.system import system_settings_service
 
 # No basicConfig here — this module is imported via the API router before
@@ -206,53 +205,6 @@ def start_media_duration_backfill(
 
     result = media_duration_backfill.delay(user_id=None, dry_run=dry_run)
     return {"status": "started", "task_id": str(result.id), "dry_run": dry_run}
-
-
-@router.post("/profile-embeddings/repair")
-def repair_profile_embeddings(
-    db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
-    current_user: User = Depends(get_current_admin_user),
-) -> dict:
-    """Recalculate all profile embeddings by averaging assigned speakers.
-
-    Fixes profiles where the embedding was stored from a single speaker
-    instead of the true centroid of all assigned speakers.
-    """
-    ctx.bypass.require_deployment_scope("Repairing profile embeddings")
-    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
-
-    profiles = list_all_speaker_profiles(db)
-    if not profiles:
-        return {"status": "ok", "message": "No profiles found", "total": 0}
-
-    profile_ids = [p.id for p in profiles]
-
-    # Privacy policy (#1280, plan D8): this recomputes voiceprints, so a profile whose owner
-    # scope has them off is skipped, never written. When EVERY profile is off there is
-    # nothing this request could do, and it says why (409) instead of reporting an empty ok.
-    from app.services.privacy.redact_view import voiceprints_disabled_error
-
-    skipped = ProfileEmbeddingService.profiles_off_by_policy(db, profile_ids)
-    if skipped and len(skipped) == len(profile_ids):
-        raise voiceprints_disabled_error(next(iter(skipped.values())))
-    allowed_ids = [pid for pid in profile_ids if pid not in skipped]
-    results = ProfileEmbeddingService.batch_update_profile_embeddings(db, allowed_ids)
-
-    success = sum(1 for v in results.values() if v)
-    failed = len(results) - success
-
-    logger.info(
-        f"Profile embedding repair: {success} updated, {failed} failed, "
-        f"{len(skipped)} skipped by privacy policy out of {len(profile_ids)}"
-    )
-    return {
-        "status": "ok",
-        "total": len(profile_ids),
-        "updated": success,
-        "failed": failed,
-        "skipped_by_policy": len(skipped),
-    }
 
 
 # =============================================================================

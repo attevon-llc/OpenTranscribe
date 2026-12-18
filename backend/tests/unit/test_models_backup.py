@@ -1,4 +1,4 @@
-"""Plan, secret exclusion, verification and card rendering of scripts/models-backup.py."""
+"""Plan, secret exclusion, verification and card rendering of scripts/ops/models-backup.py."""
 
 import hashlib
 import importlib.util
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "models-backup.py"
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "ops" / "models-backup.py"
 spec = importlib.util.spec_from_file_location("models_backup", SCRIPT)
 assert spec is not None and spec.loader is not None
 mb = importlib.util.module_from_spec(spec)

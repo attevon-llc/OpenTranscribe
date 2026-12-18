@@ -3,7 +3,7 @@
 No storage and no database: the listing, the query and the queue are recorders, so what is
 asserted is which session is queued and what is remembered about it. The query itself runs
 against Postgres in ``test_live_sweeper.py`` and ``test_live_session_query_plans.py``
-(``scripts/run-backend-tests.sh --throwaway-db``).
+(``scripts/test/run-backend-tests.sh --throwaway-db``).
 """
 
 from __future__ import annotations

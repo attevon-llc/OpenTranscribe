@@ -19,7 +19,6 @@ from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
-from fastapi.responses import Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -29,196 +28,17 @@ from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
 from app.auth.audit_events import AuditEventType
 from app.core.exceptions import DomainError
-from app.core.redaction_config import EffectiveRedactionConfig
 from app.db.base import get_db
-from app.models.media import MediaFile
 from app.models.user import User
-from app.services.access.platform_bypass import PlatformBypass
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 from app.services.audit.content_audit import AuditedResource
 from app.services.audit.content_audit import record_content_event
-from app.services.audit.content_audit import record_file_event
-from app.services.captions.subtitle_service import SubtitleService
 from app.services.files.download_events import DOCUMENT_EXPORT_ERRORS
-from app.services.redaction.export_policy import resolve_export_reveal
-from app.services.redaction.reveal_audit import audit_unredacted_reveal
-from app.utils.content_disposition import attachment_header
 from app.utils.download_names import download_base_name
-
-from .redaction_gate import _redaction_pending
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
-
-
-def _resolve_subtitle_redaction(
-    db: Session,
-    media_file: MediaFile,
-    current_user: User,
-    redact: bool,
-    organization_id: int | None = None,
-    bypass: PlatformBypass = PlatformBypass.none(),
-) -> tuple[EffectiveRedactionConfig, set[str]]:
-    """Resolve (cfg, reveal_categories) for a subtitle export.
-
-    Honors the admin forced-export lock: when ``export_locked`` is set, the original
-    can never be exported regardless of the ``redact`` flag.
-
-    Args:
-        organization_id: The requester's active tenant scope (``ctx.org_id``),
-            threaded into ``resolve_effective_config`` so a registered per-org
-            redaction floor (issue #982/#987) is actually consulted (#988).
-        bypass: The request's platform bypass; decides whether a non-owner admin may reveal.
-
-    Raises:
-        HTTPException: 503 when the redaction policy cannot be resolved.
-    """
-    try:
-        from app.services.redaction.config import resolve_effective_config
-
-        cfg = resolve_effective_config(db, current_user.id, organization_id=organization_id)
-    except Exception as e:
-        # FAIL CLOSED. Returning None skipped the `export_locked` branch three
-        # lines below and handed SubtitleService a None config, whose masking
-        # step early-returns — so the user downloaded a fully unredacted
-        # SRT/VTT/TXT even under the admin `force_export_redacted` floor.
-        # An export is unrecoverable once written to disk; refuse it instead.
-        logger.exception("Failed to resolve redaction config; refusing the subtitle export")
-        raise HTTPException(
-            status_code=503,
-            detail="Redaction policy is temporarily unavailable; export withheld.",
-        ) from e
-
-    reveal = resolve_export_reveal(
-        cfg,
-        reveal_requested=(redact is False),
-        is_owner=(media_file.user_id == current_user.id),
-        admin_reveal_allowed=bypass.admin_reveal_allowed,
-    )
-    # Audit the reveal, exactly as the transcript read does (issue #85). This path
-    # wrote NO audit event: an owner could download the unredacted original to disk —
-    # the more consequential of the two, because the file leaves the application —
-    # with nothing in the compliance trail. `api/CLAUDE.md` claimed both were audited
-    # until it was checked; the doc was corrected first and this is the code half.
-    audit_unredacted_reveal(media_file, current_user, reveal, surface="subtitle_export")
-    return cfg, reveal
-
-
-@router.get(
-    "/{file_uuid}/subtitles",
-    response_class=Response,
-    dependencies=[Depends(refuse_under_support_grant)],
-)
-def get_subtitles(
-    file_uuid: str,
-    request: Request,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-    include_speakers: bool = Query(True, description="Include speaker labels in subtitles"),
-    subtitle_format: str = Query("srt", description="Subtitle format (srt, webvtt, txt)"),
-    redact: bool = Query(True, description="Apply content redaction (owner/admin may disable)"),
-) -> Response:
-    """
-    Generate and download subtitles for a media file.
-
-    Returns subtitles in the requested format (SRT by default).
-    Supports: srt, webvtt, txt (plain text with timestamps).
-    """
-    # Get media file and check permissions (tenant-gated via ctx.org_id)
-    media_file = get_file_by_uuid_with_permission(
-        db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
-    )
-    file_id = media_file.id  # Get internal ID for subtitle generation
-
-    if media_file.status != "completed":
-        raise HTTPException(status_code=400, detail="Transcription not completed yet")
-
-    # Resolve read-time redaction (export honors the censor toggle + admin floor).
-    cfg, reveal = _resolve_subtitle_redaction(
-        db, media_file, current_user, redact, organization_id=ctx.org_id, bypass=ctx.bypass
-    )
-
-    # Withhold the export until detection has produced spans to apply. Note this
-    # is checked AFTER the reveal is resolved and ignores it: `?redact=false`
-    # reveals categories that were masked, and on an unscanned file there is
-    # nothing to reveal from — honoring it here would make the gate opt-out via a
-    # query parameter. Deliberately NOT an inline scan: a cold PII model load is
-    # ~10 s on a download request, and the transcript view already answers
-    # "not yet" for this file, so an export that scanned on demand would hand
-    # back content the page refused. 409 rather than the 503 above because the
-    # server is fine; the file is not ready, and that is a retryable state.
-    if _redaction_pending(db, cfg, media_file):
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "Content redaction has not finished for this file, so an export "
-                "could not be masked. Try again once detection completes."
-            ),
-        )
-
-    try:
-        # Generate subtitle content based on format
-        format_lower = subtitle_format.lower()
-        if format_lower == "webvtt":
-            subtitle_content = SubtitleService.generate_webvtt_content(
-                db, file_id, include_speakers, cfg, reveal
-            )
-        elif format_lower == "txt":
-            subtitle_content = SubtitleService.generate_txt_content(
-                db, file_id, include_speakers, cfg, reveal
-            )
-        else:
-            subtitle_content = SubtitleService.generate_srt_content(
-                db, file_id, include_speakers, cfg, reveal
-            )
-
-        if not subtitle_content.strip():
-            raise HTTPException(status_code=404, detail="No transcript available for this file")
-
-        # Determine content type based on format
-        content_type_map = {
-            "srt": "application/x-subrip",
-            "webvtt": "text/vtt",
-            "txt": "text/plain",
-        }
-        content_type = content_type_map.get(format_lower, "text/plain")
-
-        # Generate filename (filename column is nullable; fall back to the file UUID)
-        source_name = media_file.filename or str(media_file.uuid)
-        base_filename = download_base_name(source_name, live=bool(media_file.live))
-        filename = f"{base_filename}.{format_lower}"
-
-        record_file_event(
-            db,
-            request,
-            event=AuditEventType.CONTENT_EXPORT,
-            actor=current_user,
-            file=media_file,
-            details={"surface": "subtitles", "format": format_lower, "file_count": 1},
-            dedup=False,
-            bypass=ctx.bypass,
-        )
-        return Response(
-            content=subtitle_content,
-            media_type=content_type,
-            headers={
-                "Content-Disposition": attachment_header(filename),
-                "Content-Length": str(len(subtitle_content.encode("utf-8"))),
-            },
-        )
-
-    except (HTTPException, DomainError):
-        # The 404 raised above for an empty transcript is a deliberate status;
-        # the broad handler below turned it into a 500 whose detail embedded the
-        # 404's message.
-        raise
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
-    except Exception as e:
-        logger.exception(f"Failed to generate {subtitle_format} subtitles for file {file_uuid}")
-        raise HTTPException(status_code=500, detail="Failed to generate subtitles.") from e
 
 
 def _bulk_job_signature(user_id: int | None, nonce: str) -> str:

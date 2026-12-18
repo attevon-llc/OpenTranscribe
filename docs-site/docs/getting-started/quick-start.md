@@ -26,7 +26,7 @@ Before running the installer, ensure you have:
 3. Enough RAM and disk for your variant; see [Hardware Requirements](../installation/hardware-requirements.md)
 
 :::info[No HuggingFace account needed]
-Every model the engine uses, including the speaker detection models, is ungated, so there is no token to create and no agreement to accept. The installer downloads and verifies them for you (`scripts/download-models.sh`).
+Every model the engine uses, including the speaker detection models, is ungated, so there is no token to create and no agreement to accept. The installer downloads and verifies them for you (`scripts/ops/download-models.sh`).
 :::
 
 ## Installation Steps

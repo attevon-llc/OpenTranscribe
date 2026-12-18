@@ -724,11 +724,6 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         1,
         "our own ValueError from directory_sync_service.update_settings — a validator message",
     ),
-    "api/endpoints/files/subtitles.py::get_subtitles": (
-        1,
-        "narrow ValueError from our own SubtitleService generator, not a caught "
-        "third-party exception",
-    ),
     "api/endpoints/files/transcript_export.py::export_transcript": (
         1,
         "narrow ValueError from our own build_export_content service, not a caught "
@@ -1335,7 +1330,7 @@ def test_a_celery_result_is_never_read_into_a_response() -> None:
 
     A Celery task's return value lands in the result backend, so it is response-bound
     only if something reads it back. This application reads ``AsyncResult`` in exactly
-    two places and touches only ``.state`` — never ``.result``/``.get()``/``.wait()``.
+    one place and touches only ``.state`` — never ``.result``/``.get()``/``.wait()``.
     If that ever changes, the scan root is wrong and this is what says so, rather than
     the exclusion quietly becoming a hole.
     """
@@ -1375,9 +1370,9 @@ def test_a_celery_result_is_never_read_into_a_response() -> None:
 
     # Non-vacuity: a scan that found no AsyncResult binding at all would pass the
     # assertion below while proving nothing.
-    assert binding_count >= 2, (
-        "expected at least 2 AsyncResult bindings under app/ (they live in services/jobs/file_retry.py "
-        f"and services/jobs/stuck_file_recovery.py), found {binding_count} — either they moved or this "
+    assert binding_count >= 1, (
+        "expected an AsyncResult binding under app/ (it lives in services/jobs/stuck_file_recovery.py), "
+        f"found {binding_count} — either it moved or this "
         "guard stopped matching, and scanner 4's app/tasks/ exclusion is unproven"
     )
     assert not bindings, (

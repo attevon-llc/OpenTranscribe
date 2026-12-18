@@ -225,62 +225,6 @@ class YouTubeRateLimiter:
         except (RedisError, OSError, ValueError, TypeError) as e:
             logger.warning(f"Failed to record download: {e}", exc_info=True)
 
-    def get_remaining_quota(self, user_id: int, db: Session | None = None) -> dict:
-        """Get remaining downloads for user."""
-        policy = youtube_policy.current_youtube_policy(db)
-        if not policy.user_rate_limit_enabled:
-            return {
-                "hourly_remaining": -1,  # -1 = unlimited
-                "daily_remaining": -1,
-                "hourly_limit": -1,
-                "daily_limit": -1,
-            }
-
-        try:
-            client = self.redis
-            if client is None:
-                return {
-                    "hourly_remaining": -1,
-                    "daily_remaining": -1,
-                    "hourly_limit": -1,
-                    "daily_limit": -1,
-                }
-
-            now = datetime.now(UTC).timestamp()
-
-            # Hourly quota
-            hour_key = f"youtube:ratelimit:hour:{user_id}"
-            hour_ago = now - 3600
-            client.zremrangebyscore(hour_key, 0, hour_ago)
-            hourly_count = client.zcount(hour_key, hour_ago, now)
-
-            # Daily quota
-            day_key = f"youtube:ratelimit:day:{user_id}"
-            day_ago = now - 86400
-            client.zremrangebyscore(day_key, 0, day_ago)
-            daily_count = client.zcount(day_key, day_ago, now)
-
-            return {
-                # Clamped to 0: an unclamped `limit - count` goes negative once the
-                # count reaches/exceeds the limit (reachable via the check_rate_limit
-                # / record_download race, since the two are independent Redis round
-                # trips), and a value of exactly -1 is byte-identical to the sentinel
-                # this function uses elsewhere in this file to mean "unlimited" —
-                # which GET /files/youtube/quota documents as the -1 contract.
-                "hourly_remaining": max(0, policy.user_rate_limit_per_hour - hourly_count),
-                "daily_remaining": max(0, policy.user_rate_limit_per_day - daily_count),
-                "hourly_limit": policy.user_rate_limit_per_hour,
-                "daily_limit": policy.user_rate_limit_per_day,
-            }
-        except (RedisError, OSError, ValueError, TypeError) as e:
-            logger.warning(f"Failed to get quota: {e}", exc_info=True)
-            return {
-                "hourly_remaining": -1,
-                "daily_remaining": -1,
-                "hourly_limit": -1,
-                "daily_limit": -1,
-            }
-
 
 # Singleton instance
 youtube_rate_limiter = YouTubeRateLimiter()

@@ -36,12 +36,12 @@ was finding nothing at all.
   `name`/`title` payloads, and values typed into a name field all need a `uuid4`/random
   suffix. `admin@example.com` / `password`, `nonexistent@example.com`,
   `nosuchuser-e2e@example.com` and the `ldap-*`/`kc-*` IdP fixtures are the allow-listed
-  shared identities. `scripts/cleanup-test-users.py`'s `ORPHAN_PATTERNS` is the backstop for
+  shared identities. `scripts/dev/cleanup-test-users.py`'s `ORPHAN_PATTERNS` is the backstop for
   runs that die mid-flight — **add your prefix there in the same commit** (`mfa-e2e-` was
   missing for as long as `test_mfa.py` leaked one account per run). For everything that is
   NOT a user email — uploaded media filenames, collection/tag/watch-source/speaker-profile
   names, chat conversation titles — the equivalent backstop is
-  `scripts/cleanup-test-data.py` (issue #629), registered in
+  `scripts/dev/cleanup-test-data.py` (issue #629), registered in
   `backend/tests/unit/test_cleanup_test_data_safety.py`'s prefix-registration gate: a new
   `..._PREFIX = "foo-"` constant anywhere under `backend/tests` that isn't in that script's
   `MEDIA_FILENAME_SPECS`/`NAME_PREFIXES` fails the fast unit suite, not silently leaked
@@ -50,8 +50,8 @@ was finding nothing at all.
   a reuse of `test_chat.py`'s `_unique()`, which also names LLM provider configs and would be
   wrong to prefix the same way. Both scripts are unconditionally invoked (Tier A only, via
   `cleanup-test-data.py --execute-unambiguous`) at the start AND, from an EXIT trap, at the
-  end of `scripts/run-integration-tests.sh` and `scripts/e2e/run-e2e.sh` (and once, after all
-  phases, by `scripts/run-dev-tests.sh`), degrading rather than blocking the run on failure
+  end of `scripts/test/run-integration-tests.sh` and `scripts/test/e2e/run-e2e.sh` (and once, after all
+  phases, by `scripts/test/run-dev-tests.sh`), degrading rather than blocking the run on failure
   and never changing its exit code; `OT_SKIP_TEST_DATA_SWEEP=1` is the escape hatch. See
   "Cleaning up after tests" below for the rest of the rule.
 - **Negative-login tests must use a nonexistent account** (`nonexistent@example.com`,
@@ -136,7 +136,7 @@ Four more rules from issue #1222:
   `docker`/`opentr.sh` on PATH (`unit/test_pki_leg_teardown.py`); a trap you only read is not a
   trap you have seen fire.
 
-**The sweep** — `scripts/cleanup-test-data.py` (dry run by default; `--execute-unambiguous`
+**The sweep** — `scripts/dev/cleanup-test-data.py` (dry run by default; `--execute-unambiguous`
 Tier A; `--execute` adds Tier B; `--planes` selects; `--min-age-minutes N`). Rows go through the
 app's own DELETE endpoints; store planes re-check each name at the point of deletion and refuse
 production names, unregistered names, anything younger than the liveness cutoff, and a run whose
@@ -145,14 +145,14 @@ exported `*_PORT`s point at different stacks. Unattended: `./opentr.sh test-clea
 
 ```bash
 POSTGRES_PORT=5376 OPENSEARCH_PORT=5380 MINIO_PORT=5378 E2E_BACKEND_URL=http://localhost:5374 \
-  backend/venv/bin/python scripts/cleanup-test-data.py            # read the dry run first
+  backend/venv/bin/python scripts/dev/cleanup-test-data.py            # read the dry run first
 ./opentr.sh test-cleanup --fresh v060 --dry-run                     # same, ports resolved for you
 ```
 
 ## Before you debug a "flaky" E2E test, rule out the STACK (issue #431)
 
 Three separate mystifying per-test failures all turned out to be the environment, not the
-tests. `scripts/e2e/run-e2e.sh` only checked that **ports 5173/5174 were open** — and a
+tests. `scripts/test/e2e/run-e2e.sh` only checked that **ports 5173/5174 were open** — and a
 restarting container keeps its published port open, so that check passed throughout. A
 stack preflight in `e2e/conftest.py` (run once, by the controller, before any xdist worker
 starts: `session_guards.py`) now catches both causes in ~3.4 s:
@@ -183,9 +183,9 @@ an_already_shared_tag` passed throughout, because a broken store produces absenc
 Tests in `backend/tests/e2e/` (auth, gallery, upload, search, settings, transcript editing, visual). Requires dev environment running (`./opentr.sh start dev`).
 
 ```bash
-./scripts/e2e/run-e2e.sh                                        # full suite, headless
-./scripts/e2e/run-e2e-smoke.sh                                  # quick subset
-./scripts/e2e/run-e2e.sh -m upload                              # by marker (upload/search/settings/transcription/gallery/auth/visual)
+./scripts/test/e2e/run-e2e.sh                                        # full suite, headless
+./scripts/test/e2e/run-e2e-smoke.sh                                  # quick subset
+./scripts/test/e2e/run-e2e.sh -m upload                              # by marker (upload/search/settings/transcription/gallery/auth/visual)
 DISPLAY=:11 pytest backend/tests/e2e/ -v --headed               # visible on XRDP
 ```
 Fixtures, markers, and the `RUN_*` gates: `backend/tests/CLAUDE.md`. Test creds `admin@example.com` / `password`. **E2E suites must never persist changes to dev data** — upload tests delete what they create; edit tests use the cancel path.
@@ -194,7 +194,7 @@ Auth-vs-testing rules: the **dev stack relaxes auth security limits** (`deploy/c
 
 ## Visual phase: corpus surfaces are measured elsewhere
 
-`gallery`, `file_detail`, `speakers` and `search` (light and dark) photograph the seeded visual corpus and exist only on the stack `scripts/e2e/update-visual-baselines.sh` builds. They carry the `visual_corpus` marker, and `run-e2e.sh`'s visual phase runs `-m "visual and not visual_corpus"`: deselected, not skipped, and the phase's skip ceiling is 0. They are **measured** by `./scripts/e2e/update-visual-baselines.sh --check` (same capture on the isolated stack, prints the CHANGED/identical table, exits 5 on any change, restores the committed baselines, writes no sidecar, needs no `--reason`). Run it before a release or after a UI change; the shared-stack gate does not cover those surfaces.
+`gallery`, `file_detail`, `speakers` and `search` (light and dark) photograph the seeded visual corpus and exist only on the stack `scripts/test/e2e/update-visual-baselines.sh` builds. They carry the `visual_corpus` marker, and `run-e2e.sh`'s visual phase runs `-m "visual and not visual_corpus"`: deselected, not skipped, and the phase's skip ceiling is 0. They are **measured** by `./scripts/test/e2e/update-visual-baselines.sh --check` (same capture on the isolated stack, prints the CHANGED/identical table, exits 5 on any change, restores the committed baselines, writes no sidecar, needs no `--reason`). Run it before a release or after a UI change; the shared-stack gate does not cover those surfaces.
 
 ## Failure evidence
 

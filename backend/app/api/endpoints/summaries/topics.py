@@ -28,12 +28,10 @@ from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
 from app.api.hold_refusal import audit_hold_refusals
 from app.api.hold_refusal import refuse_if_frozen
-from app.core.constants.tags import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
 from app.models.user import User
-from app.schemas.topic import ApplyTopicSuggestionsRequest
 from app.schemas.topic import ExtractTopicsRequest
 from app.schemas.topic import RetroactiveAutoLabelRequest
 from app.schemas.topic import SuggestedCollection
@@ -246,66 +244,6 @@ def retroactive_auto_label(
 # =============================================================================
 
 
-@router.post("/{file_uuid}/auto-label", dependencies=[Depends(refuse_under_support_grant)])
-def auto_label_single_file(
-    file_uuid: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-) -> dict:
-    """Apply auto-labeling to a single file's pending suggestions."""
-    media_file = get_file_by_uuid_with_permission(
-        db,
-        file_uuid,
-        current_user.id,
-        bypass=ctx.bypass,
-        organization_id=ctx.org_id,
-        min_permission="editor",
-    )
-    refuse_if_frozen(db, int(media_file.id), actor=current_user, action="auto_label")
-
-    from app.services.tags.auto_label_service import AutoLabelService
-    from app.services.tags.auto_label_settings import get_user_auto_label_settings
-
-    service = AutoLabelService(db)
-    user_settings = get_user_auto_label_settings(db, current_user.id)
-
-    if not user_settings.get("enabled"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Auto-labeling is disabled in your settings",
-        )
-
-    suggestion = suggestion_for_file(db, media_file.id)
-
-    if not suggestion:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No AI suggestions found for this file",
-        )
-
-    result = service.auto_apply_suggestions(
-        media_file=media_file,
-        suggestion=suggestion,
-        user_id=current_user.id,
-        confidence_threshold=user_settings.get(
-            "confidence_threshold", DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
-        ),
-        apply_tags=user_settings.get("tags_enabled", True),
-        apply_collections=user_settings.get("collections_enabled", True),
-    )
-
-    return {
-        "message": "Auto-labeling applied",
-        "tags_applied": len(result["auto_applied_tags"]),
-        "collections_applied": len(result["auto_applied_collections"]),
-        "tags_skipped": len(result["skipped_tags"]),
-        "collections_skipped": len(result["skipped_collections"]),
-        "tags_failed": len(result["failed_tags"]),
-        "collections_failed": len(result["failed_collections"]),
-    }
-
-
 @router.get(
     "/{file_uuid}/suggestions",
     response_model=TopicSuggestionResponse,
@@ -455,75 +393,6 @@ def extract_topics(
         "message": "AI suggestion extraction started",
         "task_id": task.id,
         "file_uuid": file_uuid,
-    }
-
-
-@router.post(
-    "/{file_uuid}/apply",
-    response_model=dict,
-    dependencies=[Depends(refuse_under_support_grant)],
-)
-def apply_topic_suggestions(
-    file_uuid: str,
-    request_data: ApplyTopicSuggestionsRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-) -> dict[str, int | str]:
-    """
-    Apply user-approved AI suggestions
-
-    This endpoint tracks what the user has accepted for analytics.
-    The actual tag/collection creation happens in the frontend.
-
-    Args:
-        file_uuid: Media file UUID
-        request_data: User's acceptance decisions
-        db: Database session
-        current_user: Authenticated user
-
-    Returns:
-        Summary of actions taken
-    """
-    # Get file and verify permission (tenant-gated via ctx.org_id)
-    media_file = get_file_by_uuid_with_permission(
-        db,
-        file_uuid,
-        current_user.id,
-        bypass=ctx.bypass,
-        organization_id=ctx.org_id,
-        min_permission="editor",
-    )
-    refuse_if_frozen(db, int(media_file.id), actor=current_user, action="topic_apply")
-    file_id = media_file.id
-
-    # Get suggestion
-    suggestion = suggestion_for_file(db, file_id)
-
-    if not suggestion:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"No AI suggestions found for file {file_uuid}",
-        )
-
-    # Track user decisions
-    extraction_service = TopicExtractionService(db)
-    success = extraction_service.apply_suggestions(
-        suggestion_id=suggestion.id,
-        accepted_collections=request_data.accepted_collections,
-        accepted_tags=request_data.accepted_tags,
-    )
-
-    if not success:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to track suggestions",
-        )
-
-    return {
-        "message": "Suggestions tracked successfully",
-        "collections_added": len(request_data.accepted_collections),
-        "tags_added": len(request_data.accepted_tags),
     }
 
 

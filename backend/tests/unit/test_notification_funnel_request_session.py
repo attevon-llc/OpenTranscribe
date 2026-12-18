@@ -222,26 +222,6 @@ def test_an_unreadable_youtube_policy_rolls_back_the_borrowed_session():
     db.rollback.assert_called_once_with()
 
 
-def test_the_rate_limiter_reads_its_policy_through_the_given_session(monkeypatch):
-    from app.services.media_sources import youtube_policy
-    from app.services.media_sources.youtube_rate_limiter import YouTubeRateLimiter
-
-    seen: list[object] = []
-
-    def policy(db: object = None) -> Any:
-        seen.append(db)
-        return MagicMock(user_rate_limit_enabled=False)
-
-    monkeypatch.setattr(youtube_policy, "current_youtube_policy", policy)
-    limiter = YouTubeRateLimiter()
-    db = MagicMock()
-
-    assert limiter.check_rate_limit(1, db) == (True, "", None)
-    limiter.record_download(1, db)
-    limiter.get_remaining_quota(1, db)
-    assert seen == [db, db, db]
-
-
 def test_the_servable_model_check_reads_the_catalog_profile_through_the_session(monkeypatch):
     from app.services.local_models import model_choice
 

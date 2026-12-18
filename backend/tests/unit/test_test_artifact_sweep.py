@@ -1,4 +1,4 @@
-"""Safety proofs for the store planes of ``scripts/cleanup-test-data.py`` (issue #1195).
+"""Safety proofs for the store planes of ``scripts/dev/cleanup-test-data.py`` (issue #1195).
 
 ``scripts/lib/test_artifact_sweep.py`` decides which OpenSearch indexes, MinIO buckets and
 objects, Postgres databases, ``/tmp`` entries and docker resources a sweep may delete. Every

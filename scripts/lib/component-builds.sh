@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/docker-build-push.sh: the per-component build functions (one architecture
+# Sourced by scripts/build/docker-build-push.sh: the per-component build functions (one architecture
 # leg per call, then the index). They use the script's globals (BUILD_MODE, VERSION_FULL,
 # COMPONENT_*, REPO_*) and helpers (build_announce, build_leg_tag, build_identity_labels, ...).
 
@@ -105,8 +105,8 @@ build_backend_lite() {
 # (component_repo) with its own capability and platforms in COMPONENT_PLATFORMS, and the same
 # leg/index scheme as the backend. The build arguments (patched-crate contexts,
 # ENGINE_TARGET_CACHE_ID, ENGINE_BUILD_JOBS, the component's cargo features and Dockerfile stage)
-# come from scripts/engine-image-build.sh --component, so a published engine is built the way a
-# local one is. The build context is the repository root (engine/docker/Dockerfile copies from it).
+# come from scripts/engine/engine-image-build.sh --component, so a published engine is built the way a
+# local one is. The build context is the repository root (engine/Dockerfile.prod copies from it).
 build_engine() {
     local component="${1:-engine}"
     local repo
@@ -114,13 +114,13 @@ build_engine() {
     build_announce "Building ${component} image" "${component}" || return 0
 
     local engine_build_args
-    mapfile -t engine_build_args < <(./scripts/engine-image-build.sh --component "${component}" --print-build-args) || return 1
+    mapfile -t engine_build_args < <(./scripts/engine/engine-image-build.sh --component "${component}" --print-build-args) || return 1
 
     local legs=()
     local arch leg_tag
     while IFS= read -r arch; do
         [ -n "${arch}" ] || continue
-        leg_tag="$(build_one_leg "${component}" "${repo}" "." "engine/docker/Dockerfile" "${arch}" "${engine_build_args[@]}")" || return 1
+        leg_tag="$(build_one_leg "${component}" "${repo}" "." "engine/Dockerfile.prod" "${arch}" "${engine_build_args[@]}")" || return 1
         legs+=("${leg_tag}")
     done < <(build_platform_list "${component}")
 
@@ -172,7 +172,7 @@ build_docs() {
 
     cd docs-site || return 1
 
-    # OT_VERSION drives the homepage version badge. docs-site/Dockerfile has
+    # OT_VERSION drives the homepage version badge. docs-site/Dockerfile.prod has
     # declared this ARG all along and this script never passed it, so every
     # published opentranscribe-docs image rendered an empty badge — the badge only
     # ever worked for local `opentr.sh` builds, which do pass it.

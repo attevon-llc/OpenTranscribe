@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "demo" / "generate_demo_conversations.py"
+SCRIPT = REPO_ROOT / "scripts" / "ops" / "demo" / "generate_demo_conversations.py"
 
 
 @pytest.fixture(scope="module")
@@ -89,7 +89,9 @@ def test_prompts_naming_items_outside_the_bundle_are_split_out_not_fatal(gen):
 
 
 def test_the_shipped_prompts_name_no_item_that_was_dropped(gen):
-    prompts = json.loads((REPO_ROOT / "demo" / "conversation-prompts.json").read_text("utf-8"))
+    prompts = json.loads(
+        (REPO_ROOT / "deploy" / "demo" / "conversation-prompts.json").read_text("utf-8")
+    )
     named = {i for conv in prompts["conversations"] for i in conv["items"]}
 
     dropped = {"nasa-edu-black-hole-simulation", "nasa-earth-from-orbit-2013"}

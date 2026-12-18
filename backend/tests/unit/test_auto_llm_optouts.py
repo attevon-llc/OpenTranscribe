@@ -14,8 +14,6 @@ from contextlib import contextmanager
 from datetime import UTC
 from datetime import datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
-from unittest.mock import patch
 
 import pytest
 from fastapi import status
@@ -23,7 +21,6 @@ from fastapi import status
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
-from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
 from app.services.jobs.task_detection_service import TaskDetectionService
 from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
@@ -212,30 +209,6 @@ def test_an_explicit_speaker_llm_stage_ignores_the_switch(db_session, normal_use
     _user_pref(db_session, normal_user, "speaker_attribute_detection_enabled", "false")
     _dispatch_speaker_attributes(fid, normal_user.id, ["speaker_llm"])
     assert _names(queued) == ["llm_speaker_id"]
-
-
-def test_manual_identify_speakers_button_works_with_the_switch_off(
-    client, user_token_headers, normal_user, db_session
-):
-    _user_pref(db_session, normal_user, SPEAKER_KEY, "false")
-    mf = _media_file(db_session, normal_user)
-    db_session.add(Speaker(user_id=normal_user.id, media_file_id=mf.id, name="SPEAKER_00"))
-    db_session.commit()
-    with (
-        patch(
-            "app.api.endpoints.summaries.summarization.is_llm_available",
-            new=AsyncMock(return_value=True),
-        ),
-        patch(
-            "app.api.endpoints.summaries.summarization.identify_speakers_llm_task.delay"
-        ) as delay,
-    ):
-        delay.return_value.id = "t-1"
-        response = client.post(
-            f"/api/files/{mf.uuid}/identify-speakers", headers=user_token_headers
-        )
-    assert response.status_code == status.HTTP_200_OK
-    delay.assert_called_once_with(file_uuid=str(mf.uuid))
 
 
 # --- topic extraction --------------------------------------------------------------------

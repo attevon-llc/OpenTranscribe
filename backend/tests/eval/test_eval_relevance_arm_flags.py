@@ -26,7 +26,7 @@ pytestmark = [pytest.mark.unit]
 
 
 def _rag_bench() -> SimpleNamespace:
-    scripts_dir = Path(__file__).resolve().parents[3] / "scripts"
+    scripts_dir = Path(__file__).resolve().parents[3] / "scripts" / "bench"
     sys.path.insert(0, str(scripts_dir))
     try:
         from rag_bench import compare

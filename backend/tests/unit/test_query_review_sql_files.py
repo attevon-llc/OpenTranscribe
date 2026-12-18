@@ -1,6 +1,6 @@
 """Every replayable query-review SQL file must plan against the real schema (issue #1337).
 
-``scripts/perf/query-review/queries/*.sql`` are replayed by ``explain.sh`` on a perf stack hours
+``scripts/bench/perf/query-review/queries/*.sql`` are replayed by ``explain.sh`` on a perf stack hours
 into a run; a column typo found there wastes the run. Plain ``EXPLAIN`` (no ANALYZE) parses and
 plans each one on the shared test DB, so a schema rename breaks this test instead.
 """
@@ -12,7 +12,9 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
-QUERIES = Path(__file__).resolve().parents[3] / "scripts" / "perf" / "query-review" / "queries"
+QUERIES = (
+    Path(__file__).resolve().parents[3] / "scripts" / "bench" / "perf" / "query-review" / "queries"
+)
 FILES = sorted(QUERIES.glob("*.sql"))
 
 

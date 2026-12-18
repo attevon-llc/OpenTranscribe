@@ -1,6 +1,6 @@
 """Paired arm comparison for the #532 hybrid-summary measurement (plan unit U7).
 
-Input is two or more probe runs (``scripts/probe_chat_rag.py``'s full-fidelity
+Input is two or more probe runs (``scripts/bench/probe_chat_rag.py``'s full-fidelity
 ``results.json``, one list of per-question records per arm). Output is a metrics-only
 document: the per-arm USED / OFFERED / content coverage, the paired per-question
 differences with a seeded bootstrap 95% CI, the applied-checks, and the pre-registered

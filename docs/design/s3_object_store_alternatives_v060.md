@@ -121,7 +121,7 @@ Line numbers are against `46bce654c`.
 | Console on :9001 behind `/minio/` | `docker-compose.yml:74, 87`, nginx `location ^~ /minio/` | cosmetic |
 | `mc` **inside the MinIO container** (ETag snapshot that proves no object mutation across an upgrade) | `scripts/release-tests/test-upgrade.sh:1058-1062, 1084-1090` | Silo ships `mcli` with an `mc` alias (claimed). Fails soft to `[]` otherwise |
 | `mc` in operator docs | `docs-site/docs/operations/backup-restore.md:314-333, 454-488`, `production-deployment.md:338-339` | docs only. `quay.io/minio/mc` in docs is now unpullable too |
-| Image pin references | `docker-compose.yml:62`, `scripts/uninstall-offline-package.sh:269, 291`, `README-OFFLINE.md:598`, `docs-site/docs/installation/offline-installation.md:60, 70`, `backend/tests/unit/test_minio_image_registry.py` | must move together |
+| Image pin references | `docker-compose.yml:62`, `scripts/ops/uninstall-offline-package.sh:269, 291`, `README-OFFLINE.md:598`, `docs-site/docs/installation/offline-installation.md:60, 70`, `backend/tests/unit/test_minio_image_registry.py` | must move together |
 
 Settings surface (`backend/app/core/config.py`): `MINIO_ROOT_USER/PASSWORD/HOST/PORT/SECURE` at
 `:522-526`, `STORAGE_BACKEND` (`minio|s3`) at `:551`, `S3_*` at `:554-578`,
@@ -194,7 +194,7 @@ not recorded in this public-repo file.
     base. The UBI EULA permits redistribution; I did not re-read it for this report.
 - **Trademark:** AGPL grants no trademark rights. Silo renamed away from "MinIO" for exactly this
   kind of reason. Avoid `davidamacey/minio`.
-- **Existing gap, independent of this decision:** `scripts/build-offline-package.sh` already
+- **Existing gap, independent of this decision:** `scripts/build/build-offline-package.sh` already
   `docker save`s the MinIO image into the offline tarball (`:116-127`). That **is** conveyance,
   and the repo `NOTICE` names no MinIO, mc or UBI attribution or source offer. Fix this whichever
   store ships, for whichever image the offline package carries.

@@ -123,7 +123,7 @@ def test_engine_service_is_hardened_and_drains_before_docker_kills_it() -> None:
     drain = _defaults()["shutdown"]["drain_s"]
     assert grace > drain, f"stop_grace_period {grace}s must exceed shutdown.drain_s {drain}s"
     assert service["image"].startswith("${OT_ENGINE_IMAGE:-")
-    assert service["build"]["dockerfile"] == "engine/docker/Dockerfile"
+    assert service["build"]["dockerfile"] == "engine/Dockerfile.prod"
     assert service["build"]["args"] == {
         "ENGINE_BUILD_JOBS": "${ENGINE_BUILD_JOBS:-}",
         "ENGINE_TARGET_CACHE_ID": "${ENGINE_TARGET_CACHE_ID:-engine-target-${PWD}}",
@@ -246,14 +246,14 @@ def test_every_directory_the_engine_writes_is_on_a_writable_mount_outside_the_sc
 
 
 def test_the_image_owns_the_spool_directory_the_named_volume_will_copy() -> None:
-    dockerfile = (ROOT / "engine" / "docker" / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "engine" / "Dockerfile.prod").read_text(encoding="utf-8")
     assert re.search(r"install -d -o 1000 -g 999 .*/var/lib/ot-engine/spool", dockerfile)
 
 
 def test_the_runtime_image_has_the_ca_store_models_pull_verifies_tls_with() -> None:
     """`ot-engine models pull` runs in this image; reqwest's rustls verifier reads the system
     roots and refuses to build a client without any ("builder error" before any request)."""
-    dockerfile = (ROOT / "engine" / "docker" / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "engine" / "Dockerfile.prod").read_text(encoding="utf-8")
     runtime = dockerfile[dockerfile.index(" AS runtime") :]
     code = "\n".join(line for line in runtime.splitlines() if not line.lstrip().startswith("#"))
     assert re.search(r"apt-get install[^\n]*\bca-certificates\b", code), (
@@ -268,7 +268,7 @@ def test_the_runtime_image_carries_a_pinned_cublas_and_cublaslt_where_the_loader
     image installs no CUDA toolkit, so without libcublas every device text role (embeddings,
     rerank, toxicity, PII) faulted at load, "could not load the cuBLAS shared library", while
     the image build, which only looked for cuBLASLt, passed."""
-    dockerfile = (ROOT / "engine" / "docker" / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "engine" / "Dockerfile.prod").read_text(encoding="utf-8")
     code = "\n".join(line for line in dockerfile.splitlines() if not line.lstrip().startswith("#"))
     assert re.search(r"CUBLAS_WHEEL_SHA256=[0-9a-f]{64}\b", code), "the wheel is pinned by sha256"
     assert "sha256sum -c" in code

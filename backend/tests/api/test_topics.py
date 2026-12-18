@@ -5,8 +5,6 @@ Covers ``topics.py`` (mounted at ``/api/files``):
 - ``GET    /api/files/{uuid}/suggestions``   (get; no-suggestion 204)
 - ``DELETE /api/files/{uuid}/suggestions``   (dismiss → status 'rejected')
 - ``POST   /api/files/{uuid}/extract``       (LLM-gated; not-configured 400)
-- ``POST   /api/files/{uuid}/apply``         (track accepted suggestions)
-- ``POST   /api/files/{uuid}/auto-label``    (auto-apply; disabled 400 / 404)
 - ``POST   /api/files/batch-extract``        (no-valid-files 400)
 - ``POST   /api/files/retroactive-auto-label`` (+ status)
 
@@ -135,35 +133,6 @@ def test_dismiss_suggestions_none_404(client, user_token_headers, normal_user, d
 
 
 # ---------------------------------------------------------------------------
-# POST /{uuid}/apply  (track accepted)
-# ---------------------------------------------------------------------------
-
-
-def test_apply_suggestions_happy(client, user_token_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user)
-    _make_suggestion(db_session, normal_user, mf)
-    response = client.post(
-        f"/api/files/{mf.uuid}/apply",
-        headers=user_token_headers,
-        json={"accepted_tags": ["budget"], "accepted_collections": []},
-    )
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["tags_added"] == 1
-    assert body["collections_added"] == 0
-
-
-def test_apply_suggestions_none_404(client, user_token_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user)
-    response = client.post(
-        f"/api/files/{mf.uuid}/apply",
-        headers=user_token_headers,
-        json={"accepted_tags": [], "accepted_collections": []},
-    )
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-
-
-# ---------------------------------------------------------------------------
 # POST /{uuid}/extract  (LLM-gated; not configured on this stack → 400)
 # ---------------------------------------------------------------------------
 
@@ -187,32 +156,6 @@ def test_extract_llm_not_configured_400(client, user_token_headers, normal_user,
 
 def test_extract_nonexistent_404(client, user_token_headers):
     response = client.post(f"/api/files/{uuid.uuid4()}/extract", headers=user_token_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-
-
-# ---------------------------------------------------------------------------
-# POST /{uuid}/auto-label
-# ---------------------------------------------------------------------------
-
-
-def test_auto_label_no_suggestion_404(client, user_token_headers, normal_user, db_session):
-    """When auto-labeling is enabled but the file has no suggestion → 404.
-
-    (If the user's auto-label setting is disabled, the endpoint returns 400
-    first; either way no suggestion exists so we accept both gated outcomes.)
-    """
-    mf = _make_file(db_session, normal_user)
-    response = client.post(f"/api/files/{mf.uuid}/auto-label", headers=user_token_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND, response.text
-    if response.status_code == status.HTTP_404_NOT_FOUND:
-        assert response.json()["detail"] == "No AI suggestions found for this file"
-    else:
-        assert response.json()["detail"] == "Auto-labeling is disabled in your settings"
-
-
-def test_auto_label_other_user_403(client, other_user_auth_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user)
-    response = client.post(f"/api/files/{mf.uuid}/auto-label", headers=other_user_auth_headers)
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
 

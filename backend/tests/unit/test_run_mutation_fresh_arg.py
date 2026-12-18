@@ -7,7 +7,7 @@ import stat
 import subprocess
 from pathlib import Path
 
-_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "run-mutation-tests.sh"
+_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "test" / "run-mutation-tests.sh"
 
 
 def _run(tmp_path: Path, *args: str):

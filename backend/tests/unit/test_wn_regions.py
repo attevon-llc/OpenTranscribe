@@ -1,4 +1,4 @@
-"""Supplied speech regions for the faster-whisper oracle (scripts/wn_oracle/wn_regions.py).
+"""Supplied speech regions for the faster-whisper oracle (scripts/bench/wn_oracle/wn_regions.py).
 
 The oracle keeps the pipeline's packing and word-time restoration and replaces only the VAD
 stage, so the windows it decodes are the ones ``regions.py windows`` wrote.

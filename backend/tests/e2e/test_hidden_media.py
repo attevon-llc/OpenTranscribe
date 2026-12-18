@@ -6,7 +6,7 @@ out of the default gallery (and the API list) while it stays readable by direct 
 upload (``owned_media_factory``), deleted on teardown, so no hide row or file outlives the test.
 
 Run:
-    ./scripts/e2e/run-e2e.sh backend/tests/e2e/test_hidden_media.py
+    ./scripts/test/e2e/run-e2e.sh backend/tests/e2e/test_hidden_media.py
     DISPLAY=:11 pytest backend/tests/e2e/test_hidden_media.py -v --headed
 """
 

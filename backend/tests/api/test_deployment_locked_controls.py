@@ -3,7 +3,7 @@
 A capability resolver can lock settings the deployment owns. Each key below is
 checked where the value is actually USED, not only where the UI renders it:
 
-- ``url_ingest``: ``POST /files/process-url`` and ``GET /files/youtube/quota`` 404.
+- ``url_ingest``: ``POST /files/process-url`` 404.
 - ``transcription.model_choice``: a client ``whisper_model`` on prepare, complete
   and reprocess is ignored, so a lightweight model cannot route a file to CPU.
 - ``transcription.diarization_source`` / ``transcription.advanced``: writes are
@@ -88,24 +88,6 @@ class TestUrlIngest:
             json={"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"},
         )
         assert response.status_code == status.HTTP_404_NOT_FOUND
-
-    def test_youtube_quota_404_when_off(self, client, user_token_headers, caps_off):
-        caps_off("url_ingest")
-        response = client.get("/api/files/youtube/quota", headers=user_token_headers)
-        assert response.status_code == status.HTTP_404_NOT_FOUND
-
-    def test_off_applies_to_platform_admins_too(self, client, super_admin_token_headers, caps_off):
-        caps_off("url_ingest")
-        response = client.get("/api/files/youtube/quota", headers=super_admin_token_headers)
-        assert response.status_code == status.HTTP_404_NOT_FOUND
-
-    def test_youtube_quota_reachable_by_default(self, client, user_token_headers):
-        with patch(
-            "app.services.media_sources.youtube_rate_limiter.youtube_rate_limiter.get_remaining_quota",
-            return_value={"hourly_remaining": -1},
-        ):
-            response = client.get("/api/files/youtube/quota", headers=user_token_headers)
-        assert response.status_code == status.HTTP_200_OK
 
 
 # ---------------------------------------------------------------------------

@@ -506,7 +506,7 @@ def _prepare_context(
     be held across the rewrite (an LLM round trip), the counted tier's
     OpenSearch aggregation and retrieval (OpenSearch + cross-encoder + Redis) —
     the shape that queues every ``ALTER TABLE`` behind a chat turn and hangs an
-    Alembic upgrade mid-release. ``scripts/audit-session-lifetime.py`` gates it.
+    Alembic upgrade mid-release. ``scripts/guards/audit-session-lifetime.py`` gates it.
 
     The phases, in order:
 

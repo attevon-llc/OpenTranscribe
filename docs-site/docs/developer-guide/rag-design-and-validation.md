@@ -389,7 +389,7 @@ nobody re-implements a solved problem and everyone can tell which parts are deli
 | What it does | What runs it |
 |---|---|
 | local LLM serving | **vLLM**, OpenAI-compatible (Gemma 4 E4B AWQ 4-bit in testing) |
-| LLM-free testing | `scripts/mock-llm-server.py` — real OpenAI-compatible server, canned tokens only |
+| LLM-free testing | `scripts/test/mock-llm-server.py` — real OpenAI-compatible server, canned tokens only |
 
 
 ### Packages: how we choose, and what we rejected

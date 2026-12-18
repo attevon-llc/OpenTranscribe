@@ -90,7 +90,6 @@ def test_custom_vocabulary_writes_commit_once(commits_for):
     assert created.status_code == 201, created.text
     assert n == 1
 
-    assert commits_for("DELETE", "/api/custom-vocabulary/all?domain=legal")[1] == 1
     listed, n = commits_for("GET", "/api/custom-vocabulary")
     assert listed.status_code == 200 and n == 0
 

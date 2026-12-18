@@ -117,7 +117,7 @@ describe('button variants carry the base .btn class', () => {
 describe('panel section headings are sentence-case muted labels', () => {
   /** Selectors converted from uppercase micro-labels. Chips, badges and table headers stay uppercase. */
   const HEADINGS: [string, string][] = [
-    ['components/gallery/FilterSidebar.svelte', '.filter-section h3'],
+    ['components/gallery/FilterSidebar.svelte', '.filter-sidebar :global(.filter-section h3)'],
     ['components/settings/SettingsModal.svelte', '.section-heading'],
     ['components/speakers/ClustersTab.svelte', '.section-heading-btn'],
     ['components/fileDetail/SpeakerStats.svelte', '.card-label'],

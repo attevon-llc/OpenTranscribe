@@ -29,11 +29,11 @@
 # --dtype float32 matches ML Commons; fp16 may fall below the 0.9999 parity floor.
 #
 # Cache. ${MODEL_CACHE_DIR}/huggingface is the repo-wide HF_HOME-layout cache (hub/ inside it), so
-# the same files `scripts/download-models.sh` fetches serve TEI; HUGGINGFACE_HUB_CACHE points at
+# the same files `scripts/ops/download-models.sh` fetches serve TEI; HUGGINGFACE_HUB_CACHE points at
 # its hub/ directory. Air-gapped: set EMBEDDINGS_HF_OFFLINE=1 and EMBEDDINGS_CACHE_MODE=ro.
 #
 # Non-root: runs as CONTAINER_UID_GID (default 1000:999, the owner of the model cache, see
-# scripts/fix-model-permissions.sh). The image listens on 80 by default, which a non-root user
+# scripts/ops/fix-model-permissions.sh). The image listens on 80 by default, which a non-root user
 # cannot bind, hence --port 8080.
 #
 # Slots (the search phase 2 design notes). TEI serves ONE model per

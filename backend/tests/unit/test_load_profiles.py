@@ -1,4 +1,4 @@
-"""The load test's named profiles (``scripts/perf/load/profiles.py``) and the shape that runs them.
+"""The load test's named profiles (``scripts/bench/perf/load/profiles.py``) and the shape that runs them.
 
 Each profile is stepped through second by second, as Locust's shape runner would call it, and
 checked against what the runbook promises: smoke is a minute, ramp holds 100/250/500/1000,

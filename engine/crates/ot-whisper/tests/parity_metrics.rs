@@ -450,7 +450,7 @@ fn a_hypothesis_refuses_what_the_scorer_would_reject_or_an_escaping_path() {
     }
 }
 
-/// The report the Python gate tests read: `scripts/parity_gate.py --key-prefix wn.token_tf.o200.`
+/// The report the Python gate tests read: `scripts/bench/parity_gate.py --key-prefix wn.token_tf.o200.`
 /// accepts this exact file (backend/tests/unit/test_wn_oracle_scripts.py).
 fn gate_fixture_report() -> Result<String, ParityError> {
     let reference: Vec<Vec<i32>> = (0..40).map(|w| (0..100 + w).collect()).collect();

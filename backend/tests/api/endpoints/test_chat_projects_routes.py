@@ -2,7 +2,7 @@
 
 Projects group chat conversations and pin a retrieval scope plus a system-prompt
 layer. Before this file **none of the five routes was referenced by any test** —
-``scripts/audit-route-coverage.py`` listed all five — so the whole CRUD surface,
+``scripts/guards/audit-route-coverage.py`` listed all five — so the whole CRUD surface,
 its privacy rule and its delete semantics were unpinned.
 
 Two invariants are the reason this file exists:

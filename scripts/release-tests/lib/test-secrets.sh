@@ -5,7 +5,7 @@
 # scripts/release-tests/.env.test-secrets is git-ignored, so it exists per checkout: a git worktree
 # (where the release lanes run) has none of its own while the main checkout holds the operator's.
 # Candidates, in order: this checkout's file, then the main checkout's, found through
-# `git rev-parse --git-common-dir` like scripts/testrun-registry.sh does. A candidate that sets a
+# `git rev-parse --git-common-dir` like scripts/test/testrun-registry.sh does. A candidate that sets a
 # non-empty HUGGINGFACE_TOKEN wins over one that does not, so an empty template left in a worktree by
 # an older harness cannot hide the operator's filled file.
 #

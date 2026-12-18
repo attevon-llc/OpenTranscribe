@@ -1,4 +1,4 @@
-"""scripts/check-venv-drift.py reports installed-vs-pinned mismatches and exits accordingly."""
+"""scripts/guards/check-venv-drift.py reports installed-vs-pinned mismatches and exits accordingly."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "check-venv-drift.py"
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "guards" / "check-venv-drift.py"
 
 
 def _run(*args: str) -> subprocess.CompletedProcess[str]:

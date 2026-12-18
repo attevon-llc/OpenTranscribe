@@ -393,7 +393,7 @@ Frontend (vitest): the `OrgPrivacyPolicyPanel` locked state, PATCH payload, purg
 nav hidden for members and when the key is off; `SpeakerAttributeSettings` locked; suggestion UI hidden
 from the store; `privacyRedactionTabs` card visibility. E2E (one test, `-m settings`): super_admin turns
 voiceprints off, a file shows the notice and no suggestions, then the test **restores the setting in a
-finalizer** (dev-data rule). Run `python3 scripts/audit-tests.py backend/tests` and `npm run test:audit`
+finalizer** (dev-data rule). Run `python3 scripts/guards/audit-tests.py backend/tests` and `npm run test:audit`
 to 0 findings.
 
 ## 7. Work packages
@@ -433,7 +433,7 @@ WP5's schemas land. WP7 last. Only one writer commits per checkout (root CLAUDE.
 
 ## 9. Verification and exit criteria
 
-1. `./scripts/run-dev-tests.sh --full` green; `scripts/safe-precommit.sh run --all-files` and
+1. `./scripts/test/run-dev-tests.sh --full` green; `scripts/dev/safe-precommit.sh run --all-files` and
    `--hook-stage pre-push` green; `cd frontend && npm run check:i18n && npm run check && npm run build`.
 2. Live stack, policy off for a test org: upload a multi-speaker file. The OpenSearch speaker indices have
    no docs with that `media_file_id`; the sidecar request body has `"gender": false`; the file shows the

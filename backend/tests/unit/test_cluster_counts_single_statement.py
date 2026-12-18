@@ -64,16 +64,3 @@ def test_list_header_counts_are_one_statement(client, db_session, normal_user, u
     aggregates = log.matching(r"max\(speaker_cluster\.updated_at\)")
     assert len(aggregates) == 1, log.describe()
     assert "FILTER (WHERE" in aggregates[0], aggregates[0]
-
-
-def test_stats_speaker_counts_are_one_statement(
-    client, db_session, normal_user, user_token_headers
-):
-    _seed(db_session, normal_user)
-    with count_statements(db_session.connection()) as log:
-        response = client.get("/api/speaker-clusters/stats", headers=user_token_headers)
-    assert response.status_code == 200
-    body = response.json()
-    assert (body["total_speakers"], body["clustered_speakers"]) == (4, 3)  # control
-    speaker_counts = log.matching(r"count\(speaker\.id\)|FROM speaker\b(?!_)")
-    assert len(speaker_counts) == 1, log.describe()

@@ -1,6 +1,6 @@
 """The e2e phase must ACCOUNT for its skips, the way the backend gate already does.
 
-``scripts/e2e/run-e2e.sh`` ran three pytest phases with no ``-rs``, no ``--junitxml`` and no
+``scripts/test/e2e/run-e2e.sh`` ran three pytest phases with no ``-rs``, no ``--junitxml`` and no
 skip ceiling, so a phase that skipped most of itself reported PASS. Measured across three runs
 of the identical suite, same tree, same day (phase 1 | chat | visual skips):
 
@@ -29,9 +29,9 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-E2E_RUNNER = REPO_ROOT / "scripts" / "e2e" / "run-e2e.sh"
-DEV_TESTS = REPO_ROOT / "scripts" / "run-dev-tests.sh"
-INTEGRATION_GATE = REPO_ROOT / "scripts" / "run-integration-tests.sh"
+E2E_RUNNER = REPO_ROOT / "scripts" / "test" / "e2e" / "run-e2e.sh"
+DEV_TESTS = REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh"
+INTEGRATION_GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 
 pytestmark = pytest.mark.skipif(
     not E2E_RUNNER.is_file() or not DEV_TESTS.is_file() or shutil.which("bash") is None,
@@ -364,8 +364,8 @@ def test_the_not_measured_exit_code_is_the_same_number_everywhere():
     emitted = _declared_int(E2E_RUNNER, "EXIT_NOT_MEASURED")
     received = _declared_int(DEV_TESTS, "PHASE_NOT_MEASURED_EXIT")
     assert emitted == received, (
-        f"scripts/e2e/run-e2e.sh exits {emitted} for NOT MEASURED but "
-        f"scripts/run-dev-tests.sh only recognises {received} — a phase that declined to be "
+        f"scripts/test/e2e/run-e2e.sh exits {emitted} for NOT MEASURED but "
+        f"scripts/test/run-dev-tests.sh only recognises {received} — a phase that declined to be "
         "counted would be reported as a FAILURE with every test green"
     )
 
@@ -373,7 +373,7 @@ def test_the_not_measured_exit_code_is_the_same_number_everywhere():
         gate = INTEGRATION_GATE.read_text(encoding="utf-8")
         summary = gate[gate.index("# --- Summary ---") :]
         assert re.search(rf"^\s*exit {emitted}\s*$", summary, re.M), (
-            f"scripts/run-integration-tests.sh's summary block no longer exits {emitted} for a "
+            f"scripts/test/run-integration-tests.sh's summary block no longer exits {emitted} for a "
             "NOT MEASURED phase, so the backend phase and the e2e phase would disagree"
         )
 
@@ -388,7 +388,7 @@ def test_the_not_measured_exit_code_is_the_same_number_everywhere():
 def test_the_e2e_phase_is_dispatched_through_that_verdict_path():
     """The dispatch must go through run_phase — not a bare call whose code is discarded."""
     source = DEV_TESTS.read_text(encoding="utf-8")
-    dispatch = source.index('scripts/e2e/run-e2e.sh"')
+    dispatch = source.index('scripts/test/e2e/run-e2e.sh"')
     preceding = source[:dispatch]
     assert preceding.rindex("run_phase ") > preceding.rindex("\nfi\n"), (
         "the full e2e suite is no longer dispatched through run_phase, so its exit code — "

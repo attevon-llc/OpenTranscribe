@@ -83,21 +83,6 @@ def test_the_name_ordered_account_list_pages_by_lowercase_name_then_id(db_sessio
     assert ours == [u.id for u in sorted(users, key=lambda u: ((u.full_name or "").lower(), u.id))]
 
 
-def test_the_id_ordered_account_list_continues_after_its_cursor(db_session):
-    prefix = f"pg{uuid.uuid4().hex[:8]}"
-    users = _users(db_session, prefix, False)
-    start = encode_cursor([min(u.id for u in users) - 1])
-    mine = {u.id for u in users}
-
-    pages, _cursors = walk_pages(
-        lambda cursor: uq.list_users_by_id(db_session, cursor or start, LIMIT), max_pages=500
-    )
-    seen = [u.id for page in pages for u in page]
-
-    assert len(seen) == len(set(seen))
-    assert [i for i in seen if i in mine] == sorted(mine)
-
-
 def test_the_approval_queue_walks_oldest_first(db_session):
     prefix = f"pg{uuid.uuid4().hex[:8]}"
     users = _users(db_session, prefix, False)

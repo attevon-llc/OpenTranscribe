@@ -10,8 +10,8 @@ resolver was never actually consulted from a real request — #987's own unit te
 the resolver function works in isolation; nothing proved a real HTTP read carried an
 org id into it at all.
 
-This file drives ``GET /api/files/{uuid}/subtitles`` (``files/subtitles.py``'s
-``_resolve_subtitle_redaction``) end to end over HTTP, through the real
+This file drives ``GET /api/files/{uuid}/export`` (``files/transcript_export.py``'s
+``_resolve_export_redaction``) end to end over HTTP, through the real
 ``get_current_context`` dependency chain (``tests/api/conftest.py``'s ``org_context``
 fixture fakes only the identity-provider step, exactly as the org-admin HTTP suites
 do), with a per-org redaction floor registered that forces a category the requesting
@@ -145,9 +145,9 @@ def test_org_redaction_floor_masks_a_word_the_users_own_prefs_leave_off(
     org_context(org_id=org.id, org_role="org:member", only_for=normal_user.id)
 
     response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles",
+        f"/api/files/{media_file.uuid}/export",
         headers=user_token_headers,
-        params={"subtitle_format": "srt"},
+        params={"format": "srt"},
     )
 
     assert response.status_code == status.HTTP_200_OK
@@ -207,9 +207,9 @@ def test_without_org_context_the_same_users_export_is_unmasked(
     db_session.commit()
 
     response = client.get(
-        f"/api/files/{media_file.uuid}/subtitles",
+        f"/api/files/{media_file.uuid}/export",
         headers=user_token_headers,
-        params={"subtitle_format": "srt"},
+        params={"format": "srt"},
     )
 
     assert response.status_code == status.HTTP_200_OK

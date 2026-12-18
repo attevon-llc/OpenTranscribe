@@ -1,6 +1,6 @@
 """The Locust load scenario calls only real routes, covers the API, and cleans up after itself.
 
-``scripts/perf/load/`` is run by hand against an isolated stack, so nothing else would notice a
+``scripts/bench/perf/load/`` is run by hand against an isolated stack, so nothing else would notice a
 renamed route: the scenario would just report 404s as "load". This imports it against inert
 stand-ins for ``locust``, ``gevent`` and ``websocket`` (``tests/fixtures/locust_stub.py``; the
 real packages patch the standard library and must never load here), runs every persona's tasks
@@ -116,7 +116,15 @@ def coverage_problems(
             problems.append(f"{group}: excluded but not an OpenAPI group (stale)")
     as_declared = {group: set(personas) for group, personas in declared.items()}
     if as_declared != observed:
-        problems.append(f"GROUP_PERSONAS differs from the recorded run: {observed}")
+        changed = {
+            group: {
+                "declared": sorted(as_declared.get(group, ())),
+                "observed": sorted(observed.get(group, ())),
+            }
+            for group in sorted(set(as_declared) | set(observed))
+            if as_declared.get(group) != observed.get(group)
+        }
+        problems.append(f"GROUP_PERSONAS differs from the recorded run: {changed}")
     return problems
 
 
@@ -221,7 +229,7 @@ def test_an_upload_is_purged_only_after_the_pipeline_finished_it(run):
 
     assert seen[first : first + 4] == [
         "files.upload",
-        "files.status_detail",
+        "files.detail",
         "files.delete",
         "files.purge",
     ]

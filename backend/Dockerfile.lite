@@ -197,7 +197,7 @@ COPY --chown=appuser:appuser . .
 # image actually is without a repo checkout. version.py resolves file -> env -> "unknown",
 # and the build context is ./backend, so the repo-root VERSION file is NOT in the image —
 # these three ENVs are the only source a running lite container has for its own identity.
-# All three are passed by scripts/docker-build-push.sh's build_backend_identity_args().
+# All three are passed by scripts/build/docker-build-push.sh's build_backend_identity_args().
 #
 # Until this block existed, Dockerfile.lite declared APP_VERSION alone: buildx warned
 # ("InvalidDefaultArgInFrom"/unconsumed build arg) on the other two and every published
@@ -230,7 +230,7 @@ RUN mkdir -p /scratch/opentranscribe/engine && \
 # installs got root-owned volumes and the non-root appuser failed with EACCES. See
 # Dockerfile.prod; tests/unit/test_backend_named_volume_ownership.py derives the list. This reaches
 # NEW volumes only: ones an older image already created are repaired by
-# fix_state_volume_permissions (scripts/common.sh) on `./opentr.sh` start and by
+# fix_state_volume_permissions (scripts/lib/common.sh) on `./opentr.sh` start and by
 # preflight_fix_state_volume_permissions in `./opentranscribe.sh update`.
 RUN mkdir -p /app/data /var/log/opentranscribe && \
     chown appuser:appuser /app/data /var/log/opentranscribe

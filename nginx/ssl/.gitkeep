@@ -1,7 +1,7 @@
 # This directory holds SSL certificates for NGINX reverse proxy
 #
 # Generate certificates with:
-#   ./scripts/generate-ssl-cert.sh your-hostname.local --auto-ip
+#   ./scripts/ops/generate-ssl-cert.sh your-hostname.local --auto-ip
 #
 # Files created:
 #   server.crt - SSL certificate

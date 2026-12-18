@@ -1,7 +1,7 @@
 """Integration: the full upload->ASR->search->chat pipeline against MOCKED providers.
 
-⚠️ This module uses MOCKED cloud ASR (``scripts/mock-asr-server.py``, a Gladia
-stand-in) and a MOCKED LLM (``scripts/mock-llm-server.py``) — never a real
+⚠️ This module uses MOCKED cloud ASR (``scripts/test/mock-asr-server.py``, a Gladia
+stand-in) and a MOCKED LLM (``scripts/test/mock-llm-server.py``) — never a real
 vendor. It exists to prove the app's real code paths (upload -> MinIO ->
 download -> preprocessing -> multipart request construction -> polling ->
 segment/speaker persistence -> search indexing -> chat retrieval/citations)
@@ -103,7 +103,7 @@ pytestmark = [
 # makes the setting private and the blast radius zero.
 #
 # Same shape as `tests/fixtures/search_corpus_stack.py`'s `searchqual-` user; the
-# prefix is registered in `scripts/cleanup-test-users.py`'s
+# prefix is registered in `scripts/dev/cleanup-test-users.py`'s
 # ORPHAN_PATTERNS_UNAMBIGUOUS so an interrupted run is swept, not leaked.
 _LITE_MODE_USER_PREFIX = "litemode-"
 _LITE_MODE_USER_DOMAIN = "@example.invalid"
@@ -186,7 +186,7 @@ def lite_mode_user():
             db.rollback()
             warnings.warn(
                 f"lite-mode fixture user {email} could not be torn down ({exc!r}); "
-                "scripts/cleanup-test-users.py sweeps the `litemode-` prefix",
+                "scripts/dev/cleanup-test-users.py sweeps the `litemode-` prefix",
                 stacklevel=2,
             )
     finally:
@@ -284,7 +284,7 @@ def _delete_file_until_gone(
             return
     warnings.warn(
         f"lite-mode test file {file_uuid} survived {timeout_secs}s of delete attempts and "
-        "is now residue on the dev stack — sweep it with scripts/cleanup-test-data.py",
+        "is now residue on the dev stack — sweep it with scripts/dev/cleanup-test-data.py",
         stacklevel=2,
     )
 

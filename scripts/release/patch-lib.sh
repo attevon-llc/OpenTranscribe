@@ -137,13 +137,13 @@ declare -a PATCH_REHEARSAL_TRIGGERS=(
     # days; nothing else in this trigger set would have caught that class of
     # regression.
     'release-manifest.txt'
-    # scripts/download-models.{py,sh}: shipped through the manifest and run by
+    # scripts/ops/download-models.{py,sh}: shipped through the manifest and run by
     # the installer, NOT baked into the image, so a downloader-only patch has
     # no Dockerfile or requirements diff. Rehearsal Scenario D is the only
     # thing that executes it from an empty cache.
     'download-models'
-    # ...with the NLTK downloader's modules in the scripts/model_download/ package.
-    'scripts/model_download/'
+    # ...with the NLTK downloader's modules in the scripts/ops/model_download/ package.
+    'scripts/ops/model_download/'
     # ...and the engine's own provisioning: the manifest of pinned sets that download-models.sh
     # pulls, converts, exports and verifies.
     'engine/models/manifest.toml'

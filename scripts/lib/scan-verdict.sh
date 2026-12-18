@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/security-scan.sh and scripts/lib/scan-grype.sh: read a vulnerability count
+# Sourced by scripts/security/security-scan.sh and scripts/lib/scan-grype.sh: read a vulnerability count
 # out of a scanner's JSON report, or say that the report cannot be trusted.
 #
 # Needs the print_* helpers and EXIT_COULD_NOT_SCAN from the caller.

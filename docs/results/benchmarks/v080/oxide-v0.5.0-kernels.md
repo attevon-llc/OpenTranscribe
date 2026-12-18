@@ -7,7 +7,7 @@ cuda-oxide v0.5.0 (`32b93c104dc6e6445a9884f8e16f4862f2da951f` of `NVIDIA/cuda-ru
 ## Method
 
 - Old: the PTX committed at `8137041cd`, built by `ot-kernel-builder:918bbde`. New: the PTX of
-  `339ab46cb`, built by `ot-kernel-builder:32b93c1` with `scripts/kernel-builder.sh build` for all
+  `339ab46cb`, built by `ot-kernel-builder:32b93c1` with `scripts/engine/kernel-builder.sh build` for all
   three projects (no kernel source changed).
 - Both sets compiled with the same ptxas (CUDA 13.0.88, the pinned one):
   `ptxas -v -arch=<arch> <file>.ptx`, for `sm_86` (the RTX 3080 Ti) on every variant and for
@@ -70,7 +70,7 @@ leg passed, so the old toolchain was not re-run as a control.
 | nn kernel legs | `OT_NN_REQUIRE_GPU=1 cargo test -p ot-nn --features kernels --test kernels_gpu` | 1 passed |
 | encoders against their oracles | `OT_ENCODER_REQUIRE_GPU=1 cargo test -p ot-encoder --features kernels --test device_gpu` (with `OT_ENCODER_REAL_DIR`, `OT_ENCODER_RELPOS_DIR`) | 9 passed |
 | GLiNER-PII spans | `OT_ENCODER_REQUIRE_GPU=1 cargo test --release -p ot-encoder --features kernels --test span_gpu` (with `OT_GLINER_REFS_DIR`, `MODEL_PARITY_WORK`) | 3 passed |
-| diarization gate | `scripts/run-diarization-gpu-tests.sh --gpu 1` (real_device, models_cuda, models_cpu) | 3, 6 and 8 passed |
+| diarization gate | `scripts/test/run-diarization-gpu-tests.sh --gpu 1` (real_device, models_cuda, models_cpu) | 3, 6 and 8 passed |
 
 ## PTX size per variant
 

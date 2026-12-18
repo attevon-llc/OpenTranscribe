@@ -7,7 +7,6 @@ criteria. Functions take a ``Session`` and plain arguments and never commit.
 from collections.abc import Sequence
 
 from sqlalchemy import ColumnExpressionArgument
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.media import TranscriptSegment
@@ -33,22 +32,6 @@ def longest_segment_of_speaker(db: Session, speaker_id: int) -> TranscriptSegmen
         )
         .first()
     )
-
-
-def speaker_totals(
-    db: Session, speaker_criteria: Sequence[ColumnExpressionArgument[bool]]
-) -> tuple[int, int]:
-    """``(speakers, speakers assigned to a cluster)`` among those matching the criteria."""
-    total, clustered = (
-        db.query(func.count(Speaker.id), func.count(Speaker.cluster_id))
-        .filter(*speaker_criteria)
-        .one()
-    )
-    return int(total), int(clustered)
-
-
-def count_clusters(db: Session, criteria: Sequence[ColumnExpressionArgument[bool]]) -> int:
-    return db.query(SpeakerCluster).filter(*criteria).count()
 
 
 def cluster_matching(

@@ -1864,29 +1864,6 @@ export interface paths {
         patch: operations["admin_patch_request_api_admin_privacy_requests__request_uuid__patch"];
         trace?: never;
     };
-    "/api/admin/profile-embeddings/repair": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Repair Profile Embeddings
-         * @description Recalculate all profile embeddings by averaging assigned speakers.
-         *
-         *     Fixes profiles where the embedding was stored from a single speaker
-         *     instead of the true centroid of all assigned speakers.
-         */
-        post: operations["repair_profile_embeddings_api_admin_profile_embeddings_repair_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/redaction-policy": {
         parameters: {
             query?: never;
@@ -2494,48 +2471,6 @@ export interface paths {
          *         Updated retry configuration
          */
         put: operations["update_retry_configuration_api_admin_settings_retry_config_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Admin Stats
-         * @description Report application and host statistics for the admin dashboard.
-         *
-         *     Two fields have a fixed contract worth stating, because both were wrong:
-         *
-         *     - ``system.version`` is ``app.core.version.APP_VERSION`` — the build identity
-         *       every other surface reports (``/health``, ``/api/system/stats``, the About
-         *       dialog's staleness check). It was a hardcoded ``"1.0.0"`` that never moved
-         *       through any release.
-         *     - ``system.gpu`` is **always a list** of per-device dicts, one per active GPU
-         *       (``--gpu-scale`` runs more than one). The stats-collection fallback below
-         *       used to substitute a bare dict, so the key's type depended on whether
-         *       psutil raised.
-         *
-         *     - ``transcripts.total_segments`` and ``speakers.total`` are planner estimates (from
-         *       ``pg_class.reltuples``) once the table holds 100,000 rows or more, because an exact count
-         *       of a 10-million-row table costs about 700 ms per call; ``total_segments_is_estimate`` and
-         *       ``total_is_estimate`` say which. Smaller tables report exact counts.
-         *
-         *     Returns:
-         *         Nested user/file/transcript/speaker/model/system/task statistics.
-         *
-         *     Raises:
-         *         HTTPException: 500 if the aggregation fails.
-         */
-        get: operations["get_admin_stats_api_admin_stats_get"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4982,7 +4917,7 @@ export interface paths {
          *     Runs in three phases — **gather, close, mask** — because citation masking runs
          *     live detectors and a Presidio pass inside an open transaction holds ACCESS SHARE
          *     for its duration, queuing every ``ALTER TABLE`` behind a download
-         *     (``services/chat/CLAUDE.md``; ``scripts/audit-session-lifetime.py`` exists for
+         *     (``services/chat/CLAUDE.md``; ``scripts/guards/audit-session-lifetime.py`` exists for
          *     exactly this shape).
          */
         get: operations["export_conversation_api_chat_conversations__conversation_uuid__export_get"];
@@ -5536,26 +5471,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/custom-vocabulary/all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete All User Vocabulary
-         * @description Delete the current user's terms in the active tenant (optionally filter by domain).
-         */
-        delete: operations["delete_all_user_vocabulary_api_custom_vocabulary_all_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/custom-vocabulary/bulk": {
         parameters: {
             query?: never;
@@ -5645,115 +5560,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/embeddings/migration/finalize": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Finalize Migration
-         * @description Finalize the v4 migration by swapping indices.
-         *
-         *     This should be called after all extraction tasks complete.
-         *     It will:
-         *     1. Backup the current v3 index
-         *     2. Swap the v4 index to be the primary
-         *     3. Clear the mode cache
-         *     4. Clear migration progress tracking
-         *
-         *     Note: Check /progress endpoint to ensure all tasks are complete before calling.
-         */
-        post: operations["finalize_migration_api_embeddings_migration_finalize_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/embeddings/migration/force-complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Force Complete Migration
-         * @description Force-mark the migration as complete, skipping any unprocessed files.
-         *
-         *     Use this for genuinely unrecoverable files (e.g., missing from MinIO).
-         */
-        post: operations["force_complete_migration_api_embeddings_migration_force_complete_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/embeddings/migration/mode": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Embedding Mode
-         * @description Get detailed information about the current embedding mode.
-         */
-        get: operations["get_embedding_mode_api_embeddings_migration_mode_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/embeddings/migration/progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Migration Progress
-         * @description Get detailed migration progress information.
-         *
-         *     Returns:
-         *     - running: Whether a migration is currently in progress
-         *     - total_files: Total number of files to process
-         *     - processed_files: Number of files processed so far
-         *     - failed_files: List of file UUIDs that failed
-         *     - started_at: When the migration started
-         *     - completed_at: When the migration completed (if finished)
-         *     - last_updated: Last progress update timestamp
-         */
-        get: operations["get_migration_progress_api_embeddings_migration_progress_get"];
-        put?: never;
-        post?: never;
-        /**
-         * Clear Progress
-         * @description Clear the migration progress tracking from Redis.
-         *
-         *     Use this to reset stale progress data if a migration was interrupted
-         *     and you want to start fresh.
-         *
-         *     Warning: Only use this if you are sure no migration is running.
-         */
-        delete: operations["clear_progress_api_embeddings_migration_progress_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/embeddings/migration/status": {
         parameters: {
             query?: never;
@@ -5782,32 +5588,6 @@ export interface paths {
         get: operations["get_migration_status_api_embeddings_migration_status_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/embeddings/migration/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop Migration
-         * @description Force stop a running migration.
-         *
-         *     Note: This does not actually stop running Celery tasks - they will continue
-         *     to completion. This endpoint marks the migration as stopped and prevents
-         *     new tasks from being dispatched.
-         *
-         *     For a full stop, you would need to revoke the Celery tasks manually.
-         */
-        post: operations["stop_migration_api_embeddings_migration_stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6298,35 +6078,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/files/youtube/quota": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Youtube Download Quota
-         * @description Get user's remaining YouTube download quota.
-         *
-         *     Sync handler: the quota lookup is a blocking Redis read (issue #284 A2.4).
-         *
-         *     Returns:
-         *         dict: Quota information with hourly/daily remaining and limits.
-         *             - hourly_remaining: Downloads left this hour (-1 if unlimited)
-         *             - daily_remaining: Downloads left today (-1 if unlimited)
-         *             - hourly_limit: Max downloads per hour (-1 if unlimited)
-         *             - daily_limit: Max downloads per day (-1 if unlimited)
-         */
-        get: operations["get_youtube_download_quota_api_files_youtube_quota_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/files/{file_uuid}": {
         parameters: {
             query?: never;
@@ -6381,78 +6132,6 @@ export interface paths {
         get: operations["get_file_analytics_api_files__file_uuid__analytics_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/{file_uuid}/analytics/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Refresh Analytics
-         * @description Refresh analytics for a media file by recomputing them
-         */
-        post: operations["refresh_analytics_api_files__file_uuid__analytics_refresh_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/{file_uuid}/apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Apply Topic Suggestions
-         * @description Apply user-approved AI suggestions
-         *
-         *     This endpoint tracks what the user has accepted for analytics.
-         *     The actual tag/collection creation happens in the frontend.
-         *
-         *     Args:
-         *         file_uuid: Media file UUID
-         *         request_data: User's acceptance decisions
-         *         db: Database session
-         *         current_user: Authenticated user
-         *
-         *     Returns:
-         *         Summary of actions taken
-         */
-        post: operations["apply_topic_suggestions_api_files__file_uuid__apply_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/{file_uuid}/auto-label": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Auto Label Single File
-         * @description Apply auto-labeling to a single file's pending suggestions.
-         */
-        post: operations["auto_label_single_file_api_files__file_uuid__auto_label_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6765,72 +6444,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/files/{file_uuid}/identify-speakers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Identify Speakers
-         * @description Generate LLM-based speaker identification suggestions
-         *
-         *     Uses AI analysis to provide speaker identification suggestions based on:
-         *     - Content analysis and expertise areas
-         *     - Role indicators and decision-making patterns
-         *     - Speech patterns and language usage
-         *     - Context clues and references
-         *
-         *     **Important Notes:**
-         *     - Suggestions are NOT automatically applied
-         *     - Users must manually review and approve suggestions
-         *     - Confidence scores indicate reliability
-         *     - Cross-references with known speaker profiles
-         *
-         *     **Analysis Process:**
-         *     1. Analyzes conversation content for role indicators
-         *     2. Compares against known speaker profiles
-         *     3. Generates confidence-scored predictions
-         *     4. Provides reasoning and evidence for each suggestion
-         *
-         *     **Use Cases:**
-         *     - Help identify speakers in large meetings
-         *     - Suggest matches with existing speaker profiles
-         *     - Provide context clues for manual identification
-         */
-        post: operations["identify_speakers_api_files__file_uuid__identify_speakers_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/{file_uuid}/info": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Media File Info
-         * @description Get lightweight file metadata without transcript or summary data.
-         *
-         *     Returns core identity, status, and technical metadata fields only.
-         *     Useful for integrations that need file context without heavy payloads.
-         */
-        get: operations["get_media_file_info_api_files__file_uuid__info_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/files/{file_uuid}/playback-session": {
         parameters: {
             query?: never;
@@ -7080,26 +6693,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/files/{file_uuid}/status-detail": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get File Status Detail
-         * @description Get detailed status information for a file.
-         */
-        get: operations["get_file_status_detail_api_files__file_uuid__status_detail_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/files/{file_uuid}/stream-url": {
         parameters: {
             query?: never;
@@ -7143,29 +6736,6 @@ export interface paths {
          *     has not finished (the same condition that withholds the transcript).
          */
         get: operations["get_media_file_stream_url_api_files__file_uuid__stream_url_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/files/{file_uuid}/subtitles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Subtitles
-         * @description Generate and download subtitles for a media file.
-         *
-         *     Returns subtitles in the requested format (SRT by default).
-         *     Supports: srt, webvtt, txt (plain text with timestamps).
-         */
-        get: operations["get_subtitles_api_files__file_uuid__subtitles_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8155,26 +7725,6 @@ export interface paths {
          *     the CALLING user's own configs only (issue #620 item 8d).
          */
         post: operations["set_active_configuration_api_llm_settings_set_active_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/llm-settings/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Llm Settings Status
-         * @description Get status information about user's LLM settings
-         */
-        get: operations["get_llm_settings_status_api_llm_settings_status_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10461,26 +10011,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/speaker-attributes/migration/progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Clear Attribute Progress
-         * @description Clear stale attribute migration progress data from Redis.
-         */
-        delete: operations["clear_attribute_progress_api_speaker_attributes_migration_progress_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/speaker-attributes/migration/start": {
         parameters: {
             query?: never;
@@ -10635,29 +10165,6 @@ export interface paths {
          *     for this speaker so the player can seek directly to their voice.
          */
         get: operations["get_speaker_media_preview_api_speaker_clusters_speakers__speaker_uuid__media_preview_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speaker-clusters/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Clustering Stats
-         * @description Get aggregate speaker clustering statistics for the active tenant.
-         *
-         *     While voiceprint matching is off for the caller's active scope the clusters are hidden
-         *     (issue #1280), so no speaker counts as clustered and there are no clusters to count.
-         */
-        get: operations["get_clustering_stats_api_speaker_clusters_stats_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10842,30 +10349,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/speaker-profiles/collections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Speaker Collections
-         * @description List the caller's speaker collections in the active tenant.
-         */
-        get: operations["list_speaker_collections_api_speaker_profiles_collections_get"];
-        put?: never;
-        /**
-         * Create Speaker Collection
-         * @description Create a new speaker collection (stamped with the active tenant).
-         */
-        post: operations["create_speaker_collection_api_speaker_profiles_collections_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/speaker-profiles/profiles": {
         parameters: {
             query?: never;
@@ -10970,71 +10453,6 @@ export interface paths {
          *     speakers linked to this profile (via a shared file) belong to them.
          */
         post: operations["confirm_profile_gender_api_speaker_profiles_profiles__profile_uuid__confirm_gender_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speaker-profiles/profiles/{profile_uuid}/occurrences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Speaker Profile Occurrences
-         * @description Get all media files of the active tenant where a speaker profile appears.
-         */
-        get: operations["get_speaker_profile_occurrences_api_speaker_profiles_profiles__profile_uuid__occurrences_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speaker-profiles/speakers/{speaker_uuid}/assign-profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Assign Speaker To Profile
-         * @description Assign a speaker instance to a profile (own or shared).
-         *
-         *     Linking feeds the speaker's voiceprint into the profile's consolidated
-         *     embedding, so it is a write on the speaker's file: editor or better, in the
-         *     active tenant. The profile must be reachable in the same tenant and belong to
-         *     the same tenant as the speaker's file.
-         */
-        post: operations["assign_speaker_to_profile_api_speaker_profiles_speakers__speaker_uuid__assign_profile_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speaker-profiles/speakers/{speaker_uuid}/suggestions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Speaker Profile Suggestions
-         * @description Get profile suggestions for a speaker based on both embeddings and LLM analysis.
-         */
-        get: operations["get_speaker_profile_suggestions_api_speaker_profiles_speakers__speaker_uuid__suggestions_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11268,35 +10686,6 @@ export interface paths {
          *     handed to ``process_speaker_merge_background`` (issue #284 A2.6).
          */
         post: operations["merge_speakers_api_speakers__speaker_uuid__merge__target_speaker_uuid__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speakers/{speaker_uuid}/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Verify Speaker Identification
-         * @description Verify or reject speaker identification suggestions.
-         *
-         *     Every action rewrites the speaker (and may feed its voiceprint into a
-         *     profile), so it needs editor or better on the speaker's file, in the active
-         *     tenant; a profile must be of the speaker's tenant.
-         *
-         *     Actions:
-         *     - 'accept': Accept suggested profile match
-         *     - 'reject': Reject suggestion and keep unassigned
-         *     - 'create_profile': Create new profile and assign speaker
-         */
-        post: operations["verify_speaker_identification_api_speakers__speaker_uuid__verify_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11546,26 +10935,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tags/cleanup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Cleanup Unused Tags
-         * @description Delete tags that no file carries. Admin only; system tags are always kept.
-         */
-        delete: operations["cleanup_unused_tags_api_tags_cleanup_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/tags/collisions": {
         parameters: {
             query?: never;
@@ -11719,26 +11088,6 @@ export interface paths {
          *     near miss of one, answers with that tag; a name with nothing alike answers null.
          */
         get: operations["find_similar_tag_api_tags_similar_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tags/unused": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Unused Tags
-         * @description Your tenant's tags and system tags that none of your accessible files carry.
-         */
-        get: operations["list_unused_tags_api_tags_unused_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12883,26 +12232,6 @@ export interface paths {
          *         TranscriptionSystemDefaults containing garbage cleanup defaults, and language options
          */
         get: operations["get_transcription_system_defaults_api_user_settings_transcription_system_defaults_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Users
-         * @description List users (admin only), by id, one keyset page at a time.
-         */
-        get: operations["list_users_api_users_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14612,26 +13941,6 @@ export interface components {
             max_tokens: number;
         };
         /**
-         * ApplyTopicSuggestionsRequest
-         * @description Request to apply approved tag/collection suggestions
-         *
-         *     Attributes:
-         *         accepted_collections: Collection names to create/add to
-         *         accepted_tags: Tag names to apply
-         */
-        ApplyTopicSuggestionsRequest: {
-            /**
-             * Accepted Collections
-             * @description Collection names to create/add to
-             */
-            accepted_collections?: string[];
-            /**
-             * Accepted Tags
-             * @description Tag names to apply
-             */
-            accepted_tags?: string[];
-        };
-        /**
          * ApprovalDecisionRequest
          * @description Optional free-text note recorded in the audit event for the decision.
          */
@@ -15457,6 +14766,16 @@ export interface components {
              * @description Days before derived assets auto-expire (0 = keep forever)
              */
             retention_days: number;
+        };
+        /**
+         * CancelFileResponse
+         * @description The answer to cancelling a file's active processing.
+         */
+        CancelFileResponse: {
+            /** File Id */
+            file_id: string;
+            /** Message */
+            message: string;
         };
         /**
          * CapabilitiesResponse
@@ -17984,58 +17303,6 @@ export interface components {
          */
         FileStatus: "pending" | "queued" | "downloading" | "processing" | "completed" | "error" | "cancelling" | "cancelled" | "orphaned" | "quarantined";
         /**
-         * FileStatusDetail
-         * @description Detailed file status information.
-         */
-        FileStatusDetail: {
-            /**
-             * Actions Available
-             * @default []
-             */
-            actions_available: string[];
-            /** Active Task Id */
-            active_task_id?: string | null;
-            /** Can Cancel */
-            can_cancel: boolean;
-            /** Can Delete */
-            can_delete: boolean;
-            /** Can Retry */
-            can_retry: boolean;
-            /** File Uuid */
-            file_uuid: string;
-            /** Filename */
-            filename: string;
-            /**
-             * Force Delete Eligible
-             * @default false
-             */
-            force_delete_eligible: boolean;
-            /** Is Stuck */
-            is_stuck: boolean;
-            /** Last Error Message */
-            last_error_message?: string | null;
-            /** Max Retries */
-            max_retries: number;
-            /**
-             * Recommendations
-             * @default []
-             */
-            recommendations: string[];
-            /**
-             * Recovery Attempts
-             * @default 0
-             */
-            recovery_attempts: number;
-            /** Retry Count */
-            retry_count: number;
-            /** Status */
-            status: string;
-            /** Task Last Update */
-            task_last_update?: string | null;
-            /** Task Started At */
-            task_started_at?: string | null;
-        };
-        /**
          * FileVoiceprintConsent
          * @description The file's recorded state and what the change did.
          */
@@ -18778,28 +18045,6 @@ export interface components {
          * @enum {string}
          */
         LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "groq" | "gemini" | "vertex" | "tinfoil" | "custom" | "claude";
-        /**
-         * LLMSettingsStatus
-         * @description Status information about user's LLM settings
-         */
-        LLMSettingsStatus: {
-            active_configuration?: components["schemas"]["UserLLMSettingsPublic"] | null;
-            /**
-             * Has Settings
-             * @default false
-             */
-            has_settings: boolean;
-            /**
-             * Total Configurations
-             * @default 0
-             */
-            total_configurations: number;
-            /**
-             * Using System Default
-             * @default true
-             */
-            using_system_default: boolean;
-        };
         /**
          * LLMTask
          * @description The kinds of work a user can assign their own LLM connection to (v0.10.0, plan section 7.1).
@@ -20263,41 +19508,6 @@ export interface components {
              */
             uuid: string;
         };
-        /**
-         * MediaFilePublicInfo
-         * @description Lightweight file metadata for the /info endpoint.
-         *
-         *     Returns core identity and status fields without transcript or summary data.
-         */
-        MediaFilePublicInfo: {
-            /** Content Type */
-            content_type?: string | null;
-            /** Duration */
-            duration?: number | null;
-            /** File Size */
-            file_size?: number | null;
-            /** Filename */
-            filename: string;
-            /** Language */
-            language?: string | null;
-            status: components["schemas"]["FileStatus"];
-            /** Storage Path */
-            storage_path: string;
-            /** Title */
-            title?: string | null;
-            /** Upload Time */
-            upload_time?: string | null;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
-            /**
-             * Uuid
-             * Format: uuid
-             */
-            uuid: string;
-        };
         /** MediaFileUpdate */
         MediaFileUpdate: {
             /** Duration */
@@ -20453,30 +19663,6 @@ export interface components {
             messages: components["schemas"]["ChatMessageOut"][];
             /** Next Cursor */
             next_cursor: string | null;
-        };
-        /**
-         * MigrationStatus
-         * @description Type definition for migration status.
-         */
-        MigrationStatus: {
-            /** Completed At */
-            completed_at: string | null;
-            /** Eta Seconds */
-            eta_seconds?: number | null;
-            /** Failed Files */
-            failed_files: string[];
-            /** Last Updated */
-            last_updated: string | null;
-            /** Orchestrator Task Id */
-            orchestrator_task_id: string | null;
-            /** Processed Files */
-            processed_files: number;
-            /** Running */
-            running: boolean;
-            /** Started At */
-            started_at: string | null;
-            /** Total Files */
-            total_files: number;
         };
         /** MirrorDestinationStatus */
         MirrorDestinationStatus: {
@@ -24740,20 +23926,6 @@ export interface components {
             description?: string | null;
             /** Label */
             label?: string | null;
-        };
-        /** SpeakerIdentificationResponse */
-        SpeakerIdentificationResponse: {
-            /**
-             * File Id
-             * Format: uuid
-             */
-            file_id: string;
-            /** Message */
-            message: string;
-            /** Speaker Count */
-            speaker_count: number;
-            /** Task Id */
-            task_id: string;
         };
         /**
          * SpeakerIdentity
@@ -31417,28 +30589,6 @@ export interface operations {
             };
         };
     };
-    repair_profile_embeddings_api_admin_profile_embeddings_repair_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
     get_redaction_policy_api_admin_redaction_policy_get: {
         parameters: {
             query?: never;
@@ -32400,28 +31550,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_admin_stats_api_admin_stats_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
         };
@@ -36547,35 +35675,6 @@ export interface operations {
             };
         };
     };
-    delete_all_user_vocabulary_api_custom_vocabulary_all_delete: {
-        parameters: {
-            query?: {
-                domain?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     bulk_import_vocabulary_api_custom_vocabulary_bulk_post: {
         parameters: {
             query?: never;
@@ -36725,137 +35824,7 @@ export interface operations {
             };
         };
     };
-    finalize_migration_api_embeddings_migration_finalize_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    force_complete_migration_api_embeddings_migration_force_complete_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_embedding_mode_api_embeddings_migration_mode_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string | number;
-                    };
-                };
-            };
-        };
-    };
-    get_migration_progress_api_embeddings_migration_progress_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MigrationStatus"];
-                };
-            };
-        };
-    };
-    clear_progress_api_embeddings_migration_progress_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
     get_migration_status_api_embeddings_migration_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    stop_migration_api_embeddings_migration_stop_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -37474,26 +36443,6 @@ export interface operations {
             };
         };
     };
-    get_youtube_download_quota_api_files_youtube_quota_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
     get_media_file_api_files__file_uuid__get: {
         parameters: {
             query?: {
@@ -37627,105 +36576,6 @@ export interface operations {
             };
         };
     };
-    refresh_analytics_api_files__file_uuid__analytics_refresh_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    apply_topic_suggestions_api_files__file_uuid__apply_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApplyTopicSuggestionsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    auto_label_single_file_api_files__file_uuid__auto_label_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     clear_video_cache_api_files__file_uuid__cache_delete: {
         parameters: {
             query?: never;
@@ -37772,7 +36622,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CancelFileResponse"];
                 };
             };
             /** @description Validation Error */
@@ -38217,69 +37067,6 @@ export interface operations {
             };
         };
     };
-    identify_speakers_api_files__file_uuid__identify_speakers_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description UUID of the media file */
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SpeakerIdentificationResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_media_file_info_api_files__file_uuid__info_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MediaFilePublicInfo"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     open_playback_session_api_files__file_uuid__playback_session_post: {
         parameters: {
             query?: never;
@@ -38674,37 +37461,6 @@ export interface operations {
             };
         };
     };
-    get_file_status_detail_api_files__file_uuid__status_detail_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileStatusDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_media_file_stream_url_api_files__file_uuid__stream_url_get: {
         parameters: {
             query?: {
@@ -38729,42 +37485,6 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_subtitles_api_files__file_uuid__subtitles_get: {
-        parameters: {
-            query?: {
-                /** @description Include speaker labels in subtitles */
-                include_speakers?: boolean;
-                /** @description Subtitle format (srt, webvtt, txt) */
-                subtitle_format?: string;
-                /** @description Apply content redaction (owner/admin may disable) */
-                redact?: boolean;
-            };
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -40269,26 +38989,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_llm_settings_status_api_llm_settings_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LLMSettingsStatus"];
                 };
             };
         };
@@ -43766,28 +42466,6 @@ export interface operations {
             };
         };
     };
-    clear_attribute_progress_api_speaker_attributes_migration_progress_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
     start_attribute_migration_api_speaker_attributes_migration_start_post: {
         parameters: {
             query?: {
@@ -44001,28 +42679,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_clustering_stats_api_speaker_clusters_stats_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
         };
@@ -44339,63 +42995,6 @@ export interface operations {
             };
         };
     };
-    list_speaker_collections_api_speaker_profiles_collections_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-        };
-    };
-    create_speaker_collection_api_speaker_profiles_collections_post: {
-        parameters: {
-            query: {
-                name: string;
-                description?: string | null;
-                is_public?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_speaker_profiles_api_speaker_profiles_profiles_get: {
         parameters: {
             query?: {
@@ -44627,110 +43226,6 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_speaker_profile_occurrences_api_speaker_profiles_profiles__profile_uuid__occurrences_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    assign_speaker_to_profile_api_speaker_profiles_speakers__speaker_uuid__assign_profile_post: {
-        parameters: {
-            query: {
-                profile_uuid: string;
-                confidence?: number | null;
-            };
-            header?: never;
-            path: {
-                speaker_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_speaker_profile_suggestions_api_speaker_profiles_speakers__speaker_uuid__suggestions_get: {
-        parameters: {
-            query?: {
-                threshold?: number;
-            };
-            header?: never;
-            path: {
-                speaker_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
                 };
             };
             /** @description Validation Error */
@@ -45110,43 +43605,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Speaker"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    verify_speaker_identification_api_speakers__speaker_uuid__verify_post: {
-        parameters: {
-            query: {
-                action: string;
-                profile_uuid?: string | null;
-                profile_name?: string | null;
-            };
-            header?: never;
-            path: {
-                speaker_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */
@@ -45559,42 +44017,6 @@ export interface operations {
             };
         };
     };
-    cleanup_unused_tags_api_tags_cleanup_delete: {
-        parameters: {
-            query?: {
-                /** @description Your own tags in this workspace, or every account's. */
-                scope?: "mine" | "all_users";
-                /** @description Required for scope=all_users. */
-                confirm?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_tag_collisions_api_tags_collisions_get: {
         parameters: {
             query?: never;
@@ -45807,26 +44229,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_unused_tags_api_tags_unused_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Tag"][];
                 };
             };
         };
@@ -47571,39 +45973,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TranscriptionSystemDefaults"];
-                };
-            };
-        };
-    };
-    list_users_api_users_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                /** @description Opaque cursor from the previous next_cursor */
-                cursor?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

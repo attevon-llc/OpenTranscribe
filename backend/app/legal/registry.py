@@ -2,7 +2,7 @@
 
 The default provider serves the documents vendored under ``app/legal/documents``. They are
 copied unmodified from the central legal repository and pinned by ``MANIFEST.json``
-(see ``scripts/verify_vendored.py``). This module never edits their text.
+(see ``scripts/guards/verify_vendored.py``). This module never edits their text.
 
 Seam (``CLOUD_SEAM_VERSION`` 9, ``app.auth.constants``): an extension calls
 ``set_document_provider(provider)`` once at startup to serve a different set. Installing

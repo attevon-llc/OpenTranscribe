@@ -11,7 +11,7 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 sys.path.insert(0, str(_SCRIPTS))
 try:
     ident = importlib.import_module("bench_identity")

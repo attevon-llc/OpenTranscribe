@@ -1,4 +1,4 @@
-"""Tests for ``scripts/generate-roadmap.py``: which milestones read as shipped."""
+"""Tests for ``scripts/build/generate-roadmap.py``: which milestones read as shipped."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "generate-roadmap.py"
+_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "build" / "generate-roadmap.py"
 
 
 def _load():

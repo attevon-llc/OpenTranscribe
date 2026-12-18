@@ -2,7 +2,7 @@
 
     python -m app.scripts.corpus_injection --corpus qmsum --user admin@example.com
 
-Run it through ``scripts/inject-eval-corpus.sh``, which resolves the isolated
+Run it through ``scripts/bench/inject-eval-corpus.sh``, which resolves the isolated
 stack's ports for you. ``--help`` for the full flag list.
 """
 

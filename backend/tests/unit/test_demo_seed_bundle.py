@@ -21,7 +21,7 @@ from app.scripts.demo_seed.bundle import BundleError
 from app.scripts.demo_seed.bundle import load_bundle
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CATALOG = REPO_ROOT / "demo" / "seed-catalog.json"
+CATALOG = REPO_ROOT / "deploy" / "demo" / "seed-catalog.json"
 
 MEDIA = b"ID3 not really audio, but bytes with a known digest"
 

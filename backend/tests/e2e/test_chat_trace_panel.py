@@ -127,7 +127,7 @@ def llm_config(api_session: requests.Session, backend_url: str) -> Iterator[str]
     # The backend only auto-activates a config when it is the user's FIRST one
     # ever; the shared e2e account accumulates configs across runs, so this is
     # essentially never true here. ChatComposer's disabled state is driven by
-    # that global "active" pointer (GET /api/llm-settings/status), not by the
+    # that global "active" pointer (GET /api/llm/status), not by the
     # conversation's own pinned llm_config_uuid — without this the composer
     # stays disabled with "Chat needs a language model" for the whole test.
     #
@@ -138,10 +138,9 @@ def llm_config(api_session: requests.Session, backend_url: str) -> Iterator[str]
     # failure in either still deletes the config and restores the prior pointer.
     prior_active_uuid = None
     try:
-        status = api_session.get(f"{backend_url}/api/llm-settings/status", timeout=30)
+        status = api_session.get(f"{backend_url}/api/llm-settings", timeout=30)
         assert status.ok, f"Could not read prior LLM status: {status.status_code} {status.text}"
-        prior_active = status.json().get("active_configuration")
-        prior_active_uuid = prior_active["uuid"] if prior_active else None
+        prior_active_uuid = status.json().get("active_configuration_id")
 
         activate = api_session.post(
             f"{backend_url}/api/llm-settings/set-active",

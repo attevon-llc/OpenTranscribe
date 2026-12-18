@@ -79,7 +79,7 @@ services:
   # The engine (media, text and embedding work; transcription is the cloud provider's) runs the
   # CPU image here: no CUDA library, published for amd64 and arm64. The CUDA image has no arm64
   # manifest, so without this block an arm64 lite install fails on the engine. A dev `--build`
-  # builds it from the CPU stage of engine/docker/Dockerfile with the `cpu` feature only.
+  # builds it from the CPU stage of engine/Dockerfile.prod with the `cpu` feature only.
   ot-engine:
     image: ${OT_ENGINE_LITE_IMAGE:-davidamacey/opentranscribe-engine-lite:${OT_IMAGE_TAG:-latest}}
     pull_policy: ${PULL_POLICY:-always}

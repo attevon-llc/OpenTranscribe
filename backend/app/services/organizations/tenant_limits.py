@@ -390,20 +390,9 @@ def _stored_org_floor(db: Session, organization_id: int) -> RedactionFloor | Non
     unmask text the organization mandated masked. (The registered resolver, by contrast, is
     best-effort - see :func:`resolve_redaction_floor`.)
     """
-    from app.models.organization_policy import OrganizationPolicy
+    from app.services.organizations.organization_queries import stored_floor_row
 
-    row = (
-        db.query(
-            OrganizationPolicy.floor_forced_categories,
-            OrganizationPolicy.floor_forced_pii_entities,
-            OrganizationPolicy.floor_forced_custom_words,
-            OrganizationPolicy.floor_toxicity_threshold,
-            OrganizationPolicy.floor_export_redacted,
-            OrganizationPolicy.floor_redact_before_llm,
-        )
-        .filter(OrganizationPolicy.organization_id == organization_id)
-        .first()
-    )
+    row = stored_floor_row(db, organization_id)
     if row is None:
         return None
 

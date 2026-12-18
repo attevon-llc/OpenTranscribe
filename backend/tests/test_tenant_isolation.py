@@ -341,7 +341,7 @@ class TestApiReadSurfacesPersonalScope:
         headers = _login(client, w.user_a)
         fid = str(w.file_a.uuid)  # org-A-stamped, owned by user_a
 
-        assert client.get(f"/api/files/{fid}/subtitles", headers=headers).status_code == 404
+        assert client.get(f"/api/files/{fid}/export?format=srt", headers=headers).status_code == 404
         assert client.get(f"/api/files/{fid}/stream-url", headers=headers).status_code == 404
         assert client.get(f"/api/files/{fid}/segments", headers=headers).status_code == 404
 
@@ -358,7 +358,7 @@ class TestApiReadSurfacesPersonalScope:
         # status here (the request may legitimately 404/422 for content reasons), but a
         # server error is never one of the acceptable outcomes either, so `< 500` is
         # asserted alongside rather than pinning one exact status.
-        subtitles_resp = client.get(f"/api/files/{pid}/subtitles", headers=headers)
+        subtitles_resp = client.get(f"/api/files/{pid}/export?format=srt", headers=headers)
         assert subtitles_resp.status_code != 403
         assert subtitles_resp.status_code < 500, subtitles_resp.text
 

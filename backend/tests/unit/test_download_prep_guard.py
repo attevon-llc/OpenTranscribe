@@ -103,7 +103,7 @@ def test_a_redis_failure_during_release_is_swallowed(monkeypatch):
 
     # does_not_raise, not a bare call: "it did not raise" is only an assertion when
     # written as one, and the reason is mandatory there so it cannot decay into a
-    # silent pass. scripts/audit-tests.py flagged the bare version as no-assertion.
+    # silent pass. scripts/guards/audit-tests.py flagged the bare version as no-assertion.
     with does_not_raise("a guard-release failure must not fail an already-successful task"):
         download_events.release_download_prep_guard(1, "audio_mp3")
 

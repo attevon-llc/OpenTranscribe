@@ -42,7 +42,7 @@
 # refuse the set until `<models root>/licences/acceptances.jsonl` holds an acceptance of the
 # CURRENT version. A re-pinned licence file asks again. Nothing else keeps a list of such models:
 # the catalog's `acceptance_required` and `licence_sha256` are checked against this table by
-# `scripts/generate-engine-model-catalog.py --check`.
+# `scripts/build/generate-engine-model-catalog.py --check`.
 
 schema = 1
 
@@ -931,7 +931,7 @@ sha256 = "3ec8a90d8758fbc56d50831990c3a3a65660f020c5b06534adf43b04091ffa9e"
 
 # The native runtime reads safetensors; upstream publishes only the pickle. Converted on the
 # operator's machine after the pull (download the original, convert locally), by
-# `ot-engine models convert --set gliner-pii` (run by scripts/download-models.sh, in the engine
+# `ot-engine models convert --set gliner-pii` (run by scripts/ops/download-models.sh, in the engine
 # image, no Python or torch). It re-hashes the pickle against the pin above before reading it,
 # reads it with candle's pickle reader (data only, nothing in it is executed), writes
 # model.safetensors.partial and renames it only when it hashes to this pin. The bytes are the

@@ -29,9 +29,7 @@ both before believing it:
   `GET /files/{uuid}/waveform`, whatever sibling route once existed beside it. Same shape was the deleted `/files/{uuid}/retry` vs the
   `POST /my-files/{uuid}/retry` the SPA actually calls (`user_files.py`).
 
-**Method matters and several of these are not GET.** `DELETE /tags/cleanup`, `DELETE /custom-vocabulary/all`,
-`DELETE /admin/users/{uuid}`, `DELETE /files/{uuid}/force`, and DELETE-only
-`/speaker-attributes/migration/progress`. Generating
+**Method matters and several of these are not GET.** `DELETE /admin/users/{uuid}` and `DELETE /files/{uuid}/force`. Generating
 a client that assumes GET from the route table will collect 405s.
 
 ### One-time ops / maintenance tooling
@@ -41,15 +39,11 @@ noted. Admin (`get_current_admin_user`) unless stated.
 
 | Route | Notes |
 |---|---|
-| `POST /admin/profile-embeddings/repair` | **Synchronous in-request** over every `SpeakerProfile` deployment-wide, and no `already_running` guard — unlike its Celery-dispatching siblings, concurrent calls stack |
 | `POST /search/repair-indices` | Probes 4 indices, repairs only on failure. The speakers branch **recreates the index from Postgres**, so OpenSearch-only docs are lost |
 | `POST /files/management/cleanup-orphaned` · `GET /files/management/stuck` | Stuck-file recovery, **not** orphan cleanup — see Gotchas |
 | `GET /admin/data-integrity/counts` | `run_orphan_cleanup(dry_run=True)` inline; read-only; the SPA's Data Integrity panel calls it |
 | `GET /admin/data-integrity/storage/{counts,status}` · `POST /admin/data-integrity/storage?confirm=true[&force=true]` | Storage-object orphan sweep (#1212; `admin_storage_integrity.py` + `tasks/storage_orphan_sweep_task.py`). Dry run first; the POST refuses without `confirm=true`, dispatches Celery `storage_orphan_sweep` and audits `admin.data_integrity.storage_purge` (request, then completion with counters only). Guards mirror the index sweep: empty Postgres refused (force cannot override), 10%-of-objects ratio guard (`force`), per-file Postgres re-check, 1 h grace period |
 | `POST /admin/media-duration-backfill` | super_admin; dispatches `recovery.media_duration_backfill` (issue #969), `dry_run=true` default |
-| `DELETE /speaker-attributes/migration/progress` | super_admin; clears stale Redis progress, refuses while running |
-| `GET /embeddings/migration/mode` | super_admin; pure config read (declares an unused `db` dependency) |
-| `GET /tags/unused` · `DELETE /tags/cleanup` | `/cleanup` is caller-scoped by default; `scope=all_users` needs `confirm=true` and, in a multi-tenant deployment, a super_admin (`ctx.bypass.deployment_scope_writable`). See Gotchas |
 | `DELETE /files/{uuid}/force` · `POST /files/{uuid}/{recover,cancel}` | Recovery verbs on `files/management.py`; see the `get_current_user` gotcha |
 
 `/admin/hf-token` (GET/PUT/DELETE, `POST /test`) is the one place the platform Hugging Face token is
@@ -116,12 +110,11 @@ that boundary is why there are two erasure entry points rather than one.
 
 Scrape targets for a homelab dashboard or an operator shell. All read-only.
 
-`GET /admin/stats` (psutil + DB aggregates + recent tasks) · `GET /admin/timing`,
+`GET /admin/timing`,
 `/admin/timing/{task_id}` (merges live Redis with the persisted row), `/admin/timing-summary/recent` ·
 `GET /admin/engine-settings/metrics`
 (per-worker queue depth; **super_admin**, unlike its admin-gated `/admin/*` siblings — a plain
-admin gets 403 here and 200 on `/admin/stats`) · `GET /speaker-clusters/stats` (`get_current_active_user`, self-scoped
-counts + coverage).
+admin gets 403 here and 200 on its `/admin/*` siblings).
 
 For live per-stage transcription progress use `GET /tasks/progress/active` (Redis); `GET
 /tasks/{task_id}` reports the persisted task row's progress, which is coarser but survives a
@@ -133,17 +126,11 @@ Shaped for a script or agent rather than a screen.
 
 | Route | Purpose |
 |---|---|
-| `GET /files/{uuid}/info` | Lightweight identity/size/duration/language/status with no transcript — the integration read |
-| `GET /files/{uuid}/status-detail` | Status + stuck detection + retry counters + `active_task_id`. Mixed shape: also carries English `recommendations` |
-| `GET /files/{uuid}/subtitles` | Renders srt/webvtt/txt as an attachment with redaction applied. The player's track is the sibling `GET /files/{uuid}/captions` (inline WebVTT, transcript-READ gating, `files/captions.py`); both cut cues with `services/captions`. **409 while the file's redaction scan is incomplete** — see Gotchas |
 | `GET /usage/me` · `GET /usage/me/daily` | Per-user LLM token/cost reporting. **Core, not a cloud seam** — `usage.py`'s docstring is explicit that a self-hoster paying an OpenAI bill is the intended reader. Reporting only; quotas and billing are the part that was carved out. The only usage UI in this repo is the `isCloudEdition`-gated managed-edition stub, so the self-host panel these promise does not exist yet |
 | `GET /search/facets` | File counts per facet (speakers, tags, languages, file types, collections, months) for the current query and selections; multi-select; same scope as results; degrades to empty lists when the index is absent |
 | `GET /asr-settings/local-models` | The catalog models the engine serves now (`loaded_models`) |
-| `GET /custom-vocabulary/export` · `DELETE /custom-vocabulary/all` | JSON export (attachment) and bulk delete. The **listing** is `GET /custom-vocabulary`, not `/all` |
-| `GET /files/youtube/quota` | Sliding-window quota pre-flight; `-1` means unlimited |
+| `GET /custom-vocabulary/export` | JSON export (attachment); being wired into the UI. The **listing** is `GET /custom-vocabulary` |
 | `POST /files/batch-extract` | Queues topic extraction across many files (202 + task id) |
-| `POST /files/{uuid}/identify-speakers` | Queues the LLM speaker-ID task. Suggestions are **never auto-applied** |
-| `GET /speaker-profiles/collections` · `POST` same path | Vestigial: functional, but the router has no member-management routes to go with it |
 
 ### Model administration
 
@@ -151,7 +138,6 @@ Shaped for a script or agent rather than a screen.
 plain admin in a multi-tenant deployment, any admin in a single-tenant one, `super_admin` always;
 never conferred by a support grant): `POST /search/{reindex,reindex/stop,repair-indices,
 reembed-degraded}`, `POST /search/models/neural/{model}/{register,deploy,undeploy}`, `POST /admin/{data-integrity,data-integrity/storage,
-profile-embeddings/repair,
 settings/cache-config/clear,settings/retention-config/run}`. The matrix
 category is `deployment-scope`; `tests/api/test_deployment_ops_gating.py` is the per-route proof
 (add a new such route to its `OPS` table). Read-only status/count routes stay plain-admin.
@@ -172,6 +158,4 @@ User administration: `GET /users` and `DELETE /admin/users/{uuid}` (creation is
 ### UI-only, no caller found
 
 Real UI features whose call site the scan missed or which have no panel yet:
-`/files/{uuid}/thumbnail` (server-provided URL, above) · `/files/{uuid}/{apply,auto-label}` ·
-`/speaker-profiles/profiles/{uuid}/occurrences`, `/speaker-profiles/speakers/{uuid}/{assign-profile,suggestions}` ·
-`/speakers/{uuid}/verify`.
+`/files/{uuid}/thumbnail` (server-provided URL, above).

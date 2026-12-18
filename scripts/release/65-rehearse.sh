@@ -31,7 +31,7 @@
 #
 # Exit: 0 all scenarios passed · 1 a scenario failed · 3 live stack still running ·
 #       4 operator declined a scenario's confirmation prompt (nothing ran —
-#       scripts/release.sh records this as ledger status=aborted, never
+#       scripts/release/release.sh records this as ledger status=aborted, never
 #       =failed, and --force-rehearse does not apply to it: re-run and answer
 #       the prompt, or pass --yes)
 
@@ -746,7 +746,7 @@ criteria_assert_all_checked
 # Preserve the shared exit-code contract rather than flattening everything to 1. An operator
 # who declines a scenario's `I UNDERSTAND` prompt has ABORTED (4); a teardown that would not
 # release its ports is an unmet PRECONDITION (3). Collapsing both into "gate failed" told
-# every caller — release.sh's ledger and scripts/test-matrix.sh's leg 3 alike — that a
+# every caller — release.sh's ledger and scripts/test/test-matrix.sh's leg 3 alike — that a
 # rehearsal had run and failed, when none had run at all. `record` above reports; it
 # deliberately does not decide the exit code, so declaring criteria did not change 0/1/3/4.
 rc=0

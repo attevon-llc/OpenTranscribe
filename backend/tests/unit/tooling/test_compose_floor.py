@@ -28,8 +28,8 @@ from tests.unit._shell_extract import requires_install_scripts
 pytestmark = requires_install_scripts
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-OFFLINE_INSTALLER = REPO_ROOT / "scripts" / "install-offline-package.sh"
-OFFLINE_MANAGER = REPO_ROOT / "scripts" / "opentr-offline.sh"
+OFFLINE_INSTALLER = REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh"
+OFFLINE_MANAGER = REPO_ROOT / "scripts" / "ops" / "opentr-offline.sh"
 FLOOR = "2.24.0"
 _BLOCK = re.compile(
     r"^# --- BEGIN layout-migration ---$.*?^# --- END layout-migration ---$", re.M | re.S

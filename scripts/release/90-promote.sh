@@ -37,7 +37,7 @@ HOST_ONLY_MARKER="$(dirname "${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}")/hos
 if [[ -f "$HOST_ONLY_MARKER" ]]; then
     echo -e "${RED}the build for ${VERSION} was host-arch-only ($(cat "$HOST_ONLY_MARKER")) -- refusing to promote${NC}" >&2
     if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"promote","version":"%s","status":"fail","criteria":[],"next":["./scripts/release.sh build %s"]}\n' \
+        printf '{"stage":"promote","version":"%s","status":"fail","criteria":[],"next":["./scripts/release/release.sh build %s"]}\n' \
             "$VERSION" "$VERSION"
     fi
     exit 3
@@ -61,11 +61,11 @@ repos_tsv="$(release_published_repos_or_die)" || list_rc=$?
 if ((list_rc != 0)); then
     record published-repo-list-derived not-measured \
         "security-scan.sh list-repos yielded nothing (rc=$list_rc)" \
-        "./scripts/security-scan.sh list-repos"
+        "./scripts/security/security-scan.sh list-repos"
     # Exit code unchanged: still the helper's own rc (3 = precondition unmet). The criteria
     # are emitted first so a --json consumer learns WHY rather than just seeing a 3.
     if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"promote","version":"%s","status":"fail","criteria":[%s],"next":["./scripts/security-scan.sh list-repos"]}\n' \
+        printf '{"stage":"promote","version":"%s","status":"fail","criteria":[%s],"next":["./scripts/security/security-scan.sh list-repos"]}\n' \
             "$VERSION" "$(criteria_json)"
     fi
     exit "$list_rc"
@@ -140,7 +140,7 @@ while IFS=$'\t' read -r component img; do
 
     # version-tag-published is still asserted on the backport path (we just proved the tag
     # exists, above) — only the :latest MOVE is skipped. This is the load-bearing guard: it
-    # fires even when an operator invokes `./scripts/release.sh promote vX.Y.Z --yes` directly,
+    # fires even when an operator invokes `./scripts/release/release.sh promote vX.Y.Z --yes` directly,
     # bypassing release.sh's own --patch bookkeeping entirely.
     if [[ "$IS_BACKPORT" == "true" ]]; then
         echo -e "${YELLOW}SKIP  ${repo}: ${VERSION} is a backport older than :latest (${newest}) — not moving :latest${NC}" >&2
@@ -199,7 +199,7 @@ if ((repos_seen == 0)); then
 else
     if ((${#unpublished[@]})); then
         record version-tag-published fail "no :${VERSION} published for: ${unpublished[*]}" \
-            "./scripts/release.sh publish $VERSION --yes"
+            "./scripts/release/release.sh publish $VERSION --yes"
     else
         record version-tag-published pass
     fi
@@ -225,7 +225,7 @@ else
         record latest-copied fail "imagetools create failed for: ${copy_failed[*]}"
     elif ((${#unsigned[@]})); then
         record latest-copied fail "not copied, :${VERSION} does not verify (or cosign is unavailable) for: ${unsigned[*]}" \
-            "./scripts/release.sh publish ${VERSION} --yes   # sign, then promote"
+            "./scripts/release/release.sh publish ${VERSION} --yes   # sign, then promote"
     elif ((${#unpublished[@]} == repos_seen)); then
         record latest-copied not-measured "nothing was published, so no copy was attempted"
     else
@@ -254,7 +254,7 @@ if [[ "$IS_BACKPORT" == "true" ]]; then
         "${VERSION} is a backport — :latest was not touched, so there is nothing to verify" "" waived
 elif [[ "$sig_ready" != "true" ]]; then
     record latest-signature-verifies not-measured "cannot verify: ${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; commit a public key in security/keys/"
+        "scripts/ops/install-cosign.sh; commit a public key in security/keys/"
 elif ((${#unsigned[@]} + ${#sig_unverified[@]})); then
     record latest-signature-verifies fail "does not verify against security/keys/*.pub: ${unsigned[*]} ${sig_unverified[*]}" \
         "re-run publish to (re)sign the index digest; never re-tag after signing"

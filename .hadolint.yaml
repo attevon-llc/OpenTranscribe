@@ -14,7 +14,7 @@ trustedRegistries:
   - ghcr.io
   - nvcr.io
   # Red Hat's registry — the OFFICIAL publisher of the Keycloak image
-  # (docker/keycloak/Dockerfile). Added as a trusted source rather than suppressing DL3026,
+  # (deploy/compose/dev/keycloak/Dockerfile). Added as a trusted source rather than suppressing DL3026,
   # because the rule is doing its job: it should keep flagging registries we have not vetted.
   - quay.io
 

@@ -13,7 +13,7 @@ of being served by something else. The Python side keeps its APIs, routing and C
 ## Start it
 
 ```bash
-./scripts/download-models.sh                          # once: provision the engine models (see below)
+./scripts/ops/download-models.sh                          # once: provision the engine models (see below)
 ./opentr.sh start dev                                 # the engine starts with the stack
 ./opentr.sh start dev --gpu-device 1                  # the engine and the other AI workers on GPU 1
 ./opentr.sh start dev --fresh try1                    # an isolated copy of the whole stack
@@ -60,7 +60,7 @@ library): it then runs the same pinned pull, conversion and verification as `mod
 ```
 
 The engine models live in `${MODEL_CACHE_DIR:-./models}/engine` (`ENGINE_MODELS_DIR` moves it),
-mounted at `/models/engine`. `./scripts/download-models.sh` provisions them (it pulls, exports and
+mounted at `/models/engine`. `./scripts/ops/download-models.sh` provisions them (it pulls, exports and
 verifies every set); the commands above do the same by hand for one set. `verify` writes
 `engine-provision.json` in that directory. `./opentr.sh start` warns loudly when it is missing, and
 the engine does not become ready until the models are verified.
@@ -93,7 +93,7 @@ the one such set: `pytorch_model.bin` becomes `model.safetensors`.
 ./opentr.sh engine models verify --set gliner-pii
 ```
 
-`scripts/download-models.sh` runs all three for you. `models convert` runs in the engine image,
+`scripts/ops/download-models.sh` runs all three for you. `models convert` runs in the engine image,
 with no Python or torch. It re-hashes the pickle against its pin before opening it, reads it with
 [candle's pickle reader](https://docs.rs/candle-core/0.11.1/candle_core/pickle/index.html) (which
 treats the file as data and never executes anything in it), writes `model.safetensors.partial`, and
@@ -182,7 +182,7 @@ refuses large-v3-turbo under it with the message that the lazy Whisper can never
 `light-*` classes (`light-tiny`, `light-tiny-en`, `light-base`, `light-base-en`, `light-small`,
 `light-small-en`, `light-distil-large-v3`) point the Whisper slot at that model's export with its
 lane, batcher and VRAM lease. The catalog offers every one of them, and without a class each also runs on demand beside the default (see [Local transcription models](../features/local-transcription-models.md#the-whisper-models), which has their AMI dev accuracy measured on 2026-12-08); **the lane and memory values of each class are provisional, not measured**. The sets
-are optional downloads: `OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/download-models.sh`
+are optional downloads: `OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/ops/download-models.sh`
 (or `all`) pulls and exports them. The engine names the model it runs by its catalog id
 (`whisper-small`) and the revision of its exported weights, in a job's recorded model (`asr_model`),
 `/healthz`, the `model` metrics label and the card's registry; the Whisper slot's table stays
@@ -201,7 +201,7 @@ exactly `minio:9000`; link-local addresses (the cloud metadata address) stay ref
 Live transcription runs in the engine: the browser streams audio to `/engine/<engine>/v1/live`
 (nginx in production, the Vite proxy in development) and the engine re-decodes it on the
 Parakeet and Whisper models it already loaded for batch jobs. Nothing extra is installed:
-`./scripts/download-models.sh` pulls those sets (`parakeet-tdt-0_6b-v3`,
+`./scripts/ops/download-models.sh` pulls those sets (`parakeet-tdt-0_6b-v3`,
 `whisper-large-v3-turbo-native`), the VAD and the speakrs models for every install. The API's
 `/api/live/engines` reports an engine **Not installed** until the engine advertises it.
 

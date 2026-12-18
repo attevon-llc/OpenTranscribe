@@ -167,8 +167,8 @@ def test_an_admin_reprocessing_a_members_file_is_refused_on_the_owner(
 
 @pytest.mark.parametrize(
     "path",
-    ["/api/files/{u}/retry", "/api/my-files/{u}/retry", "/api/tasks/retry/{u}"],
-    ids=["files-retry", "my-files-retry", "tasks-retry"],
+    ["/api/my-files/{u}/retry", "/api/tasks/retry/{u}"],
+    ids=["my-files-retry", "tasks-retry"],
 )
 def test_retry_routes_are_refused(
     client, user_token_headers, normal_user, db_session, gate_on, path
@@ -221,11 +221,10 @@ def test_bulk_tag_actions_are_not_processing(
     "path",
     [
         "/api/files/{u}/summarize",
-        "/api/files/{u}/identify-speakers",
         "/api/files/{u}/extract",
         "/api/files/{u}/retry-summary",
     ],
-    ids=["summarize", "identify-speakers", "topics", "retry-summary"],
+    ids=["summarize", "topics", "retry-summary"],
 )
 def test_ai_routes_are_refused(client, user_token_headers, normal_user, db_session, gate_on, path):
     media_file = _file(db_session, normal_user)

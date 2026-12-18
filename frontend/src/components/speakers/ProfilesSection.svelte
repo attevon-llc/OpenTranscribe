@@ -12,7 +12,7 @@
     deleteProfile,
     uploadProfileAvatar,
     deleteProfileAvatar,
-    confirmProfileGender
+    confirmProfileGender,
   } from '$lib/api/speakerClusters';
   import type { SpeakerProfile } from '$lib/types/speakerCluster';
   import { avatarFileError } from '$lib/speakers/pageHelpers';
@@ -56,7 +56,9 @@
     try {
       const result = await uploadProfileAvatar(profileUuid, file);
       // Update the profile in the local array
-      profiles = profiles.map(p => p.uuid === profileUuid ? { ...p, avatar_url: result.avatar_url } : p);
+      profiles = profiles.map((p) =>
+        p.uuid === profileUuid ? { ...p, avatar_url: result.avatar_url } : p
+      );
       toastStore.success($t('speakers.avatar.uploaded'));
     } catch {
       toastStore.error($t('speakers.avatar.error'));
@@ -71,7 +73,7 @@
     removeAvatarUuid = '';
     try {
       await deleteProfileAvatar(profileUuid);
-      profiles = profiles.map(p => p.uuid === profileUuid ? { ...p, avatar_url: null } : p);
+      profiles = profiles.map((p) => (p.uuid === profileUuid ? { ...p, avatar_url: null } : p));
       toastStore.success($t('speakers.avatar.removed'));
     } catch (err) {
       toastStore.error(getErrorMessage(err, $t('speakers.avatar.removeError')));
@@ -89,12 +91,15 @@
   }
 
   async function saveProfile(uuid: string) {
-    if (!editProfileName.trim()) { cancelEditProfile(); return; }
+    if (!editProfileName.trim()) {
+      cancelEditProfile();
+      return;
+    }
     try {
       const updated = await updateProfile(uuid, { name: editProfileName.trim() });
       // Patch from the response, as the avatar and gender handlers already do — reloading
       // the list skeletoned the whole Profiles tab for a one-field edit.
-      profiles = profiles.map(profile =>
+      profiles = profiles.map((profile) =>
         profile.uuid === uuid ? { ...profile, ...updated } : profile
       );
     } catch {
@@ -134,7 +139,7 @@
   async function handleConfirmProfileGender(profile: SpeakerProfile, gender: string) {
     const oldGender = profile.predicted_gender;
     // Optimistic update
-    profiles = profiles.map(p =>
+    profiles = profiles.map((p) =>
       p.uuid === profile.uuid ? { ...p, predicted_gender: gender } : p
     );
     genderConfirmedProfiles.add(profile.uuid);
@@ -143,7 +148,7 @@
       await confirmProfileGender(profile.uuid, gender);
     } catch {
       // Revert on error
-      profiles = profiles.map(p =>
+      profiles = profiles.map((p) =>
         p.uuid === profile.uuid ? { ...p, predicted_gender: oldGender } : p
       );
       genderConfirmedProfiles.delete(profile.uuid);
@@ -181,8 +186,12 @@
   confirmText={$t('modal.delete')}
   variant="danger"
   on:confirm={handleDeleteProfile}
-  on:cancel={() => { showDeleteProfileModal = false; }}
-  on:close={() => { showDeleteProfileModal = false; }}
+  on:cancel={() => {
+    showDeleteProfileModal = false;
+  }}
+  on:close={() => {
+    showDeleteProfileModal = false;
+  }}
 />
 
 <ConfirmationModal
@@ -192,8 +201,12 @@
   confirmText={$t('speakers.avatar.removeConfirm')}
   variant="danger"
   on:confirm={handleRemoveAvatar}
-  on:cancel={() => { removeAvatarUuid = ''; }}
-  on:close={() => { removeAvatarUuid = ''; }}
+  on:cancel={() => {
+    removeAvatarUuid = '';
+  }}
+  on:close={() => {
+    removeAvatarUuid = '';
+  }}
 />
 
 <BaseModal

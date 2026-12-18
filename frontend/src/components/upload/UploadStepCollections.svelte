@@ -6,16 +6,20 @@
   import { PromptsApi } from '$lib/api/prompts';
   import { toastStore } from '$stores/app/toast';
   import SearchableMultiSelect from '$components/ui/SearchableMultiSelect.svelte';
-  import CollectionFormModal, { type PromptOption } from '$components/collections/CollectionFormModal.svelte';
+  import CollectionFormModal, {
+    type PromptOption,
+  } from '$components/collections/CollectionFormModal.svelte';
   import './upload-shared.css';
 
-  export let selectedCollections: Array<{uuid: string; name: string}> = [];
-  export let availableCollections: Array<{uuid: string; name: string; media_count?: number}> = [];
+  export let selectedCollections: Array<{ uuid: string; name: string }> = [];
+  export let availableCollections: Array<{ uuid: string; name: string; media_count?: number }> = [];
   export let hasPrevious = false;
 
   const dispatch = createEventDispatcher<{
-    collectionsChange: { collections: Array<{uuid: string; name: string}> };
-    collectionsListUpdated: { collections: Array<{uuid: string; name: string; media_count?: number}> };
+    collectionsChange: { collections: Array<{ uuid: string; name: string }> };
+    collectionsListUpdated: {
+      collections: Array<{ uuid: string; name: string; media_count?: number }>;
+    };
     clearPrevious: void;
   }>();
 
@@ -47,7 +51,7 @@
   }
 
   function removeCollection(uuid: string) {
-    selectedCollections = selectedCollections.filter(c => c.uuid !== uuid);
+    selectedCollections = selectedCollections.filter((c) => c.uuid !== uuid);
     dispatch('collectionsChange', { collections: selectedCollections });
   }
 
@@ -107,7 +111,11 @@
   {#if hasPrevious && selectedCollections.length > 0}
     <div class="previous-banner">
       <span class="previous-banner-text">{$t('uploader.usingPrevious')}</span>
-      <button type="button" class="previous-banner-clear" on:click={() => dispatch('clearPrevious')}>
+      <button
+        type="button"
+        class="previous-banner-clear"
+        on:click={() => dispatch('clearPrevious')}
+      >
         {$t('uploader.clearPrevious')}
       </button>
     </div>
@@ -119,7 +127,14 @@
       {#each selectedCollections as collection (collection.uuid)}
         <span class="chip">
           {collection.name}
-          <button type="button" class="chip-remove" on:click={() => removeCollection(collection.uuid)} title={$t('uploader.removeItem')}>×</button>
+          <button
+            type="button"
+            class="chip-remove"
+            on:click={() => removeCollection(collection.uuid)}
+            title={$t('uploader.removeItem')}
+          >
+            ×
+          </button>
         </span>
       {/each}
     </div>
@@ -141,7 +156,17 @@
 
   <div class="create-row">
     <button type="button" class="create-btn" on:click={openCreateModal}>
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <line x1="12" y1="5" x2="12" y2="19"></line>
         <line x1="5" y1="12" x2="19" y2="12"></line>
       </svg>

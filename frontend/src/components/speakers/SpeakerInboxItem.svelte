@@ -56,18 +56,41 @@
     <div class="item-left">
       <button
         class="preview-toggle"
-        class:playing={$audioPlaybackStore.activeSpeakerUuid === item.speaker_uuid && $audioPlaybackStore.isPlaying}
+        class:playing={$audioPlaybackStore.activeSpeakerUuid === item.speaker_uuid &&
+          $audioPlaybackStore.isPlaying}
         on:click={() => dispatch('preview', { speaker_uuid: item.speaker_uuid })}
         on:mouseenter={() => dispatch('prefetch', { speaker_uuid: item.speaker_uuid })}
         title={$t('speakers.inbox.previewTitle')}
       >
         {#if $audioPlaybackStore.activeSpeakerUuid === item.speaker_uuid && $audioPlaybackStore.isPlaying}
-          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-            <rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" />
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            stroke="none"
+          >
+            <rect x="6" y="4" width="4" height="16" rx="1" /><rect
+              x="14"
+              y="4"
+              width="4"
+              height="16"
+              rx="1"
+            />
           </svg>
         {:else}
-          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-            <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28a1 1 0 0 0-1.5.86z"></path>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            stroke="none"
+          >
+            <path
+              d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28a1 1 0 0 0-1.5.86z"
+            ></path>
           </svg>
         {/if}
       </button>
@@ -83,7 +106,9 @@
               </span>
             {/if}
             {#if item.suggestion_source}
-              <span class="source-badge {sourceClass(item.suggestion_source)}">{sourceLabel(item.suggestion_source)}</span>
+              <span class="source-badge {sourceClass(item.suggestion_source)}">
+                {sourceLabel(item.suggestion_source)}
+              </span>
             {/if}
           </div>
         {/if}
@@ -95,9 +120,15 @@
             <span class="attribute"><GenderBadge gender={item.predicted_gender} /></span>
           {/if}
           {#if item.cluster_label}
-            <span class="cluster-tag">{$t('speakers.inbox.clusterLabel')} {item.cluster_label}</span>
+            <span class="cluster-tag">
+              {$t('speakers.inbox.clusterLabel')}
+              {item.cluster_label}
+            </span>
           {:else if item.cluster_member_count > 1}
-            <span class="cluster-tag">{item.cluster_member_count} {$t('speakers.inbox.similar')}</span>
+            <span class="cluster-tag">
+              {item.cluster_member_count}
+              {$t('speakers.inbox.similar')}
+            </span>
           {/if}
         </div>
       </div>

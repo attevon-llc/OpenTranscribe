@@ -41,14 +41,15 @@
     }
   }
 
-  $: hasChanges = retryLimitEnabled !== originalRetryLimitEnabled || maxRetries !== originalMaxRetries;
+  $: hasChanges =
+    retryLimitEnabled !== originalRetryLimitEnabled || maxRetries !== originalMaxRetries;
 
   async function saveConfig() {
     saving = true;
     try {
       config = await AdminSettingsApi.updateRetryConfig({
         retry_limit_enabled: retryLimitEnabled,
-        max_retries: maxRetries
+        max_retries: maxRetries,
       });
       originalRetryLimitEnabled = config.retry_limit_enabled;
       originalMaxRetries = config.max_retries;
@@ -79,8 +80,14 @@
     <div class="setting-row">
       <div class="setting-controls">
         <div class="toggle-label">
-          <Toggle id="retrysettings-toggle-1" checked={retryLimitEnabled} onchange={(v) => (retryLimitEnabled = v)} />
-          <label class="toggle-text" for="retrysettings-toggle-1">{$t('settings.retry.limitRetries')}</label>
+          <Toggle
+            id="retrysettings-toggle-1"
+            checked={retryLimitEnabled}
+            onchange={(v) => (retryLimitEnabled = v)}
+          />
+          <label class="toggle-text" for="retrysettings-toggle-1">
+            {$t('settings.retry.limitRetries')}
+          </label>
         </div>
         <div class="inline-input">
           <span class="input-label">{$t('settings.retry.max')}</span>
@@ -95,10 +102,20 @@
         </div>
       </div>
       <div class="button-row">
-        <button type="button" class="btn btn-secondary" on:click={resetToDefaults} disabled={saving}>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          on:click={resetToDefaults}
+          disabled={saving}
+        >
           {$t('settings.retry.reset')}
         </button>
-        <button type="button" class="btn btn-primary" on:click={saveConfig} disabled={saving || !hasChanges}>
+        <button
+          type="button"
+          class="btn btn-primary"
+          on:click={saveConfig}
+          disabled={saving || !hasChanges}
+        >
           {saving ? $t('settings.retry.saving') : $t('common.save')}
         </button>
       </div>

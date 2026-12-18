@@ -44,7 +44,11 @@
     if (isOpen && event.key === 'Enter') {
       // Don't intercept Enter when user is typing in an input/textarea
       const target = event.target as HTMLElement;
-      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT') {
+      if (
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT'
+      ) {
         return;
       }
       // A focused button handles its own Enter; confirming on top of it would also confirm

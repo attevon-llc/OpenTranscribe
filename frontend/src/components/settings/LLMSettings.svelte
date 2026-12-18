@@ -24,7 +24,11 @@
     resolveActiveConfiguration,
   } from '$lib/settings/llmSettingsView';
   import { deleteMessage } from '$lib/settings/llmConnectionView';
-  import { runConnectionTest, runContextWindowProbe, runReasoningProbe } from '$lib/settings/llmProbes';
+  import {
+    runConnectionTest,
+    runContextWindowProbe,
+    runReasoningProbe,
+  } from '$lib/settings/llmProbes';
   import { withShareState } from '$lib/settings/shareState';
   import ConnectionStepper from './llm/ConnectionStepper.svelte';
   import LLMConnectionList from './llm/LLMConnectionList.svelte';
@@ -331,11 +335,18 @@
     try {
       await LLMSettingsApi.toggleShare(config.uuid, newShared);
       toastStore.success(
-        newShared ? $t('settings.llmProvider.shareEnabled') : $t('settings.llmProvider.shareDisabled'),
+        newShared
+          ? $t('settings.llmProvider.shareEnabled')
+          : $t('settings.llmProvider.shareDisabled'),
         3000
       );
     } catch (err: unknown) {
-      savedConfigurations = withShareState(savedConfigurations, config.uuid, !newShared, prevSharedAt);
+      savedConfigurations = withShareState(
+        savedConfigurations,
+        config.uuid,
+        !newShared,
+        prevSharedAt
+      );
       toastStore.error(getErrorMessage(err, $t('settings.llmProvider.shareFailed')), 5000);
     } finally {
       saving = false;

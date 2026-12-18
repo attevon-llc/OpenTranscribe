@@ -5,7 +5,13 @@
   import { t } from '$stores/app/locale';
   import { liveAvailable } from '$stores/live/liveAvailability';
   import { RECORDING_QUALITY_KEYS, labelFor } from '$lib/i18n/keyMaps';
-  import { recordingStore, recordingManager, isRecording, recordingDuration, audioLevel } from '$stores/live/recording';
+  import {
+    recordingStore,
+    recordingManager,
+    isRecording,
+    recordingDuration,
+    audioLevel,
+  } from '$stores/live/recording';
   import { settingsModalStore } from '$stores/settings/settingsModalStore';
   import { formatClock } from '$lib/utils/formatting';
 
@@ -52,7 +58,7 @@
 
   function handleDeviceChange(event: Event) {
     const target = event.target as HTMLSelectElement;
-    recordingStore.update(state => ({ ...state, selectedDeviceId: target.value }));
+    recordingStore.update((state) => ({ ...state, selectedDeviceId: target.value }));
   }
 
   function clearRecording() {
@@ -64,18 +70,40 @@
 <div class="record-panel">
   {#if !recordingSupported}
     <div class="unsupported-msg" data-testid="recording-unsupported">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <circle cx="12" cy="12" r="10"></circle>
         <line x1="12" y1="8" x2="12" y2="12"></line>
         <line x1="12" y1="16" x2="12.01" y2="16"></line>
       </svg>
-      <span>{$t(insecureContext ? 'uploader.recordingRequiresHttps' : 'uploader.recordingNotSupported')}</span>
+      <span>
+        {$t(insecureContext ? 'uploader.recordingRequiresHttps' : 'uploader.recordingNotSupported')}
+      </span>
     </div>
   {:else}
     {#if audioDevices.length > 0}
       <div class="device-selector">
         <label for="audio-device-select" class="device-label">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <path d="M12 1a4 4 0 0 0-4 4v7a4 4 0 0 0 8 0V5a4 4 0 0 0-4-4z"></path>
             <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
             <line x1="12" y1="19" x2="12" y2="23"></line>
@@ -106,9 +134,21 @@
         <button
           class="start-button"
           on:click={startRecording}
-          title={$t('uploader.startRecordingTooltip', { max: Math.floor(maxRecordingDuration / 60) })}
+          title={$t('uploader.startRecordingTooltip', {
+            max: Math.floor(maxRecordingDuration / 60),
+          })}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <path d="M12 1a4 4 0 0 0-4 4v7a4 4 0 0 0 8 0V5a4 4 0 0 0-4-4z"></path>
             <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
             <line x1="12" y1="19" x2="12" y2="23"></line>
@@ -117,17 +157,23 @@
           {$t('uploader.startRecording')}
         </button>
         {#if $liveAvailable}
-          <button type="button" class="text-btn live-entry" on:click={() => void goto(resolve('/live'))} data-testid="record-live-entry">
+          <button
+            type="button"
+            class="text-btn live-entry"
+            on:click={() => void goto(resolve('/live'))}
+            data-testid="record-live-entry"
+          >
             {$t('live.entry.fromRecorder')}
           </button>
         {/if}
-
       {:else if $isRecording}
         <!-- Active recording -->
         <div class="recording-active">
           <div class="status-row">
             <div class="recording-dot" class:paused={isPaused}></div>
-            <span class="status-text">{isPaused ? $t('uploader.paused') : $t('uploader.recording')}</span>
+            <span class="status-text">
+              {isPaused ? $t('uploader.paused') : $t('uploader.recording')}
+            </span>
             <span class="duration-badge">{formatClock($recordingDuration)}</span>
           </div>
 
@@ -146,30 +192,94 @@
           </div>
 
           <div class="control-row">
-            <button class="ctrl-btn" on:click={togglePause} title={isPaused ? $t('uploader.resumeRecording') : $t('uploader.pauseRecording')}>
+            <button
+              class="ctrl-btn"
+              on:click={togglePause}
+              title={isPaused ? $t('uploader.resumeRecording') : $t('uploader.pauseRecording')}
+            >
               {#if isPaused}
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
               {:else}
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="6" y="4" width="4" height="16"></rect><rect
+                    x="14"
+                    y="4"
+                    width="4"
+                    height="16"
+                  ></rect>
+                </svg>
               {/if}
             </button>
-            <button class="ctrl-btn stop" on:click={stopRecording} title={$t('uploader.stopRecording')}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>
+            <button
+              class="ctrl-btn stop"
+              on:click={stopRecording}
+              title={$t('uploader.stopRecording')}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              </svg>
             </button>
           </div>
         </div>
-
       {:else if recordedBlob}
         <!-- Recording complete -->
         <div class="recording-complete">
           <div class="complete-info">
             <span class="complete-title">{$t('uploader.recordingComplete')}</span>
-            <span class="complete-meta">{formatClock($recordingDuration)} &bull; {(recordedBlob.size / 1024 / 1024).toFixed(1)} MB</span>
+            <span class="complete-meta">
+              {formatClock($recordingDuration)} &bull; {(recordedBlob.size / 1024 / 1024).toFixed(
+                1
+              )} MB
+            </span>
           </div>
-          <button class="ctrl-btn clear" on:click={clearRecording} title={$t('uploader.clearRecordingTooltip')}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button
+            class="ctrl-btn clear"
+            on:click={clearRecording}
+            title={$t('uploader.clearRecordingTooltip')}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              <path
+                d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+              ></path>
             </svg>
             {$t('uploader.startOver')}
           </button>
@@ -178,8 +288,19 @@
     </div>
 
     <div class="settings-summary">
-      <span>{$t('uploader.recordingSettingsSummary', { max: Math.floor(maxRecordingDuration / 60), quality: labelFor($t, RECORDING_QUALITY_KEYS, recordingQuality), autoStop: autoStopEnabled ? $t('uploader.on') : $t('uploader.off') })}</span>
-      <button type="button" class="settings-link" on:click={() => settingsModalStore.open('recording')} title={$t('uploader.changeSettingsTooltip')}>
+      <span>
+        {$t('uploader.recordingSettingsSummary', {
+          max: Math.floor(maxRecordingDuration / 60),
+          quality: labelFor($t, RECORDING_QUALITY_KEYS, recordingQuality),
+          autoStop: autoStopEnabled ? $t('uploader.on') : $t('uploader.off'),
+        })}
+      </span>
+      <button
+        type="button"
+        class="settings-link"
+        on:click={() => settingsModalStore.open('recording')}
+        title={$t('uploader.changeSettingsTooltip')}
+      >
         {$t('uploader.changeSettings')}
       </button>
     </div>
@@ -205,7 +326,10 @@
     color: var(--text-color);
   }
 
-  .unsupported-msg svg { flex-shrink: 0; color: var(--error-text); }
+  .unsupported-msg svg {
+    flex-shrink: 0;
+    color: var(--error-text);
+  }
 
   /* Device selector */
   .device-selector {
@@ -227,7 +351,10 @@
   .device-select {
     width: 100%;
   }
-  .device-select:disabled { opacity: 0.6; cursor: not-allowed; }
+  .device-select:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 
   /* Recording controls */
   .recording-controls {
@@ -296,11 +423,20 @@
   }
 
   @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.4;
+    }
   }
 
-  .status-text { font-weight: var(--font-weight-semibold); font-size: var(--font-size-md); color: var(--text-color); }
+  .status-text {
+    font-weight: var(--font-weight-semibold);
+    font-size: var(--font-size-md);
+    color: var(--text-color);
+  }
 
   .duration-badge {
     font-family: Monaco, Menlo, monospace;
@@ -312,7 +448,11 @@
     border-radius: var(--radius-sm);
   }
 
-  .visualizer { width: 100%; display: flex; justify-content: center; }
+  .visualizer {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
 
   .level-meter {
     display: flex;
@@ -332,11 +472,24 @@
     transition: all var(--duration-fast) ease-out;
   }
 
-  .level-bar.active.low { background-color: var(--success-color); opacity: 1; }
-  .level-bar.active.medium { background-color: var(--warning-color); opacity: 1; }
-  .level-bar.active.high { background-color: var(--error-solid); opacity: 1; }
+  .level-bar.active.low {
+    background-color: var(--success-color);
+    opacity: 1;
+  }
+  .level-bar.active.medium {
+    background-color: var(--warning-color);
+    opacity: 1;
+  }
+  .level-bar.active.high {
+    background-color: var(--error-solid);
+    opacity: 1;
+  }
 
-  .control-row { display: flex; gap: var(--space-3); justify-content: center; }
+  .control-row {
+    display: flex;
+    gap: var(--space-3);
+    justify-content: center;
+  }
 
   .ctrl-btn {
     display: flex;
@@ -353,8 +506,14 @@
     transition: all var(--duration-fast) ease;
   }
 
-  .ctrl-btn:hover { background: var(--button-hover); }
-  .ctrl-btn.stop:hover { background: var(--error-bg); color: var(--error-text); border-color: var(--error-border); }
+  .ctrl-btn:hover {
+    background: var(--button-hover);
+  }
+  .ctrl-btn.stop:hover {
+    background: var(--error-bg);
+    color: var(--error-text);
+    border-color: var(--error-border);
+  }
 
   /* Recording complete */
   .recording-complete {
@@ -365,11 +524,23 @@
     width: 100%;
   }
 
-  .complete-info { text-align: center; }
-  .complete-title { display: block; font-weight: var(--font-weight-semibold); font-size: var(--font-size-body); color: var(--text-color); }
-  .complete-meta { font-size: var(--font-size-sm); color: var(--text-secondary); }
+  .complete-info {
+    text-align: center;
+  }
+  .complete-title {
+    display: block;
+    font-weight: var(--font-weight-semibold);
+    font-size: var(--font-size-body);
+    color: var(--text-color);
+  }
+  .complete-meta {
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+  }
 
-  .ctrl-btn.clear:hover { background: var(--button-hover); }
+  .ctrl-btn.clear:hover {
+    background: var(--button-hover);
+  }
 
   /* Settings summary */
   .settings-summary {
@@ -393,9 +564,13 @@
     padding: 0;
   }
 
-  .settings-link:hover { color: var(--link-hover); }
+  .settings-link:hover {
+    color: var(--link-hover);
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    .recording-dot { animation: none; }
+    .recording-dot {
+      animation: none;
+    }
   }
 </style>

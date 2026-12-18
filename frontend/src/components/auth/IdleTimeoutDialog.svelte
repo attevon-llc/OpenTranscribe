@@ -57,7 +57,9 @@
 
   $: syncCountdown(warning !== null);
 
-  $: remaining = warning ? formatClock(Math.max(0, Math.ceil((warning.deadline - now) / 1000))) : '';
+  $: remaining = warning
+    ? formatClock(Math.max(0, Math.ceil((warning.deadline - now) / 1000)))
+    : '';
 
   async function signOutNow(reason: 'idle' | 'absolute'): Promise<void> {
     if (signingOut) return;

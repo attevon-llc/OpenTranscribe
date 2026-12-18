@@ -11,7 +11,7 @@
     deleteMediaSource,
     toggleMediaSourceShare,
     type MediaSource,
-    type MediaSourceUpdate
+    type MediaSourceUpdate,
   } from '$lib/api/mediaSourcesApi';
   import { isPlainHttpSource, isPrivateHostRefusal } from '$lib/utils/mediaHost';
   import { user } from '$stores/auth/auth';
@@ -130,7 +130,7 @@
         updateData.password = editPassword;
       }
       const updated = await updateMediaSource(editingUuid, updateData);
-      sources = sources.map(s => s.uuid === editingUuid ? updated : s);
+      sources = sources.map((s) => (s.uuid === editingUuid ? updated : s));
       editingUuid = null;
       toastStore.success($t('settings.mediaSources.updateSuccess'));
     } catch (err: unknown) {
@@ -148,7 +148,7 @@
     saving = true;
     try {
       await deleteMediaSource(uuid);
-      sources = sources.filter(s => s.uuid !== uuid);
+      sources = sources.filter((s) => s.uuid !== uuid);
       deletingUuid = null;
       toastStore.success($t('settings.mediaSources.deleteSuccess'));
     } catch (err) {
@@ -163,16 +163,18 @@
     saving = true;
     const newShared = !source.is_shared;
     // Optimistic update
-    sources = sources.map(s => s.uuid === source.uuid ? { ...s, is_shared: newShared } : s);
+    sources = sources.map((s) => (s.uuid === source.uuid ? { ...s, is_shared: newShared } : s));
     try {
       const updated = await toggleMediaSourceShare(source.uuid, newShared);
-      sources = sources.map(s => s.uuid === source.uuid ? updated : s);
-      toastStore.success(newShared
-        ? $t('settings.mediaSources.shareEnabled')
-        : $t('settings.mediaSources.shareDisabled'));
+      sources = sources.map((s) => (s.uuid === source.uuid ? updated : s));
+      toastStore.success(
+        newShared
+          ? $t('settings.mediaSources.shareEnabled')
+          : $t('settings.mediaSources.shareDisabled')
+      );
     } catch {
       // Rollback
-      sources = sources.map(s => s.uuid === source.uuid ? { ...s, is_shared: !newShared } : s);
+      sources = sources.map((s) => (s.uuid === source.uuid ? { ...s, is_shared: !newShared } : s));
       toastStore.error($t('settings.mediaSources.shareFailed'));
     } finally {
       saving = false;
@@ -210,39 +212,81 @@
               <div class="form-row">
                 <div class="form-field">
                   <label for="edit-hostname">{$t('settings.mediaSources.hostname')}</label>
-                  <input dir="ltr" id="edit-hostname" type="text" bind:value={editHostname} class="form-input" placeholder="media.example.com" aria-describedby="edit-hostname-hint" />
-                  <p id="edit-hostname-hint" class="field-hint">{$t('settings.mediaSources.hostnameHint')}</p>
+                  <input
+                    dir="ltr"
+                    id="edit-hostname"
+                    type="text"
+                    bind:value={editHostname}
+                    class="form-input"
+                    placeholder="media.example.com"
+                    aria-describedby="edit-hostname-hint"
+                  />
+                  <p id="edit-hostname-hint" class="field-hint">
+                    {$t('settings.mediaSources.hostnameHint')}
+                  </p>
                   {#if isPlainHttpSource(editHostname)}
-                    <p class="http-warning" role="alert">{$t('settings.mediaSources.plainHttpWarning')}</p>
+                    <p class="http-warning" role="alert">
+                      {$t('settings.mediaSources.plainHttpWarning')}
+                    </p>
                   {/if}
                 </div>
                 <div class="form-field">
                   <label for="edit-label">{$t('settings.mediaSources.label')}</label>
-                  <input id="edit-label" type="text" bind:value={editLabel} class="form-input" placeholder={$t('settings.mediaSources.labelPlaceholder')} />
+                  <input
+                    id="edit-label"
+                    type="text"
+                    bind:value={editLabel}
+                    class="form-input"
+                    placeholder={$t('settings.mediaSources.labelPlaceholder')}
+                  />
                 </div>
               </div>
               <div class="form-row">
                 <div class="form-field">
                   <label for="edit-username">{$t('settings.mediaSources.username')}</label>
-                  <input id="edit-username" type="text" bind:value={editUsername} class="form-input" autocomplete="off" />
+                  <input
+                    id="edit-username"
+                    type="text"
+                    bind:value={editUsername}
+                    class="form-input"
+                    autocomplete="off"
+                  />
                 </div>
                 <div class="form-field">
                   <label for="edit-password">{$t('settings.mediaSources.password')}</label>
-                  <input dir="ltr" id="edit-password" type="password" bind:value={editPassword} class="form-input" autocomplete="new-password"
-                    placeholder={source.has_credentials ? '••••••••' : ''} />
+                  <input
+                    dir="ltr"
+                    id="edit-password"
+                    type="password"
+                    bind:value={editPassword}
+                    class="form-input"
+                    autocomplete="new-password"
+                    placeholder={source.has_credentials ? '••••••••' : ''}
+                  />
                 </div>
               </div>
               <div class="form-row">
                 {#if !isPlainHttpSource(editHostname)}
-                <label class="toggle-row-inline">
-                  <input type="checkbox" bind:checked={editVerifySsl} />
-                  <span>{$t('settings.mediaSources.verifySsl')}</span>
-                </label>
+                  <label class="toggle-row-inline">
+                    <input type="checkbox" bind:checked={editVerifySsl} />
+                    <span>{$t('settings.mediaSources.verifySsl')}</span>
+                  </label>
                 {/if}
               </div>
               <div class="form-actions-inline">
-                <button type="button" class="btn btn-sm btn-secondary" on:click={cancelEdit} disabled={saving}>{$t('common.cancel')}</button>
-                <button type="submit" class="btn btn-sm btn-primary" disabled={saving || !editHostname.trim()}>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-secondary"
+                  on:click={cancelEdit}
+                  disabled={saving}
+                >
+                  {$t('common.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  class="btn btn-sm btn-primary"
+                  disabled={saving || !editHostname.trim()}
+                >
                   {saving ? $t('common.saving') : $t('common.save')}
                 </button>
               </div>
@@ -265,28 +309,44 @@
               {@render metaBadges(source)}
             </div>
             <div class="source-actions">
-              <button class="btn btn-sm btn-secondary" on:click={() => startEdit(source)} disabled={saving}>
+              <button
+                class="btn btn-sm btn-secondary"
+                on:click={() => startEdit(source)}
+                disabled={saving}
+              >
                 {$t('common.edit')}
               </button>
               {#if deletingUuid === source.uuid}
                 <span class="delete-confirm">
                   {$t('settings.mediaSources.confirmDelete')}
-                  <button class="btn btn-sm btn-danger" on:click={() => handleDelete(source.uuid)} disabled={saving}>
+                  <button
+                    class="btn btn-sm btn-danger"
+                    on:click={() => handleDelete(source.uuid)}
+                    disabled={saving}
+                  >
                     {$t('common.yes')}
                   </button>
-                  <button class="btn btn-sm btn-secondary" on:click={() => deletingUuid = null}>
+                  <button class="btn btn-sm btn-secondary" on:click={() => (deletingUuid = null)}>
                     {$t('common.no')}
                   </button>
                 </span>
               {:else}
-                <button class="btn btn-sm btn-danger-outline" on:click={() => deletingUuid = source.uuid} disabled={saving}>
+                <button
+                  class="btn btn-sm btn-danger-outline"
+                  on:click={() => (deletingUuid = source.uuid)}
+                  disabled={saving}
+                >
                   {$t('common.delete')}
                 </button>
               {/if}
               <div class="share-toggle">
                 <label class="toggle-row-inline share-label">
-                  <input type="checkbox" checked={source.is_shared}
-                    on:change={() => handleShareToggle(source)} disabled={saving} />
+                  <input
+                    type="checkbox"
+                    checked={source.is_shared}
+                    on:change={() => handleShareToggle(source)}
+                    disabled={saving}
+                  />
                   <span>{$t('settings.mediaSources.shareGlobally')}</span>
                 </label>
               </div>
@@ -299,10 +359,19 @@
     <!-- Shared by Others -->
     {#if sharedSources.length > 0}
       <div class="shared-section-header">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
           <circle cx="12" cy="12" r="10" />
           <line x1="2" y1="12" x2="22" y2="12" />
-          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+          <path
+            d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+          />
         </svg>
         <span>{$t('settings.mediaSources.sharedByOthers')}</span>
       </div>
@@ -322,7 +391,10 @@
                 <div class="source-label">{source.label}</div>
               {/if}
               {#if source.owner_name}
-                <div class="shared-by">{$t('settings.mediaSources.sharedBy')} {source.owner_name}</div>
+                <div class="shared-by">
+                  {$t('settings.mediaSources.sharedBy')}
+                  {source.owner_name}
+                </div>
               {/if}
             </div>
             {@render metaBadges(source)}
@@ -333,14 +405,46 @@
 
     <!-- Empty state -->
     {#if sources.length === 0 && sharedSources.length === 0 && !showAddForm}
-      <EmptyState bordered titleSize="lg" padding="var(--space-10) var(--space-8)" title={$t('settings.mediaSources.noSources')} description={$t('settings.mediaSources.noSourcesHint')}>
-        <svg slot="icon" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <EmptyState
+        bordered
+        titleSize="lg"
+        padding="var(--space-10) var(--space-8)"
+        title={$t('settings.mediaSources.noSources')}
+        description={$t('settings.mediaSources.noSourcesHint')}
+      >
+        <svg
+          slot="icon"
+          width="44"
+          height="44"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <path d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101" />
           <path d="M10.172 13.828a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.102 1.101" />
         </svg>
-        <button class="btn btn-primary" on:click={() => { showAddForm = true; editingUuid = null; deletingUuid = null; }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        <button
+          class="btn btn-primary"
+          on:click={() => {
+            showAddForm = true;
+            editingUuid = null;
+            deletingUuid = null;
+          }}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
           </svg>
           {$t('settings.mediaSources.addSource')}
         </button>
@@ -354,25 +458,56 @@
           <div class="form-row">
             <div class="form-field">
               <label for="new-hostname">{$t('settings.mediaSources.hostname')}</label>
-              <input dir="ltr" id="new-hostname" type="text" bind:value={newHostname} class="form-input" placeholder="media.example.com" aria-describedby="new-hostname-hint" />
-              <p id="new-hostname-hint" class="field-hint">{$t('settings.mediaSources.hostnameHint')}</p>
+              <input
+                dir="ltr"
+                id="new-hostname"
+                type="text"
+                bind:value={newHostname}
+                class="form-input"
+                placeholder="media.example.com"
+                aria-describedby="new-hostname-hint"
+              />
+              <p id="new-hostname-hint" class="field-hint">
+                {$t('settings.mediaSources.hostnameHint')}
+              </p>
               {#if isPlainHttpSource(newHostname)}
-                <p class="http-warning" role="alert">{$t('settings.mediaSources.plainHttpWarning')}</p>
+                <p class="http-warning" role="alert">
+                  {$t('settings.mediaSources.plainHttpWarning')}
+                </p>
               {/if}
             </div>
             <div class="form-field">
               <label for="new-label">{$t('settings.mediaSources.label')}</label>
-              <input id="new-label" type="text" bind:value={newLabel} class="form-input" placeholder={$t('settings.mediaSources.labelPlaceholder')} />
+              <input
+                id="new-label"
+                type="text"
+                bind:value={newLabel}
+                class="form-input"
+                placeholder={$t('settings.mediaSources.labelPlaceholder')}
+              />
             </div>
           </div>
           <div class="form-row">
             <div class="form-field">
               <label for="new-username">{$t('settings.mediaSources.username')}</label>
-              <input id="new-username" type="text" bind:value={newUsername} class="form-input" autocomplete="off" />
+              <input
+                id="new-username"
+                type="text"
+                bind:value={newUsername}
+                class="form-input"
+                autocomplete="off"
+              />
             </div>
             <div class="form-field">
               <label for="new-password">{$t('settings.mediaSources.password')}</label>
-              <input dir="ltr" id="new-password" type="password" bind:value={newPassword} class="form-input" autocomplete="new-password" />
+              <input
+                dir="ltr"
+                id="new-password"
+                type="password"
+                bind:value={newPassword}
+                class="form-input"
+                autocomplete="new-password"
+              />
             </div>
           </div>
           <div class="form-row">
@@ -383,15 +518,26 @@
               </select>
             </div>
             {#if !isPlainHttpSource(newHostname)}
-            <label class="toggle-row-inline">
-              <input type="checkbox" bind:checked={newVerifySsl} />
-              <span>{$t('settings.mediaSources.verifySsl')}</span>
-            </label>
+              <label class="toggle-row-inline">
+                <input type="checkbox" bind:checked={newVerifySsl} />
+                <span>{$t('settings.mediaSources.verifySsl')}</span>
+              </label>
             {/if}
           </div>
           <div class="form-actions-inline">
-            <button type="button" class="btn btn-sm btn-secondary" on:click={resetAddForm} disabled={saving}>{$t('common.cancel')}</button>
-            <button type="submit" class="btn btn-sm btn-primary" disabled={saving || !newHostname.trim()}>
+            <button
+              type="button"
+              class="btn btn-sm btn-secondary"
+              on:click={resetAddForm}
+              disabled={saving}
+            >
+              {$t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              class="btn btn-sm btn-primary"
+              disabled={saving || !newHostname.trim()}
+            >
               {saving ? $t('settings.mediaSources.adding') : $t('settings.mediaSources.addSource')}
             </button>
           </div>
@@ -401,8 +547,22 @@
 
     <!-- Add Button — shown below existing sources list -->
     {#if (sources.length > 0 || sharedSources.length > 0) && !showAddForm}
-      <button class="btn btn-primary" on:click={() => { showAddForm = true; editingUuid = null; deletingUuid = null; }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <button
+        class="btn btn-primary"
+        on:click={() => {
+          showAddForm = true;
+          editingUuid = null;
+          deletingUuid = null;
+        }}
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
           <line x1="12" y1="5" x2="12" y2="19" />
           <line x1="5" y1="12" x2="19" y2="12" />
         </svg>
@@ -441,7 +601,8 @@
   .source-card.add-card {
     border-color: var(--primary-color);
     border-width: 2px;
-    padding: calc(var(--settings-row-padding-block) - 1px) calc(var(--settings-row-padding-inline) - 1px);
+    padding: calc(var(--settings-row-padding-block) - 1px)
+      calc(var(--settings-row-padding-inline) - 1px);
   }
 
   .source-card.shared {

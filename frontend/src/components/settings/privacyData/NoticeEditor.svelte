@@ -99,7 +99,9 @@
                 ? $t('privacyData.notices.sourceOperator')
                 : $t('privacyData.notices.sourceBuiltIn')}
             </Badge>
-            <span class="meta">{$t('privacyData.notices.version', { version: notice.version })}</span>
+            <span class="meta">
+              {$t('privacyData.notices.version', { version: notice.version })}
+            </span>
             <code dir="ltr" title={notice.sha256}>{notice.sha256.slice(0, 12)}</code>
           </div>
           <p class="purpose" dir="auto">{notice.purpose}</p>
@@ -112,7 +114,8 @@
               </label>
               <label>
                 <span>{$t('privacyData.notices.text')}</span>
-                <textarea rows="10" maxlength="20000" required bind:value={markdown} dir="auto"></textarea>
+                <textarea rows="10" maxlength="20000" required bind:value={markdown} dir="auto"
+                ></textarea>
               </label>
               {#if errorKey}
                 <p class="error" role="alert">{$t(errorKey)}</p>
@@ -121,7 +124,11 @@
                 <button class="btn btn-primary" type="submit" disabled={busy || !version.trim()}>
                   {$t('common.save')}
                 </button>
-                <button class="btn btn-secondary" type="button" on:click={() => (editingKey = null)}>
+                <button
+                  class="btn btn-secondary"
+                  type="button"
+                  on:click={() => (editingKey = null)}
+                >
                   {$t('common.cancel')}
                 </button>
               </div>

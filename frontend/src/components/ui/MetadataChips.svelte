@@ -62,9 +62,7 @@
 
   function isPartial(chip: MetadataChip): boolean {
     return (
-      typeof chip.count === 'number' &&
-      typeof chip.total === 'number' &&
-      chip.count < chip.total
+      typeof chip.count === 'number' && typeof chip.total === 'number' && chip.count < chip.total
     );
   }
 </script>
@@ -78,8 +76,10 @@
         on:remove={() => dispatch('remove', chip)}
       >
         {chip.name}{#if !removable && typeof chip.count === 'number' && typeof chip.total === 'number'}<span
-            class="chip-count">{coverageLabel(chip.count, chip.total)}</span
-          >{/if}
+            class="chip-count"
+          >
+            {coverageLabel(chip.count, chip.total)}
+          </span>{/if}
       </Chip>
     </span>
   {/each}
@@ -94,8 +94,6 @@
     flex-wrap: wrap;
     gap: var(--space-1-5);
   }
-
-
 
   /* Partial coverage reads differently from total: otherwise adding looks like
      a no-op when it is not. Applied to the wrapper so the shared Chip
@@ -120,7 +118,4 @@
     font-variant-numeric: tabular-nums;
     color: var(--text-secondary);
   }
-
-
-
 </style>

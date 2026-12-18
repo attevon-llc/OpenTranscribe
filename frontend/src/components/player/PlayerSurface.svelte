@@ -19,9 +19,7 @@
   // WCAG 2.1.4 lets the viewer turn the page-wide character keys off; the mini player's act only
   // while it has focus, which that criterion exempts, so they stay.
   $: hotkeys =
-    variant === 'full'
-      ? playerHotkeys('document', $singleKeyShortcuts)
-      : playerHotkeys('player');
+    variant === 'full' ? playerHotkeys('document', $singleKeyShortcuts) : playerHotkeys('player');
 </script>
 
 <media-container class="media-surface" class:audio>

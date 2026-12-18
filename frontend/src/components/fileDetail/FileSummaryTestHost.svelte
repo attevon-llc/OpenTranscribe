@@ -18,5 +18,11 @@
   }
 </script>
 
-<FileSummary bind:this={inner} bind:file bind:summaryGenerating bind:generatingSummary {isLoading} />
+<FileSummary
+  bind:this={inner}
+  bind:file
+  bind:summaryGenerating
+  bind:generatingSummary
+  {isLoading}
+/>
 <span data-testid="flags">{summaryGenerating}|{generatingSummary}|{String(file.has_summary)}</span>

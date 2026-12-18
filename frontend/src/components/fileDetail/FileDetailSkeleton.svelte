@@ -76,8 +76,8 @@
             <div class="skeleton-speaker-dot shimmer"></div>
             <div class="skeleton-transcript-body">
               <div class="skeleton-speaker-line shimmer"></div>
-              <div class="skeleton-text-line shimmer" style="width: {70 + (i * 5) % 25}%"></div>
-              <div class="skeleton-text-line shimmer" style="width: {55 + (i * 7) % 30}%"></div>
+              <div class="skeleton-text-line shimmer" style="width: {70 + ((i * 5) % 25)}%"></div>
+              <div class="skeleton-text-line shimmer" style="width: {55 + ((i * 7) % 30)}%"></div>
             </div>
           </div>
         {/each}
@@ -117,9 +117,15 @@
     border-radius: var(--radius-pill);
   }
 
-  .skeleton-meta-chip:nth-child(2) { width: 96px; }
-  .skeleton-meta-chip:nth-child(3) { width: 60px; }
-  .skeleton-meta-chip:nth-child(4) { width: 84px; }
+  .skeleton-meta-chip:nth-child(2) {
+    width: 96px;
+  }
+  .skeleton-meta-chip:nth-child(3) {
+    width: 60px;
+  }
+  .skeleton-meta-chip:nth-child(4) {
+    width: 84px;
+  }
 
   /* ── Main grid ── */
   .skeleton-grid {
@@ -192,9 +198,15 @@
     border-radius: var(--radius-pill);
   }
 
-  .skeleton-chip:nth-child(1) { width: 68px; }
-  .skeleton-chip:nth-child(2) { width: 92px; }
-  .skeleton-chip:nth-child(3) { width: 54px; }
+  .skeleton-chip:nth-child(1) {
+    width: 68px;
+  }
+  .skeleton-chip:nth-child(2) {
+    width: 92px;
+  }
+  .skeleton-chip:nth-child(3) {
+    width: 54px;
+  }
 
   /* ── Transcript list ── */
   .skeleton-transcript-list {

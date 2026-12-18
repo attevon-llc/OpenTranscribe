@@ -9,8 +9,16 @@
   const dispatch = createEventDispatcher();
 
   const options: { value: PermissionLevel; labelKey: string; descKey: string }[] = [
-    { value: 'viewer', labelKey: 'sharing.permissionViewer', descKey: 'sharing.permissionViewerDesc' },
-    { value: 'editor', labelKey: 'sharing.permissionEditor', descKey: 'sharing.permissionEditorDesc' },
+    {
+      value: 'viewer',
+      labelKey: 'sharing.permissionViewer',
+      descKey: 'sharing.permissionViewerDesc',
+    },
+    {
+      value: 'editor',
+      labelKey: 'sharing.permissionEditor',
+      descKey: 'sharing.permissionEditorDesc',
+    },
   ];
 
   function handleChange(event: Event) {
@@ -26,7 +34,7 @@
   {disabled}
   {value}
   on:change={handleChange}
-  title={$t(options.find(o => o.value === value)?.descKey || '')}
+  title={$t(options.find((o) => o.value === value)?.descKey || '')}
 >
   {#each options as option (option.value)}
     <option value={option.value} title={$t(option.descKey)}>

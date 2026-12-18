@@ -65,7 +65,7 @@
     try {
       const created = await ScimTokensApi.create({
         name: newTokenName.trim(),
-        expires_at: newTokenExpiresAt ? new Date(newTokenExpiresAt).toISOString() : null
+        expires_at: newTokenExpiresAt ? new Date(newTokenExpiresAt).toISOString() : null,
       });
       justCreatedToken = created.token;
       await loadTokens();
@@ -99,7 +99,6 @@
       toastStore.error(getErrorMessage(err, $t('settings.scimTokens.toast.revokeFailed')));
     }
   }
-
 </script>
 
 <div class="settings-panel">
@@ -157,8 +156,16 @@
             <tr>
               <td>{token.name}</td>
               <td>{formatDateTime(token.created_at, '—', $locale)}</td>
-              <td>{token.expires_at ? formatDateTime(token.expires_at, '—', $locale) : $t('settings.scimTokens.neverExpires')}</td>
-              <td>{token.last_used_at ? formatDateTime(token.last_used_at, '—', $locale) : $t('settings.scimTokens.neverUsed')}</td>
+              <td>
+                {token.expires_at
+                  ? formatDateTime(token.expires_at, '—', $locale)
+                  : $t('settings.scimTokens.neverExpires')}
+              </td>
+              <td>
+                {token.last_used_at
+                  ? formatDateTime(token.last_used_at, '—', $locale)
+                  : $t('settings.scimTokens.neverUsed')}
+              </td>
               <td>
                 {#if token.revoked_at}
                   <Badge variant="error">{$t('settings.scimTokens.revoked')}</Badge>
@@ -168,7 +175,11 @@
               </td>
               <td class="token-actions-col">
                 {#if !token.revoked_at}
-                  <button type="button" class="btn btn-danger token-btn-row" on:click={() => askRevoke(token)}>
+                  <button
+                    type="button"
+                    class="btn btn-danger token-btn-row"
+                    on:click={() => askRevoke(token)}
+                  >
                     {$t('settings.scimTokens.revoke')}
                   </button>
                 {/if}
@@ -183,7 +194,9 @@
 
 <BaseModal
   isOpen={showCreate}
-  title={justCreatedToken ? $t('settings.scimTokens.createdTitle') : $t('settings.scimTokens.addToken')}
+  title={justCreatedToken
+    ? $t('settings.scimTokens.createdTitle')
+    : $t('settings.scimTokens.addToken')}
   size="sm"
   onClose={closeCreate}
 >
@@ -195,17 +208,21 @@
     </div>
   {:else}
     <div class="form-stack">
-    <FormField id="scim-token-name" label={$t('settings.scimTokens.name')} labelSize="sm">
-      <input
-        id="scim-token-name"
-        type="text"
-        bind:value={newTokenName}
-        placeholder={$t('settings.scimTokens.namePlaceholder')}
-      />
-    </FormField>
-    <FormField id="scim-token-expiry" label={$t('settings.scimTokens.expiresOptional')} labelSize="sm">
-      <input id="scim-token-expiry" type="date" bind:value={newTokenExpiresAt} />
-    </FormField>
+      <FormField id="scim-token-name" label={$t('settings.scimTokens.name')} labelSize="sm">
+        <input
+          id="scim-token-name"
+          type="text"
+          bind:value={newTokenName}
+          placeholder={$t('settings.scimTokens.namePlaceholder')}
+        />
+      </FormField>
+      <FormField
+        id="scim-token-expiry"
+        label={$t('settings.scimTokens.expiresOptional')}
+        labelSize="sm"
+      >
+        <input id="scim-token-expiry" type="date" bind:value={newTokenExpiresAt} />
+      </FormField>
     </div>
   {/if}
   <svelte:fragment slot="footer">
@@ -251,17 +268,8 @@
     margin-bottom: var(--space-4);
   }
 
-
-
-
-
-
-
   :global(.form-field) input[type='text'],
   :global(.form-field) input[type='date'] {
     width: 100%;
   }
-
-
-
 </style>

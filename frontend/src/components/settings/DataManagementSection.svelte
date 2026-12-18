@@ -85,7 +85,13 @@
         title: $t('settings.nav.requiresSuperAdmin'),
       };
     }
-    return { id: spec.id, label, ...(spec.id === 'data-cache' && cacheDirty ? { marker: { icon: 'dot', label: $t('common.unsavedChanges') } } : {}) };
+    return {
+      id: spec.id,
+      label,
+      ...(spec.id === 'data-cache' && cacheDirty
+        ? { marker: { icon: 'dot', label: $t('common.unsavedChanges') } }
+        : {}),
+    };
   });
 
   $: activeSpec = specs.find((s) => s.id === activeId);
@@ -94,7 +100,13 @@
 
 <div class="data-management-section" data-testid="data-management-section">
   {#if tabItems.length > 1}
-    <Tabs sticky wrap tabs={tabItems} bind:activeId ariaLabel={$t('settings.dataManagement.tabs.ariaLabel')} />
+    <Tabs
+      sticky
+      wrap
+      tabs={tabItems}
+      bind:activeId
+      ariaLabel={$t('settings.dataManagement.tabs.ariaLabel')}
+    />
   {/if}
 
   {#if activeSpec?.locked}
@@ -106,7 +118,12 @@
   {/if}
 
   {#if open('data-retention')}
-    <div id="tabpanel-data-retention" role="tabpanel" aria-labelledby="tab-data-retention" hidden={activeId !== 'data-retention'}>
+    <div
+      id="tabpanel-data-retention"
+      role="tabpanel"
+      aria-labelledby="tab-data-retention"
+      hidden={activeId !== 'data-retention'}
+    >
       {#if visited['data-retention']}
         <LazySection load={sectionLoaders.retention} let:Component><Component /></LazySection>
       {/if}
@@ -114,7 +131,12 @@
   {/if}
 
   {#if open('data-cache')}
-    <div id="tabpanel-data-cache" role="tabpanel" aria-labelledby="tab-data-cache" hidden={activeId !== 'data-cache'}>
+    <div
+      id="tabpanel-data-cache"
+      role="tabpanel"
+      aria-labelledby="tab-data-cache"
+      hidden={activeId !== 'data-cache'}
+    >
       {#if visited['data-cache']}
         <LazySection load={sectionLoaders.cache} let:Component>
           <Component on:dirty={(e: CustomEvent<boolean>) => (cacheDirty = e.detail)} />
@@ -125,7 +147,12 @@
   {/if}
 
   {#if open('data-backup')}
-    <div id="tabpanel-data-backup" role="tabpanel" aria-labelledby="tab-data-backup" hidden={activeId !== 'data-backup'}>
+    <div
+      id="tabpanel-data-backup"
+      role="tabpanel"
+      aria-labelledby="tab-data-backup"
+      hidden={activeId !== 'data-backup'}
+    >
       {#if visited['data-backup']}
         <LazySection load={sectionLoaders.backup} let:Component><Component /></LazySection>
       {/if}
@@ -133,7 +160,12 @@
   {/if}
 
   {#if open('data-integrity')}
-    <div id="tabpanel-data-integrity" role="tabpanel" aria-labelledby="tab-data-integrity" hidden={activeId !== 'data-integrity'}>
+    <div
+      id="tabpanel-data-integrity"
+      role="tabpanel"
+      aria-labelledby="tab-data-integrity"
+      hidden={activeId !== 'data-integrity'}
+    >
       {#if visited['data-integrity']}
         <LazySection load={sectionLoaders.dataIntegrity} let:Component><Component /></LazySection>
       {/if}
@@ -141,17 +173,29 @@
   {/if}
 
   {#if open('data-search')}
-    <div id="tabpanel-data-search" role="tabpanel" aria-labelledby="tab-data-search" hidden={activeId !== 'data-search'}>
+    <div
+      id="tabpanel-data-search"
+      role="tabpanel"
+      aria-labelledby="tab-data-search"
+      hidden={activeId !== 'data-search'}
+    >
       {#if visited['data-search']}
         <h4 class="tab-heading">{$t('settings.searchIndexing.title')}</h4>
         <p class="tab-description">{$t('settings.searchIndexing.description')}</p>
-        <LazySection load={sectionLoaders.searchIndexing} variant="dashboard" let:Component><Component /></LazySection>
+        <LazySection load={sectionLoaders.searchIndexing} variant="dashboard" let:Component>
+          <Component />
+        </LazySection>
       {/if}
     </div>
   {/if}
 
   {#if open('data-embeddings')}
-    <div id="tabpanel-data-embeddings" role="tabpanel" aria-labelledby="tab-data-embeddings" hidden={activeId !== 'data-embeddings'}>
+    <div
+      id="tabpanel-data-embeddings"
+      role="tabpanel"
+      aria-labelledby="tab-data-embeddings"
+      hidden={activeId !== 'data-embeddings'}
+    >
       {#if visited['data-embeddings']}
         <LazySection load={sectionLoaders.voiceprintUpgrade} variant="dashboard" let:Component>
           <Component locked={!isSuperAdmin} />

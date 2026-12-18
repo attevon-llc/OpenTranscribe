@@ -47,15 +47,15 @@
       {$t('gallery.hidden.badge')}
     </Badge>
     {#if showUnhide}
-    <button
-      type="button"
-      class="unhide-btn"
-      on:click={unhide}
-      disabled={busy}
-      title={$t('gallery.hidden.unhideTooltip')}
-    >
-      {$t('gallery.hidden.unhide')}
-    </button>
+      <button
+        type="button"
+        class="unhide-btn"
+        on:click={unhide}
+        disabled={busy}
+        title={$t('gallery.hidden.unhideTooltip')}
+      >
+        {$t('gallery.hidden.unhide')}
+      </button>
     {/if}
   </span>
 {/if}

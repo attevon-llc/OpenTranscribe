@@ -69,9 +69,9 @@
     <div class="comment-user">{author}</div>
     <div class="comment-meta">
       {#if isGeneral}
-        <span class="general-label" title={$t('comments.generalLabelHint')}
-          >{$t('comments.generalLabel')}</span
-        >
+        <span class="general-label" title={$t('comments.generalLabelHint')}>
+          {$t('comments.generalLabel')}
+        </span>
       {:else}
         <button
           type="button"
@@ -93,8 +93,7 @@
         bind:value={draftText}
         rows="2"
         aria-label={$t('comments.editHint')}
-        aria-describedby="{id}-summary"
-      ></textarea>
+        aria-describedby="{id}-summary"></textarea>
       <div class="edit-row">
         <label class="timestamp-toggle">
           <input
@@ -125,7 +124,11 @@
         >
           {$t('comments.cancel')}
         </button>
-        <button type="submit" class="btn btn-primary save-button" title={$t('comments.saveChangesHint')}>
+        <button
+          type="submit"
+          class="btn btn-primary save-button"
+          title={$t('comments.saveChangesHint')}
+        >
           {$t('common.save')}
         </button>
       </div>

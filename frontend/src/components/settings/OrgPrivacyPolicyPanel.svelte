@@ -176,7 +176,9 @@
     />
   {:else if loadFailed || !policy}
     <p class="error" role="alert">{$t('privacy.org.loadError')}</p>
-    <button type="button" class="btn btn-secondary" on:click={load}>{$t('settings.modal.sectionRetry')}</button>
+    <button type="button" class="btn btn-secondary" on:click={load}>
+      {$t('settings.modal.sectionRetry')}
+    </button>
   {:else}
     <p class="intro">{$t('privacy.org.intro')}</p>
 
@@ -274,8 +276,7 @@
           value={policy.redaction_floor.forced_custom_words.join('\n')}
           placeholder={$t('settings.contentRedaction.customWordsPlaceholder')}
           disabled={busy !== null}
-          on:change={(e) => saveWords(e.currentTarget.value)}
-        ></textarea>
+          on:change={(e) => saveWords(e.currentTarget.value)}></textarea>
 
         {#each FLOOR_BOOLEANS as flag (flag.id)}
           <label class="floor-row">

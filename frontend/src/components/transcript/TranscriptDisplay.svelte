@@ -19,7 +19,7 @@
     assignmentPatch,
     orphanedSpeakerUuid,
     pickNewSpeaker,
-    rollbackPatch
+    rollbackPatch,
   } from '$lib/fileDetail/segmentSpeaker';
   import { t } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
@@ -259,7 +259,18 @@
       title={$t('transcriptSearch.jumpToPlayheadTitle')}
       aria-label={$t('transcriptSearch.jumpToPlayheadAriaLabel')}
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <line x1="2" x2="5" y1="12" y2="12"></line>
         <line x1="19" x2="22" y1="12" y2="12"></line>
         <line x1="12" x2="12" y1="2" y2="5"></line>
@@ -276,10 +287,22 @@
       aria-pressed={following}
       title={$t('transcriptView.followPlayback')}
       aria-label={$t('transcriptView.followPlayback')}
-      on:click={() => (following ? segmentListComponent?.pauseFollow() : segmentListComponent?.resumeFollow())}
+      on:click={() =>
+        following ? segmentListComponent?.pauseFollow() : segmentListComponent?.resumeFollow()}
       disabled={!file?.transcript_segments?.length}
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <path d="M12 4v12"></path>
         <path d="m7 11 5 5 5-5"></path>
         <path d="M5 20h14"></path>
@@ -294,7 +317,18 @@
       on:click={() => highlightWords.set(!$highlightWords)}
       disabled={!file?.transcript_segments?.length}
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <path d="M5 16 12 4l7 12"></path>
         <path d="M8 12h8"></path>
         <path d="M4 20h16"></path>
@@ -309,7 +343,18 @@
       on:click={() => showUncertainWords.set(!$showUncertainWords)}
       disabled={!file?.transcript_segments?.length}
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <path d="M5 16 12 4l7 12"></path>
         <path d="M4 20h16" stroke-dasharray="1 4"></path>
       </svg>
@@ -422,5 +467,4 @@
     background: var(--button-hover);
     color: var(--text-color);
   }
-
 </style>

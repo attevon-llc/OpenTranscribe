@@ -157,7 +157,10 @@
     <section class="capabilities" aria-labelledby="import-capabilities-title">
       <h3 id="import-capabilities-title">{$t('importTranscript.capabilitiesTitle')}</h3>
       <p><strong>{$t('importTranscript.canLabel')}</strong> {$t('importTranscript.canText')}</p>
-      <p><strong>{$t('importTranscript.cannotLabel')}</strong> {$t('importTranscript.cannotText')}</p>
+      <p>
+        <strong>{$t('importTranscript.cannotLabel')}</strong>
+        {$t('importTranscript.cannotText')}
+      </p>
     </section>
 
     {#if loadFailed}

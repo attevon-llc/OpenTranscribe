@@ -14,7 +14,7 @@
   const dispatch = createEventDispatcher();
 
   let isExpanded = false;
-  let editingSuggestion: {name: string, confidence: number, rationale?: string} | null = null;
+  let editingSuggestion: { name: string; confidence: number; rationale?: string } | null = null;
   let editedName = '';
 
   function toggleExpanded() {
@@ -46,7 +46,7 @@
 
     const updatedSuggestion = {
       ...editingSuggestion,
-      name: editedName.trim()
+      name: editedName.trim(),
     };
 
     dispatch('accept', { suggestion: updatedSuggestion });
@@ -67,13 +67,17 @@
 
 {#if hasSuggestions}
   <div class="ai-suggestions">
-    <button
-      class="ai-suggestions-header"
-      on:click={toggleExpanded}
-      disabled={loading}
-    >
+    <button class="ai-suggestions-header" on:click={toggleExpanded} disabled={loading}>
       <span class="ai-badge">
-        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
           <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
           <path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path>
         </svg>
@@ -133,7 +137,15 @@
                   disabled={loading}
                   title={$t('ai.addAsIs')}
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
                     <line x1="12" y1="5" x2="12" y2="19"></line>
                     <line x1="5" y1="12" x2="19" y2="12"></line>
                   </svg>
@@ -145,7 +157,15 @@
                   disabled={loading}
                   title={$t('ai.editBeforeAdding')}
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="11"
+                    height="11"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                     <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                   </svg>
@@ -158,14 +178,29 @@
         <!-- Auto-applied info banner -->
         {#if (type === 'tag' && autoAppliedTags.length > 0) || (type === 'collection' && autoAppliedCollections.length > 0)}
           <div class="auto-applied-banner">
-            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" class="sparkle-icon">
-              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              class="sparkle-icon"
+            >
+              <path
+                d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
+              />
             </svg>
             <span>
               {#if type === 'tag'}
-                {$t('autoLabel.autoAppliedCount', { count: autoAppliedTags.length, type: $t('ai.tags').toLowerCase() })}
+                {$t('autoLabel.autoAppliedCount', {
+                  count: autoAppliedTags.length,
+                  type: $t('ai.tags').toLowerCase(),
+                })}
               {:else}
-                {$t('autoLabel.autoAppliedCount', { count: autoAppliedCollections.length, type: $t('common.collections').toLowerCase() })}
+                {$t('autoLabel.autoAppliedCount', {
+                  count: autoAppliedCollections.length,
+                  type: $t('common.collections').toLowerCase(),
+                })}
               {/if}
             </span>
           </div>
@@ -271,7 +306,8 @@
   }
 
   /* Match comment edit button styling */
-  .btn-cancel, .btn-save {
+  .btn-cancel,
+  .btn-save {
     padding: var(--space-1-5) var(--space-3);
     border-radius: var(--radius-xl);
     font-size: var(--font-size-md);
@@ -366,7 +402,8 @@
     padding: 0 var(--space-1);
   }
 
-  .chip-add, .chip-edit {
+  .chip-add,
+  .chip-edit {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -389,7 +426,8 @@
     height: 16px;
   }
 
-  .chip-add:disabled, .chip-edit:disabled {
+  .chip-add:disabled,
+  .chip-edit:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }

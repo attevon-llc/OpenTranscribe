@@ -19,7 +19,8 @@
   /** Per-index result keyed by index name, plus `summary` and `error` entries. */
   type IntegrityResults = Record<string, unknown>;
 
-  let lastRun: { timestamp: number; results: IntegrityResults; duration_seconds: number } | null = null;
+  let lastRun: { timestamp: number; results: IntegrityResults; duration_seconds: number } | null =
+    null;
 
   // Index overview
   interface IndexEntry {
@@ -198,13 +199,17 @@
       <p>{error}</p>
     </div>
   {:else}
-    <SettingsCard title={$t('settings.dataIntegrity.title')} description={$t('settings.dataIntegrity.description')}>
-
+    <SettingsCard
+      title={$t('settings.dataIntegrity.title')}
+      description={$t('settings.dataIntegrity.description')}
+    >
       <!-- Status Chips -->
       <div class="status-chips-row">
         <StatusChip
           label={$t('settings.dataIntegrity.chipStatus')}
-          value={running ? $t('settings.dataIntegrity.chipRunning') : $t('settings.dataIntegrity.chipIdle')}
+          value={running
+            ? $t('settings.dataIntegrity.chipRunning')
+            : $t('settings.dataIntegrity.chipIdle')}
           status={running ? 'blue' : 'green'}
         />
         {#if lastRun}
@@ -232,9 +237,18 @@
           {/if}
           {#if indexOverview.pg_stats}
             <div class="pg-stats">
-              <span>{$t('settings.dataIntegrity.pgFiles', { active: indexOverview.pg_stats.active_files, completed: indexOverview.pg_stats.completed_files })}</span>
+              <span>
+                {$t('settings.dataIntegrity.pgFiles', {
+                  active: indexOverview.pg_stats.active_files,
+                  completed: indexOverview.pg_stats.completed_files,
+                })}
+              </span>
               <span class="sep">&bull;</span>
-              <span>{$t('settings.dataIntegrity.pgSpeakers', { count: indexOverview.pg_stats.speakers })}</span>
+              <span>
+                {$t('settings.dataIntegrity.pgSpeakers', {
+                  count: indexOverview.pg_stats.speakers,
+                })}
+              </span>
             </div>
           {/if}
           <div class="overview-grid">
@@ -284,9 +298,19 @@
       <!-- Action Box -->
       <div class="action-box" class:running>
         <div class="action-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            <path d="m9 12 2 2 4-4"/>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="m9 12 2 2 4-4" />
           </svg>
         </div>
         <div class="action-content">
@@ -333,11 +357,13 @@
         <div class="results-section">
           <h4 class="results-title">{$t('settings.dataIntegrity.lastResults')}</h4>
           <p class="results-meta">
-            {$t('settings.dataIntegrity.completedIn', { duration: formatCompactDuration(lastRun.duration_seconds) })}
+            {$t('settings.dataIntegrity.completedIn', {
+              duration: formatCompactDuration(lastRun.duration_seconds),
+            })}
             &mdash;
             {$t('settings.dataIntegrity.orphansSummary', {
               found: getTotalOrphans(lastRun.results),
-              cleaned: getTotalDeleted(lastRun.results)
+              cleaned: getTotalDeleted(lastRun.results),
             })}
           </p>
 

@@ -100,7 +100,9 @@
   {#if selected.length > 0}
     <div class="selection">
       <div class="selection-head">
-        <span class="count" aria-live="polite">{$t('filePicker.selected', { count: selected.length })}</span>
+        <span class="count" aria-live="polite">
+          {$t('filePicker.selected', { count: selected.length })}
+        </span>
         {#if !disabled}
           <button type="button" class="clear" on:click={() => update([])}>
             {$t('filePicker.clear')}

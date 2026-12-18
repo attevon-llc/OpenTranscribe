@@ -41,5 +41,4 @@
     margin-top: var(--space-2);
     border-bottom: none;
   }
-
 </style>

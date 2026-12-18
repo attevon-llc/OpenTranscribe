@@ -101,8 +101,16 @@
               worst: num(asking.trade.worst_file_wer_delta_pp, 2),
             })}
           </li>
-          <li>{$t('settings.localModels.precision.speed', { delta: num(asking.trade.speed_change_pct, 0) })}</li>
-          <li>{$t('settings.localModels.precision.vram', { delta: num(asking.trade.vram_change_mib, 0) })}</li>
+          <li>
+            {$t('settings.localModels.precision.speed', {
+              delta: num(asking.trade.speed_change_pct, 0),
+            })}
+          </li>
+          <li>
+            {$t('settings.localModels.precision.vram', {
+              delta: num(asking.trade.vram_change_mib, 0),
+            })}
+          </li>
         </ul>
         <p class="source">
           {$t('settings.localModels.precision.measuredOn', {
@@ -112,7 +120,9 @@
           <bdi>{asking.trade.dataset}</bdi>
         </p>
       {:else}
-        <p data-testid="precision-not-measured">{$t('settings.localModels.precision.notMeasured')}</p>
+        <p data-testid="precision-not-measured">
+          {$t('settings.localModels.precision.notMeasured')}
+        </p>
       {/if}
       <p>{$t('settings.localModels.precision.reversible')}</p>
     </div>
@@ -127,9 +137,16 @@
     >
       {$t('settings.localModels.licence.cancel')}
     </button>
-    <button type="button" class="btn btn-lg btn-primary" data-testid="precision-confirm" on:click={confirm}>
+    <button
+      type="button"
+      class="btn btn-lg btn-primary"
+      data-testid="precision-confirm"
+      on:click={confirm}
+    >
       {asking
-        ? $t('settings.localModels.precision.use', { precision: $t(PRECISION_KEYS[asking.precision]) })
+        ? $t('settings.localModels.precision.use', {
+            precision: $t(PRECISION_KEYS[asking.precision]),
+          })
         : ''}
     </button>
   </svelte:fragment>

@@ -5,7 +5,7 @@
   import {
     getYoutubeSettings,
     updateYoutubeSettings,
-    type YoutubeSettings
+    type YoutubeSettings,
   } from '$lib/api/youtubeSettings';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { toastStore } from '$stores/app/toast';
@@ -50,7 +50,11 @@
   {:else if form}
     <div class="youtube-form">
       <label class="check-row">
-        <input type="checkbox" id="youtube-rate-limit" bind:checked={form.user_rate_limit_enabled} />
+        <input
+          type="checkbox"
+          id="youtube-rate-limit"
+          bind:checked={form.user_rate_limit_enabled}
+        />
         <span>{$t('settings.youtube.rateLimitEnabled')}</span>
       </label>
       <label class="field">

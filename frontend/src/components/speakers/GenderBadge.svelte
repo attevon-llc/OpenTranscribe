@@ -52,18 +52,49 @@
 </script>
 
 {#if $showAttributesOnCards && (gender === 'male' || gender === 'female')}
-  <span
-    class="gender-icon"
-    title={badgeTitle}
-  >
+  <span class="gender-icon" title={badgeTitle}>
     {#if gender === 'male'}
-      <svg class="gender-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="7"/><line x1="15" y1="9" x2="21" y2="3"/><polyline points="15 3 21 3 21 9"/></svg>
+      <svg
+        class="gender-svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="10" cy="14" r="7" /><line x1="15" y1="9" x2="21" y2="3" /><polyline
+          points="15 3 21 3 21 9"
+        />
+      </svg>
       <span class="gender-label">{$t('speakers.member.male')}</span>
     {:else}
-      <svg class="gender-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="7"/><line x1="12" y1="16" x2="12" y2="23"/><line x1="9" y1="20" x2="15" y2="20"/></svg>
+      <svg
+        class="gender-svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="12" cy="9" r="7" /><line x1="12" y1="16" x2="12" y2="23" /><line
+          x1="9"
+          y1="20"
+          x2="15"
+          y2="20"
+        />
+      </svg>
       <span class="gender-label">{$t('speakers.member.female')}</span>
     {/if}
-    {#if confirmed}<span class="gender-confirmed-tick" role="img" aria-label={$t('speakers.member.genderConfirmed')} title={$t('speakers.member.genderConfirmed')}><MenuIcon name="check" size={10} /></span>{/if}
+    {#if confirmed}<span
+        class="gender-confirmed-tick"
+        role="img"
+        aria-label={$t('speakers.member.genderConfirmed')}
+        title={$t('speakers.member.genderConfirmed')}
+      >
+        <MenuIcon name="check" size={10} />
+      </span>{/if}
   </span>
 {/if}
 

@@ -70,9 +70,7 @@
   }
 
   function toggle(uuid: string): void {
-    const next = selectedSet.has(uuid)
-      ? selected.filter((id) => id !== uuid)
-      : [...selected, uuid];
+    const next = selectedSet.has(uuid) ? selected.filter((id) => id !== uuid) : [...selected, uuid];
     dispatch('change', next);
   }
 
@@ -129,8 +127,9 @@
               class="ownership-badge"
               data-testid="picker-file-shared-badge"
               aria-label={$t('chat.picker.sharedBadgeLabel')}
-              >{$t('chat.picker.sharedBadge')}</span
             >
+              {$t('chat.picker.sharedBadge')}
+            </span>
           {/if}
         </label>
       </li>

@@ -26,14 +26,13 @@
     enabled: false,
     text: '',
     classification: 'UNCLASSIFIED',
-    requires_acknowledgment: false
+    requires_acknowledgment: false,
   };
   let loading = true;
 
   $: colors = colorsFor(banner.classification);
   // An enabled banner with no wording of its own shows the standard notice, never an empty box.
   $: noticeText = banner.text?.trim() ? banner.text : STANDARD_USG_CONSENT_NOTICE;
-
 
   onMount(async () => {
     try {

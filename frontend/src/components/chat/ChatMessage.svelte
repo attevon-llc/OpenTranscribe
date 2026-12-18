@@ -125,8 +125,7 @@
             on:keydown={handleEditKey}
             rows="3"
             aria-label={$t('chat.message.edit')}
-            data-testid="chat-edit-input"
-          ></textarea>
+            data-testid="chat-edit-input"></textarea>
           <div class="edit-actions">
             <button type="button" class="edit-btn primary" on:click={submitEdit}>
               {$t('chat.message.saveAndResend')}
@@ -145,59 +144,59 @@
           {$t('chat.message.sourceWithdrawn')}
         </p>
       {:else}
-      {#if message.reasoning_content}
-        <ChatReasoning
-          content={message.reasoning_content}
-          streaming={Boolean(message.reasoningStreaming)}
-          startedAt={message.reasoningStartedAt}
-          durationMs={message.reasoningDurationMs}
-        />
-      {/if}
+        {#if message.reasoning_content}
+          <ChatReasoning
+            content={message.reasoning_content}
+            streaming={Boolean(message.reasoningStreaming)}
+            startedAt={message.reasoningStartedAt}
+            durationMs={message.reasoningDurationMs}
+          />
+        {/if}
 
-      {#if message.content}
-        <ChatMarkdown content={message.content} {streaming} />
-      {:else if !hasError}
-        <span class="sr-only">{$t('chat.status.thinking')}</span>
-      {/if}
+        {#if message.content}
+          <ChatMarkdown content={message.content} {streaming} />
+        {:else if !hasError}
+          <span class="sr-only">{$t('chat.status.thinking')}</span>
+        {/if}
 
-      {#if hasError}
-        <p class="error-text" data-testid="chat-message-error">
-          {$t(chatErrorMessageKey(message.msg_metadata?.error_code))}
-        </p>
-      {/if}
+        {#if hasError}
+          <p class="error-text" data-testid="chat-message-error">
+            {$t(chatErrorMessageKey(message.msg_metadata?.error_code))}
+          </p>
+        {/if}
 
-      {#if wasCancelled}
-        <p class="cancelled-note">{$t('chat.message.aborted')}</p>
-      {/if}
+        {#if wasCancelled}
+          <p class="cancelled-note">{$t('chat.message.aborted')}</p>
+        {/if}
 
-      {#if contextDropped}
-        <p class="context-warning" data-testid="chat-context-dropped">
-          {$t('chat.message.contextDropped')}
-        </p>
-      {:else if retrievalFailed}
-        <p class="context-warning" data-testid="chat-retrieval-failed">
-          {$t('chat.message.retrievalFailed')}
-        </p>
-      {:else if noContext}
-        <p class="context-warning" data-testid="chat-no-context">
-          {$t('chat.message.noContext')}
-        </p>
-      {/if}
+        {#if contextDropped}
+          <p class="context-warning" data-testid="chat-context-dropped">
+            {$t('chat.message.contextDropped')}
+          </p>
+        {:else if retrievalFailed}
+          <p class="context-warning" data-testid="chat-retrieval-failed">
+            {$t('chat.message.retrievalFailed')}
+          </p>
+        {:else if noContext}
+          <p class="context-warning" data-testid="chat-no-context">
+            {$t('chat.message.noContext')}
+          </p>
+        {/if}
 
-      {#if unsupportedLanguage}
-        <p class="context-warning" data-testid="chat-unsupported-language">
-          {$t('chat.message.unsupportedLanguage', { languages: unsupportedLanguageList })}
-        </p>
-      {/if}
+        {#if unsupportedLanguage}
+          <p class="context-warning" data-testid="chat-unsupported-language">
+            {$t('chat.message.unsupportedLanguage', { languages: unsupportedLanguageList })}
+          </p>
+        {/if}
 
-      {#if sourceDeleted}
-        <p class="source-note" data-testid="chat-source-deleted">
-          {$t('chat.message.sourceDeleted')}
-        </p>
-      {/if}
+        {#if sourceDeleted}
+          <p class="source-note" data-testid="chat-source-deleted">
+            {$t('chat.message.sourceDeleted')}
+          </p>
+        {/if}
 
-      <ChatSources {sources} />
-      <ChatMessageMeta {message} on:disambiguate={(e) => dispatch('disambiguate', e.detail)} />
+        <ChatSources {sources} />
+        <ChatMessageMeta {message} on:disambiguate={(e) => dispatch('disambiguate', e.detail)} />
       {/if}
     {/if}
   </div>

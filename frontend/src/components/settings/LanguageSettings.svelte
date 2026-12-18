@@ -1,8 +1,8 @@
 <script lang="ts">
   import FormField from '$components/ui/FormField.svelte';
-  import { locale, SUPPORTED_LANGUAGES, t } from "$stores/app/locale";
-  import { toastStore } from "$stores/app/toast";
-  import { isMachineTranslated } from "$lib/i18n/languages";
+  import { locale, SUPPORTED_LANGUAGES, t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { isMachineTranslated } from '$lib/i18n/languages';
 
   // The <select> renders the store directly rather than mirroring it into a
   // second `bind:value` variable. The mirror was a reset-race: `bind:value` wrote
@@ -12,7 +12,7 @@
     const next = (event.currentTarget as HTMLSelectElement).value;
     if (next !== $locale) {
       locale.set(next);
-      toastStore.success($t("settings.language.changed"));
+      toastStore.success($t('settings.language.changed'));
     }
   }
 
@@ -23,10 +23,18 @@
 </script>
 
 <div class="language-settings">
-  <FormField id="ui-language" label={$t("settings.language.selectLabel")} labelSize="md" hint={$t("settings.language.hint")} let:describedby>
+  <FormField
+    id="ui-language"
+    label={$t('settings.language.selectLabel')}
+    labelSize="md"
+    hint={$t('settings.language.hint')}
+    let:describedby
+  >
     <select
       id="ui-language"
-      aria-describedby={[describedby, machineTranslated ? "ui-language-mt" : ""].filter(Boolean).join(" ")}
+      aria-describedby={[describedby, machineTranslated ? 'ui-language-mt' : '']
+        .filter(Boolean)
+        .join(' ')}
       class="form-select"
       value={$locale}
       on:change={handleLanguageChange}
@@ -40,14 +48,14 @@
     <!-- A native option cannot wrap, so the machine-translation marker is a note on the selected language. -->
     {#if machineTranslated}
       <p id="ui-language-mt" class="mt-note" data-testid="language-mt-note">
-        {$t("settings.language.machineTranslated")}
+        {$t('settings.language.machineTranslated')}
       </p>
     {/if}
   </FormField>
 
   <div class="language-preview">
     <div class="preview-item">
-      <span class="preview-label">{$t("settings.language.selectLabel")}:</span>
+      <span class="preview-label">{$t('settings.language.selectLabel')}:</span>
       <span class="preview-value">
         {currentLanguage?.nativeName} ({currentLanguage?.name})
       </span>
@@ -62,8 +70,6 @@
     gap: var(--space-6);
   }
 
-
-
   .form-select {
     transition:
       border-color var(--duration-fast),
@@ -75,7 +81,6 @@
     max-inline-size: 100%;
     padding-inline-end: var(--space-10);
   }
-
 
   .mt-note {
     margin: var(--space-1-5) 0 0;

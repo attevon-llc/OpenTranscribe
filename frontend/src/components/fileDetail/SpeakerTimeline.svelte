@@ -81,7 +81,12 @@
       ctx.fillStyle = fill;
       const x = (start / total) * cssWidth;
       const w = Math.max(MIN_BAR_PX, ((end - start) / total) * cssWidth);
-      ctx.fillRect(x, (rows.rows[i] ?? 0) * rowHeight, w, rows.count === 1 ? HEIGHT : rowHeight - 1);
+      ctx.fillRect(
+        x,
+        (rows.rows[i] ?? 0) * rowHeight,
+        w,
+        rows.count === 1 ? HEIGHT : rowHeight - 1
+      );
     });
     canvas.style.color = '';
     ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('--text-primary') || 'currentColor';

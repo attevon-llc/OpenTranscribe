@@ -66,7 +66,9 @@
     resettingIdentifier = account.identifier;
     try {
       await AdminApi.resetLockoutCounter(account.identifier);
-      toastStore.success($t('settings.lockedAccounts.resetSuccess', { identifier: account.identifier }));
+      toastStore.success(
+        $t('settings.lockedAccounts.resetSuccess', { identifier: account.identifier })
+      );
       await loadPage();
     } catch (err) {
       toastStore.error(getErrorMessage(err, $t('settings.lockedAccounts.resetFailed')));
@@ -89,7 +91,9 @@
     resettingIdentifier = account.identifier;
     try {
       await AdminApi.unlockAccount(account.user_uuid);
-      toastStore.success($t('settings.lockedAccounts.unlockSuccess', { identifier: account.identifier }));
+      toastStore.success(
+        $t('settings.lockedAccounts.unlockSuccess', { identifier: account.identifier })
+      );
       await loadPage();
     } catch (err) {
       toastStore.error(getErrorMessage(err, $t('settings.lockedAccounts.unlockFailed')));
@@ -185,7 +189,11 @@
     {/if}
 
     {#if nextCursor}
-      <button class="btn btn-secondary load-more-btn" disabled={loading} on:click={() => loadPage(nextCursor, true)}>
+      <button
+        class="btn btn-secondary load-more-btn"
+        disabled={loading}
+        on:click={() => loadPage(nextCursor, true)}
+      >
         {loading ? $t('common.loading') : $t('common.loadMore')}
       </button>
     {/if}

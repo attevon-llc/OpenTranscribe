@@ -9,7 +9,7 @@
     hasActiveUploads,
     isExpanded,
     hasNewActivity,
-    uploadStats
+    uploadStats,
   } from '$stores/upload/uploads';
   import { t } from '$stores/app/locale';
   import UploadProgress from './UploadProgress.svelte';
@@ -60,7 +60,7 @@
 
     dragOffset = {
       x: event.clientX - startPosition.x,
-      y: event.clientY - startPosition.y
+      y: event.clientY - startPosition.y,
     };
   }
 
@@ -76,7 +76,7 @@
     // wrong way on release).
     position = {
       x: Math.max(20, Math.min(window.innerWidth - 320, position.x - dragOffset.x)),
-      y: Math.max(20, Math.min(window.innerHeight - 200, position.y - dragOffset.y))
+      y: Math.max(20, Math.min(window.innerHeight - 200, position.y - dragOffset.y)),
     };
 
     savePosition();
@@ -145,7 +145,14 @@
               <Spinner size="inline" color="currentColor" />
             {:else}
               <!-- Static upload icon when not uploading -->
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="17 8 12 3 7 8"></polyline>
                 <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -162,7 +169,6 @@
               {$uploadCount} {$t('upload.uploads')}
             {/if}
           </div>
-
 
           {#if $hasNewActivity}
             <div class="activity-indicator"></div>
@@ -230,7 +236,14 @@
         {#if $uploadCount === 0}
           <EmptyState title={$t('upload.noUploads')} padding="32px 16px">
             <svelte:fragment slot="icon">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <svg
+                width="32"
+                height="32"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="17 8 12 3 7 8"></polyline>
                 <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -428,12 +441,18 @@
   /* Animations */
 
   @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.5;
+    }
   }
 
   @keyframes pulse-activity {
-    0%, 100% {
+    0%,
+    100% {
       transform: scale(1);
       box-shadow: var(--shadow-lg);
     }

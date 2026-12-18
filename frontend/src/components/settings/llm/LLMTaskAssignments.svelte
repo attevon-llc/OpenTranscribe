@@ -14,10 +14,7 @@
   import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { llmProviderDisplayName, type UserLLMSettings } from '$lib/api/llmSettings';
-  import {
-    LLMTaskAssignmentsApi,
-    type LLMTaskAssignment,
-  } from '$lib/api/llmTaskAssignments';
+  import { LLMTaskAssignmentsApi, type LLMTaskAssignment } from '$lib/api/llmTaskAssignments';
   import { TASK_KEYS } from '$lib/i18n/llmConnectionKeys';
   import { healthView } from '$lib/settings/llmConnectionView';
   import LLMConnectionHealth from './LLMConnectionHealth.svelte';
@@ -86,12 +83,14 @@
   }
 
   function effective(a: LLMTaskAssignment): UserLLMSettings | null {
-    return a.effective_config_uuid ? (byUuid.get(a.effective_config_uuid) ?? null) : null;
+    return a.effective_config_uuid ? byUuid.get(a.effective_config_uuid) ?? null : null;
   }
 </script>
 
 <section class="tasks" aria-labelledby="llm-tasks-heading">
-  <h4 id="llm-tasks-heading" tabindex="-1" bind:this={heading}>{$t('llm.connections.tasks.title')}</h4>
+  <h4 id="llm-tasks-heading" tabindex="-1" bind:this={heading}>
+    {$t('llm.connections.tasks.title')}
+  </h4>
   <p class="intro">{$t('llm.connections.tasks.intro')}</p>
 
   {#if loading}
@@ -132,7 +131,8 @@
               </option>
               {#each connections.filter(offered(a)) as c (c.uuid)}
                 <option value={c.uuid}>
-                  {c.name} ({llmProviderDisplayName(c.provider, $t)} · {c.model_name}){c.is_enabled === false
+                  {c.name} ({llmProviderDisplayName(c.provider, $t)} · {c.model_name}){c.is_enabled ===
+                  false
                     ? ` · ${$t('llm.connections.card.disabled')}`
                     : ''}
                 </option>

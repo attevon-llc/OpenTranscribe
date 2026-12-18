@@ -11,7 +11,7 @@
 
   export let file: MediaFileDetail | null = null;
   export let isTagsExpanded: boolean = false;
-  export let aiTagSuggestions: Array<{name: string, confidence: number, rationale?: string}> = [];
+  export let aiTagSuggestions: Array<{ name: string; confidence: number; rationale?: string }> = [];
   // Fails closed like FileActionButtons: only the page's computed `canEdit` (owner or
   // editor, not a read-only support session) shows the editor; anyone else gets the
   // tags read-only, since the server refuses their attach/detach anyway.
@@ -39,8 +39,10 @@
   <button
     class="section-toggle"
     on:click={toggleTags}
-    on:keydown={e => e.key === 'Enter' && toggleTags()}
-    title={$t('tags.toggleEditorHint')} aria-expanded={isTagsExpanded}>
+    on:keydown={(e) => e.key === 'Enter' && toggleTags()}
+    title={$t('tags.toggleEditorHint')}
+    aria-expanded={isTagsExpanded}
+  >
     <h4 class="section-toggle-heading">{$t('tags.title')}</h4>
     <div class="tags-preview">
       {#if file?.tags && file.tags.length > 0}
@@ -48,14 +50,27 @@
           <span class="preview-chip">{tag.name}</span>
         {/each}
         {#if file.tags.length > 3}
-          <span class="preview-chip more">{$t('tags.moreCount', { count: file.tags.length - 3 })}</span>
+          <span class="preview-chip more">
+            {$t('tags.moreCount', { count: file.tags.length - 3 })}
+          </span>
         {/if}
       {:else}
         <span class="no-tags">{$t('tags.noTags')}</span>
       {/if}
     </div>
     <span class="dropdown-toggle" aria-hidden="true">
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({isTagsExpanded ? '180deg' : '0deg'})">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        style="transform: rotate({isTagsExpanded ? '180deg' : '0deg'})"
+      >
         <polyline points="6 9 12 15 18 9"></polyline>
       </svg>
     </span>

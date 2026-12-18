@@ -6,7 +6,11 @@
 <div class="cleared-notice" role="status" aria-live="polite">
   {#if $clearedNotice > 0}
     <span>{$t('notifications.clearedNotice', { count: $clearedNotice })}</span>
-    <button type="button" on:click={clearedNotice.dismiss} aria-label={$t('notifications.clearedNoticeDismiss')}>
+    <button
+      type="button"
+      on:click={clearedNotice.dismiss}
+      aria-label={$t('notifications.clearedNoticeDismiss')}
+    >
       <svg
         width="14"
         height="14"

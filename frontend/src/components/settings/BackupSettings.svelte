@@ -294,321 +294,525 @@
   $: isS3 = destinationType === 's3';
   $: mountOk = destinationStatus?.mounted ?? false;
   // The destination is "ready" (run-now allowed) when the active backend is usable.
-  $: destinationReady = isS3 ? (s3Status?.reachable ?? false) : mountOk;
+  $: destinationReady = isS3 ? s3Status?.reachable ?? false : mountOk;
   $: saveDisabled = saving || !hasChanges;
 </script>
 
 <div class="backup-settings ops-panel">
   <SettingsCard title={$t('settings.backup.title')} description={$t('settings.backup.description')}>
-
-  {#if loading}
-    <div class="loading-state">
-      <Spinner label={$t('common.loading')} size="small" />
-    </div>
-  {:else}
-    <!-- Mount status banner (local destination only) -->
-    {#if !isS3 && !mountOk}
-      <Banner tone="warning">
-        {$t('settings.backup.mountMissing', { destination })}
-      </Banner>
-    {/if}
-    {#if isS3 && s3Status && !s3Status.reachable}
-      <Banner tone="warning">
-        {$t('settings.backup.s3Unreachable')}{s3Status.error ? `: ${s3Status.error}` : ''}
-      </Banner>
-    {/if}
-    {#if !pgDumpAvailable}
-      <Banner tone="warning">{$t('settings.backup.pgDumpMissing')}</Banner>
-    {/if}
-
-    <!-- Enable toggle -->
-    <div class="field-row">
-      <div class="toggle-label">
-        <Toggle checked={enabled} onchange={(next) => (enabled = next)} id="backup-toggle-label-1" />
-        <label class="toggle-text" for="backup-toggle-label-1">{$t('settings.backup.enableLabel')}</label>
-      </div>
-    </div>
-
-    <!-- Schedule -->
-    <div class="fields-grid">
-      <div class="field-group">
-        <label class="field-label" for="backup-schedule">{$t('settings.backup.schedule')}</label>
-        <input dir="ltr"
-          id="backup-schedule"
-          type="text"
-          bind:value={schedule}
-          class="ops-form-input"
-          placeholder="0 3 * * *"
-          spellcheck="false"
-        />
-        <span class="field-hint">{$t('settings.backup.scheduleHint')}</span>
-      </div>
-    </div>
-
-    <!-- Destination type -->
-    <h4 class="subsection-title">{$t('settings.backup.destinationTitle')}</h4>
-    <div class="field-group destination-type-group">
-      <label class="field-label" for="backup-dest-type">{$t('settings.backup.destinationType')}</label>
-      <select id="backup-dest-type" class="ops-form-input" bind:value={destinationType}>
-        <option value="local">{$t('settings.backup.destinationLocal')}</option>
-        <option value="s3">{$t('settings.backup.destinationS3')}</option>
-      </select>
-    </div>
-
-    {#if !isS3}
-      <!-- Local destination -->
-      <div class="fields-grid">
-        <div class="field-group">
-          <label class="field-label" for="backup-destination">{$t('settings.backup.destination')}</label>
-          <input dir="ltr" id="backup-destination" type="text" bind:value={destination} class="ops-form-input" spellcheck="false" />
-          <span class="field-hint">
-            {#if mountOk}
-              <span class="mount-ok"><MenuIcon name="dot" size={10} /> {$t('settings.backup.mountOk')}</span>
-            {:else}
-              <span class="mount-bad"><MenuIcon name="dot" size={10} /> {$t('settings.backup.mountNotReady')}</span>
-            {/if}
-          </span>
-        </div>
+    {#if loading}
+      <div class="loading-state">
+        <Spinner label={$t('common.loading')} size="small" />
       </div>
     {:else}
-      <!-- S3-compatible destination -->
-      <p class="subsection-desc">{$t('settings.backup.s3Hint')}</p>
-      <div class="fields-grid">
-        <div class="field-group">
-          <label class="field-label" for="s3-endpoint">{$t('settings.backup.s3Endpoint')}</label>
-          <input dir="ltr" id="s3-endpoint" type="text" bind:value={s3EndpointUrl} class="ops-form-input" placeholder="https://s3.amazonaws.com" spellcheck="false" />
-          <span class="field-hint">{$t('settings.backup.s3EndpointHint')}</span>
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="s3-region">{$t('settings.backup.s3Region')}</label>
-          <input dir="ltr" id="s3-region" type="text" bind:value={s3Region} class="ops-form-input" placeholder="us-east-1" spellcheck="false" />
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="s3-bucket">{$t('settings.backup.s3Bucket')}</label>
-          <input dir="ltr" id="s3-bucket" type="text" bind:value={s3Bucket} class="ops-form-input" spellcheck="false" />
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="s3-prefix">{$t('settings.backup.s3Prefix')}</label>
-          <input dir="ltr" id="s3-prefix" type="text" bind:value={s3Prefix} class="ops-form-input" placeholder="opentranscribe/" spellcheck="false" />
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="s3-access-key">{$t('settings.backup.s3AccessKey')}</label>
-          <input dir="ltr" id="s3-access-key" type="text" bind:value={s3AccessKeyId} class="ops-form-input" autocomplete="off" spellcheck="false" />
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="s3-secret-key">{$t('settings.backup.s3SecretKey')}</label>
-          <input dir="ltr"
-            id="s3-secret-key"
-            type="password"
-            bind:value={s3SecretKey}
-            class="ops-form-input"
-            autocomplete="new-password"
-            spellcheck="false"
-            placeholder={s3SecretKeySet ? $t('settings.backup.s3SecretConfigured') : ''}
+      <!-- Mount status banner (local destination only) -->
+      {#if !isS3 && !mountOk}
+        <Banner tone="warning">
+          {$t('settings.backup.mountMissing', { destination })}
+        </Banner>
+      {/if}
+      {#if isS3 && s3Status && !s3Status.reachable}
+        <Banner tone="warning">
+          {$t('settings.backup.s3Unreachable')}{s3Status.error ? `: ${s3Status.error}` : ''}
+        </Banner>
+      {/if}
+      {#if !pgDumpAvailable}
+        <Banner tone="warning">{$t('settings.backup.pgDumpMissing')}</Banner>
+      {/if}
+
+      <!-- Enable toggle -->
+      <div class="field-row">
+        <div class="toggle-label">
+          <Toggle
+            checked={enabled}
+            onchange={(next) => (enabled = next)}
+            id="backup-toggle-label-1"
           />
-          <span class="field-hint">
-            {#if s3SecretKeySet}
-              <span class="mount-ok"><MenuIcon name="dot" size={10} /> {$t('settings.backup.s3SecretConfigured')}</span>
-            {:else}
-              <span class="mount-bad"><MenuIcon name="dot" size={10} /> {$t('settings.backup.s3SecretNotSet')}</span>
-            {/if}
-          </span>
+          <label class="toggle-text" for="backup-toggle-label-1">
+            {$t('settings.backup.enableLabel')}
+          </label>
         </div>
       </div>
-      <div class="action-row">
-        <button type="button" class="btn btn-secondary" on:click={testS3} disabled={s3TestLoading || !s3Bucket}>
-          {#if s3TestLoading}<Spinner size="small" />{/if}
-          {$t('settings.backup.s3TestButton')}
-        </button>
-        {#if s3TestResult}
-          {#if s3TestResult.ok}
-            <span class="mount-ok"><MenuIcon name="dot" size={10} /> {$t('settings.backup.s3TestOk')}</span>
-          {:else}
-            <span class="mount-bad" title={s3TestResult.error ?? ''}><MenuIcon name="dot" size={10} /> {$t('settings.backup.s3TestFailed')}</span>
-          {/if}
-        {/if}
-      </div>
-    {/if}
 
-    <!-- Retention (GFS) -->
-    <h4 class="subsection-title">{$t('settings.backup.retentionTitle')}</h4>
-    <p class="subsection-desc">{$t('settings.backup.retentionHint')}</p>
-    <div class="fields-grid">
-      <div class="field-group">
-        <label class="field-label" for="ret-daily">{$t('settings.backup.retentionDaily')}</label>
-        <input id="ret-daily" type="number" bind:value={retentionDaily} min="0" max="3650" class="ops-form-input number-input" />
-      </div>
-      <div class="field-group">
-        <label class="field-label" for="ret-weekly">{$t('settings.backup.retentionWeekly')}</label>
-        <input id="ret-weekly" type="number" bind:value={retentionWeekly} min="0" max="520" class="ops-form-input number-input" />
-      </div>
-      <div class="field-group">
-        <label class="field-label" for="ret-monthly">{$t('settings.backup.retentionMonthly')}</label>
-        <input id="ret-monthly" type="number" bind:value={retentionMonthly} min="0" max="600" class="ops-form-input number-input" />
-      </div>
-    </div>
-
-    <!-- Encryption -->
-    <div class="field-row encryption-row">
-      <div class="toggle-label">
-        <Toggle checked={encrypt} onchange={(next) => (encrypt = next)} id="backup-toggle-label-2" />
-        <label class="toggle-text" for="backup-toggle-label-2">{$t('settings.backup.encryptLabel')}</label>
-      </div>
-    </div>
-    {#if encrypt}
-      <div class="field-group encryption-field">
-        <label class="field-label" for="passphrase-file">{$t('settings.backup.passphraseFile')}</label>
-        <input dir="ltr" id="passphrase-file" type="text" bind:value={passphraseFile} class="ops-form-input" placeholder="/backups/.passphrase" spellcheck="false" />
-        <span class="field-hint">{$t('settings.backup.passphraseFileHint')}</span>
-      </div>
-    {/if}
-
-    <!-- OpenSearch snapshot -->
-    <div class="field-row opensearch-row">
-      <div class="toggle-label">
-        <Toggle checked={includeOpensearch} onchange={(next) => (includeOpensearch = next)} id="backup-toggle-label-3" />
-        <label class="toggle-text" for="backup-toggle-label-3">{$t('settings.backup.includeOpensearchLabel')}</label>
-      </div>
-      <span class="field-hint opensearch-hint">{$t('settings.backup.includeOpensearchHint')}</span>
-    </div>
-    {#if includeOpensearch && osSnapshotStatus}
-      <div class="field-hint opensearch-status">
-        {#if osSnapshotStatus.reachable && osSnapshotStatus.repository_registered}
-          <span class="mount-ok"><MenuIcon name="dot" size={10} /> {$t('settings.backup.opensearchReady')}</span>
-        {:else if osSnapshotStatus.reachable}
-          <span class="mount-bad"><MenuIcon name="dot" size={10} /> {$t('settings.backup.opensearchRepoMissing')}</span>
-        {:else}
-          <span class="mount-bad"><MenuIcon name="dot" size={10} /> {$t('settings.backup.opensearchUnreachable')}</span>
-        {/if}
-        {#if osSnapshotStatus.last_snapshot}
-          <span class="status-value"> · {$t('settings.backup.opensearchLastSnapshot', { name: osSnapshotStatus.last_snapshot })}</span>
-        {/if}
-      </div>
-    {/if}
-
-    <!-- Status display -->
-    <div class="status-block">
-      <div class="status-item">
-        <span class="status-label">{$t('settings.backup.lastRunSection')}:</span>
-        <span class="status-value">{formatDateTime(lastRunAt, $t('settings.backup.lastRunNever'), $locale)}</span>
-        {#if lastResult}
-          {#if lastResult.ok}
-            <Badge variant="success" size="md" class="status-badge">{$t('settings.backup.lastRunOk', { size: formatFileSize(lastResult.size_bytes ?? 0), seconds: lastResult.duration_s ?? 0 })}</Badge>
-          {:else}
-            <Badge variant="error" size="md" class="status-badge" title={lastResult.error || null}>{$t('settings.backup.lastRunFailed')}</Badge>
-          {/if}
-        {/if}
-      </div>
-      {#if lastResult && !lastResult.ok && lastResult.error}
-        <div class="status-error">{lastResult.error}</div>
-      {/if}
-      {#if lastResult?.opensearch}
-        <div class="status-item">
-          <span class="status-label">{$t('settings.backup.opensearchSnapshotSection')}:</span>
-          {#if lastResult.opensearch.status === 'ok'}
-            <Badge variant="success" size="md" class="status-badge">{lastResult.opensearch.snapshot}</Badge>
-          {:else if lastResult.opensearch.status === 'skipped'}
-            <span class="status-value">{$t('settings.backup.opensearchSkipped')}</span>
-          {:else}
-            <Badge variant="error" size="md" class="status-badge" title={lastResult.opensearch.error || null}>{$t('settings.backup.opensearchSnapshotFailed')}</Badge>
-          {/if}
+      <!-- Schedule -->
+      <div class="fields-grid">
+        <div class="field-group">
+          <label class="field-label" for="backup-schedule">{$t('settings.backup.schedule')}</label>
+          <input
+            dir="ltr"
+            id="backup-schedule"
+            type="text"
+            bind:value={schedule}
+            class="ops-form-input"
+            placeholder="0 3 * * *"
+            spellcheck="false"
+          />
+          <span class="field-hint">{$t('settings.backup.scheduleHint')}</span>
         </div>
-        {#if lastResult.opensearch.status !== 'ok' && lastResult.opensearch.status !== 'skipped' && lastResult.opensearch.error}
-          <div class="status-error">{lastResult.opensearch.error}</div>
-        {/if}
-      {/if}
-      {#if lastResult?.prune_error}
-        <div class="status-item">
-          <span class="status-label">{$t('settings.backup.pruneSection')}:</span>
-          <Badge variant="error" size="md" class="status-badge" title={lastResult.prune_error || null}>{$t('settings.backup.pruneFailed')}</Badge>
-        </div>
-        <div class="status-error">{lastResult.prune_error}</div>
-      {/if}
-      {#if lastResult?.recovery}
-        <div class="status-item">
-          <span class="status-label">{$t('settings.backup.recoverySection')}:</span>
-          {#if lastResult.recovery.status === 'keys_included'}
-            <Badge variant="success" size="md" class="status-badge">{$t('settings.backup.recoveryKeysIncluded')}</Badge>
-          {:else if lastResult.recovery.status === 'readme_written'}
-            <span class="status-value">{$t('settings.backup.recoveryReadmeWritten')}</span>
-          {:else}
-            <Badge variant="error" size="md" class="status-badge" title={lastResult.recovery.error || null}>{$t('settings.backup.recoveryFailed')}</Badge>
-          {/if}
-        </div>
-        {#if lastResult.recovery.status === 'readme_written'}
-          <div class="field-hint">{$t('settings.backup.recoveryKeysHint')}</div>
-        {/if}
-        {#if lastResult.recovery.status === 'error' && lastResult.recovery.error}
-          <div class="status-error">{lastResult.recovery.error}</div>
-        {/if}
-      {/if}
-    </div>
+      </div>
 
-    <!-- Actions -->
-    <div class="action-row">
-      {#if !runNowPending}
-        <button type="button" class="btn btn-secondary" on:click={() => (runNowPending = true)} disabled={runNowLoading || !destinationReady}>
-          {$t('settings.backup.runNowButton')}
-        </button>
+      <!-- Destination type -->
+      <h4 class="subsection-title">{$t('settings.backup.destinationTitle')}</h4>
+      <div class="field-group destination-type-group">
+        <label class="field-label" for="backup-dest-type">
+          {$t('settings.backup.destinationType')}
+        </label>
+        <select id="backup-dest-type" class="ops-form-input" bind:value={destinationType}>
+          <option value="local">{$t('settings.backup.destinationLocal')}</option>
+          <option value="s3">{$t('settings.backup.destinationS3')}</option>
+        </select>
+      </div>
+
+      {#if !isS3}
+        <!-- Local destination -->
+        <div class="fields-grid">
+          <div class="field-group">
+            <label class="field-label" for="backup-destination">
+              {$t('settings.backup.destination')}
+            </label>
+            <input
+              dir="ltr"
+              id="backup-destination"
+              type="text"
+              bind:value={destination}
+              class="ops-form-input"
+              spellcheck="false"
+            />
+            <span class="field-hint">
+              {#if mountOk}
+                <span class="mount-ok">
+                  <MenuIcon name="dot" size={10} />
+                  {$t('settings.backup.mountOk')}
+                </span>
+              {:else}
+                <span class="mount-bad">
+                  <MenuIcon name="dot" size={10} />
+                  {$t('settings.backup.mountNotReady')}
+                </span>
+              {/if}
+            </span>
+          </div>
+        </div>
       {:else}
-        <span class="run-confirm-text">{$t('settings.backup.runNowConfirmBody')}</span>
-        <button type="button" class="btn btn-secondary" on:click={() => (runNowPending = false)}>
-          {$t('settings.backup.cancel')}
-        </button>
-        <button type="button" class="btn btn-primary" on:click={runNow} disabled={runNowLoading}>
-          {#if runNowLoading}<Spinner size="small" />{/if}
-          {$t('settings.backup.runNowButton')}
-        </button>
+        <!-- S3-compatible destination -->
+        <p class="subsection-desc">{$t('settings.backup.s3Hint')}</p>
+        <div class="fields-grid">
+          <div class="field-group">
+            <label class="field-label" for="s3-endpoint">{$t('settings.backup.s3Endpoint')}</label>
+            <input
+              dir="ltr"
+              id="s3-endpoint"
+              type="text"
+              bind:value={s3EndpointUrl}
+              class="ops-form-input"
+              placeholder="https://s3.amazonaws.com"
+              spellcheck="false"
+            />
+            <span class="field-hint">{$t('settings.backup.s3EndpointHint')}</span>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="s3-region">{$t('settings.backup.s3Region')}</label>
+            <input
+              dir="ltr"
+              id="s3-region"
+              type="text"
+              bind:value={s3Region}
+              class="ops-form-input"
+              placeholder="us-east-1"
+              spellcheck="false"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="s3-bucket">{$t('settings.backup.s3Bucket')}</label>
+            <input
+              dir="ltr"
+              id="s3-bucket"
+              type="text"
+              bind:value={s3Bucket}
+              class="ops-form-input"
+              spellcheck="false"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="s3-prefix">{$t('settings.backup.s3Prefix')}</label>
+            <input
+              dir="ltr"
+              id="s3-prefix"
+              type="text"
+              bind:value={s3Prefix}
+              class="ops-form-input"
+              placeholder="opentranscribe/"
+              spellcheck="false"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="s3-access-key">
+              {$t('settings.backup.s3AccessKey')}
+            </label>
+            <input
+              dir="ltr"
+              id="s3-access-key"
+              type="text"
+              bind:value={s3AccessKeyId}
+              class="ops-form-input"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="s3-secret-key">
+              {$t('settings.backup.s3SecretKey')}
+            </label>
+            <input
+              dir="ltr"
+              id="s3-secret-key"
+              type="password"
+              bind:value={s3SecretKey}
+              class="ops-form-input"
+              autocomplete="new-password"
+              spellcheck="false"
+              placeholder={s3SecretKeySet ? $t('settings.backup.s3SecretConfigured') : ''}
+            />
+            <span class="field-hint">
+              {#if s3SecretKeySet}
+                <span class="mount-ok">
+                  <MenuIcon name="dot" size={10} />
+                  {$t('settings.backup.s3SecretConfigured')}
+                </span>
+              {:else}
+                <span class="mount-bad">
+                  <MenuIcon name="dot" size={10} />
+                  {$t('settings.backup.s3SecretNotSet')}
+                </span>
+              {/if}
+            </span>
+          </div>
+        </div>
+        <div class="action-row">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            on:click={testS3}
+            disabled={s3TestLoading || !s3Bucket}
+          >
+            {#if s3TestLoading}<Spinner size="small" />{/if}
+            {$t('settings.backup.s3TestButton')}
+          </button>
+          {#if s3TestResult}
+            {#if s3TestResult.ok}
+              <span class="mount-ok">
+                <MenuIcon name="dot" size={10} />
+                {$t('settings.backup.s3TestOk')}
+              </span>
+            {:else}
+              <span class="mount-bad" title={s3TestResult.error ?? ''}>
+                <MenuIcon name="dot" size={10} />
+                {$t('settings.backup.s3TestFailed')}
+              </span>
+            {/if}
+          {/if}
+        </div>
       {/if}
-      <button type="button" class="btn btn-secondary" on:click={() => refreshStatus(true)} disabled={statusLoading}>
-        {statusLoading ? $t('settings.backup.refreshingStatus') : $t('settings.backup.refreshStatus')}
-      </button>
-    </div>
 
-    <!-- Existing backups -->
-    <h4 class="subsection-title">{$t('settings.backup.existingTitle')}</h4>
-    {#if backupsLoading}
-      <div class="loading-state"><Spinner size="small" /></div>
-    {:else if backups.length === 0}
-      <p class="empty-note">{$t('settings.backup.existingEmpty')}</p>
-    {:else}
-      <div class="preview-table-wrap">
-        <table class="preview-table">
-          <thead>
-            <tr>
-              <th>{$t('settings.backup.columns.filename')}</th>
-              <th>{$t('settings.backup.columns.created')}</th>
-              <th>{$t('settings.backup.columns.size')}</th>
-              <th>{$t('settings.backup.columns.encrypted')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each backups as file (file.filename)}
-              <tr>
-                <td class="col-title">{file.filename}</td>
-                <td>{formatDateTime(file.created_at, $t('settings.backup.lastRunNever'), $locale)}</td>
-                <td>{formatFileSize(file.size_bytes)}</td>
-                <td>{file.encrypted ? $t('settings.backup.yes') : $t('settings.backup.no')}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+      <!-- Retention (GFS) -->
+      <h4 class="subsection-title">{$t('settings.backup.retentionTitle')}</h4>
+      <p class="subsection-desc">{$t('settings.backup.retentionHint')}</p>
+      <div class="fields-grid">
+        <div class="field-group">
+          <label class="field-label" for="ret-daily">{$t('settings.backup.retentionDaily')}</label>
+          <input
+            id="ret-daily"
+            type="number"
+            bind:value={retentionDaily}
+            min="0"
+            max="3650"
+            class="ops-form-input number-input"
+          />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="ret-weekly">
+            {$t('settings.backup.retentionWeekly')}
+          </label>
+          <input
+            id="ret-weekly"
+            type="number"
+            bind:value={retentionWeekly}
+            min="0"
+            max="520"
+            class="ops-form-input number-input"
+          />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="ret-monthly">
+            {$t('settings.backup.retentionMonthly')}
+          </label>
+          <input
+            id="ret-monthly"
+            type="number"
+            bind:value={retentionMonthly}
+            min="0"
+            max="600"
+            class="ops-form-input number-input"
+          />
+        </div>
       </div>
+
+      <!-- Encryption -->
+      <div class="field-row encryption-row">
+        <div class="toggle-label">
+          <Toggle
+            checked={encrypt}
+            onchange={(next) => (encrypt = next)}
+            id="backup-toggle-label-2"
+          />
+          <label class="toggle-text" for="backup-toggle-label-2">
+            {$t('settings.backup.encryptLabel')}
+          </label>
+        </div>
+      </div>
+      {#if encrypt}
+        <div class="field-group encryption-field">
+          <label class="field-label" for="passphrase-file">
+            {$t('settings.backup.passphraseFile')}
+          </label>
+          <input
+            dir="ltr"
+            id="passphrase-file"
+            type="text"
+            bind:value={passphraseFile}
+            class="ops-form-input"
+            placeholder="/backups/.passphrase"
+            spellcheck="false"
+          />
+          <span class="field-hint">{$t('settings.backup.passphraseFileHint')}</span>
+        </div>
+      {/if}
+
+      <!-- OpenSearch snapshot -->
+      <div class="field-row opensearch-row">
+        <div class="toggle-label">
+          <Toggle
+            checked={includeOpensearch}
+            onchange={(next) => (includeOpensearch = next)}
+            id="backup-toggle-label-3"
+          />
+          <label class="toggle-text" for="backup-toggle-label-3">
+            {$t('settings.backup.includeOpensearchLabel')}
+          </label>
+        </div>
+        <span class="field-hint opensearch-hint">
+          {$t('settings.backup.includeOpensearchHint')}
+        </span>
+      </div>
+      {#if includeOpensearch && osSnapshotStatus}
+        <div class="field-hint opensearch-status">
+          {#if osSnapshotStatus.reachable && osSnapshotStatus.repository_registered}
+            <span class="mount-ok">
+              <MenuIcon name="dot" size={10} />
+              {$t('settings.backup.opensearchReady')}
+            </span>
+          {:else if osSnapshotStatus.reachable}
+            <span class="mount-bad">
+              <MenuIcon name="dot" size={10} />
+              {$t('settings.backup.opensearchRepoMissing')}
+            </span>
+          {:else}
+            <span class="mount-bad">
+              <MenuIcon name="dot" size={10} />
+              {$t('settings.backup.opensearchUnreachable')}
+            </span>
+          {/if}
+          {#if osSnapshotStatus.last_snapshot}
+            <span class="status-value">
+              · {$t('settings.backup.opensearchLastSnapshot', {
+                name: osSnapshotStatus.last_snapshot,
+              })}
+            </span>
+          {/if}
+        </div>
+      {/if}
+
+      <!-- Status display -->
+      <div class="status-block">
+        <div class="status-item">
+          <span class="status-label">{$t('settings.backup.lastRunSection')}:</span>
+          <span class="status-value">
+            {formatDateTime(lastRunAt, $t('settings.backup.lastRunNever'), $locale)}
+          </span>
+          {#if lastResult}
+            {#if lastResult.ok}
+              <Badge variant="success" size="md" class="status-badge">
+                {$t('settings.backup.lastRunOk', {
+                  size: formatFileSize(lastResult.size_bytes ?? 0),
+                  seconds: lastResult.duration_s ?? 0,
+                })}
+              </Badge>
+            {:else}
+              <Badge
+                variant="error"
+                size="md"
+                class="status-badge"
+                title={lastResult.error || null}
+              >
+                {$t('settings.backup.lastRunFailed')}
+              </Badge>
+            {/if}
+          {/if}
+        </div>
+        {#if lastResult && !lastResult.ok && lastResult.error}
+          <div class="status-error">{lastResult.error}</div>
+        {/if}
+        {#if lastResult?.opensearch}
+          <div class="status-item">
+            <span class="status-label">{$t('settings.backup.opensearchSnapshotSection')}:</span>
+            {#if lastResult.opensearch.status === 'ok'}
+              <Badge variant="success" size="md" class="status-badge">
+                {lastResult.opensearch.snapshot}
+              </Badge>
+            {:else if lastResult.opensearch.status === 'skipped'}
+              <span class="status-value">{$t('settings.backup.opensearchSkipped')}</span>
+            {:else}
+              <Badge
+                variant="error"
+                size="md"
+                class="status-badge"
+                title={lastResult.opensearch.error || null}
+              >
+                {$t('settings.backup.opensearchSnapshotFailed')}
+              </Badge>
+            {/if}
+          </div>
+          {#if lastResult.opensearch.status !== 'ok' && lastResult.opensearch.status !== 'skipped' && lastResult.opensearch.error}
+            <div class="status-error">{lastResult.opensearch.error}</div>
+          {/if}
+        {/if}
+        {#if lastResult?.prune_error}
+          <div class="status-item">
+            <span class="status-label">{$t('settings.backup.pruneSection')}:</span>
+            <Badge
+              variant="error"
+              size="md"
+              class="status-badge"
+              title={lastResult.prune_error || null}
+            >
+              {$t('settings.backup.pruneFailed')}
+            </Badge>
+          </div>
+          <div class="status-error">{lastResult.prune_error}</div>
+        {/if}
+        {#if lastResult?.recovery}
+          <div class="status-item">
+            <span class="status-label">{$t('settings.backup.recoverySection')}:</span>
+            {#if lastResult.recovery.status === 'keys_included'}
+              <Badge variant="success" size="md" class="status-badge">
+                {$t('settings.backup.recoveryKeysIncluded')}
+              </Badge>
+            {:else if lastResult.recovery.status === 'readme_written'}
+              <span class="status-value">{$t('settings.backup.recoveryReadmeWritten')}</span>
+            {:else}
+              <Badge
+                variant="error"
+                size="md"
+                class="status-badge"
+                title={lastResult.recovery.error || null}
+              >
+                {$t('settings.backup.recoveryFailed')}
+              </Badge>
+            {/if}
+          </div>
+          {#if lastResult.recovery.status === 'readme_written'}
+            <div class="field-hint">{$t('settings.backup.recoveryKeysHint')}</div>
+          {/if}
+          {#if lastResult.recovery.status === 'error' && lastResult.recovery.error}
+            <div class="status-error">{lastResult.recovery.error}</div>
+          {/if}
+        {/if}
+      </div>
+
+      <!-- Actions -->
+      <div class="action-row">
+        {#if !runNowPending}
+          <button
+            type="button"
+            class="btn btn-secondary"
+            on:click={() => (runNowPending = true)}
+            disabled={runNowLoading || !destinationReady}
+          >
+            {$t('settings.backup.runNowButton')}
+          </button>
+        {:else}
+          <span class="run-confirm-text">{$t('settings.backup.runNowConfirmBody')}</span>
+          <button type="button" class="btn btn-secondary" on:click={() => (runNowPending = false)}>
+            {$t('settings.backup.cancel')}
+          </button>
+          <button type="button" class="btn btn-primary" on:click={runNow} disabled={runNowLoading}>
+            {#if runNowLoading}<Spinner size="small" />{/if}
+            {$t('settings.backup.runNowButton')}
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="btn btn-secondary"
+          on:click={() => refreshStatus(true)}
+          disabled={statusLoading}
+        >
+          {statusLoading
+            ? $t('settings.backup.refreshingStatus')
+            : $t('settings.backup.refreshStatus')}
+        </button>
+      </div>
+
+      <!-- Existing backups -->
+      <h4 class="subsection-title">{$t('settings.backup.existingTitle')}</h4>
+      {#if backupsLoading}
+        <div class="loading-state"><Spinner size="small" /></div>
+      {:else if backups.length === 0}
+        <p class="empty-note">{$t('settings.backup.existingEmpty')}</p>
+      {:else}
+        <div class="preview-table-wrap">
+          <table class="preview-table">
+            <thead>
+              <tr>
+                <th>{$t('settings.backup.columns.filename')}</th>
+                <th>{$t('settings.backup.columns.created')}</th>
+                <th>{$t('settings.backup.columns.size')}</th>
+                <th>{$t('settings.backup.columns.encrypted')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each backups as file (file.filename)}
+                <tr>
+                  <td class="col-title">{file.filename}</td>
+                  <td>
+                    {formatDateTime(file.created_at, $t('settings.backup.lastRunNever'), $locale)}
+                  </td>
+                  <td>{formatFileSize(file.size_bytes)}</td>
+                  <td>{file.encrypted ? $t('settings.backup.yes') : $t('settings.backup.no')}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+
+      <!-- Save / Reset -->
+      <div class="button-row">
+        <button type="button" class="btn btn-secondary" on:click={loadSettings} disabled={saving}>
+          {$t('settings.backup.resetButton')}
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          on:click={saveSettings}
+          disabled={saveDisabled}
+        >
+          {saving ? $t('settings.backup.savingButton') : $t('settings.backup.saveButton')}
+        </button>
+      </div>
+
+      <!-- Media Mirror (issue #242) — separate destination + schedule, own save -->
+      <MediaMirrorSettings on:dirty={(e) => (mirrorDirty = e.detail)} />
     {/if}
-
-    <!-- Save / Reset -->
-    <div class="button-row">
-      <button type="button" class="btn btn-secondary" on:click={loadSettings} disabled={saving}>
-        {$t('settings.backup.resetButton')}
-      </button>
-      <button type="button" class="btn btn-primary" on:click={saveSettings} disabled={saveDisabled}>
-        {saving ? $t('settings.backup.savingButton') : $t('settings.backup.saveButton')}
-      </button>
-    </div>
-
-    <!-- Media Mirror (issue #242) — separate destination + schedule, own save -->
-    <MediaMirrorSettings on:dirty={(e) => (mirrorDirty = e.detail)} />
-  {/if}
   </SettingsCard>
 </div>
 

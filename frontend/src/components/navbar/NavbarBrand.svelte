@@ -10,11 +10,7 @@
 
 <!-- Far Left: OpenTranscribe Logo -->
 <div class="navbar-brand">
-  <button
-    class="logo-link"
-    on:click={() => dispatch('about')}
-    title={$t('nav.logoTooltip')}
-  >
+  <button class="logo-link" on:click={() => dispatch('about')} title={$t('nav.logoTooltip')}>
     <img src={logoBanner} alt={$t('nav.logoAlt')} class="logo-banner" />
   </button>
 </div>

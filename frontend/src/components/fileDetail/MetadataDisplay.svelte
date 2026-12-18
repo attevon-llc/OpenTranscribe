@@ -35,7 +35,7 @@
     recordedDateError = '';
     try {
       const { data } = await axiosInstance.put(`/files/${file.uuid}`, {
-        recorded_date: event.detail.value
+        recorded_date: event.detail.value,
       });
       file = { ...file, ...data };
     } catch (error) {
@@ -45,200 +45,250 @@
       savingRecordedDate = false;
     }
   }
-
 </script>
 
 <div class="metadata-dropdown-section">
-  <button class="section-toggle" on:click={toggleMetadata} on:keydown={e => e.key === 'Enter' && toggleMetadata()} aria-expanded={showMetadata}>
+  <button
+    class="section-toggle"
+    on:click={toggleMetadata}
+    on:keydown={(e) => e.key === 'Enter' && toggleMetadata()}
+    aria-expanded={showMetadata}
+  >
     <h4 class="section-toggle-heading">{$t('metadata.fileDetails')}</h4>
     <span class="dropdown-toggle" aria-hidden="true">
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({showMetadata ? '180deg' : '0deg'})">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        style="transform: rotate({showMetadata ? '180deg' : '0deg'})"
+      >
         <polyline points="6 9 12 15 18 9"></polyline>
       </svg>
     </span>
   </button>
 
   {#if showMetadata}
-  <div class="section-content" transition:slide={{ duration: 200 }}>
-    <div class="metadata-panel">
-      <div class="metadata-grid four-columns">
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.uploadedBy')}:</span>
-          <span class="metadata-value">{$authStore?.user?.email || $t('metadata.unknownUser')}</span>
-        </div>
-
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.uploadDate')}:</span>
-          <span class="metadata-value">{file && 'upload_time' in file && file.upload_time ? formatDate(file.upload_time, $locale) : $t('common.unknown')}</span>
-        </div>
-
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.mediaType')}:</span>
-          <span class="metadata-value">{file && 'content_type' in file ? file.content_type : $t('common.unknown')}</span>
-        </div>
-
-        {#if file && 'source_url' in file && file.source_url}
+    <div class="section-content" transition:slide={{ duration: 200 }}>
+      <div class="metadata-panel">
+        <div class="metadata-grid four-columns">
           <div class="metadata-item">
-            <span class="metadata-label">{$t('metadata.source')}:</span>
+            <span class="metadata-label">{$t('metadata.uploadedBy')}:</span>
             <span class="metadata-value">
-              <a href={file.source_url} target="_blank" rel="noopener noreferrer external" class="source-link">
-                {file.source_url.length > 50 ? file.source_url.substring(0, 47) + '...' : file.source_url}
-              </a>
+              {$authStore?.user?.email || $t('metadata.unknownUser')}
             </span>
           </div>
-        {/if}
 
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('common.duration')}:</span>
-          <span class="metadata-value">
-            {#if file && 'duration' in file && file.duration}
-              {file.formatted_duration || $t('metadata.na')}
-            {:else}
-              {$t('common.unknown')}
-            {/if}
-          </span>
-        </div>
-
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.fileSize')}:</span>
-          <span class="metadata-value">
-            {#if file && 'file_size' in file && file.file_size}
-              {file.formatted_file_size || $t('metadata.na')}
-            {:else}
-              {$t('common.unknown')}
-            {/if}
-          </span>
-        </div>
-
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.transcriptStatus')}:</span>
-          <span class="metadata-value">
-            {#if file?.status === 'completed'}
-              <span class="status-completed">{$t('metadata.completed')} <i class="fas fa-check-circle"></i></span>
-            {:else if file?.status === 'processing'}
-              <span class="status-processing">{$t('metadata.processing')} <i class="fas fa-spinner fa-spin"></i></span>
-            {:else if file?.status === 'error'}
-              <span class="status-error">{$t('metadata.failed')} <i class="fas fa-exclamation-triangle"></i></span>
-            {:else if file?.status === 'pending'}
-              <span class="status-pending">{$t('metadata.pending')}</span>
-            {:else}
-              <span class="status-pending">{file?.display_status || file?.status || $t('common.unknown')}</span>
-            {/if}
-          </span>
-        </div>
-
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.aiSummaryStatus')}:</span>
-          <span class="metadata-value">
-            {#if file?.summary_status === 'completed' || file?.summary || file?.summary_opensearch_id}
-              <span class="status-completed">{$t('metadata.available')} <i class="fas fa-check-circle"></i></span>
-            {:else if file?.summary_status === 'processing'}
-              <span class="status-processing">{$t('metadata.processing')} <i class="fas fa-spinner fa-spin"></i></span>
-            {:else if file?.summary_status === 'failed'}
-              <span class="status-error">{$t('metadata.failed')} <i class="fas fa-exclamation-triangle"></i></span>
-            {:else}
-              <span class="status-pending">{$t('metadata.pending')}</span>
-            {/if}
-          </span>
-        </div>
-
-        {#if file && 'language' in file && file.language}
           <div class="metadata-item">
-            <span class="metadata-label">{$t('metadata.language')}:</span>
-            <span class="metadata-value">{file.language}</span>
+            <span class="metadata-label">{$t('metadata.uploadDate')}:</span>
+            <span class="metadata-value">
+              {file && 'upload_time' in file && file.upload_time
+                ? formatDate(file.upload_time, $locale)
+                : $t('common.unknown')}
+            </span>
           </div>
-        {/if}
 
-        <!-- When the recording HAPPENED, with its origin and an edit control. Distinct
+          <div class="metadata-item">
+            <span class="metadata-label">{$t('metadata.mediaType')}:</span>
+            <span class="metadata-value">
+              {file && 'content_type' in file ? file.content_type : $t('common.unknown')}
+            </span>
+          </div>
+
+          {#if file && 'source_url' in file && file.source_url}
+            <div class="metadata-item">
+              <span class="metadata-label">{$t('metadata.source')}:</span>
+              <span class="metadata-value">
+                <a
+                  href={file.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer external"
+                  class="source-link"
+                >
+                  {file.source_url.length > 50
+                    ? file.source_url.substring(0, 47) + '...'
+                    : file.source_url}
+                </a>
+              </span>
+            </div>
+          {/if}
+
+          <div class="metadata-item">
+            <span class="metadata-label">{$t('common.duration')}:</span>
+            <span class="metadata-value">
+              {#if file && 'duration' in file && file.duration}
+                {file.formatted_duration || $t('metadata.na')}
+              {:else}
+                {$t('common.unknown')}
+              {/if}
+            </span>
+          </div>
+
+          <div class="metadata-item">
+            <span class="metadata-label">{$t('metadata.fileSize')}:</span>
+            <span class="metadata-value">
+              {#if file && 'file_size' in file && file.file_size}
+                {file.formatted_file_size || $t('metadata.na')}
+              {:else}
+                {$t('common.unknown')}
+              {/if}
+            </span>
+          </div>
+
+          <div class="metadata-item">
+            <span class="metadata-label">{$t('metadata.transcriptStatus')}:</span>
+            <span class="metadata-value">
+              {#if file?.status === 'completed'}
+                <span class="status-completed">
+                  {$t('metadata.completed')} <i class="fas fa-check-circle"></i>
+                </span>
+              {:else if file?.status === 'processing'}
+                <span class="status-processing">
+                  {$t('metadata.processing')} <i class="fas fa-spinner fa-spin"></i>
+                </span>
+              {:else if file?.status === 'error'}
+                <span class="status-error">
+                  {$t('metadata.failed')} <i class="fas fa-exclamation-triangle"></i>
+                </span>
+              {:else if file?.status === 'pending'}
+                <span class="status-pending">{$t('metadata.pending')}</span>
+              {:else}
+                <span class="status-pending">
+                  {file?.display_status || file?.status || $t('common.unknown')}
+                </span>
+              {/if}
+            </span>
+          </div>
+
+          <div class="metadata-item">
+            <span class="metadata-label">{$t('metadata.aiSummaryStatus')}:</span>
+            <span class="metadata-value">
+              {#if file?.summary_status === 'completed' || file?.summary || file?.summary_opensearch_id}
+                <span class="status-completed">
+                  {$t('metadata.available')} <i class="fas fa-check-circle"></i>
+                </span>
+              {:else if file?.summary_status === 'processing'}
+                <span class="status-processing">
+                  {$t('metadata.processing')} <i class="fas fa-spinner fa-spin"></i>
+                </span>
+              {:else if file?.summary_status === 'failed'}
+                <span class="status-error">
+                  {$t('metadata.failed')} <i class="fas fa-exclamation-triangle"></i>
+                </span>
+              {:else}
+                <span class="status-pending">{$t('metadata.pending')}</span>
+              {/if}
+            </span>
+          </div>
+
+          {#if file && 'language' in file && file.language}
+            <div class="metadata-item">
+              <span class="metadata-label">{$t('metadata.language')}:</span>
+              <span class="metadata-value">{file.language}</span>
+            </div>
+          {/if}
+
+          <!-- When the recording HAPPENED, with its origin and an edit control. Distinct
              from the upload date above and from the container's "created date" below;
              every date-scoped answer in the product now filters on this one. -->
-        <div class="metadata-item">
-          <ProvenanceField
-            label={$t('metadata.recordedDate')}
-            value={file?.recorded_date}
-            provenance={file?.recorded_date_provenance}
-            format={(raw) => formatDate(raw, $locale)}
-            on:save={saveRecordedDate}
-          />
-          {#if savingRecordedDate}
-            <span class="metadata-value">{$t('provenance.saving')}</span>
-          {/if}
-          {#if recordedDateError}
-            <span class="metadata-value provenance-error">{recordedDateError}</span>
-          {/if}
-        </div>
-
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.createdDate')}:</span>
-          <span class="metadata-value">{file && 'creation_date' in file && file.creation_date ? formatDate(file.creation_date, $locale) : $t('common.unknown')}</span>
-        </div>
-
-        <!-- Tech Specs -->
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.resolution')}:</span>
-          <span class="metadata-value">
-            {#if file && 'resolution_width' in file && 'resolution_height' in file && file.resolution_width && file.resolution_height}
-              {file.resolution_width}×{file.resolution_height}
-            {:else}
-              {$t('metadata.na')}
+          <div class="metadata-item">
+            <ProvenanceField
+              label={$t('metadata.recordedDate')}
+              value={file?.recorded_date}
+              provenance={file?.recorded_date_provenance}
+              format={(raw) => formatDate(raw, $locale)}
+              on:save={saveRecordedDate}
+            />
+            {#if savingRecordedDate}
+              <span class="metadata-value">{$t('provenance.saving')}</span>
             {/if}
-          </span>
-        </div>
-
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.frameRate')}:</span>
-          <span class="metadata-value">
-            {#if file && 'frame_rate' in file && file.frame_rate}
-              {typeof file.frame_rate === 'number' ? file.frame_rate.toFixed(0) : file.frame_rate}fps
-            {:else}
-              {$t('metadata.na')}
+            {#if recordedDateError}
+              <span class="metadata-value provenance-error">{recordedDateError}</span>
             {/if}
-          </span>
-        </div>
+          </div>
 
-        <!-- Audio Info -->
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.audioChannels')}:</span>
-          <span class="metadata-value">
-            {#if file && 'audio_channels' in file && file.audio_channels}
-              {file.audio_channels}ch
-            {:else}
-              {$t('metadata.na')}
-            {/if}
-          </span>
-        </div>
-
-        <div class="metadata-item">
-          <span class="metadata-label">{$t('metadata.sampleRate')}:</span>
-          <span class="metadata-value">
-            {#if file && 'audio_sample_rate' in file && file.audio_sample_rate}
-              {Math.round(file.audio_sample_rate/1000)}kHz
-            {:else}
-              {$t('metadata.na')}
-            {/if}
-          </span>
-        </div>
-
-        <!-- The reference a support ticket, a takedown dispute or the audit log filter asks
-             for. Kept here, in the collapsed details, not beside the title. -->
-        {#if file?.uuid}
-          <div class="metadata-item file-id-item">
-            <span class="metadata-label">{$t('metadata.fileId')}:</span>
-            <span class="file-id-row">
-              <code class="file-id" dir="ltr">{file.uuid}</code>
-              <CopyButton
-                text={String(file.uuid)}
-                label={$t('fileDetail.copyId')}
-                copiedLabel={$t('fileDetail.copyIdDone')}
-                iconOnly
-                on:copied={() => toastStore.success($t('fileDetail.copyIdDone'))}
-              />
+          <div class="metadata-item">
+            <span class="metadata-label">{$t('metadata.createdDate')}:</span>
+            <span class="metadata-value">
+              {file && 'creation_date' in file && file.creation_date
+                ? formatDate(file.creation_date, $locale)
+                : $t('common.unknown')}
             </span>
           </div>
-        {/if}
+
+          <!-- Tech Specs -->
+          <div class="metadata-item">
+            <span class="metadata-label">{$t('metadata.resolution')}:</span>
+            <span class="metadata-value">
+              {#if file && 'resolution_width' in file && 'resolution_height' in file && file.resolution_width && file.resolution_height}
+                {file.resolution_width}×{file.resolution_height}
+              {:else}
+                {$t('metadata.na')}
+              {/if}
+            </span>
+          </div>
+
+          <div class="metadata-item">
+            <span class="metadata-label">{$t('metadata.frameRate')}:</span>
+            <span class="metadata-value">
+              {#if file && 'frame_rate' in file && file.frame_rate}
+                {typeof file.frame_rate === 'number'
+                  ? file.frame_rate.toFixed(0)
+                  : file.frame_rate}fps
+              {:else}
+                {$t('metadata.na')}
+              {/if}
+            </span>
+          </div>
+
+          <!-- Audio Info -->
+          <div class="metadata-item">
+            <span class="metadata-label">{$t('metadata.audioChannels')}:</span>
+            <span class="metadata-value">
+              {#if file && 'audio_channels' in file && file.audio_channels}
+                {file.audio_channels}ch
+              {:else}
+                {$t('metadata.na')}
+              {/if}
+            </span>
+          </div>
+
+          <div class="metadata-item">
+            <span class="metadata-label">{$t('metadata.sampleRate')}:</span>
+            <span class="metadata-value">
+              {#if file && 'audio_sample_rate' in file && file.audio_sample_rate}
+                {Math.round(file.audio_sample_rate / 1000)}kHz
+              {:else}
+                {$t('metadata.na')}
+              {/if}
+            </span>
+          </div>
+
+          <!-- The reference a support ticket, a takedown dispute or the audit log filter asks
+             for. Kept here, in the collapsed details, not beside the title. -->
+          {#if file?.uuid}
+            <div class="metadata-item file-id-item">
+              <span class="metadata-label">{$t('metadata.fileId')}:</span>
+              <span class="file-id-row">
+                <code class="file-id" dir="ltr">{file.uuid}</code>
+                <CopyButton
+                  text={String(file.uuid)}
+                  label={$t('fileDetail.copyId')}
+                  copiedLabel={$t('fileDetail.copyIdDone')}
+                  iconOnly
+                  on:copied={() => toastStore.success($t('fileDetail.copyIdDone'))}
+                />
+              </span>
+            </div>
+          {/if}
+        </div>
       </div>
     </div>
-  </div>
   {/if}
 </div>
 

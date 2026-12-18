@@ -30,15 +30,30 @@
   {/if}
   <div class="actions">
     {#if !isDefault}
-      <button type="button" class="btn btn-primary" on:click={() => dispatch('makedefault')} disabled={busy}>
+      <button
+        type="button"
+        class="btn btn-primary"
+        on:click={() => dispatch('makedefault')}
+        disabled={busy}
+      >
         {#if busy}<Spinner size="small" />{/if}
         {$t('llm.connections.saved.makeDefault')}
       </button>
     {/if}
-    <button type="button" class="btn btn-secondary" on:click={() => dispatch('choosetasks')} disabled={busy}>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      on:click={() => dispatch('choosetasks')}
+      disabled={busy}
+    >
       {$t('llm.connections.saved.chooseTasks')}
     </button>
-    <button type="button" class="btn btn-secondary" on:click={() => dispatch('done')} disabled={busy}>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      on:click={() => dispatch('done')}
+      disabled={busy}
+    >
       {$t('llm.connections.saved.done')}
     </button>
   </div>

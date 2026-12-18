@@ -3,11 +3,7 @@
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/app/locale';
   import type { Notification } from '$stores/websocket/websocket';
-  import {
-    iconFor,
-    notificationTone,
-    shortenFilename,
-  } from '$lib/notifications/display';
+  import { iconFor, notificationTone, shortenFilename } from '$lib/notifications/display';
   import { formatRelativeTime } from '$lib/utils/formatting';
   import NotificationShell from './NotificationShell.svelte';
   import NotificationProgress from './NotificationProgress.svelte';
@@ -57,7 +53,9 @@
         class="notification-action"
         on:click|preventDefault={() => dispatch('open', { ids: [notification.id], fileId })}
       >
-        {typeof filename === 'string' && filename ? shortenFilename(filename) : $t('common.viewFile')}
+        {typeof filename === 'string' && filename
+          ? shortenFilename(filename)
+          : $t('common.viewFile')}
       </a>
     {/if}
   </div>

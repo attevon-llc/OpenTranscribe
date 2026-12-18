@@ -70,10 +70,7 @@
             {:else if state.kind === 'due'}
               <span class="remaining-text remaining-due">{$t('trash.due')}</span>
             {:else}
-              <span
-                class="remaining-text"
-                title={formatDateTime(file.purge_after, '', $locale)}
-              >
+              <span class="remaining-text" title={formatDateTime(file.purge_after, '', $locale)}>
                 {$t('trash.remaining', { count: state.days })}
               </span>
             {/if}

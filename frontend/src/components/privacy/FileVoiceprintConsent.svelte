@@ -15,7 +15,8 @@
     PURGE_REASON_FILES_PROTECTED,
     PURGE_REASON_INTERRUPTED,
     isTerminalPurgeState,
-    type FileVoiceprintConsentState } from '$lib/api/privacy';
+    type FileVoiceprintConsentState,
+  } from '$lib/api/privacy';
   import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
   import { toastStore } from '$stores/app/toast';
   import { t } from '$stores/app/locale';
@@ -81,7 +82,10 @@
       const status = getErrorStatus(error);
       const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data
         ?.detail;
-      if (status === 409 && (detail as { error?: unknown } | undefined)?.error === 'FILE_UNDER_LEGAL_HOLD') {
+      if (
+        status === 409 &&
+        (detail as { error?: unknown } | undefined)?.error === 'FILE_UNDER_LEGAL_HOLD'
+      ) {
         toastStore.error($t('file.voiceprintConsent.heldRefusal'));
       } else if (status === 404) {
         toastStore.error($t('file.voiceprintConsent.unavailable'));
@@ -117,7 +121,12 @@
       {/if}
     </div>
     {#if state === 'declined'}
-      <button type="button" class="btn btn-secondary" disabled={busy} on:click={() => change('granted')}>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        disabled={busy}
+        on:click={() => change('granted')}
+      >
         {$t('file.voiceprintConsent.optIn')}
       </button>
     {:else}
@@ -146,13 +155,29 @@
 
 <style>
   .voiceprint-consent {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-    padding: var(--space-2-5) var(--space-3); margin: var(--space-2) 0;
-    border: 1px solid var(--border-color); border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2-5) var(--space-3);
+    margin: var(--space-2) 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
     background: var(--surface-color);
-    font-size: var(--font-size-sm); color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
   }
-  .text { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
-  .text strong { color: var(--text-color); font-weight: var(--font-weight-semibold); }
-  .progress { color: var(--primary-on-surface); }
+  .text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0-5);
+    min-width: 0;
+  }
+  .text strong {
+    color: var(--text-color);
+    font-weight: var(--font-weight-semibold);
+  }
+  .progress {
+    color: var(--primary-on-surface);
+  }
 </style>

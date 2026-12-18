@@ -11,7 +11,7 @@
   import {
     OPERATOR_ACK_KEY,
     acknowledgeLegalDocument,
-    type LegalDocumentSummary
+    type LegalDocumentSummary,
   } from '$lib/api/legal';
   import { formatDateTime } from '$lib/utils/formatting';
 
@@ -32,8 +32,8 @@
       await acknowledgeLegalDocument(doc, 'organization');
       dispatch('accepted');
     } catch (err: unknown) {
-      const code = (err as { response?: { data?: { detail?: { code?: string } } } })?.response
-        ?.data?.detail?.code;
+      const code = (err as { response?: { data?: { detail?: { code?: string } } } })?.response?.data
+        ?.detail?.code;
       error = code === 'legal_org_acceptance_forbidden' ? 'forbidden' : 'failed';
     } finally {
       busyKey = '';
@@ -42,36 +42,39 @@
 </script>
 
 <div class="org-accept" data-testid="legal-org-acceptance">
-<SettingsCard title={$t('legal.orgAcceptance.title')} description={$t('legal.orgAcceptance.description')}>
-  <ul class="org-accept-list">
-    {#each orgDocs as doc (doc.key)}
-      <li class="org-accept-row">
-        <strong>{doc.title}</strong>
-        {#if doc.organization_acknowledged}
-          <span class="org-accept-state" data-testid="legal-org-accepted">
-            {$t('legal.orgAcceptance.acceptedOn', {
-              date: fmt(doc.organization_acknowledged_at)
-            })}
-          </span>
-        {:else}
-          <button
-            class="btn btn-secondary"
-            disabled={busyKey !== ''}
-            on:click={() => accept(doc)}
-            data-testid="legal-org-accept-btn"
-          >
-            {$t('legal.orgAcceptance.acceptForOrg')}
-          </button>
-        {/if}
-      </li>
-    {/each}
-  </ul>
-  {#if error === 'forbidden'}
-    <p class="org-accept-error" role="alert">{$t('legal.errors.orgAcceptanceForbidden')}</p>
-  {:else if error === 'failed'}
-    <p class="org-accept-error" role="alert">{$t('legal.orgAcceptance.failed')}</p>
-  {/if}
-</SettingsCard>
+  <SettingsCard
+    title={$t('legal.orgAcceptance.title')}
+    description={$t('legal.orgAcceptance.description')}
+  >
+    <ul class="org-accept-list">
+      {#each orgDocs as doc (doc.key)}
+        <li class="org-accept-row">
+          <strong>{doc.title}</strong>
+          {#if doc.organization_acknowledged}
+            <span class="org-accept-state" data-testid="legal-org-accepted">
+              {$t('legal.orgAcceptance.acceptedOn', {
+                date: fmt(doc.organization_acknowledged_at),
+              })}
+            </span>
+          {:else}
+            <button
+              class="btn btn-secondary"
+              disabled={busyKey !== ''}
+              on:click={() => accept(doc)}
+              data-testid="legal-org-accept-btn"
+            >
+              {$t('legal.orgAcceptance.acceptForOrg')}
+            </button>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+    {#if error === 'forbidden'}
+      <p class="org-accept-error" role="alert">{$t('legal.errors.orgAcceptanceForbidden')}</p>
+    {:else if error === 'failed'}
+      <p class="org-accept-error" role="alert">{$t('legal.orgAcceptance.failed')}</p>
+    {/if}
+  </SettingsCard>
 </div>
 
 <style>

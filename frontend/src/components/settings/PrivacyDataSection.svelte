@@ -87,13 +87,17 @@
           {#if id === 'pd-mine'}
             <LazySection load={sectionLoaders.privacyMine} let:Component><Component /></LazySection>
           {:else if id === 'pd-policy'}
-            <LazySection load={sectionLoaders.privacyPolicyTab} let:Component><Component /></LazySection>
+            <LazySection load={sectionLoaders.privacyPolicyTab} let:Component>
+              <Component />
+            </LazySection>
           {:else if id === 'pd-consent'}
             <LazySection load={sectionLoaders.privacyConsentTab} let:Component>
               <Component scope="admin" />
             </LazySection>
           {:else if id === 'pd-retention'}
-            <LazySection load={sectionLoaders.privacyRetentionTab} let:Component><Component /></LazySection>
+            <LazySection load={sectionLoaders.privacyRetentionTab} let:Component>
+              <Component />
+            </LazySection>
           {:else}
             <LazySection load={sectionLoaders.privacyRequestsTab} let:Component>
               <Component scope="admin" />

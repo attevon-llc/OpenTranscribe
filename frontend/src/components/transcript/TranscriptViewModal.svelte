@@ -33,7 +33,11 @@
   import { resolveGroupedSegments } from '$lib/transcript/resolveGroupedSegments';
   import { classifySegments, countByType } from '$lib/transcript/matchClassification';
   import type { QueryMatchView } from '$lib/transcript/queryMatcher';
-  import { appendSegmentPage, type SegmentPage, type SegmentBearingFile } from '$lib/fileDetail/segmentSync';
+  import {
+    appendSegmentPage,
+    type SegmentPage,
+    type SegmentBearingFile,
+  } from '$lib/fileDetail/segmentSync';
   import axiosInstance from '$lib/axios';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { toastStore } from '$stores/app/toast';
@@ -270,136 +274,181 @@
   }
 </script>
 
-<div class="transcript-view-modal-wrapper" class:search-transcript-modal-wrapper={mode === 'search'}>
-<BaseModal {isOpen} size="2xl" onClose={handleClose}>
-  <svelte:fragment slot="header">
-    <h2 class="modal-title">
-      {mode === 'search' ? $t('searchTranscript.title', { fileName }) : $t('transcriptModal.title', { fileName })}
-    </h2>
+<div
+  class="transcript-view-modal-wrapper"
+  class:search-transcript-modal-wrapper={mode === 'search'}
+>
+  <BaseModal {isOpen} size="2xl" onClose={handleClose}>
+    <svelte:fragment slot="header">
+      <h2 class="modal-title">
+        {mode === 'search'
+          ? $t('searchTranscript.title', { fileName })
+          : $t('transcriptModal.title', { fileName })}
+      </h2>
 
-    {#if activeShowRedactionToggle}
-      <button
-        type="button"
-        class="redaction-link-btn"
-        on:click={handleToggleRedaction}
-        disabled={activeRedactionBusy}
-        title={activeShowOriginal
-          ? $t('settings.contentRedaction.showRedactedTooltip')
-          : $t('settings.contentRedaction.showOriginalTooltip')}
-      >
-        {#if activeRedactionBusy}
-          <Spinner size="small" />
+      {#if activeShowRedactionToggle}
+        <button
+          type="button"
+          class="redaction-link-btn"
+          on:click={handleToggleRedaction}
+          disabled={activeRedactionBusy}
+          title={activeShowOriginal
+            ? $t('settings.contentRedaction.showRedactedTooltip')
+            : $t('settings.contentRedaction.showOriginalTooltip')}
+        >
+          {#if activeRedactionBusy}
+            <Spinner size="small" />
+          {/if}
+          {activeShowOriginal
+            ? $t('settings.contentRedaction.showRedacted')
+            : $t('settings.contentRedaction.showOriginal')}
+        </button>
+      {/if}
+
+      {#if mode === 'file'}
+        <div class="header-actions">
+          {#if activeTranscriptSegments.length > 0 && !$supportSessionGate.active}
+            <button
+              class="copy-button-header"
+              class:copied={copyStatus === 'copied'}
+              on:click={() => dispatch('copyTranscript')}
+              disabled={copyStatus === 'copying'}
+              aria-label={$t('transcriptModal.copyTranscript')}
+              title={copyStatus === 'copied'
+                ? $t('transcriptModal.transcriptCopied')
+                : $t('transcriptModal.copyTranscript')}
+            >
+              {#if copyStatus === 'copied'}
+                {$t('transcriptModal.copied')}
+              {:else if copyStatus === 'copying'}
+                {$t('transcriptModal.copying')}
+              {:else if copyStatus === 'failed'}
+                {$t('transcriptModal.copyFailed')}
+              {:else if copyStatus === 'empty'}
+                {$t('transcriptModal.noContent')}
+              {:else}
+                {$t('transcriptModal.copy')}
+              {/if}
+            </button>
+          {/if}
+        </div>
+      {/if}
+    </svelte:fragment>
+
+    {#if mode === 'search'}
+      <div class="search-nav-bar">
+        <span class="search-query-echo">"{searchQuery}"</span>
+        {#if classifiedCounts}
+          <span class="match-legend">
+            <span class="legend-item keyword">
+              {$t('searchTranscript.keywordLegendCount', {
+                count: classifiedCounts.keyword + (classifiedCounts.keyword >= 10 ? '+' : ''),
+              })}
+            </span>
+            <span class="legend-item semantic">
+              {$t('searchTranscript.semanticLegendCount', {
+                count: classifiedCounts.semantic + (classifiedCounts.semantic >= 10 ? '+' : ''),
+              })}
+            </span>
+          </span>
         {/if}
-        {activeShowOriginal
-          ? $t('settings.contentRedaction.showRedacted')
-          : $t('settings.contentRedaction.showOriginal')}
-      </button>
-    {/if}
-
-    {#if mode === 'file'}
-      <div class="header-actions">
-        {#if activeTranscriptSegments.length > 0 && !$supportSessionGate.active}
-          <button
-            class="copy-button-header"
-            class:copied={copyStatus === 'copied'}
-            on:click={() => dispatch('copyTranscript')}
-            disabled={copyStatus === 'copying'}
-            aria-label={$t('transcriptModal.copyTranscript')}
-            title={copyStatus === 'copied' ? $t('transcriptModal.transcriptCopied') : $t('transcriptModal.copyTranscript')}
-          >
-            {#if copyStatus === 'copied'}
-              {$t('transcriptModal.copied')}
-            {:else if copyStatus === 'copying'}
-              {$t('transcriptModal.copying')}
-            {:else if copyStatus === 'failed'}
-              {$t('transcriptModal.copyFailed')}
-            {:else if copyStatus === 'empty'}
-              {$t('transcriptModal.noContent')}
-            {:else}
-              {$t('transcriptModal.copy')}
-            {/if}
-          </button>
+        {#if searchLoadingMore}
+          <span class="loading-more-hint">
+            <Spinner size="small" />{$t('searchTranscript.loadingMore')}
+          </span>
+        {/if}
+        {#if totalOccurrences > 0}
+          <span class="nav-controls">
+            <span class="nav-count">
+              {$t('searchTranscript.matchCount', {
+                current: currentOccurrenceIdx + 1,
+                total: totalOccurrences,
+              })}
+            </span>
+            <button
+              class="nav-btn"
+              on:click={goToPrevOccurrence}
+              aria-label={$t('transcriptModal.previousMatch')}
+              title={$t('transcriptModal.previousMatchShortcut')}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="15,18 9,12 15,6"></polyline>
+              </svg>
+            </button>
+            <button
+              class="nav-btn"
+              on:click={goToNextOccurrence}
+              aria-label={$t('transcriptModal.nextMatch')}
+              title={$t('transcriptModal.nextMatchShortcut')}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="9,18 15,12 9,6"></polyline>
+              </svg>
+            </button>
+          </span>
         {/if}
       </div>
     {/if}
-  </svelte:fragment>
 
-  {#if mode === 'search'}
-    <div class="search-nav-bar">
-      <span class="search-query-echo">"{searchQuery}"</span>
-      {#if classifiedCounts}
-        <span class="match-legend">
-          <span class="legend-item keyword">
-            {$t('searchTranscript.keywordLegendCount', {
-              count: classifiedCounts.keyword + (classifiedCounts.keyword >= 10 ? '+' : ''),
-            })}
-          </span>
-          <span class="legend-item semantic">
-            {$t('searchTranscript.semanticLegendCount', {
-              count: classifiedCounts.semantic + (classifiedCounts.semantic >= 10 ? '+' : ''),
-            })}
-          </span>
-        </span>
-      {/if}
-      {#if searchLoadingMore}
-        <span class="loading-more-hint"><Spinner size="small" />{$t('searchTranscript.loadingMore')}</span>
-      {/if}
-      {#if totalOccurrences > 0}
-        <span class="nav-controls">
-          <span class="nav-count">{$t('searchTranscript.matchCount', { current: currentOccurrenceIdx + 1, total: totalOccurrences })}</span>
-          <button class="nav-btn" on:click={goToPrevOccurrence} aria-label={$t('transcriptModal.previousMatch')} title={$t('transcriptModal.previousMatchShortcut')}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="15,18 9,12 15,6"></polyline>
-            </svg>
-          </button>
-          <button class="nav-btn" on:click={goToNextOccurrence} aria-label={$t('transcriptModal.nextMatch')} title={$t('transcriptModal.nextMatchShortcut')}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="9,18 15,12 9,6"></polyline>
-            </svg>
-          </button>
-        </span>
+    <div class="modal-content-wrapper" bind:this={modalContentEl}>
+      {#if mode === 'search' && searchLoading}
+        <div class="loading-container">
+          <Spinner size="large" />
+          <p>{$t('transcriptModal.loading')}</p>
+        </div>
+      {:else if mode === 'search' && searchError}
+        <div class="error-container">
+          <h3>{$t('transcriptModal.errorTitle')}</h3>
+          <p>{searchError}</p>
+        </div>
+      {:else if activeTranscriptSegments.length > 0}
+        <TranscriptSegmentList
+          file={activeFile}
+          groupedTranscriptSegments={activeGroupedSegments}
+          {speakerList}
+          {diarizationDisabled}
+          editable={false}
+          editingSegmentId={null}
+          editingSegmentText=""
+          savingTranscript={false}
+          searchQuery={mode === 'file' ? '' : searchQuery}
+          searchQueryMatch={mode === 'file' ? null : searchQueryMatch}
+          {segmentClassification}
+          totalSegments={activeTotalSegments}
+          hasMoreSegments={activeHasMore}
+          loadingMoreSegments={activeLoadingMore}
+          on:loadMore={handleLoadMore}
+        />
+      {:else}
+        <div class="no-transcript">
+          {#if mode === 'search'}
+            <p>{$t('searchTranscript.noTranscript')}</p>
+          {:else}
+            <h3>{$t('transcriptModal.noTranscriptTitle')}</h3>
+            <p>{$t('transcriptModal.noTranscriptMessage')}</p>
+          {/if}
+        </div>
       {/if}
     </div>
-  {/if}
-
-  <div class="modal-content-wrapper" bind:this={modalContentEl}>
-    {#if mode === 'search' && searchLoading}
-      <div class="loading-container"><Spinner size="large" /><p>{$t('transcriptModal.loading')}</p></div>
-    {:else if mode === 'search' && searchError}
-      <div class="error-container">
-        <h3>{$t('transcriptModal.errorTitle')}</h3>
-        <p>{searchError}</p>
-      </div>
-    {:else if activeTranscriptSegments.length > 0}
-      <TranscriptSegmentList
-        file={activeFile}
-        groupedTranscriptSegments={activeGroupedSegments}
-        {speakerList}
-        {diarizationDisabled}
-        editable={false}
-        editingSegmentId={null}
-        editingSegmentText=""
-        savingTranscript={false}
-        searchQuery={mode === 'file' ? '' : searchQuery}
-        searchQueryMatch={mode === 'file' ? null : searchQueryMatch}
-        {segmentClassification}
-        totalSegments={activeTotalSegments}
-        hasMoreSegments={activeHasMore}
-        loadingMoreSegments={activeLoadingMore}
-        on:loadMore={handleLoadMore}
-      />
-    {:else}
-      <div class="no-transcript">
-        {#if mode === 'search'}
-          <p>{$t('searchTranscript.noTranscript')}</p>
-        {:else}
-          <h3>{$t('transcriptModal.noTranscriptTitle')}</h3>
-          <p>{$t('transcriptModal.noTranscriptMessage')}</p>
-        {/if}
-      </div>
-    {/if}
-  </div>
-</BaseModal>
+  </BaseModal>
 </div>
 
 <style>

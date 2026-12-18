@@ -31,7 +31,11 @@
     />
     <time class="when">{formatDuration(block.startS)}</time>
   </header>
-  <p class="text"><span class="committed">{block.committed}</span>{#if block.tail}<span class="tail">{block.committed ? ' ' : ''}{block.tail}</span>{/if}</p>
+  <p class="text">
+    <span class="committed">{block.committed}</span>{#if block.tail}<span class="tail">
+        {block.committed ? ' ' : ''}{block.tail}
+      </span>{/if}
+  </p>
 </article>
 
 <style>

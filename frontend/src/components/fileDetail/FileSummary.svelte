@@ -67,7 +67,10 @@
       await startSummary(file.uuid, options);
     } catch (error) {
       console.error(failureLog, error);
-      toastStore.error(getErrorMessage(error, $t('fileDetail.failedToStartSummaryReprocess')), 5000);
+      toastStore.error(
+        getErrorMessage(error, $t('fileDetail.failedToStartSummaryReprocess')),
+        5000
+      );
       if (file) file = restoreAfterFailedRegenerate(file, savedSummary);
       summaryGenerating = false;
     }
@@ -89,7 +92,8 @@
   fileId={file.uuid}
   fileName={file?.filename || 'Unknown File'}
   on:close={() => (showSummaryModal = false)}
-  on:reprocessSummary={() => restartSummary({ forceRegenerate: true }, 'Failed to start reprocess:')}
+  on:reprocessSummary={() =>
+    restartSummary({ forceRegenerate: true }, 'Failed to start reprocess:')}
   on:regenerateWithPrompt={(event) =>
     restartSummary(
       { forceRegenerate: true, promptUuid: event.detail.promptUuid },

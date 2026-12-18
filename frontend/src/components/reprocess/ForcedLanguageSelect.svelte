@@ -26,11 +26,7 @@
 </script>
 
 {#if choices.length}
-  <div
-    class="setting-field forced-language"
-    class:highlight
-    data-testid="forced-language-select"
-  >
+  <div class="setting-field forced-language" class:highlight data-testid="forced-language-select">
     <label for={id}>{$t('reprocess.language')}</label>
     <select
       {id}

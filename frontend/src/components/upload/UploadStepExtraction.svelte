@@ -37,7 +37,17 @@
   {#if file}
     <div class="info-section">
       <div class="info-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="36"
+          height="36"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <path d="M9 18V5l12-2v13"></path>
           <circle cx="6" cy="18" r="3"></circle>
           <circle cx="18" cy="16" r="3"></circle>
@@ -47,7 +57,9 @@
            runs with interpolation.escapeValue=false, so the interpolated value is
            NOT escaped for us — sanitize the rendered result. -->
       <p class="info-message">
-        <SanitizedHtml html={$t('extraction.videoSizeMessage', { size: formatFileSize(file.size) })} />
+        <SanitizedHtml
+          html={$t('extraction.videoSizeMessage', { size: formatFileSize(file.size) })}
+        />
       </p>
     </div>
 
@@ -57,7 +69,17 @@
         <div class="comparison-value video">{formatFileSize(file.size)}</div>
       </div>
       <div class="comparison-arrow">
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <line x1="5" y1="12" x2="19" y2="12"></line>
           <polyline points="12 5 19 12 12 19"></polyline>
         </svg>
@@ -71,10 +93,26 @@
     <!-- Radio choice -->
     <div class="choice-group">
       <label class="choice-option" class:selected={choice === 'extract'}>
-        <input type="radio" name="extraction-choice" value="extract" bind:group={choice} on:change={() => selectChoice('extract')} />
+        <input
+          type="radio"
+          name="extraction-choice"
+          value="extract"
+          bind:group={choice}
+          on:change={() => selectChoice('extract')}
+        />
         <div class="choice-content">
           <div class="choice-header">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M9 18V5l12-2v13"></path>
               <circle cx="6" cy="18" r="3"></circle>
               <circle cx="18" cy="16" r="3"></circle>
@@ -82,22 +120,42 @@
             <span class="choice-title">{$t('extraction.extractAudio')}</span>
             <span class="choice-badge recommended">{$t('extraction.recommendedBadge')}</span>
           </div>
-          <span class="choice-desc">{$t('extraction.extractSavings', { ratio: compressionRatio })}</span>
+          <span class="choice-desc">
+            {$t('extraction.extractSavings', { ratio: compressionRatio })}
+          </span>
         </div>
       </label>
 
       <label class="choice-option" class:selected={choice === 'full'}>
-        <input type="radio" name="extraction-choice" value="full" bind:group={choice} on:change={() => selectChoice('full')} />
+        <input
+          type="radio"
+          name="extraction-choice"
+          value="full"
+          bind:group={choice}
+          on:change={() => selectChoice('full')}
+        />
         <div class="choice-content">
           <div class="choice-header">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
             </svg>
             <span class="choice-title">{$t('extraction.uploadFullVideo')}</span>
           </div>
-          <span class="choice-desc">{$t('extraction.uploadFullDesc', { size: formatFileSize(file.size) })}</span>
+          <span class="choice-desc">
+            {$t('extraction.uploadFullDesc', { size: formatFileSize(file.size) })}
+          </span>
         </div>
       </label>
     </div>
@@ -146,7 +204,10 @@
     border: 1px solid var(--border-color);
   }
 
-  .comparison-item { flex: 1; text-align: center; }
+  .comparison-item {
+    flex: 1;
+    text-align: center;
+  }
 
   .comparison-label {
     font-size: var(--font-size-xs);
@@ -162,9 +223,17 @@
     border-radius: var(--radius-md);
   }
 
-  .comparison-value.video { color: var(--error-text); background: var(--error-bg); }
-  .comparison-value.audio { color: var(--success-text); background: var(--success-bg); }
-  .comparison-arrow { color: var(--text-secondary); }
+  .comparison-value.video {
+    color: var(--error-text);
+    background: var(--error-bg);
+  }
+  .comparison-value.audio {
+    color: var(--success-text);
+    background: var(--success-bg);
+  }
+  .comparison-arrow {
+    color: var(--text-secondary);
+  }
 
   /* Radio choice group */
   .choice-group {
@@ -199,7 +268,7 @@
     background: rgba(var(--accent-rgb), 0.08);
   }
 
-  .choice-option input[type="radio"] {
+  .choice-option input[type='radio'] {
     width: 18px;
     height: 18px;
     margin-top: 1px;
@@ -267,7 +336,12 @@
   }
 
   @media (max-width: 480px) {
-    .comparison { flex-direction: column; gap: var(--space-1-5); }
-    .comparison-arrow svg { transform: rotate(90deg); }
+    .comparison {
+      flex-direction: column;
+      gap: var(--space-1-5);
+    }
+    .comparison-arrow svg {
+      transform: rotate(90deg);
+    }
   }
 </style>

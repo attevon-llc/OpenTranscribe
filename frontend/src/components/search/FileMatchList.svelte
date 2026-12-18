@@ -66,7 +66,9 @@
       on:click={() => (open = !open)}
     >
       <span id="file-matches-title">
-        {total === null ? $t('fileMatches.titleLoading') : $t('fileMatches.title', { count: total })}
+        {total === null
+          ? $t('fileMatches.titleLoading')
+          : $t('fileMatches.title', { count: total })}
       </span>
     </button>
     {#if open}
@@ -88,17 +90,28 @@
                 >
                   <span class="file-match-time">{formatClock(match.start_time)}</span>
                   {#if match.speaker}
-                    <span class="file-match-speaker" dir="auto">{translateSpeakerLabel(match.speaker)}</span>
+                    <span class="file-match-speaker" dir="auto">
+                      {translateSpeakerLabel(match.speaker)}
+                    </span>
                   {/if}
-                  <span class="file-match-snippet" dir="auto"><SanitizedHtml html={match.snippet} /></span>
+                  <span class="file-match-snippet" dir="auto">
+                    <SanitizedHtml html={match.snippet} />
+                  </span>
                 </button>
               </li>
             {/each}
           </ol>
         {/if}
         {#if nextCursor}
-          <button type="button" class="file-matches-more" disabled={loading} on:click={() => load(nextCursor)}>
-            {loading ? $t('fileMatches.loading') : $t('fileMatches.loadMore', { shown: matches.length, count: total ?? 0 })}
+          <button
+            type="button"
+            class="file-matches-more"
+            disabled={loading}
+            on:click={() => load(nextCursor)}
+          >
+            {loading
+              ? $t('fileMatches.loading')
+              : $t('fileMatches.loadMore', { shown: matches.length, count: total ?? 0 })}
           </button>
         {/if}
       </div>

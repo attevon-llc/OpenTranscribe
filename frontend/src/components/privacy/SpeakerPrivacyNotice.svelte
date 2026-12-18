@@ -34,8 +34,7 @@
 
   $: voiceprintsOff =
     effective !== null && !effective.voiceprint_matching.enabled && show !== 'gender';
-  $: genderOn =
-    effective !== null && effective.gender_inference.enabled && show !== 'voiceprints';
+  $: genderOn = effective !== null && effective.gender_inference.enabled && show !== 'voiceprints';
   $: voiceLayer = effective?.voiceprint_matching.locked_by ?? null;
 
   function openSwitch() {

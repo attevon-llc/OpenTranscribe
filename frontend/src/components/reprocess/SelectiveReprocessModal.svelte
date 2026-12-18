@@ -19,7 +19,7 @@
     getTranscriptionSettings,
     getTranscriptionSystemDefaults,
     type TranscriptionSettings,
-    type TranscriptionSystemDefaults
+    type TranscriptionSystemDefaults,
   } from '$lib/api/transcriptionSettings';
   import {
     buildReprocessBody,
@@ -31,11 +31,11 @@
     selectionHasTranscript,
     toggleStage,
     wizardStepLabels,
-    type ReprocessFile
+    type ReprocessFile,
   } from '$lib/fileDetail/reprocessStages';
 
   export let showModal: boolean = false;
-  export let file: ReprocessFile & { uuid?: string } | null = null;
+  export let file: (ReprocessFile & { uuid?: string }) | null = null;
   export let reprocessing: boolean = false;
   export let bulkMode: boolean = false;
   export let bulkFiles: (ReprocessFile & { uuid: string })[] = [];
@@ -135,7 +135,7 @@
         modelChoiceEnabled,
         audioStreamIndex: bulkMode ? null : selectedAudioTrack,
         audioStreams: bulkMode ? null : file?.audio_streams,
-        language: bulkMode ? null : selectedLanguage
+        language: bulkMode ? null : selectedLanguage,
       });
 
       if (bulkMode) {
@@ -192,7 +192,7 @@
     try {
       const [settings, defaults] = await Promise.all([
         getTranscriptionSettings(),
-        getTranscriptionSystemDefaults()
+        getTranscriptionSystemDefaults(),
       ]);
       transcriptionSettings = settings;
       transcriptionSystemDefaults = defaults;
@@ -224,20 +224,24 @@
     initialStages = [];
     // Ensure LLM status is loaded (may not be ready if user navigated quickly)
     void llmStatusStore.initialize();
-    ASRSettingsApi.getStatus().then((status) => {
-      isCloudASR = status.is_cloud_provider ?? false;
-      activeASRProvider = status.active_provider ?? 'local';
-      activeASRModel = status.active_model ?? '';
-    }).catch(() => {
-      isCloudASR = false;
-      activeASRProvider = 'local';
-      activeASRModel = '';
-    });
-    ASRSettingsApi.getActiveLocalModel().then((info) => {
-      adminDefaultModel = info.active_model || 'large-v3-turbo';
-    }).catch(() => {
-      adminDefaultModel = 'large-v3-turbo';
-    });
+    ASRSettingsApi.getStatus()
+      .then((status) => {
+        isCloudASR = status.is_cloud_provider ?? false;
+        activeASRProvider = status.active_provider ?? 'local';
+        activeASRModel = status.active_model ?? '';
+      })
+      .catch(() => {
+        isCloudASR = false;
+        activeASRProvider = 'local';
+        activeASRModel = '';
+      });
+    ASRSettingsApi.getActiveLocalModel()
+      .then((info) => {
+        adminDefaultModel = info.active_model || 'large-v3-turbo';
+      })
+      .catch(() => {
+        adminDefaultModel = 'large-v3-turbo';
+      });
   }
 
   $: handleOpen(showModal, file);
@@ -260,260 +264,327 @@
   $: allSelected = selectableStageIds(allStages).every((id) => selectedStages.has(id));
 
   function getStageLabelById(id: string): string {
-    const stage = allStages.find(s => s.id === id);
+    const stage = allStages.find((s) => s.id === id);
     return stage ? $t(stage.labelKey) : id;
   }
 </script>
 
-<BaseModal isOpen={showModal} title={bulkMode ? $t('reprocess.bulkModalTitle', { count: bulkFiles.length }) : $t('reprocess.modalTitle')} size="md" zIndex={9999} onClose={handleClose}>
-        <!-- Step Indicator -->
-        <div class="step-indicator">
-          {#each stepLabels as label, i (label)}
-            {@const stepNum = i + 1}
+<BaseModal
+  isOpen={showModal}
+  title={bulkMode
+    ? $t('reprocess.bulkModalTitle', { count: bulkFiles.length })
+    : $t('reprocess.modalTitle')}
+  size="md"
+  zIndex={9999}
+  onClose={handleClose}
+>
+  <!-- Step Indicator -->
+  <div class="step-indicator">
+    {#each stepLabels as label, i (label)}
+      {@const stepNum = i + 1}
+      <button
+        class="step-dot"
+        class:active={currentStep === stepNum}
+        class:completed={currentStep > stepNum}
+        on:click={() => {
+          if (stepNum < currentStep) {
+            direction = -1;
+            currentStep = stepNum;
+          }
+        }}
+        disabled={stepNum > currentStep}
+        type="button"
+        aria-label={$t('reprocess.stepAria', { label: $t(label), step: stepNum })}
+      >
+        {#if currentStep > stepNum}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        {:else}
+          <span class="step-number">{stepNum}</span>
+        {/if}
+      </button>
+      <span
+        class="step-label"
+        class:active={currentStep === stepNum}
+        class:completed={currentStep > stepNum}
+      >
+        {$t(label)}
+      </span>
+      {#if i < stepLabels.length - 1}
+        <div class="step-line" class:completed={currentStep > stepNum}></div>
+      {/if}
+    {/each}
+  </div>
+
+  <!-- Body -->
+  <div class="modal-body">
+    {#key currentStep}
+      <div
+        class="step-content"
+        in:fly|local={{ x: direction * 40, duration: 200, easing: cubicOut }}
+      >
+        <!-- Step 1: Select Stages -->
+        {#if currentStep === 1}
+          <div class="step-instruction-row">
+            <p class="step-instruction">{$t('reprocess.selectStages')}</p>
             <button
-              class="step-dot"
-              class:active={currentStep === stepNum}
-              class:completed={currentStep > stepNum}
-              on:click={() => { if (stepNum < currentStep) { direction = -1; currentStep = stepNum; } }}
-              disabled={stepNum > currentStep}
               type="button"
-              aria-label={$t('reprocess.stepAria', { label: $t(label), step: stepNum })}
+              class="select-all-btn"
+              on:click={() => (allSelected ? deselectAll() : selectAll())}
             >
-              {#if currentStep > stepNum}
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              {:else}
-                <span class="step-number">{stepNum}</span>
-              {/if}
+              {allSelected ? $t('reprocess.deselectAll') : $t('reprocess.selectAll')}
             </button>
-            <span
-              class="step-label"
-              class:active={currentStep === stepNum}
-              class:completed={currentStep > stepNum}
-            >{$t(label)}</span>
-            {#if i < stepLabels.length - 1}
-              <div class="step-line" class:completed={currentStep > stepNum}></div>
-            {/if}
-          {/each}
-        </div>
+          </div>
 
-        <!-- Body -->
-        <div class="modal-body">
-          {#key currentStep}
-            <div
-              class="step-content"
-              in:fly|local={{ x: direction * 40, duration: 200, easing: cubicOut }}
-            >
-              <!-- Step 1: Select Stages -->
-              {#if currentStep === 1}
-                <div class="step-instruction-row">
-                  <p class="step-instruction">{$t('reprocess.selectStages')}</p>
-                  <button
-                    type="button"
-                    class="select-all-btn"
-                    on:click={() => allSelected ? deselectAll() : selectAll()}
-                  >
-                    {allSelected ? $t('reprocess.deselectAll') : $t('reprocess.selectAll')}
-                  </button>
-                </div>
+          <!-- ASR provider banner -->
+          {#if isCloudASR && selectedStages.has('transcription')}
+            <div class="warning-banner warning-info" style="margin-top: 0; margin-bottom: 0.75rem;">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+              </svg>
+              <span>
+                {$t('reprocess.cloudASRInfo', {
+                  provider: ASRSettingsApi.getProviderDisplayName(activeASRProvider),
+                  model: activeASRModel,
+                })}
+              </span>
+            </div>
+          {/if}
 
-                <!-- ASR provider banner -->
-                {#if isCloudASR && selectedStages.has('transcription')}
-                  <div class="warning-banner warning-info" style="margin-top: 0; margin-bottom: 0.75rem;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-                    </svg>
-                    <span>{$t('reprocess.cloudASRInfo', { provider: ASRSettingsApi.getProviderDisplayName(activeASRProvider), model: activeASRModel })}</span>
-                  </div>
-                {/if}
+          {#if hasDiarizationDisabled}
+            {@render infoBanner($t('reprocess.diarizationWasDisabled'))}
+          {/if}
 
-                {#if hasDiarizationDisabled}
-                  {@render infoBanner($t('reprocess.diarizationWasDisabled'))}
-                {/if}
-
-                {#each stageGroups as group (group.labelKey)}
-                  <div class="stage-group">
-                    <div class="stage-group-header">
-                      <span class="stage-group-label">{$t(group.labelKey)}</span>
-                      <div class="stage-group-line"></div>
-                    </div>
-                    {#each group.stages as stage (stage.id)}
-                      <label
-                        class="stage-item"
-                        class:disabled={stage.disabled}
-                        class:selected={selectedStages.has(stage.id)}
-                      >
-                        <div class="stage-checkbox-area">
-                          <input
-                            type="checkbox"
-                            checked={selectedStages.has(stage.id)}
-                            disabled={stage.disabled}
-                            on:change={() => (selectedStages = toggleStage(selectedStages, stage.id))}
-                            class="stage-checkbox"
-                          />
-                          <div class="stage-check-custom" class:checked={selectedStages.has(stage.id)} class:disabled={stage.disabled}>
-                            {#if selectedStages.has(stage.id)}
-                              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                              </svg>
-                            {/if}
-                          </div>
-                        </div>
-                        <div class="stage-info">
-                          <span class="stage-label">{$t(stage.labelKey)}</span>
-                          <span class="stage-desc">{$t(stage.descKey)}</span>
-                          {#if stage.disabled && stage.disabledReason}
-                            <span class="stage-disabled-hint">{stage.disabledReason}</span>
-                          {/if}
-                        </div>
-                      </label>
-                    {/each}
-                  </div>
-                {/each}
-
-              <!-- Step 2: Settings (only when needsSettingsStep && currentStep === 2) -->
-              {:else if isOnSettingsStep()}
-                <!-- Model Selection -->
-                {#if selectedStages.has('transcription') && !modelChoiceEnabled}
-                  <p class="model-hint-text" style="margin-bottom: 1rem;" data-testid="reprocess-model-managed">
-                    {$t('uploader.modelManaged')}
-                  </p>
-                {:else if selectedStages.has('transcription')}
-                  <div class="setting-field" style="margin-bottom: 1rem;">
-                    <label for="reprocess-model-select">
-                      {$t('uploader.whisperModel')}
-                    </label>
-                    <PerFileModelSelect
-                      id="reprocess-model-select"
-                      bind:value={selectedReprocessModel}
-                      adminModel={adminDefaultModel}
+          {#each stageGroups as group (group.labelKey)}
+            <div class="stage-group">
+              <div class="stage-group-header">
+                <span class="stage-group-label">{$t(group.labelKey)}</span>
+                <div class="stage-group-line"></div>
+              </div>
+              {#each group.stages as stage (stage.id)}
+                <label
+                  class="stage-item"
+                  class:disabled={stage.disabled}
+                  class:selected={selectedStages.has(stage.id)}
+                >
+                  <div class="stage-checkbox-area">
+                    <input
+                      type="checkbox"
+                      checked={selectedStages.has(stage.id)}
+                      disabled={stage.disabled}
+                      on:change={() => (selectedStages = toggleStage(selectedStages, stage.id))}
+                      class="stage-checkbox"
                     />
-                    {#if selectedReprocessModel === 'base'}
-                      <p class="model-hint-text">{$t('uploader.fastProcessingHint')}</p>
+                    <div
+                      class="stage-check-custom"
+                      class:checked={selectedStages.has(stage.id)}
+                      class:disabled={stage.disabled}
+                    >
+                      {#if selectedStages.has(stage.id)}
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="3"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                      {/if}
+                    </div>
+                  </div>
+                  <div class="stage-info">
+                    <span class="stage-label">{$t(stage.labelKey)}</span>
+                    <span class="stage-desc">{$t(stage.descKey)}</span>
+                    {#if stage.disabled && stage.disabledReason}
+                      <span class="stage-disabled-hint">{stage.disabledReason}</span>
                     {/if}
                   </div>
-                {/if}
+                </label>
+              {/each}
+            </div>
+          {/each}
 
-                {#if !bulkMode && (selectedStages.has('transcription') || selectedStages.has('rediarize'))}
-                  <AudioTrackSelect streams={file?.audio_streams} bind:value={selectedAudioTrack} />
-                {/if}
-
-                {#if !bulkMode && selectedStages.has('transcription')}
-                  <ForcedLanguageSelect
-                    languages={transcriptionSystemDefaults?.available_source_languages}
-                    savedLanguage={transcriptionSettings?.source_language}
-                    highlight={file?.audio_language_mismatch === true}
-                    bind:value={selectedLanguage}
-                  />
-                {/if}
-
-                {#if selectedStages.has('transcription') || selectedStages.has('rediarize')}
-                  {@render v4InfoCard()}
-                {/if}
-
-              <!-- Step 3 (or Step 2 when no settings): Review -->
-              {:else if isOnReviewStep()}
-                <p class="step-instruction">{$t('reprocess.reviewTitle')}</p>
-
-                <!-- Bulk info banner -->
-                {#if bulkMode}
-                  {@render infoBanner($t('reprocess.bulkInfoMessage', { count: bulkFiles.length }))}
-                {/if}
-
-                <!-- Selected stages -->
-                <div class="review-section">
-                  <span class="review-label">{$t('reprocess.reviewStages')}</span>
-                  <div class="review-pills">
-                    {#each Array.from(selectedStages) as stageId (stageId)}
-                      <span class="stage-pill">{getStageLabelById(stageId)}</span>
-                    {/each}
-                  </div>
-                </div>
-
-                <!-- V4 info card on review (if no settings step was shown) -->
-                {#if !needsSettingsStep && (selectedStages.has('transcription') || selectedStages.has('rediarize'))}
-                  {@render v4InfoCard()}
-                {/if}
-
-                <!-- Warnings -->
-                {#if selectedStages.has('transcription')}
-                  <div class="warning-banner warning-destructive">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                      <line x1="12" y1="9" x2="12" y2="13"></line>
-                      <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                    </svg>
-                    <span>
-                      {bulkMode
-                        ? $t('reprocess.bulkWarningDataLoss', { count: bulkFiles.length })
-                        : $t('reprocess.warningDataLoss')}
-                    </span>
-                  </div>
-                {/if}
-
-                {#if selectedStages.has('rediarize')}
-                  <div class="warning-banner warning-caution">
-                    <InfoIcon />
-                    <span>{$t('reprocess.warningRediarize')}</span>
-                  </div>
-                {/if}
+          <!-- Step 2: Settings (only when needsSettingsStep && currentStep === 2) -->
+        {:else if isOnSettingsStep()}
+          <!-- Model Selection -->
+          {#if selectedStages.has('transcription') && !modelChoiceEnabled}
+            <p
+              class="model-hint-text"
+              style="margin-bottom: 1rem;"
+              data-testid="reprocess-model-managed"
+            >
+              {$t('uploader.modelManaged')}
+            </p>
+          {:else if selectedStages.has('transcription')}
+            <div class="setting-field" style="margin-bottom: 1rem;">
+              <label for="reprocess-model-select">
+                {$t('uploader.whisperModel')}
+              </label>
+              <PerFileModelSelect
+                id="reprocess-model-select"
+                bind:value={selectedReprocessModel}
+                adminModel={adminDefaultModel}
+              />
+              {#if selectedReprocessModel === 'base'}
+                <p class="model-hint-text">{$t('uploader.fastProcessingHint')}</p>
               {/if}
             </div>
-          {/key}
-        </div>
-
-        <svelte:fragment slot="footer">
-          {#if currentStep > 1}
-            <button
-              class="btn btn-lg btn-secondary"
-              on:click={goBack}
-              type="button"
-            >
-              {$t('reprocess.back')}
-            </button>
-          {:else}
-            <button
-              class="btn btn-lg btn-secondary"
-              on:click={handleClose}
-              type="button"
-            >
-              {$t('reprocess.cancel')}
-            </button>
           {/if}
 
-          {#if isLastStep}
-            <button
-              class="btn btn-lg btn-primary"
-              on:click={handleSubmit}
-              disabled={!isValid || reprocessing}
-              type="button"
-            >
-              {#if reprocessing}
-                <Spinner size="small" color="white" />
-              {/if}
-              {#if reprocessing}
-                {$t('reprocess.buttonLabelProcessing')}
-              {:else if bulkMode}
-                {$t('reprocess.bulkStartReprocessing', { count: bulkFiles.length })}
-              {:else}
-                {$t('reprocess.startReprocessing')}
-              {/if}
-            </button>
-          {:else}
-            <button
-              class="btn btn-lg btn-primary"
-              on:click={goNext}
-              disabled={!canGoNext}
-              type="button"
-            >
-              {$t('reprocess.next')}
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="9 18 15 12 9 6"></polyline>
+          {#if !bulkMode && (selectedStages.has('transcription') || selectedStages.has('rediarize'))}
+            <AudioTrackSelect streams={file?.audio_streams} bind:value={selectedAudioTrack} />
+          {/if}
+
+          {#if !bulkMode && selectedStages.has('transcription')}
+            <ForcedLanguageSelect
+              languages={transcriptionSystemDefaults?.available_source_languages}
+              savedLanguage={transcriptionSettings?.source_language}
+              highlight={file?.audio_language_mismatch === true}
+              bind:value={selectedLanguage}
+            />
+          {/if}
+
+          {#if selectedStages.has('transcription') || selectedStages.has('rediarize')}
+            {@render v4InfoCard()}
+          {/if}
+
+          <!-- Step 3 (or Step 2 when no settings): Review -->
+        {:else if isOnReviewStep()}
+          <p class="step-instruction">{$t('reprocess.reviewTitle')}</p>
+
+          <!-- Bulk info banner -->
+          {#if bulkMode}
+            {@render infoBanner($t('reprocess.bulkInfoMessage', { count: bulkFiles.length }))}
+          {/if}
+
+          <!-- Selected stages -->
+          <div class="review-section">
+            <span class="review-label">{$t('reprocess.reviewStages')}</span>
+            <div class="review-pills">
+              {#each Array.from(selectedStages) as stageId (stageId)}
+                <span class="stage-pill">{getStageLabelById(stageId)}</span>
+              {/each}
+            </div>
+          </div>
+
+          <!-- V4 info card on review (if no settings step was shown) -->
+          {#if !needsSettingsStep && (selectedStages.has('transcription') || selectedStages.has('rediarize'))}
+            {@render v4InfoCard()}
+          {/if}
+
+          <!-- Warnings -->
+          {#if selectedStages.has('transcription')}
+            <div class="warning-banner warning-destructive">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+                ></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
               </svg>
-            </button>
+              <span>
+                {bulkMode
+                  ? $t('reprocess.bulkWarningDataLoss', { count: bulkFiles.length })
+                  : $t('reprocess.warningDataLoss')}
+              </span>
+            </div>
           {/if}
-        </svelte:fragment>
+
+          {#if selectedStages.has('rediarize')}
+            <div class="warning-banner warning-caution">
+              <InfoIcon />
+              <span>{$t('reprocess.warningRediarize')}</span>
+            </div>
+          {/if}
+        {/if}
+      </div>
+    {/key}
+  </div>
+
+  <svelte:fragment slot="footer">
+    {#if currentStep > 1}
+      <button class="btn btn-lg btn-secondary" on:click={goBack} type="button">
+        {$t('reprocess.back')}
+      </button>
+    {:else}
+      <button class="btn btn-lg btn-secondary" on:click={handleClose} type="button">
+        {$t('reprocess.cancel')}
+      </button>
+    {/if}
+
+    {#if isLastStep}
+      <button
+        class="btn btn-lg btn-primary"
+        on:click={handleSubmit}
+        disabled={!isValid || reprocessing}
+        type="button"
+      >
+        {#if reprocessing}
+          <Spinner size="small" color="white" />
+        {/if}
+        {#if reprocessing}
+          {$t('reprocess.buttonLabelProcessing')}
+        {:else if bulkMode}
+          {$t('reprocess.bulkStartReprocessing', { count: bulkFiles.length })}
+        {:else}
+          {$t('reprocess.startReprocessing')}
+        {/if}
+      </button>
+    {:else}
+      <button class="btn btn-lg btn-primary" on:click={goNext} disabled={!canGoNext} type="button">
+        {$t('reprocess.next')}
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    {/if}
+  </svelte:fragment>
 </BaseModal>
 
 {#snippet infoBanner(text: string)}
@@ -670,7 +741,9 @@
     border-radius: var(--radius-sm);
     cursor: pointer;
     white-space: nowrap;
-    transition: background-color var(--duration-fast), border-color var(--duration-fast);
+    transition:
+      background-color var(--duration-fast),
+      border-color var(--duration-fast);
   }
 
   .select-all-btn:hover {

@@ -12,7 +12,7 @@
     CommentEndpointsExhausted,
     fetchFileComments,
     postFileComment,
-    withUser
+    withUser,
   } from '$components/comments/commentRequests';
   import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
@@ -25,7 +25,7 @@
   // The Svelte component is exported by default automatically
 
   /** @type {string} */
-  export let fileId = "";
+  export let fileId = '';
   /** @type {number} */
   export let currentTime = 0;
   /** @type {number | null} Media length in seconds, when known; bounds a typed comment time. */
@@ -44,11 +44,7 @@
   const frozen = fileFrozen();
 
   const confirmDialog = createConfirmDialog();
-  const {
-    isOpen: confirmOpen,
-    title: confirmTitle,
-    message: confirmMessage,
-  } = confirmDialog;
+  const { isOpen: confirmOpen, title: confirmTitle, message: confirmMessage } = confirmDialog;
 
   // Event dispatcher
   const dispatch = createEventDispatcher();
@@ -67,19 +63,30 @@
 
   /** @param {any} error */
   function logFetchError(error) {
-    console.error('Error fetching comments:', error?.message, error?.response?.status, error?.response?.data);
+    console.error(
+      'Error fetching comments:',
+      error?.message,
+      error?.response?.status,
+      error?.response?.data
+    );
   }
 
   /** @param {any} error */
   function reportFetchFailure(error) {
     if (error instanceof CommentEndpointsExhausted) {
       console.error('[CommentSection] All endpoints failed');
-      toastStore.error($t('comments.loadFailed', { error: getErrorMessage(error.cause, /** @type {any} */ (error.cause)?.message) }));
+      toastStore.error(
+        $t('comments.loadFailed', {
+          error: getErrorMessage(error.cause, /** @type {any} */ (error.cause)?.message),
+        })
+      );
     } else if (error.response?.status === 401) {
       // An authentication issue
       toastStore.error($t('comments.loginRequired'));
     } else {
-      toastStore.error($t('comments.loadFailed', { error: getErrorMessage(error, error?.message) }));
+      toastStore.error(
+        $t('comments.loadFailed', { error: getErrorMessage(error, error?.message) })
+      );
     }
   }
 
@@ -104,17 +111,19 @@
 
       // A comment with no user info gets one from the auth store
       comments = sortComments(
-        response.data.map(/** @param {any} comment */ (comment) =>
-          withUser(comment, $authStore.user, comment.user_id)
+        response.data.map(
+          /** @param {any} comment */ (comment) =>
+            withUser(comment, $authStore.user, comment.user_id)
         )
       );
-    } catch (/** @type {any} */ err) { // Handle error with proper type
+    } catch (/** @type {any} */ err) {
+      // Handle error with proper type
       console.error('[CommentSection] Error fetching comments:', err);
       console.error('[CommentSection] Error details:', {
         message: err.message,
         response: err.response,
         status: err.response?.status,
-        data: err.response?.data
+        data: err.response?.data,
       });
 
       // Provide a more user-friendly error message
@@ -141,7 +150,11 @@
   function reportAddFailure(error) {
     if (error instanceof CommentEndpointsExhausted) {
       console.error('[CommentSection] All endpoints failed for adding comment');
-      toastStore.error($t('comments.addFailed', { error: getErrorMessage(error.cause, /** @type {any} */ (error.cause)?.message) }));
+      toastStore.error(
+        $t('comments.addFailed', {
+          error: getErrorMessage(error.cause, /** @type {any} */ (error.cause)?.message),
+        })
+      );
     } else if (error.response?.status === 401) {
       // An authentication issue
       toastStore.error($t('comments.loginRequiredToAdd'));
@@ -179,13 +192,14 @@
       comments = sortComments([...comments, commentWithUser]);
       dispatch('commentAdded', commentWithUser);
       return true;
-    } catch (/** @type {any} */ err) { // Handle error with proper type
+    } catch (/** @type {any} */ err) {
+      // Handle error with proper type
       console.error('[CommentSection] Error adding comment:', err);
       console.error('[CommentSection] Error details:', {
         message: err.message,
         response: err.response,
         status: err.response?.status,
-        data: err.response?.data
+        data: err.response?.data,
       });
 
       // Provide a more user-friendly error message
@@ -215,7 +229,7 @@
     try {
       await axiosInstance.put(`/comments/${commentId}`, { text: newText, timestamp });
       comments = sortComments(
-        comments.map(c => c.uuid === commentId ? { ...c, text: newText, timestamp } : c)
+        comments.map((c) => (c.uuid === commentId ? { ...c, text: newText, timestamp } : c))
       );
       return true;
     } catch (/** @type {any} */ err) {
@@ -224,7 +238,7 @@
         message: err.message,
         response: err.response,
         status: err.response?.status,
-        data: err.response?.data
+        data: err.response?.data,
       });
 
       // Provide a more user-friendly error message
@@ -243,10 +257,8 @@
    * @param {string} commentId - The UUID of the comment to delete
    */
   function deleteComment(commentId) {
-    confirmDialog.request(
-      $t('comments.deleteTitle'),
-      $t('comments.deleteConfirmMessage'),
-      () => executeDeleteComment(commentId)
+    confirmDialog.request($t('comments.deleteTitle'), $t('comments.deleteConfirmMessage'), () =>
+      executeDeleteComment(commentId)
     );
   }
 
@@ -260,14 +272,15 @@
       await axiosInstance.delete(`/comments/${commentId}`);
       // Comment deleted successfully
 
-      comments = comments.filter(c => c.uuid !== commentId);
-    } catch (/** @type {any} */ err) { // Handle error with proper type
+      comments = comments.filter((c) => c.uuid !== commentId);
+    } catch (/** @type {any} */ err) {
+      // Handle error with proper type
       console.error('[CommentSection] Error deleting comment:', err);
       console.error('[CommentSection] Error details:', {
         message: err.message,
         response: err.response,
         status: err.response?.status,
-        data: err.response?.data
+        data: err.response?.data,
       });
 
       // Provide a more user-friendly error message
@@ -275,7 +288,9 @@
       if (err.response && err.response.status === 401) {
         toastStore.error($t('comments.loginRequiredToDelete'));
       } else {
-        toastStore.error($t('comments.deleteFailed', { error: getErrorMessage(err, err?.message) }));
+        toastStore.error(
+          $t('comments.deleteFailed', { error: getErrorMessage(err, err?.message) })
+        );
       }
     }
   }
@@ -300,7 +315,10 @@
     <h4 class="section-heading">{$t('comments.title')}</h4>
     <div class="comments-preview">
       {#if comments && comments.length > 0}
-        <span class="preview-chip">{comments.length} {comments.length !== 1 ? $t('comments.comments') : $t('comments.comment')}</span>
+        <span class="preview-chip">
+          {comments.length}
+          {comments.length !== 1 ? $t('comments.comments') : $t('comments.comment')}
+        </span>
       {:else}
         <span class="no-comments">{$t('comments.noComments')}</span>
       {/if}
@@ -309,12 +327,12 @@
 
   <!-- Fixed comment form at the top -->
   {#if !$supportSessionGate.readOnly}
-  <div class="comment-form-container">
-    <CommentComposer {currentTime} {duration} submit={addComment} />
-    {#if $frozen}
-      <p class="hold-comment-hint" data-testid="hold-comment-hint">{$t('holds.commentHint')}</p>
-    {/if}
-  </div>
+    <div class="comment-form-container">
+      <CommentComposer {currentTime} {duration} submit={addComment} />
+      {#if $frozen}
+        <p class="hold-comment-hint" data-testid="hold-comment-hint">{$t('holds.commentHint')}</p>
+      {/if}
+    </div>
   {/if}
 
   <!-- Scrollable comments list container -->

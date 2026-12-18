@@ -34,7 +34,12 @@
       <span class="api-key-saved" data-testid="api-key-saved" role="status">
         {$t('llm.apiKeySaved')}
       </span>
-      <button type="button" class="btn btn-secondary" {disabled} on:click={() => (replacing = true)}>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        {disabled}
+        on:click={() => (replacing = true)}
+      >
         {$t('llm.replaceApiKey')}
       </button>
     </div>

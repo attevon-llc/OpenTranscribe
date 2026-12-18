@@ -13,6 +13,6 @@
 {#if isOpen}
   <div data-testid="summary-open">{fileId} {fileName}</div>
 {/if}
-<button type="button" data-testid="reprocess-summary" on:click={() => dispatch('reprocessSummary')}
-  >reprocess</button
->
+<button type="button" data-testid="reprocess-summary" on:click={() => dispatch('reprocessSummary')}>
+  reprocess
+</button>

@@ -20,7 +20,10 @@
   export let hint = '';
 
   $: overridden = source !== 'default';
-  $: badge = source === 'db' ? $t('settings.engineSettings.sourceDb') : $t('settings.engineSettings.sourceEnv');
+  $: badge =
+    source === 'db'
+      ? $t('settings.engineSettings.sourceDb')
+      : $t('settings.engineSettings.sourceEnv');
 </script>
 
 <div class="form-row">
@@ -32,7 +35,11 @@
         <span class="field-name">{label}</span>
       {/if}
       {#if overridden}
-        <span class="source-badge" class:source-db={source === 'db'} class:source-env={source === 'env'}>
+        <span
+          class="source-badge"
+          class:source-db={source === 'db'}
+          class:source-env={source === 'env'}
+        >
           {badge}
         </span>
         <button

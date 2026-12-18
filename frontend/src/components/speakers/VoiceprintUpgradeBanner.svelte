@@ -54,7 +54,10 @@
 
   $: visible = Boolean(banner?.show) && !dismissed;
   $: if (typeof document !== 'undefined') {
-    document.documentElement.style.setProperty('--voiceprint-banner-height', `${visible ? height : 0}px`);
+    document.documentElement.style.setProperty(
+      '--voiceprint-banner-height',
+      `${visible ? height : 0}px`
+    );
   }
 
   // A DOM listener ignores what it returns; refresh() reports its own errors.
@@ -80,9 +83,16 @@
       {/if}
     </span>
     {#if banner.my_open_reviews > 0}
-      <a class="review-link" href={resolve('/speakers?tab=inbox')}>{$t('voiceprintUpgrade.banner.openReviews')}</a>
+      <a class="review-link" href={resolve('/speakers?tab=inbox')}>
+        {$t('voiceprintUpgrade.banner.openReviews')}
+      </a>
     {/if}
-    <button type="button" class="dismiss" on:click={dismiss} aria-label={$t('voiceprintUpgrade.banner.dismiss')}>
+    <button
+      type="button"
+      class="dismiss"
+      on:click={dismiss}
+      aria-label={$t('voiceprintUpgrade.banner.dismiss')}
+    >
       {$t('voiceprintUpgrade.banner.dismiss')}
     </button>
   </div>
@@ -92,7 +102,10 @@
   .upgrade-banner {
     position: fixed;
     inset-inline: 0;
-    top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--support-banner-height) + var(--demo-banner-height) + var(--erasure-banner-height));
+    top: calc(
+      var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--support-banner-height) +
+        var(--demo-banner-height) + var(--erasure-banner-height)
+    );
     z-index: calc(var(--z-navbar) - 60);
     display: flex;
     flex-wrap: wrap;

@@ -95,7 +95,13 @@
 
   <div class="field">
     <label for="live-title">{$t('live.setup.titleLabel')}</label>
-    <input id="live-title" type="text" maxlength="255" bind:value={title} placeholder={$t('live.setup.titlePlaceholder')} />
+    <input
+      id="live-title"
+      type="text"
+      maxlength="255"
+      bind:value={title}
+      placeholder={$t('live.setup.titlePlaceholder')}
+    />
   </div>
 
   <div class="field">
@@ -109,7 +115,9 @@
   </div>
 
   {#if noText}
-    <Banner tone="info" testid="live-no-engine-for-language">{$t('live.setup.noEngineForLanguage')}</Banner>
+    <Banner tone="info" testid="live-no-engine-for-language">
+      {$t('live.setup.noEngineForLanguage')}
+    </Banner>
   {/if}
 
   <LiveEngineSelect {engines} {language} bind:value={engine} />
@@ -117,7 +125,12 @@
   <div class="field">
     <label for="live-mic">{$t('live.setup.microphone')}</label>
     <div class="mic-row">
-      <select id="live-mic" bind:value={deviceId} on:change={openPreview} disabled={micState !== 'ready'}>
+      <select
+        id="live-mic"
+        bind:value={deviceId}
+        on:change={openPreview}
+        disabled={micState !== 'ready'}
+      >
         <option value="">{$t('live.setup.microphoneDefault')}</option>
         {#each devices as device (device.deviceId)}
           <option value={device.deviceId}>{device.label || device.deviceId}</option>
@@ -130,7 +143,10 @@
         {$t('live.setup.allowMicrophone')}
       </Button>
     {:else if micState === 'denied'}
-      <Banner tone="warning" testid="live-mic-denied">{$t('live.error.microphoneDenied')} {$t('live.error.microphoneDeniedHint')}</Banner>
+      <Banner tone="warning" testid="live-mic-denied">
+        {$t('live.error.microphoneDenied')}
+        {$t('live.error.microphoneDeniedHint')}
+      </Banner>
     {:else if micState === 'missing'}
       <Banner tone="warning" testid="live-mic-missing">{$t('live.error.noMicrophone')}</Banner>
     {/if}
@@ -142,7 +158,13 @@
 
   <p class="notice" data-testid="live-recording-notice">{$t('live.setup.notice')}</p>
 
-  <Button type="submit" variant="primary" disabled={micState !== 'ready'} busy={starting} data-testid="live-start">
+  <Button
+    type="submit"
+    variant="primary"
+    disabled={micState !== 'ready'}
+    busy={starting}
+    data-testid="live-start"
+  >
     {starting ? $t('live.state.connecting') : $t('live.setup.start')}
   </Button>
 </form>

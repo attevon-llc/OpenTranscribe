@@ -116,12 +116,9 @@
   }
 
   function askEmpty() {
-    confirmDialog.request(
-      $t('trash.emptyConfirmTitle'),
-      $t('trash.emptyConfirmMessage'),
-      doEmpty,
-      { confirmText: $t('trash.emptyTrash') }
-    );
+    confirmDialog.request($t('trash.emptyConfirmTitle'), $t('trash.emptyConfirmMessage'), doEmpty, {
+      confirmText: $t('trash.emptyTrash'),
+    });
   }
 
   async function doEmpty() {
@@ -168,7 +165,12 @@
 
 <div class="trash-page">
   <div class="page-header">
-    <a href={resolve('/')} class="back-to-gallery" title={$t('nav.backToGallery')} aria-label={$t('nav.backToGallery')}>
+    <a
+      href={resolve('/')}
+      class="back-to-gallery"
+      title={$t('nav.backToGallery')}
+      aria-label={$t('nav.backToGallery')}
+    >
       <MenuIcon name="chevron-left" size={18} />
     </a>
     <h1>{$t('trash.title')}</h1>
@@ -196,10 +198,16 @@
     <ListRowSkeleton />
   {:else if loadFailed && !data}
     <EmptyState icon="warning" title={$t('trash.loadFailed')}>
-      <button type="button" class="btn btn-secondary" on:click={reload}>{$t('common.retry')}</button>
+      <button type="button" class="btn btn-secondary" on:click={reload}>
+        {$t('common.retry')}
+      </button>
     </EmptyState>
   {:else if items.length === 0}
-    <EmptyState icon="trash" title={$t('trash.emptyTitle')} description={$t('trash.emptyDescription')} />
+    <EmptyState
+      icon="trash"
+      title={$t('trash.emptyTitle')}
+      description={$t('trash.emptyDescription')}
+    />
   {:else}
     <TrashTable
       {items}

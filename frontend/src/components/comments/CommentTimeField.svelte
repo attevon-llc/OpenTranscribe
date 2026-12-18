@@ -76,8 +76,10 @@
     class="nudge"
     aria-label={$t('comments.timeNudgeBack')}
     title={$t('comments.timeNudgeBack')}
-    on:click={() => set(clamp(value - 1))}>{$t('comments.timeNudgeBackShort')}</button
+    on:click={() => set(clamp(value - 1))}
   >
+    {$t('comments.timeNudgeBackShort')}
+  </button>
   <input
     bind:this={input}
     bind:value={draft}
@@ -103,8 +105,10 @@
     class="nudge"
     aria-label={$t('comments.timeNudgeForward')}
     title={$t('comments.timeNudgeForward')}
-    on:click={() => set(clamp(value + 1))}>{$t('comments.timeNudgeForwardShort')}</button
+    on:click={() => set(clamp(value + 1))}
   >
+    {$t('comments.timeNudgeForwardShort')}
+  </button>
   <button type="button" class="link-action" on:click={() => set(clamp(currentTime))}>
     {$t('comments.useCurrentTime', { time: formatClock(currentTime) })}
   </button>

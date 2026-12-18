@@ -5,7 +5,10 @@
   import { t } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import Spinner from '$components/ui/Spinner.svelte';
-  import { optimalWaveformResolution, type WaveformEnvironment } from '$lib/utils/waveformResolution';
+  import {
+    optimalWaveformResolution,
+    type WaveformEnvironment,
+  } from '$lib/utils/waveformResolution';
 
   // Props
   export let fileId: string | number;
@@ -44,7 +47,7 @@
       background: token('--surface-color'),
       waveform: token('--text-secondary'),
       progress: token('--primary-color'),
-      playhead: token('--primary-color')
+      playhead: token('--primary-color'),
     };
   };
 
@@ -57,7 +60,7 @@
       devicePixelRatio: window.devicePixelRatio || 1,
       screenWidth: window.innerWidth,
       connection: (navigator as Navigator & { connection?: WaveformEnvironment['connection'] })
-        .connection
+        .connection,
     });
   }
 
@@ -75,7 +78,7 @@
       const targetSamples = getOptimalResolution();
 
       const response = await axiosInstance.get(`/files/${fileId}/waveform`, {
-        params: { samples: targetSamples }
+        params: { samples: targetSamples },
       });
 
       if (response.status === 202 && generationRetries < MAX_GENERATION_RETRIES) {
@@ -88,7 +91,11 @@
         return;
       }
 
-      if (response.data && Array.isArray(response.data.waveform) && response.data.waveform.length > 0) {
+      if (
+        response.data &&
+        Array.isArray(response.data.waveform) &&
+        response.data.waveform.length > 0
+      ) {
         waveformData = response.data.waveform;
 
         // Use the actual extracted duration from waveform if available
@@ -152,7 +159,8 @@
     const gapWidth = barWidth * 0.1; // Small gap between bars
 
     // Calculate progress position - ensure it's within bounds
-    const progressX = duration > 0 ? Math.min((currentTime / duration) * canvasWidth, canvasWidth) : 0;
+    const progressX =
+      duration > 0 ? Math.min((currentTime / duration) * canvasWidth, canvasWidth) : 0;
 
     // Draw waveform bars
     waveformData.forEach((sample, index) => {
@@ -161,16 +169,16 @@
       // Ensure sample value is valid
       const normalizedSample = Math.min(255, Math.max(0, sample));
       const barHeight = Math.max(2, (normalizedSample / 255) * maxBarHeight);
-      const y = centerY - (barHeight / 2);
+      const y = centerY - barHeight / 2;
 
       // Use different colors for played vs unplayed portions
       // Check the center of the bar for more accurate coloring
-      const barCenterX = x + (barWidth / 2);
+      const barCenterX = x + barWidth / 2;
       const isPlayed = barCenterX < progressX;
       ctx.fillStyle = isPlayed ? colors.progress : colors.waveform;
 
       // Draw the bar - use exact positioning to fill width
-      ctx.fillRect(x + gapWidth/2, y, actualBarWidth, barHeight);
+      ctx.fillRect(x + gapWidth / 2, y, actualBarWidth, barHeight);
     });
 
     // Draw playhead indicator
@@ -379,7 +387,9 @@
     aria-valuenow={currentTime}
     aria-valuemin="0"
     aria-valuemax={duration}
-    aria-valuetext={`${Math.floor(currentTime / 60)}:${(currentTime % 60).toFixed(0).padStart(2, '0')}`}
+    aria-valuetext={`${Math.floor(currentTime / 60)}:${(currentTime % 60)
+      .toFixed(0)
+      .padStart(2, '0')}`}
   ></canvas>
 
   <!-- Overlay states -->
@@ -391,11 +401,7 @@
   {:else if waveformError}
     <div class="waveform-overlay waveform-error">
       <span>{waveformError}</span>
-      <button
-        class="retry-button"
-        on:click={loadWaveformData}
-        type="button"
-      >
+      <button class="retry-button" on:click={loadWaveformData} type="button">
         {$t('waveform.retry')}
       </button>
     </div>
@@ -448,7 +454,6 @@
     gap: var(--space-2);
     background-color: var(--surface-color);
   }
-
 
   .waveform-error {
     flex-direction: column;

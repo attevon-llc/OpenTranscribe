@@ -2,10 +2,7 @@
   import BaseModal from '$components/ui/BaseModal.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import { t } from '$stores/app/locale';
-  import type {
-    ServiceTokenCreateRequest,
-    ServiceTokenScope,
-  } from '$lib/api/serviceTokens';
+  import type { ServiceTokenCreateRequest, ServiceTokenScope } from '$lib/api/serviceTokens';
 
   export let isOpen = false;
   export let busy = false;

@@ -69,7 +69,9 @@
   <p class="section-description">{$t('takedown.mine.description')}</p>
 
   {#if loading}
-    <div class="settings-state-row"><Spinner size="small" /><span>{$t('common.loading')}</span></div>
+    <div class="settings-state-row">
+      <Spinner size="small" /><span>{$t('common.loading')}</span>
+    </div>
   {:else if loadFailed}
     <div class="settings-state-row error">{$t('takedown.mine.loadFailed')}</div>
   {:else if items.length === 0}

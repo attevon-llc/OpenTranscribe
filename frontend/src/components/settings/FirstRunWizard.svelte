@@ -37,7 +37,7 @@
     TERMS_KEY,
     PRIVACY_KEY,
     getLegalDocument,
-    acknowledgeLegalDocument
+    acknowledgeLegalDocument,
   } from '$lib/api/legal';
   import { AuthConfigApi } from '$lib/api/authConfig';
   import { renderLegalMarkdown } from '$lib/legal/renderLegalMarkdown';
@@ -116,7 +116,8 @@
     const rendered = current ? await renderLegalMarkdown(current.markdown) : '';
     if (current === termsDoc) termsHtml = rendered;
   }
-  $: checkboxText = extractCheckboxText(termsDoc?.markdown) ?? $t('firstRunWizard.termsAcceptFallback');
+  $: checkboxText =
+    extractCheckboxText(termsDoc?.markdown) ?? $t('firstRunWizard.termsAcceptFallback');
   $: steps = [
     ...(includeTerms
       ? [{ id: 'terms', label: $t('firstRunWizard.stepTerms'), done: termsAccepted }]
@@ -124,7 +125,7 @@
     { id: 'password', label: $t('firstRunWizard.stepPassword'), done: passwordDone },
     { id: 'posture', label: $t('firstRunWizard.stepPosture'), done: posture !== null },
     { id: 'defaults', label: $t('firstRunWizard.stepDefaults'), done: defaultsApplied },
-    { id: 'summary', label: $t('firstRunWizard.stepSummary'), done: false }
+    { id: 'summary', label: $t('firstRunWizard.stepSummary'), done: false },
   ];
   $: postureTitle =
     posture === 'solo'
@@ -314,7 +315,7 @@
       if (mfaRequired) {
         await axiosInstance.put('/admin/auth-config/mfa', {
           mfa_enabled: true,
-          mfa_required: true
+          mfa_required: true,
         });
         applied.push($t('firstRunWizard.mfaRequiredLabel'));
       }
@@ -346,7 +347,12 @@
 </script>
 
 <BaseModal isOpen={visible} title={$t('firstRunWizard.title')} size="lg" onClose={hide}>
-  <div class="wizard-progress" data-testid="wizard-step-indicator" data-step={step + offset} bind:this={progressEl}>
+  <div
+    class="wizard-progress"
+    data-testid="wizard-step-indicator"
+    data-step={step + offset}
+    bind:this={progressEl}
+  >
     <p class="wizard-progress-label">
       {$t('firstRunWizard.stepIndicator', { current: step + offset, total: totalSteps })}
     </p>
@@ -365,7 +371,10 @@
 
       {#if termsDoc}
         {#if termsDoc.status === 'draft'}
-          <div class="wizard-callout wizard-callout-warning wizard-callout-slim" data-testid="terms-draft-badge">
+          <div
+            class="wizard-callout wizard-callout-warning wizard-callout-slim"
+            data-testid="terms-draft-badge"
+          >
             <strong>{$t('legal.draftBadge')}</strong>
           </div>
         {/if}
@@ -384,7 +393,13 @@
           </div>
           <!-- A focusable region, so the panel scrolls from the keyboard. -->
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-          <div class="terms-panel" tabindex="0" role="region" aria-label={termsDoc.title} data-testid="terms-panel">
+          <div
+            class="terms-panel"
+            tabindex="0"
+            role="region"
+            aria-label={termsDoc.title}
+            data-testid="terms-panel"
+          >
             <LegalProse html={termsHtml} density="compact" />
           </div>
         </div>
@@ -415,7 +430,11 @@
       <p>{$t('firstRunWizard.whyBody')}</p>
 
       {#if credentialKind === 'default_dev'}
-        <div class="wizard-callout wizard-callout-warning" role="alert" data-testid="cred-default-dev">
+        <div
+          class="wizard-callout wizard-callout-warning"
+          role="alert"
+          data-testid="cred-default-dev"
+        >
           <strong>{$t('firstRunWizard.defaultWarningTitle')}</strong>
           <span>{$t('firstRunWizard.defaultWarningBody')}</span>
         </div>
@@ -582,34 +601,34 @@
         </button>
       </div>
     {:else}
-    {#if step > 0 && step < 4}
-      <button class="wizard-skip-link" on:click={skip} disabled={saving}>
-        {$t('firstRunWizard.skipButton')}
-      </button>
-    {/if}
-    <div class="wizard-footer-spacer"></div>
-    {#if step > 1 || (step === 1 && includeTerms)}
-      <button class="btn btn-secondary" on:click={() => (step -= 1)} disabled={saving}>
-        {$t('common.back')}
-      </button>
-    {/if}
-    {#if step === 1}
-      {#if passwordChanged}
-        <button class="btn btn-primary" on:click={() => (step = 2)}>{$t('common.next')}</button>
+      {#if step > 0 && step < 4}
+        <button class="wizard-skip-link" on:click={skip} disabled={saving}>
+          {$t('firstRunWizard.skipButton')}
+        </button>
       {/if}
-    {:else if step === 2}
-      <button class="btn btn-primary" on:click={() => (step = 3)} disabled={saving}>
-        {$t('common.next')}
-      </button>
-    {:else if step === 3}
-      <button class="btn btn-primary" on:click={applySecurityDefaults} disabled={saving}>
-        {saving ? $t('firstRunWizard.applying') : $t('firstRunWizard.applyButton')}
-      </button>
-    {:else}
-      <button class="btn btn-primary" on:click={finish} disabled={saving}>
-        {$t('firstRunWizard.finishButton')}
-      </button>
-    {/if}
+      <div class="wizard-footer-spacer"></div>
+      {#if step > 1 || (step === 1 && includeTerms)}
+        <button class="btn btn-secondary" on:click={() => (step -= 1)} disabled={saving}>
+          {$t('common.back')}
+        </button>
+      {/if}
+      {#if step === 1}
+        {#if passwordChanged}
+          <button class="btn btn-primary" on:click={() => (step = 2)}>{$t('common.next')}</button>
+        {/if}
+      {:else if step === 2}
+        <button class="btn btn-primary" on:click={() => (step = 3)} disabled={saving}>
+          {$t('common.next')}
+        </button>
+      {:else if step === 3}
+        <button class="btn btn-primary" on:click={applySecurityDefaults} disabled={saving}>
+          {saving ? $t('firstRunWizard.applying') : $t('firstRunWizard.applyButton')}
+        </button>
+      {:else}
+        <button class="btn btn-primary" on:click={finish} disabled={saving}>
+          {$t('firstRunWizard.finishButton')}
+        </button>
+      {/if}
     {/if}
   </svelte:fragment>
 </BaseModal>

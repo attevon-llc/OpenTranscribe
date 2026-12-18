@@ -27,7 +27,9 @@
 
   // The licence and NOTICE links sit INSIDE one translated sentence each (issue #1222); the
   // translator places the {{license}} / {{notice}} placeholder, we render the link there.
-  $: [licenseBefore, licenseAfter] = splitAtSlot($t('about.legal.licensedUnder', { license: SLOT }));
+  $: [licenseBefore, licenseAfter] = splitAtSlot(
+    $t('about.legal.licensedUnder', { license: SLOT })
+  );
   $: [noticeBefore, noticeAfter] = splitAtSlot($t('about.legal.thirdParty', { notice: SLOT }));
 
   function closeModal() {
@@ -75,341 +77,686 @@
       : sourceRef.kind === 'release'
         ? REPOSITORY_URL + '/releases/tag/' + sourceRef.tag
         : REPOSITORY_URL;
-  $: sourceIsExact = sourceRef.kind === 'release' || (sourceRef.kind === 'commit' && sourceRef.exact);
+  $: sourceIsExact =
+    sourceRef.kind === 'release' || (sourceRef.kind === 'commit' && sourceRef.exact);
 
   function ensureVersion(open: boolean) {
     if (open && !serverVersion) void fetchVersion();
   }
 
   $: ensureVersion(showModal);
-
 </script>
 
 <div class="about-modal-wrapper">
-<!-- `title` is the dialog's accessible name when the header slot replaces the visible one. -->
-<BaseModal isOpen={showModal} onClose={closeModal} size="xl" zIndex={1300} title={$t('about.title')}>
-  <svelte:fragment slot="header">
-    <div class="header-title-group">
-      <h2 class="modal-title">{$t('about.title')}</h2>
-      <div class="header-version">
-        <span class="header-version-number" title={buildTime}>
-          {$t('about.buildVersion')} <bdi dir="ltr">{buildLabel}</bdi>
-        </span>
-        {#if serverVersion}
-          <span class="header-version-sep">&middot;</span>
-          <span class="header-version-number" class:mismatch={versionMismatch}>
-            {$t('about.serverVersion')} <bdi dir="ltr">{serverVersion}</bdi>
+  <!-- `title` is the dialog's accessible name when the header slot replaces the visible one. -->
+  <BaseModal
+    isOpen={showModal}
+    onClose={closeModal}
+    size="xl"
+    zIndex={1300}
+    title={$t('about.title')}
+  >
+    <svelte:fragment slot="header">
+      <div class="header-title-group">
+        <h2 class="modal-title">{$t('about.title')}</h2>
+        <div class="header-version">
+          <span class="header-version-number" title={buildTime}>
+            {$t('about.buildVersion')} <bdi dir="ltr">{buildLabel}</bdi>
           </span>
-        {/if}
-        <span class="header-version-sep tagline-sep">&middot;</span>
-        <span class="header-version-tagline">{$t('about.version')}</span>
+          {#if serverVersion}
+            <span class="header-version-sep">&middot;</span>
+            <span class="header-version-number" class:mismatch={versionMismatch}>
+              {$t('about.serverVersion')} <bdi dir="ltr">{serverVersion}</bdi>
+            </span>
+          {/if}
+          <span class="header-version-sep tagline-sep">&middot;</span>
+          <span class="header-version-tagline">{$t('about.version')}</span>
+        </div>
       </div>
-    </div>
-  </svelte:fragment>
+    </svelte:fragment>
 
-  <div class="about-content">
-    {#if versionMismatch}
-      <p class="version-mismatch" role="status">{$t('about.versionMismatch')}</p>
-    {/if}
+    <div class="about-content">
+      {#if versionMismatch}
+        <p class="version-mismatch" role="status">{$t('about.versionMismatch')}</p>
+      {/if}
 
-    <section class="intro-section">
-      <p class="subtitle">{$t('about.subtitle')}</p>
-              <p class="description">
-                {$t('about.description')}
-              </p>
-            </section>
+      <section class="intro-section">
+        <p class="subtitle">{$t('about.subtitle')}</p>
+        <p class="description">
+          {$t('about.description')}
+        </p>
+      </section>
 
-            <section class="features-section">
-              <h3>{$t('about.keyFeatures')}</h3>
-              <div class="features-grid">
-                <div class="feature-item">
-                  <div class="feature-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <circle cx="12" cy="12" r="6"></circle>
-                      <circle cx="12" cy="12" r="2"></circle>
-                    </svg>
-                  </div>
-                  <div>
-                    <h4>{$t('about.aiTranscription')}</h4>
-                    <p>{$t('about.aiTranscriptionDesc')}</p>
-                  </div>
-                </div>
+      <section class="features-section">
+        <h3>{$t('about.keyFeatures')}</h3>
+        <div class="features-grid">
+          <div class="feature-item">
+            <div class="feature-icon">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10"></circle>
+                <circle cx="12" cy="12" r="6"></circle>
+                <circle cx="12" cy="12" r="2"></circle>
+              </svg>
+            </div>
+            <div>
+              <h4>{$t('about.aiTranscription')}</h4>
+              <p>{$t('about.aiTranscriptionDesc')}</p>
+            </div>
+          </div>
 
-                <div class="feature-item">
-                  <div class="feature-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                      <circle cx="9" cy="7" r="4"></circle>
-                      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                    </svg>
-                  </div>
-                  <div>
-                    <h4>{$t('about.speakerDetection')}</h4>
-                    <p>{$t('about.speakerDetectionDesc')}</p>
-                  </div>
-                </div>
+          <div class="feature-item">
+            <div class="feature-icon">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+            </div>
+            <div>
+              <h4>{$t('about.speakerDetection')}</h4>
+              <p>{$t('about.speakerDetectionDesc')}</p>
+            </div>
+          </div>
 
-                <div class="feature-item">
-                  <div class="feature-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <circle cx="11" cy="11" r="8"></circle>
-                      <path d="m21 21-4.35-4.35"></path>
-                    </svg>
-                  </div>
-                  <div>
-                    <h4>{$t('about.fullTextSearch')}</h4>
-                    <p>{$t('about.fullTextSearchDesc')}</p>
-                  </div>
-                </div>
+          <div class="feature-item">
+            <div class="feature-icon">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.35-4.35"></path>
+              </svg>
+            </div>
+            <div>
+              <h4>{$t('about.fullTextSearch')}</h4>
+              <p>{$t('about.fullTextSearchDesc')}</p>
+            </div>
+          </div>
 
-                <div class="feature-item">
-                  <div class="feature-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h4a2 2 0 0 1 2 2v1.28c.6.35 1 .98 1 1.72 0 .74-.4 1.38-1 1.72V15a2 2 0 0 1-2 2h-4v1.27c.6.35 1 .98 1 1.73a2 2 0 1 1-4 0c0-.75.4-1.38 1-1.73V17H7a2 2 0 0 1-2-2v-1.28C4.4 13.38 4 12.74 4 12c0-.74.4-1.37 1-1.72V9a2 2 0 0 1 2-2h4V5.73C10.4 5.39 10 4.74 10 4a2 2 0 0 1 2-2z"></path>
-                    </svg>
-                  </div>
-                  <div>
-                    <h4>{$t('about.llmSummaries')}</h4>
-                    <p>{$t('about.llmSummariesDesc')}</p>
-                  </div>
-                </div>
+          <div class="feature-item">
+            <div class="feature-icon">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h4a2 2 0 0 1 2 2v1.28c.6.35 1 .98 1 1.72 0 .74-.4 1.38-1 1.72V15a2 2 0 0 1-2 2h-4v1.27c.6.35 1 .98 1 1.73a2 2 0 1 1-4 0c0-.75.4-1.38 1-1.73V17H7a2 2 0 0 1-2-2v-1.28C4.4 13.38 4 12.74 4 12c0-.74.4-1.37 1-1.72V9a2 2 0 0 1 2-2h4V5.73C10.4 5.39 10 4.74 10 4a2 2 0 0 1 2-2z"
+                ></path>
+              </svg>
+            </div>
+            <div>
+              <h4>{$t('about.llmSummaries')}</h4>
+              <p>{$t('about.llmSummariesDesc')}</p>
+            </div>
+          </div>
 
-                <div class="feature-item">
-                  <div class="feature-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-                      <line x1="8" y1="21" x2="16" y2="21"></line>
-                      <line x1="12" y1="17" x2="12" y2="21"></line>
-                    </svg>
-                  </div>
-                  <div>
-                    <h4>{$t('about.progressiveWebApp')}</h4>
-                    <p>{$t('about.progressiveWebAppDesc')}</p>
-                  </div>
-                </div>
+          <div class="feature-item">
+            <div class="feature-icon">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+              </svg>
+            </div>
+            <div>
+              <h4>{$t('about.progressiveWebApp')}</h4>
+              <p>{$t('about.progressiveWebAppDesc')}</p>
+            </div>
+          </div>
 
-                <div class="feature-item">
-                  <div class="feature-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                      <circle cx="12" cy="16" r="1"></circle>
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                    </svg>
-                  </div>
-                  <div>
-                    <h4>{$t('about.securePrivate')}</h4>
-                    <p>{$t('about.securePrivateDesc')}</p>
-                  </div>
-                </div>
-              </div>
-            </section>
+          <div class="feature-item">
+            <div class="feature-icon">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <circle cx="12" cy="16" r="1"></circle>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <div>
+              <h4>{$t('about.securePrivate')}</h4>
+              <p>{$t('about.securePrivateDesc')}</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-            <section class="workflow-section">
-              <h3>{$t('about.howItWorks')}</h3>
-              <div class="workflow-steps">
-                <div class="step">
-                  <div class="step-number">1</div>
-                  <div class="step-content">
-                    <h4>{$t('about.stepUpload')}</h4>
-                    <p>{$t('about.stepUploadDesc')}</p>
-                  </div>
-                </div>
+      <section class="workflow-section">
+        <h3>{$t('about.howItWorks')}</h3>
+        <div class="workflow-steps">
+          <div class="step">
+            <div class="step-number">1</div>
+            <div class="step-content">
+              <h4>{$t('about.stepUpload')}</h4>
+              <p>{$t('about.stepUploadDesc')}</p>
+            </div>
+          </div>
 
-                <div class="step">
-                  <div class="step-number">2</div>
-                  <div class="step-content">
-                    <h4>{$t('about.stepProcess')}</h4>
-                    <p>{$t('about.stepProcessDesc')}</p>
-                  </div>
-                </div>
+          <div class="step">
+            <div class="step-number">2</div>
+            <div class="step-content">
+              <h4>{$t('about.stepProcess')}</h4>
+              <p>{$t('about.stepProcessDesc')}</p>
+            </div>
+          </div>
 
-                <div class="step">
-                  <div class="step-number">3</div>
-                  <div class="step-content">
-                    <h4>{$t('about.stepEnhance')}</h4>
-                    <p>{$t('about.stepEnhanceDesc')}</p>
-                  </div>
-                </div>
+          <div class="step">
+            <div class="step-number">3</div>
+            <div class="step-content">
+              <h4>{$t('about.stepEnhance')}</h4>
+              <p>{$t('about.stepEnhanceDesc')}</p>
+            </div>
+          </div>
 
-                <div class="step">
-                  <div class="step-number">4</div>
-                  <div class="step-content">
-                    <h4>{$t('about.stepExplore')}</h4>
-                    <p>{$t('about.stepExploreDesc')}</p>
-                  </div>
-                </div>
-              </div>
-            </section>
+          <div class="step">
+            <div class="step-number">4</div>
+            <div class="step-content">
+              <h4>{$t('about.stepExplore')}</h4>
+              <p>{$t('about.stepExploreDesc')}</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-            <section class="credits-section">
-              <h3>{$t('about.builtWith')}</h3>
-              <p class="credits-intro">{$t('about.builtWithIntro')}</p>
+      <section class="credits-section">
+        <h3>{$t('about.builtWith')}</h3>
+        <p class="credits-intro">{$t('about.builtWithIntro')}</p>
 
-              <div class="credits-grid">
-                <div class="credit-category">
-                  <h4>{$t('about.aiMachineLearning')}</h4>
-                  <div class="credit-links">
-                    <a href="https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.parakeet')}
-                    </a>
-                    <a href="https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.nemotron')}
-                    </a>
-                    <a href="https://github.com/avencera/scriptrs" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.scriptrs')}
-                    </a>
-                    <a href="https://huggingface.co/pyannote/speaker-diarization-community-1" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.pyannote')}
-                    </a>
-                    <a href="https://github.com/avencera/speakrs" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.speakrs')}
-                    </a>
-                    <a href="https://huggingface.co/prithivMLmods/Common-Voice-Gender-Detection" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.genderDetection')}
-                    </a>
-                  </div>
-                </div>
-
-                <div class="credit-category">
-                  <h4>{$t('about.backendInfrastructure')}</h4>
-                  <div class="credit-links">
-                    <a href="https://github.com/python/cpython" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.python')}
-                    </a>
-                    <a href="https://github.com/rust-lang/rust" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.rust')}
-                    </a>
-                    <a href="https://github.com/fastapi/fastapi" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.fastapi')}
-                    </a>
-                    <a href="https://github.com/postgres/postgres" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.postgresql')}
-                    </a>
-                  </div>
-                </div>
-
-                <div class="credit-category">
-                  <h4>{$t('about.frontend')}</h4>
-                  <div class="credit-links">
-                    <a href="https://github.com/sveltejs/svelte" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.svelte')}
-                    </a>
-                    <a href="https://github.com/microsoft/TypeScript" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.typescript')}
-                    </a>
-                  </div>
-                </div>
-
-                <div class="credit-category">
-                  <h4>{$t('about.queueTaskProcessing')}</h4>
-                  <div class="credit-links">
-                    <a href="https://github.com/celery/celery" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.celery')}
-                    </a>
-                    <a href="https://github.com/redis/redis" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.redis')}
-                    </a>
-                    <a href="https://github.com/mher/flower" target="_blank" rel="noopener noreferrer" class="credit-link">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-                      </svg>
-                      {$t('about.credits.flower')}
-                    </a>
-                  </div>
-                </div>
-              </div>
-
-              <p class="credits-footer">
-                {$t('about.gratefulMessage')}
-                <a href="https://github.com/openai/whisper" target="_blank" rel="noopener noreferrer" class="inline-link">OpenAI Whisper</a>
-                {$t('about.whisperFoundation')}
-                <a href="https://huggingface.co/pyannote/speaker-diarization-community-1" target="_blank" rel="noopener noreferrer" class="inline-link">pyannote/speaker-diarization-community-1</a>
-                {$t('about.pyannoteFoundation')}
-              </p>
-            </section>
-
-            <section class="legal-section">
-              <h3>{$t('about.legal.title')}</h3>
-
-              <p class="legal-line">
-                {licenseBefore}<a
-                  href="{REPOSITORY_URL}/blob/master/LICENSE"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="inline-link">{$t('about.legal.licenseName')}</a
-                >{licenseAfter}
-              </p>
-
-              <p class="legal-line">
-                {$t('about.legal.sourceOffer')}
-                <a href={sourceUrl} target="_blank" rel="noopener noreferrer external" class="inline-link"
-                  >{sourceIsExact
-                    ? $t('about.legal.viewSourceExact')
-                    : $t('about.legal.viewSourceRepository')}</a
+        <div class="credits-grid">
+          <div class="credit-category">
+            <h4>{$t('about.aiMachineLearning')}</h4>
+            <div class="credit-links">
+              <a
+                href="https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
                 >
-                {#if !sourceIsExact}
-                  <span class="legal-caveat">{$t('about.legal.sourceOfferUnidentified')}</span>
-                {/if}
-              </p>
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.parakeet')}
+              </a>
+              <a
+                href="https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.nemotron')}
+              </a>
+              <a
+                href="https://github.com/avencera/scriptrs"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.scriptrs')}
+              </a>
+              <a
+                href="https://huggingface.co/pyannote/speaker-diarization-community-1"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.pyannote')}
+              </a>
+              <a
+                href="https://github.com/avencera/speakrs"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.speakrs')}
+              </a>
+              <a
+                href="https://huggingface.co/prithivMLmods/Common-Voice-Gender-Detection"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.genderDetection')}
+              </a>
+            </div>
+          </div>
 
-              <p class="legal-line">
-                {noticeBefore}<a
-                  href="{REPOSITORY_URL}/blob/master/NOTICE"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="inline-link">{$t('about.legal.noticeName')}</a
-                >{noticeAfter}
-              </p>
+          <div class="credit-category">
+            <h4>{$t('about.backendInfrastructure')}</h4>
+            <div class="credit-links">
+              <a
+                href="https://github.com/python/cpython"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.python')}
+              </a>
+              <a
+                href="https://github.com/rust-lang/rust"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.rust')}
+              </a>
+              <a
+                href="https://github.com/fastapi/fastapi"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.fastapi')}
+              </a>
+              <a
+                href="https://github.com/postgres/postgres"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.postgresql')}
+              </a>
+            </div>
+          </div>
 
-              <p class="legal-caveat">{$t('about.legal.sourceOfferModified')}</p>
-            </section>
+          <div class="credit-category">
+            <h4>{$t('about.frontend')}</h4>
+            <div class="credit-links">
+              <a
+                href="https://github.com/sveltejs/svelte"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.svelte')}
+              </a>
+              <a
+                href="https://github.com/microsoft/TypeScript"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.typescript')}
+              </a>
+            </div>
+          </div>
 
-  </div>
-</BaseModal>
+          <div class="credit-category">
+            <h4>{$t('about.queueTaskProcessing')}</h4>
+            <div class="credit-links">
+              <a
+                href="https://github.com/celery/celery"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.celery')}
+              </a>
+              <a
+                href="https://github.com/redis/redis"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.redis')}
+              </a>
+              <a
+                href="https://github.com/mher/flower"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="credit-link"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
+                  ></path>
+                </svg>
+                {$t('about.credits.flower')}
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <p class="credits-footer">
+          {$t('about.gratefulMessage')}
+          <a
+            href="https://github.com/openai/whisper"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-link"
+          >
+            OpenAI Whisper
+          </a>
+          {$t('about.whisperFoundation')}
+          <a
+            href="https://huggingface.co/pyannote/speaker-diarization-community-1"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-link"
+          >
+            pyannote/speaker-diarization-community-1
+          </a>
+          {$t('about.pyannoteFoundation')}
+        </p>
+      </section>
+
+      <section class="legal-section">
+        <h3>{$t('about.legal.title')}</h3>
+
+        <p class="legal-line">
+          {licenseBefore}<a
+            href="{REPOSITORY_URL}/blob/master/LICENSE"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-link"
+          >
+            {$t('about.legal.licenseName')}
+          </a>{licenseAfter}
+        </p>
+
+        <p class="legal-line">
+          {$t('about.legal.sourceOffer')}
+          <a
+            href={sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer external"
+            class="inline-link"
+          >
+            {sourceIsExact
+              ? $t('about.legal.viewSourceExact')
+              : $t('about.legal.viewSourceRepository')}
+          </a>
+          {#if !sourceIsExact}
+            <span class="legal-caveat">{$t('about.legal.sourceOfferUnidentified')}</span>
+          {/if}
+        </p>
+
+        <p class="legal-line">
+          {noticeBefore}<a
+            href="{REPOSITORY_URL}/blob/master/NOTICE"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-link"
+          >
+            {$t('about.legal.noticeName')}
+          </a>{noticeAfter}
+        </p>
+
+        <p class="legal-caveat">{$t('about.legal.sourceOfferModified')}</p>
+      </section>
+    </div>
+  </BaseModal>
 </div>
 
 <style>

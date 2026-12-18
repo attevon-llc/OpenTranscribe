@@ -8,7 +8,7 @@
     getTranscriptionSystemDefaults,
     groupLanguages,
     type TranscriptionSettings,
-    type LanguageOption
+    type LanguageOption,
   } from '$lib/api/transcriptionSettings';
   import { ASRSettingsApi, type ASRModelCapabilities } from '$lib/api/asrSettings';
   import { toastStore } from '$stores/app/toast';
@@ -107,7 +107,7 @@
         await updateTranscriptionSettings({
           source_language: sourceLanguage,
           translate_to_english: translateToEnglish,
-          llm_output_language: llmOutputLanguage
+          llm_output_language: llmOutputLanguage,
         })
       );
       toastStore.success($t('settings.transcription.languageSaved'));
@@ -149,7 +149,11 @@
         description={$t('settings.transcription.languageSettingsDesc')}
         tooltip={$t('settings.transcription.languageSettingsTooltip')}
       >
-        <FormField id="source-language" label={$t('settings.transcription.sourceLanguage')} labelSize="sm">
+        <FormField
+          id="source-language"
+          label={$t('settings.transcription.sourceLanguage')}
+          labelSize="sm"
+        >
           <svelte:fragment slot="label-inline">
             <InfoTip inline>
               <strong>{$t('settings.transcription.sourceLanguageTooltipAuto')}</strong>
@@ -200,11 +204,11 @@
             <p class="capability-warning">
               {#if asrCapabilities.provider === 'local'}
                 {$t('settings.transcription.translationUnavailableLocal', {
-                  model: asrCapabilities.model_id
+                  model: asrCapabilities.model_id,
                 })}
               {:else}
                 {$t('settings.transcription.translationUnavailableProvider', {
-                  provider: ASRSettingsApi.getProviderDisplayName(asrCapabilities.provider)
+                  provider: ASRSettingsApi.getProviderDisplayName(asrCapabilities.provider),
                 })}
               {/if}
             </p>
@@ -213,10 +217,12 @@
 
         <div class="defaults-info">
           <span class="defaults-label">{$t('settings.transcription.defaults')}</span>
-          <span class="defaults-value">{$t('settings.transcription.languageDefaultsValue', {
+          <span class="defaults-value">
+            {$t('settings.transcription.languageDefaultsValue', {
               source: $t('settings.transcription.defaultSourceAuto'),
-              translate: $t('settings.transcription.defaultTranslateOff')
-            })}</span>
+              translate: $t('settings.transcription.defaultTranslateOff'),
+            })}
+          </span>
         </div>
       </SettingsCard>
 
@@ -224,11 +230,22 @@
         title={$t('settings.transcription.aiLanguageHeading')}
         description={$t('settings.transcription.aiLanguageDesc')}
       >
-        <FormField id="llm-output-language" label={$t('settings.transcription.aiSummaryLanguage')} labelSize="sm" hint={$t('settings.transcription.aiSummaryLanguageHint')} let:describedby>
+        <FormField
+          id="llm-output-language"
+          label={$t('settings.transcription.aiSummaryLanguage')}
+          labelSize="sm"
+          hint={$t('settings.transcription.aiSummaryLanguageHint')}
+          let:describedby
+        >
           <svelte:fragment slot="label-inline">
             <InfoTip inline>{$t('settings.transcription.aiSummaryLanguageTooltip')}</InfoTip>
           </svelte:fragment>
-          <select id="llm-output-language" aria-describedby={describedby} class="form-select" bind:value={llmOutputLanguage}>
+          <select
+            id="llm-output-language"
+            aria-describedby={describedby}
+            class="form-select"
+            bind:value={llmOutputLanguage}
+          >
             {#each llmLanguageOptions as lang (lang.code)}
               <option value={lang.code}>{lang.name}</option>
             {/each}
@@ -237,9 +254,11 @@
 
         <div class="defaults-info">
           <span class="defaults-label">{$t('settings.transcription.defaults')}</span>
-          <span class="defaults-value">{$t('settings.transcription.aiLanguageDefaultsValue', {
-              language: $t('settings.transcription.defaultSummaryLanguage')
-            })}</span>
+          <span class="defaults-value">
+            {$t('settings.transcription.aiLanguageDefaultsValue', {
+              language: $t('settings.transcription.defaultSummaryLanguage'),
+            })}
+          </span>
         </div>
       </SettingsCard>
 

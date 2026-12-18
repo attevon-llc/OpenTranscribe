@@ -18,62 +18,93 @@
 </script>
 
 <SettingsCard title={$t('settings.watchSources.globalHeading')}>
-<div class="global-settings">
-  <label class="checkbox-row">
-    <input type="checkbox" bind:checked={settings.enabled} />
-    <span>{$t('settings.watchSources.global.enabled')}</span>
-  </label>
-  <div class="form-row">
-    <FormField id="gs-stab" label={$t('settings.watchSources.global.fileStability')} labelSize="md">
-      <input
-        id="gs-stab"
-        type="number"
-        min="0"
-        class="form-input"
-        bind:value={settings.file_stability_seconds}
-      />
-    </FormField>
-    <FormField id="gs-max-per-scan" label={$t('settings.watchSources.global.maxImportsPerScan')} labelSize="md" hint={$t('settings.watchSources.global.maxImportsPerScanHelp')} let:describedby>
-      <input
-        id="gs-max-per-scan" aria-describedby={describedby}
-        type="number"
-        min="1"
-        class="form-input"
-        bind:value={settings.max_imports_per_scan}
-      />
-    </FormField>
-  </div>
-  <label class="checkbox-row">
-    <input type="checkbox" bind:checked={settings.fs_events_enabled} />
-    <span>{$t('settings.watchSources.global.fsEvents')}</span>
-  </label>
-  {#if settings.fs_events_enabled}
+  <div class="global-settings">
+    <label class="checkbox-row">
+      <input type="checkbox" bind:checked={settings.enabled} />
+      <span>{$t('settings.watchSources.global.enabled')}</span>
+    </label>
     <div class="form-row">
-      <FormField id="gs-fs-mode" label={$t('settings.watchSources.global.fsEventsMode')} labelSize="md" hint={$t('settings.watchSources.global.fsEventsModeHelp')} let:describedby>
-        <select id="gs-fs-mode" aria-describedby={describedby} class="form-input" bind:value={settings.fs_events_mode}>
-          <option value="auto">{$t('settings.watchSources.global.fsEventsModeAuto')}</option>
-          <option value="native">{$t('settings.watchSources.global.fsEventsModeNative')}</option>
-          <option value="polling">{$t('settings.watchSources.global.fsEventsModePolling')}</option>
-          <option value="off">{$t('settings.watchSources.global.fsEventsModeOff')}</option>
-        </select>
-      </FormField>
-      <FormField id="gs-fs-poll" label={$t('settings.watchSources.global.fsEventsPollSeconds')} labelSize="md" hint={$t('settings.watchSources.global.fsEventsPollSecondsHelp')} let:describedby>
+      <FormField
+        id="gs-stab"
+        label={$t('settings.watchSources.global.fileStability')}
+        labelSize="md"
+      >
         <input
-          id="gs-fs-poll" aria-describedby={describedby}
+          id="gs-stab"
+          type="number"
+          min="0"
+          class="form-input"
+          bind:value={settings.file_stability_seconds}
+        />
+      </FormField>
+      <FormField
+        id="gs-max-per-scan"
+        label={$t('settings.watchSources.global.maxImportsPerScan')}
+        labelSize="md"
+        hint={$t('settings.watchSources.global.maxImportsPerScanHelp')}
+        let:describedby
+      >
+        <input
+          id="gs-max-per-scan"
+          aria-describedby={describedby}
           type="number"
           min="1"
           class="form-input"
-          bind:value={settings.fs_events_poll_seconds}
+          bind:value={settings.max_imports_per_scan}
         />
       </FormField>
     </div>
-  {/if}
-  <div class="form-actions">
-    <button class="btn btn-primary" on:click={() => dispatch('save')} disabled={saving}>
-      {saving ? $t('common.saving') : $t('common.save')}
-    </button>
+    <label class="checkbox-row">
+      <input type="checkbox" bind:checked={settings.fs_events_enabled} />
+      <span>{$t('settings.watchSources.global.fsEvents')}</span>
+    </label>
+    {#if settings.fs_events_enabled}
+      <div class="form-row">
+        <FormField
+          id="gs-fs-mode"
+          label={$t('settings.watchSources.global.fsEventsMode')}
+          labelSize="md"
+          hint={$t('settings.watchSources.global.fsEventsModeHelp')}
+          let:describedby
+        >
+          <select
+            id="gs-fs-mode"
+            aria-describedby={describedby}
+            class="form-input"
+            bind:value={settings.fs_events_mode}
+          >
+            <option value="auto">{$t('settings.watchSources.global.fsEventsModeAuto')}</option>
+            <option value="native">{$t('settings.watchSources.global.fsEventsModeNative')}</option>
+            <option value="polling">
+              {$t('settings.watchSources.global.fsEventsModePolling')}
+            </option>
+            <option value="off">{$t('settings.watchSources.global.fsEventsModeOff')}</option>
+          </select>
+        </FormField>
+        <FormField
+          id="gs-fs-poll"
+          label={$t('settings.watchSources.global.fsEventsPollSeconds')}
+          labelSize="md"
+          hint={$t('settings.watchSources.global.fsEventsPollSecondsHelp')}
+          let:describedby
+        >
+          <input
+            id="gs-fs-poll"
+            aria-describedby={describedby}
+            type="number"
+            min="1"
+            class="form-input"
+            bind:value={settings.fs_events_poll_seconds}
+          />
+        </FormField>
+      </div>
+    {/if}
+    <div class="form-actions">
+      <button class="btn btn-primary" on:click={() => dispatch('save')} disabled={saving}>
+        {saving ? $t('common.saving') : $t('common.save')}
+      </button>
+    </div>
   </div>
-</div>
 </SettingsCard>
 
 <style>

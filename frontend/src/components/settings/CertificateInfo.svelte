@@ -41,7 +41,10 @@
     <div class="cert-header">
       <div class="cert-badge">
         <svg class="icon-shield" viewBox="0 0 24 24" width="20" height="20">
-          <path fill="currentColor" d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
+          <path
+            fill="currentColor"
+            d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"
+          />
         </svg>
         <span>{$t('settings.certificate.authenticatedWith')}</span>
       </div>
@@ -53,7 +56,8 @@
       </div>
     {:else if showExpirationWarning}
       <div class="warning-banner">
-        {$t('settings.certificate.expiresIn', { days: expiresInDays }) || `Your certificate expires in ${expiresInDays} days`}
+        {$t('settings.certificate.expiresIn', { days: expiresInDays }) ||
+          `Your certificate expires in ${expiresInDays} days`}
       </div>
     {/if}
 
@@ -80,7 +84,9 @@
 
       <div class="cert-item">
         <span class="cert-label">{$t('settings.certificate.validUntil')}</span>
-        <span class:expired={isExpired}>{formatDateTime(certificate.valid_until, $t('common.notAvailable'), $locale)}</span>
+        <span class:expired={isExpired}>
+          {formatDateTime(certificate.valid_until, $t('common.notAvailable'), $locale)}
+        </span>
       </div>
 
       <div class="cert-item full-width">

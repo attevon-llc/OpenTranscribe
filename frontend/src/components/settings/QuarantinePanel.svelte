@@ -201,90 +201,98 @@
     />
   {:else}
     <div class="table-scroll">
-    <table class="quarantine-table">
-      <thead>
-        <tr>
-          <th>{$t('settings.quarantine.columnFile')}</th>
-          <th>{$t('settings.quarantine.columnReason')}</th>
-          <th>{$t('settings.quarantine.columnOwner')} / {$t('settings.quarantine.columnBy')}</th>
-          <th>{$t('settings.quarantine.columnTakenDown')}</th>
-          <th>{$t('settings.quarantine.columnHeldBy')}</th>
-          <th>{$t('settings.quarantine.columnActions')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each files as file (file.uuid)}
+      <table class="quarantine-table">
+        <thead>
           <tr>
-            <td class="file-cell">
-              <a
-                href={resolve('/files/[id]', { id: file.uuid })}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={file.label}>{file.label}</a
-              >
-            </td>
-            <td class="reason-cell">
-              {#if file.reasonWithheld}
-                {$t('settings.quarantine.operatorHeldReason')}
-              {:else}
-                {file.reason || '—'}
-              {/if}
-              <!-- One chip per notice record (a file can carry two); issue #1254. -->
-              {#each file.notices as n (n.uuid)}
-                <div class="notice-ref">
-                  <span>{labelFor($t, TAKEDOWN_NOTICE_TYPE_KEYS, n.type)}</span>
-                  <TakedownStatusChip status={n.status as 'open'} />
-                </div>
-              {/each}
-            </td>
-            <td class="people-cell">
-              <div class="person" title={file.owner}>{file.owner}</div>
-              <div class="person person-by" title={file.by || undefined}>{file.by || '—'}</div>
-            </td>
-            <td>{formatDateTime(file.quarantinedAt, '—', $locale)}</td>
-            <td>
-              <div class="badges-cell">
-              {#if file.origin}
-                <span class="badge badge-origin" class:badge-operator={file.origin === 'platform'}>
-                  {$t(
-                    file.origin === 'platform'
-                      ? 'settings.quarantine.heldByOperator'
-                      : 'settings.quarantine.heldByOrganization'
-                  )}
-                </span>
-              {/if}
-              {#if file.legalHold}
-                <span class="badge badge-hold">{$t('settings.quarantine.legalHoldBadge')}</span>
-              {/if}
-              </div>
-            </td>
-            <td class="actions-cell">
-              {#if !file.canRelease}
-                <span class="action-disabled" title={$t('settings.quarantine.operatorOnlyRelease')}>
-                  {$t('settings.quarantine.operatorOnlyRelease')}
-                </span>
-              {:else if file.isQuarantined}
-                <button
-                  class="action-link"
-                  disabled={releasingUuid === file.uuid}
-                  on:click={() => release(file, true)}
-                >
-                  {$t('settings.quarantine.release')}
-                </button>
-              {:else if file.legalHold}
-                <button
-                  class="action-link"
-                  disabled={releasingUuid === file.uuid}
-                  on:click={() => release(file, true)}
-                >
-                  {$t('settings.quarantine.liftHold')}
-                </button>
-              {/if}
-            </td>
+            <th>{$t('settings.quarantine.columnFile')}</th>
+            <th>{$t('settings.quarantine.columnReason')}</th>
+            <th>{$t('settings.quarantine.columnOwner')} / {$t('settings.quarantine.columnBy')}</th>
+            <th>{$t('settings.quarantine.columnTakenDown')}</th>
+            <th>{$t('settings.quarantine.columnHeldBy')}</th>
+            <th>{$t('settings.quarantine.columnActions')}</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each files as file (file.uuid)}
+            <tr>
+              <td class="file-cell">
+                <a
+                  href={resolve('/files/[id]', { id: file.uuid })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={file.label}
+                >
+                  {file.label}
+                </a>
+              </td>
+              <td class="reason-cell">
+                {#if file.reasonWithheld}
+                  {$t('settings.quarantine.operatorHeldReason')}
+                {:else}
+                  {file.reason || '—'}
+                {/if}
+                <!-- One chip per notice record (a file can carry two); issue #1254. -->
+                {#each file.notices as n (n.uuid)}
+                  <div class="notice-ref">
+                    <span>{labelFor($t, TAKEDOWN_NOTICE_TYPE_KEYS, n.type)}</span>
+                    <TakedownStatusChip status={n.status as 'open'} />
+                  </div>
+                {/each}
+              </td>
+              <td class="people-cell">
+                <div class="person" title={file.owner}>{file.owner}</div>
+                <div class="person person-by" title={file.by || undefined}>{file.by || '—'}</div>
+              </td>
+              <td>{formatDateTime(file.quarantinedAt, '—', $locale)}</td>
+              <td>
+                <div class="badges-cell">
+                  {#if file.origin}
+                    <span
+                      class="badge badge-origin"
+                      class:badge-operator={file.origin === 'platform'}
+                    >
+                      {$t(
+                        file.origin === 'platform'
+                          ? 'settings.quarantine.heldByOperator'
+                          : 'settings.quarantine.heldByOrganization'
+                      )}
+                    </span>
+                  {/if}
+                  {#if file.legalHold}
+                    <span class="badge badge-hold">{$t('settings.quarantine.legalHoldBadge')}</span>
+                  {/if}
+                </div>
+              </td>
+              <td class="actions-cell">
+                {#if !file.canRelease}
+                  <span
+                    class="action-disabled"
+                    title={$t('settings.quarantine.operatorOnlyRelease')}
+                  >
+                    {$t('settings.quarantine.operatorOnlyRelease')}
+                  </span>
+                {:else if file.isQuarantined}
+                  <button
+                    class="action-link"
+                    disabled={releasingUuid === file.uuid}
+                    on:click={() => release(file, true)}
+                  >
+                    {$t('settings.quarantine.release')}
+                  </button>
+                {:else if file.legalHold}
+                  <button
+                    class="action-link"
+                    disabled={releasingUuid === file.uuid}
+                    on:click={() => release(file, true)}
+                  >
+                    {$t('settings.quarantine.liftHold')}
+                  </button>
+                {/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
     </div>
 
     <CursorPager
@@ -478,5 +486,4 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
-
 </style>

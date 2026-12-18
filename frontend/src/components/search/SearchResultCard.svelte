@@ -110,19 +110,43 @@
       on:mouseleave={cancelPrefetch}
     >
       {#if hit.content_type?.startsWith('video/')}
-        <svg class="media-type-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          class="media-type-icon"
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <polygon points="23 7 16 12 23 17 23 7"></polygon>
           <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
         </svg>
       {:else}
-        <svg class="media-type-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          class="media-type-icon"
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
           <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
         </svg>
       {/if}
-      <span dir="auto"
-        >{#if hit.title_highlighted}<SanitizedHtml html={hit.title_highlighted} />{:else}{hit.title}{/if}</span
-      >
+      <span dir="auto">
+        {#if hit.title_highlighted}<SanitizedHtml
+            html={hit.title_highlighted}
+          />{:else}{hit.title}{/if}
+      </span>
     </a>
     <p class="result-meta">
       {#if hit.upload_time}<span>{formatDate(hit.upload_time, $locale)}</span>{/if}
@@ -132,7 +156,9 @@
           class="relevance"
           class:dual={hit.has_both_match_types}
           title={hit.has_both_match_types ? $t('search.dualMatchTooltip') : undefined}
-        >{$t('search.relevanceShort', { percent: hit.relevance_percent })}</span>
+        >
+          {$t('search.relevanceShort', { percent: hit.relevance_percent })}
+        </span>
       {/if}
     </p>
     {#if hasMatches}

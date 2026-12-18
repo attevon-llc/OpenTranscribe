@@ -59,7 +59,7 @@
     talk_time: { by_speaker: {}, total: 0 },
     interruptions: { by_speaker: {}, total: 0 },
     turn_taking: { by_speaker: {}, total_turns: 0 },
-    questions: { by_speaker: {}, total: 0 }
+    questions: { by_speaker: {}, total: 0 },
   };
 
   // Component props - accept partial metrics with all properties optional
@@ -81,23 +81,23 @@
     talk_time: {
       by_speaker: {},
       total: 0,
-      ...(analytics.talk_time || {})
+      ...(analytics.talk_time || {}),
     },
     interruptions: {
       by_speaker: {},
       total: 0,
-      ...(analytics.interruptions || {})
+      ...(analytics.interruptions || {}),
     },
     turn_taking: {
       by_speaker: {},
       total_turns: 0,
-      ...(analytics.turn_taking || {})
+      ...(analytics.turn_taking || {}),
     },
     questions: {
       by_speaker: {},
       total: 0,
-      ...(analytics.questions || {})
-    }
+      ...(analytics.questions || {}),
+    },
   };
 
   // Create a normalized analytics object with default values
@@ -105,20 +105,20 @@
     ...safeAnalytics,
     talk_time: {
       by_speaker: safeAnalytics.talk_time?.by_speaker || {},
-      total: safeAnalytics.talk_time?.total || 0
+      total: safeAnalytics.talk_time?.total || 0,
     },
     interruptions: {
       by_speaker: safeAnalytics.interruptions?.by_speaker || {},
-      total: safeAnalytics.interruptions?.total || 0
+      total: safeAnalytics.interruptions?.total || 0,
     },
     turn_taking: {
       by_speaker: safeAnalytics.turn_taking?.by_speaker || {},
-      total_turns: safeAnalytics.turn_taking?.total_turns || 0
+      total_turns: safeAnalytics.turn_taking?.total_turns || 0,
     },
     questions: {
       by_speaker: safeAnalytics.questions?.by_speaker || {},
-      total: safeAnalytics.questions?.total || 0
-    }
+      total: safeAnalytics.questions?.total || 0,
+    },
   };
 
   /**
@@ -161,7 +161,6 @@
     return map;
   }, /** @type {Record<string, string>} */ ({}));
 
-
   /**
    * Get display name for a speaker (maps SPEAKER_XX to user-assigned names or translated labels)
    * @param {string} speakerKey - The speaker key from analytics (e.g., "SPEAKER_01")
@@ -182,7 +181,6 @@
   function getSpeakerBgColor(speakerKey) {
     return speakerVars(speakerOrdinals[speakerKey] ?? 1)['--sp-mark'];
   }
-
 </script>
 
 <div class="speaker-stats compact-layout">
@@ -190,8 +188,18 @@
   <div class="analytics-overview">
     <div class="overview-card">
       <div class="card-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
       </div>
       <div class="card-content">
@@ -202,9 +210,19 @@
 
     <div class="overview-card">
       <div class="card-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"/>
-          <polyline points="12,6 12,12 16,14"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12,6 12,12 16,14" />
         </svg>
       </div>
       <div class="card-content">
@@ -214,146 +232,213 @@
     </div>
 
     {#if !diarizationDisabled}
-    <div class="overview-card">
-      <div class="card-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0z"/>
-          <path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
-        </svg>
+      <div class="overview-card">
+        <div class="card-icon">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M8 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0z" />
+            <path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2" />
+          </svg>
+        </div>
+        <div class="card-content">
+          <div class="card-value">
+            {Object.keys(normalizedAnalytics.talk_time?.by_speaker || {}).length}
+          </div>
+          <div class="card-label">{$t('stats.speakers')}</div>
+        </div>
       </div>
-      <div class="card-content">
-        <div class="card-value">{Object.keys(normalizedAnalytics.talk_time?.by_speaker || {}).length}</div>
-        <div class="card-label">{$t('stats.speakers')}</div>
-      </div>
-    </div>
 
-    {#if normalizedAnalytics.interruptions?.total > 0}
-    <div class="overview-card">
-      <div class="card-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-        </svg>
-      </div>
-      <div class="card-content">
-        <div class="card-value">{normalizedAnalytics.interruptions.total}</div>
-        <div class="card-label">{$t('stats.interruptions')}</div>
-      </div>
-    </div>
-    {/if}
+      {#if normalizedAnalytics.interruptions?.total > 0}
+        <div class="overview-card">
+          <div class="card-icon">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+          </div>
+          <div class="card-content">
+            <div class="card-value">{normalizedAnalytics.interruptions.total}</div>
+            <div class="card-label">{$t('stats.interruptions')}</div>
+          </div>
+        </div>
+      {/if}
     {/if}
   </div>
 
   {#if normalizedAnalytics.talk_time.total > 0}
     {#if !diarizationDisabled}
-    <!-- Compact Talk Time Section -->
-    <div class="section-compact">
-      <h3 class="section-title">
-        <span class="section-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 3v18h18"/>
-            <path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/>
-          </svg>
-        </span>
-        {$t('stats.talkTimeDistribution')}
-      </h3>
+      <!-- Compact Talk Time Section -->
+      <div class="section-compact">
+        <h3 class="section-title">
+          <span class="section-icon">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M3 3v18h18" />
+              <path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3" />
+            </svg>
+          </span>
+          {$t('stats.talkTimeDistribution')}
+        </h3>
 
-      <!-- Large Horizontal Bar Chart -->
-      <div class="talk-time-bar-large">
-        {#each getObjectEntries(normalizedAnalytics.talk_time.by_speaker) as [speakerName, time] (speakerName)}
-          <div
-            class="speaker-segment-large"
-            style="
+        <!-- Large Horizontal Bar Chart -->
+        <div class="talk-time-bar-large">
+          {#each getObjectEntries(normalizedAnalytics.talk_time.by_speaker) as [speakerName, time] (speakerName)}
+            <div
+              class="speaker-segment-large"
+              style="
               width: {safeCalculatePercentage(time, normalizedAnalytics.talk_time.total)}%;
               background-color: {getSpeakerBgColor(speakerName)};
             "
-            title="{getSpeakerDisplayName(speakerName)}: {formatClock(time)} ({safeCalculatePercentage(time, normalizedAnalytics.talk_time.total).toFixed(1)}%)"
-          ></div>
-        {/each}
-      </div>
+              title="{getSpeakerDisplayName(speakerName)}: {formatClock(
+                time
+              )} ({safeCalculatePercentage(time, normalizedAnalytics.talk_time.total).toFixed(1)}%)"
+            ></div>
+          {/each}
+        </div>
 
-      <!-- Combined Speaker Data Chips -->
-      <div class="speaker-chips-grid">
-        {#each getObjectEntries(normalizedAnalytics.talk_time.by_speaker).sort(([,a], [,b]) => b - a) as [speakerName, time] (speakerName)}
-          {@const speakerTurns = normalizedAnalytics.turn_taking?.by_speaker?.[speakerName] || 0}
-          <div class="speaker-chip">
-            <div class="chip-header">
-              <div class="speaker-dot-large" style="background-color: {getSpeakerBgColor(speakerName)};"></div>
-              <span class="speaker-name-chip">{getSpeakerDisplayName(speakerName)}</span>
+        <!-- Combined Speaker Data Chips -->
+        <div class="speaker-chips-grid">
+          {#each getObjectEntries(normalizedAnalytics.talk_time.by_speaker).sort(([, a], [, b]) => b - a) as [speakerName, time] (speakerName)}
+            {@const speakerTurns = normalizedAnalytics.turn_taking?.by_speaker?.[speakerName] || 0}
+            <div class="speaker-chip">
+              <div class="chip-header">
+                <div
+                  class="speaker-dot-large"
+                  style="background-color: {getSpeakerBgColor(speakerName)};"
+                ></div>
+                <span class="speaker-name-chip">{getSpeakerDisplayName(speakerName)}</span>
+              </div>
+              <div class="chip-stats">
+                <div class="stat-item">
+                  <span class="stat-value">{formatClock(time)}</span>
+                  <span class="stat-label">{$t('stats.time')}</span>
+                </div>
+                <div class="stat-item">
+                  <span class="stat-value" dir="ltr">
+                    {safeCalculatePercentage(time, normalizedAnalytics.talk_time.total).toFixed(1)}%
+                  </span>
+                  <span class="stat-label">{$t('stats.share')}</span>
+                </div>
+                {#if normalizedAnalytics.turn_taking?.total_turns > 0}
+                  <div class="stat-item">
+                    <span class="stat-value">{speakerTurns}</span>
+                    <span class="stat-label">
+                      {speakerTurns === 1 ? $t('stats.turn') : $t('stats.turns')}
+                    </span>
+                  </div>
+                {/if}
+              </div>
             </div>
-            <div class="chip-stats">
-              <div class="stat-item">
-                <span class="stat-value">{formatClock(time)}</span>
-                <span class="stat-label">{$t('stats.time')}</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-value" dir="ltr">{safeCalculatePercentage(time, normalizedAnalytics.talk_time.total).toFixed(1)}%</span>
-                <span class="stat-label">{$t('stats.share')}</span>
-              </div>
-              {#if normalizedAnalytics.turn_taking?.total_turns > 0}
-              <div class="stat-item">
-                <span class="stat-value">{speakerTurns}</span>
-                <span class="stat-label">{speakerTurns === 1 ? $t('stats.turn') : $t('stats.turns')}</span>
-              </div>
-              {/if}
-            </div>
-          </div>
-        {/each}
+          {/each}
+        </div>
       </div>
-    </div>
 
       <!-- Additional Metrics Row -->
-      {#if (normalizedAnalytics.interruptions?.total > 0) || (normalizedAnalytics.questions?.total > 0)}
-      <div class="additional-metrics-row">
-        {#if normalizedAnalytics.interruptions?.total > 0}
-        <div class="metric-section">
-          <h4 class="metric-title">
-            <span class="metric-icon">
-              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-              </svg>
-            </span>
-            {$t('stats.interruptions')}
-          </h4>
-          <div class="metric-list">
-            {#each getObjectEntries(normalizedAnalytics.interruptions.by_speaker) as [speakerName, count] (speakerName)}
-              <div class="metric-item">
-                <div class="metric-speaker">
-                  <div class="speaker-dot" style="background-color: {getSpeakerBgColor(speakerName)};"></div>
-                  <span class="speaker-name-small">{getSpeakerDisplayName(speakerName)}</span>
-                </div>
-                <span class="metric-value">{count}</span>
+      {#if normalizedAnalytics.interruptions?.total > 0 || normalizedAnalytics.questions?.total > 0}
+        <div class="additional-metrics-row">
+          {#if normalizedAnalytics.interruptions?.total > 0}
+            <div class="metric-section">
+              <h4 class="metric-title">
+                <span class="metric-icon">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                  </svg>
+                </span>
+                {$t('stats.interruptions')}
+              </h4>
+              <div class="metric-list">
+                {#each getObjectEntries(normalizedAnalytics.interruptions.by_speaker) as [speakerName, count] (speakerName)}
+                  <div class="metric-item">
+                    <div class="metric-speaker">
+                      <div
+                        class="speaker-dot"
+                        style="background-color: {getSpeakerBgColor(speakerName)};"
+                      ></div>
+                      <span class="speaker-name-small">{getSpeakerDisplayName(speakerName)}</span>
+                    </div>
+                    <span class="metric-value">{count}</span>
+                  </div>
+                {/each}
               </div>
-            {/each}
-          </div>
-        </div>
-        {/if}
+            </div>
+          {/if}
 
-        {#if normalizedAnalytics.questions?.total > 0}
-        <div class="metric-section">
-          <h4 class="metric-title">
-            <span class="metric-icon">
-              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"/>
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
-                <circle cx="12" cy="17" r="0.5"/>
-              </svg>
-            </span>
-            {$t('stats.questions')}
-          </h4>
-          <div class="metric-list">
-            {#each getObjectEntries(normalizedAnalytics.questions.by_speaker) as [speakerName, count] (speakerName)}
-              <div class="metric-item">
-                <div class="metric-speaker">
-                  <div class="speaker-dot" style="background-color: {getSpeakerBgColor(speakerName)};"></div>
-                  <span class="speaker-name-small">{getSpeakerDisplayName(speakerName)}</span>
-                </div>
-                <span class="metric-value">{count}</span>
+          {#if normalizedAnalytics.questions?.total > 0}
+            <div class="metric-section">
+              <h4 class="metric-title">
+                <span class="metric-icon">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                    <circle cx="12" cy="17" r="0.5" />
+                  </svg>
+                </span>
+                {$t('stats.questions')}
+              </h4>
+              <div class="metric-list">
+                {#each getObjectEntries(normalizedAnalytics.questions.by_speaker) as [speakerName, count] (speakerName)}
+                  <div class="metric-item">
+                    <div class="metric-speaker">
+                      <div
+                        class="speaker-dot"
+                        style="background-color: {getSpeakerBgColor(speakerName)};"
+                      ></div>
+                      <span class="speaker-name-small">{getSpeakerDisplayName(speakerName)}</span>
+                    </div>
+                    <span class="metric-value">{count}</span>
+                  </div>
+                {/each}
               </div>
-            {/each}
-          </div>
+            </div>
+          {/if}
         </div>
-        {/if}
-      </div>
       {/if}
     {/if}
   {:else}

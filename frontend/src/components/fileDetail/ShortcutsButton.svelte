@@ -12,7 +12,12 @@
 
   let open = false;
 
-  onMount(() => attachShortcutsHotkey(() => (open = true), () => $singleKeyShortcuts));
+  onMount(() =>
+    attachShortcutsHotkey(
+      () => (open = true),
+      () => $singleKeyShortcuts
+    )
+  );
 </script>
 
 <button
@@ -22,7 +27,9 @@
   aria-label={$t('fileDetail.shortcuts.open')}
   aria-haspopup="dialog"
   on:click={() => (open = true)}
->?</button>
+>
+  ?
+</button>
 
 <ShortcutsDialog isOpen={open} onClose={() => (open = false)} />
 

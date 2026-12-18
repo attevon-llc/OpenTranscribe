@@ -21,7 +21,14 @@
   import { t } from '$stores/app/locale';
   import { colorsFor } from '$lib/utils/classificationColors';
 
-  export let classification: 'UNCLASSIFIED' | 'CUI' | 'FOUO' | 'CONFIDENTIAL' | 'SECRET' | 'TOP SECRET' | 'TOP SECRET//SCI' = 'UNCLASSIFIED';
+  export let classification:
+    | 'UNCLASSIFIED'
+    | 'CUI'
+    | 'FOUO'
+    | 'CONFIDENTIAL'
+    | 'SECRET'
+    | 'TOP SECRET'
+    | 'TOP SECRET//SCI' = 'UNCLASSIFIED';
   export let position: 'top' | 'both' = 'top';
 
   $: colors = colorsFor(classification);

@@ -36,7 +36,7 @@
   // Portaled to <body> by anchoredPanel, so outside the wrapper.
   let menuEl: HTMLDivElement | undefined;
 
-  $: currentOption = sortOptions.find(opt => opt.value === sortBy) || sortOptions[0];
+  $: currentOption = sortOptions.find((opt) => opt.value === sortBy) || sortOptions[0];
 
   // Descending reads as a DOWN arrow, ascending as an UP arrow (UX review item 19).
   // Fixed-order options (relevance: best first) are descending by definition. The glyph
@@ -80,7 +80,8 @@
 <div
   class="sort-dropdown"
   use:clickOutside={{ ignore: [menuEl ?? null] }}
-  on:click_outside={handleClickOutside}>
+  on:click_outside={handleClickOutside}
+>
   <button
     bind:this={buttonEl}
     type="button"

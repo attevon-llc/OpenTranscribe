@@ -41,8 +41,17 @@
 </script>
 
 <BaseModal isOpen={true} {title} {titleId} size="md" onClose={() => dispatch('close')}>
-  <form id="{idPrefix}-form" on:submit|preventDefault={() => dispatch('submit')} class="config-form form-stack">
-    <FormField id={`${idPrefix}-name`} label={$t('collectionsPanel.name')} labelSize="base" hint={$t('collectionsPanel.nameHint')}>
+  <form
+    id="{idPrefix}-form"
+    on:submit|preventDefault={() => dispatch('submit')}
+    class="config-form form-stack"
+  >
+    <FormField
+      id={`${idPrefix}-name`}
+      label={$t('collectionsPanel.name')}
+      labelSize="base"
+      hint={$t('collectionsPanel.nameHint')}
+    >
       <input
         id={`${idPrefix}-name`}
         type="text"
@@ -54,23 +63,28 @@
       />
     </FormField>
 
-    <FormField id={`${idPrefix}-description`} label={$t('common.description')} labelSize="base" hint={$t('collectionsPanel.descriptionHint')}>
+    <FormField
+      id={`${idPrefix}-description`}
+      label={$t('common.description')}
+      labelSize="base"
+      hint={$t('collectionsPanel.descriptionHint')}
+    >
       <textarea
         id={`${idPrefix}-description`}
         bind:value={description}
         placeholder={$t('collectionsPanel.descriptionPlaceholder')}
         rows="3"
         maxlength="500"
-        disabled={busy}
-      ></textarea>
+        disabled={busy}></textarea>
     </FormField>
 
-    <FormField id={`${idPrefix}-prompt`} label={$t('collectionsPanel.defaultPrompt')} labelSize="base" hint={$t('collectionsPanel.defaultPromptHint')}>
-      <select
-        id={`${idPrefix}-prompt`}
-        bind:value={promptId}
-        disabled={busy || loadingPrompts}
-      >
+    <FormField
+      id={`${idPrefix}-prompt`}
+      label={$t('collectionsPanel.defaultPrompt')}
+      labelSize="base"
+      hint={$t('collectionsPanel.defaultPromptHint')}
+    >
+      <select id={`${idPrefix}-prompt`} bind:value={promptId} disabled={busy || loadingPrompts}>
         <option value={null}>{$t('collectionsPanel.noDefaultPrompt')}</option>
         {#each availablePrompts as prompt (prompt.uuid)}
           <option value={prompt.uuid}>
@@ -115,7 +129,12 @@
   </form>
 
   <svelte:fragment slot="footer">
-    <button type="button" class="btn btn-secondary" on:click={() => dispatch('close')} disabled={busy}>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      on:click={() => dispatch('close')}
+      disabled={busy}
+    >
       {$t('collectionsPanel.cancel')}
     </button>
     <button
@@ -128,10 +147,18 @@
         <Spinner size="small" />
         {busyLabel}
       {:else}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-          <polyline points="17,21 17,13 7,13 7,21"/>
-          <polyline points="7,3 7,8 15,8"/>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+          <polyline points="17,21 17,13 7,13 7,21" />
+          <polyline points="7,3 7,8 15,8" />
         </svg>
         {submitLabel}
       {/if}
@@ -143,9 +170,6 @@
   .config-form {
     margin: 0;
   }
-
-
-
 
   .visibility-group {
     border: 0;

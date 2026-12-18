@@ -16,9 +16,7 @@
   // The public demo has no live updates by design, so there is nothing to report as lost.
   $: visible = !$demoMode && (status === 'reconnecting' || status === 'disconnected');
   $: message =
-    status === 'reconnecting'
-      ? $t('connection.reconnecting')
-      : $t('connection.disconnected');
+    status === 'reconnecting' ? $t('connection.reconnecting') : $t('connection.disconnected');
 
   function retryNow() {
     websocketStore.connect();

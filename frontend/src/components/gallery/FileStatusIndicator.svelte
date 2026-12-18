@@ -55,7 +55,14 @@
 </script>
 
 {#snippet glyph()}
-  <svg class="status-icon" viewBox="0 0 16 16" width="10" height="10" aria-hidden="true" focusable="false">
+  <svg
+    class="status-icon"
+    viewBox="0 0 16 16"
+    width="10"
+    height="10"
+    aria-hidden="true"
+    focusable="false"
+  >
     <circle cx="8" cy="8" r="7" fill="currentColor" />
     {#if status === 'completed'}
       <path
@@ -93,12 +100,7 @@
     {@render glyph()}
   </span>
 {:else}
-  <span
-    role="img"
-    class="status-indicator status-{status}"
-    title={label}
-    aria-label={label}
-  >
+  <span role="img" class="status-indicator status-{status}" title={label} aria-label={label}>
     {@render glyph()}
   </span>
 {/if}
@@ -171,9 +173,15 @@
   }
 
   @keyframes status-pulse {
-    0% { opacity: 0.6; }
-    50% { opacity: 1; }
-    100% { opacity: 0.6; }
+    0% {
+      opacity: 0.6;
+    }
+    50% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0.6;
+    }
   }
 
   .status-processing .status-icon,

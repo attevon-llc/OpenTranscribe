@@ -31,11 +31,21 @@
     border-radius: var(--radius-xs);
     background: var(--border-color);
   }
-  i:nth-child(1) { block-size: 20%; }
-  i:nth-child(2) { block-size: 40%; }
-  i:nth-child(3) { block-size: 60%; }
-  i:nth-child(4) { block-size: 80%; }
-  i:nth-child(5) { block-size: 100%; }
+  i:nth-child(1) {
+    block-size: 20%;
+  }
+  i:nth-child(2) {
+    block-size: 40%;
+  }
+  i:nth-child(3) {
+    block-size: 60%;
+  }
+  i:nth-child(4) {
+    block-size: 80%;
+  }
+  i:nth-child(5) {
+    block-size: 100%;
+  }
   i.on {
     background: var(--success-color);
   }

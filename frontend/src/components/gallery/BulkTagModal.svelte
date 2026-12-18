@@ -254,9 +254,7 @@
       <div class="current-tags">
         <span class="field-label">
           {$t(
-            single
-              ? 'gallery.bulk.tagModal.currentSingle'
-              : 'gallery.bulk.tagModal.currentMulti'
+            single ? 'gallery.bulk.tagModal.currentSingle' : 'gallery.bulk.tagModal.currentMulti'
           )}
         </span>
         <MetadataChips
@@ -302,7 +300,12 @@
   </form>
 
   <svelte:fragment slot="footer">
-    <button type="button" class="btn btn-secondary btn-lg" disabled={busy} onclick={() => onclose?.()}>
+    <button
+      type="button"
+      class="btn btn-secondary btn-lg"
+      disabled={busy}
+      onclick={() => onclose?.()}
+    >
       {$t(summary ? 'gallery.bulk.tagModal.done' : 'gallery.bulk.tagModal.cancel')}
     </button>
     <button type="submit" form={formId} class="btn btn-primary btn-lg" disabled={!canSubmit}>

@@ -77,7 +77,7 @@
     try {
       const data = await LLMSettingsApi.getUserConfigurations();
       const uuid = pinned ?? data.active_configuration_id ?? null;
-      reasoningOffSwitch = uuid ? (data.reasoning_off_switch?.[uuid] ?? null) : null;
+      reasoningOffSwitch = uuid ? data.reasoning_off_switch?.[uuid] ?? null : null;
     } catch {
       // A capability lookup must never break the panel: no verdict, no control,
       // and every other setting still works.
@@ -159,7 +159,14 @@
     <div class="panel-header">
       <h2>{$t('chat.controls.title')}</h2>
       {#if promptDirty}
-        <span class="dirty-indicator" role="img" aria-label={$t('common.unsavedChanges')} title={$t('common.unsavedChanges')}><MenuIcon name="dot" size={10} /></span>
+        <span
+          class="dirty-indicator"
+          role="img"
+          aria-label={$t('common.unsavedChanges')}
+          title={$t('common.unsavedChanges')}
+        >
+          <MenuIcon name="dot" size={10} />
+        </span>
       {/if}
       <button
         type="button"
@@ -200,8 +207,7 @@
         maxlength="2000"
         placeholder={$t('chat.controls.systemPromptPlaceholder')}
         {disabled}
-        data-testid="chat-system-prompt"
-      ></textarea>
+        data-testid="chat-system-prompt"></textarea>
       <span class="char-count">{systemPromptDraft.length} / 2000</span>
     </div>
 
@@ -265,7 +271,7 @@
               checked={reasoningOn}
               on:change={(e) =>
                 dispatch('change', {
-                  reasoning: (e.target as HTMLInputElement).checked ? null : false
+                  reasoning: (e.target as HTMLInputElement).checked ? null : false,
                 })}
               {disabled}
               data-testid="chat-reasoning-toggle"

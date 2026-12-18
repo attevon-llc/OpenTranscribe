@@ -16,11 +16,13 @@
   /** The option shape SearchableMultiSelect expects (its own `Option` type is component-local). */
   type MultiSelectOption = { id: string; name: string; count: number };
   // Reactive: Prepare dropdown collections with proper format
-  $: dropdownCollections = collections.map((collection): MultiSelectOption => ({
-    id: collection.uuid,
-    name: collection.name,
-    count: collection.media_count || 0
-  }));
+  $: dropdownCollections = collections.map(
+    (collection): MultiSelectOption => ({
+      id: collection.uuid,
+      name: collection.name,
+      count: collection.media_count || 0,
+    })
+  );
 
   // Reactive: Convert selected collection ID to array for multiselect (single selection mode)
   $: selectedCollectionIds = selectedCollectionId ? [selectedCollectionId] : [];
@@ -97,9 +99,9 @@
       description={$t('filter.facetLoadFailedHelp')}
       padding="12px 0"
     >
-      <button class="retry-button" data-testid="collections-retry" on:click={fetchCollections}
-        >{$t('filter.retry')}</button
-      >
+      <button class="retry-button" data-testid="collections-retry" on:click={fetchCollections}>
+        {$t('filter.retry')}
+      </button>
     </EmptyState>
   {:else if collections.length === 0}
     <p class="empty-text">{$t('collections.noCollectionsCreated')}</p>

@@ -2,7 +2,10 @@
   import { pageStore } from '$stores/app/pageStore';
 
   // Track if we're on a full-bleed page (own layout, no wrapper padding)
-  $: isFullBleedPage = $pageStore.url.pathname === '/' || ($pageStore.url.pathname as string) === '' || $pageStore.url.pathname === '/search';
+  $: isFullBleedPage =
+    $pageStore.url.pathname === '/' ||
+    ($pageStore.url.pathname as string) === '' ||
+    $pageStore.url.pathname === '/search';
 </script>
 
 <!-- id="main-content" is the skip link's target (+layout.svelte); tabindex="-1" lets it

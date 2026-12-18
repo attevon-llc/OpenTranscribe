@@ -20,179 +20,217 @@
     download: 'settings.statistics.queueDescDownload',
     nlp: 'settings.statistics.queueDescNlp',
     embedding: 'settings.statistics.queueDescEmbedding',
-    cpu: 'settings.statistics.queueDescCpu'
+    cpu: 'settings.statistics.queueDescCpu',
   };
 </script>
 
-<BaseModal {isOpen} title={$t('settings.statistics.processingDetails')} onClose={close} size="md" zIndex={1300}>
-        <!-- Tab navigation -->
-        <div class="detail-tabs">
-          <button class="tab" class:active={section === 'performance'} on:click={() => section = 'performance'}>
-            {$t('settings.statistics.performance')}
-          </button>
-          <button class="tab" class:active={section === 'throughput'} on:click={() => section = 'throughput'}>
-            {$t('settings.statistics.throughput')}
-          </button>
-          <button class="tab" class:active={section === 'queues'} on:click={() => section = 'queues'}>
-            {$t('settings.statistics.queueDepths')}
-          </button>
-          <button class="tab" class:active={section === 'models'} on:click={() => section = 'models'}>
-            {$t('settings.statistics.aiModels')}
-          </button>
+<BaseModal
+  {isOpen}
+  title={$t('settings.statistics.processingDetails')}
+  onClose={close}
+  size="md"
+  zIndex={1300}
+>
+  <!-- Tab navigation -->
+  <div class="detail-tabs">
+    <button
+      class="tab"
+      class:active={section === 'performance'}
+      on:click={() => (section = 'performance')}
+    >
+      {$t('settings.statistics.performance')}
+    </button>
+    <button
+      class="tab"
+      class:active={section === 'throughput'}
+      on:click={() => (section = 'throughput')}
+    >
+      {$t('settings.statistics.throughput')}
+    </button>
+    <button class="tab" class:active={section === 'queues'} on:click={() => (section = 'queues')}>
+      {$t('settings.statistics.queueDepths')}
+    </button>
+    <button class="tab" class:active={section === 'models'} on:click={() => (section = 'models')}>
+      {$t('settings.statistics.aiModels')}
+    </button>
+  </div>
+
+  <!-- Performance Section -->
+  {#if section === 'performance'}
+    <div class="detail-section">
+      <div class="detail-grid">
+        <div class="detail-row">
+          <span class="detail-label">{$t('settings.statistics.avgProcessTime')}</span>
+          <span class="detail-value">{formatElapsed(stats.tasks?.avg_processing_time || 0)}</span>
         </div>
+        <div class="detail-row">
+          <span class="detail-label">{$t('settings.statistics.fileTimingAvg')}</span>
+          <span class="detail-value">{formatElapsed(stats.file_timing?.avg_secs || 0)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">{$t('settings.statistics.fileTimingMin')}</span>
+          <span class="detail-value">{formatElapsed(stats.file_timing?.min_secs || 0)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">{$t('settings.statistics.fileTimingMax')}</span>
+          <span class="detail-value">{formatElapsed(stats.file_timing?.max_secs || 0)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">{$t('settings.statistics.completedFiles')}</span>
+          <span class="detail-value">{stats.file_timing?.files || 0}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">{$t('common.speakers')}</span>
+          <span class="detail-value">
+            {stats.speakers?.total_is_estimate ? '≈' : ''}{stats.speakers?.total || 0} ({$t(
+              'settings.statistics.avgProcessTime'
+            )}: {$t('settings.statistics.perFile', { value: stats.speakers?.avg_per_file || 0 })})
+          </span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">{$t('settings.statistics.successRate')}</span>
+          <span class="detail-value" dir="ltr">{stats.tasks?.success_rate || 0}%</span>
+        </div>
+      </div>
+    </div>
+  {/if}
 
-        <!-- Performance Section -->
-        {#if section === 'performance'}
-          <div class="detail-section">
-            <div class="detail-grid">
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.avgProcessTime')}</span>
-                <span class="detail-value">{formatElapsed(stats.tasks?.avg_processing_time || 0)}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.fileTimingAvg')}</span>
-                <span class="detail-value">{formatElapsed(stats.file_timing?.avg_secs || 0)}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.fileTimingMin')}</span>
-                <span class="detail-value">{formatElapsed(stats.file_timing?.min_secs || 0)}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.fileTimingMax')}</span>
-                <span class="detail-value">{formatElapsed(stats.file_timing?.max_secs || 0)}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.completedFiles')}</span>
-                <span class="detail-value">{stats.file_timing?.files || 0}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">{$t('common.speakers')}</span>
-                <span class="detail-value">{stats.speakers?.total_is_estimate ? '≈' : ''}{stats.speakers?.total || 0} ({$t('settings.statistics.avgProcessTime')}: {$t('settings.statistics.perFile', { value: stats.speakers?.avg_per_file || 0 })})</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.successRate')}</span>
-                <span class="detail-value" dir="ltr">{stats.tasks?.success_rate || 0}%</span>
-              </div>
+  <!-- Throughput Section -->
+  {#if section === 'throughput'}
+    <div class="detail-section">
+      <div class="detail-grid">
+        <div class="detail-row">
+          <span class="detail-label">{$t('settings.statistics.currentRate')}</span>
+          <span class="detail-value">
+            {stats.throughput?.rate_1h || 0}
+            {$t('settings.statistics.filesPerHour')}
+          </span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">{$t('settings.statistics.avgRate3h')}</span>
+          <span class="detail-value">
+            {stats.throughput?.rate_3h || 0}
+            {$t('settings.statistics.filesPerHour')}
+          </span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">{$t('settings.statistics.completed')} (1h)</span>
+          <span class="detail-value">{stats.throughput?.last_1h || 0}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">{$t('settings.statistics.completed')} (3h)</span>
+          <span class="detail-value">{stats.throughput?.last_3h || 0}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">
+            {$t('settings.statistics.completed')} ({$t('settings.statistics.total')})
+          </span>
+          <span class="detail-value">{stats.throughput?.total_completed || 0}</span>
+        </div>
+      </div>
+
+      {#if stats.eta?.remaining > 0}
+        <h4 class="subsection-title">{$t('settings.statistics.estimatedCompletion')}</h4>
+        <div class="detail-grid">
+          <div class="detail-row">
+            <span class="detail-label">{$t('settings.statistics.remaining')}</span>
+            <span class="detail-value">
+              {$t('settings.statistics.remainingFiles', { count: stats.eta.remaining })}
+            </span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">{$t('settings.statistics.filesPerHour')}</span>
+            <span class="detail-value">{stats.eta.files_per_hour}</span>
+          </div>
+          {#if stats.eta.hours_remaining !== null}
+            <div class="detail-row">
+              <span class="detail-label">{$t('settings.statistics.hoursRemaining')}</span>
+              <span class="detail-value">{stats.eta.hours_remaining}h</span>
             </div>
-          </div>
-        {/if}
-
-        <!-- Throughput Section -->
-        {#if section === 'throughput'}
-          <div class="detail-section">
-            <div class="detail-grid">
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.currentRate')}</span>
-                <span class="detail-value">{stats.throughput?.rate_1h || 0} {$t('settings.statistics.filesPerHour')}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.avgRate3h')}</span>
-                <span class="detail-value">{stats.throughput?.rate_3h || 0} {$t('settings.statistics.filesPerHour')}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.completed')} (1h)</span>
-                <span class="detail-value">{stats.throughput?.last_1h || 0}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.completed')} (3h)</span>
-                <span class="detail-value">{stats.throughput?.last_3h || 0}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">{$t('settings.statistics.completed')} ({$t('settings.statistics.total')})</span>
-                <span class="detail-value">{stats.throughput?.total_completed || 0}</span>
-              </div>
+          {/if}
+          {#if stats.eta.est_completion}
+            <div class="detail-row">
+              <span class="detail-label">{$t('settings.statistics.estimatedCompletion')}</span>
+              <span class="detail-value">
+                {formatDateTime(stats.eta.est_completion, $t('common.notAvailable'), $locale)}
+              </span>
             </div>
+          {/if}
+        </div>
+      {:else}
+        <div class="empty-notice">{$t('settings.statistics.noActiveProcessing')}</div>
+      {/if}
+    </div>
+  {/if}
 
-            {#if stats.eta?.remaining > 0}
-              <h4 class="subsection-title">{$t('settings.statistics.estimatedCompletion')}</h4>
-              <div class="detail-grid">
-                <div class="detail-row">
-                  <span class="detail-label">{$t('settings.statistics.remaining')}</span>
-                  <span class="detail-value">{$t('settings.statistics.remainingFiles', { count: stats.eta.remaining })}</span>
-                </div>
-                <div class="detail-row">
-                  <span class="detail-label">{$t('settings.statistics.filesPerHour')}</span>
-                  <span class="detail-value">{stats.eta.files_per_hour}</span>
-                </div>
-                {#if stats.eta.hours_remaining !== null}
-                  <div class="detail-row">
-                    <span class="detail-label">{$t('settings.statistics.hoursRemaining')}</span>
-                    <span class="detail-value">{stats.eta.hours_remaining}h</span>
-                  </div>
-                {/if}
-                {#if stats.eta.est_completion}
-                  <div class="detail-row">
-                    <span class="detail-label">{$t('settings.statistics.estimatedCompletion')}</span>
-                    <span class="detail-value">{formatDateTime(stats.eta.est_completion, $t('common.notAvailable'), $locale)}</span>
-                  </div>
-                {/if}
-              </div>
-            {:else}
-              <div class="empty-notice">{$t('settings.statistics.noActiveProcessing')}</div>
-            {/if}
+  <!-- Queues Section -->
+  {#if section === 'queues'}
+    <div class="detail-section">
+      {#if stats.queues_available === false}
+        <div class="empty-notice">{$t('settings.statistics.queuesUnavailable')}</div>
+      {/if}
+      <div class="detail-grid">
+        {#each ['gpu', 'download', 'nlp', 'embedding', 'cpu'] as queueName (queueName)}
+          {@const description = queueDescriptions[queueName]}
+          <div class="detail-row">
+            <span class="detail-label">
+              {labelFor($t, QUEUE_NAME_KEYS, queueName)}
+              {#if description}
+                <span class="detail-sublabel">{$t(description)}</span>
+              {/if}
+            </span>
+            <span class="detail-value" class:highlight={(stats.queues?.[queueName] ?? 0) > 0}>
+              {stats.queues?.[queueName] || 0}
+            </span>
           </div>
-        {/if}
+        {/each}
+        <div class="detail-row detail-row-total">
+          <span class="detail-label">{$t('settings.statistics.queueTotal')}</span>
+          <span class="detail-value" class:highlight={(stats.queues?.total ?? 0) > 0}>
+            {stats.queues?.total || 0}
+          </span>
+        </div>
+      </div>
+    </div>
+  {/if}
 
-        <!-- Queues Section -->
-        {#if section === 'queues'}
-          <div class="detail-section">
-            {#if stats.queues_available === false}
-              <div class="empty-notice">{$t('settings.statistics.queuesUnavailable')}</div>
-            {/if}
-            <div class="detail-grid">
-              {#each ['gpu', 'download', 'nlp', 'embedding', 'cpu'] as queueName (queueName)}
-                {@const description = queueDescriptions[queueName]}
-                <div class="detail-row">
-                  <span class="detail-label">
-                    {labelFor($t, QUEUE_NAME_KEYS, queueName)}
-                    {#if description}
-                      <span class="detail-sublabel">{$t(description)}</span>
-                    {/if}
-                  </span>
-                  <span class="detail-value" class:highlight={(stats.queues?.[queueName] ?? 0) > 0}>
-                    {stats.queues?.[queueName] || 0}
-                  </span>
-                </div>
-              {/each}
-              <div class="detail-row detail-row-total">
-                <span class="detail-label">{$t('settings.statistics.queueTotal')}</span>
-                <span class="detail-value" class:highlight={(stats.queues?.total ?? 0) > 0}>{stats.queues?.total || 0}</span>
+  <!-- Models Section -->
+  {#if section === 'models'}
+    <div class="detail-section">
+      {#if stats.models}
+        <div class="detail-grid">
+          {#each Object.entries(stats.models) as [key, model] (key)}
+            {@const m = model as {
+              name?: string;
+              description?: string;
+              purpose?: string;
+              effective_backend?: string;
+              refusing?: boolean;
+            }}
+            <div class="detail-row model-detail-row">
+              <div class="model-detail-info">
+                <span class="detail-label">{modelPurposeLabel($t, key, m.purpose || key)}</span>
+                <span class="detail-sublabel">
+                  {m.effective_backend
+                    ? diarEngineLabel($t, m.effective_backend, m.description)
+                    : m.description || ''}
+                </span>
               </div>
+              <span class="detail-value model-name">{m.name || $t('common.notAvailable')}</span>
             </div>
-          </div>
-        {/if}
-
-        <!-- Models Section -->
-        {#if section === 'models'}
-          <div class="detail-section">
-            {#if stats.models}
-              <div class="detail-grid">
-                {#each Object.entries(stats.models) as [key, model] (key)}
-                  {@const m = model as {
-                    name?: string;
-                    description?: string;
-                    purpose?: string;
-                    effective_backend?: string;
-                    refusing?: boolean;
-                  }}
-                  <div class="detail-row model-detail-row">
-                    <div class="model-detail-info">
-                      <span class="detail-label">{modelPurposeLabel($t, key, m.purpose || key)}</span>
-                      <span class="detail-sublabel">{m.effective_backend ? diarEngineLabel($t, m.effective_backend, m.description) : m.description || ''}</span>
-                    </div>
-                    <span class="detail-value model-name">{m.name || $t('common.notAvailable')}</span>
-                  </div>
-                  {#if m.refusing}
-                    <div class="detail-row not-ready-row" role="alert">
-                      <span class="not-ready-icon" aria-hidden="true"><MenuIcon name="warning" size="md" /></span>
-                      <span class="not-ready-text">{$t('settings.statistics.diarizationNotReady')}</span>
-                    </div>
-                  {/if}
-                {/each}
+            {#if m.refusing}
+              <div class="detail-row not-ready-row" role="alert">
+                <span class="not-ready-icon" aria-hidden="true">
+                  <MenuIcon name="warning" size="md" />
+                </span>
+                <span class="not-ready-text">{$t('settings.statistics.diarizationNotReady')}</span>
               </div>
             {/if}
-          </div>
-        {/if}
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
 </BaseModal>
 
 <style>
@@ -215,7 +253,9 @@
     color: var(--text-secondary);
     cursor: pointer;
     box-shadow: none;
-    transition: color var(--duration-base), border-color var(--duration-base);
+    transition:
+      color var(--duration-base),
+      border-color var(--duration-base);
   }
 
   .tab:hover {
@@ -372,6 +412,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .detail-section { animation: none; }
+    .detail-section {
+      animation: none;
+    }
   }
 </style>

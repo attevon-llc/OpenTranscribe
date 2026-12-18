@@ -208,7 +208,9 @@
     background: none;
     color: var(--text-secondary);
     cursor: pointer;
-    transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease;
+    transition:
+      background-color var(--duration-fast) ease,
+      color var(--duration-fast) ease;
   }
 
   .notice-dismiss:hover {

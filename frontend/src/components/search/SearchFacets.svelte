@@ -174,7 +174,12 @@
       <h3 class="facet-heading">{group.title}</h3>
       <div class="facet-chips">
         {#each visible(group.id, group.items) as item (item.key)}
-          <FilterChipButton selected={item.selected} count={item.count} showCheck on:click={item.pick}>
+          <FilterChipButton
+            selected={item.selected}
+            count={item.count}
+            showCheck
+            on:click={item.pick}
+          >
             {item.label}
           </FilterChipButton>
         {/each}
@@ -207,7 +212,8 @@
             >
               <span class="bar-label">{monthLabelKey(bucket.key)}</span>
               <span class="bar-track" aria-hidden="true">
-                <span class="bar-fill" style="width: {barPercent(bucket.count, histogramMax)}%"></span>
+                <span class="bar-fill" style="width: {barPercent(bucket.count, histogramMax)}%"
+                ></span>
               </span>
               <span class="bar-count">{bucket.count}</span>
             </button>

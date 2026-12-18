@@ -28,7 +28,10 @@
 <div class="section-head">
   <div class="email-heading">
     <h4>{$t('settings.emailNotifications.heading')}</h4>
-    <span class="settings-experimental-badge" title={$t('settings.emailNotifications.experimentalNote')}>
+    <span
+      class="settings-experimental-badge"
+      title={$t('settings.emailNotifications.experimentalNote')}
+    >
       <svg
         width="13"
         height="13"

@@ -68,24 +68,25 @@
         />
       </FormField>
 
-      <FormField id="group-description" label={$t('groups.description')} hint={$t('groups.descriptionHint')} let:describedby>
+      <FormField
+        id="group-description"
+        label={$t('groups.description')}
+        hint={$t('groups.descriptionHint')}
+        let:describedby
+      >
         <textarea
-          id="group-description" aria-describedby={describedby}
+          id="group-description"
+          aria-describedby={describedby}
           class="form-control form-textarea"
           bind:value={description}
           rows="3"
-          placeholder={$t('groups.descriptionPlaceholder')}
-        ></textarea>
+          placeholder={$t('groups.descriptionPlaceholder')}></textarea>
       </FormField>
     </div>
   </form>
 
   <svelte:fragment slot="footer">
-    <button
-      type="button"
-      class="btn btn-secondary"
-      on:click={handleClose}
-    >
+    <button type="button" class="btn btn-secondary" on:click={handleClose}>
       {$t('modal.cancel')}
     </button>
     <button
@@ -107,9 +108,6 @@
     gap: var(--space-4);
   }
 
-
-
-
   .form-control::placeholder {
     color: var(--text-secondary);
     opacity: 0.7;
@@ -120,11 +118,9 @@
     min-height: 60px;
   }
 
-
   @media (max-width: 768px) {
     .form-control {
       min-height: 44px;
     }
   }
-
 </style>

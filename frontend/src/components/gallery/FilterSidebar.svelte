@@ -14,7 +14,7 @@
     speakerLabel,
     SPEAKER_FILTER_PAGE_SIZE,
     type FilterSpeaker,
-    type OwnerOption
+    type OwnerOption,
   } from '$lib/gallery/filterData';
   import { latestOnly } from '$lib/utils/latestOnly';
   import {
@@ -23,7 +23,7 @@
     toggleItem,
     chipRange,
     visibleDurationChips as visibleChipsFor,
-    type DurationChip
+    type DurationChip,
   } from '$lib/gallery/filterChips';
   import CollectionsFilter from '$components/collections/CollectionsFilter.svelte';
   import SearchableMultiSelect from '$components/ui/SearchableMultiSelect.svelte';
@@ -51,7 +51,7 @@
   export let selectedSpeakers: string[] = [];
 
   /** @type {DateRange} */
-  export let dateRange: { from: Date | null, to: Date | null } = { from: null, to: null };
+  export let dateRange: { from: Date | null; to: Date | null } = { from: null, to: null };
 
   /** @type {string|null} */
   export let selectedCollectionId: string | null = null;
@@ -62,9 +62,9 @@
 
   // Duration range for filtering
   /** @type {{ min: number|null, max: number|null }} */
-  export let durationRange: { min: number | null, max: number | null } = {
+  export let durationRange: { min: number | null; max: number | null } = {
     min: null,
-    max: null
+    max: null,
   };
 
   // Server-provided min/max values for sliders.
@@ -114,23 +114,25 @@
   type MultiSelectOption = { id: string; name: string; count: number };
 
   // Reactive: Prepare dropdown tags with proper format
-  $: dropdownTags = allTags.map((tag): MultiSelectOption => ({
-    id: tag.uuid,
-    name: tag.name,
-    count: tag.usage_count || 0
-  }));
+  $: dropdownTags = allTags.map(
+    (tag): MultiSelectOption => ({
+      id: tag.uuid,
+      name: tag.name,
+      count: tag.usage_count || 0,
+    })
+  );
 
   // Reactive: Convert selected tag names to IDs for multiselect
   $: selectedTagIds = allTags
-    .filter(tag => selectedTags.includes(tag.name))
-    .map(tag => tag.uuid);
+    .filter((tag) => selectedTags.includes(tag.name))
+    .map((tag) => tag.uuid);
 
   // Owners the caller can already see (issue #966).
   let allOwners: OwnerOption[] = [];
   let loadingOwners = false;
   let errorOwners: string | null = null;
 
-  $: dropdownOwners = allOwners.map(owner => ({
+  $: dropdownOwners = allOwners.map((owner) => ({
     id: owner.uuid,
     name: ownerLabel(owner),
   }));
@@ -148,23 +150,26 @@
   // people — so these must NEVER be rendered as people. They are collapsed into
   // a single "files with unlabeled speakers" facet below, which is a true
   // statement about a file instead of a false one about a person.
-  $: namedSpeakers = allSpeakers.filter(speaker => !speaker.is_unnamed);
-  $: unlabeledSpeakers = allSpeakers.filter(speaker => speaker.is_unnamed);
+  $: namedSpeakers = allSpeakers.filter((speaker) => !speaker.is_unnamed);
+  $: unlabeledSpeakers = allSpeakers.filter((speaker) => speaker.is_unnamed);
   $: unlabeledLabels = unlabeledSpeakers.map(speakerLabel);
   $: unlabeledSelected =
-    unlabeledLabels.length > 0 && unlabeledLabels.every(label => selectedSpeakers.includes(label));
+    unlabeledLabels.length > 0 &&
+    unlabeledLabels.every((label) => selectedSpeakers.includes(label));
 
   // Reactive: Prepare dropdown speakers with proper format
-  $: dropdownSpeakers = namedSpeakers.map((speaker): MultiSelectOption => ({
-    id: speaker.uuid,
-    name: translateSpeakerLabel(speakerLabel(speaker)),
-    count: speaker.media_count || 0
-  }));
+  $: dropdownSpeakers = namedSpeakers.map(
+    (speaker): MultiSelectOption => ({
+      id: speaker.uuid,
+      name: translateSpeakerLabel(speakerLabel(speaker)),
+      count: speaker.media_count || 0,
+    })
+  );
 
   // Reactive: Convert selected speaker names to IDs for multiselect
   $: selectedSpeakerIds = namedSpeakers
-    .filter(speaker => selectedSpeakers.includes(speakerLabel(speaker)))
-    .map(speaker => speaker.uuid);
+    .filter((speaker) => selectedSpeakers.includes(speakerLabel(speaker)))
+    .map((speaker) => speaker.uuid);
 
   let loadingTags = false;
 
@@ -307,7 +312,7 @@
    */
   function handleTagSelect(event: CustomEvent) {
     const tagId = event.detail.id;
-    const tag = allTags.find(t => t.uuid === tagId);
+    const tag = allTags.find((t) => t.uuid === tagId);
     if (tag && !selectedTags.includes(tag.name)) {
       selectedTags = [...selectedTags, tag.name];
       triggerFiltersImmediate();
@@ -320,9 +325,9 @@
    */
   function handleTagDeselect(event: CustomEvent) {
     const tagId = event.detail.id;
-    const tag = allTags.find(t => t.uuid === tagId);
+    const tag = allTags.find((t) => t.uuid === tagId);
     if (tag) {
-      selectedTags = selectedTags.filter(t => t !== tag.name);
+      selectedTags = selectedTags.filter((t) => t !== tag.name);
       triggerFiltersImmediate();
     }
   }
@@ -345,7 +350,7 @@
    */
   function handleOwnerDeselect(event: CustomEvent) {
     const ownerUuid = event.detail.id;
-    selectedOwners = selectedOwners.filter(o => o !== ownerUuid);
+    selectedOwners = selectedOwners.filter((o) => o !== ownerUuid);
     triggerFiltersImmediate();
   }
 
@@ -364,11 +369,11 @@
    */
   function toggleUnlabeledSpeakers() {
     if (unlabeledSelected) {
-      selectedSpeakers = selectedSpeakers.filter(s => !unlabeledLabels.includes(s));
+      selectedSpeakers = selectedSpeakers.filter((s) => !unlabeledLabels.includes(s));
     } else {
       selectedSpeakers = [
         ...selectedSpeakers,
-        ...unlabeledLabels.filter(label => !selectedSpeakers.includes(label))
+        ...unlabeledLabels.filter((label) => !selectedSpeakers.includes(label)),
       ];
     }
     triggerFiltersImmediate();
@@ -380,7 +385,7 @@
    */
   function handleSpeakerSelect(event: CustomEvent) {
     const speakerId = event.detail.id;
-    const speaker = allSpeakers.find(s => s.uuid === speakerId);
+    const speaker = allSpeakers.find((s) => s.uuid === speakerId);
     if (speaker) {
       const speakerName = speaker.display_name || speaker.name;
       if (!selectedSpeakers.includes(speakerName)) {
@@ -396,10 +401,10 @@
    */
   function handleSpeakerDeselect(event: CustomEvent) {
     const speakerId = event.detail.id;
-    const speaker = allSpeakers.find(s => s.uuid === speakerId);
+    const speaker = allSpeakers.find((s) => s.uuid === speakerId);
     if (speaker) {
       const speakerName = speaker.display_name || speaker.name;
-      selectedSpeakers = selectedSpeakers.filter(s => s !== speakerName);
+      selectedSpeakers = selectedSpeakers.filter((s) => s !== speakerName);
       triggerFiltersImmediate();
     }
   }
@@ -587,11 +592,9 @@
   <div class="filter-header">
     <h2>{$t('filter.title')}</h2>
     <div class="header-buttons">
-      <button
-        class="reset-button"
-        on:click={resetFilters}
-        title={$t('filter.resetTooltip')}
-      >{$t('filter.reset')}</button>
+      <button class="reset-button" on:click={resetFilters} title={$t('filter.resetTooltip')}>
+        {$t('filter.reset')}
+      </button>
     </div>
   </div>
 
@@ -614,12 +617,30 @@
         >
           <svelte:fragment slot="icon">
             {#if fileType === 'video'}
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
                 <polygon points="23 7 16 12 23 17 23 7"></polygon>
                 <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
               </svg>
             {:else if fileType === 'audio'}
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
                 <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
                 <line x1="12" y1="19" x2="12" y2="23"></line>
@@ -652,7 +673,9 @@
           class="retry-button"
           data-testid="speakers-retry"
           on:click={() => fetchSpeakers(speakerSearchQuery)}
-        >{$t('filter.retry')}</button>
+        >
+          {$t('filter.retry')}
+        </button>
       </EmptyState>
     {:else}
       {#if namedSpeakers.length === 0}
@@ -673,7 +696,12 @@
               selected={selectedSpeakers.includes(speakerLabel(speaker))}
               count={speaker.media_count || null}
               on:click={() => toggleSpeaker(speakerLabel(speaker))}
-              title={$t('filter.speakerTooltip', { speaker: translateSpeakerLabel(speakerLabel(speaker)), count: speaker.media_count ? $t('filter.speakerAppearsInFiles', { count: speaker.media_count }) : '' })}
+              title={$t('filter.speakerTooltip', {
+                speaker: translateSpeakerLabel(speakerLabel(speaker)),
+                count: speaker.media_count
+                  ? $t('filter.speakerAppearsInFiles', { count: speaker.media_count })
+                  : '',
+              })}
             >
               {translateSpeakerLabel(speakerLabel(speaker))}
             </FilterChipButton>
@@ -694,7 +722,9 @@
             }}
           />
           {#if searchingSpeakers}
-            <div class="speaker-search-status"><Spinner label={$t('common.loading')} size="small" /></div>
+            <div class="speaker-search-status">
+              <Spinner label={$t('common.loading')} size="small" />
+            </div>
           {/if}
         </div>
       {/if}
@@ -737,8 +767,9 @@
         description={$t('filter.rangesLoadFailedHelp')}
         padding="12px 0"
       >
-        <button class="retry-button" data-testid="metadata-retry" on:click={fetchMediaMetadata}
-          >{$t('filter.retry')}</button>
+        <button class="retry-button" data-testid="metadata-retry" on:click={fetchMediaMetadata}>
+          {$t('filter.retry')}
+        </button>
       </EmptyState>
     </div>
   {:else if !metadataLoaded}
@@ -789,18 +820,24 @@
           on:click|stopPropagation={clearDateRange}
           title={$t('filter.clearDates')}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
         </button>
       {/if}
     </div>
-    <DateRangePicker
-      from={dateRange.from}
-      to={dateRange.to}
-      on:change={handleDateRangeChange}
-    />
+    <DateRangePicker from={dateRange.from} to={dateRange.to} on:change={handleDateRangeChange} />
   </div>
 
   <!-- Processing Status -->
@@ -814,7 +851,15 @@
           on:click={() => toggleStatus(status)}
           title={$t('filter.statusTooltip', { status })}
         >
-          {status === 'pending' ? $t('common.pending') : status === 'processing' ? $t('common.processing') : status === 'completed' ? $t('common.completed') : status === 'error' ? $t('common.error') : status.charAt(0).toUpperCase() + status.slice(1)}
+          {status === 'pending'
+            ? $t('common.pending')
+            : status === 'processing'
+              ? $t('common.processing')
+              : status === 'completed'
+                ? $t('common.completed')
+                : status === 'error'
+                  ? $t('common.error')
+                  : status.charAt(0).toUpperCase() + status.slice(1)}
         </FilterChipButton>
       {/each}
     </div>
@@ -834,8 +879,9 @@
         description={$t('filter.facetLoadFailedHelp')}
         padding="12px 0"
       >
-        <button class="retry-button" data-testid="tags-retry" on:click={fetchTags}
-          >{$t('filter.retry')}</button>
+        <button class="retry-button" data-testid="tags-retry" on:click={fetchTags}>
+          {$t('filter.retry')}
+        </button>
       </EmptyState>
     {:else if allTags.length === 0}
       <p class="empty-text">{$t('filter.noTagsCreated')}</p>
@@ -847,7 +893,10 @@
             selected={selectedTags.includes(tag.name)}
             count={tag.usage_count || null}
             on:click={() => toggleTag(tag.name)}
-            title={$t('filter.tagTooltip', { tag: tag.name, count: tag.usage_count ? $t('filter.tagUsedInFiles', { count: tag.usage_count }) : '' })}
+            title={$t('filter.tagTooltip', {
+              tag: tag.name,
+              count: tag.usage_count ? $t('filter.tagUsedInFiles', { count: tag.usage_count }) : '',
+            })}
           >
             {tag.name}
           </FilterChipButton>
@@ -871,7 +920,7 @@
 
   <div class="filter-section">
     <h3>{$t('filter.collections')}</h3>
-    <CollectionsFilter bind:selectedCollectionId={selectedCollectionId} bind:this={collectionsFilterRef} />
+    <CollectionsFilter bind:selectedCollectionId bind:this={collectionsFilterRef} />
   </div>
 
   <!-- Transcript language (#453). Rendered only when the library actually holds more
@@ -929,8 +978,9 @@
           description={$t('filter.facetLoadFailedHelp')}
           padding="12px 0"
         >
-          <button class="retry-button" data-testid="owners-retry" on:click={fetchOwners}
-            >{$t('filter.retry')}</button>
+          <button class="retry-button" data-testid="owners-retry" on:click={fetchOwners}>
+            {$t('filter.retry')}
+          </button>
         </EmptyState>
       {:else if allOwners.length === 0}
         <p class="empty-text">{$t('filter.noOwners')}</p>
@@ -1153,5 +1203,4 @@
     display: block;
     font-style: italic;
   }
-
 </style>

@@ -115,7 +115,9 @@
   }
 
   function copyCodes() {
-    void copyToClipboard(backupCodes.join('\n'), () => toastStore.success($t('auth.mfaEnroll.codesCopied')));
+    void copyToClipboard(backupCodes.join('\n'), () =>
+      toastStore.success($t('auth.mfaEnroll.codesCopied'))
+    );
   }
 
   function downloadCodes() {
@@ -157,7 +159,9 @@
     </div>
 
     <button type="button" class="link-button" on:click={() => (showManualEntry = !showManualEntry)}>
-      {showManualEntry ? $t('auth.mfaEnroll.hideManualEntry') : $t('auth.mfaEnroll.showManualEntry')}
+      {showManualEntry
+        ? $t('auth.mfaEnroll.hideManualEntry')
+        : $t('auth.mfaEnroll.showManualEntry')}
     </button>
 
     {#if showManualEntry}

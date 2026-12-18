@@ -19,14 +19,14 @@
     nextPage,
     pageNumber,
     previousPage,
-    type CursorPages
+    type CursorPages,
   } from '$lib/paging/cursorPages';
   import {
     OPERATOR_ACK_KEY,
     listLegalDocuments,
     listLegalAcknowledgments,
     type LegalDocumentSummary,
-    type LegalAcknowledgment
+    type LegalAcknowledgment,
   } from '$lib/api/legal';
 
   export let isAdmin = false;
@@ -59,7 +59,7 @@
     try {
       const page = await listLegalAcknowledgments({
         limit: ACK_PAGE_SIZE,
-        cursor: currentCursor(target)
+        cursor: currentCursor(target),
       });
       acks = page.items;
       ackNextCursor = page.next_cursor;
@@ -125,50 +125,50 @@
 
 {#if isAdmin}
   <SettingsCard title={$t('legal.settings.ackTitle')}>
-  {#if acks.length}
-    <div class="legal-table-wrap">
-      <table class="legal-table" data-testid="legal-ack-table">
-        <thead>
-          <tr>
-            <th>{$t('legal.settings.colUser')}</th>
-            <th>{$t('legal.settings.colDocument')}</th>
-            <th>{$t('legal.settings.colVersion')}</th>
-            <th>{$t('legal.settings.colFingerprint')}</th>
-            <th>{$t('legal.settings.colDate')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each acks as ack, i (`${i}|${ack.key}|${ack.version}|${ack.accepted_at}`)}
+    {#if acks.length}
+      <div class="legal-table-wrap">
+        <table class="legal-table" data-testid="legal-ack-table">
+          <thead>
             <tr>
-              <td>
-                {#if ack.user_email}
-                  {ack.user_email}
-                {:else}
-                  <span class="legal-erased" data-testid="legal-erased">
-                    {$t('legal.retention.erasedRecord')}
-                  </span>
-                {/if}
-              </td>
-              <td>{ack.key}</td>
-              <td>{ack.version}</td>
-              <td title={ack.sha256}>{ack.sha256.slice(0, 12)}</td>
-              <td>{fmt(ack.accepted_at)}</td>
+              <th>{$t('legal.settings.colUser')}</th>
+              <th>{$t('legal.settings.colDocument')}</th>
+              <th>{$t('legal.settings.colVersion')}</th>
+              <th>{$t('legal.settings.colFingerprint')}</th>
+              <th>{$t('legal.settings.colDate')}</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  {:else}
-    <p class="legal-note">{$t('legal.settings.noAcks')}</p>
-  {/if}
-  <CursorPager
-    page={pageNumber(ackPages)}
-    hasPrevious={hasPrevious(ackPages)}
-    hasNext={ackNextCursor !== null}
-    loading={ackLoading}
-    onprevious={() => loadAcks(previousPage(ackPages))}
-    onnext={() => ackNextCursor && loadAcks(nextPage(ackPages, ackNextCursor))}
-  />
+          </thead>
+          <tbody>
+            {#each acks as ack, i (`${i}|${ack.key}|${ack.version}|${ack.accepted_at}`)}
+              <tr>
+                <td>
+                  {#if ack.user_email}
+                    {ack.user_email}
+                  {:else}
+                    <span class="legal-erased" data-testid="legal-erased">
+                      {$t('legal.retention.erasedRecord')}
+                    </span>
+                  {/if}
+                </td>
+                <td>{ack.key}</td>
+                <td>{ack.version}</td>
+                <td title={ack.sha256}>{ack.sha256.slice(0, 12)}</td>
+                <td>{fmt(ack.accepted_at)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else}
+      <p class="legal-note">{$t('legal.settings.noAcks')}</p>
+    {/if}
+    <CursorPager
+      page={pageNumber(ackPages)}
+      hasPrevious={hasPrevious(ackPages)}
+      hasNext={ackNextCursor !== null}
+      loading={ackLoading}
+      onprevious={() => loadAcks(previousPage(ackPages))}
+      onnext={() => ackNextCursor && loadAcks(nextPage(ackPages, ackNextCursor))}
+    />
   </SettingsCard>
 {/if}
 

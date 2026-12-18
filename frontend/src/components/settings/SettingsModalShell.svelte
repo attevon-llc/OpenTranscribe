@@ -40,7 +40,12 @@
 </script>
 
 <SettingsModalFrame busy on:close={close}>
-  <div slot="sidebar" class="sidebar-skeleton" role="status" aria-label={$t('settings.modal.sectionLoading')}>
+  <div
+    slot="sidebar"
+    class="sidebar-skeleton"
+    role="status"
+    aria-label={$t('settings.modal.sectionLoading')}
+  >
     <div class="search-skeleton"></div>
     {#each groups as rows, i (i)}
       <div class="group-skeleton">

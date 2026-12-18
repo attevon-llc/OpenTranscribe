@@ -62,8 +62,7 @@
       type="button"
       class="btn btn-primary"
       disabled={busy}
-      on:click={() =>
-        onSubmit({ grace_period_hours: graceHours, expires_in_days: expiresInDays })}
+      on:click={() => onSubmit({ grace_period_hours: graceHours, expires_in_days: expiresInDays })}
     >
       {$t('settings.serviceTokens.rotate')}
     </button>

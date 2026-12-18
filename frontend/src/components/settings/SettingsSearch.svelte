@@ -53,7 +53,11 @@
     ? $t('settingsSearch.resultsCount', { count: results.length })
     : '';
   // Said aloud, not shown: the field itself stays free of a counter, like Apple's.
-  $: announcement = !active ? '' : results.length ? countLabel : $t('settingsSearch.noResultsTitle');
+  $: announcement = !active
+    ? ''
+    : results.length
+      ? countLabel
+      : $t('settingsSearch.noResultsTitle');
   $: if (!active) resultsScrolled = false;
   $: void keepActiveRowVisible(activeIndex);
 
@@ -118,7 +122,9 @@
       inputId={`${idPrefix}-input`}
       ariaControls={listId}
       ariaExpanded={active}
-      ariaActivedescendant={active && results.length ? `${idPrefix}-result-${activeIndex}` : undefined}
+      ariaActivedescendant={active && results.length
+        ? `${idPrefix}-result-${activeIndex}`
+        : undefined}
       placeholder={$t('settingsSearch.placeholder')}
       ariaLabel={$t('settingsSearch.ariaLabel')}
       clearLabel={$t('search.clearSearch')}
@@ -134,7 +140,12 @@
       on:scroll={(event) => (resultsScrolled = event.currentTarget.scrollTop > 0)}
     >
       {#if results.length}
-        <ul id={listId} class="results-list" role="listbox" aria-label={$t('settingsSearch.ariaLabel')}>
+        <ul
+          id={listId}
+          class="results-list"
+          role="listbox"
+          aria-label={$t('settingsSearch.ariaLabel')}
+        >
           {#each results as result, i (result.item.sectionId + '|' + result.item.label + '|' + i)}
             <!-- Combobox/listbox pattern: keyboard interaction (Arrow keys + Enter) is
                  handled on the search input via aria-activedescendant, so the options

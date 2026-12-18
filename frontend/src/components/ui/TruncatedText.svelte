@@ -1,10 +1,10 @@
 <script>
   import { t } from '$stores/app/locale';
 
-  export let text = "";
+  export let text = '';
   export let maxLength = 150;
-  export let showMoreText = "";
-  export let showLessText = "";
+  export let showMoreText = '';
+  export let showLessText = '';
 
   let expanded = false;
 
@@ -12,9 +12,8 @@
   $: resolvedShowLessText = showLessText || $t('common.seeLess');
 
   $: needsTruncation = text.length > maxLength;
-  $: displayText = needsTruncation && !expanded
-    ? text.substring(0, maxLength).trim() + '...'
-    : text;
+  $: displayText =
+    needsTruncation && !expanded ? text.substring(0, maxLength).trim() + '...' : text;
 
   function toggleExpanded() {
     expanded = !expanded;

@@ -39,7 +39,7 @@
       (!isAdmin && state.providers.length > 0 && !enabledIds.has(config.provider))
     );
   }
-  $: current = state.usingLocalDefault ? LOCAL : (state.activeConfigurationId ?? LOCAL);
+  $: current = state.usingLocalDefault ? LOCAL : state.activeConfigurationId ?? LOCAL;
   $: localName = state.localModelInfo?.display_name || state.activeLocalModel;
   $: localCapability = state.activeLocalModel
     ? modelCapability(state.providers, 'local', state.activeLocalModel)
@@ -57,8 +57,14 @@
       : null;
 
   function label(config: UserASRSettingsResponse): string {
-    const name = `${config.name} · ${ASRSettingsApi.getProviderDisplayName(config.provider)} ${config.model_name}`;
-    return optionWithFlags(name, modelCapability(state.providers, config.provider, config.model_name), $t);
+    const name = `${config.name} · ${ASRSettingsApi.getProviderDisplayName(config.provider)} ${
+      config.model_name
+    }`;
+    return optionWithFlags(
+      name,
+      modelCapability(state.providers, config.provider, config.model_name),
+      $t
+    );
   }
 
   async function choose(value: string) {
@@ -78,7 +84,10 @@
         announceChanges(changeMessages(result), $t);
       }
     } catch (err: unknown) {
-      const key = value === LOCAL ? 'settings.asrProvider.switchToLocalFailed' : 'settings.asrProvider.activateFailed';
+      const key =
+        value === LOCAL
+          ? 'settings.asrProvider.switchToLocalFailed'
+          : 'settings.asrProvider.activateFailed';
       toastStore.error(failureText(err, key, $t), 5000);
       if (select) select.value = current;
     } finally {
@@ -87,7 +96,10 @@
   }
 </script>
 
-<SettingsCard title={$t('settings.asrProvider.inUse.title')} description={$t('settings.asrProvider.inUse.description')}>
+<SettingsCard
+  title={$t('settings.asrProvider.inUse.title')}
+  description={$t('settings.asrProvider.inUse.description')}
+>
   <div class="in-use" data-testid="asr-in-use">
     <label class="sr-only" for="asr-in-use-select">{$t('settings.asrProvider.inUse.title')}</label>
     <select
@@ -103,7 +115,11 @@
         {/if}
       {:else}
         <option value={LOCAL}>
-          {optionWithFlags($t('settings.asrProvider.inUse.local', { model: localName }), localCapability, $t)}
+          {optionWithFlags(
+            $t('settings.asrProvider.inUse.local', { model: localName }),
+            localCapability,
+            $t
+          )}
         </option>
       {/if}
       {#if state.configurations.length > 0}

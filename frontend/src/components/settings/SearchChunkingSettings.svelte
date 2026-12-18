@@ -160,10 +160,6 @@
     flex-wrap: wrap;
   }
 
-
-
-
-
   .button-row {
     display: flex;
     gap: var(--space-2);

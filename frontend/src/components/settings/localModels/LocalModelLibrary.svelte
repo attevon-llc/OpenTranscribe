@@ -77,9 +77,12 @@
     if (!was || next.installing === was) return;
     const model = nameOf(was);
     const ended = installOf(next, was)?.status;
-    if (ended === 'installed') toastStore.success($t('settings.localModels.toast.installed', { model }));
-    else if (ended === 'failed') toastStore.error($t('settings.localModels.toast.failed', { model }));
-    else if (ended === 'cancelled') toastStore.info($t('settings.localModels.toast.cancelled', { model }));
+    if (ended === 'installed')
+      toastStore.success($t('settings.localModels.toast.installed', { model }));
+    else if (ended === 'failed')
+      toastStore.error($t('settings.localModels.toast.failed', { model }));
+    else if (ended === 'cancelled')
+      toastStore.info($t('settings.localModels.toast.cancelled', { model }));
   }
 
   async function load(silent = false) {
@@ -229,7 +232,12 @@
         />
       {/if}
 
-      <div class="switch-status" role="status" aria-live="polite" data-testid="local-model-switch-status">
+      <div
+        class="switch-status"
+        role="status"
+        aria-live="polite"
+        data-testid="local-model-switch-status"
+      >
         {#if activatedModel}
           <span>{$t('settings.localModels.activated', { model: nameOf(activatedModel) })}</span>
         {/if}

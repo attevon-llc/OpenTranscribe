@@ -29,7 +29,7 @@
     if (cachedGroups !== null) return cachedGroups;
     try {
       const groups = await GroupsApi.fetchGroups();
-      cachedGroups = groups.map(g => ({
+      cachedGroups = groups.map((g) => ({
         type: 'group' as const,
         uuid: g.uuid,
         name: g.name,
@@ -57,7 +57,7 @@
         loadGroupsOnce(),
       ]);
 
-      const userResults: ShareTargetSearchResult[] = users.map(u => ({
+      const userResults: ShareTargetSearchResult[] = users.map((u) => ({
         type: 'user' as const,
         uuid: u.uuid,
         name: u.full_name || u.masked_email,
@@ -65,14 +65,14 @@
       }));
 
       // Filter cached groups by query
-      const groupResults = allGroups.filter(
-        g => g.name.toLowerCase().includes(query.toLowerCase())
+      const groupResults = allGroups.filter((g) =>
+        g.name.toLowerCase().includes(query.toLowerCase())
       );
 
       // Merge and filter out existing targets
       const allResults = [...userResults, ...groupResults];
       results = allResults.filter(
-        r => !existingShareTargets.some(e => e.type === r.type && e.uuid === r.uuid)
+        (r) => !existingShareTargets.some((e) => e.type === r.type && e.uuid === r.uuid)
       );
     } catch (err) {
       if (getErrorStatus(err) === 429) {
@@ -100,9 +100,19 @@
 
 <div class="share-target-search">
   <div class="search-input-wrapper">
-    <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="11" cy="11" r="8"/>
-      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    <svg
+      class="search-icon"
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <circle cx="11" cy="11" r="8" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
     </svg>
     <input
       type="text"
@@ -128,9 +138,19 @@
         <li>
           <button class="result-item" on:click={() => selectTarget(result)}>
             {#if result.type === 'user'}
-              <svg class="type-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                <circle cx="12" cy="7" r="4"/>
+              <svg
+                class="type-icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
               </svg>
               <div class="result-info">
                 <span class="result-name">{result.name}</span>
@@ -139,11 +159,21 @@
                 {/if}
               </div>
             {:else}
-              <svg class="type-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                <circle cx="9" cy="7" r="4"/>
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              <svg
+                class="type-icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
               </svg>
               <div class="result-info">
                 <span class="result-name">{result.name}</span>

@@ -49,7 +49,10 @@
   }
 </script>
 
-<SettingsCard title={$t('settings.asrEngine.title')} description={$t('settings.asrEngine.description')}>
+<SettingsCard
+  title={$t('settings.asrEngine.title')}
+  description={$t('settings.asrEngine.description')}
+>
   <fieldset class="engine-picker" disabled={state.disabled} data-testid="asr-engine-picker">
     <legend class="sr-only">{$t('settings.asrEngine.title')}</legend>
     {#each ASR_FAMILY_OPTIONS as option (option.id)}

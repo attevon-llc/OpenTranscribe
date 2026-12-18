@@ -11,20 +11,26 @@
 
   import type { Collection } from '$lib/types/collection';
 
-  type AISuggestion = { name: string; confidence: number; rationale?: string; description?: string };
+  type AISuggestion = {
+    name: string;
+    confidence: number;
+    rationale?: string;
+    description?: string;
+  };
 
-  export let fileId = "";
+  export let fileId = '';
   export let collections: Collection[] = [];
   export let aiSuggestions: AISuggestion[] = [];
 
   // Filter AI suggestions to only show ones not already applied
-  $: filteredAISuggestions = aiSuggestions.filter(suggestion =>
-    !collections.some(col => col.name.toLowerCase() === suggestion.name.toLowerCase())
+  $: filteredAISuggestions = aiSuggestions.filter(
+    (suggestion) =>
+      !collections.some((col) => col.name.toLowerCase() === suggestion.name.toLowerCase())
   );
 
   $: autoAppliedCollectionNames = collections
-    .filter(c => c.source === 'auto_ai' || c.source === 'bulk_group')
-    .map(c => c.name);
+    .filter((c) => c.source === 'auto_ai' || c.source === 'bulk_group')
+    .map((c) => c.name);
 
   // Ensure collections are always in the correct format
   $: {
@@ -35,7 +41,7 @@
             uuid: collection.uuid || `temp-${collection.name}`,
             name: collection.name || '',
             description: collection.description || '',
-            source: collection.source || undefined
+            source: collection.source || undefined,
           };
         }
         return collection;
@@ -59,10 +65,14 @@
       const all = await CollectionsApi.list('mine');
 
       // Ensure all collections have valid IDs
-      const validCollections = all.filter((collection: Collection) =>
-        collection && typeof collection === 'object' &&
-        collection.uuid !== undefined && collection.uuid !== null &&
-        collection.name !== undefined && collection.name !== null
+      const validCollections = all.filter(
+        (collection: Collection) =>
+          collection &&
+          typeof collection === 'object' &&
+          collection.uuid !== undefined &&
+          collection.uuid !== null &&
+          collection.name !== undefined &&
+          collection.name !== null
       );
 
       allCollections = validCollections;
@@ -83,7 +93,7 @@
   async function addToCollection(collectionId: string) {
     loading = true;
     try {
-      const collectionToAdd = allCollections.find(c => c.uuid === collectionId);
+      const collectionToAdd = allCollections.find((c) => c.uuid === collectionId);
       if (!collectionToAdd) {
         console.error(`[CollectionsEditor] Collection with ID ${collectionId} not found`);
         throw new Error('Collection not found');
@@ -95,7 +105,7 @@
       await axiosInstance.post(addUrl, payload);
 
       // Add collection to local list if not already present
-      if (!collections.some(c => c.uuid === collectionToAdd.uuid)) {
+      if (!collections.some((c) => c.uuid === collectionToAdd.uuid)) {
         collections = [...collections, collectionToAdd];
         dispatch('collectionsUpdated', { collections });
         toastStore.success($t('collections.addedTo', { name: collectionToAdd.name }));
@@ -123,7 +133,7 @@
     try {
       // Check if collection already exists
       const existingCollection = allCollections.find(
-        c => c.name.toLowerCase() === collectionName.toLowerCase()
+        (c) => c.name.toLowerCase() === collectionName.toLowerCase()
       );
 
       if (existingCollection) {
@@ -139,12 +149,15 @@
       const newCollection = createResponse.data;
 
       if (!newCollection || typeof newCollection.uuid === 'undefined') {
-        console.error('[CollectionsEditor] Invalid collection received from server:', newCollection);
+        console.error(
+          '[CollectionsEditor] Invalid collection received from server:',
+          newCollection
+        );
         throw new Error('Server returned an invalid collection');
       }
 
       // Add to allCollections if it's not already present
-      if (!allCollections.some(c => c.uuid === newCollection.uuid)) {
+      if (!allCollections.some((c) => c.uuid === newCollection.uuid)) {
         allCollections = [...allCollections, { ...newCollection, media_count: 0 }];
       }
 
@@ -153,7 +166,7 @@
       await axiosInstance.post(`/collections/${newCollection.uuid}/media`, addPayload);
 
       // Add to collections if it's not already present
-      if (!collections.some(c => c.uuid === newCollection.uuid)) {
+      if (!collections.some((c) => c.uuid === newCollection.uuid)) {
         collections = [...collections, newCollection];
         dispatch('collectionsUpdated', { collections });
         toastStore.success($t('collections.createdAndAdded', { name: newCollection.name }));
@@ -180,9 +193,11 @@
   async function removeFromCollection(collectionId: string) {
     loading = true;
     try {
-      const collectionToRemove = collections.find(c => c.uuid === collectionId);
+      const collectionToRemove = collections.find((c) => c.uuid === collectionId);
       if (!collectionToRemove) {
-        console.error(`[CollectionsEditor] Collection with ID ${collectionId} not found in collections list`);
+        console.error(
+          `[CollectionsEditor] Collection with ID ${collectionId} not found in collections list`
+        );
         throw new Error('Collection not found');
       }
 
@@ -192,8 +207,8 @@
       await axiosInstance.delete(deleteUrl, { data: payload });
 
       // Update the local collections array
-      const updatedCollections = collections.filter(c =>
-        c.uuid !== undefined && c.uuid !== null && c.uuid !== collectionId
+      const updatedCollections = collections.filter(
+        (c) => c.uuid !== undefined && c.uuid !== null && c.uuid !== collectionId
       );
 
       if (updatedCollections.length !== collections.length) {
@@ -224,16 +239,16 @@
 
   // Get top 5 most used collections as chips
   $: suggestedCollections = allCollections
-    .filter(collection => {
+    .filter((collection) => {
       // Exclude collections the file is already in
-      const isAssigned = collections.some(c =>
-        (c.uuid === collection.uuid) || (c.name === collection.name)
+      const isAssigned = collections.some(
+        (c) => c.uuid === collection.uuid || c.name === collection.name
       );
       if (isAssigned) return false;
 
       // Exclude collections that are in AI suggestions (prioritize AI suggestions)
-      const isInAISuggestions = filteredAISuggestions.some(aiSug =>
-        aiSug.name.toLowerCase() === collection.name.toLowerCase()
+      const isInAISuggestions = filteredAISuggestions.some(
+        (aiSug) => aiSug.name.toLowerCase() === collection.name.toLowerCase()
       );
       if (isInAISuggestions) return false;
 
@@ -244,21 +259,23 @@
 
   // Get all available collections for dropdown (excluding already assigned and AI suggestions)
   $: dropdownCollections = allCollections
-    .filter(collection => {
-      const isAssigned = collections.some(c => (c.uuid === collection.uuid) || (c.name === collection.name));
+    .filter((collection) => {
+      const isAssigned = collections.some(
+        (c) => c.uuid === collection.uuid || c.name === collection.name
+      );
       if (isAssigned) return false;
 
-      const isInAISuggestions = filteredAISuggestions.some(aiSug =>
-        aiSug.name.toLowerCase() === collection.name.toLowerCase()
+      const isInAISuggestions = filteredAISuggestions.some(
+        (aiSug) => aiSug.name.toLowerCase() === collection.name.toLowerCase()
       );
       if (isInAISuggestions) return false;
 
       return true;
     })
-    .map(collection => ({
+    .map((collection) => ({
       id: collection.uuid,
       name: collection.name,
-      count: collection.media_count || 0
+      count: collection.media_count || 0,
     }));
 
   // Handle multiselect collection selection
@@ -288,15 +305,39 @@
     {#if collections.length === 0}
       <span class="no-collections">{$t('collections.noCollectionsYet')}</span>
     {/if}
-    {#each collections.filter(c => c && c.uuid !== undefined) as collection (collection.uuid)}
-      <span class="collection" class:ai-collection={collection.source === 'auto_ai' || collection.source === 'bulk_group'}>
+    {#each collections.filter((c) => c && c.uuid !== undefined) as collection (collection.uuid)}
+      <span
+        class="collection"
+        class:ai-collection={collection.source === 'auto_ai' || collection.source === 'bulk_group'}
+      >
         {#if collection.source === 'auto_ai' || collection.source === 'bulk_group'}
-          <span class="ai-icon" title={collection.source === 'bulk_group' ? $t('autoLabel.bulkGrouped') : $t('autoLabel.autoAppliedCollection')}>
-            <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <span
+            class="ai-icon"
+            title={collection.source === 'bulk_group'
+              ? $t('autoLabel.bulkGrouped')
+              : $t('autoLabel.autoAppliedCollection')}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="10"
+              height="10"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+            >
+              <path
+                d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
+              />
+            </svg>
           </span>
         {/if}
         {collection.name}
-        <button class="collection-remove" on:click={() => removeFromCollection(collection.uuid)} title={$t('collections.removeFromCollection')}>×</button>
+        <button
+          class="collection-remove"
+          on:click={() => removeFromCollection(collection.uuid)}
+          title={$t('collections.removeFromCollection')}
+        >
+          ×
+        </button>
       </span>
     {/each}
 
@@ -309,7 +350,7 @@
         class="collection-input"
         disabled={loading}
         title={$t('collections.typeNewCollectionHint')}
-      >
+      />
       {#if newCollectionInput.trim()}
         <button
           class="collection-add-button"
@@ -335,7 +376,7 @@
   {#if suggestedCollections.length > 0}
     <div class="suggested-collections">
       <span class="suggested-label">{$t('collections.suggested')}</span>
-      {#each suggestedCollections.filter(c => c && c.uuid !== undefined) as collection (collection.uuid)}
+      {#each suggestedCollections.filter((c) => c && c.uuid !== undefined) as collection (collection.uuid)}
         <button
           class="suggested-collection"
           on:click={() => addToCollection(collection.uuid)}

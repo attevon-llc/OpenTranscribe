@@ -78,7 +78,9 @@
 {#if offered && recording}
   <Banner tone="warning" testid="live-recording-recovery">
     <p class="title">
-      {recording.assembly_failed ? $t('liveRecording.failedTitle') : $t('liveRecording.incompleteTitle')}
+      {recording.assembly_failed
+        ? $t('liveRecording.failedTitle')
+        : $t('liveRecording.incompleteTitle')}
     </p>
     {#if missingSeconds !== null}
       <p>{$t('liveRecording.missing', { seconds: missingSeconds })}</p>
@@ -86,14 +88,28 @@
       <p>{$t('liveRecording.missingUnknown')}</p>
     {/if}
     <p>{$t('liveRecording.hint')}</p>
-    {#if errorKey}<p class="failed" role="alert" data-testid="live-recording-error">{$t(errorKey)}</p>{/if}
+    {#if errorKey}<p class="failed" role="alert" data-testid="live-recording-error">
+        {$t(errorKey)}
+      </p>{/if}
     <div class="actions">
       {#if kept}
-        <Button size="sm" variant="primary" disabled={busy} on:click={() => ask(kept)} data-testid="live-recording-use-browser">
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={busy}
+          on:click={() => ask(kept)}
+          data-testid="live-recording-use-browser"
+        >
           {$t('liveRecording.useBrowserCopy')}
         </Button>
       {/if}
-      <Button size="sm" variant={kept ? 'secondary' : 'primary'} disabled={busy} on:click={() => picker?.click()} data-testid="live-recording-choose">
+      <Button
+        size="sm"
+        variant={kept ? 'secondary' : 'primary'}
+        disabled={busy}
+        on:click={() => picker?.click()}
+        data-testid="live-recording-choose"
+      >
         {$t('liveRecording.chooseFile')}
       </Button>
       <input

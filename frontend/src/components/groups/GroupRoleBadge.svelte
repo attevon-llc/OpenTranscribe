@@ -11,7 +11,12 @@
   }[role];
 </script>
 
-<span class="role-badge" class:role-owner={role === 'owner'} class:role-admin={role === 'admin'} class:role-member={role === 'member'}>
+<span
+  class="role-badge"
+  class:role-owner={role === 'owner'}
+  class:role-admin={role === 'admin'}
+  class:role-member={role === 'member'}
+>
   {label}
 </span>
 

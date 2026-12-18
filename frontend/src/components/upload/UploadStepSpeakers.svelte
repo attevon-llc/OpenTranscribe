@@ -19,5 +19,9 @@
 </div>
 
 <style>
-  .step-speakers { display: flex; flex-direction: column; gap: var(--space-3); }
+  .step-speakers {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
 </style>

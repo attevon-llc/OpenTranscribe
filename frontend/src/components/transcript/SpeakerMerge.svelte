@@ -31,7 +31,7 @@
   let merging = false;
 
   // Reactive: Get list of selected speaker objects
-  $: selectedSpeakerList = speakers.filter(s => selectedSpeakers.has(s.uuid));
+  $: selectedSpeakerList = speakers.filter((s) => selectedSpeakers.has(s.uuid));
 
   // Reactive: Enable merge button only when 2+ speakers selected
   $: canMerge = selectedSpeakers.size >= 2;
@@ -95,7 +95,7 @@
     merging = true;
 
     // Get source speakers (all selected except target)
-    const sourceSpeakers = selectedSpeakerList.filter(s => s.uuid !== target.uuid);
+    const sourceSpeakers = selectedSpeakerList.filter((s) => s.uuid !== target.uuid);
 
     // Track successful and failed merges
     const successfulMerges: Speaker[] = [];
@@ -105,7 +105,7 @@
     // took k round trips end to end. `allSettled` keeps the same per-source success/failure
     // accounting the messages below depend on.
     const outcomes = await Promise.allSettled(
-      sourceSpeakers.map(sourceSpeaker => mergeSpeakers(sourceSpeaker.uuid, target.uuid))
+      sourceSpeakers.map((sourceSpeaker) => mergeSpeakers(sourceSpeaker.uuid, target.uuid))
     );
 
     outcomes.forEach((outcome, i) => {
@@ -116,29 +116,44 @@
       } else {
         const errorMessage = getErrorMessage(outcome.reason, $t('common.unknownError'));
         failedMerges.push({ speaker: sourceSpeaker, error: errorMessage });
-        console.error(`Error merging speaker ${sourceSpeaker.display_name || sourceSpeaker.name}:`, outcome.reason);
+        console.error(
+          `Error merging speaker ${sourceSpeaker.display_name || sourceSpeaker.name}:`,
+          outcome.reason
+        );
       }
     });
 
     // Show appropriate message based on results
     if (failedMerges.length === 0) {
       // All merges succeeded
-      const speakerWord = successfulMerges.length > 1 ? $t('speaker.speakers') : $t('speaker.speaker');
+      const speakerWord =
+        successfulMerges.length > 1 ? $t('speaker.speakers') : $t('speaker.speaker');
       const targetName = target.display_name || target.name;
       toastStore.success(
-        $t('speaker.mergeSuccessAll', { count: successfulMerges.length, speakerWord, target: targetName })
+        $t('speaker.mergeSuccessAll', {
+          count: successfulMerges.length,
+          speakerWord,
+          target: targetName,
+        })
       );
     } else if (successfulMerges.length === 0) {
       // All merges failed
-      const failedNames = failedMerges.map(f => f.speaker.display_name || f.speaker.name).join(', ');
-      toastStore.error($t('speaker.mergeFailedAll', { names: failedNames, error: failedMerges[0]?.error ?? $t('common.unknownError') }));
+      const failedNames = failedMerges
+        .map((f) => f.speaker.display_name || f.speaker.name)
+        .join(', ');
+      toastStore.error(
+        $t('speaker.mergeFailedAll', {
+          names: failedNames,
+          error: failedMerges[0]?.error ?? $t('common.unknownError'),
+        })
+      );
     } else {
       // Partial success - some merged, some failed
-      const successNames = successfulMerges.map(s => s.display_name || s.name).join(', ');
-      const failedNames = failedMerges.map(f => f.speaker.display_name || f.speaker.name).join(', ');
-      toastStore.warning(
-        $t('speaker.mergePartial', { successNames, failedNames })
-      );
+      const successNames = successfulMerges.map((s) => s.display_name || s.name).join(', ');
+      const failedNames = failedMerges
+        .map((f) => f.speaker.display_name || f.speaker.name)
+        .join(', ');
+      toastStore.warning($t('speaker.mergePartial', { successNames, failedNames }));
     }
 
     // Reset selection
@@ -164,7 +179,7 @@
 <div class="speaker-merge">
   <button
     class="merge-header-toggle"
-    on:click={() => isCollapsed = !isCollapsed}
+    on:click={() => (isCollapsed = !isCollapsed)}
     aria-expanded={!isCollapsed}
     aria-controls="merge-content"
   >
@@ -208,7 +223,8 @@
                 size="sm"
               />
               <span class="segment-count">
-                {getSegmentCount(speaker)} {getSegmentCount(speaker) !== 1 ? $t('speaker.segments') : $t('speaker.segment')}
+                {getSegmentCount(speaker)}
+                {getSegmentCount(speaker) !== 1 ? $t('speaker.segments') : $t('speaker.segment')}
               </span>
             </div>
           </label>
@@ -241,11 +257,17 @@
     </div>
   {/if}
 
-  <BaseModal isOpen={showTargetDialog} title={$t('speaker.selectTargetSpeaker')} onClose={closeTargetDialog} size="sm">
+  <BaseModal
+    isOpen={showTargetDialog}
+    title={$t('speaker.selectTargetSpeaker')}
+    onClose={closeTargetDialog}
+    size="sm"
+  >
     <p class="modal-description">
       {$t('speaker.modalDescription', {
         count: selectedSpeakers.size - 1,
-        speakerWord: selectedSpeakers.size - 1 !== 1 ? $t('speaker.speakers') : $t('speaker.speaker')
+        speakerWord:
+          selectedSpeakers.size - 1 !== 1 ? $t('speaker.speakers') : $t('speaker.speaker'),
       })}
     </p>
 
@@ -256,7 +278,7 @@
             type="radio"
             name="target-speaker"
             value={speaker.uuid}
-            on:change={() => targetSpeaker = speaker}
+            on:change={() => (targetSpeaker = speaker)}
           />
           <div class="target-info">
             <SpeakerBadge
@@ -386,7 +408,7 @@
     background: rgba(var(--accent-rgb), 0.1);
   }
 
-  .speaker-card input[type="checkbox"] {
+  .speaker-card input[type='checkbox'] {
     cursor: pointer;
     width: 18px;
     height: 18px;
@@ -447,7 +469,7 @@
     background: rgba(var(--accent-rgb), 0.1);
   }
 
-  .target-option input[type="radio"] {
+  .target-option input[type='radio'] {
     cursor: pointer;
     width: 18px;
     height: 18px;

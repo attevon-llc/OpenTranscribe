@@ -66,7 +66,7 @@
     } else {
       toastStore.warning(
         $t('settings.speakerAttributes.migrationCompleteWithErrors', {
-          failed: (data.failed_files || []).length
+          failed: (data.failed_files || []).length,
         })
       );
     }
@@ -80,13 +80,25 @@
     if (migrationAvailable) void loadMigrationStatus();
 
     // WebSocket events provide real-time progress — no polling needed
-    window.addEventListener('attribute-migration-progress', handleMigrationProgress as EventListener);
-    window.addEventListener('attribute-migration-complete', handleMigrationComplete as EventListener);
+    window.addEventListener(
+      'attribute-migration-progress',
+      handleMigrationProgress as EventListener
+    );
+    window.addEventListener(
+      'attribute-migration-complete',
+      handleMigrationComplete as EventListener
+    );
   });
 
   onDestroy(() => {
-    window.removeEventListener('attribute-migration-progress', handleMigrationProgress as EventListener);
-    window.removeEventListener('attribute-migration-complete', handleMigrationComplete as EventListener);
+    window.removeEventListener(
+      'attribute-migration-progress',
+      handleMigrationProgress as EventListener
+    );
+    window.removeEventListener(
+      'attribute-migration-complete',
+      handleMigrationComplete as EventListener
+    );
   });
 
   async function loadMigrationStatus(silent = false) {
@@ -160,7 +172,7 @@
   }
 </script>
 
-    {#if migrationAvailable}
+{#if migrationAvailable}
   <div class="bulk-section">
     <div class="bulk-separator"></div>
     <h4 class="bulk-title">{$t('settings.speakerAttributes.bulkProcessing')}</h4>
@@ -171,26 +183,43 @@
     {:else if migrationInProgress}
       <div class="progress-section">
         <LiveProgressCard
-          state={stoppingMigration ? 'stopping' : migrationProcessedFiles === 0 ? 'starting' : 'running'}
-          countLabel={migrationProcessedFiles === 0 ? '' : $t('settings.speakerAttributes.migrationProgress', { processed: migrationProcessedFiles, total: migrationTotalFiles })}
-          percent={migrationProcessedFiles === 0 ? null : (migrationProcessedFiles / Math.max(migrationTotalFiles, 1)) * 100}
-          etaSeconds={etaSeconds}
+          state={stoppingMigration
+            ? 'stopping'
+            : migrationProcessedFiles === 0
+              ? 'starting'
+              : 'running'}
+          countLabel={migrationProcessedFiles === 0
+            ? ''
+            : $t('settings.speakerAttributes.migrationProgress', {
+                processed: migrationProcessedFiles,
+                total: migrationTotalFiles,
+              })}
+          percent={migrationProcessedFiles === 0
+            ? null
+            : (migrationProcessedFiles / Math.max(migrationTotalFiles, 1)) * 100}
+          {etaSeconds}
           remainingLabel={$t('common.remaining')}
-          message={migrationProcessedFiles === 0 ? migrationProgressMessage || $t('settings.speakerAttributes.queued') : ''}
+          message={migrationProcessedFiles === 0
+            ? migrationProgressMessage || $t('settings.speakerAttributes.queued')
+            : ''}
           barLabel={$t('settings.speakerAttributes.progressBar')}
           stopLabel={$t('settings.speakerAttributes.stopMigration')}
           onStop={stopMigration}
         >
           {#if migrationFailedFiles.length > 0}
             <div class="failed-info">
-              {$t('settings.embeddingMigration.failedFiles', { count: migrationFailedFiles.length })}
+              {$t('settings.embeddingMigration.failedFiles', {
+                count: migrationFailedFiles.length,
+              })}
             </div>
           {/if}
         </LiveProgressCard>
       </div>
     {:else if pendingFiles > 0}
       <div class="pending-info">
-        <span>{$t('settings.speakerAttributes.filesWithoutPredictions', { count: pendingFiles })}</span>
+        <span>
+          {$t('settings.speakerAttributes.filesWithoutPredictions', { count: pendingFiles })}
+        </span>
       </div>
       <button class="btn btn-primary" on:click={startMigration}>
         {$t('settings.speakerAttributes.runDetection')}
@@ -206,13 +235,17 @@
             <button class="btn btn-danger" on:click={startForceMigration}>
               {$t('settings.speakerAttributes.forceReprocessConfirmBtn')}
             </button>
-            <button class="btn btn-secondary" on:click={() => showForceReprocessConfirm = false}>
+            <button class="btn btn-secondary" on:click={() => (showForceReprocessConfirm = false)}>
               {$t('common.cancel')}
             </button>
           </div>
         </div>
       {:else}
-        <button class="btn btn-secondary" style="margin-top: var(--space-3);" on:click={() => showForceReprocessConfirm = true}>
+        <button
+          class="btn btn-secondary"
+          style="margin-top: var(--space-3);"
+          on:click={() => (showForceReprocessConfirm = true)}
+        >
           {$t('settings.speakerAttributes.forceReprocess')}
         </button>
       {/if}
@@ -222,10 +255,9 @@
       </div>
     {/if}
   </div>
-  {/if}
+{/if}
 
 <style>
-
   .bulk-section {
     margin-top: var(--space-4);
   }

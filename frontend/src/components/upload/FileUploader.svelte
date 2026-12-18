@@ -23,17 +23,30 @@
   import { loadTags } from '$lib/gallery/filterData';
 
   import {
-    defaultSteps, withExtractionStep, withoutExtractionStep, shouldOfferExtraction,
-    buildTranscriptionParams, visibleSteps, type StepConfig
+    defaultSteps,
+    withExtractionStep,
+    withoutExtractionStep,
+    shouldOfferExtraction,
+    buildTranscriptionParams,
+    visibleSteps,
+    type StepConfig,
   } from '$lib/upload/wizardSteps';
   import {
-    restorePreviousValues, savePreviousValues as persistPreviousValues,
-    loadRecordingSettings, loadAudioExtractionSettings, loadTranscriptionPreferences,
-    loadAdminDefaultModel, type UploadPreviousValues
+    restorePreviousValues,
+    savePreviousValues as persistPreviousValues,
+    loadRecordingSettings,
+    loadAudioExtractionSettings,
+    loadTranscriptionPreferences,
+    loadAdminDefaultModel,
+    type UploadPreviousValues,
   } from '$lib/upload/uploadPreferences';
   import { extractAndQueue } from '$lib/upload/bulkExtraction';
   import {
-    MEDIA_URL_REGEX, validateSelectedFile, partitionMultipleFiles, buildUrlPayload, urlErrorToast
+    MEDIA_URL_REGEX,
+    validateSelectedFile,
+    partitionMultipleFiles,
+    buildUrlPayload,
+    urlErrorToast,
   } from '$lib/upload/submitUpload';
 
   // Step components
@@ -48,7 +61,9 @@
   import UploadStepExtraction from './UploadStepExtraction.svelte';
 
   // ── Types ──
-  interface FileWithSize extends File { size: number; }
+  interface FileWithSize extends File {
+    size: number;
+  }
   // ── Stepper State ──
   let steps: StepConfig[] = defaultSteps();
   let currentStepIndex = 0;
@@ -97,10 +112,10 @@
   $: speakersApply = !speakerDetectionOff;
 
   // ── Organization State ──
-  let selectedCollections: Array<{uuid: string; name: string}> = [];
-  let availableCollections: Array<{uuid: string; name: string; media_count?: number}> = [];
+  let selectedCollections: Array<{ uuid: string; name: string }> = [];
+  let availableCollections: Array<{ uuid: string; name: string; media_count?: number }> = [];
   let selectedTags: string[] = [];
-  let availableTags: Array<{uuid: string; name: string; usage_count: number}> = [];
+  let availableTags: Array<{ uuid: string; name: string; usage_count: number }> = [];
 
   // ── Remember Previous ──
   let rememberValues = true;
@@ -109,7 +124,7 @@
 
   // ── Audio Extraction ──
   let audioExtractionSettings: AudioExtractionSettings | null = null;
-  let needsExtraction = false;  // true when a large video is detected
+  let needsExtraction = false; // true when a large video is detected
 
   // ── Recording ──
   let maxRecordingDuration = 7200;
@@ -128,8 +143,8 @@
     (activeTab === 'url' && mediaUrl.trim() !== '' && MEDIA_URL_REGEX.test(mediaUrl.trim())) ||
     (activeTab === 'record' && recordedBlob !== null);
 
-  $: tagsSkipped = steps.find(s => s.id === 'tags')?.skipped ?? false;
-  $: collectionsSkipped = steps.find(s => s.id === 'collections')?.skipped ?? false;
+  $: tagsSkipped = steps.find((s) => s.id === 'tags')?.skipped ?? false;
+  $: collectionsSkipped = steps.find((s) => s.id === 'collections')?.skipped ?? false;
 
   // ── Event Dispatcher ──
   const dispatch = createEventDispatcher<{
@@ -157,18 +172,19 @@
     void loadProtectedMediaAuthConfig();
     applyRecordingSettings();
 
-    void loadAudioExtractionSettings().then((v) => { audioExtractionSettings = v; });
+    void loadAudioExtractionSettings().then((v) => {
+      audioExtractionSettings = v;
+    });
     void loadTranscriptionPreferences().then((settings) => {
       transcriptionSettings = settings;
     });
-    void loadAdminDefaultModel().then((v) => { adminDefaultModel = v; });
+    void loadAdminDefaultModel().then((v) => {
+      adminDefaultModel = v;
+    });
 
     void (async () => {
       try {
-        const [collectionsRes, tags] = await Promise.all([
-          CollectionsApi.list('mine'),
-          loadTags(),
-        ]);
+        const [collectionsRes, tags] = await Promise.all([CollectionsApi.list('mine'), loadTags()]);
         availableCollections = collectionsRes;
         availableTags = tags;
         loadPreviousValues();
@@ -182,7 +198,9 @@
       if (customEvent.detail?.activeTab) {
         if (customEvent.detail.activeTab === 'url' && !urlIngestEnabled) return;
         activeTab = customEvent.detail.activeTab;
-        if (currentStepIndex !== 0) { currentStepIndex = 0; }
+        if (currentStepIndex !== 0) {
+          currentStepIndex = 0;
+        }
       }
     };
 
@@ -207,14 +225,19 @@
   // ── Transcription Preferences ──
   function getTranscriptionParams(): UploadTranscriptionParams {
     return buildTranscriptionParams({
-      speakersApply, selectedWhisperModel, skipSummary,
-      voiceprintConsent, voiceprintConsentNotice, voiceprintsOn
+      speakersApply,
+      selectedWhisperModel,
+      skipSummary,
+      voiceprintConsent,
+      voiceprintConsentNotice,
+      voiceprintsOn,
     });
   }
 
   function getOrganizeParams() {
     return {
-      collectionIds: selectedCollections.length > 0 ? selectedCollections.map(c => c.uuid) : undefined,
+      collectionIds:
+        selectedCollections.length > 0 ? selectedCollections.map((c) => c.uuid) : undefined,
       tagNames: selectedTags.length > 0 ? [...selectedTags] : undefined,
     };
   }
@@ -228,8 +251,14 @@
   function loadPreviousValues() {
     const prev = restorePreviousValues(availableCollections, steps);
     if (!prev) return;
-    if (prev.tags) { selectedTags = prev.tags; hasPreviousTags = true; }
-    if (prev.collections) { selectedCollections = prev.collections; hasPreviousCollections = true; }
+    if (prev.tags) {
+      selectedTags = prev.tags;
+      hasPreviousTags = true;
+    }
+    if (prev.collections) {
+      selectedCollections = prev.collections;
+      hasPreviousCollections = true;
+    }
     if (prev.skipSummary) skipSummary = prev.skipSummary;
     if (prev.selectedWhisperModel !== undefined) selectedWhisperModel = prev.selectedWhisperModel;
     if (prev.steps) steps = prev.steps;
@@ -238,12 +267,13 @@
 
   function savePreviousValues() {
     if (!rememberValues) return;
-    const skippedSteps = steps.filter(s => s.skipped).map(s => s.id);
+    const skippedSteps = steps.filter((s) => s.skipped).map((s) => s.id);
     const values: UploadPreviousValues = {
-      collectionIds: selectedCollections.map(c => c.uuid),
-      collectionNames: selectedCollections.map(c => c.name),
+      collectionIds: selectedCollections.map((c) => c.uuid),
+      collectionNames: selectedCollections.map((c) => c.name),
       tagNames: [...selectedTags],
-      skipSummary, selectedWhisperModel,
+      skipSummary,
+      selectedWhisperModel,
       skippedSteps,
       timestamp: Date.now(),
     };
@@ -299,9 +329,13 @@
   function handleStepKeydown(e: KeyboardEvent) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (isLastStep) { handleSubmit(); }
-      else if (currentStep?.id === 'media' && mediaReady) { goNext(); }
-      else if (currentStep?.optional || currentStepIndex > 0) { goNext(); }
+      if (isLastStep) {
+        handleSubmit();
+      } else if (currentStep?.id === 'media' && mediaReady) {
+        goNext();
+      } else if (currentStep?.optional || currentStepIndex > 0) {
+        goNext();
+      }
     }
   }
 
@@ -309,9 +343,20 @@
   function switchTab(tab: 'file' | 'url' | 'record') {
     if (tab === activeTab) return;
     activeTab = tab;
-    if (tab === 'file') { mediaUrl = ''; processingUrl = false; }
-    else if (tab === 'url') { file = null; error = ''; isDuplicateFile = false; }
-    else if (tab === 'record') { file = null; error = ''; isDuplicateFile = false; mediaUrl = ''; processingUrl = false; }
+    if (tab === 'file') {
+      mediaUrl = '';
+      processingUrl = false;
+    } else if (tab === 'url') {
+      file = null;
+      error = '';
+      isDuplicateFile = false;
+    } else if (tab === 'record') {
+      file = null;
+      error = '';
+      isDuplicateFile = false;
+      mediaUrl = '';
+      processingUrl = false;
+    }
   }
 
   // ── File Handling (coordinator) ──
@@ -348,11 +393,16 @@
     const { validFiles, invalidFiles } = partitionMultipleFiles(files);
 
     if (invalidFiles.length > 0) {
-      toastStore.error($t('uploader.skippedInvalidFiles', { count: invalidFiles.length, files: invalidFiles.join('\n') }));
+      toastStore.error(
+        $t('uploader.skippedInvalidFiles', {
+          count: invalidFiles.length,
+          files: invalidFiles.join('\n'),
+        })
+      );
     }
 
     // Same soft warning the single-file path gives — large files are accepted, just slow.
-    const largeFiles = validFiles.filter(f => warrantsLargeUploadWarning(f.size));
+    const largeFiles = validFiles.filter((f) => warrantsLargeUploadWarning(f.size));
     if (largeFiles.length > 0) {
       toastStore.warning($t('uploader.largeFilesWarning', { count: largeFiles.length }));
     }
@@ -447,8 +497,14 @@
   }
 
   async function processMediaUrl() {
-    if (!mediaUrl.trim()) { toastStore.error($t('uploader.enterMediaUrl')); return; }
-    if (!MEDIA_URL_REGEX.test(mediaUrl.trim())) { toastStore.error($t('uploader.invalidMediaUrl')); return; }
+    if (!mediaUrl.trim()) {
+      toastStore.error($t('uploader.enterMediaUrl'));
+      return;
+    }
+    if (!MEDIA_URL_REGEX.test(mediaUrl.trim())) {
+      toastStore.error($t('uploader.invalidMediaUrl'));
+      return;
+    }
     if (processingUrl) return;
 
     processingUrl = true;
@@ -473,7 +529,9 @@
         toastStore.success(responseData.message || $t('uploader.playlistProcessingStarted'));
       } else {
         dispatch('uploadComplete', { fileId: responseData.uuid, isUrl: true });
-        toastStore.success($t('uploader.mediaVideoAdded', { title: responseData.title || 'video' }));
+        toastStore.success(
+          $t('uploader.mediaVideoAdded', { title: responseData.title || 'video' })
+        );
       }
     } catch (error: unknown) {
       const failure = urlErrorToast(error);
@@ -528,7 +586,8 @@
 
   // ── Utilities ──
   function getSubmitLabel(): string {
-    if (activeTab === 'url') return processingUrl ? $t('uploader.processing') : $t('uploader.processVideo');
+    if (activeTab === 'url')
+      return processingUrl ? $t('uploader.processing') : $t('uploader.processVideo');
     if (activeTab === 'record') return $t('uploader.upload');
     return $t('uploader.upload');
   }
@@ -546,12 +605,26 @@
         on:click={() => goToStep(i)}
         disabled={i > maxStepReached}
         type="button"
-        aria-label={$t('uploader.stepAria', { label: $t(step.labelKey), step: i + 1, total: activeSteps.length })}
+        aria-label={$t('uploader.stepAria', {
+          label: $t(step.labelKey),
+          step: i + 1,
+          total: activeSteps.length,
+        })}
         aria-current={currentStepIndex === i ? 'step' : undefined}
       >
         <span class="step-dot">
           {#if i < currentStepIndex}
-            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
           {:else}
@@ -561,171 +634,228 @@
         <span class="step-label">{$t(step.labelKey)}</span>
       </button>
       {#if i < activeSteps.length - 1}
-        <div class="step-line" class:completed={i < currentStepIndex} class:visited={i >= currentStepIndex && i < maxStepReached}></div>
+        <div
+          class="step-line"
+          class:completed={i < currentStepIndex}
+          class:visited={i >= currentStepIndex && i < maxStepReached}
+        ></div>
       {/if}
     {/each}
   </div>
 
   <!-- Step Content -->
   <div class="step-body" role="tabpanel">
-      <div
-        class="step-content"
-        class:step-content--narrow={!!currentStep?.contentWidth}
-        style={currentStep?.contentWidth ? `max-width: ${currentStep.contentWidth};` : ''}
-      >
-        {#if currentStep?.id === 'media'}
-          <!-- Tab Navigation -->
-          <div class="tab-navigation">
-            <button class="tab-button" class:active={activeTab === 'file'} on:click={() => switchTab('file')}>
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-              </svg>
-              {$t('uploader.uploadFile')}
-            </button>
-            {#if urlIngestEnabled}
-            <button class="tab-button" class:active={activeTab === 'url'} on:click={() => switchTab('url')}>
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div
+      class="step-content"
+      class:step-content--narrow={!!currentStep?.contentWidth}
+      style={currentStep?.contentWidth ? `max-width: ${currentStep.contentWidth};` : ''}
+    >
+      {#if currentStep?.id === 'media'}
+        <!-- Tab Navigation -->
+        <div class="tab-navigation">
+          <button
+            class="tab-button"
+            class:active={activeTab === 'file'}
+            on:click={() => switchTab('file')}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            {$t('uploader.uploadFile')}
+          </button>
+          {#if urlIngestEnabled}
+            <button
+              class="tab-button"
+              class:active={activeTab === 'url'}
+              on:click={() => switchTab('url')}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
                 <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
               </svg>
               {$t('uploader.mediaUrl')}
             </button>
-            {/if}
-            <button
-              class="tab-button"
-              class:active={activeTab === 'record'}
-              on:click={() => switchTab('record')}
-              disabled={!recordingSupported}
+          {/if}
+          <button
+            class="tab-button"
+            class:active={activeTab === 'record'}
+            on:click={() => switchTab('record')}
+            disabled={!recordingSupported}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 1a4 4 0 0 0-4 4v7a4 4 0 0 0 8 0V5a4 4 0 0 0-4-4z"></path>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                <line x1="12" y1="19" x2="12" y2="23"></line>
-                <line x1="8" y1="23" x2="16" y2="23"></line>
+              <path d="M12 1a4 4 0 0 0-4 4v7a4 4 0 0 0 8 0V5a4 4 0 0 0-4-4z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="23"></line>
+              <line x1="8" y1="23" x2="16" y2="23"></line>
+            </svg>
+            {$t('uploader.recordAudio')}
+          </button>
+        </div>
+
+        <!-- Duplicate notification -->
+        {#if isDuplicateFile}
+          <div class="message duplicate-message">
+            <div class="message-icon">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M16 17L21 12L16 7"></path><path d="M21 12H9"></path><path d="M3 3V21"
+                ></path>
               </svg>
-              {$t('uploader.recordAudio')}
-            </button>
+            </div>
+            <div class="message-content">
+              <strong>{$t('uploader.duplicateDetected')}</strong>
+              <p>{$t('uploader.duplicateMessage')}</p>
+              <button class="btn-acknowledge" on:click={acknowledgeDuplicate}>
+                {$t('uploader.useExistingFile')}
+              </button>
+            </div>
           </div>
+        {/if}
 
-          <!-- Duplicate notification -->
-          {#if isDuplicateFile}
-            <div class="message duplicate-message">
-              <div class="message-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M16 17L21 12L16 7"></path><path d="M21 12H9"></path><path d="M3 3V21"></path>
-                </svg>
-              </div>
-              <div class="message-content">
-                <strong>{$t('uploader.duplicateDetected')}</strong>
-                <p>{$t('uploader.duplicateMessage')}</p>
-                <button class="btn-acknowledge" on:click={acknowledgeDuplicate}>{$t('uploader.useExistingFile')}</button>
-              </div>
-            </div>
-          {/if}
+        <!-- Error messages -->
+        {#if error && !isDuplicateFile}
+          <div class="message error-msg">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span>{error}</span>
+          </div>
+        {/if}
 
-          <!-- Error messages -->
-          {#if error && !isDuplicateFile}
-            <div class="message error-msg">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-              </svg>
-              <span>{error}</span>
-            </div>
-          {/if}
-
-          <!-- Tab Content -->
-          {#if activeTab === 'file'}
-            <MediaFilePanel
-              {file}
-              on:fileSelect={handleFileSelect}
-              on:multipleFiles={handleMultipleFiles}
-              on:fileRemove={handleFileRemove}
-            />
-          {:else if activeTab === 'url'}
-            <MediaUrlPanel
-              bind:this={urlPanelRef}
-              bind:mediaUrl
-              {processingUrl}
-              on:urlChange={(e) => mediaUrl = e.detail.url}
-            />
-          {:else}
-            <MediaRecordPanel
-              {recordingSupported}
-              {maxRecordingDuration}
-              {recordingQuality}
-              {autoStopEnabled}
-            />
-          {/if}
-
-          <!-- Background recording indicator -->
-          {#if $hasActiveRecording && activeTab !== 'record'}
-            <button class="bg-recording" on:click={() => switchTab('record')} title={$t('uploader.returnToRecording')}>
-              <div class="rec-pulse"></div>
-              <span>{$t('uploader.recording')}...</span>
-            </button>
-          {/if}
-
-        {:else if currentStep?.id === 'extraction'}
-          <UploadStepExtraction
+        <!-- Tab Content -->
+        {#if activeTab === 'file'}
+          <MediaFilePanel
             {file}
-            bind:choice={extractionChoice}
+            on:fileSelect={handleFileSelect}
+            on:multipleFiles={handleMultipleFiles}
+            on:fileRemove={handleFileRemove}
           />
-
-        {:else if currentStep?.id === 'tags'}
-          <UploadStepTags
-            bind:selectedTags
-            {availableTags}
-            hasPrevious={hasPreviousTags}
-            on:tagsChange={(e) => selectedTags = e.detail.tags}
-            on:clearPrevious={clearPreviousTags}
+        {:else if activeTab === 'url'}
+          <MediaUrlPanel
+            bind:this={urlPanelRef}
+            bind:mediaUrl
+            {processingUrl}
+            on:urlChange={(e) => (mediaUrl = e.detail.url)}
           />
-
-        {:else if currentStep?.id === 'collections'}
-          <UploadStepCollections
-            bind:selectedCollections
-            {availableCollections}
-            hasPrevious={hasPreviousCollections}
-            on:collectionsChange={(e) => selectedCollections = e.detail.collections}
-            on:collectionsListUpdated={(e) => availableCollections = e.detail.collections}
-            on:clearPrevious={clearPreviousCollections}
-          />
-
-        {:else if currentStep?.id === 'speakers'}
-          <UploadStepSpeakers
-            bind:voiceprintConsent
-            bind:voiceprintConsentNotice
-          />
-
-        {:else if currentStep?.id === 'model'}
-          <UploadStepModel
-            bind:selectedWhisperModel
-            {adminDefaultModel}
-            {modelChoiceEnabled}
-            bind:skipSummary
-          />
-
-        {:else if currentStep?.id === 'review'}
-          <UploadStepReview
-            {activeTab}
-            fileName={file?.name ?? ''}
-            {mediaUrl}
-            {selectedTags}
-            {selectedCollections}
-            unusedNote={speakerDetectionOff ? 'off' : null}
-            {skipSummary}
-            voiceprintConsent={voiceprintConsent && voiceprintsOn && speakersApply}
-            {selectedWhisperModel}
-            {adminDefaultModel}
-            {tagsSkipped}
-            {collectionsSkipped}
-            extractionChoice={needsExtraction ? extractionChoice : null}
+        {:else}
+          <MediaRecordPanel
+            {recordingSupported}
+            {maxRecordingDuration}
+            {recordingQuality}
+            {autoStopEnabled}
           />
         {/if}
-      </div>
+
+        <!-- Background recording indicator -->
+        {#if $hasActiveRecording && activeTab !== 'record'}
+          <button
+            class="bg-recording"
+            on:click={() => switchTab('record')}
+            title={$t('uploader.returnToRecording')}
+          >
+            <div class="rec-pulse"></div>
+            <span>{$t('uploader.recording')}...</span>
+          </button>
+        {/if}
+      {:else if currentStep?.id === 'extraction'}
+        <UploadStepExtraction {file} bind:choice={extractionChoice} />
+      {:else if currentStep?.id === 'tags'}
+        <UploadStepTags
+          bind:selectedTags
+          {availableTags}
+          hasPrevious={hasPreviousTags}
+          on:tagsChange={(e) => (selectedTags = e.detail.tags)}
+          on:clearPrevious={clearPreviousTags}
+        />
+      {:else if currentStep?.id === 'collections'}
+        <UploadStepCollections
+          bind:selectedCollections
+          {availableCollections}
+          hasPrevious={hasPreviousCollections}
+          on:collectionsChange={(e) => (selectedCollections = e.detail.collections)}
+          on:collectionsListUpdated={(e) => (availableCollections = e.detail.collections)}
+          on:clearPrevious={clearPreviousCollections}
+        />
+      {:else if currentStep?.id === 'speakers'}
+        <UploadStepSpeakers bind:voiceprintConsent bind:voiceprintConsentNotice />
+      {:else if currentStep?.id === 'model'}
+        <UploadStepModel
+          bind:selectedWhisperModel
+          {adminDefaultModel}
+          {modelChoiceEnabled}
+          bind:skipSummary
+        />
+      {:else if currentStep?.id === 'review'}
+        <UploadStepReview
+          {activeTab}
+          fileName={file?.name ?? ''}
+          {mediaUrl}
+          {selectedTags}
+          {selectedCollections}
+          unusedNote={speakerDetectionOff ? 'off' : null}
+          {skipSummary}
+          voiceprintConsent={voiceprintConsent && voiceprintsOn && speakersApply}
+          {selectedWhisperModel}
+          {adminDefaultModel}
+          {tagsSkipped}
+          {collectionsSkipped}
+          extractionChoice={needsExtraction ? extractionChoice : null}
+        />
+      {/if}
+    </div>
   </div>
 
   <!-- Footer Navigation -->
@@ -817,9 +947,13 @@
     flex-shrink: 0;
   }
 
-  .step-item:disabled { cursor: default; }
+  .step-item:disabled {
+    cursor: default;
+  }
 
-  .step-item:not(:disabled) { cursor: pointer; }
+  .step-item:not(:disabled) {
+    cursor: pointer;
+  }
 
   .step-item:focus-visible {
     outline: 2px solid var(--focus-ring-color);
@@ -869,7 +1003,9 @@
     color: var(--primary-on-surface);
   }
 
-  .step-number { line-height: 1; }
+  .step-number {
+    line-height: 1;
+  }
 
   /* Label */
   .step-label {
@@ -885,9 +1021,16 @@
    * WCAG AA. The on-surface token inverts to a light blue in dark mode. Caught by #972's
    * dark-theme axe scan; the light-only scan had always passed. The `.visited` rule is
    * the worst of the three, since it then multiplies by opacity 0.7. */
-  .step-item.active .step-label { color: var(--primary-on-surface); font-weight: var(--font-weight-semibold); }
-  .step-item.completed .step-label { color: var(--primary-on-surface); }
-  .step-item.visited .step-label { color: var(--text-secondary); }
+  .step-item.active .step-label {
+    color: var(--primary-on-surface);
+    font-weight: var(--font-weight-semibold);
+  }
+  .step-item.completed .step-label {
+    color: var(--primary-on-surface);
+  }
+  .step-item.visited .step-label {
+    color: var(--text-secondary);
+  }
 
   /* Connector line between steps */
   .step-line {
@@ -900,8 +1043,12 @@
     transition: background var(--duration-base) ease;
   }
 
-  .step-line.completed { background: var(--primary-color); }
-  .step-line.visited { background: rgba(var(--accent-rgb), 0.4); }
+  .step-line.completed {
+    background: var(--primary-color);
+  }
+  .step-line.visited {
+    background: rgba(var(--accent-rgb), 0.4);
+  }
 
   /* ── Step Content ── */
   .step-body {
@@ -954,15 +1101,39 @@
     position: relative;
   }
 
-  .tab-button:hover { color: var(--primary-on-surface); background-color: rgba(var(--accent-rgb), 0.05); }
-  .tab-button.active { color: var(--primary-on-surface); border-bottom: 2px solid var(--primary-color); }
-  .tab-button:disabled { opacity: 0.5; cursor: not-allowed; }
-  .tab-button:disabled:hover { background: transparent; color: var(--text-secondary); }
+  .tab-button:hover {
+    color: var(--primary-on-surface);
+    background-color: rgba(var(--accent-rgb), 0.05);
+  }
+  .tab-button.active {
+    color: var(--primary-on-surface);
+    border-bottom: 2px solid var(--primary-color);
+  }
+  .tab-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .tab-button:disabled:hover {
+    background: transparent;
+    color: var(--text-secondary);
+  }
 
   /* ── Messages ── */
-  .message { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-lg); margin-bottom: var(--space-3); font-size: var(--font-size-sm); }
-  .message-icon { flex-shrink: 0; }
-  .message-content { flex: 1; }
+  .message {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+    margin-bottom: var(--space-3);
+    font-size: var(--font-size-sm);
+  }
+  .message-icon {
+    flex-shrink: 0;
+  }
+  .message-content {
+    flex: 1;
+  }
 
   .duplicate-message {
     background: rgba(var(--accent-rgb), 0.1);
@@ -971,8 +1142,15 @@
     color: var(--primary-on-surface);
   }
 
-  .duplicate-message strong { display: block; margin-bottom: var(--space-1); font-size: var(--font-size-md); }
-  .duplicate-message p { margin: 0 0 var(--space-2) 0; line-height: 1.4; }
+  .duplicate-message strong {
+    display: block;
+    margin-bottom: var(--space-1);
+    font-size: var(--font-size-md);
+  }
+  .duplicate-message p {
+    margin: 0 0 var(--space-2) 0;
+    line-height: 1.4;
+  }
 
   .btn-acknowledge {
     padding: var(--space-1-5) var(--space-3);
@@ -986,7 +1164,9 @@
     transition: background var(--duration-fast) ease;
   }
 
-  .btn-acknowledge:hover { background: var(--primary-color); }
+  .btn-acknowledge:hover {
+    background: var(--primary-color);
+  }
 
   .error-msg {
     display: flex;
@@ -1001,7 +1181,10 @@
     margin-bottom: var(--space-3);
   }
 
-  .error-msg svg { flex-shrink: 0; color: var(--error-text); }
+  .error-msg svg {
+    flex-shrink: 0;
+    color: var(--error-text);
+  }
 
   /* ── Background Recording ── */
   .bg-recording {
@@ -1019,7 +1202,9 @@
     width: 100%;
   }
 
-  .bg-recording:hover { background: rgba(var(--error-color-rgb), 0.12); }
+  .bg-recording:hover {
+    background: rgba(var(--error-color-rgb), 0.12);
+  }
 
   .rec-pulse {
     width: 8px;
@@ -1029,7 +1214,15 @@
     animation: rec-pulse 1.5s ease-in-out infinite;
   }
 
-  @keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  @keyframes rec-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.3;
+    }
+  }
 
   /* ── Footer Navigation ── */
   .step-footer {
@@ -1054,7 +1247,8 @@
     background: transparent;
   }
 
-  .nav-left, .nav-right {
+  .nav-left,
+  .nav-right {
     display: flex;
     gap: var(--space-2);
     align-items: center;
@@ -1079,7 +1273,10 @@
     color: var(--text-secondary);
   }
 
-  .nav-back:hover { background: var(--button-hover); color: var(--text-color); }
+  .nav-back:hover {
+    background: var(--button-hover);
+    color: var(--text-color);
+  }
 
   /* "Review with defaults" — prominent secondary action, clearly distinct from Next */
   .nav-review-defaults {
@@ -1103,21 +1300,24 @@
     background: rgba(var(--accent-rgb), 0.22);
   }
 
-  .nav-next, .nav-submit {
+  .nav-next,
+  .nav-submit {
     background: var(--primary-color);
     border: 1px solid var(--primary-color);
     color: var(--text-on-solid);
     box-shadow: var(--shadow-primary);
   }
 
-  .nav-next:disabled, .nav-submit:disabled {
+  .nav-next:disabled,
+  .nav-submit:disabled {
     opacity: 0.5;
     cursor: not-allowed;
     transform: none;
     box-shadow: none;
   }
 
-  .nav-next:hover:not(:disabled), .nav-submit:hover:not(:disabled) {
+  .nav-next:hover:not(:disabled),
+  .nav-submit:hover:not(:disabled) {
     background: var(--primary-color);
     border-color: var(--primary-color);
     box-shadow: var(--shadow-primary-hover);
@@ -1126,13 +1326,25 @@
 
   /* ── Responsive ── */
   @media (max-width: 480px) {
-    .step-label { display: none; }
-    .step-line { min-width: 12px; }
-    .tab-button { padding: var(--space-2) var(--space-2-5); font-size: var(--font-size-sm); }
-    .tab-button svg { width: 16px; height: 16px; }
+    .step-label {
+      display: none;
+    }
+    .step-line {
+      min-width: 12px;
+    }
+    .tab-button {
+      padding: var(--space-2) var(--space-2-5);
+      font-size: var(--font-size-sm);
+    }
+    .tab-button svg {
+      width: 16px;
+      height: 16px;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .rec-pulse { animation: none; }
+    .rec-pulse {
+      animation: none;
+    }
   }
 </style>

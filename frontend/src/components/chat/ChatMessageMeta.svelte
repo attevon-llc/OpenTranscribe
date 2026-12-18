@@ -174,7 +174,9 @@
             <ol class="plan-steps" data-testid="chat-meta-plan-steps">
               {#each meta.plan.steps as step, i (i)}
                 <li>
-                  {#if i > 0}<MenuIcon name="chevron-right" size="xs" />{/if}<span dir="auto">{step}</span>
+                  {#if i > 0}<MenuIcon name="chevron-right" size="xs" />{/if}<span dir="auto">
+                    {step}
+                  </span>
                 </li>
               {/each}
             </ol>

@@ -54,7 +54,9 @@
           on:click={() => dispatch('rescan')}
           disabled={$frozen}
           aria-describedby={$frozen ? 'redaction-frozen-note' : undefined}
-          title={$frozen ? $t('holds.frozenControl') : $t('settings.contentRedaction.rescanTooltip')}
+          title={$frozen
+            ? $t('holds.frozenControl')
+            : $t('settings.contentRedaction.rescanTooltip')}
         >
           {$t('settings.contentRedaction.rescan')}
         </button>

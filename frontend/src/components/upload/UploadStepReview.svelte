@@ -13,7 +13,7 @@
   export let fileName = '';
   export let mediaUrl = '';
   export let selectedTags: string[] = [];
-  export let selectedCollections: Array<{uuid: string; name: string}> = [];
+  export let selectedCollections: Array<{ uuid: string; name: string }> = [];
   /** Why speaker detection is not used for this file, or null when it is. */
   export let unusedNote: 'off' | null = null;
   export let skipSummary = false;
@@ -32,7 +32,9 @@
       try {
         const url = new URL(mediaUrl);
         return url.hostname + url.pathname.slice(0, 30) + (url.pathname.length > 30 ? '...' : '');
-      } catch { return mediaUrl.slice(0, 50); }
+      } catch {
+        return mediaUrl.slice(0, 50);
+      }
     }
     return $t('uploader.recording');
   }
@@ -61,7 +63,9 @@
   <div class="review-card">
     <div class="review-row">
       <span class="review-label">{$t('uploader.reviewMedia')}</span>
-      <span class="review-value" title={activeTab === 'url' ? mediaUrl : fileName}>{getMediaLabel()}</span>
+      <span class="review-value" title={activeTab === 'url' ? mediaUrl : fileName}>
+        {getMediaLabel()}
+      </span>
     </div>
 
     {#if extractionChoice}
@@ -137,62 +141,97 @@
       <span class="review-value">{skipSummary ? $t('common.no') : $t('common.yes')}</span>
     </div>
   </div>
-
 </div>
 
 <style>
-  .step-review { display: flex; flex-direction: column; gap: var(--space-3); }
+  .step-review {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
 
   .review-card {
-    display: flex; flex-direction: column; gap: 0;
-    border: 1px solid var(--border-color); border-radius: var(--radius-lg);
-    background: var(--surface-color); overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    background: var(--surface-color);
+    overflow: hidden;
   }
 
   .review-row {
-    display: flex; align-items: flex-start; gap: var(--space-3);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
     padding: var(--space-2-5) var(--space-3-5);
     border-bottom: 1px solid var(--border-color);
   }
 
-  .review-row:last-child { border-bottom: none; }
+  .review-row:last-child {
+    border-bottom: none;
+  }
 
   .review-label {
-    flex-shrink: 0; width: 90px;
-    font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); color: var(--text-secondary);
+    flex-shrink: 0;
+    width: 90px;
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--text-secondary);
     padding-top: var(--space-0-5);
   }
 
   .review-value {
-    flex: 1; font-size: var(--font-size-sm); color: var(--text-color);
+    flex: 1;
+    font-size: var(--font-size-sm);
+    color: var(--text-color);
     overflow-wrap: anywhere;
   }
 
-  .review-value em { color: var(--text-tertiary); font-style: italic; }
+  .review-value em {
+    color: var(--text-tertiary);
+    font-style: italic;
+  }
 
-  .review-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  .review-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
 
   .review-chip {
-    display: inline-block; padding: var(--space-0-5) var(--space-2);
-    border-radius: var(--radius-pill); font-size: var(--font-size-2xs); font-weight: var(--font-weight-medium);
+    display: inline-block;
+    padding: var(--space-0-5) var(--space-2);
+    border-radius: var(--radius-pill);
+    font-size: var(--font-size-2xs);
+    font-weight: var(--font-weight-medium);
   }
 
   .review-chip.tag {
-    background: var(--tag-bg); color: var(--tag-color);
+    background: var(--tag-bg);
+    color: var(--tag-color);
     border: 1px solid var(--tag-border);
   }
 
-  :global([data-theme='dark']) .review-chip.tag { background: rgba(var(--success-color-rgb), 0.15); border-color: rgba(var(--success-color-rgb), 0.3); }
+  :global([data-theme='dark']) .review-chip.tag {
+    background: rgba(var(--success-color-rgb), 0.15);
+    border-color: rgba(var(--success-color-rgb), 0.3);
+  }
 
   .review-chip.collection {
-    background: var(--primary-bg); color: var(--primary-on-surface);
+    background: var(--primary-bg);
+    color: var(--primary-on-surface);
     border: 1px solid var(--primary-color);
   }
 
-  :global([data-theme='dark']) .review-chip.collection { background: rgba(var(--accent-rgb), 0.15); border-color: rgba(var(--accent-rgb), 0.3); }
+  :global([data-theme='dark']) .review-chip.collection {
+    background: rgba(var(--accent-rgb), 0.15);
+    border-color: rgba(var(--accent-rgb), 0.3);
+  }
 
   .review-chip.extract {
-    background: rgba(var(--success-color-rgb), 0.12); color: var(--success-text);
+    background: rgba(var(--success-color-rgb), 0.12);
+    color: var(--success-text);
     border: 1px solid rgba(var(--success-color-rgb), 0.25);
   }
 </style>

@@ -46,11 +46,17 @@
 
   <div class="actions">
     {#if fileUuid}
-      <Button variant="primary" on:click={() => dispatch('open', fileUuid ?? '')} data-testid="live-open-file">
+      <Button
+        variant="primary"
+        on:click={() => dispatch('open', fileUuid ?? '')}
+        data-testid="live-open-file"
+      >
         {$t('live.end.openFile')}
       </Button>
     {/if}
-    <Button variant="secondary" on:click={() => dispatch('again')}>{$t('live.end.newSession')}</Button>
+    <Button variant="secondary" on:click={() => dispatch('again')}>
+      {$t('live.end.newSession')}
+    </Button>
   </div>
 </section>
 

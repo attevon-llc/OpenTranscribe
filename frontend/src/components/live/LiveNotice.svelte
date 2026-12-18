@@ -49,7 +49,12 @@
   {#if failure.kind === 'engine_error'}<p class="hint">{failure.message}</p>{/if}
   {#if isBusy}
     <div class="actions">
-      <Button size="sm" variant="primary" disabled={remaining > 0} on:click={() => dispatch('retry')}>
+      <Button
+        size="sm"
+        variant="primary"
+        disabled={remaining > 0}
+        on:click={() => dispatch('retry')}
+      >
         {remaining > 0 ? $t('live.busy.retry', { seconds: remaining }) : $t('live.busy.retryNow')}
       </Button>
       <Button size="sm" variant="secondary" on:click={() => dispatch('recordonly')}>

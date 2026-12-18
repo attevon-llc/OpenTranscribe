@@ -37,7 +37,10 @@
   /** The file's name when exactly one fixed file is held, shown instead of a count. */
   export let fileLabel = '';
 
-  const dispatch = createEventDispatcher<{ close: void; placed: { hold: OrgHold; fileUuids: string[] } }>();
+  const dispatch = createEventDispatcher<{
+    close: void;
+    placed: { hold: OrgHold; fileUuids: string[] };
+  }>();
 
   let scope: 'file' | 'collection' = 'file';
   let pickedFiles: AdminFileHit[] = [];
@@ -172,8 +175,7 @@
         bind:value={reason}
         aria-invalid={reason.trim() !== '' && !reasonValid}
         aria-describedby="place-hold-reason-help"
-        data-testid="place-hold-reason"
-      ></textarea>
+        data-testid="place-hold-reason"></textarea>
       <span class="reason-meta" id="place-hold-reason-help">
         <small>{$t(reasonHelpKey, { min: HOLD_REASON_MIN, max: HOLD_REASON_MAX })}</small>
         <small

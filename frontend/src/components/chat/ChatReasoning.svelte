@@ -55,7 +55,7 @@
     if (interval) clearInterval(interval);
   });
 
-  $: seconds = Math.max(0, Math.round((streaming ? liveElapsedMs : (durationMs ?? 0)) / 1000));
+  $: seconds = Math.max(0, Math.round((streaming ? liveElapsedMs : durationMs ?? 0) / 1000));
   $: title = streaming
     ? seconds > 0
       ? $t('chat.reasoning.thinkingFor', { seconds })

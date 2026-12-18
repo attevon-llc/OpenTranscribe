@@ -36,13 +36,18 @@
             role="img"
             aria-label={$t(IMPORTANCE_LABEL[level])}
             title={$t(IMPORTANCE_LABEL[level])}
-          ><MenuIcon name={IMPORTANCE_ICON[level]} size={12} /></span>
+          >
+            <MenuIcon name={IMPORTANCE_ICON[level]} size={12} />
+          </span>
           <SanitizedHtml html={topic.topic} />
         </h4>
 
         {#if topic.participants && topic.participants.length > 0}
           <div class="topic-meta">
-            <em>{$t('topics.keyParticipants')} <SanitizedHtml html={topic.participants.join(', ')} /></em>
+            <em>
+              {$t('topics.keyParticipants')}
+              <SanitizedHtml html={topic.participants.join(', ')} />
+            </em>
           </div>
         {/if}
 

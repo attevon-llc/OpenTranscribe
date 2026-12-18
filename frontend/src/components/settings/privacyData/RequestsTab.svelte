@@ -22,7 +22,12 @@
     type DsrStatus,
     type RightsScope,
   } from '$lib/api/privacyRights';
-  import { DSR_KINDS, KIND_KEY, STATUS_KEY, STATUS_VARIANT } from '$lib/settings/privacyRequestView';
+  import {
+    DSR_KINDS,
+    KIND_KEY,
+    STATUS_KEY,
+    STATUS_VARIANT,
+  } from '$lib/settings/privacyRequestView';
   import { formatDateTime } from '$lib/utils/formatting';
   import { locale, t } from '$stores/app/locale';
 
@@ -90,7 +95,10 @@
   });
 </script>
 
-<SettingsCard title={$t('privacyData.requests.title')} description={$t('privacyData.requests.intro')}>
+<SettingsCard
+  title={$t('privacyData.requests.title')}
+  description={$t('privacyData.requests.intro')}
+>
   <div class="bar">
     <label>
       <span>{$t('privacyData.requests.filterStatus')}</span>
@@ -161,7 +169,12 @@
   {/if}
 </SettingsCard>
 
-<RequestDialog isOpen={recording} {scope} onClose={() => (recording = false)} onRecorded={recorded} />
+<RequestDialog
+  isOpen={recording}
+  {scope}
+  onClose={() => (recording = false)}
+  onRecorded={recorded}
+/>
 
 <style>
   .bar {

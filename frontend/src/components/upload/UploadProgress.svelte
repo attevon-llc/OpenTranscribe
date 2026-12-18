@@ -13,15 +13,20 @@
   // Get status color
   function getStatusColor(status: string): string {
     switch (status) {
-      case 'completed': return 'var(--success-color)';
-      case 'failed': return 'var(--error-color)';
-      case 'cancelled': return 'var(--text-secondary)';
+      case 'completed':
+        return 'var(--success-color)';
+      case 'failed':
+        return 'var(--error-color)';
+      case 'cancelled':
+        return 'var(--text-secondary)';
       // The fill sits on --border-color; --primary-on-surface is the blue that
       // keeps >=3:1 against it in both themes (--primary-color does not in dark).
       case 'uploading':
       case 'processing':
-      case 'preparing': return 'var(--primary-on-surface)';
-      default: return 'var(--warning-color)';
+      case 'preparing':
+        return 'var(--primary-on-surface)';
+      default:
+        return 'var(--warning-color)';
     }
   }
 
@@ -82,11 +87,7 @@
         title={$t(STATUS_LABEL_KEY[upload.status])}
         data-status={upload.status}
       >
-        <MenuIcon
-          name={STATUS_ICON[upload.status]}
-          size="md"
-          spin={SPINNING.has(upload.status)}
-        />
+        <MenuIcon name={STATUS_ICON[upload.status]} size="md" spin={SPINNING.has(upload.status)} />
       </span>
       <div class="upload-details">
         <div class="upload-name" title={upload.name}>
@@ -95,7 +96,9 @@
         <div class="upload-meta">
           <span class="upload-type">{labelFor($t, UPLOAD_TYPE_KEYS, upload.type)}</span>
           {#if upload.size}
-            <span class="upload-size" dir="ltr">{upload.size ? formatFileSize(upload.size) : ''}</span>
+            <span class="upload-size" dir="ltr">
+              {upload.size ? formatFileSize(upload.size) : ''}
+            </span>
           {/if}
           {#if upload.estimatedTime}
             <!-- `estimatedTime` is a DURATION only. It used to double as the

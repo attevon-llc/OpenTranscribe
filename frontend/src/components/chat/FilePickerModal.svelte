@@ -118,10 +118,7 @@
 
     <div class="tab-panel">
       {#if activeTab === 'files'}
-        <PickerFilesTab
-          selected={draft.file_uuids}
-          on:change={(e) => updateFiles(e.detail)}
-        />
+        <PickerFilesTab selected={draft.file_uuids} on:change={(e) => updateFiles(e.detail)} />
       {:else if activeTab === 'collections'}
         <PickerCollectionsTab
           selected={draft.collection_uuids}
@@ -130,10 +127,7 @@
       {:else if activeTab === 'tags'}
         <PickerTagsTab selected={draft.tag_names} on:change={(e) => updateTags(e.detail)} />
       {:else}
-        <PickerSpeakersTab
-          selected={draft.speakers}
-          on:change={(e) => updateSpeakers(e.detail)}
-        />
+        <PickerSpeakersTab selected={draft.speakers} on:change={(e) => updateSpeakers(e.detail)} />
       {/if}
     </div>
 

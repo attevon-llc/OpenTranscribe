@@ -62,14 +62,18 @@
           <media-icon name="play" class="icon-play"></media-icon>
           <media-icon name="pause" class="icon-pause"></media-icon>
         </media-play-button>
-        <media-tooltip trigger={ids.play} side="top" class="tip"><media-tooltip-label></media-tooltip-label></media-tooltip>
+        <media-tooltip trigger={ids.play} side="top" class="tip">
+          <media-tooltip-label></media-tooltip-label>
+        </media-tooltip>
 
         <media-mute-button id={ids.mute} class="control mute">
           <media-icon name="volume-off" class="icon-off"></media-icon>
           <media-icon name="volume-low" class="icon-low"></media-icon>
           <media-icon name="volume-high" class="icon-high"></media-icon>
         </media-mute-button>
-        <media-tooltip trigger={ids.mute} side="top" class="tip"><media-tooltip-label></media-tooltip-label></media-tooltip>
+        <media-tooltip trigger={ids.mute} side="top" class="tip">
+          <media-tooltip-label></media-tooltip-label>
+        </media-tooltip>
         {#if full || audio}
           <media-volume-slider class="slider volume-slider">
             <media-slider-track class="slider-track">
@@ -92,7 +96,9 @@
             <media-icon name="captions-off" class="icon-off"></media-icon>
             <media-icon name="captions-on" class="icon-on"></media-icon>
           </media-captions-button>
-          <media-tooltip trigger={ids.captions} side="top" class="tip"><media-tooltip-label></media-tooltip-label></media-tooltip>
+          <media-tooltip trigger={ids.captions} side="top" class="tip">
+            <media-tooltip-label></media-tooltip-label>
+          </media-tooltip>
         {/if}
 
         <SettingsMenu {audio} id={`${id}-settings`} />
@@ -103,18 +109,24 @@
               <media-icon name="pip-enter" class="icon-enter"></media-icon>
               <media-icon name="pip-exit" class="icon-exit"></media-icon>
             </media-pip-button>
-            <media-tooltip trigger={ids.pip} side="top" class="tip"><media-tooltip-label></media-tooltip-label></media-tooltip>
+            <media-tooltip trigger={ids.pip} side="top" class="tip">
+              <media-tooltip-label></media-tooltip-label>
+            </media-tooltip>
             <media-airplay-button id={ids.airplay} class="control">
               <media-icon name="airplay-enter" class="icon-enter"></media-icon>
               <media-icon name="airplay-exit" class="icon-exit"></media-icon>
             </media-airplay-button>
-            <media-tooltip trigger={ids.airplay} side="top" class="tip"><media-tooltip-label></media-tooltip-label></media-tooltip>
+            <media-tooltip trigger={ids.airplay} side="top" class="tip">
+              <media-tooltip-label></media-tooltip-label>
+            </media-tooltip>
           {/if}
           <media-fullscreen-button id={ids.fullscreen} class="control">
             <media-icon name="fullscreen-enter" class="icon-enter"></media-icon>
             <media-icon name="fullscreen-exit" class="icon-exit"></media-icon>
           </media-fullscreen-button>
-          <media-tooltip trigger={ids.fullscreen} side="top" class="tip"><media-tooltip-label></media-tooltip-label></media-tooltip>
+          <media-tooltip trigger={ids.fullscreen} side="top" class="tip">
+            <media-tooltip-label></media-tooltip-label>
+          </media-tooltip>
         {/if}
       </media-controls-group>
     </media-tooltip-group>

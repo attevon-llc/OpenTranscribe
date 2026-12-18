@@ -47,7 +47,8 @@
   const instanceId = `date-range-${Math.random().toString(36).slice(2, 9)}`;
   const layerId = `${instanceId}-popover`;
 
-  const dateToInputValue = (d: Date | null): string => (d && isValid(d) ? format(d, 'yyyy-MM-dd') : '');
+  const dateToInputValue = (d: Date | null): string =>
+    d && isValid(d) ? format(d, 'yyyy-MM-dd') : '';
   $: fromInputValue = dateToInputValue(from);
   $: toInputValue = dateToInputValue(to);
 
@@ -154,7 +155,19 @@
     aria-controls={isOpen ? layerId : undefined}
     on:click={() => (isOpen ? close() : open())}
   >
-    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="date-icon" aria-hidden="true">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      class="date-icon"
+      aria-hidden="true"
+    >
       <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
       <line x1="16" y1="2" x2="16" y2="6"></line>
       <line x1="8" y1="2" x2="8" y2="6"></line>
@@ -235,7 +248,9 @@
     </div>
     {#if from || to}
       <div class="drp-footer">
-        <button type="button" class="drp-clear" on:click={clearRange}>{$t('filter.clearDates')}</button>
+        <button type="button" class="drp-clear" on:click={clearRange}>
+          {$t('filter.clearDates')}
+        </button>
       </div>
     {/if}
   </div>
@@ -347,18 +362,34 @@
   }
 
   @keyframes drp-in {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   @keyframes drp-in-above {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   @keyframes drp-sheet-in {
-    from { transform: translateY(100%); }
-    to { transform: translateY(0); }
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -504,7 +535,11 @@
     --datepicker-state-hover: rgba(var(--accent-rgb), 0.15);
     --datepicker-calendar-day-color-hover: var(--text-on-solid);
     --datepicker-calendar-day-color-disabled: var(--text-secondary);
-    --datepicker-calendar-day-background-hover: color-mix(in srgb, var(--text-color) 10%, transparent);
+    --datepicker-calendar-day-background-hover: color-mix(
+      in srgb,
+      var(--text-color) 10%,
+      transparent
+    );
     --datepicker-calendar-header-month-nav-background-hover: color-mix(
       in srgb,
       var(--text-color) 10%,

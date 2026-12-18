@@ -41,7 +41,10 @@
   });
 </script>
 
-<SettingsCard title={$t('privacyData.mine.consentTitle')} description={$t('privacyData.mine.consentIntro')}>
+<SettingsCard
+  title={$t('privacyData.mine.consentTitle')}
+  description={$t('privacyData.mine.consentIntro')}
+>
   {#if loading}
     <SettingsSkeleton variant="rows" count={2} label={$t('common.loading')} />
   {:else if loadFailed || !summary}
@@ -74,7 +77,13 @@
         {#each summary.profile_rows.items as row (row.profile_uuid)}
           <li>
             <span dir="auto">{row.name}</span>
-            <Badge variant={row.state === 'granted' ? 'success' : row.state === 'withdrawn' ? 'warning' : 'default'}>
+            <Badge
+              variant={row.state === 'granted'
+                ? 'success'
+                : row.state === 'withdrawn'
+                  ? 'warning'
+                  : 'default'}
+            >
               {$t(STATE_KEY[row.state])}
             </Badge>
             {#if row.notice_outdated}

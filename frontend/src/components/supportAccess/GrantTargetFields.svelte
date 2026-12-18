@@ -82,11 +82,7 @@
   {#if target}
     <div class="picked">
       <span id="{idPrefix}-target-label" class="picked-label">{target.label}</span>
-      <button
-        type="button"
-        class="btn btn-secondary btn-row"
-        on:click={() => (target = null)}
-      >
+      <button type="button" class="btn btn-secondary btn-row" on:click={() => (target = null)}>
         {$t('supportAccess.request.changeTarget')}
       </button>
     </div>
@@ -127,7 +123,9 @@
 </fieldset>
 
 <div class="field">
-  <label for="{idPrefix}-duration" class="support-field-label">{$t('supportAccess.request.duration')}</label>
+  <label for="{idPrefix}-duration" class="support-field-label">
+    {$t('supportAccess.request.duration')}
+  </label>
   <select id="{idPrefix}-duration" bind:value={duration}>
     {#each durations as minutes (minutes)}
       <option value={minutes}>{durationLabel(minutes, $t)}</option>
@@ -136,17 +134,20 @@
 </div>
 
 <div class="field">
-  <label for="{idPrefix}-reason" class="support-field-label">{$t('supportAccess.request.reason')}</label>
+  <label for="{idPrefix}-reason" class="support-field-label">
+    {$t('supportAccess.request.reason')}
+  </label>
   <textarea
     id="{idPrefix}-reason"
     rows="4"
     maxlength={REASON_MAX}
     aria-describedby="{idPrefix}-reason-hint"
-    bind:value={reason}
-  ></textarea>
+    bind:value={reason}></textarea>
   <div id="{idPrefix}-reason-hint" class="hint">
     <span>{$t('supportAccess.request.reasonHint')}</span>
-    <span class="count"><bdi>{$t('supportAccess.request.reasonCount', { count: reason.length })}</bdi></span>
+    <span class="count">
+      <bdi>{$t('supportAccess.request.reasonCount', { count: reason.length })}</bdi>
+    </span>
   </div>
 </div>
 

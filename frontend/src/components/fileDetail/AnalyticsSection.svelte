@@ -15,7 +15,7 @@
   }
 
   interface Speaker {
-    uuid: string;  // UUID (public identifier)
+    uuid: string; // UUID (public identifier)
     name: string;
     display_name?: string;
   }
@@ -27,7 +27,7 @@
   export let diarizationDisabled: boolean = false;
 
   // Use speakerList prop (gets updated immediately) or fallback to transcript store
-  $: activeSpeakers = speakerList?.length > 0 ? speakerList : (transcriptStore?.speakers || []);
+  $: activeSpeakers = speakerList?.length > 0 ? speakerList : transcriptStore?.speakers || [];
 
   // The analytics key a speaker is reported under is its `name`; its colour is the transcript's.
   $: speakerOrdinals = (() => {
@@ -36,18 +36,19 @@
   })();
 
   // Create a unique key based on active speaker list and analytics data to force re-rendering when speakers change
-  $: speakerKey = activeSpeakers.map(s => `${s.uuid}-${s.display_name || s.name}`).join('-');
+  $: speakerKey = activeSpeakers.map((s) => `${s.uuid}-${s.display_name || s.name}`).join('-');
 
   // Use only backend-provided analytics structure
   // Support both file.analytics.overall_analytics (nested) and file.overall_analytics (flat)
   $: analyticsData = file?.analytics?.overall_analytics || file?.overall_analytics;
-  $: analyticsKey = analyticsData ?
-    JSON.stringify({
-      talk_time: analyticsData.talk_time,
-      turn_taking: analyticsData.turn_taking,
-      interruptions: analyticsData.interruptions,
-      questions: analyticsData.questions
-    }) : '';
+  $: analyticsKey = analyticsData
+    ? JSON.stringify({
+        talk_time: analyticsData.talk_time,
+        turn_taking: analyticsData.turn_taking,
+        interruptions: analyticsData.interruptions,
+        questions: analyticsData.questions,
+      })
+    : '';
   $: combinedKey = `${speakerKey}-${analyticsKey}`;
 
   function toggleAnalytics() {
@@ -58,12 +59,18 @@
 <div class="analytics-dropdown-section">
   <button
     class="section-toggle"
-    title={$t('analytics.toggleTooltip')} on:click={toggleAnalytics} on:keydown={e => e.key === 'Enter' && toggleAnalytics()} aria-expanded={isAnalyticsExpanded}>
+    title={$t('analytics.toggleTooltip')}
+    on:click={toggleAnalytics}
+    on:keydown={(e) => e.key === 'Enter' && toggleAnalytics()}
+    aria-expanded={isAnalyticsExpanded}
+  >
     <h4 class="section-toggle-heading">{$t('analytics.title')}</h4>
     <div class="analytics-preview">
       {#if analyticsData}
         <span class="analytics-chip">
-          {analyticsData.word_count ? $t('analytics.wordsCount', { count: analyticsData.word_count }) : $t('analytics.available')}
+          {analyticsData.word_count
+            ? $t('analytics.wordsCount', { count: analyticsData.word_count })
+            : $t('analytics.available')}
         </span>
       {:else if file && file.status === 'processing'}
         <span class="analytics-chip processing">{$t('analytics.processing')}</span>
@@ -72,7 +79,18 @@
       {/if}
     </div>
     <span class="dropdown-toggle" aria-hidden="true">
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({isAnalyticsExpanded ? '180deg' : '0deg'})">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        style="transform: rotate({isAnalyticsExpanded ? '180deg' : '0deg'})"
+      >
         <polyline points="6 9 12 15 18 9"></polyline>
       </svg>
     </span>
@@ -90,9 +108,9 @@
               interruptions: analyticsData.interruptions || { by_speaker: {}, total: 0 },
               turn_taking: analyticsData.turn_taking || { by_speaker: {}, total_turns: 0 },
               questions: analyticsData.questions || { by_speaker: {}, total: 0 },
-              ...analyticsData
+              ...analyticsData,
             }}
-            speakerList={activeSpeakers as Array<{name: string, display_name: string}>}
+            speakerList={activeSpeakers as Array<{ name: string; display_name: string }>}
             {speakerOrdinals}
             {diarizationDisabled}
           />

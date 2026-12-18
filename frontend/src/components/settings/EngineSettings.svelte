@@ -35,7 +35,10 @@
     forced_alignment_supported_languages?: string[];
   }
 
-  type EngineSettingKey = Exclude<keyof EngineSettingsResponse, 'forced_alignment_supported_languages'>;
+  type EngineSettingKey = Exclude<
+    keyof EngineSettingsResponse,
+    'forced_alignment_supported_languages'
+  >;
 
   // Literal keys (no key is built from a variable: keyMaps.test.ts). Order matches the backend's
   // ENGINE_FAMILY_NAMES.
@@ -170,20 +173,23 @@
       toastStore.success($t('settings.engineSettings.resetToDefault', { key }));
       await loadData();
     } catch (err: unknown) {
-      toastStore.error(getErrorMessage(err, $t('settings.engineSettings.resetFailed', { key })), 5000);
+      toastStore.error(
+        getErrorMessage(err, $t('settings.engineSettings.resetFailed', { key })),
+        5000
+      );
     } finally {
       resetInProgress = null;
     }
   }
 
-  $: isDirty = settings !== null && (
-    !sameSet(draftFamilies, settings.engine_families.value) ||
-    draftBoundarySmoothing !== settings.boundary_smoothing_enabled.value ||
-    draftAcousticRecheck !== settings.boundary_acoustic_recheck_enabled.value ||
-    Number(draftAcousticCosineMargin) !== settings.boundary_acoustic_cosine_margin.value ||
-    Number(draftAcousticMaxWordDur) !== settings.boundary_acoustic_max_word_dur.value ||
-    !sameSet(draftAlignLanguages, settings.forced_alignment_languages?.value ?? [])
-  );
+  $: isDirty =
+    settings !== null &&
+    (!sameSet(draftFamilies, settings.engine_families.value) ||
+      draftBoundarySmoothing !== settings.boundary_smoothing_enabled.value ||
+      draftAcousticRecheck !== settings.boundary_acoustic_recheck_enabled.value ||
+      Number(draftAcousticCosineMargin) !== settings.boundary_acoustic_cosine_margin.value ||
+      Number(draftAcousticMaxWordDur) !== settings.boundary_acoustic_max_word_dur.value ||
+      !sameSet(draftAlignLanguages, settings.forced_alignment_languages?.value ?? []));
 
   $: dispatch('change', { hasChanges: isDirty });
 </script>
@@ -223,7 +229,9 @@
                       : draftFamilies.filter((f) => f !== family.id))}
                   disabled={saving || resetInProgress !== null}
                 />
-                <label class="toggle-text help-text" for={`engine-family-${family.id}`}>{$t(family.labelKey)}</label>
+                <label class="toggle-text help-text" for={`engine-family-${family.id}`}>
+                  {$t(family.labelKey)}
+                </label>
               </div>
             {/each}
           </div>
@@ -240,8 +248,15 @@
         on:click={() => resetKey('boundary_smoothing_enabled')}
       >
         <div class="toggle-label">
-          <Toggle id="boundary-smoothing-input" checked={draftBoundarySmoothing} onchange={(v) => (draftBoundarySmoothing = v)} disabled={saving || resetInProgress !== null} />
-          <label class="toggle-text help-text" for="boundary-smoothing-input">{$t('settings.engineSettings.boundarySmoothingHelp')}</label>
+          <Toggle
+            id="boundary-smoothing-input"
+            checked={draftBoundarySmoothing}
+            onchange={(v) => (draftBoundarySmoothing = v)}
+            disabled={saving || resetInProgress !== null}
+          />
+          <label class="toggle-text help-text" for="boundary-smoothing-input">
+            {$t('settings.engineSettings.boundarySmoothingHelp')}
+          </label>
         </div>
       </EngineSettingRow>
 
@@ -253,14 +268,24 @@
         on:click={() => resetKey('boundary_acoustic_recheck_enabled')}
       >
         <div class="toggle-label">
-          <Toggle id="boundary-acoustic-recheck-input" checked={draftAcousticRecheck} onchange={(v) => (draftAcousticRecheck = v)} disabled={saving || resetInProgress !== null} />
-          <label class="toggle-text help-text" for="boundary-acoustic-recheck-input">{$t('settings.engineSettings.boundaryAcousticRecheckHelp')}</label>
+          <Toggle
+            id="boundary-acoustic-recheck-input"
+            checked={draftAcousticRecheck}
+            onchange={(v) => (draftAcousticRecheck = v)}
+            disabled={saving || resetInProgress !== null}
+          />
+          <label class="toggle-text help-text" for="boundary-acoustic-recheck-input">
+            {$t('settings.engineSettings.boundaryAcousticRecheckHelp')}
+          </label>
         </div>
         <p class="field-hint scope-note" data-testid="recheck-scope">
           {$t('settings.engineSettings.boundaryAcousticScope')}
         </p>
         <svelte:fragment slot="after">
-          <ExpandableSection title={$t('settings.engineSettings.advancedToggle')} bind:expanded={advancedOpen}>
+          <ExpandableSection
+            title={$t('settings.engineSettings.advancedToggle')}
+            bind:expanded={advancedOpen}
+          >
             <div class="advanced-fields">
               <EngineSettingRow
                 label={$t('settings.engineSettings.boundaryAcousticCosineMargin')}
@@ -309,7 +334,9 @@
       </EngineSettingRow>
 
       {#if settings.forced_alignment_languages && !isLite}
-        <h4 class="group-title boundary-heading">{$t('settings.engineSettings.wordTimingHeading')}</h4>
+        <h4 class="group-title boundary-heading">
+          {$t('settings.engineSettings.wordTimingHeading')}
+        </h4>
 
         <EngineSettingRow
           label={$t('settings.engineSettings.forcedAlignment')}

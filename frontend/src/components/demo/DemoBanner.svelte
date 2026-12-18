@@ -26,7 +26,10 @@
     : '';
 
   $: if (typeof document !== 'undefined') {
-    document.documentElement.style.setProperty('--demo-banner-height', `${$demoMode ? height : 0}px`);
+    document.documentElement.style.setProperty(
+      '--demo-banner-height',
+      `${$demoMode ? height : 0}px`
+    );
   }
   onDestroy(() => {
     if (typeof document !== 'undefined') {

@@ -166,7 +166,8 @@
       {$t('settings.speakerIdentification.pyannoteKey.inputLabel')}
     </label>
     <div class="credential-row">
-      <input dir="ltr"
+      <input
+        dir="ltr"
         id="pyannote-api-key"
         type="password"
         autocomplete="off"
@@ -189,7 +190,13 @@
     </div>
 
     <div class="credential-actions">
-      <button type="button" class="btn btn-secondary" data-testid="pyannote-test" on:click={test} disabled={!canTest}>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        data-testid="pyannote-test"
+        on:click={test}
+        disabled={!canTest}
+      >
         {testing
           ? $t('settings.speakerIdentification.pyannoteKey.testing')
           : $t('settings.speakerIdentification.pyannoteKey.test')}

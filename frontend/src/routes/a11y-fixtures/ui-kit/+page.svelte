@@ -153,7 +153,12 @@
     <ProgressBar percent={42} label={$t('common.processing')} />
     <ProgressBar percent={100} label={$t('common.completed')} />
     <ProgressBar percent={null} label={$t('common.loading')} />
-    <LiveProgressCard state="starting" title={$t('common.loading')} barLabel={$t('common.loading')} message={$t('upload.queued')} />
+    <LiveProgressCard
+      state="starting"
+      title={$t('common.loading')}
+      barLabel={$t('common.loading')}
+      message={$t('upload.queued')}
+    />
     <LiveProgressCard
       title={$t('common.processing')}
       done={21}
@@ -204,8 +209,12 @@
       <Banner {tone} live="off" title={$t('common.status')} dismissible>
         {$t('common.moreInformation')}
         <svelte:fragment slot="actions">
-          <button type="button" class="btn btn-secondary btn-sm" on:click={noop}>{$t('common.cancel')}</button>
-          <button type="button" class="btn btn-primary btn-sm" on:click={noop}>{$t('common.save')}</button>
+          <button type="button" class="btn btn-secondary btn-sm" on:click={noop}>
+            {$t('common.cancel')}
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" on:click={noop}>
+            {$t('common.save')}
+          </button>
         </svelte:fragment>
       </Banner>
     {/each}

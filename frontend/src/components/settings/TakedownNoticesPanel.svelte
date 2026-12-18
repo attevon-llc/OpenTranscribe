@@ -21,7 +21,9 @@
   import { getErrorMessage } from '$lib/utils/apiError';
   import Spinner from '$components/ui/Spinner.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
-  import ExportFormatMenu, { type ExportFormatOption } from '$components/ui/ExportFormatMenu.svelte';
+  import ExportFormatMenu, {
+    type ExportFormatOption,
+  } from '$components/ui/ExportFormatMenu.svelte';
   import {
     TakedownNoticesApi,
     type ExportFormat,
@@ -53,8 +55,9 @@
   ];
 
   // The export covers every notice, so only an unfiltered, loaded, empty list is "nothing to export".
-  $: exportDisabled =
-    loading ? notices.length === 0 : notices.length === 0 && filter === '' && !loadFailed;
+  $: exportDisabled = loading
+    ? notices.length === 0
+    : notices.length === 0 && filter === '' && !loadFailed;
 
   function cancelRecording() {
     draft = emptyDraft();
@@ -172,7 +175,12 @@
     <form class="record-form" on:submit|preventDefault={saveNotice}>
       <TakedownNoticeFields bind:draft idPrefix="panel-notice" disabled={saving} />
       <div class="record-actions">
-        <button class="btn btn-secondary" type="button" disabled={saving} on:click={cancelRecording}>
+        <button
+          class="btn btn-secondary"
+          type="button"
+          disabled={saving}
+          on:click={cancelRecording}
+        >
           {$t('common.cancel')}
         </button>
         <button class="btn btn-primary" type="submit" disabled={!isDraftValid(draft) || saving}>
@@ -184,7 +192,9 @@
   {/if}
 
   {#if loading && notices.length === 0}
-    <div class="settings-state-row"><Spinner size="small" /><span>{$t('common.loading')}</span></div>
+    <div class="settings-state-row">
+      <Spinner size="small" /><span>{$t('common.loading')}</span>
+    </div>
   {:else if loadFailed}
     <div class="settings-state-row error">
       <span>{$t('takedown.admin.loadFailed')}</span>
@@ -314,5 +324,4 @@
     cursor: pointer;
     font-size: var(--settings-help-size);
   }
-
 </style>

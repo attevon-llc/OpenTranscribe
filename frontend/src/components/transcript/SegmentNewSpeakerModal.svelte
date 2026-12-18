@@ -39,7 +39,7 @@
       // `display_name`, which is also what marks the new row verified server-side.
       const response = await axiosInstance.post(`/speakers?media_file_uuid=${mediaFileUuid}`, {
         name: speakerSlot,
-        display_name: typedName
+        display_name: typedName,
       });
 
       dispatch('created', { speaker: response.data });
@@ -98,11 +98,7 @@
     <svelte:fragment slot="footer">
       <!-- `btn` variants are the global classes in `src/styles/form-elements.css`; the `create-speaker-*`
          classes are selector hooks only and carry no styling of their own. -->
-      <button
-        type="button"
-        class="btn btn-lg btn-secondary create-speaker-cancel"
-        on:click={close}
-      >
+      <button type="button" class="btn btn-lg btn-secondary create-speaker-cancel" on:click={close}>
         {$t('common.cancel')}
       </button>
       <button

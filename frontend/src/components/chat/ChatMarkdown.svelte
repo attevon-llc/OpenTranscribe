@@ -320,8 +320,7 @@
     :global(:is(.hljs-number, .hljs-literal, .hljs-variable, .hljs-template-variable)) {
     color: var(--syntax-number);
   }
-  .chat-markdown
-    :global(:is(.hljs-title, .hljs-section, .hljs-name, .hljs-attr, .hljs-attribute)) {
+  .chat-markdown :global(:is(.hljs-title, .hljs-section, .hljs-name, .hljs-attr, .hljs-attribute)) {
     color: var(--syntax-title);
   }
   /* stylelint-disable-next-line selector-class-pattern -- highlight.js emits this class name */

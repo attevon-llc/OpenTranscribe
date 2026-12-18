@@ -22,16 +22,12 @@
     mergeClusters,
     splitCluster,
     triggerRecluster,
-    unassignSpeakers
+    unassignSpeakers,
   } from '$lib/api/speakerClusters';
   import type { SpeakerCluster, SpeakerClusterMember } from '$lib/types/speakerCluster';
   import { createDebouncedHandler } from '$lib/utils/debounce';
   import { fetchClusterPage } from '$lib/speakers/loaders';
-  import {
-    loadCollapseState,
-    saveCollapseState,
-    toggleMember
-  } from '$lib/speakers/pageHelpers';
+  import { loadCollapseState, saveCollapseState, toggleMember } from '$lib/speakers/pageHelpers';
 
   /**
    * Everything the Clusters tab does: the list, merge / split / unassign / promote / delete
@@ -64,8 +60,8 @@
   let identifiedCollapsed = false;
   let unidentifiedCollapsed = false;
 
-  $: identifiedClusters = clusters.filter(c => c.promoted_to_profile_name || c.label);
-  $: unidentifiedClusters = clusters.filter(c => !(c.promoted_to_profile_name || c.label));
+  $: identifiedClusters = clusters.filter((c) => c.promoted_to_profile_name || c.label);
+  $: unidentifiedClusters = clusters.filter((c) => !(c.promoted_to_profile_name || c.label));
 
   let mergeMode = false;
   let mergeSourceUuid: string | null = null;
@@ -89,7 +85,12 @@
   let promoteTargetUuid = '';
   let promoteNameInput = '';
 
-  let clusteringProgress: { step: number; total_steps: number; message: string; progress: number } | null = null;
+  let clusteringProgress: {
+    step: number;
+    total_steps: number;
+    message: string;
+    progress: number;
+  } | null = null;
 
   const debouncedClusterSearch = createDebouncedHandler(() => {
     clusterPages = firstPage();
@@ -184,9 +185,18 @@
 
   /** Escape: cancel whichever mode is active. Returns whether one was. */
   export function cancelActiveMode(): boolean {
-    if (mergeMode) { cancelMerge(); return true; }
-    if (splitMode) { cancelSplit(); return true; }
-    if (unassignMode) { cancelUnassign(); return true; }
+    if (mergeMode) {
+      cancelMerge();
+      return true;
+    }
+    if (splitMode) {
+      cancelSplit();
+      return true;
+    }
+    if (unassignMode) {
+      cancelUnassign();
+      return true;
+    }
     return false;
   }
 
@@ -216,7 +226,7 @@
       const updated = await updateCluster(e.detail.uuid, { label: e.detail.label });
       // Patch the one card from the response. Reloading the page of clusters put the whole
       // grid back into its skeleton state for a single-field edit.
-      clusters = clusters.map(cluster =>
+      clusters = clusters.map((cluster) =>
         cluster.uuid === e.detail.uuid ? { ...cluster, ...updated } : cluster
       );
       // A label edit renames every speaker in the cluster (SpeakerClusteringService),
@@ -247,7 +257,7 @@
 
   function handleClusterPromote(e: CustomEvent<{ uuid: string }>) {
     promoteTargetUuid = e.detail.uuid;
-    const targetCluster = clusters.find(c => c.uuid === promoteTargetUuid);
+    const targetCluster = clusters.find((c) => c.uuid === promoteTargetUuid);
     promoteNameInput = targetCluster?.label || targetCluster?.suggested_name || '';
     showPromoteModal = true;
   }
@@ -360,14 +370,20 @@
     unassignMode = true;
     // Pre-select outliers if analysis data exists for this cluster
     const outlierData = clusterOutlierData[uuid];
-    unassignSelectedMembers = outlierData?.outlierUuids?.length ? new Set(outlierData.outlierUuids) : new Set();
+    unassignSelectedMembers = outlierData?.outlierUuids?.length
+      ? new Set(outlierData.outlierUuids)
+      : new Set();
     unassignBlacklist = true;
   }
 
   async function confirmUnassign() {
     if (!unassignTargetUuid || unassignSelectedMembers.size === 0) return;
     try {
-      await unassignSpeakers(unassignTargetUuid, Array.from(unassignSelectedMembers), unassignBlacklist);
+      await unassignSpeakers(
+        unassignTargetUuid,
+        Array.from(unassignSelectedMembers),
+        unassignBlacklist
+      );
       toastStore.success($t('speakers.unassign.success'));
       cancelUnassign();
       await load();
@@ -383,7 +399,9 @@
     unassignSelectedMembers = new Set();
   }
 
-  function handleOutlierAnalysisComplete(e: CustomEvent<{ clusterUuid: string; outlierUuids: string[] }>) {
+  function handleOutlierAnalysisComplete(
+    e: CustomEvent<{ clusterUuid: string; outlierUuids: string[] }>
+  ) {
     const { clusterUuid, outlierUuids } = e.detail;
     clusterOutlierData[clusterUuid] = { outlierUuids };
     clusterOutlierData = clusterOutlierData;
@@ -393,13 +411,16 @@
   async function handleRecluster() {
     reclustering = true;
     if (reclusterTimeout) clearTimeout(reclusterTimeout);
-    reclusterTimeout = setTimeout(() => {
-      if (reclustering) {
-        reclustering = false;
-        clusteringProgress = null;
-        toastStore.error($t('speakers.error.reclusterTimeout'));
-      }
-    }, 5 * 60 * 1000);
+    reclusterTimeout = setTimeout(
+      () => {
+        if (reclustering) {
+          reclustering = false;
+          clusteringProgress = null;
+          toastStore.error($t('speakers.error.reclusterTimeout'));
+        }
+      },
+      5 * 60 * 1000
+    );
     try {
       await triggerRecluster();
     } catch {
@@ -444,9 +465,15 @@
     on:recluster={handleRecluster}
     on:toggleSection={(e) => toggleSection(e.detail)}
     on:cancelMerge={cancelMerge}
-    on:prevPage={() => { clusterPages = previousPage(clusterPages); refresh(); }}
+    on:prevPage={() => {
+      clusterPages = previousPage(clusterPages);
+      refresh();
+    }}
     on:nextPage={() => {
-      if (clusterNextCursor) { clusterPages = nextPage(clusterPages, clusterNextCursor); refresh(); }
+      if (clusterNextCursor) {
+        clusterPages = nextPage(clusterPages, clusterNextCursor);
+        refresh();
+      }
     }}
     on:expand={handleClusterExpand}
     on:update={handleClusterUpdate}
@@ -457,11 +484,17 @@
     on:unassign={handleClusterUnassign}
     on:cancelUnassign={cancelUnassign}
     on:confirmUnassign={confirmUnassign}
-    on:toggleBlacklist={(e) => { unassignBlacklist = e.detail; }}
+    on:toggleBlacklist={(e) => {
+      unassignBlacklist = e.detail;
+    }}
     on:preview={(e) => onPreview(e.detail.speaker_uuid)}
     on:prefetch={(e) => onPrefetch(e.detail.speaker_uuid)}
-    on:toggleSplitMember={(e) => { splitSelectedMembers = toggleMember(splitSelectedMembers, e.detail); }}
-    on:toggleUnassignMember={(e) => { unassignSelectedMembers = toggleMember(unassignSelectedMembers, e.detail); }}
+    on:toggleSplitMember={(e) => {
+      splitSelectedMembers = toggleMember(splitSelectedMembers, e.detail);
+    }}
+    on:toggleUnassignMember={(e) => {
+      unassignSelectedMembers = toggleMember(unassignSelectedMembers, e.detail);
+    }}
     on:cancelSplit={cancelSplit}
     on:confirmSplit={confirmSplit}
     on:outlierAnalysisComplete={handleOutlierAnalysisComplete}
@@ -476,13 +509,19 @@
   confirmText={$t('modal.delete')}
   variant="danger"
   on:confirm={confirmDelete}
-  on:cancel={() => { showDeleteModal = false; }}
-  on:close={() => { showDeleteModal = false; }}
+  on:cancel={() => {
+    showDeleteModal = false;
+  }}
+  on:close={() => {
+    showDeleteModal = false;
+  }}
 />
 
 <SpeakerPromoteModal
   isOpen={showPromoteModal}
   bind:name={promoteNameInput}
   on:confirm={confirmPromote}
-  on:close={() => { showPromoteModal = false; }}
+  on:close={() => {
+    showPromoteModal = false;
+  }}
 />

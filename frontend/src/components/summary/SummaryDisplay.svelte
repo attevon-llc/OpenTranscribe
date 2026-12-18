@@ -15,8 +15,18 @@
   // Disclosed only; nothing regenerates (plan decision D10).
   export let templateOutdated: boolean | null = null;
 
-  interface ActionView { text: string; owner: string; dueDate: string; priority: string }
-  interface SpeakerView { name: string; role: string; talkTime: number | null; points: string[] }
+  interface ActionView {
+    text: string;
+    owner: string;
+    dueDate: string;
+    priority: string;
+  }
+  interface SpeakerView {
+    name: string;
+    role: string;
+    talkTime: number | null;
+    points: string[];
+  }
   // One block per summary section, in `orderedSections` order. Every string is HTML-escaped and
   // search-highlighted when built, so a block renders the same with or without a query.
   type View =
@@ -28,7 +38,9 @@
     | { kind: 'topics'; key: string; topics: MajorTopic[] }
     | { kind: 'generic'; key: string; title: string; html: string };
 
-  interface Counter { count: number }
+  interface Counter {
+    count: number;
+  }
 
   function highlightText(text: string, counter: Counter): string {
     if (!searchQuery || !text) return text;
@@ -50,7 +62,7 @@
       .replace(/_/g, ' ')
       .replace(/([A-Z])/g, ' $1')
       .split(' ')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(' ');
   }
 
@@ -61,35 +73,52 @@
 
     return Object.entries(obj)
       .filter(([key]) => key !== 'metadata')
-      .map(([key, value]) => `
+      .map(
+        ([key, value]) => `
       <div class="field-group depth-${depth}">
         <div class="field-title">${escapeHtml(formatFieldName(key))}</div>
         <div class="field-content">${renderValue(value, depth + 1, counter)}</div>
       </div>
-    `).join('');
+    `
+      )
+      .join('');
   }
 
   function renderValue(value: unknown, depth: number, counter: Counter): string {
     if (value === null || value === undefined) return '';
 
     if (Array.isArray(value)) {
-      if (value.length === 0) return `<em class="empty-list">${escapeHtml($t('summary.noItems'))}</em>`;
+      if (value.length === 0)
+        return `<em class="empty-list">${escapeHtml($t('summary.noItems'))}</em>`;
 
       if (!value.some(isRecord)) {
-        return '<ul class="simple-list">' +
-          value.map(item => `<li>${highlightText(escapeHtml(String(item)), counter)}</li>`).join('') +
-          '</ul>';
+        return (
+          '<ul class="simple-list">' +
+          value
+            .map((item) => `<li>${highlightText(escapeHtml(String(item)), counter)}</li>`)
+            .join('') +
+          '</ul>'
+        );
       }
       // Records get their own bordered block, so two entries never run together.
-      return value.map(item => `<div class="list-item">${
-        isRecord(item) ? renderObject(item, depth + 1, counter) : renderValue(item, depth + 1, counter)
-      }</div>`).join('');
+      return value
+        .map(
+          (item) =>
+            `<div class="list-item">${
+              isRecord(item)
+                ? renderObject(item, depth + 1, counter)
+                : renderValue(item, depth + 1, counter)
+            }</div>`
+        )
+        .join('');
     }
 
     if (isRecord(value)) return renderObject(value, depth, counter);
 
     if (typeof value === 'boolean') {
-      return `<span class="bool-value">${escapeHtml($t(value ? 'common.yes' : 'common.no'))}</span>`;
+      return `<span class="bool-value">${escapeHtml(
+        $t(value ? 'common.yes' : 'common.no')
+      )}</span>`;
     }
 
     if (typeof value === 'number') {
@@ -124,7 +153,8 @@
   // assume one.
   function actionView(item: unknown, counter: Counter): ActionView {
     const rec = isRecord(item) ? item : {};
-    const text = typeof item === 'string' ? item : String(rec.item || rec.text || rec.description || '');
+    const text =
+      typeof item === 'string' ? item : String(rec.item || rec.text || rec.description || '');
     const owner = String(rec.owner || rec.assigned_to || '');
     return {
       text: highlightText(escapeHtml(text), counter),
@@ -146,7 +176,7 @@
       role: rec.role ? escapeHtml(String(rec.role)) : '',
       talkTime: pct === undefined || pct === null ? null : Number(pct),
       points: Array.isArray(points)
-        ? points.map(p => highlightText(escapeHtml(String(p || '')), counter))
+        ? points.map((p) => highlightText(escapeHtml(String(p || '')), counter))
         : [],
     };
   }
@@ -162,21 +192,55 @@
   }
 
   const escapedItems = (list: unknown[], counter: Counter): string[] =>
-    list.map(item => highlightText(escapeHtml(extractText(item)), counter));
+    list.map((item) => highlightText(escapeHtml(extractText(item)), counter));
 
   const isTopicList = (list: unknown[]): list is MajorTopic[] => list.every(isRecord);
 
   // Blocks built from a list value, by key. A list that is not the shape its block expects
   // (`major_topics` holding strings) yields no view and falls through to the generic block.
-  const LIST_VIEWS = new Map<string, (key: string, list: unknown[], counter: Counter) => View | undefined>([
-    ['key_decisions', (key, list, counter) => ({ kind: 'decisions', key, items: escapedItems(list, counter) })],
-    ['follow_up_items', (key, list, counter) => ({ kind: 'followups', key, items: escapedItems(list, counter) })],
-    ['action_items', (key, list, counter) => ({ kind: 'actions', key, items: list.map(item => actionView(item, counter)) })],
-    ['speakers_analysis', (key, list, counter) => ({ kind: 'speakers', key, items: list.map(entry => speakerView(entry, counter)) })],
-    ['speakers', (key, list, counter) => ({ kind: 'speakers', key, items: list.map(entry => speakerView(entry, counter)) })],
-    ['major_topics', (key, list, counter) => isTopicList(list)
-      ? { kind: 'topics', key, topics: list.map(topic => topicView(topic, counter)) }
-      : undefined],
+  const LIST_VIEWS = new Map<
+    string,
+    (key: string, list: unknown[], counter: Counter) => View | undefined
+  >([
+    [
+      'key_decisions',
+      (key, list, counter) => ({ kind: 'decisions', key, items: escapedItems(list, counter) }),
+    ],
+    [
+      'follow_up_items',
+      (key, list, counter) => ({ kind: 'followups', key, items: escapedItems(list, counter) }),
+    ],
+    [
+      'action_items',
+      (key, list, counter) => ({
+        kind: 'actions',
+        key,
+        items: list.map((item) => actionView(item, counter)),
+      }),
+    ],
+    [
+      'speakers_analysis',
+      (key, list, counter) => ({
+        kind: 'speakers',
+        key,
+        items: list.map((entry) => speakerView(entry, counter)),
+      }),
+    ],
+    [
+      'speakers',
+      (key, list, counter) => ({
+        kind: 'speakers',
+        key,
+        items: list.map((entry) => speakerView(entry, counter)),
+      }),
+    ],
+    [
+      'major_topics',
+      (key, list, counter) =>
+        isTopicList(list)
+          ? { kind: 'topics', key, topics: list.map((topic) => topicView(topic, counter)) }
+          : undefined,
+    ],
   ]);
 
   // A known key whose value is not the shape its block expects (a custom prompt put a string
@@ -187,7 +251,14 @@
       return { kind: 'text', key, html: highlightText(escapeHtml(value), counter) };
     }
     const fromList = Array.isArray(value) ? LIST_VIEWS.get(key)?.(key, value, counter) : undefined;
-    return fromList ?? { kind: 'generic', key, title: section.title, html: renderValue(value, 1, counter) };
+    return (
+      fromList ?? {
+        kind: 'generic',
+        key,
+        title: section.title,
+        html: renderValue(value, 1, counter),
+      }
+    );
   }
 
   // Rebuilt when the summary, the query or the current match changes. Views are built in section
@@ -197,7 +268,7 @@
     void searchQuery;
     void currentMatchIndex;
     const counter: Counter = { count: 0 };
-    views = orderedSections(summary).map(section => viewOf(section, counter));
+    views = orderedSections(summary).map((section) => viewOf(section, counter));
   }
 
   $: stamp = summary.metadata?.template;
@@ -234,19 +305,27 @@
         <div class="action-items-list">
           {#each view.items as item, i (i)}
             <div class="action-item">
-              <div class="action-item-bullet" aria-hidden="true"><MenuIcon name="checkbox" size="sm" /></div>
+              <div class="action-item-bullet" aria-hidden="true">
+                <MenuIcon name="checkbox" size="sm" />
+              </div>
               <div class="action-item-body">
                 <div class="action-item-text"><SanitizedHtml html={item.text} /></div>
                 {#if item.owner || item.dueDate || item.priority}
                   <div class="action-item-meta">
                     {#if item.owner}
-                      <span class="action-item-owner">{$t('summary.owner')}: <SanitizedHtml html={item.owner} /></span>
+                      <span class="action-item-owner">
+                        {$t('summary.owner')}: <SanitizedHtml html={item.owner} />
+                      </span>
                     {/if}
                     {#if item.dueDate}
-                      <span class="action-item-due">{$t('summary.dueDate')}: <SanitizedHtml html={item.dueDate} /></span>
+                      <span class="action-item-due">
+                        {$t('summary.dueDate')}: <SanitizedHtml html={item.dueDate} />
+                      </span>
                     {/if}
                     {#if item.priority}
-                      <span class="action-item-priority priority-{item.priority}">{item.priority}</span>
+                      <span class="action-item-priority priority-{item.priority}">
+                        {item.priority}
+                      </span>
                     {/if}
                   </div>
                 {/if}
@@ -261,7 +340,9 @@
         <div class="key-decisions-list">
           {#each view.items as decision, i (i)}
             <div class="key-decision-item">
-              <div class="decision-bullet" aria-hidden="true"><MenuIcon name="check" size="sm" /></div>
+              <div class="decision-bullet" aria-hidden="true">
+                <MenuIcon name="check" size="sm" />
+              </div>
               <div class="decision-text"><SanitizedHtml html={decision} /></div>
             </div>
           {/each}
@@ -273,7 +354,9 @@
         <div class="follow-up-list">
           {#each view.items as item, i (i)}
             <div class="follow-up-item">
-              <div class="follow-up-bullet" aria-hidden="true"><MenuIcon name="arrow-right" size="sm" /></div>
+              <div class="follow-up-bullet" aria-hidden="true">
+                <MenuIcon name="arrow-right" size="sm" />
+              </div>
               <div class="follow-up-text"><SanitizedHtml html={item} /></div>
             </div>
           {/each}
@@ -317,7 +400,10 @@
       <p class="disclaimer-text">
         {$t('summary.aiDisclaimer')}
         {#if summary.metadata}
-          {$t('summary.generatedBy', { provider: summary.metadata.provider, model: summary.metadata.model })}
+          {$t('summary.generatedBy', {
+            provider: summary.metadata.provider,
+            model: summary.metadata.model,
+          })}
         {/if}
       </p>
     </div>
@@ -341,7 +427,8 @@
     padding-bottom: var(--space-2);
   }
 
-  .bluf-section, .brief-summary-section {
+  .bluf-section,
+  .brief-summary-section {
     margin-bottom: var(--space-8);
   }
 
@@ -354,31 +441,35 @@
     margin-bottom: var(--space-4);
   }
 
-  .bluf-content, .brief-summary-content {
+  .bluf-content,
+  .brief-summary-content {
     line-height: 1.6;
     color: var(--text-secondary);
   }
 
-
-  .key-decisions-list, .follow-up-list {
+  .key-decisions-list,
+  .follow-up-list {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
   }
 
-  .key-decision-item, .follow-up-item {
+  .key-decision-item,
+  .follow-up-item {
     display: flex;
     align-items: flex-start;
     gap: var(--space-3);
   }
 
-  .decision-bullet, .follow-up-bullet {
+  .decision-bullet,
+  .follow-up-bullet {
     display: inline-flex;
     color: var(--success-text);
     margin-top: var(--space-1);
   }
 
-  .decision-text, .follow-up-text {
+  .decision-text,
+  .follow-up-text {
     flex: 1;
     line-height: 1.5;
   }

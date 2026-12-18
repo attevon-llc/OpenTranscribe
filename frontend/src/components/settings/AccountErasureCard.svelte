@@ -60,7 +60,7 @@
     try {
       status = await getSelfErasureStatus();
       openErasureRequest.set(status.request);
-      lastErasureOutcome.set(status.request ? null : (status.last_outcome ?? null));
+      lastErasureOutcome.set(status.request ? null : status.last_outcome ?? null);
     } catch (error) {
       console.error('Failed to read the erasure request status:', error);
       loadFailed = true;
@@ -136,107 +136,115 @@
 {:else if status?.enabled}
   <div class="erasure-card" data-testid="account-erasure-card">
     <SettingsCard title={$t('settings.accountErasure.title')}>
-    <div class="erasure-body">
-    {#if request}
-      <p class="scheduled" data-testid="erasure-scheduled">
-        {$t('settings.accountErasure.scheduledFor', { date: formatWhen(request.scheduled_for) })}
-      </p>
-      <p class="hint">{$t('settings.accountErasure.stillUsable')}</p>
+      <div class="erasure-body">
+        {#if request}
+          <p class="scheduled" data-testid="erasure-scheduled">
+            {$t('settings.accountErasure.scheduledFor', {
+              date: formatWhen(request.scheduled_for),
+            })}
+          </p>
+          <p class="hint">{$t('settings.accountErasure.stillUsable')}</p>
 
-      <dl class="receipt" aria-label={$t('settings.accountErasure.receiptTitle')}>
-        <dt>{$t('settings.accountErasure.receiptTitle')}</dt>
-        <dd class="muted">
-          {$t('settings.accountErasure.requestedAt', { date: formatWhen(request.requested_at) })}
-        </dd>
-        <dt>{$t('settings.accountErasure.receiptReference')}</dt>
-        <dd><code dir="ltr" class="mono">{request.ledger_uuid}</code></dd>
-        <dt>{$t('settings.accountErasure.receiptDigest')}</dt>
-        <dd><code dir="ltr" class="mono">{request.request_digest}</code></dd>
-      </dl>
+          <dl class="receipt" aria-label={$t('settings.accountErasure.receiptTitle')}>
+            <dt>{$t('settings.accountErasure.receiptTitle')}</dt>
+            <dd class="muted">
+              {$t('settings.accountErasure.requestedAt', {
+                date: formatWhen(request.requested_at),
+              })}
+            </dd>
+            <dt>{$t('settings.accountErasure.receiptReference')}</dt>
+            <dd><code dir="ltr" class="mono">{request.ledger_uuid}</code></dd>
+            <dt>{$t('settings.accountErasure.receiptDigest')}</dt>
+            <dd><code dir="ltr" class="mono">{request.request_digest}</code></dd>
+          </dl>
 
-      <div class="actions">
-        <button type="button" class="btn btn-secondary" on:click={downloadReceipt}>
-          {$t('settings.accountErasure.downloadReceipt')}
-        </button>
-        {#if canCancel}
-          <button
-            type="button"
-            class="btn btn-primary"
-            data-testid="erasure-cancel"
-            disabled={busy}
-            on:click={cancel}
-          >
-            {busy ? $t('settings.accountErasure.cancelling') : $t('settings.accountErasure.cancelButton')}
-          </button>
+          <div class="actions">
+            <button type="button" class="btn btn-secondary" on:click={downloadReceipt}>
+              {$t('settings.accountErasure.downloadReceipt')}
+            </button>
+            {#if canCancel}
+              <button
+                type="button"
+                class="btn btn-primary"
+                data-testid="erasure-cancel"
+                disabled={busy}
+                on:click={cancel}
+              >
+                {busy
+                  ? $t('settings.accountErasure.cancelling')
+                  : $t('settings.accountErasure.cancelButton')}
+              </button>
+            {/if}
+          </div>
+        {:else}
+          {#if status.last_outcome?.reason === 'last_super_admin'}
+            <p class="notice" role="status" data-testid="erasure-blocked">
+              {$t('settings.accountErasure.blockedLastSuperAdmin')}
+            </p>
+          {/if}
+          <p class="intro">{$t('settings.accountErasure.intro')}</p>
+          <p class="hint">{$t('settings.accountErasure.graceInfo', { days: status.grace_days })}</p>
+          <p class="hint">{$t('settings.accountErasure.heldNote')}</p>
+
+          {#if !status.can_reauthenticate}
+            <p class="error" role="alert">{$t('settings.accountErasure.reauthUnavailable')}</p>
+          {:else}
+            <form class="form" on:submit|preventDefault={submit}>
+              <label class="field">
+                <span>{$t('settings.accountErasure.passwordLabel')}</span>
+                <input
+                  type="password"
+                  class="form-control"
+                  autocomplete="current-password"
+                  bind:value={password}
+                  data-testid="erasure-password"
+                />
+              </label>
+              <label class="field">
+                <span>{$t('settings.accountErasure.mfaLabel')}</span>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  class="form-control"
+                  autocomplete="one-time-code"
+                  dir="ltr"
+                  bind:value={mfaCode}
+                  data-testid="erasure-mfa"
+                />
+              </label>
+              <label class="field">
+                <span>
+                  {$t('settings.accountErasure.confirmLabel', { word: SELF_ERASURE_CONFIRM_WORD })}
+                </span>
+                <input
+                  type="text"
+                  class="form-control"
+                  autocomplete="off"
+                  dir="ltr"
+                  bind:value={typed}
+                  data-testid="erasure-confirm"
+                />
+              </label>
+              <div class="actions">
+                <button
+                  type="submit"
+                  class="btn btn-danger"
+                  data-testid="erasure-submit"
+                  disabled={!canSubmit}
+                >
+                  {busy
+                    ? $t('settings.accountErasure.requesting')
+                    : $t('settings.accountErasure.requestButton')}
+                </button>
+              </div>
+            </form>
+          {/if}
+        {/if}
+
+        {#if errorKey}
+          <p class="error" role="alert" data-testid="erasure-error">{$t(errorKey)}</p>
         {/if}
       </div>
-    {:else}
-      {#if status.last_outcome?.reason === 'last_super_admin'}
-        <p class="notice" role="status" data-testid="erasure-blocked">
-          {$t('settings.accountErasure.blockedLastSuperAdmin')}
-        </p>
-      {/if}
-      <p class="intro">{$t('settings.accountErasure.intro')}</p>
-      <p class="hint">{$t('settings.accountErasure.graceInfo', { days: status.grace_days })}</p>
-      <p class="hint">{$t('settings.accountErasure.heldNote')}</p>
-
-      {#if !status.can_reauthenticate}
-        <p class="error" role="alert">{$t('settings.accountErasure.reauthUnavailable')}</p>
-      {:else}
-        <form class="form" on:submit|preventDefault={submit}>
-          <label class="field">
-            <span>{$t('settings.accountErasure.passwordLabel')}</span>
-            <input
-              type="password"
-              class="form-control"
-              autocomplete="current-password"
-              bind:value={password}
-              data-testid="erasure-password"
-            />
-          </label>
-          <label class="field">
-            <span>{$t('settings.accountErasure.mfaLabel')}</span>
-            <input
-              type="text"
-              inputmode="numeric"
-              class="form-control"
-              autocomplete="one-time-code"
-              dir="ltr"
-              bind:value={mfaCode}
-              data-testid="erasure-mfa"
-            />
-          </label>
-          <label class="field">
-            <span>
-              {$t('settings.accountErasure.confirmLabel', { word: SELF_ERASURE_CONFIRM_WORD })}
-            </span>
-            <input
-              type="text"
-              class="form-control"
-              autocomplete="off"
-              dir="ltr"
-              bind:value={typed}
-              data-testid="erasure-confirm"
-            />
-          </label>
-          <div class="actions">
-            <button
-              type="submit"
-              class="btn btn-danger"
-              data-testid="erasure-submit"
-              disabled={!canSubmit}
-            >
-              {busy ? $t('settings.accountErasure.requesting') : $t('settings.accountErasure.requestButton')}
-            </button>
-          </div>
-        </form>
-      {/if}
-    {/if}
-
-    {#if errorKey}
-      <p class="error" role="alert" data-testid="erasure-error">{$t(errorKey)}</p>
-    {/if}
-    </div>
     </SettingsCard>
   </div>
 {/if}
@@ -314,7 +322,6 @@
     font-weight: var(--font-weight-medium);
     color: var(--text-color);
   }
-
 
   .actions {
     display: flex;

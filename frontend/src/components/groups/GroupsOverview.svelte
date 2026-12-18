@@ -19,16 +19,18 @@
   let searchQuery = '';
 
   $: filteredMyGroups = searchQuery.trim()
-    ? $myGroups.filter(g =>
-        g.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
-        (g.description && g.description.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    ? $myGroups.filter(
+        (g) =>
+          g.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+          (g.description && g.description.toLowerCase().includes(searchQuery.trim().toLowerCase()))
       )
     : $myGroups;
 
   $: filteredMemberGroups = searchQuery.trim()
-    ? $memberGroups.filter(g =>
-        g.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
-        (g.description && g.description.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    ? $memberGroups.filter(
+        (g) =>
+          g.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+          (g.description && g.description.toLowerCase().includes(searchQuery.trim().toLowerCase()))
       )
     : $memberGroups;
 
@@ -100,7 +102,6 @@
     groupsStore.setSelectedGroup(null);
     void loadGroups();
   }
-
 </script>
 
 {#snippet groupCard(group: Group, dateText: string)}
@@ -114,7 +115,17 @@
     {/if}
     <div class="card-meta">
       <span class="card-members">
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
           <circle cx="9" cy="7" r="4"></circle>
         </svg>
@@ -138,7 +149,17 @@
     <!-- Header with Create button -->
     <div class="overview-header">
       <button class="btn btn-primary btn-create" on:click={() => (showCreateModal = true)}>
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
@@ -154,12 +175,28 @@
     {:else if $groupsStore.error}
       <div class="error-state">
         <p>{$groupsStore.error}</p>
-        <button class="btn btn-primary btn-sm btn-retry" on:click={loadGroups}>{$t('groups.retry')}</button>
+        <button class="btn btn-primary btn-sm btn-retry" on:click={loadGroups}>
+          {$t('groups.retry')}
+        </button>
       </div>
     {:else if $groupsStore.groups.length === 0}
-      <EmptyState title={$t('groups.emptyTitle')} description={$t('groups.emptyDescription')} padding="2.5rem 1rem">
+      <EmptyState
+        title={$t('groups.emptyTitle')}
+        description={$t('groups.emptyDescription')}
+        padding="2.5rem 1rem"
+      >
         <svelte:fragment slot="icon">
-          <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="48"
+            height="48"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
             <circle cx="9" cy="7" r="4"></circle>
             <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
@@ -171,7 +208,18 @@
       <!-- Search -->
       {#if $groupsStore.groups.length > 0}
         <div class="search-wrapper">
-          <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            class="search-icon"
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
@@ -184,10 +232,20 @@
           {#if searchQuery}
             <button
               class="search-clear"
-              on:click={() => searchQuery = ''}
+              on:click={() => (searchQuery = '')}
               title={$t('groups.clearSearch')}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg>
@@ -220,7 +278,10 @@
           <h4 class="groups-section-title">{$t('groups.memberOf')}</h4>
           <div class="groups-grid">
             {#each filteredMemberGroups as group (group.uuid)}
-              {@render groupCard(group, `${$t('groups.owner')}: ${group.owner.full_name || group.owner.email}`)}
+              {@render groupCard(
+                group,
+                `${$t('groups.owner')}: ${group.owner.full_name || group.owner.email}`
+              )}
             {/each}
           </div>
         </div>

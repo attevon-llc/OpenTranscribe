@@ -87,7 +87,8 @@
       }
 
       const speakerLabel = segment.speaker_label || segment.speaker?.name || '';
-      const displayName = speakerMapping.get(speakerLabel) || segment.speaker?.display_name || speakerLabel;
+      const displayName =
+        speakerMapping.get(speakerLabel) || segment.speaker?.display_name || speakerLabel;
       if (includesAny(speakerLabel, view)) {
         matches.push({ segmentIndex, start: 0, length: speakerLabel.length, type: 'speaker' });
       }
@@ -267,7 +268,12 @@
     if (!match) return;
     const segment = transcriptSegments[match.segmentIndex];
     if (!segment) return;
-    dispatch('navigateToMatch', { match, segment, segmentIndex: match.segmentIndex, autoSeek: true });
+    dispatch('navigateToMatch', {
+      match,
+      segment,
+      segmentIndex: match.segmentIndex,
+      autoSeek: true,
+    });
   }
 
   // Renaming a speaker changes what `computeMatches` produces without changing the
@@ -282,7 +288,12 @@
   // When the page appends newly loaded segments or a speaker is renamed, re-index and (if
   // the user pressed "next" past the loaded window) advance to the first newly revealed
   // match.
-  function syncAfterSegmentsChange(visible: boolean, query: string, segmentCount: number, signature: string) {
+  function syncAfterSegmentsChange(
+    visible: boolean,
+    query: string,
+    segmentCount: number,
+    signature: string
+  ) {
     if (!visible || !query.trim()) return;
     if (segmentCount === lastSegmentCount && signature === lastSpeakerNameSignature) return;
     lastSpeakerNameSignature = signature;
@@ -303,14 +314,22 @@
     }
   }
 
-  $: syncAfterSegmentsChange(isVisible, searchQuery, transcriptSegments.length, speakerNameSignature);
+  $: syncAfterSegmentsChange(
+    isVisible,
+    searchQuery,
+    transcriptSegments.length,
+    speakerNameSignature
+  );
 
   // ---- Counter / status presentation ----------------------------------------
 
   $: moreAvailable = hasMoreSegments && (backendTotal ?? 0) > 0;
   $: counterText = (() => {
     if (totalMatches > 0) {
-      const base = $t('transcriptSearch.matchCounter', { current: currentMatch, total: totalMatches });
+      const base = $t('transcriptSearch.matchCounter', {
+        current: currentMatch,
+        total: totalMatches,
+      });
       return moreAvailable ? `${base}+` : base;
     }
     if (searchQuery.trim() && !backendLoading) {
@@ -321,7 +340,10 @@
     return '';
   })();
   $: noResults =
-    !!searchQuery.trim() && totalMatches === 0 && !backendLoading && !(backendTotal && backendTotal > 0);
+    !!searchQuery.trim() &&
+    totalMatches === 0 &&
+    !backendLoading &&
+    !(backendTotal && backendTotal > 0);
   $: statusText = backendLoading ? $t('transcriptSearch.searchingAll') : '';
 
   // ---- Ctrl+F open / Escape close -------------------------------------------
@@ -406,20 +428,60 @@
       title={$t('transcriptSearch.jumpToMatchTitle')}
       aria-label={$t('transcriptSearch.jumpToMatchAriaLabel')}
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <polygon points="5 3 19 12 5 21 5 3"></polygon>
       </svg>
     </button>
-    <button class="close-button" on:click={closeSearch} title={$t('transcriptSearch.closeSearchTitle')} aria-label={$t('transcriptSearch.closeSearchTitle')}>
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <button
+      class="close-button"
+      on:click={closeSearch}
+      title={$t('transcriptSearch.closeSearchTitle')}
+      aria-label={$t('transcriptSearch.closeSearchTitle')}
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <path d="M18 6L6 18M6 6l12 12" />
       </svg>
     </button>
   </div>
 {:else}
   <div class="search-trigger">
-    <button class="search-trigger-button" on:click={openSearch} title={$t('transcriptSearch.searchButtonTitle')} {disabled}>
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <button
+      class="search-trigger-button"
+      on:click={openSearch}
+      title={$t('transcriptSearch.searchButtonTitle')}
+      {disabled}
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <circle cx="11" cy="11" r="8"></circle>
         <path d="M21 21l-4.35-4.35"></path>
       </svg>

@@ -61,9 +61,13 @@
         </div>
         <div class="facts">
           <span>
-            {$t('settings.localModels.size', { size: formatModelBytes(entry.approx_bytes, locale) })}
+            {$t('settings.localModels.size', {
+              size: formatModelBytes(entry.approx_bytes, locale),
+            })}
           </span>
-          <span>{$t('settings.localModels.languageCount', { languages: entry.language_count })}</span>
+          <span>
+            {$t('settings.localModels.languageCount', { languages: entry.language_count })}
+          </span>
           <a href={entry.model_card_url} target="_blank" rel="noopener noreferrer external">
             {$t('settings.localModels.streaming.modelCard')}
           </a>

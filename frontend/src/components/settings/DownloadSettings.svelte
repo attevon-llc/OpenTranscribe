@@ -14,7 +14,7 @@
     getDownloadSystemDefaults,
     DEFAULT_DOWNLOAD_SETTINGS,
     type DownloadSettings,
-    type DownloadSystemDefaults
+    type DownloadSystemDefaults,
   } from '$lib/api/downloadSettings';
 
   const dispatch = createEventDispatcher();
@@ -62,7 +62,7 @@
     try {
       const [settings, defaults] = await Promise.all([
         getDownloadSettings(),
-        getDownloadSystemDefaults()
+        getDownloadSystemDefaults(),
       ]);
       applySettings(settings);
       systemDefaults = defaults;
@@ -190,18 +190,10 @@
 
     <!-- Action Buttons -->
     <div class="form-actions">
-      <button
-        class="btn btn-secondary"
-        on:click={resetToDefaults}
-        disabled={resetting || saving}
-      >
+      <button class="btn btn-secondary" on:click={resetToDefaults} disabled={resetting || saving}>
         {resetting ? $t('settings.download.resetting') : $t('settings.download.resetToDefaults')}
       </button>
-      <button
-        class="btn btn-primary"
-        on:click={saveSettings}
-        disabled={!settingsChanged || saving}
-      >
+      <button class="btn btn-primary" on:click={saveSettings} disabled={!settingsChanged || saving}>
         {saving ? $t('settings.download.saving') : $t('settings.download.saveSettings')}
       </button>
     </div>
@@ -223,9 +215,6 @@
     gap: var(--space-5);
   }
 
-
-
-
   .form-select {
     width: 100%;
     padding-inline-end: var(--space-10);
@@ -236,8 +225,6 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
-
-
 
   .form-actions {
     display: flex;

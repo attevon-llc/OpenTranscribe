@@ -76,7 +76,9 @@
       : $t(STATUS_KEYS[view.status]);
   // Screen readers hear progress in 10% steps, not every tick.
   $: announced =
-    measured && view.percent !== null ? progressText(Math.floor(view.percent / 10) * 10) : statusText;
+    measured && view.percent !== null
+      ? progressText(Math.floor(view.percent / 10) * 10)
+      : statusText;
   $: shownError = errorText || (view.errorKey ? $t(view.errorKey) : '');
 </script>
 
@@ -84,7 +86,7 @@
   <div class="row-main">
     <div class="identity">
       <span class="model-name">{entry.display_name}</span>
-      <Badge variant={variant}>{statusText}</Badge>
+      <Badge {variant}>{statusText}</Badge>
       <Badge variant={entry.commercial_use ? 'default' : 'warning'} title={entry.licence_id}>
         {entry.commercial_use
           ? entry.licence_id
@@ -104,7 +106,9 @@
       <span class="sr-only" role="status" aria-live="polite">{announced}</span>
     </div>
     <div class="facts">
-      <span>{$t('settings.localModels.size', { size: formatModelBytes(entry.approx_bytes, locale) })}</span>
+      <span>
+        {$t('settings.localModels.size', { size: formatModelBytes(entry.approx_bytes, locale) })}
+      </span>
       <span>{$t('settings.localModels.vram', { gb: entry.vram_hint_gb })}</span>
       <span>{$t(FAMILY_KEYS[entry.family])}</span>
       <span>{$t(LANGUAGE_KEYS[entry.language_support])}</span>

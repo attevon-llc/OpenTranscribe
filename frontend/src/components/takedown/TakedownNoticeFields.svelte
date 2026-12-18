@@ -63,8 +63,7 @@
       bind:value={draft.basis}
       maxlength={BASIS_MAX_LENGTH}
       rows="3"
-      {disabled}
-    ></textarea>
+      {disabled}></textarea>
     <span class="help">{$t('takedown.fields.basisHelp')}</span>
   </label>
 </div>

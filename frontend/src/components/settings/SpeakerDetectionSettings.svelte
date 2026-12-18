@@ -9,7 +9,7 @@
     type DiarizationSource,
     type TranscriptionSettings,
     type TranscriptionSettingsUpdate,
-    type TranscriptionSystemDefaults
+    type TranscriptionSystemDefaults,
   } from '$lib/api/transcriptionSettings';
   import { ASRSettingsApi } from '$lib/api/asrSettings';
   import { getPipelineView, type PipelineView } from '$lib/api/pipeline';
@@ -18,7 +18,7 @@
     diarizerChoices,
     savedProviderRows,
     type DiarizerChoice,
-    type SavedProviderRow
+    type SavedProviderRow,
   } from '$lib/settings/asrCapabilities';
   import { speakerSaveErrorKey } from '$lib/settings/pipelineIssues';
   import { toastStore } from '$stores/app/toast';
@@ -36,7 +36,10 @@
   let originalDiarizationAsrConfigUuid: string | null = null;
 
   // Deployment-owned: hidden here, and the server ignores writes to it.
-  $: diarizationSourceEnabled = isCapabilityEnabled($capabilities, 'transcription.diarization_source');
+  $: diarizationSourceEnabled = isCapabilityEnabled(
+    $capabilities,
+    'transcription.diarization_source'
+  );
   // The key routes 404 unless the deployment lets users bring their own provider keys.
   $: pyannoteKeyEnabled = isCapabilityEnabled($capabilities, 'asr.user_providers');
 
@@ -79,7 +82,7 @@
     try {
       const [settings, catalog] = await Promise.all([
         ASRSettingsApi.getSettings(),
-        ASRSettingsApi.getProviders()
+        ASRSettingsApi.getProviders(),
       ]);
       saved = savedProviderRows(
         settings.configurations,

@@ -74,17 +74,38 @@
 {#if visible}
   <!-- Non-modal and never takes focus: a labelled region, not a dialog (WAI-ARIA APG dialog
        pattern requires focus management and Escape, which a corner notice must not steal). -->
-  <div class="prompt" role="region" aria-labelledby="usage-report-prompt-title" data-testid="usage-report-prompt">
+  <div
+    class="prompt"
+    role="region"
+    aria-labelledby="usage-report-prompt-title"
+    data-testid="usage-report-prompt"
+  >
     <h2 id="usage-report-prompt-title" class="title">{$t('settings.usageReport.prompt.title')}</h2>
     <p class="body">{$t('settings.usageReport.prompt.body')}</p>
     <div class="actions">
-      <button type="button" class="btn btn-primary btn-sm" disabled={busy} data-testid="usage-report-prompt-enable" on:click={enable}>
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        disabled={busy}
+        data-testid="usage-report-prompt-enable"
+        on:click={enable}
+      >
         {$t('settings.usageReport.prompt.enable')}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" data-testid="usage-report-prompt-dismiss" on:click={dismiss}>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        data-testid="usage-report-prompt-dismiss"
+        on:click={dismiss}
+      >
         {$t('settings.usageReport.prompt.dismiss')}
       </button>
-      <button type="button" class="link" data-testid="usage-report-prompt-details" on:click={details}>
+      <button
+        type="button"
+        class="link"
+        data-testid="usage-report-prompt-details"
+        on:click={details}
+      >
         {$t('settings.usageReport.prompt.details')}
       </button>
     </div>

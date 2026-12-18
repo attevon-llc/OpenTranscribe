@@ -116,12 +116,20 @@
     </table>
     <div class="notify-row">
       {#if notice.links.some((l) => inForce(l.status))}
-        <button class="btn btn-secondary" disabled={busy !== ''} on:click={() => notify('quarantined')}>
+        <button
+          class="btn btn-secondary"
+          disabled={busy !== ''}
+          on:click={() => notify('quarantined')}
+        >
           {$t('takedown.admin.notifyOwners')}
         </button>
       {/if}
       {#if notice.links.some((l) => l.status === 'released')}
-        <button class="btn btn-secondary" disabled={busy !== ''} on:click={() => notify('released')}>
+        <button
+          class="btn btn-secondary"
+          disabled={busy !== ''}
+          on:click={() => notify('released')}
+        >
           {$t('takedown.admin.notifyRestored')}
         </button>
       {/if}

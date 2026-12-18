@@ -31,7 +31,11 @@
   <div class="section-header">
     <h4 id="llm-connections-heading">{$t('llm.connections.list.title')}</h4>
     {#if !isEmpty}
-      <button type="button" class="btn btn-primary create-config-button" on:click={() => dispatch('add')}>
+      <button
+        type="button"
+        class="btn btn-primary create-config-button"
+        on:click={() => dispatch('add')}
+      >
         <MenuIcon name="plus" size={16} />
         {$t('llm.connections.list.add')}
       </button>
@@ -103,7 +107,11 @@
       title={$t('llm.connections.empty.title')}
       description={$t('llm.connections.empty.body')}
     >
-      <button type="button" class="btn btn-primary create-first-config-btn" on:click={() => dispatch('add')}>
+      <button
+        type="button"
+        class="btn btn-primary create-first-config-btn"
+        on:click={() => dispatch('add')}
+      >
         <MenuIcon name="plus" size={16} />
         {$t('llm.connections.empty.add')}
       </button>

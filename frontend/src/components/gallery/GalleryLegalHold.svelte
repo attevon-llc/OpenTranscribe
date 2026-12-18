@@ -37,9 +37,9 @@
 
   $: singleLabel =
     targets.length === 1
-      ? (files.find((f) => f.uuid === targets[0])?.title ??
+      ? files.find((f) => f.uuid === targets[0])?.title ??
         files.find((f) => f.uuid === targets[0])?.filename ??
-        '')
+        ''
       : '';
 
   function placed(event: CustomEvent<{ fileUuids: string[] }>) {

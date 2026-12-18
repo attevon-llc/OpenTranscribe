@@ -7,7 +7,13 @@
   import axiosInstance, { isRequestCancelled } from '$lib/axios';
   import { t } from '$stores/app/locale';
   import { getErrorMessage, getErrorStatus, searchSyntaxErrorKey } from '$lib/utils/apiError';
-  import { searchStore, type SearchResponse, type SearchOccurrence, type SearchSource, SEARCH_SOURCES } from '$stores/search/search';
+  import {
+    searchStore,
+    type SearchResponse,
+    type SearchOccurrence,
+    type SearchSource,
+    SEARCH_SOURCES,
+  } from '$stores/search/search';
   import SearchResultsBody from '$components/search/SearchResultsBody.svelte';
   import TranscriptViewModal from '$components/transcript/TranscriptViewModal.svelte';
   import SearchPagination from '$components/search/SearchPagination.svelte';
@@ -31,7 +37,7 @@
     searchCacheKey,
     applyFilterDetail,
     resetStoreFilters,
-    type FilterSidebarDetail
+    type FilterSidebarDetail,
   } from '$lib/mediaSearch/searchParams';
   import { openPreviewMedia, speakerAtTime } from '$lib/mediaSearch/previewMedia';
   import { dateRangeFromStore, searchRestoreAction } from '$lib/mediaSearch/restoreState';
@@ -79,10 +85,17 @@
     filterSelectedCollectionId !== null ||
     filterSelectedLanguage !== null ||
     filterDateRange.from !== null ||
-    filterDurationRange.min !== null || filterDurationRange.max !== null;
+    filterDurationRange.min !== null ||
+    filterDurationRange.max !== null;
 
   // Sticky preview player state
-  let previewData: { fileUuid: string; title: string; startTime: number; speaker: string; contentType: string } | null = null;
+  let previewData: {
+    fileUuid: string;
+    title: string;
+    startTime: number;
+    speaker: string;
+    contentType: string;
+  } | null = null;
   // `playing` follows the real player (native play/pause; `ended` also reports pause), so a
   // result card shows pause only while audio is actually running.
   let activePreview: { fileUuid: string; startTime: number; playing: boolean } | null = null;
@@ -90,7 +103,8 @@
   // The player brings Video.js (about 56 KB gzip), so it is fetched with the first preview, in
   // parallel with that preview's stream URL, not with the page (issue #1327). The bundle gate
   // fails if it ever becomes a static import of this route again.
-  type PreviewPlayerComponent = typeof import('$components/player/FloatingPreviewPlayer.svelte').default;
+  type PreviewPlayerComponent =
+    typeof import('$components/player/FloatingPreviewPlayer.svelte').default;
   let FloatingPreviewPlayer: PreviewPlayerComponent | null = null;
   let previewPlayerLoad: Promise<PreviewPlayerComponent | null> | null = null;
 
@@ -158,7 +172,7 @@
   function findSpeakerAtTime(time: number): string {
     if (!previewData) return '';
     // Find the matching file in results to get all occurrences
-    const hit = $searchStore.results.find(r => r.file_uuid === previewData!.fileUuid);
+    const hit = $searchStore.results.find((r) => r.file_uuid === previewData!.fileUuid);
     if (!hit) return previewData.speaker || '';
     return speakerAtTime(hit.occurrences, time, previewData.speaker || '');
   }
@@ -206,7 +220,7 @@
       {
         lastSearchParams: $searchStore.lastSearchParams,
         resultsLength: $searchStore.results.length,
-        query: $searchStore.query
+        query: $searchStore.query,
       }
     );
     if (restore === 'reuse-cached') {
@@ -245,11 +259,14 @@
     });
 
     // Check neural search availability
-    axiosInstance.get('/search/models/neural').then((res) => {
-      neuralSearchActive = !!(res.data?.neural_enabled && res.data?.active_model_id);
-    }).catch(() => {
-      neuralSearchActive = false;
-    });
+    axiosInstance
+      .get('/search/models/neural')
+      .then((res) => {
+        neuralSearchActive = !!(res.data?.neural_enabled && res.data?.active_model_id);
+      })
+      .catch(() => {
+        neuralSearchActive = false;
+      });
   });
 
   function buildSearchParamsString(query: string, pageNum: number): string {
@@ -599,7 +616,17 @@
       <header class="search-header">
         <div class="search-title-row">
           <a href={resolve('/')} class="back-to-gallery" title={$t('nav.backToGallery')}>
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
           </a>
@@ -613,8 +640,23 @@
             on:clear={handleClearSearch}
             placeholder={$t('searchPage.placeholder')}
           />
-          <button class="search-btn" on:click={handleSearch} disabled={$searchStore.isLoading} aria-label={$t('searchPage.search')}>
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <button
+            class="search-btn"
+            on:click={handleSearch}
+            disabled={$searchStore.isLoading}
+            aria-label={$t('searchPage.search')}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
@@ -657,14 +699,25 @@
         {#if showTranscriptSection && $searchStore.query && !$searchStore.isLoading && $searchStore.totalResults >= 0 && $searchStore.results.length > 0}
           <div class="results-info">
             <span class="result-summary">
-              {$t($searchStore.totalFilesEstimated ? 'search.results' : 'search.resultsExact', { count: $searchStore.totalFiles, time: formatSearchTime($searchStore.searchTimeMs) })}
+              {$t($searchStore.totalFilesEstimated ? 'search.results' : 'search.resultsExact', {
+                count: $searchStore.totalFiles,
+                time: formatSearchTime($searchStore.searchTimeMs),
+              })}
             </span>
             <div class="results-controls">
               <!-- Neural search status indicator -->
               {#if neuralSearchActive !== null}
-                <div class="neural-status" class:active={neuralSearchActive} title={neuralSearchActive ? $t('search.neuralActive') : $t('search.neuralInactiveTooltip')}>
+                <div
+                  class="neural-status"
+                  class:active={neuralSearchActive}
+                  title={neuralSearchActive
+                    ? $t('search.neuralActive')
+                    : $t('search.neuralInactiveTooltip')}
+                >
                   <span class="neural-dot"></span>
-                  <span class="neural-label">{neuralSearchActive ? $t('search.neuralActive') : $t('search.neuralInactive')}</span>
+                  <span class="neural-label">
+                    {neuralSearchActive ? $t('search.neuralActive') : $t('search.neuralInactive')}
+                  </span>
                 </div>
               {/if}
               <!-- Search Mode Toggle -->
@@ -721,7 +774,17 @@
           <CardGridSkeleton variant="search" count={6} />
         {:else if $searchStore.error}
           <div class="state-container error">
-            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="40"
+              height="40"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <circle cx="12" cy="12" r="10"></circle>
               <line x1="12" y1="8" x2="12" y2="12"></line>
               <line x1="12" y1="16" x2="12.01" y2="16"></line>
@@ -730,7 +793,18 @@
           </div>
         {:else if !$searchStore.query}
           <div class="state-container welcome">
-            <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="empty-icon">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="56"
+              height="56"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="empty-icon"
+            >
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
@@ -741,7 +815,18 @@
         {:else if !hasAnySourceSelected}
           <!-- J-760-8: a deliberate, reachable state — not an error. -->
           <div class="state-container">
-            <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="empty-icon">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="56"
+              height="56"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="empty-icon"
+            >
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
@@ -764,7 +849,8 @@
             {activePreview}
             {panelMode}
             matchListOpen={$searchStore.matchListOpen}
-            on:setMatchListsOpen={(e) => searchStore.setMatchListsOpen(e.detail.fileUuids, e.detail.open)}
+            on:setMatchListsOpen={(e) =>
+              searchStore.setMatchListsOpen(e.detail.fileUuids, e.detail.open)}
             on:filterTag={handleFilterByTag}
             on:filterCollection={handleFilterByCollection}
             on:openMatch={handleOpenSummaryMatch}
@@ -819,7 +905,7 @@
     searchQuery={$searchStore.query}
     searchQueryMatch={$searchStore.queryMatch}
     occurrences={transcriptModalOccurrences}
-    on:close={() => transcriptModalOpen = false}
+    on:close={() => (transcriptModalOpen = false)}
   />
 
   {#if summaryModalFileUuid !== null}
@@ -887,7 +973,9 @@
     color: var(--text-secondary);
     text-decoration: none;
     flex-shrink: 0;
-    transition: background var(--duration-fast), color var(--duration-fast);
+    transition:
+      background var(--duration-fast),
+      color var(--duration-fast);
   }
 
   .back-to-gallery:hover {
@@ -1198,8 +1286,13 @@
   }
 
   @keyframes pulse-dot {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.4;
+    }
   }
 
   .neural-label {

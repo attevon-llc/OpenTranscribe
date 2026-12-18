@@ -28,8 +28,7 @@
   $: rows = Array.from({ length: count });
 
   /** Deterministic width variation, so rows read as text rather than as bars. */
-  const width = (i: number, base: number, spread: number) =>
-    `${base + ((i * 17) % spread)}%`;
+  const width = (i: number, base: number, spread: number) => `${base + ((i * 17) % spread)}%`;
 </script>
 
 <div class="file-list" role="status" aria-busy="true" aria-live="polite">
@@ -54,7 +53,9 @@
         <div class="list-cell"><div class="skel-check shimmer"></div></div>
       {/if}
       <div class="list-cell"><div class="skel-icon shimmer"></div></div>
-      <div class="list-cell"><div class="skel-bar shimmer" style="width: {width(i, 55, 35)}"></div></div>
+      <div class="list-cell">
+        <div class="skel-bar shimmer" style="width: {width(i, 55, 35)}"></div>
+      </div>
       <div class="list-cell list-cell-speakers">
         <div class="skel-bar shimmer" style="width: {width(i, 40, 30)}"></div>
       </div>

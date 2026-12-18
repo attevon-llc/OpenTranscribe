@@ -52,7 +52,9 @@
       await load(false);
       expanded = account.uuid;
     } catch (err: unknown) {
-      toastStore.error(getErrorMessage(err, $t('settings.serviceTokens.toast.accountCreateFailed')));
+      toastStore.error(
+        getErrorMessage(err, $t('settings.serviceTokens.toast.accountCreateFailed'))
+      );
     } finally {
       creating = false;
     }
@@ -69,7 +71,11 @@
   </div>
 
   <form class="add-account" on:submit|preventDefault={createAccount}>
-    <FormField id="svc-account-name" label={$t('settings.serviceTokens.accountName')} labelSize="sm">
+    <FormField
+      id="svc-account-name"
+      label={$t('settings.serviceTokens.accountName')}
+      labelSize="sm"
+    >
       <input
         id="svc-account-name"
         type="text"
@@ -128,7 +134,12 @@
       {/each}
     </ul>
     {#if nextCursor}
-      <button type="button" class="btn btn-secondary" disabled={loading} on:click={() => load(true)}>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        disabled={loading}
+        on:click={() => load(true)}
+      >
         {$t('common.loadMore')}
       </button>
     {/if}

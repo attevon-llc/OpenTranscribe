@@ -135,7 +135,9 @@
         disabled={locked}
         onclick={() => onpromote?.()}
       >
-        {busy === 'promote' ? $t('tags.manager.action.promoting') : $t('tags.manager.action.promote')}
+        {busy === 'promote'
+          ? $t('tags.manager.action.promoting')
+          : $t('tags.manager.action.promote')}
       </button>
     {/if}
     {#if allWritable}
@@ -154,7 +156,9 @@
     impact={mergePreview}
     loading={previewLoading}
     description={survivor ? $t('tags.manager.bulk.mergeInto', { name: survivor.name }) : undefined}
-    confirmLabel={busy === 'merge' ? $t('tags.manager.action.merging') : $t('tags.manager.action.merge')}
+    confirmLabel={busy === 'merge'
+      ? $t('tags.manager.action.merging')
+      : $t('tags.manager.action.merge')}
     cancelLabel={$t('tags.manager.action.cancel')}
     confirmDisabled={locked || !survivorUuid}
     cancelDisabled={locked}
@@ -166,7 +170,9 @@
     impact={deletePreview}
     presentation="dialog"
     subject={tags.map((tag) => tag.name).join(', ')}
-    confirmLabel={busy === 'delete' ? $t('tags.manager.action.deleting') : $t('tags.manager.action.delete')}
+    confirmLabel={busy === 'delete'
+      ? $t('tags.manager.action.deleting')
+      : $t('tags.manager.action.delete')}
     cancelLabel={$t('tags.manager.action.cancel')}
     confirmDisabled={locked}
     onconfirm={() => onconfirmdelete?.()}

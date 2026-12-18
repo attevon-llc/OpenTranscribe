@@ -121,7 +121,9 @@
       <div class="config-url" dir="ltr">{config.base_url}</div>
     {/if}
     {#if !own && config.owner_name}
-      <div class="shared-by">{$t('settings.llmProvider.sharedBy', { name: config.owner_name })}</div>
+      <div class="shared-by">
+        {$t('settings.llmProvider.sharedBy', { name: config.owner_name })}
+      </div>
     {/if}
 
     <div class="facts">
@@ -142,7 +144,9 @@
             {/each}
           </ul>
         {:else}
-          <span class="tasks-none">{isDefault ? $t('llm.connections.card.allTasks') : $t('llm.connections.card.noTasks')}</span>
+          <span class="tasks-none">
+            {isDefault ? $t('llm.connections.card.allTasks') : $t('llm.connections.card.noTasks')}
+          </span>
         {/if}
       {/if}
     </div>
@@ -170,7 +174,9 @@
             onchange={() => dispatch('share', config)}
             disabled={busy}
           />
-          <label class="toggle-text" for="share-config-{config.uuid}">{$t('settings.llmProvider.shareGlobally')}</label>
+          <label class="toggle-text" for="share-config-{config.uuid}">
+            {$t('settings.llmProvider.shareGlobally')}
+          </label>
         </div>
       </div>
     {/if}

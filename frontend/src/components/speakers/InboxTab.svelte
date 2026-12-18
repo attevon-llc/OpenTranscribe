@@ -5,10 +5,7 @@
   import VoiceReviewSection from '$components/speakers/VoiceReviewSection.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import ListRowSkeleton from '$components/ui/ListRowSkeleton.svelte';
-  import type {
-    SpeakerInboxItem as InboxItem,
-    SpeakerProfile
-  } from '$lib/types/speakerCluster';
+  import type { SpeakerInboxItem as InboxItem, SpeakerProfile } from '$lib/types/speakerCluster';
 
   export let loadingInbox = false;
   export let inboxItems: InboxItem[] = [];
@@ -31,9 +28,23 @@
   {#if loadingInbox}
     <ListRowSkeleton count={5} size="compact" />
   {:else if inboxItems.length === 0 && voiceReviewCount === 0}
-    <EmptyState title={$t('speakers.inbox.emptyTitle')} description={profiles.length > 0 ? $t('speakers.inbox.emptyAllVerified') : $t('speakers.inbox.emptyNoProfiles')} padding="60px 20px">
+    <EmptyState
+      title={$t('speakers.inbox.emptyTitle')}
+      description={profiles.length > 0
+        ? $t('speakers.inbox.emptyAllVerified')
+        : $t('speakers.inbox.emptyNoProfiles')}
+      padding="60px 20px"
+    >
       <svelte:fragment slot="icon">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--success-text); opacity: 0.7;">
+        <svg
+          width="48"
+          height="48"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          style="color: var(--success-text); opacity: 0.7;"
+        >
           <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
         </svg>
       </svelte:fragment>

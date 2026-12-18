@@ -42,7 +42,9 @@
               <span class="chip">{$t('settings.asrPolicy.accessKeySet')}</span>
             {/if}
             {#if cred.owner_name}
-              <span class="muted">{$t('settings.asrProvider.sharedBy', { name: cred.owner_name })}</span>
+              <span class="muted">
+                {$t('settings.asrProvider.sharedBy', { name: cred.owner_name })}
+              </span>
             {/if}
           </li>
         {/each}

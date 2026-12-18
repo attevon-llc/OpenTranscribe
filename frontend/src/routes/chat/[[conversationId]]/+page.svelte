@@ -585,7 +585,11 @@
             on:disambiguate={handleDisambiguateSpeaker}
           />
         {:else}
-          <ChatEmptyState {llmAvailable} llmSettingsUnavailable={$isLLMSettingsUnavailable} on:suggestion={handleSuggestion} />
+          <ChatEmptyState
+            {llmAvailable}
+            llmSettingsUnavailable={$isLLMSettingsUnavailable}
+            on:suggestion={handleSuggestion}
+          />
         {/if}
       </div>
 

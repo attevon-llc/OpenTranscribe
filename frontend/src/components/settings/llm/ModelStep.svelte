@@ -74,7 +74,9 @@
   <FormField
     id="model-name"
     label={$t('llm.connections.model.name')}
-    hint={connectFields(provider).aws ? $t('llm.bedrock.modelHelp') : $t('llm.connections.model.manualHelp')}
+    hint={connectFields(provider).aws
+      ? $t('llm.bedrock.modelHelp')
+      : $t('llm.connections.model.manualHelp')}
     required
     labelSize="base"
     let:describedby
@@ -177,7 +179,13 @@
 
   <ExpandableSection title={$t('llm.connections.model.advanced')} bind:expanded={advancedOpen}>
     <div class="advanced form-stack">
-      <FormField id="max-tokens" label={$t('llm.maxTokens')} hint={$t('llm.maxTokensHelp')} labelSize="base" let:describedby>
+      <FormField
+        id="max-tokens"
+        label={$t('llm.maxTokens')}
+        hint={$t('llm.maxTokensHelp')}
+        labelSize="base"
+        let:describedby
+      >
         <input
           type="number"
           id="max-tokens"

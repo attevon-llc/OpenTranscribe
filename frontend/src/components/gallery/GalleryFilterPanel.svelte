@@ -63,16 +63,16 @@
     <div class="filter-content">
       <FilterSidebar
         bind:this={filterSidebarRef}
-        searchQuery={searchQuery}
-        selectedTags={selectedTags}
-        selectedSpeakers={selectedSpeakers}
-        selectedCollectionId={selectedCollectionId}
-        dateRange={dateRange}
-        durationRange={durationRange}
-        selectedFileTypes={selectedFileTypes}
-        selectedStatuses={selectedStatuses}
-        ownershipFilter={ownershipFilter}
-        selectedOwners={selectedOwners}
+        {searchQuery}
+        {selectedTags}
+        {selectedSpeakers}
+        {selectedCollectionId}
+        {dateRange}
+        {durationRange}
+        {selectedFileTypes}
+        {selectedStatuses}
+        {ownershipFilter}
+        {selectedOwners}
         on:filter
         on:reset
       >

@@ -229,7 +229,7 @@
     if (typeof obj === 'string') {
       count += countInText(obj, searchTerm);
     } else if (Array.isArray(obj)) {
-      obj.forEach(item => {
+      obj.forEach((item) => {
         count += countMatchesRecursive(item, searchTerm);
       });
     } else if (isRecord(obj)) {
@@ -268,12 +268,14 @@
   function scrollToCurrentMatch() {
     // Wait for the DOM to update with new highlighting
     setTimeout(() => {
-      const currentMatch = document.querySelector(`[data-match-index="${currentMatchIndex}"].current-match`);
+      const currentMatch = document.querySelector(
+        `[data-match-index="${currentMatchIndex}"].current-match`
+      );
       if (currentMatch) {
         currentMatch.scrollIntoView({
           behavior: 'smooth',
           block: 'center',
-          inline: 'nearest'
+          inline: 'nearest',
         });
       } else {
         // Fallback: find any current-match element
@@ -282,7 +284,7 @@
           fallbackMatch.scrollIntoView({
             behavior: 'smooth',
             block: 'center',
-            inline: 'nearest'
+            inline: 'nearest',
           });
         }
       }
@@ -350,14 +352,18 @@
   function buildDisclaimer(): string {
     let disclaimer = $t('summary.aiDisclaimer');
     if (summary?.metadata) {
-      disclaimer += ' ' + $t('summary.generatedBy', {
-        provider: summary.metadata.provider,
-        model: summary.metadata.model,
-      });
-      if (summary.metadata.processing_time_ms) {
-        disclaimer += ' ' + $t('summary.processingTime', {
-          time: (summary.metadata.processing_time_ms / 1000).toFixed(1),
+      disclaimer +=
+        ' ' +
+        $t('summary.generatedBy', {
+          provider: summary.metadata.provider,
+          model: summary.metadata.model,
         });
+      if (summary.metadata.processing_time_ms) {
+        disclaimer +=
+          ' ' +
+          $t('summary.processingTime', {
+            time: (summary.metadata.processing_time_ms / 1000).toFixed(1),
+          });
       }
     }
     return disclaimer;
@@ -398,117 +404,118 @@
 </script>
 
 <div class="summary-modal-wrapper">
-<BaseModal {isOpen} onClose={handleClose} size="2xl">
-      <svelte:fragment slot="header">
-        <h2 class="modal-title">{$t('summary.modalTitle', { fileName })}</h2>
-        {#if summary}
-          <div class="header-actions">
-              {#if !$supportSessionGate.active}
-              <button
-                class="copy-button-header"
-                class:copied={copyStatus === 'copied'}
-                on:click={handleCopy}
-                disabled={copyStatus === 'copying'}
-                aria-label={$t('summary.copySummaryLabel')}
-                title={copyStatus === 'copied' ? $t('summary.copiedToClipboard') : $t('summary.copySummaryMarkdown')}
-              >
-                {#if copyStatus === 'copied'}
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                    <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
-                  </svg>
-                  {copyButtonText}
-                {:else}
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                    <path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"/>
-                    <path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0h-3z"/>
-                  </svg>
-                  {copyButtonText}
-                {/if}
-              </button>
+  <BaseModal {isOpen} onClose={handleClose} size="2xl">
+    <svelte:fragment slot="header">
+      <h2 class="modal-title">{$t('summary.modalTitle', { fileName })}</h2>
+      {#if summary}
+        <div class="header-actions">
+          {#if !$supportSessionGate.active}
+            <button
+              class="copy-button-header"
+              class:copied={copyStatus === 'copied'}
+              on:click={handleCopy}
+              disabled={copyStatus === 'copying'}
+              aria-label={$t('summary.copySummaryLabel')}
+              title={copyStatus === 'copied'
+                ? $t('summary.copiedToClipboard')
+                : $t('summary.copySummaryMarkdown')}
+            >
+              {#if copyStatus === 'copied'}
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                  <path
+                    d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"
+                  />
+                </svg>
+                {copyButtonText}
+              {:else}
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                  <path
+                    d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"
+                  />
+                  <path
+                    d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0h-3z"
+                  />
+                </svg>
+                {copyButtonText}
               {/if}
+            </button>
+          {/if}
 
-              <!-- Reprocess button when summary exists and LLM is available -->
-              {#if llmAvailable}
-                <button
-                  class="reprocess-button-header"
-                  on:click={reprocessSummary}
-                  disabled={generating || $frozen}
-                  aria-label={$t('summary.reprocessLabel')}
-                  aria-describedby={$frozen ? 'summary-frozen-note' : undefined}
-                  title={$frozen ? $t('holds.frozenControl') : $t('summary.regenerateSummaryTooltip')}
-                >
-                  {#if generating}
-                    <Spinner size="small" />
-                  {:else}
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                      <path d="M11.534 7h3.932a.25.25 0 0 1 .192.41l-1.966 2.36a.25.25 0 0 1-.384 0l-1.966-2.36a.25.25 0 0 1 .192-.41zm-11 2h3.932a.25.25 0 0 0 .192-.41L2.692 6.23a.25.25 0 0 0-.384 0L.342 8.59A.25.25 0 0 0 .534 9z"/>
-                      <path fill-rule="evenodd" d="M8 3c-1.552 0-2.94.707-3.857 1.818a.5.5 0 1 1-.771-.636A6.002 6.002 0 0 1 13.917 7H12.9A5.002 5.002 0 0 0 8 3zM3.1 9a5.002 5.002 0 0 0 8.757 2.182.5.5 0 1 1 .771.636A6.002 6.002 0 0 1 2.083 9H3.1z"/>
-                    </svg>
-                  {/if}
-                  {$t('summary.reprocess')}
-                </button>
+          <!-- Reprocess button when summary exists and LLM is available -->
+          {#if llmAvailable}
+            <button
+              class="reprocess-button-header"
+              on:click={reprocessSummary}
+              disabled={generating || $frozen}
+              aria-label={$t('summary.reprocessLabel')}
+              aria-describedby={$frozen ? 'summary-frozen-note' : undefined}
+              title={$frozen ? $t('holds.frozenControl') : $t('summary.regenerateSummaryTooltip')}
+            >
+              {#if generating}
+                <Spinner size="small" />
+              {:else}
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                  <path
+                    d="M11.534 7h3.932a.25.25 0 0 1 .192.41l-1.966 2.36a.25.25 0 0 1-.384 0l-1.966-2.36a.25.25 0 0 1 .192-.41zm-11 2h3.932a.25.25 0 0 0 .192-.41L2.692 6.23a.25.25 0 0 0-.384 0L.342 8.59A.25.25 0 0 0 .534 9z"
+                  />
+                  <path
+                    fill-rule="evenodd"
+                    d="M8 3c-1.552 0-2.94.707-3.857 1.818a.5.5 0 1 1-.771-.636A6.002 6.002 0 0 1 13.917 7H12.9A5.002 5.002 0 0 0 8 3zM3.1 9a5.002 5.002 0 0 0 8.757 2.182.5.5 0 1 1 .771.636A6.002 6.002 0 0 1 2.083 9H3.1z"
+                  />
+                </svg>
               {/if}
-          </div>
-        {/if}
-      </svelte:fragment>
+              {$t('summary.reprocess')}
+            </button>
+          {/if}
+        </div>
+      {/if}
+    </svelte:fragment>
 
-      {#if loading}
-        <div class="loading-container">
-          <Spinner size="large" />
-          <p>{$t('summary.loading')}</p>
+    {#if loading}
+      <div class="loading-container">
+        <Spinner size="large" />
+        <p>{$t('summary.loading')}</p>
+      </div>
+    {:else if error}
+      <div class="error-container">
+        <div class="error-icon">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <path d="M12 9v4" />
+            <path d="m12 17 .01 0" />
+          </svg>
         </div>
-      {:else if error}
-        <div class="error-container">
-          <div class="error-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
-              <path d="M12 9v4"/>
-              <path d="m12 17 .01 0"/>
-            </svg>
-          </div>
-          <div class="error-message">
-            <h3>{$t('summary.errorLoading')}</h3>
-            <p>{error}</p>
-          </div>
+        <div class="error-message">
+          <h3>{$t('summary.errorLoading')}</h3>
+          <p>{error}</p>
         </div>
-      {:else}
-        {#if summary}
-          <SummarySearch
-            bind:searchQuery
-            {totalMatches}
-            {currentMatchIndex}
-            disabled={!summary}
-            on:search={({ detail }) => searchQuery = detail.query}
-            on:clearSearch={() => searchQuery = ''}
-            on:keydown={handleSearchKeydown}
-            on:nextMatch={cycleToNextMatch}
-            on:previousMatch={cycleToPreviousMatch}
-          />
-          <div class="summary-scroll-area">
-            <SummaryDisplay
-              {summary}
-              {searchQuery}
-              {currentMatchIndex}
-              {templateOutdated}
-            />
-          </div>
-          <div class="summary-actions-fixed">
-            <SummaryActions
-              {summary}
-              {generating}
-              {llmAvailable}
-              {llmSettingsUnavailable}
-              {canRetry}
-              {summaryStatus}
-              {canGenerate}
-              {summaryEnabledSystem}
-              on:generateSummary={generateSummary}
-              on:retrySummary={retryFailedSummary}
-              on:regenerateWithPrompt={regenerateWithPrompt}
-              on:openSettings={handleClose}
-            />
-          </div>
-        {:else}
+      </div>
+    {:else}
+      {#if summary}
+        <SummarySearch
+          bind:searchQuery
+          {totalMatches}
+          {currentMatchIndex}
+          disabled={!summary}
+          on:search={({ detail }) => (searchQuery = detail.query)}
+          on:clearSearch={() => (searchQuery = '')}
+          on:keydown={handleSearchKeydown}
+          on:nextMatch={cycleToNextMatch}
+          on:previousMatch={cycleToPreviousMatch}
+        />
+        <div class="summary-scroll-area">
+          <SummaryDisplay {summary} {searchQuery} {currentMatchIndex} {templateOutdated} />
+        </div>
+        <div class="summary-actions-fixed">
           <SummaryActions
             {summary}
             {generating}
@@ -516,14 +523,30 @@
             {llmSettingsUnavailable}
             {canRetry}
             {summaryStatus}
+            {canGenerate}
+            {summaryEnabledSystem}
             on:generateSummary={generateSummary}
             on:retrySummary={retryFailedSummary}
             on:regenerateWithPrompt={regenerateWithPrompt}
             on:openSettings={handleClose}
           />
-        {/if}
+        </div>
+      {:else}
+        <SummaryActions
+          {summary}
+          {generating}
+          {llmAvailable}
+          {llmSettingsUnavailable}
+          {canRetry}
+          {summaryStatus}
+          on:generateSummary={generateSummary}
+          on:retrySummary={retryFailedSummary}
+          on:regenerateWithPrompt={regenerateWithPrompt}
+          on:openSettings={handleClose}
+        />
       {/if}
-</BaseModal>
+    {/if}
+  </BaseModal>
 </div>
 
 <style>
@@ -621,7 +644,8 @@
     color: var(--primary-on-surface);
   }
 
-  .loading-container, .error-container {
+  .loading-container,
+  .error-container {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -676,5 +700,4 @@
       padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
     }
   }
-
 </style>

@@ -17,17 +17,17 @@
     voiceprints: 'fileProcessing.step.voiceprints',
     summary: 'fileProcessing.step.summary',
     topics: 'fileProcessing.step.topics',
-    speaker_names: 'fileProcessing.step.speakerNames'
+    speaker_names: 'fileProcessing.step.speakerNames',
   };
   const STATUS_KEYS: Record<Exclude<ProcessingStep['status'], 'done'>, string> = {
     off: 'fileProcessing.status.off',
     not_run: 'fileProcessing.status.notRun',
-    not_recorded: 'fileProcessing.status.notRecorded'
+    not_recorded: 'fileProcessing.status.notRecorded',
   };
   const TIMING_KEYS: Record<NonNullable<ProcessingStep['timing']>, string> = {
     word: 'fileProcessing.timing.word',
     segment: 'fileProcessing.timing.segment',
-    none: 'fileProcessing.timing.none'
+    none: 'fileProcessing.timing.none',
   };
   // The reasons that mean "Whisper ran where Parakeet could have", or that the model could not
   // do the asked task: the others (the user's
@@ -39,7 +39,7 @@
     auto_language_not_supported: 'asrRouting.notice.auto_language_not_supported',
     auto_task_translate: 'asrRouting.notice.auto_task_translate',
     auto_vocabulary: 'asrRouting.notice.auto_vocabulary',
-    translate_unsupported: 'asrRouting.notice.translate_unsupported'
+    translate_unsupported: 'asrRouting.notice.translate_unsupported',
   };
 
   function routingNotice(row: ProcessingStep): string | null {

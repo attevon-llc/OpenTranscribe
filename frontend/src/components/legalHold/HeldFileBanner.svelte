@@ -19,7 +19,12 @@
 </script>
 
 {#if hold?.held}
-  <section class="held-banner" role="note" aria-labelledby="held-file-banner-title" data-testid="held-file-banner">
+  <section
+    class="held-banner"
+    role="note"
+    aria-labelledby="held-file-banner-title"
+    data-testid="held-file-banner"
+  >
     <span class="icon" aria-hidden="true"><MenuIcon name="shield" size={18} /></span>
     <div class="content">
       <h2 class="title" id="held-file-banner-title">{$t('holds.banner.title')}</h2>

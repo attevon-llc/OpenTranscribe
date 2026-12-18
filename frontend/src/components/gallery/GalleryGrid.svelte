@@ -54,7 +54,9 @@
       class="btn btn-primary retry-button"
       on:click={() => dispatch('retry')}
       title={$t('gallery.retryTooltip')}
-    >{$t('gallery.retry')}</button>
+    >
+      {$t('gallery.retry')}
+    </button>
   </div>
 {:else if files.length === 0}
   <EmptyState

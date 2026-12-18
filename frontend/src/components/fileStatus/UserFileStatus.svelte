@@ -108,7 +108,9 @@
   // Refetch tasks when filters change (reset to page 1)
   // Only a change since the last fetch refetches: `filtersReady` flips true right AFTER the first
   // fetch, and the block used to re-run on that flip and request the identical page again.
-  $: tasksFilterKey = [taskFilter, taskTypeFilter, taskAgeFilter, taskDateFrom, taskDateTo].join('|');
+  $: tasksFilterKey = [taskFilter, taskTypeFilter, taskAgeFilter, taskDateFrom, taskDateTo].join(
+    '|'
+  );
   let fetchedFilterKey: string | null = null;
   function refetchOnFilterChange(filterKey: string) {
     if (!filtersReady || filterKey === fetchedFilterKey) return;
@@ -248,7 +250,6 @@
 
       // Show success message
       showMessage($t('fileStatus.retryInitiated'), 'success');
-
     } catch (err: unknown) {
       console.error('Error retrying file:', err);
       const errorMsg = getErrorMessage(err, $t('fileStatus.retryFailed'));
@@ -288,7 +289,6 @@
       setTimeout(() => {
         void fetchFileStatus(true); // Silent refresh
       }, 2000);
-
     } catch (err: unknown) {
       console.error('Error requesting recovery:', err);
       const errorMsg = getErrorMessage(err, $t('fileStatus.recoveryFailed'));
@@ -328,8 +328,10 @@
           lastProcessedNotificationId = latestNotification.id;
 
           // Check if this notification is for transcription status
-          if (latestNotification.type === 'transcription_status' && latestNotification.data?.file_id) {
-
+          if (
+            latestNotification.type === 'transcription_status' &&
+            latestNotification.data?.file_id
+          ) {
             // Refresh file status when we get updates
             void fetchFileStatus(true); // Silent refresh
 
@@ -369,7 +371,17 @@
           on:click={openFlowerDashboard}
           title={$t('fileStatus.flowerTooltip')}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
           </svg>
           {$t('nav.flowerDashboard')}
@@ -437,7 +449,6 @@
           <div class="status-label">{$t('fileStatus.errors')}</div>
         </div>
       </div>
-
     </div>
   {/if}
 
@@ -463,9 +474,15 @@
       taskHasPrevious={hasPrevious(taskPages)}
       taskHasNext={taskNextCursor !== null}
       on:viewDetails={(e) => fetchDetailedStatus(e.detail)}
-      on:prevPage={() => { taskPages = previousPage(taskPages); void fetchTasks(true); }}
+      on:prevPage={() => {
+        taskPages = previousPage(taskPages);
+        void fetchTasks(true);
+      }}
       on:nextPage={() => {
-        if (taskNextCursor) { taskPages = nextPage(taskPages, taskNextCursor); void fetchTasks(true); }
+        if (taskNextCursor) {
+          taskPages = nextPage(taskPages, taskNextCursor);
+          void fetchTasks(true);
+        }
       }}
     />
   </div>
@@ -508,7 +525,8 @@
     align-items: center;
   }
 
-  .recovery-btn, .flower-btn {
+  .recovery-btn,
+  .flower-btn {
     padding: var(--space-2-5) var(--space-5);
     background: var(--primary-color);
     color: var(--text-on-solid);
@@ -686,6 +704,4 @@
     border-radius: var(--radius-lg);
     padding: var(--space-4) var(--space-6);
   }
-
-
 </style>

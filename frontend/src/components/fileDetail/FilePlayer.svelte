@@ -19,11 +19,12 @@
   import type { PlaybackDelivery, PlaybackMode } from '$lib/api/mediaUrl';
   import type { DownloadMode } from '$lib/fileDetail/downloadStream';
   import type { TransportState } from '$lib/player/transport';
-  import { markActiveSegment, scrollToSegmentAtTime, type Schedule } from '$lib/fileDetail/segmentDom';
   import {
-    fetchSpeakerTimeline,
-    type SpeakerTimelineData,
-  } from '$lib/fileDetail/speakerTimeline';
+    markActiveSegment,
+    scrollToSegmentAtTime,
+    type Schedule,
+  } from '$lib/fileDetail/segmentDom';
+  import { fetchSpeakerTimeline, type SpeakerTimelineData } from '$lib/fileDetail/speakerTimeline';
   import { playerStatus, type PlayerPlaybackMode } from '$lib/player/playerStatus';
   import { speakerVars } from '$lib/transcriptCore/speakerPalette';
   import type { MediaFileDetail } from '$lib/types/media';

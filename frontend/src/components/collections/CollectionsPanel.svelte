@@ -26,8 +26,8 @@
   import CollectionFormModal from '$components/collections/CollectionFormModal.svelte';
 
   // Props
-  export let selectedMediaIds: string[] = [];  // UUIDs
-  export let onCollectionSelect: (collectionId: string) => void = () => {};  // UUID
+  export let selectedMediaIds: string[] = []; // UUIDs
+  export let onCollectionSelect: (collectionId: string) => void = () => {}; // UUID
   export let viewMode: 'manage' | 'add' = 'manage';
   /** The computed "Legal hold" collection was chosen: the gallery filters to held files. */
   export let onHeldSelect: (() => void) | null = null;
@@ -57,7 +57,7 @@
   let editCollectionDescription = '';
   let creating = false;
   let updating = false;
-  let selectedCollectionId: string | null = null;  // UUID
+  let selectedCollectionId: string | null = null; // UUID
   let addingToCollection = false;
 
   /**
@@ -124,16 +124,18 @@
 
   // Filtered collections based on search
   $: filteredCollections = searchQuery.trim()
-    ? collections.filter(c =>
-        c.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
-        (c.description && c.description.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    ? collections.filter(
+        (c) =>
+          c.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+          (c.description && c.description.toLowerCase().includes(searchQuery.trim().toLowerCase()))
       )
     : collections;
 
   $: filteredSharedCollections = searchQuery.trim()
-    ? sharedCollections.filter(c =>
-        c.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
-        (c.description && c.description.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    ? sharedCollections.filter(
+        (c) =>
+          c.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+          (c.description && c.description.toLowerCase().includes(searchQuery.trim().toLowerCase()))
       )
     : sharedCollections;
 
@@ -227,7 +229,7 @@
         name: newCollectionName.trim(),
         description: newCollectionDescription.trim() || null,
         default_prompt_id: newCollectionPromptId || null,
-        ...(inOrganization ? { visibility: newCollectionVisibility } : {})
+        ...(inOrganization ? { visibility: newCollectionVisibility } : {}),
       });
 
       collections = [...collections, { ...response.data, media_count: 0 }];
@@ -272,11 +274,11 @@
       const response = await axiosInstance.put(`/collections/${collectionToEdit.uuid}`, {
         name: editCollectionName.trim(),
         description: editCollectionDescription.trim() || null,
-        default_prompt_id: editCollectionPromptId || null
+        default_prompt_id: editCollectionPromptId || null,
       });
 
       // Update local state
-      collections = collections.map(col =>
+      collections = collections.map((col) =>
         col.uuid === editing.uuid ? { ...col, ...response.data } : col
       );
 
@@ -302,7 +304,7 @@
   async function changeVisibility(collection: Collection, visibility: CollectionVisibility) {
     try {
       const updated = await CollectionsApi.setVisibility(collection.uuid, visibility);
-      collections = collections.map(col =>
+      collections = collections.map((col) =>
         col.uuid === collection.uuid ? { ...col, ...updated } : col
       );
       toastStore.success(
@@ -343,7 +345,7 @@
   async function deleteCollection(deletingCollection: Collection) {
     try {
       await axiosInstance.delete(`/collections/${deletingCollection.uuid}`);
-      collections = collections.filter(col => col.uuid !== deletingCollection.uuid);
+      collections = collections.filter((col) => col.uuid !== deletingCollection.uuid);
 
       if (selectedCollectionId === deletingCollection.uuid) {
         selectedCollectionId = null;
@@ -364,19 +366,24 @@
 
     try {
       const response = await axiosInstance.post(`/collections/${collectionId}/media`, {
-        media_file_ids: selectedMediaIds
+        media_file_ids: selectedMediaIds,
       });
 
       // Update media count
-      collections = collections.map(col =>
+      collections = collections.map((col) =>
         col.uuid === collectionId
           ? { ...col, media_count: col.media_count + (response.data.added || 0) }
           : col
       );
 
       // Show success message
-      const collection = collections.find(c => c.uuid === collectionId);
-      toastStore.success($t('collectionsPanel.addedSuccess', { count: response.data.added, name: collection?.name || 'collection' }));
+      const collection = collections.find((c) => c.uuid === collectionId);
+      toastStore.success(
+        $t('collectionsPanel.addedSuccess', {
+          count: response.data.added,
+          name: collection?.name || 'collection',
+        })
+      );
 
       // Trigger callback to close modal and refresh
       onCollectionSelect(collectionId);
@@ -408,7 +415,7 @@
   function handleAccessChanged(event: Event) {
     const uuid = (event as CustomEvent<{ collection_uuid?: string }>).detail?.collection_uuid;
     if (uuid) {
-      collections = collections.filter(col => col.uuid !== uuid);
+      collections = collections.filter((col) => col.uuid !== uuid);
       if (selectedCollectionId === uuid) selectedCollectionId = null;
     }
     void fetchCollections();
@@ -452,9 +459,7 @@
   {#if viewMode === 'add' && currentCollections.length > 0 && !currentLoading}
     <div class="current-collections">
       <span class="current-label">
-        {isSingleFile
-          ? $t('collectionsPanel.currentSingle')
-          : $t('collectionsPanel.currentMulti')}
+        {isSingleFile ? $t('collectionsPanel.currentSingle') : $t('collectionsPanel.currentMulti')}
       </span>
       <MetadataChips
         chips={currentCollections.map((c) => ({
@@ -465,8 +470,7 @@
         }))}
         removable={isSingleFile}
         removeLabel={(name) => $t('collectionsPanel.removeChip', { name })}
-        coverageLabel={(count, total) =>
-          $t('collectionsPanel.inCount', { count, total })}
+        coverageLabel={(count, total) => $t('collectionsPanel.inCount', { count, total })}
         overflowLabel={(count) => $t('collectionsPanel.moreCollections', { count })}
         maxVisible={isSingleFile ? 40 : 10}
         on:remove={(event) => removeFromCollection(event.detail)}
@@ -477,7 +481,18 @@
   <!-- Search -->
   {#if !loading && (collections.length > 0 || sharedCollections.length > 0)}
     <div class="search-wrapper">
-      <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        class="search-icon"
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <circle cx="11" cy="11" r="8"></circle>
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>
@@ -490,10 +505,20 @@
       {#if searchQuery}
         <button
           class="search-clear"
-          on:click={() => searchQuery = ''}
+          on:click={() => (searchQuery = '')}
           title={$t('collectionsPanel.clearSearch')}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -521,7 +546,11 @@
         {$t('collectionsPanel.yourCollections')}
       </h4>
     {/if}
-    <EmptyState title={$t('collectionsPanel.noCollectionsYet')} description={$t('collectionsPanel.createFirstHint')} padding="40px 20px" />
+    <EmptyState
+      title={$t('collectionsPanel.noCollectionsYet')}
+      description={$t('collectionsPanel.createFirstHint')}
+      padding="40px 20px"
+    />
   {:else}
     <div class="collections-list">
       {#if searchQuery && filteredCollections.length === 0 && filteredSharedCollections.length === 0}
@@ -580,7 +609,7 @@
       {loadingPrompts}
       {availablePrompts}
       on:submit={createCollection}
-      on:close={() => showCreateModal = false}
+      on:close={() => (showCreateModal = false)}
     />
   {/if}
 
@@ -602,34 +631,34 @@
       {loadingPrompts}
       {availablePrompts}
       on:submit={updateCollection}
-      on:close={() => showEditModal = false}
+      on:close={() => (showEditModal = false)}
     />
   {/if}
 
-<!-- Share Collection Modal -->
-{#if showShareModal}
-  <ShareCollectionModal
-    collectionUuid={shareModalCollectionUuid}
-    collectionName={shareModalCollectionName}
-    canManage={shareModalCanManage}
-    restricted={shareModalRestricted}
-    on:shared={handleShared}
-    on:close={() => showShareModal = false}
-  />
-{/if}
+  <!-- Share Collection Modal -->
+  {#if showShareModal}
+    <ShareCollectionModal
+      collectionUuid={shareModalCollectionUuid}
+      collectionName={shareModalCollectionName}
+      canManage={shareModalCanManage}
+      restricted={shareModalRestricted}
+      on:shared={handleShared}
+      on:close={() => (showShareModal = false)}
+    />
+  {/if}
 
-<!-- Delete Confirmation Modal -->
-<ConfirmationModal
-  bind:isOpen={$confirmOpen}
-  title={$confirmTitle}
-  message={$confirmMessage}
-  confirmText={$confirmLabel}
-  cancelText={$t('collectionsPanel.cancel')}
-  variant="danger"
-  on:confirm={confirmDialog.confirm}
-  on:cancel={confirmDialog.cancel}
-  on:close={confirmDialog.cancel}
-/>
+  <!-- Delete Confirmation Modal -->
+  <ConfirmationModal
+    bind:isOpen={$confirmOpen}
+    title={$confirmTitle}
+    message={$confirmMessage}
+    confirmText={$confirmLabel}
+    cancelText={$t('collectionsPanel.cancel')}
+    variant="danger"
+    on:confirm={confirmDialog.confirm}
+    on:cancel={confirmDialog.cancel}
+    on:close={confirmDialog.cancel}
+  />
 </div>
 
 <style>

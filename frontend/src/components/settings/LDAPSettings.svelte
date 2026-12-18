@@ -30,7 +30,7 @@
     ldap_admin_groups: '',
     ldap_user_groups: '',
     ldap_recursive_groups: true,
-    ldap_group_attr: 'memberOf'
+    ldap_group_attr: 'memberOf',
   };
 
   // A null or missing field falls back to its default; unknown keys are dropped.
@@ -65,13 +65,13 @@
   function handleSave() {
     saving = true;
     dispatch('save', formData);
-    setTimeout(() => saving = false, 500);
+    setTimeout(() => (saving = false), 500);
   }
 
   function handleTest() {
     testing = true;
     dispatch('test', formData);
-    setTimeout(() => testing = false, 2000);
+    setTimeout(() => (testing = false), 2000);
   }
 
   function handlePortChange() {
@@ -88,22 +88,25 @@
 <div class="settings-panel auth-panel">
   <div class="enable-toggle">
     <label class="toggle-label">
-      <input
-        type="checkbox"
-        bind:checked={formData.ldap_enabled}
-        on:change={handleChange}
-      />
+      <input type="checkbox" bind:checked={formData.ldap_enabled} on:change={handleChange} />
       <span class="toggle-text">{$t('settings.ldap.enable')}</span>
     </label>
   </div>
 
   <div class="section" class:disabled={!formData.ldap_enabled}>
     <SettingsCard title={$t('settings.ldap.serverConnection')}>
-
       <div class="form-row">
-        <FormField size="lg" id="ldap_server" label={$t('settings.ldap.server')} hint={$t('settings.ldap.serverHelp')} let:describedby>
-          <input dir="ltr"
-            id="ldap_server" aria-describedby={describedby}
+        <FormField
+          size="lg"
+          id="ldap_server"
+          label={$t('settings.ldap.server')}
+          hint={$t('settings.ldap.serverHelp')}
+          let:describedby
+        >
+          <input
+            dir="ltr"
+            id="ldap_server"
+            aria-describedby={describedby}
             type="text"
             bind:value={formData.ldap_server}
             on:input={handleChange}
@@ -112,7 +115,13 @@
           />
         </FormField>
 
-        <FormField size="lg" class="field-small" id="ldap_port" label={$t('settings.ldap.port')} let:describedby>
+        <FormField
+          size="lg"
+          class="field-small"
+          id="ldap_port"
+          label={$t('settings.ldap.port')}
+          let:describedby
+        >
           <input
             id="ldap_port"
             aria-describedby={describedby}
@@ -148,9 +157,17 @@
 
       <p class="help-text">{$t('settings.ldap.tlsEnvFallbackHelp')}</p>
 
-      <FormField size="lg" id="ldap_ca_cert_file" label={$t('settings.ldap.caCertFile')} hint={$t('settings.ldap.caCertFileHelp')} let:describedby>
-        <input dir="ltr"
-          id="ldap_ca_cert_file" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="ldap_ca_cert_file"
+        label={$t('settings.ldap.caCertFile')}
+        hint={$t('settings.ldap.caCertFileHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="ldap_ca_cert_file"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.ldap_ca_cert_file}
           on:input={handleChange}
@@ -159,9 +176,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="ldap_tls_server_name" label={$t('settings.ldap.tlsServerName')} hint={$t('settings.ldap.tlsServerNameHelp')} let:describedby>
-        <input dir="ltr"
-          id="ldap_tls_server_name" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="ldap_tls_server_name"
+        label={$t('settings.ldap.tlsServerName')}
+        hint={$t('settings.ldap.tlsServerNameHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="ldap_tls_server_name"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.ldap_tls_server_name}
           on:input={handleChange}
@@ -199,10 +224,17 @@
 
   <div class="section" class:disabled={!formData.ldap_enabled}>
     <SettingsCard title={$t('settings.ldap.bindCredentials')}>
-
-      <FormField size="lg" id="ldap_bind_dn" label={$t('settings.ldap.bindDn')} hint={$t('settings.ldap.bindDnHelp')} let:describedby>
-        <input dir="ltr"
-          id="ldap_bind_dn" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="ldap_bind_dn"
+        label={$t('settings.ldap.bindDn')}
+        hint={$t('settings.ldap.bindDnHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="ldap_bind_dn"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.ldap_bind_dn}
           on:input={handleChange}
@@ -211,9 +243,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="ldap_bind_password" label={$t('settings.ldap.bindPassword')} hint={$t('settings.ldap.bindPasswordHelp')} let:describedby>
-        <input dir="ltr"
-          id="ldap_bind_password" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="ldap_bind_password"
+        label={$t('settings.ldap.bindPassword')}
+        hint={$t('settings.ldap.bindPasswordHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="ldap_bind_password"
+          aria-describedby={describedby}
           type="password"
           bind:value={formData.ldap_bind_password}
           on:input={handleChange}
@@ -222,9 +262,16 @@
         />
       </FormField>
 
-      <FormField size="lg" id="ldap_search_base" label={$t('settings.ldap.searchBase')} hint={$t('settings.ldap.searchBaseHelp')} let:describedby>
+      <FormField
+        size="lg"
+        id="ldap_search_base"
+        label={$t('settings.ldap.searchBase')}
+        hint={$t('settings.ldap.searchBaseHelp')}
+        let:describedby
+      >
         <input
-          id="ldap_search_base" aria-describedby={describedby}
+          id="ldap_search_base"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.ldap_search_base}
           on:input={handleChange}
@@ -237,10 +284,10 @@
 
   <div class="section" class:disabled={!formData.ldap_enabled}>
     <SettingsCard title={$t('settings.ldap.userAttributes')}>
-
       <div class="form-row thirds">
         <FormField size="lg" id="ldap_username_attr" label={$t('settings.ldap.usernameAttr')}>
-          <input dir="ltr"
+          <input
+            dir="ltr"
             id="ldap_username_attr"
             type="text"
             bind:value={formData.ldap_username_attr}
@@ -251,7 +298,8 @@
         </FormField>
 
         <FormField size="lg" id="ldap_email_attr" label={$t('settings.ldap.emailAttr')}>
-          <input dir="ltr"
+          <input
+            dir="ltr"
             id="ldap_email_attr"
             type="text"
             bind:value={formData.ldap_email_attr}
@@ -262,7 +310,8 @@
         </FormField>
 
         <FormField size="lg" id="ldap_name_attr" label={$t('settings.ldap.displayNameAttr')}>
-          <input dir="ltr"
+          <input
+            dir="ltr"
             id="ldap_name_attr"
             type="text"
             bind:value={formData.ldap_name_attr}
@@ -273,9 +322,17 @@
         </FormField>
       </div>
 
-      <FormField size="lg" id="ldap_user_search_filter" label={$t('settings.ldap.userSearchFilter')} hint={$t('settings.ldap.userSearchFilterHelp')} let:describedby>
-        <input dir="ltr"
-          id="ldap_user_search_filter" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="ldap_user_search_filter"
+        label={$t('settings.ldap.userSearchFilter')}
+        hint={$t('settings.ldap.userSearchFilterHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="ldap_user_search_filter"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.ldap_user_search_filter}
           on:input={handleChange}
@@ -288,9 +345,9 @@
 
   <div class="section" class:disabled={!formData.ldap_enabled}>
     <SettingsCard title={$t('settings.ldap.groupSettings')}>
-
       <FormField size="lg" id="ldap_group_attr" label={$t('settings.ldap.groupMembershipAttr')}>
-        <input dir="ltr"
+        <input
+          dir="ltr"
           id="ldap_group_attr"
           type="text"
           bind:value={formData.ldap_group_attr}
@@ -310,9 +367,17 @@
         <span>{$t('settings.ldap.recursiveGroups')}</span>
       </label>
 
-      <FormField size="lg" id="ldap_admin_groups" label={$t('settings.ldap.adminGroups')} hint={$t('settings.ldap.adminGroupsHelp')} let:describedby>
-        <input dir="ltr"
-          id="ldap_admin_groups" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="ldap_admin_groups"
+        label={$t('settings.ldap.adminGroups')}
+        hint={$t('settings.ldap.adminGroupsHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="ldap_admin_groups"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.ldap_admin_groups}
           on:input={handleChange}
@@ -321,9 +386,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="ldap_admin_users" label={$t('settings.ldap.adminUsers')} hint={$t('settings.ldap.adminUsersHelp')} let:describedby>
-        <input dir="ltr"
-          id="ldap_admin_users" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="ldap_admin_users"
+        label={$t('settings.ldap.adminUsers')}
+        hint={$t('settings.ldap.adminUsersHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="ldap_admin_users"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.ldap_admin_users}
           on:input={handleChange}
@@ -332,9 +405,17 @@
         />
       </FormField>
 
-      <FormField size="lg" id="ldap_user_groups" label={$t('settings.ldap.allowedUserGroups')} hint={$t('settings.ldap.allowedUserGroupsHelp')} let:describedby>
-        <input dir="ltr"
-          id="ldap_user_groups" aria-describedby={describedby}
+      <FormField
+        size="lg"
+        id="ldap_user_groups"
+        label={$t('settings.ldap.allowedUserGroups')}
+        hint={$t('settings.ldap.allowedUserGroupsHelp')}
+        let:describedby
+      >
+        <input
+          dir="ltr"
+          id="ldap_user_groups"
+          aria-describedby={describedby}
           type="text"
           bind:value={formData.ldap_user_groups}
           on:input={handleChange}
@@ -353,18 +434,13 @@
     >
       {testing ? $t('common.testing') : $t('settings.ldap.testConnection')}
     </button>
-    <button
-      class="btn btn-primary"
-      on:click={handleSave}
-      disabled={saving}
-    >
+    <button class="btn btn-primary" on:click={handleSave} disabled={saving}>
       {saving ? $t('common.saving') : $t('settings.ldap.saveConfiguration')}
     </button>
   </div>
 </div>
 
 <style>
-
   .form-row.checkboxes {
     gap: var(--space-8);
   }
@@ -378,9 +454,9 @@
     margin-bottom: var(--space-4);
   }
 
-  .section :global(.form-field input[type="text"]),
-  .section :global(.form-field input[type="password"]),
-  .section :global(.form-field input[type="number"]) {
+  .section :global(.form-field input[type='text']),
+  .section :global(.form-field input[type='password']),
+  .section :global(.form-field input[type='number']) {
     width: 100%;
   }
 

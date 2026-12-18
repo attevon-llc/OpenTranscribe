@@ -86,7 +86,14 @@
       </label>
       <label class="typed">
         <span>{$t('privacyData.withdraw.typeToConfirm', { word: WITHDRAW_CONFIRM_WORD })}</span>
-        <input type="text" bind:value={typed} disabled={busy} autocomplete="off" spellcheck="false" dir="ltr" />
+        <input
+          type="text"
+          bind:value={typed}
+          disabled={busy}
+          autocomplete="off"
+          spellcheck="false"
+          dir="ltr"
+        />
       </label>
       {#if errorKey}
         <p class="error" role="alert" data-testid="withdraw-error">{$t(errorKey)}</p>
@@ -101,7 +108,13 @@
       {taskId === '' ? $t('common.cancel') : $t('common.close')}
     </button>
     {#if taskId === ''}
-      <button class="btn btn-danger" type="button" data-testid="withdraw-confirm" disabled={!canConfirm} on:click={confirm}>
+      <button
+        class="btn btn-danger"
+        type="button"
+        data-testid="withdraw-confirm"
+        disabled={!canConfirm}
+        on:click={confirm}
+      >
         {busy ? $t('privacyData.withdraw.working') : $t('privacyData.withdraw.confirm')}
       </button>
     {/if}

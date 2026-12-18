@@ -52,7 +52,8 @@
   ] as const;
 
   // Shown at once when the section was seen recently, then refreshed behind it (skeleton on a cold miss only).
-  let data: StatusPayload | null = peekSectionData<StatusPayload>(SectionDataKey.fileStatus) ?? null;
+  let data: StatusPayload | null =
+    peekSectionData<StatusPayload>(SectionDataKey.fileStatus) ?? null;
   let loading = data === null;
   let error: string | null = null;
 
@@ -106,7 +107,8 @@
 
   onDestroy(() => {
     poller.stop();
-    if (typeof window !== 'undefined') window.removeEventListener('cache-invalidated', onInvalidated);
+    if (typeof window !== 'undefined')
+      window.removeEventListener('cache-invalidated', onInvalidated);
   });
 </script>
 
@@ -114,7 +116,9 @@
   <li>
     <a class="file-name" href={resolve('/files/[id]', { id: f.uuid })}>{f.filename}</a>
     <span class="file-age">{formatFileAge(f.upload_time, $locale) || f.formatted_file_age}</span>
-    <StatusBadge variant={variantFor(f.status)}>{translateFileStatus($t, f.status, f.display_status)}</StatusBadge>
+    <StatusBadge variant={variantFor(f.status)}>
+      {translateFileStatus($t, f.status, f.display_status)}
+    </StatusBadge>
   </li>
 {/snippet}
 
@@ -129,7 +133,18 @@
       data-testid="file-status-open-full"
       on:click={() => stampSettingsReturn('file-status')}
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <polyline points="15 3 21 3 21 9"></polyline>
         <polyline points="9 21 3 21 3 15"></polyline>
         <line x1="21" y1="3" x2="14" y2="10"></line>
@@ -161,7 +176,9 @@
         {/each}
       </ul>
     {:else}
-      <p class="all-normal"><MenuIcon name="status-success" size="md" />{$t('fileStatus.allFilesNormal')}</p>
+      <p class="all-normal">
+        <MenuIcon name="status-success" size="md" />{$t('fileStatus.allFilesNormal')}
+      </p>
     {/if}
 
     <h4 class="list-title">{$t('fileStatus.recentFiles')}</h4>
@@ -299,5 +316,4 @@
     font-size: var(--settings-text-size);
     color: var(--text-secondary);
   }
-
 </style>

@@ -112,7 +112,7 @@
       $t('settings.serviceTokens.revokeTitle'),
       $t('settings.serviceTokens.revokeMessage', { name: token.name }),
       () => revoke(token),
-      { confirmText: $t('settings.serviceTokens.revoke') },
+      { confirmText: $t('settings.serviceTokens.revoke') }
     );
   }
 
@@ -178,10 +178,18 @@
               </td>
               <td class="token-actions-col">
                 {#if canAct(token)}
-                  <button type="button" class="btn btn-secondary token-btn-row" on:click={() => (rotating = token)}>
+                  <button
+                    type="button"
+                    class="btn btn-secondary token-btn-row"
+                    on:click={() => (rotating = token)}
+                  >
                     {$t('settings.serviceTokens.rotate')}
                   </button>
-                  <button type="button" class="btn btn-danger token-btn-row" on:click={() => askRevoke(token)}>
+                  <button
+                    type="button"
+                    class="btn btn-danger token-btn-row"
+                    on:click={() => askRevoke(token)}
+                  >
                     {$t('settings.serviceTokens.revoke')}
                   </button>
                 {/if}
@@ -192,7 +200,12 @@
       </table>
     </div>
     {#if nextCursor}
-      <button type="button" class="btn btn-secondary token-btn-row" disabled={loading} on:click={() => load(true)}>
+      <button
+        type="button"
+        class="btn btn-secondary token-btn-row"
+        disabled={loading}
+        on:click={() => load(true)}
+      >
         {$t('common.loadMore')}
       </button>
     {/if}
@@ -205,7 +218,12 @@
   onClose={() => (showCreate = false)}
   onSubmit={create}
 />
-<ServiceTokenRotateModal token={rotating} {busy} onClose={() => (rotating = null)} onSubmit={rotate} />
+<ServiceTokenRotateModal
+  token={rotating}
+  {busy}
+  onClose={() => (rotating = null)}
+  onSubmit={rotate}
+/>
 
 <ConfirmationModal
   bind:isOpen={$confirmOpen}
@@ -231,10 +249,6 @@
     font-size: var(--settings-help-size);
   }
 
-
-
-
-
   .scope-cell {
     display: flex;
     flex-wrap: wrap;
@@ -248,6 +262,4 @@
     border-radius: var(--radius-sm);
     padding: 0 var(--space-1);
   }
-
-
 </style>

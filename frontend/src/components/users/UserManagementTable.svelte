@@ -6,7 +6,7 @@
   import {
     AUTH_TYPES,
     INVITE_EXPIRY_MIN_HOURS,
-    INVITE_EXPIRY_MAX_HOURS
+    INVITE_EXPIRY_MAX_HOURS,
   } from '$lib/api/invitations';
   import { user } from '$stores/auth/auth';
   import { toastStore } from '$stores/app/toast';
@@ -22,7 +22,7 @@
     AUTH_TYPE_SERVICE,
     canAssignElevatedRoles,
     isSuperAdmin as viewerIsSuperAdmin,
-    permittedRowActions
+    permittedRowActions,
   } from '$lib/users/rowPermissions';
   import { filterUsers } from '$lib/users/userSearch';
   import { toDateInputValue } from '$lib/users/accountExpiry';
@@ -107,7 +107,7 @@
     invitations,
     loading: invitationsLoading,
     submitting: inviteSubmitting,
-    revokingUuid: pendingInviteUuid
+    revokingUuid: pendingInviteUuid,
   } = invites;
 
   // Server-owned password policy (GET /auth/password-policy). Hardcoding a
@@ -135,14 +135,14 @@
   $: roleLabels = /** @type {Record<string, string>} */ ({
     user: $t('userManagement.roleUser'),
     admin: $t('userManagement.roleAdmin'),
-    super_admin: $t('userManagement.roleSuperAdmin')
+    super_admin: $t('userManagement.roleSuperAdmin'),
   });
 
   $: authTypeLabels = /** @type {Record<string, string>} */ ({
     local: $t('userManagement.authTypeLocal'),
     ldap: $t('userManagement.authTypeLdap'),
     oidc: $t('userManagement.authTypeOidc'),
-    pki: $t('userManagement.authTypePki')
+    pki: $t('userManagement.authTypePki'),
   });
 
   // The backend pre-computes `status` (pending|accepted|revoked|expired) — this
@@ -151,7 +151,7 @@
     pending: $t('userManagement.invitationStatusPending'),
     accepted: $t('userManagement.invitationStatusAccepted'),
     revoked: $t('userManagement.invitationStatusRevoked'),
-    expired: $t('userManagement.invitationStatusExpired')
+    expired: $t('userManagement.invitationStatusExpired'),
   });
 
   /** The account whose password-reset dialog is open, or null. @type {User|null} */
@@ -211,7 +211,7 @@
         role: newRole,
         auth_type: newAuthType,
         password: newPassword,
-        is_active: true
+        is_active: true,
       });
 
       // Capture name for toast before resetting
@@ -262,7 +262,7 @@
     const select = /** @type {HTMLSelectElement} */ (e.currentTarget);
     if (!select) return;
 
-    const target = users.find(u => u.uuid === userId);
+    const target = users.find((u) => u.uuid === userId);
     const previousRole = target?.role ?? 'user';
     accountActions.requestRoleChange(userId, target, select.value, () => {
       select.value = previousRole;
@@ -359,7 +359,6 @@
       newAuthType = 'local';
     }
   }
-
 </script>
 
 <div class="user-management">
@@ -381,7 +380,9 @@
         class="btn"
         class:btn-primary={!showInviteForm}
         class:btn-secondary={showInviteForm}
-        title={showInviteForm ? $t('userManagement.cancelInvite') : $t('userManagement.inviteUserTitle')}
+        title={showInviteForm
+          ? $t('userManagement.cancelInvite')
+          : $t('userManagement.inviteUserTitle')}
       >
         {showInviteForm ? $t('common.cancel') : $t('userManagement.inviteUser')}
       </button>
@@ -390,7 +391,9 @@
         type="button"
         on:click={toggleAddUserForm}
         class="btn btn-secondary"
-        title={showAddUserForm ? $t('userManagement.cancelAddUser') : $t('userManagement.createNewUser')}
+        title={showAddUserForm
+          ? $t('userManagement.cancelAddUser')
+          : $t('userManagement.createNewUser')}
       >
         {showAddUserForm ? $t('common.cancel') : $t('userManagement.addUser')}
       </button>
@@ -449,7 +452,11 @@
 
       <div class="form-group">
         <label for="invite-auth-type">{$t('userManagement.authType')}</label>
-        <select id="invite-auth-type" bind:value={$inviteForm.auth_type} disabled={$inviteSubmitting}>
+        <select
+          id="invite-auth-type"
+          bind:value={$inviteForm.auth_type}
+          disabled={$inviteSubmitting}
+        >
           {#each AUTH_TYPES as authType (authType)}
             <option value={authType}>{authTypeLabels[authType] || authType}</option>
           {/each}
@@ -470,7 +477,7 @@
         <span class="form-hint">
           {$t('userManagement.inviteExpiryHint', {
             min: INVITE_EXPIRY_MIN_HOURS,
-            max: INVITE_EXPIRY_MAX_HOURS
+            max: INVITE_EXPIRY_MAX_HOURS,
           })}
         </span>
       </div>
@@ -535,7 +542,9 @@
             minlength={passwordMinLength}
             required
           />
-          <span class="form-hint">{$t('userManagement.minimumCharacters', { min: passwordMinLength })}</span>
+          <span class="form-hint">
+            {$t('userManagement.minimumCharacters', { min: passwordMinLength })}
+          </span>
         </div>
       {:else}
         <p class="form-hint external-note">{$t('userManagement.externalAccountNote')}</p>
@@ -560,7 +569,9 @@
         on:click={createUser}
         class="create-button"
         title={$t('userManagement.createUserTitle')}
-      >{$t('userManagement.createUser')}</button>
+      >
+        {$t('userManagement.createUser')}
+      </button>
     </div>
   {/if}
 
@@ -572,261 +583,428 @@
     <EmptyState title={$t('userManagement.noUsersFound')} padding="2rem" />
   {:else}
     <div class="table-scroll-wrapper">
-    <table class="users-table user-management-table">
-      <thead>
-        <tr>
-          <th>{$t('userManagement.name')}</th>
-          <th>{$t('userManagement.email')}</th>
-          <th>{$t('userManagement.role')}</th>
-          <th>{$t('userManagement.created')}</th>
-          <th>{$t('common.actions')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each filteredUsers as currentUser (currentUser.uuid)}
-          <!-- What this viewer may do on this row: $lib/users/rowPermissions. -->
-          {@const can = permittedRowActions($user, currentUser)}
+      <table class="users-table user-management-table">
+        <thead>
           <tr>
-            <td>
-              {currentUser.full_name || $t('userManagement.notAvailable')}
-              {#if currentUser.is_active === false}
-                <Badge variant="error" class="status-badge">{$t('userManagement.inactiveBadge')}</Badge>
-              {/if}
-              <!-- Admission state (v381). `approved` is the overwhelming majority
+            <th>{$t('userManagement.name')}</th>
+            <th>{$t('userManagement.email')}</th>
+            <th>{$t('userManagement.role')}</th>
+            <th>{$t('userManagement.created')}</th>
+            <th>{$t('common.actions')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each filteredUsers as currentUser (currentUser.uuid)}
+            <!-- What this viewer may do on this row: $lib/users/rowPermissions. -->
+            {@const can = permittedRowActions($user, currentUser)}
+            <tr>
+              <td>
+                {currentUser.full_name || $t('userManagement.notAvailable')}
+                {#if currentUser.is_active === false}
+                  <Badge variant="error" class="status-badge">
+                    {$t('userManagement.inactiveBadge')}
+                  </Badge>
+                {/if}
+                <!-- Admission state (v381). `approved` is the overwhelming majority
                    and the backend's default, so only the two held states are
                    badged — chipping every row "Approved" would be noise. -->
-              {#if currentUser.auth_type === AUTH_TYPE_SERVICE}
-                <Badge variant="info" class="status-badge">{$t('userManagement.serviceAccountBadge')}</Badge>
-              {/if}
-              {#if currentUser.approval_status === 'pending'}
-                <Badge variant="info" class="status-badge">{$t('userManagement.pendingBadge')}</Badge>
-              {:else if currentUser.approval_status === 'rejected'}
-                <Badge variant="error" class="status-badge">{$t('userManagement.rejectedBadge')}</Badge>
-              {/if}
-            </td>
-            <td>
-              {currentUser.email}
-              <!-- Only meaningful for local accounts: an external identity's
+                {#if currentUser.auth_type === AUTH_TYPE_SERVICE}
+                  <Badge variant="info" class="status-badge">
+                    {$t('userManagement.serviceAccountBadge')}
+                  </Badge>
+                {/if}
+                {#if currentUser.approval_status === 'pending'}
+                  <Badge variant="info" class="status-badge">
+                    {$t('userManagement.pendingBadge')}
+                  </Badge>
+                {:else if currentUser.approval_status === 'rejected'}
+                  <Badge variant="error" class="status-badge">
+                    {$t('userManagement.rejectedBadge')}
+                  </Badge>
+                {/if}
+              </td>
+              <td>
+                {currentUser.email}
+                <!-- Only meaningful for local accounts: an external identity's
                    address is asserted by its IdP (ExternalIdentity.email_verified,
                    a separate flag), so `email_verified` is false there by default
                    and badging it would libel every LDAP/OIDC user. -->
-              {#if currentUser.auth_type === 'local' && currentUser.email_verified === false}
-                <Badge variant="warning" class="status-badge">{$t('userManagement.unverifiedBadge')}</Badge>
-              {/if}
-            </td>
-            <td>
-              <!-- Role changes require super_admin server-side
+                {#if currentUser.auth_type === 'local' && currentUser.email_verified === false}
+                  <Badge variant="warning" class="status-badge">
+                    {$t('userManagement.unverifiedBadge')}
+                  </Badge>
+                {/if}
+              </td>
+              <td>
+                <!-- Role changes require super_admin server-side
                    (PUT /admin/users/{uuid}/role). A plain admin used to get a
                    select they could not act on: picking "Administrator" just
                    returned 403. A super_admin row also had no matching option,
                    so it rendered blank and any accidental change silently
                    demoted the account. Both cases now render as static text. -->
-              {#if can.changeRole}
-                <select
-                  value={currentUser.role}
-                  on:change={(e) => handleUserRoleChange(currentUser.uuid, e)}
-                  title={$t('userManagement.changeRoleFor', { name: currentUser.full_name || currentUser.email })}
-                >
-                  <option value="user">{$t('userManagement.roleUser')}</option>
-                  <option value="admin">{$t('userManagement.roleAdmin')}</option>
-                  <option value="super_admin">{$t('userManagement.roleSuperAdmin')}</option>
-                </select>
-              {:else}
-                <span class="current-role">{roleLabels[currentUser.role] || currentUser.role}</span>
-              {/if}
-            </td>
-            <td>{formatDateTime(currentUser.created_at, $t('userManagement.notAvailable'), $locale)}</td>
-            <td>
-              <div class="table-actions">
-                {#if currentUser.uuid !== currentUserId}
-                  {#if can.toggleLocalFallback}
-                  <button
-                    class="icon-button fallback-toggle-button"
-                    class:active={currentUser.allow_local_fallback}
-                    on:click={() => accountActions.toggleLocalFallback(currentUser)}
-                    title={currentUser.allow_local_fallback
-                      ? $t('userManagement.disableLocalFallback', { name: currentUser.full_name || currentUser.email })
-                      : $t('userManagement.enableLocalFallback', { name: currentUser.full_name || currentUser.email })}
+                {#if can.changeRole}
+                  <select
+                    value={currentUser.role}
+                    on:change={(e) => handleUserRoleChange(currentUser.uuid, e)}
+                    title={$t('userManagement.changeRoleFor', {
+                      name: currentUser.full_name || currentUser.email,
+                    })}
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-                      <polyline points="10 17 15 12 10 7"/>
-                      <line x1="15" y1="12" x2="3" y2="12"/>
-                    </svg>
-                  </button>
-                  {/if}
-                  {#if can.resetPassword}
-                  <button
-                    class="icon-button reset-password-button"
-                    on:click={() => openPasswordResetModal(currentUser)}
-                    title={$t('userManagement.resetPasswordFor', { name: currentUser.full_name || currentUser.email })}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                    </svg>
-                  </button>
-                  {/if}<!-- end reset-password button -->
-                  {#if can.lock}
-                  <button
-                    class="icon-button lock-button"
-                    disabled={$pendingActionUuid === currentUser.uuid}
-                    on:click={() => accountActions.lockAccount(currentUser)}
-                    title={$t('userManagement.lockAccountFor', { name: currentUser.full_name || currentUser.email })}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                      <line x1="12" x2="12" y1="15" y2="18"/>
-                    </svg>
-                  </button>
-                  {/if}
-                  <!-- Clears a failed-login lockout. Deliberately NOT paired with
+                    <option value="user">{$t('userManagement.roleUser')}</option>
+                    <option value="admin">{$t('userManagement.roleAdmin')}</option>
+                    <option value="super_admin">{$t('userManagement.roleSuperAdmin')}</option>
+                  </select>
+                {:else}
+                  <span class="current-role">
+                    {roleLabels[currentUser.role] || currentUser.role}
+                  </span>
+                {/if}
+              </td>
+              <td>
+                {formatDateTime(currentUser.created_at, $t('userManagement.notAvailable'), $locale)}
+              </td>
+              <td>
+                <div class="table-actions">
+                  {#if currentUser.uuid !== currentUserId}
+                    {#if can.toggleLocalFallback}
+                      <button
+                        class="icon-button fallback-toggle-button"
+                        class:active={currentUser.allow_local_fallback}
+                        on:click={() => accountActions.toggleLocalFallback(currentUser)}
+                        title={currentUser.allow_local_fallback
+                          ? $t('userManagement.disableLocalFallback', {
+                              name: currentUser.full_name || currentUser.email,
+                            })
+                          : $t('userManagement.enableLocalFallback', {
+                              name: currentUser.full_name || currentUser.email,
+                            })}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                          <polyline points="10 17 15 12 10 7" />
+                          <line x1="15" y1="12" x2="3" y2="12" />
+                        </svg>
+                      </button>
+                    {/if}
+                    {#if can.resetPassword}
+                      <button
+                        class="icon-button reset-password-button"
+                        on:click={() => openPasswordResetModal(currentUser)}
+                        title={$t('userManagement.resetPasswordFor', {
+                          name: currentUser.full_name || currentUser.email,
+                        })}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      </button>
+                    {/if}<!-- end reset-password button -->
+                    {#if can.lock}
+                      <button
+                        class="icon-button lock-button"
+                        disabled={$pendingActionUuid === currentUser.uuid}
+                        on:click={() => accountActions.lockAccount(currentUser)}
+                        title={$t('userManagement.lockAccountFor', {
+                          name: currentUser.full_name || currentUser.email,
+                        })}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                          <line x1="12" x2="12" y1="15" y2="18" />
+                        </svg>
+                      </button>
+                    {/if}
+                    <!-- Clears a failed-login lockout. Deliberately NOT paired with
                        the lock button: the endpoint resets the lockout counter and
                        does not re-activate a deactivated account. -->
-                  <button
-                    class="icon-button unlock-button"
-                    disabled={$pendingActionUuid === currentUser.uuid}
-                    on:click={() => accountActions.unlockAccount(currentUser)}
-                    title={$t('userManagement.unlockAccountFor', { name: currentUser.full_name || currentUser.email })}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
-                      <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
-                    </svg>
-                  </button>
-                  {#if can.forceLogout}
-                  <button
-                    class="icon-button force-logout-button"
-                    disabled={$pendingActionUuid === currentUser.uuid}
-                    on:click={() => accountActions.forceLogout(currentUser)}
-                    title={$t('userManagement.forceLogoutFor', { name: currentUser.full_name || currentUser.email })}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                      <polyline points="16 17 21 12 16 7"/>
-                      <line x1="21" y1="12" x2="9" y2="12"/>
-                    </svg>
-                  </button>
-                  {/if}
-                  {#if can.resetMfa}
-                  <button
-                    class="icon-button mfa-reset-button"
-                    disabled={$pendingActionUuid === currentUser.uuid}
-                    on:click={() => accountActions.resetUserMFA(currentUser)}
-                    title={$t('userManagement.resetMfaFor', { name: currentUser.full_name || currentUser.email })}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3Z"/>
-                      <line x1="9.5" y1="9.5" x2="14.5" y2="14.5"/>
-                      <line x1="14.5" y1="9.5" x2="9.5" y2="14.5"/>
-                    </svg>
-                  </button>
-                  {/if}
-                  {#if can.linkIdentity}
-                  <!-- The account_linking operator remedy (P1.3): sets the
+                    <button
+                      class="icon-button unlock-button"
+                      disabled={$pendingActionUuid === currentUser.uuid}
+                      on:click={() => accountActions.unlockAccount(currentUser)}
+                      title={$t('userManagement.unlockAccountFor', {
+                        name: currentUser.full_name || currentUser.email,
+                      })}
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+                      </svg>
+                    </button>
+                    {#if can.forceLogout}
+                      <button
+                        class="icon-button force-logout-button"
+                        disabled={$pendingActionUuid === currentUser.uuid}
+                        on:click={() => accountActions.forceLogout(currentUser)}
+                        title={$t('userManagement.forceLogoutFor', {
+                          name: currentUser.full_name || currentUser.email,
+                        })}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                          <polyline points="16 17 21 12 16 7" />
+                          <line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
+                      </button>
+                    {/if}
+                    {#if can.resetMfa}
+                      <button
+                        class="icon-button mfa-reset-button"
+                        disabled={$pendingActionUuid === currentUser.uuid}
+                        on:click={() => accountActions.resetUserMFA(currentUser)}
+                        title={$t('userManagement.resetMfaFor', {
+                          name: currentUser.full_name || currentUser.email,
+                        })}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3 8 3Z" />
+                          <line x1="9.5" y1="9.5" x2="14.5" y2="14.5" />
+                          <line x1="14.5" y1="9.5" x2="9.5" y2="14.5" />
+                        </svg>
+                      </button>
+                    {/if}
+                    {#if can.linkIdentity}
+                      <!-- The account_linking operator remedy (P1.3): sets the
                        provider's own identifier so a login that a source
                        like Authentik (hardcodes email_verified: false)
                        cannot link by email matches directly instead. Hidden
                        entirely for a super_admin target — the backend
                        refuses it unconditionally, that account is
                        local-only by design. -->
-                  <button
-                    class="icon-button link-identity-button"
-                    disabled={$pendingActionUuid === currentUser.uuid}
-                    on:click={() => openLinkIdentityModal(currentUser)}
-                    title={$t('userManagement.linkIdentityFor', { name: currentUser.full_name || currentUser.email })}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-                    </svg>
-                  </button>
-                  {/if}
-                  {#if !can.editExpiration}
-                    <!-- No expiration editor: PUT /users/{uuid} refuses this target. -->
-                  {:else if expirationEditUuid === currentUser.uuid}
-                    <span class="expiration-editor">
-                      <input
-                        type="date"
-                        bind:value={expirationEditValue}
-                        aria-label={$t('userManagement.setExpirationFor', { name: currentUser.full_name || currentUser.email })}
-                      />
                       <button
-                        class="icon-button expiration-save-button"
+                        class="icon-button link-identity-button"
                         disabled={$pendingActionUuid === currentUser.uuid}
-                        on:click={() => saveExpiration(currentUser)}
-                        title={$t('common.save')}
+                        on:click={() => openLinkIdentityModal(currentUser)}
+                        title={$t('userManagement.linkIdentityFor', {
+                          name: currentUser.full_name || currentUser.email,
+                        })}
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <polyline points="20 6 9 17 4 12"/>
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                         </svg>
                       </button>
+                    {/if}
+                    {#if !can.editExpiration}
+                      <!-- No expiration editor: PUT /users/{uuid} refuses this target. -->
+                    {:else if expirationEditUuid === currentUser.uuid}
+                      <span class="expiration-editor">
+                        <input
+                          type="date"
+                          bind:value={expirationEditValue}
+                          aria-label={$t('userManagement.setExpirationFor', {
+                            name: currentUser.full_name || currentUser.email,
+                          })}
+                        />
+                        <button
+                          class="icon-button expiration-save-button"
+                          disabled={$pendingActionUuid === currentUser.uuid}
+                          on:click={() => saveExpiration(currentUser)}
+                          title={$t('common.save')}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          >
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        </button>
+                        <button
+                          class="icon-button expiration-cancel-button"
+                          disabled={$pendingActionUuid === currentUser.uuid}
+                          on:click={closeExpirationEditor}
+                          title={$t('common.cancel')}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          >
+                            <line x1="18" x2="6" y1="6" y2="18" />
+                            <line x1="6" x2="18" y1="6" y2="18" />
+                          </svg>
+                        </button>
+                      </span>
+                    {:else}
                       <button
-                        class="icon-button expiration-cancel-button"
-                        disabled={$pendingActionUuid === currentUser.uuid}
-                        on:click={closeExpirationEditor}
-                        title={$t('common.cancel')}
+                        class="icon-button expiration-button"
+                        class:active={currentUser.account_expires_at}
+                        on:click={() => openExpirationEditor(currentUser)}
+                        title={currentUser.account_expires_at
+                          ? $t('userManagement.editExpirationFor', {
+                              name: currentUser.full_name || currentUser.email,
+                              date: formatDateTime(
+                                currentUser.account_expires_at,
+                                $t('userManagement.notAvailable'),
+                                $locale
+                              ),
+                            })
+                          : $t('userManagement.setExpirationFor', {
+                              name: currentUser.full_name || currentUser.email,
+                            })}
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <line x1="18" x2="6" y1="6" y2="18"/>
-                          <line x1="6" x2="18" y1="6" y2="18"/>
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                          <line x1="16" x2="16" y1="2" y2="6" />
+                          <line x1="8" x2="8" y1="2" y2="6" />
+                          <line x1="3" x2="21" y1="10" y2="10" />
                         </svg>
                       </button>
-                    </span>
+                    {/if}
+                    <button
+                      class="icon-button recover-button"
+                      on:click={() => onUserRecovery(currentUser.uuid)}
+                      title={$t('userManagement.recoverFilesFor', {
+                        name: currentUser.full_name || currentUser.email,
+                      })}
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                        <path d="M3 3v5h5" />
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                        <path d="M16 16h5v5" />
+                      </svg>
+                    </button>
+                    {#if can.delete}
+                      <button
+                        class="icon-button delete-button"
+                        on:click={() => accountActions.deleteUser(currentUser.uuid)}
+                        title={$t('userManagement.deleteAccount', {
+                          name: currentUser.full_name || currentUser.email,
+                        })}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M3 6h18" />
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                          <line x1="10" x2="10" y1="11" y2="17" />
+                          <line x1="14" x2="14" y1="11" y2="17" />
+                        </svg>
+                      </button>
+                    {/if}
                   {:else}
-                  <button
-                    class="icon-button expiration-button"
-                    class:active={currentUser.account_expires_at}
-                    on:click={() => openExpirationEditor(currentUser)}
-                    title={currentUser.account_expires_at
-                      ? $t('userManagement.editExpirationFor', { name: currentUser.full_name || currentUser.email, date: formatDateTime(currentUser.account_expires_at, $t('userManagement.notAvailable'), $locale) })
-                      : $t('userManagement.setExpirationFor', { name: currentUser.full_name || currentUser.email })}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/>
-                      <line x1="16" x2="16" y1="2" y2="6"/>
-                      <line x1="8" x2="8" y1="2" y2="6"/>
-                      <line x1="3" x2="21" y1="10" y2="10"/>
-                    </svg>
-                  </button>
+                    <span class="self-user">{$t('userManagement.currentUser')}</span>
                   {/if}
-                  <button
-                    class="icon-button recover-button"
-                    on:click={() => onUserRecovery(currentUser.uuid)}
-                    title={$t('userManagement.recoverFilesFor', { name: currentUser.full_name || currentUser.email })}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                      <path d="M3 3v5h5"/>
-                      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
-                      <path d="M16 16h5v5"/>
-                    </svg>
-                  </button>
-                  {#if can.delete}
-                  <button
-                    class="icon-button delete-button"
-                    on:click={() => accountActions.deleteUser(currentUser.uuid)}
-                    title={$t('userManagement.deleteAccount', { name: currentUser.full_name || currentUser.email })}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M3 6h18"/>
-                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                      <line x1="10" x2="10" y1="11" y2="17"/>
-                      <line x1="14" x2="14" y1="11" y2="17"/>
-                    </svg>
-                  </button>
-                  {/if}
-                {:else}
-                  <span class="self-user">{$t('userManagement.currentUser')}</span>
-                {/if}
-              </div>
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+                </div>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
     </div>
   {/if}
 
@@ -866,7 +1044,13 @@
                     {invitationStatusLabels[invitation.status] || invitation.status}
                   </Badge>
                 </td>
-                <td>{formatDateTime(invitation.expires_at, $t('userManagement.notAvailable'), $locale)}</td>
+                <td>
+                  {formatDateTime(
+                    invitation.expires_at,
+                    $t('userManagement.notAvailable'),
+                    $locale
+                  )}
+                </td>
                 <td>
                   <div class="table-actions">
                     <button
@@ -875,7 +1059,17 @@
                       on:click={() => invites.revoke(invitation)}
                       title={$t('userManagement.revokeInvitationFor', { email: invitation.email })}
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <circle cx="12" cy="12" r="10" />
                         <line x1="4.9" y1="4.9" x2="19.1" y2="19.1" />
                       </svg>
@@ -976,7 +1170,8 @@
     font-size: var(--settings-help-size);
   }
 
-  .form-group input, .form-group select {
+  .form-group input,
+  .form-group select {
     width: 100%;
     padding: var(--space-2);
   }
@@ -1035,7 +1230,8 @@
     box-shadow: var(--card-shadow);
   }
 
-  .users-table th, .users-table td {
+  .users-table th,
+  .users-table td {
     padding: var(--space-3);
     border-bottom: 1px solid var(--border-color);
     text-align: start;
@@ -1387,6 +1583,5 @@
       width: 36px;
       height: 36px;
     }
-
   }
 </style>

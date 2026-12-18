@@ -85,7 +85,10 @@
   }
 </script>
 
-<SettingsCard title={$t('settings.playback.title')} description={$t('settings.playback.description')}>
+<SettingsCard
+  title={$t('settings.playback.title')}
+  description={$t('settings.playback.description')}
+>
   {#if loading}
     <SettingsSkeleton variant="form" count={3} label={$t('common.loading')} />
   {:else}

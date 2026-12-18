@@ -48,35 +48,37 @@
   {/if}
   {#if finished && status.counts}
     <ul class="results" data-testid="purge-results" aria-label={$t('privacy.purge.resultsLabel')}>
-      <li>{$t('privacy.purge.storePostgres', { count: purgeStoreTotal(status.counts, 'postgres') })}</li>
       <li>
-      {$t('privacy.purge.storeOpensearch', {
-        count: purgeStoreTotal(status.counts, 'opensearch'),
-      })}
+        {$t('privacy.purge.storePostgres', { count: purgeStoreTotal(status.counts, 'postgres') })}
+      </li>
+      <li>
+        {$t('privacy.purge.storeOpensearch', {
+          count: purgeStoreTotal(status.counts, 'opensearch'),
+        })}
       </li>
       {#if protectedTotal > 0}
-      <li data-testid="purge-protected">
-        {$t('privacy.purge.protectedSkipped', { count: protectedTotal })}
-      </li>
+        <li data-testid="purge-protected">
+          {$t('privacy.purge.protectedSkipped', { count: protectedTotal })}
+        </li>
       {/if}
     </ul>
   {/if}
   {#if finished && verification}
     {#if verification.state === 'verified'}
       <p class="verified" data-testid="purge-verification">
-      {$t('privacy.purge.residualOk')}
+        {$t('privacy.purge.residualOk')}
       </p>
     {:else if verification.state === 'verified_except_protected'}
       <p class="verified" data-testid="purge-verification">
-      {$t('privacy.purge.residualOkExceptProtected')}
+        {$t('privacy.purge.residualOkExceptProtected')}
       </p>
     {:else if verification.state === 'remaining'}
       <p class="error" role="alert" data-testid="purge-verification">
-      {$t('privacy.purge.residualFound', { count: verification.remaining })}
+        {$t('privacy.purge.residualFound', { count: verification.remaining })}
       </p>
     {:else if verification.state === 'unverified'}
       <p class="error" role="alert" data-testid="purge-verification">
-      {$t('privacy.purge.residualUnverified', { count: verification.unverified })}
+        {$t('privacy.purge.residualUnverified', { count: verification.unverified })}
       </p>
     {/if}
   {/if}
@@ -84,9 +86,9 @@
     <div class="kept" data-testid="purge-audit">
       <p>{$t('privacy.purge.auditRef', { task: status.task_id })}</p>
       <ul class="events">
-      {#each status.audit as ref (ref.event_type)}
-        <li><code dir="ltr">{ref.event_type}</code></li>
-      {/each}
+        {#each status.audit as ref (ref.event_type)}
+          <li><code dir="ltr">{ref.event_type}</code></li>
+        {/each}
       </ul>
     </div>
   {/if}

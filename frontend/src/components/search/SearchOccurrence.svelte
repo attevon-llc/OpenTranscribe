@@ -30,7 +30,12 @@
     {/if}
   </div>
   {#if occurrence.snippet}
-    <div class="snippet" dir="auto" class:context-only={occurrence.match_type === 'title' || occurrence.match_type === 'speaker'} class:semantic-snippet={occurrence.highlight_type === 'semantic'}>
+    <div
+      class="snippet"
+      dir="auto"
+      class:context-only={occurrence.match_type === 'title' || occurrence.match_type === 'speaker'}
+      class:semantic-snippet={occurrence.highlight_type === 'semantic'}
+    >
       <SanitizedHtml html={occurrence.snippet} />
     </div>
   {/if}

@@ -81,7 +81,9 @@
     <thead>
       <tr>
         <th scope="col">
-          {perspective === 'staff' ? $t('supportAccess.col.target') : $t('supportAccess.col.grantee')}
+          {perspective === 'staff'
+            ? $t('supportAccess.col.target')
+            : $t('supportAccess.col.grantee')}
         </th>
         <th scope="col">{$t('supportAccess.col.level')}</th>
         <th scope="col">{$t('supportAccess.col.mode')}</th>
@@ -108,7 +110,9 @@
             {#if grant.grant_mode === 'break_glass'}
               <StatusChip tone="error">{$t('supportAccess.mode.break_glass')}</StatusChip>
               {#if grant.ticket_ref}
-                <span class="secondary">{$t('supportAccess.col.ticket')}: <bdi>{grant.ticket_ref}</bdi></span>
+                <span class="secondary">
+                  {$t('supportAccess.col.ticket')}: <bdi>{grant.ticket_ref}</bdi>
+                </span>
               {/if}
             {:else}
               {$t('supportAccess.mode.approved')}
@@ -123,21 +127,21 @@
           <td><GrantStatusBadge status={grant.status} /></td>
           <td class="actions-col">
             <div class="row-actions">
-            {#each rowActions(grant.status, perspective, grant.uuid === activeGrantUuid) as action (action)}
-              {#if action === 'inUse'}
-                <StatusChip tone="info">{$t('supportAccess.status.inUse')}</StatusChip>
-              {:else}
-                <button
-                  type="button"
-                  class={`${BUTTON_CLASS[action]} btn-row`}
-                  disabled={busyUuid === grant.uuid}
-                  aria-label={`${$t(LABEL[action])} ${name}`}
-                  on:click={() => dispatch(action, grant)}
-                >
-                  {$t(LABEL[action])}
-                </button>
-              {/if}
-            {/each}
+              {#each rowActions(grant.status, perspective, grant.uuid === activeGrantUuid) as action (action)}
+                {#if action === 'inUse'}
+                  <StatusChip tone="info">{$t('supportAccess.status.inUse')}</StatusChip>
+                {:else}
+                  <button
+                    type="button"
+                    class={`${BUTTON_CLASS[action]} btn-row`}
+                    disabled={busyUuid === grant.uuid}
+                    aria-label={`${$t(LABEL[action])} ${name}`}
+                    on:click={() => dispatch(action, grant)}
+                  >
+                    {$t(LABEL[action])}
+                  </button>
+                {/if}
+              {/each}
             </div>
           </td>
         </tr>

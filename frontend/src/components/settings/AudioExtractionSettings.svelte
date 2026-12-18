@@ -4,7 +4,10 @@
   import InfoIcon from '$components/ui/InfoIcon.svelte';
   import { onMount } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
-  import { getAudioExtractionSettings, updateAudioExtractionSettings } from '$lib/api/audioExtractionSettings';
+  import {
+    getAudioExtractionSettings,
+    updateAudioExtractionSettings,
+  } from '$lib/api/audioExtractionSettings';
   import { toastStore } from '$stores/app/toast';
   import { t } from '$stores/app/locale';
 
@@ -99,25 +102,37 @@
                 {$t('settings.audioExtraction.enableExtractionDesc')}
               </span>
             </label>
-            <Toggle id="auto-extract" checked={autoExtractEnabled} onchange={(next) => (autoExtractEnabled = next)} />
+            <Toggle
+              id="auto-extract"
+              checked={autoExtractEnabled}
+              onchange={(next) => (autoExtractEnabled = next)}
+            />
           </div>
           {#if autoExtractEnabled}
             <!-- Depends on the switch above, so it sits directly beneath it (label, then control). -->
             <div class="dependent-field" data-testid="threshold-field">
-              <FormField id="threshold" label={$t('settings.audioExtraction.threshold')} labelSize="md" hint={$t('settings.audioExtraction.thresholdInfo', { size: extractionThresholdMb })} let:describedby>
-                <span class="label-hint" slot="label-inline">{$t('settings.audioExtraction.thresholdHint')}</span>
-              <div class="threshold-input-group">
-                <input
-                  id="threshold"
-                  aria-describedby={describedby}
-                  type="number"
-                  min="1"
-                  max="10000"
-                  bind:value={extractionThresholdMb}
-                  class="form-input threshold-input"
-                />
-                <span class="threshold-unit" dir="ltr">MB</span>
-              </div>
+              <FormField
+                id="threshold"
+                label={$t('settings.audioExtraction.threshold')}
+                labelSize="md"
+                hint={$t('settings.audioExtraction.thresholdInfo', { size: extractionThresholdMb })}
+                let:describedby
+              >
+                <span class="label-hint" slot="label-inline">
+                  {$t('settings.audioExtraction.thresholdHint')}
+                </span>
+                <div class="threshold-input-group">
+                  <input
+                    id="threshold"
+                    aria-describedby={describedby}
+                    type="number"
+                    min="1"
+                    max="10000"
+                    bind:value={extractionThresholdMb}
+                    class="form-input threshold-input"
+                  />
+                  <span class="threshold-unit" dir="ltr">MB</span>
+                </div>
               </FormField>
             </div>
           {/if}
@@ -150,7 +165,11 @@
                   {$t('settings.audioExtraction.rememberChoiceDesc')}
                 </span>
               </label>
-              <Toggle id="remember-choice" checked={rememberChoice} onchange={(next) => (rememberChoice = next)} />
+              <Toggle
+                id="remember-choice"
+                checked={rememberChoice}
+                onchange={(next) => (rememberChoice = next)}
+              />
             </div>
           </div>
         </div>
@@ -294,6 +313,5 @@
     .info-box {
       flex-direction: column;
     }
-
   }
 </style>

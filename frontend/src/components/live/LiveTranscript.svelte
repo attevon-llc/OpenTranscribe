@@ -78,7 +78,9 @@
         ring={block.speaker !== null && ringing.has(block.speaker)}
       />
       {#each gaps.filter((g) => g.from >= block.startS && g.from <= block.endS) as gap (gap.from)}
-        <p class="gap" data-testid="live-gap">{$t('live.transcript.gap', { from: gap.from.toFixed(0), to: gap.to.toFixed(0) })}</p>
+        <p class="gap" data-testid="live-gap">
+          {$t('live.transcript.gap', { from: gap.from.toFixed(0), to: gap.to.toFixed(0) })}
+        </p>
       {/each}
     {/each}
     <div class="edge" aria-hidden="true"></div>

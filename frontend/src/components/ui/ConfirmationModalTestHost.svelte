@@ -7,4 +7,10 @@
 </script>
 
 <button type="button" data-testid="trigger" on:click={() => (isOpen = true)}>open</button>
-<ConfirmationModal bind:isOpen {variant} on:confirm={onConfirm} on:cancel={onCancel} on:close={onCancel} />
+<ConfirmationModal
+  bind:isOpen
+  {variant}
+  on:confirm={onConfirm}
+  on:cancel={onCancel}
+  on:close={onCancel}
+/>

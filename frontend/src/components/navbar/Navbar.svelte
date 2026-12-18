@@ -1,19 +1,22 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { formatDuration } from '$lib/utils/formatting';
-  import { goto } from "$app/navigation";
+  import { goto } from '$app/navigation';
   import { pageStore } from '$stores/app/pageStore';
-  import { user, logout } from "$stores/auth/auth";
-  import { onMount, onDestroy, tick } from "svelte";
-  import ThemeToggle from "./ThemeToggle.svelte";
-  import NavbarBrand from "$components/navbar/NavbarBrand.svelte";
-  import UserDropdown from "$components/navbar/UserDropdown.svelte";
-  import UsageBadge from "$lib/cloud/components/UsageBadge.svelte";
-  import UpgradeButton from "$lib/cloud/components/UpgradeButton.svelte";
-  import { isCloudEdition } from "$lib/edition";
+  import { user, logout } from '$stores/auth/auth';
+  import { onMount, onDestroy, tick } from 'svelte';
+  import ThemeToggle from './ThemeToggle.svelte';
+  import NavbarBrand from '$components/navbar/NavbarBrand.svelte';
+  import UserDropdown from '$components/navbar/UserDropdown.svelte';
+  import UsageBadge from '$lib/cloud/components/UsageBadge.svelte';
+  import UpgradeButton from '$lib/cloud/components/UpgradeButton.svelte';
+  import { isCloudEdition } from '$lib/edition';
 
   // Import the centralized notification panel store
-  import { showNotificationsPanel, toggleNotificationsPanel } from '$stores/notifications/notificationsPanel';
+  import {
+    showNotificationsPanel,
+    toggleNotificationsPanel,
+  } from '$stores/notifications/notificationsPanel';
   import { unreadCount } from '$stores/websocket/websocket';
 
   // Import recording store
@@ -138,7 +141,7 @@
 
   // Notification panel state
   let showNotifs = false;
-  const unsubscribe = showNotificationsPanel.subscribe(value => {
+  const unsubscribe = showNotificationsPanel.subscribe((value) => {
     showNotifs = value;
   });
 
@@ -231,9 +234,11 @@
     event.stopPropagation();
     void goto(resolve('/'));
     setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('openAddMediaModal', {
-        detail: { activeTab: 'record' }
-      }));
+      window.dispatchEvent(
+        new CustomEvent('openAddMediaModal', {
+          detail: { activeTab: 'record' },
+        })
+      );
     }, 100);
     showRecordingControls = false;
   }
@@ -304,7 +309,12 @@
    */
   function handleClickOutside(event: MouseEvent) {
     // Close recording controls when clicking outside (but not inside the popup)
-    if (showRecordingControls && recordingControlsRef && event.target && !recordingControlsRef.contains(event.target as Node)) {
+    if (
+      showRecordingControls &&
+      recordingControlsRef &&
+      event.target &&
+      !recordingControlsRef.contains(event.target as Node)
+    ) {
       showRecordingControls = false;
     }
   }
@@ -356,7 +366,17 @@
         aria-current={isGalleryActive ? 'page' : undefined}
         data-testid="nav-gallery"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
           <circle cx="8.5" cy="8.5" r="1.5"></circle>
           <polyline points="21 15 16 10 5 21"></polyline>
@@ -366,21 +386,31 @@
 
       <!-- Search and chat are refused under a support grant, so the entries are hidden. -->
       {#if !$supportSessionGate.active}
-      <!-- Search link -->
-      <a
-        href={resolve('/search')}
-        title={$t('nav.transcriptSearch')}
-        class="nav-link"
-        class:active={isSearchActive}
-        aria-current={isSearchActive ? 'page' : undefined}
-        data-testid="nav-search"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <span class="nav-label">{$t('nav.transcriptSearch')}</span>
-      </a>
+        <!-- Search link -->
+        <a
+          href={resolve('/search')}
+          title={$t('nav.transcriptSearch')}
+          class="nav-link"
+          class:active={isSearchActive}
+          aria-current={isSearchActive ? 'page' : undefined}
+          data-testid="nav-search"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <span class="nav-label">{$t('nav.transcriptSearch')}</span>
+        </a>
       {/if}
 
       <!-- Chat link -->
@@ -393,8 +423,20 @@
           aria-current={isChatActive ? 'page' : undefined}
           data-testid="nav-chat"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
+            ></path>
           </svg>
           <span class="nav-label">{$t('nav.aiChat')}</span>
         </a>
@@ -402,53 +444,87 @@
 
       <!-- Speaker management creates profiles (refused under a support grant) and lists the whole tenant, so it is hidden. -->
       {#if !$supportSessionGate.active}
-      <!-- Speakers link -->
-      <a
-        href={resolve('/speakers')}
-        title={$t('nav.speakers')}
-        class="nav-link"
-        class:active={isSpeakersActive}
-        aria-current={isSpeakersActive ? 'page' : undefined}
-        data-testid="nav-speakers"
-        on:mouseenter={prefetchSpeakersData}
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-          <circle cx="9" cy="7" r="4"></circle>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-        </svg>
-        <span class="nav-label">{$t('nav.speakers')}</span>
-      </a>
+        <!-- Speakers link -->
+        <a
+          href={resolve('/speakers')}
+          title={$t('nav.speakers')}
+          class="nav-link"
+          class:active={isSpeakersActive}
+          aria-current={isSpeakersActive ? 'page' : undefined}
+          data-testid="nav-speakers"
+          on:mouseenter={prefetchSpeakersData}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span class="nav-label">{$t('nav.speakers')}</span>
+        </a>
 
-      <!-- Live transcription starts a session (refused under a support grant) and needs an installed engine. -->
-      {#if $liveAvailable}
-      <a
-        href={resolve('/live')}
-        title={$t('live.nav.label')}
-        class="nav-link"
-        class:active={isLiveActive}
-        aria-current={isLiveActive ? 'page' : undefined}
-        data-testid="nav-live"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 1a4 4 0 0 0-4 4v7a4 4 0 0 0 8 0V5a4 4 0 0 0-4-4z"></path>
-          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-          <line x1="12" y1="19" x2="12" y2="23"></line>
-        </svg>
-        <span class="nav-label">{$t('live.nav.label')}</span>
-      </a>
-      {/if}
+        <!-- Live transcription starts a session (refused under a support grant) and needs an installed engine. -->
+        {#if $liveAvailable}
+          <a
+            href={resolve('/live')}
+            title={$t('live.nav.label')}
+            class="nav-link"
+            class:active={isLiveActive}
+            aria-current={isLiveActive ? 'page' : undefined}
+            data-testid="nav-live"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 1a4 4 0 0 0-4 4v7a4 4 0 0 0 8 0V5a4 4 0 0 0-4-4z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="23"></line>
+            </svg>
+            <span class="nav-label">{$t('live.nav.label')}</span>
+          </a>
+        {/if}
       {/if}
 
       <!-- Notifications button -->
       <button
         class="notifications-btn"
         on:click={handleToggleNotifications}
-        aria-label={$unreadCount > 0 ? $t('nav.notificationsWithUnread', { count: $unreadCount }) : $t('nav.notificationsTooltip')}
-        title={$unreadCount > 0 ? $t('nav.notificationsWithUnread', { count: $unreadCount }) : $t('nav.notificationsTooltip')}
+        aria-label={$unreadCount > 0
+          ? $t('nav.notificationsWithUnread', { count: $unreadCount })
+          : $t('nav.notificationsTooltip')}
+        title={$unreadCount > 0
+          ? $t('nav.notificationsWithUnread', { count: $unreadCount })
+          : $t('nav.notificationsTooltip')}
       >
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
           <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
         </svg>
@@ -470,16 +546,32 @@
           <button
             class="recording-indicator {recordingStatusClass}"
             on:click={toggleRecordingControls}
-            title={$t('nav.recordingTooltip', { status: getRecordingStatusTitle(), duration: formatDuration(recordingDuration, { padHours: true }) })}
+            title={$t('nav.recordingTooltip', {
+              status: getRecordingStatusTitle(),
+              duration: formatDuration(recordingDuration, { padHours: true }),
+            })}
           >
             <div class="recording-pulse {recordingStatusClass}"></div>
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mic-icon">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="mic-icon"
+            >
               <path d="M12 1a4 4 0 0 0-4 4v7a4 4 0 0 0 8 0V5a4 4 0 0 0-4-4z"></path>
               <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
               <line x1="12" y1="19" x2="12" y2="23"></line>
               <line x1="8" y1="23" x2="16" y2="23"></line>
             </svg>
-            <span class="recording-time">{formatDuration(recordingDuration, { padHours: true })}</span>
+            <span class="recording-time">
+              {formatDuration(recordingDuration, { padHours: true })}
+            </span>
           </button>
 
           {#if showRecordingControls}
@@ -489,11 +581,15 @@
                   {#if isRecording}
                     <div class="status-dot {isPaused ? 'paused' : 'recording'}"></div>
                     <span>{isPaused ? $t('nav.paused') : $t('nav.recording')}</span>
-                    <span class="duration">{formatDuration(recordingDuration, { padHours: true })}</span>
+                    <span class="duration">
+                      {formatDuration(recordingDuration, { padHours: true })}
+                    </span>
                   {:else if recordedBlob}
                     <div class="status-dot completed"></div>
                     <span>{$t('nav.recordingCompleteStatus')}</span>
-                    <span class="duration">{formatDuration(recordingDuration, { padHours: true })}</span>
+                    <span class="duration">
+                      {formatDuration(recordingDuration, { padHours: true })}
+                    </span>
                   {:else}
                     <div class="status-dot idle"></div>
                     <span>{$t('nav.readyToRecord')}</span>
@@ -511,11 +607,25 @@
                     title={isPaused ? $t('nav.resumeRecording') : $t('nav.pauseRecording')}
                   >
                     {#if isPaused}
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
                         <polygon points="5 3 19 12 5 21 5 3"></polygon>
                       </svg>
                     {:else}
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
                         <rect x="6" y="4" width="4" height="16"></rect>
                         <rect x="14" y="4" width="4" height="16"></rect>
                       </svg>
@@ -528,7 +638,14 @@
                     aria-label={$t('nav.stopRecording')}
                     title={$t('nav.stopRecording')}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
                       <rect x="3" y="3" width="18" height="18"></rect>
                     </svg>
                   </button>
@@ -540,9 +657,18 @@
                     aria-label={$t('nav.deleteRecording')}
                     title={$t('nav.deleteRecording')}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
                       <polyline points="3 6 5 6 21 6"></polyline>
-                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                      <path
+                        d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+                      ></path>
                       <line x1="10" y1="11" x2="10" y2="17"></line>
                       <line x1="14" y1="11" x2="14" y2="17"></line>
                     </svg>
@@ -554,7 +680,14 @@
                     aria-label={$t('nav.uploadRecording')}
                     title={$t('nav.uploadRecording')}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                       <polyline points="17 8 12 3 7 8"></polyline>
                       <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -569,7 +702,14 @@
                   aria-label={$t('nav.openFullRecording')}
                   title={$t('nav.openFullRecording')}
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
                     <polyline points="15 3 21 3 21 9"></polyline>
                     <polyline points="9 21 3 21 3 15"></polyline>
                     <line x1="21" y1="3" x2="14" y2="10"></line>
@@ -599,17 +739,42 @@
     </div>
 
     <div class="mobile-toggle">
-      <button bind:this={toggleEl} on:click|stopPropagation={() => (mobileMenuOpen = !mobileMenuOpen)} aria-label={$t('nav.menu')} aria-expanded={mobileMenuOpen}>
+      <button
+        bind:this={toggleEl}
+        on:click|stopPropagation={() => (mobileMenuOpen = !mobileMenuOpen)}
+        aria-label={$t('nav.menu')}
+        aria-expanded={mobileMenuOpen}
+      >
         <span class="sr-only">{$t('nav.menu')}</span>
         {#if mobileMenuOpen}
           <!-- X icon when open -->
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
         {:else}
           <!-- Hamburger icon when closed -->
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <line x1="3" y1="12" x2="21" y2="12"></line>
             <line x1="3" y1="6" x2="21" y2="6"></line>
             <line x1="3" y1="18" x2="21" y2="18"></line>
@@ -717,7 +882,6 @@
       padding: var(--space-1-5) var(--space-3);
       font-size: 0.9rem;
     }
-
   }
 
   /* High contrast mode support */
@@ -733,7 +897,6 @@
       transition: none;
     }
   }
-
 
   .theme-toggle-container {
     display: flex;
@@ -1060,7 +1223,10 @@
   }
 
   .recording-time {
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family:
+      system-ui,
+      -apple-system,
+      sans-serif;
     font-variant-numeric: tabular-nums;
     font-weight: var(--font-weight-semibold);
     font-size: var(--font-size-sm);
@@ -1073,7 +1239,8 @@
 
   /* Professional recording studio pulse animations */
   @keyframes recording-pulse-live {
-    0%, 100% {
+    0%,
+    100% {
       opacity: 1;
       transform: scale(1);
       box-shadow: 0 0 0 0 rgba(var(--error-color-rgb), 0.7);
@@ -1084,7 +1251,6 @@
       box-shadow: 0 0 0 8px rgba(var(--error-color-rgb), 0);
     }
   }
-
 
   /* Accessibility and reduced motion */
   @media (prefers-reduced-motion: reduce) {
@@ -1193,7 +1359,10 @@
 
   .duration {
     color: var(--text-secondary);
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family:
+      system-ui,
+      -apple-system,
+      sans-serif;
     font-variant-numeric: tabular-nums;
     font-size: var(--font-size-md);
     font-weight: var(--font-weight-medium);

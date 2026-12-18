@@ -25,13 +25,25 @@
   $: reasonKey = result?.reason_code ? TEST_REASON_KEYS[result.reason_code] : null;
 </script>
 
-<div class="test-result" role="status" aria-live="polite" aria-atomic="true" data-testid="llm-test-result">
+<div
+  class="test-result"
+  role="status"
+  aria-live="polite"
+  aria-atomic="true"
+  data-testid="llm-test-result"
+>
   {#if running}
     <p class="line"><Spinner size="small" /> {$t('llm.connections.test.running')}</p>
   {:else if networkError}
-    <p class="line error"><MenuIcon name="status-error" size={16} /> {$t('llm.connections.test.networkError')}</p>
+    <p class="line error">
+      <MenuIcon name="status-error" size={16} />
+      {$t('llm.connections.test.networkError')}
+    </p>
   {:else if result && stale}
-    <p class="line warning"><MenuIcon name="warning" size={16} /> {$t('llm.connections.test.stale')}</p>
+    <p class="line warning">
+      <MenuIcon name="warning" size={16} />
+      {$t('llm.connections.test.stale')}
+    </p>
   {:else if result?.success}
     <p class="line success" data-state="success">
       <MenuIcon name="status-success" size={16} />

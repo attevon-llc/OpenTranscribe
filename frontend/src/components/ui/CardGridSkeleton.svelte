@@ -27,9 +27,7 @@
   export let minCardWidth: number | null = null;
 
   // Per-variant defaults
-  $: defaultMinWidth =
-    variant === 'search' ? 320 :
-    variant === 'profile' ? 200 : 220;
+  $: defaultMinWidth = variant === 'search' ? 320 : variant === 'profile' ? 200 : 220;
   $: actualMinWidth = minCardWidth ?? defaultMinWidth;
 
   // Stable array reference so Svelte doesn't re-render on every tick
@@ -235,7 +233,6 @@
     width: 52px;
     border-radius: var(--radius-pill);
   }
-
 
   /* ── Responsive ── */
   @media (max-width: 640px) {

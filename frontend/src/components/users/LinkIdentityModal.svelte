@@ -85,7 +85,11 @@
 >
   <form id="link-identity-form" on:submit|preventDefault={handleSubmit}>
     <div class="modal-body">
-      <FormField labelSize="md" id="link-identity-mode" label={$t('userManagement.linkIdentity.mode')}>
+      <FormField
+        labelSize="md"
+        id="link-identity-mode"
+        label={$t('userManagement.linkIdentity.mode')}
+      >
         <select id="link-identity-mode" class="form-control" bind:value={mode}>
           <option value="identifier">{$t('userManagement.linkIdentity.modeIdentifier')}</option>
           <option value="email">{$t('userManagement.linkIdentity.modeEmail')}</option>
@@ -97,7 +101,11 @@
           {$t('userManagement.linkIdentity.emailIntro', { name: targetName })}
         </p>
 
-        <FormField labelSize="md" id="link-identity-email" label={$t('userManagement.linkIdentity.emailLabel')}>
+        <FormField
+          labelSize="md"
+          id="link-identity-email"
+          label={$t('userManagement.linkIdentity.emailLabel')}
+        >
           <input
             type="email"
             id="link-identity-email"
@@ -114,7 +122,11 @@
           {$t('userManagement.linkIdentity.intro', { name: targetName })}
         </p>
 
-        <FormField labelSize="md" id="link-identity-provider" label={$t('userManagement.linkIdentity.provider')}>
+        <FormField
+          labelSize="md"
+          id="link-identity-provider"
+          label={$t('userManagement.linkIdentity.provider')}
+        >
           <select id="link-identity-provider" class="form-control" bind:value={provider}>
             <option value="oidc">{$t('userManagement.linkIdentity.providerOidc')}</option>
             <option value="ldap">{$t('userManagement.linkIdentity.providerLdap')}</option>
@@ -150,12 +162,7 @@
     <button type="button" class="btn btn-secondary" on:click={handleClose} disabled={saving}>
       {$t('common.cancel')}
     </button>
-    <button
-      type="submit"
-      form="link-identity-form"
-      class="btn btn-primary"
-      disabled={!canSubmit}
-    >
+    <button type="submit" form="link-identity-form" class="btn btn-primary" disabled={!canSubmit}>
       {#if saving}
         {mode === 'email'
           ? $t('userManagement.linkIdentity.emailSaving')

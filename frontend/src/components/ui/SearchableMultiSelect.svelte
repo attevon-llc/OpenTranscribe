@@ -7,8 +7,8 @@
 
   export let options: Option[] = []; // Array of {id, name, count?}
   export let selectedIds: Array<string | number> = []; // Array of selected IDs
-  export let placeholder = "";
-  export let maxHeight = "200px";
+  export let placeholder = '';
+  export let maxHeight = '200px';
   export let disabled = false;
   export let showCounts = false; // Show usage counts in dropdown
 
@@ -37,7 +37,7 @@
   let panelElement: HTMLDivElement | undefined;
 
   // Filter options based on search
-  $: filteredOptions = options.filter(option => {
+  $: filteredOptions = options.filter((option) => {
     if (!searchTerm) return true;
     return option.name.toLowerCase().includes(searchTerm.toLowerCase());
   });
@@ -53,7 +53,7 @@
 
   function toggleOption(optionId: string | number) {
     if (selectedIds.includes(optionId)) {
-      selectedIds = selectedIds.filter(id => id !== optionId);
+      selectedIds = selectedIds.filter((id) => id !== optionId);
       dispatch('deselect', { id: optionId });
     } else {
       selectedIds = [...selectedIds, optionId];
@@ -103,14 +103,8 @@
         {resolvedPlaceholder}
       {/if}
     </span>
-    <svg
-      class="toggle-icon"
-      class:open={isOpen}
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-    >
-      <path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="2" fill="none"/>
+    <svg class="toggle-icon" class:open={isOpen} width="12" height="12" viewBox="0 0 12 12">
+      <path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="2" fill="none" />
     </svg>
   </button>
 
@@ -256,7 +250,7 @@
     background-color: var(--table-row-hover);
   }
 
-  .option-item input[type="checkbox"] {
+  .option-item input[type='checkbox'] {
     flex-shrink: 0;
     cursor: pointer;
     width: 16px;
@@ -272,7 +266,6 @@
     white-space: normal;
     overflow-wrap: break-word;
   }
-
 
   /* Extra safety - ensure no parent is hiding content */
   .option-item * {

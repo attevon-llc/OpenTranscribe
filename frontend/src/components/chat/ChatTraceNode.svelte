@@ -23,7 +23,7 @@
     reasonLabelKey,
     sourceLabelKey,
     stageLabelKey,
-    subjectLabelKey
+    subjectLabelKey,
   } from '$lib/chat/traceLabels';
   import ChatTraceTree from './ChatTraceTree.svelte';
 

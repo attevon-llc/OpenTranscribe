@@ -124,7 +124,11 @@
   }
 </script>
 
-<div class="searchable-select" use:clickOutside={{ enabled: open, ignore: [panelEl ?? null] }} on:click_outside={close}>
+<div
+  class="searchable-select"
+  use:clickOutside={{ enabled: open, ignore: [panelEl ?? null] }}
+  on:click_outside={close}
+>
   <input
     bind:this={inputEl}
     type="text"

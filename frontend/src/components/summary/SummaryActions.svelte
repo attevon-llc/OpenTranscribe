@@ -66,9 +66,18 @@
   {/if}
   {#if !summary && summaryStatus === 'disabled'}
     <div class="disabled-badge">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="10"/>
-        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
       </svg>
       {$t('summary.statusDisabled')}
     </div>
@@ -94,20 +103,24 @@
       class="action-button primary"
       on:click={() => dispatch('generateSummary')}
       disabled={generating || $frozen}
-        aria-describedby={$frozen ? 'summary-frozen-note' : undefined}
+      aria-describedby={$frozen ? 'summary-frozen-note' : undefined}
     >
       {#if generating}
         <Spinner size="small" color="currentColor" />
         {$t('summary.generatingSummary')}
       {:else}
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/>
+          <path
+            d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"
+          />
         </svg>
         {$t('summary.generateSummary')}
       {/if}
     </button>
   {:else if !summary && !llmAvailable && llmSettingsUnavailable && summaryStatus === 'pending'}
-    <span class="admin-hint" data-testid="llm-settings-unavailable">{$t('llm.settingsUnavailable')}</span>
+    <span class="admin-hint" data-testid="llm-settings-unavailable">
+      {$t('llm.settingsUnavailable')}
+    </span>
   {:else if !summary && !llmAvailable && summaryStatus === 'pending'}
     <span class="admin-hint">{$t('llm.featuresUnavailable')}</span>
     <!-- The status probe cannot tell "none configured" from "configured but unusable"; the link fixes both. -->
@@ -124,15 +137,20 @@
       class="action-button warning"
       on:click={() => dispatch('retrySummary')}
       disabled={generating || $frozen}
-        aria-describedby={$frozen ? 'summary-frozen-note' : undefined}
+      aria-describedby={$frozen ? 'summary-frozen-note' : undefined}
     >
       {#if generating}
         <Spinner size="small" color="currentColor" />
         {$t('summary.retrying')}
       {:else}
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M11.534 7h3.932a.25.25 0 0 1 .192.41l-1.966 2.36a.25.25 0 0 1-.384 0l-1.966-2.36a.25.25 0 0 1 .192-.41zm-11 2h3.932a.25.25 0 0 0 .192-.41L2.692 6.23a.25.25 0 0 0-.384 0L.342 8.59A.25.25 0 0 0 .534 9z"/>
-          <path fill-rule="evenodd" d="M8 3c-1.552 0-2.94.707-3.857 1.818a.5.5 0 1 1-.771-.636A6.002 6.002 0 0 1 13.917 7H12.9A5.002 5.002 0 0 0 8 3zM3.1 9a5.002 5.002 0 0 0 8.757 2.182.5.5 0 1 1 .771.636A6.002 6.002 0 0 1 2.083 9H3.1z"/>
+          <path
+            d="M11.534 7h3.932a.25.25 0 0 1 .192.41l-1.966 2.36a.25.25 0 0 1-.384 0l-1.966-2.36a.25.25 0 0 1 .192-.41zm-11 2h3.932a.25.25 0 0 0 .192-.41L2.692 6.23a.25.25 0 0 0-.384 0L.342 8.59A.25.25 0 0 0 .534 9z"
+          />
+          <path
+            fill-rule="evenodd"
+            d="M8 3c-1.552 0-2.94.707-3.857 1.818a.5.5 0 1 1-.771-.636A6.002 6.002 0 0 1 13.917 7H12.9A5.002 5.002 0 0 0 8 3zM3.1 9a5.002 5.002 0 0 0 8.757 2.182.5.5 0 1 1 .771.636A6.002 6.002 0 0 1 2.083 9H3.1z"
+          />
         </svg>
         {$t('summary.retrySummaryGeneration')}
       {/if}
@@ -170,14 +188,23 @@
           {$t('summary.regenerating')}
         {:else}
           <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path d="M11.534 7h3.932a.25.25 0 0 1 .192.41l-1.966 2.36a.25.25 0 0 1-.384 0l-1.966-2.36a.25.25 0 0 1 .192-.41zm-11 2h3.932a.25.25 0 0 0 .192-.41L2.692 6.23a.25.25 0 0 0-.384 0L.342 8.59A.25.25 0 0 0 .534 9z"/>
-            <path fill-rule="evenodd" d="M8 3c-1.552 0-2.94.707-3.857 1.818a.5.5 0 1 1-.771-.636A6.002 6.002 0 0 1 13.917 7H12.9A5.002 5.002 0 0 0 8 3zM3.1 9a5.002 5.002 0 0 0 8.757 2.182.5.5 0 1 1 .771.636A6.002 6.002 0 0 1 2.083 9H3.1z"/>
+            <path
+              d="M11.534 7h3.932a.25.25 0 0 1 .192.41l-1.966 2.36a.25.25 0 0 1-.384 0l-1.966-2.36a.25.25 0 0 1 .192-.41zm-11 2h3.932a.25.25 0 0 0 .192-.41L2.692 6.23a.25.25 0 0 0-.384 0L.342 8.59A.25.25 0 0 0 .534 9z"
+            />
+            <path
+              fill-rule="evenodd"
+              d="M8 3c-1.552 0-2.94.707-3.857 1.818a.5.5 0 1 1-.771-.636A6.002 6.002 0 0 1 13.917 7H12.9A5.002 5.002 0 0 0 8 3zM3.1 9a5.002 5.002 0 0 0 8.757 2.182.5.5 0 1 1 .771.636A6.002 6.002 0 0 1 2.083 9H3.1z"
+            />
           </svg>
           {$t('summary.regenerateWithPrompt')}
         {/if}
       </button>
       {#if !llmAvailable}
-        <span class="admin-hint" id="summary-template-needs-llm" data-testid="template-picker-needs-llm">
+        <span
+          class="admin-hint"
+          id="summary-template-needs-llm"
+          data-testid="template-picker-needs-llm"
+        >
           {$t('llm.featuresUnavailable')}
         </span>
         <button

@@ -60,7 +60,9 @@
   // A session's playlist reports a playlist type, not what is inside, so the mode decides:
   // `converted` is only ever made from an audio original.
   $: playsAsAudio =
-    playbackMode === 'audio_only' || playbackMode === 'converted' || !!servedType?.startsWith('audio/');
+    playbackMode === 'audio_only' ||
+    playbackMode === 'converted' ||
+    !!servedType?.startsWith('audio/');
 
   function handleRetry() {
     dispatch('retry');
@@ -89,7 +91,12 @@
     hlsPlayback.attach(media, url, startAt);
   }
 
-  $: if (mediaElement && delivery === 'hls' && videoUrl && !hlsPlayback.isAttachedTo(mediaElement, videoUrl)) {
+  $: if (
+    mediaElement &&
+    delivery === 'hls' &&
+    videoUrl &&
+    !hlsPlayback.isAttachedTo(mediaElement, videoUrl)
+  ) {
     void attachSession(videoUrl);
   }
   $: if (delivery !== 'hls') hlsPlayback.stop();
@@ -203,9 +210,8 @@
       return;
     }
 
-    const trackElement = activePlayer.media.querySelector<HTMLTrackElement>(
-      'track[kind="captions"]'
-    );
+    const trackElement =
+      activePlayer.media.querySelector<HTMLTrackElement>('track[kind="captions"]');
     if (!trackElement) {
       return;
     }
@@ -363,14 +369,18 @@
       <button
         class="retry-button"
         on:click={handleRetry}
-        title={$t('videoPlayer.retryLoadingTitle')}>{$t('videoPlayer.retryLoading')}</button
+        title={$t('videoPlayer.retryLoadingTitle')}
       >
+        {$t('videoPlayer.retryLoading')}
+      </button>
     {/if}
   {:else if transport === 'ready'}
     <div class="no-preview">
       {#if errorMessage}
         <p class="error-message">{errorMessage}</p>
-        <button on:click={handleRetry} class="retry-button">{$t('videoPlayer.retryLoading')}</button>
+        <button on:click={handleRetry} class="retry-button">
+          {$t('videoPlayer.retryLoading')}
+        </button>
       {:else}
         {$t('videoPlayer.notAvailable')}
       {/if}

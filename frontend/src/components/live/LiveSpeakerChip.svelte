@@ -37,12 +37,21 @@
     data-testid="live-speaker-chip-{chip.speaker}"
     on:click={() => dispatch('toggle', { speaker: chip.speaker })}
   >
-    <SpeakerBadge ordinal={chip.speaker} label={display.label} state={display.state} size="sm" {speaking} {ring} />
+    <SpeakerBadge
+      ordinal={chip.speaker}
+      label={display.label}
+      state={display.state}
+      size="sm"
+      {speaking}
+      {ring}
+    />
     <span class="time">{formatDuration(talkS)}</span>
     {#if asking}
-      <span class="ask" data-testid="live-speaker-chip-asking"
-        ><span class="dot" aria-hidden="true"></span><span class="sr-only">{$t('live.speaker.chipAsking')}</span></span
-      >
+      <span class="ask" data-testid="live-speaker-chip-asking">
+        <span class="dot" aria-hidden="true"></span><span class="sr-only">
+          {$t('live.speaker.chipAsking')}
+        </span>
+      </span>
     {/if}
   </button>
 </li>

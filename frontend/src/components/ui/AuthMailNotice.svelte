@@ -34,7 +34,11 @@
   import { onMount } from 'svelte';
   import { t } from '$stores/app/locale';
   import Banner from '$components/ui/Banner.svelte';
-  import { AuthConfigApi, type AuthMailDesignation, type AuthMailReadiness } from '$lib/api/authConfig';
+  import {
+    AuthConfigApi,
+    type AuthMailDesignation,
+    type AuthMailReadiness,
+  } from '$lib/api/authConfig';
 
   /** Where the notice is rendered -- selects the copy. */
   export let context: AuthMailNoticeContext = 'tab';

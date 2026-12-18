@@ -54,20 +54,39 @@
 
 <div class="file-status-section" data-testid="file-status-section">
   {#if tabItems.length > 1}
-    <Tabs sticky wrap tabs={tabItems} bind:activeId ariaLabel={$t('settings.fileStatus.tabs.ariaLabel')} />
+    <Tabs
+      sticky
+      wrap
+      tabs={tabItems}
+      bind:activeId
+      ariaLabel={$t('settings.fileStatus.tabs.ariaLabel')}
+    />
   {/if}
 
-  <div id="tabpanel-status-files" role="tabpanel" aria-labelledby="tab-status-files" hidden={activeId !== 'status-files'}>
+  <div
+    id="tabpanel-status-files"
+    role="tabpanel"
+    aria-labelledby="tab-status-files"
+    hidden={activeId !== 'status-files'}
+  >
     {#if visited['status-files']}
       <LazySection load={sectionLoaders.fileStatus} let:Component><Component /></LazySection>
     {/if}
   </div>
 
   {#if recoveryOpen}
-    <div id="tabpanel-status-recovery" role="tabpanel" aria-labelledby="tab-status-recovery" hidden={activeId !== 'status-recovery'}>
+    <div
+      id="tabpanel-status-recovery"
+      role="tabpanel"
+      aria-labelledby="tab-status-recovery"
+      hidden={activeId !== 'status-recovery'}
+    >
       {#if visited['status-recovery']}
         <LazySection load={sectionLoaders.taskHealth} variant="dashboard" let:Component>
-          <Component on:requestConfirm={(e: CustomEvent<ConfirmRequest>) => dispatch('requestConfirm', e.detail)} />
+          <Component
+            on:requestConfirm={(e: CustomEvent<ConfirmRequest>) =>
+              dispatch('requestConfirm', e.detail)}
+          />
         </LazySection>
       {/if}
     </div>

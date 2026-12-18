@@ -91,8 +91,7 @@
     placeholder={$t('comments.placeholder')}
     rows="2"
     aria-invalid={showEmptyError}
-    aria-describedby="{id}-summary {id}-keys{showEmptyError ? ` ${id}-error` : ''}"
-  ></textarea>
+    aria-describedby="{id}-summary {id}-keys{showEmptyError ? ` ${id}-error` : ''}"></textarea>
   {#if showEmptyError}
     <p id="{id}-error" class="form-error" role="alert">{$t('comments.emptyTextError')}</p>
   {/if}

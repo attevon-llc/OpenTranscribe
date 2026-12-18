@@ -13,7 +13,13 @@
   import Badge from '$components/ui/Badge.svelte';
   import { DSR_CLOSED, PrivacyRightsApi, type DsrKind, type DsrOut } from '$lib/api/privacyRights';
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
-  import { DSR_KINDS, KIND_KEY, OUTCOME_KEY, STATUS_KEY, STATUS_VARIANT } from '$lib/settings/privacyRequestView';
+  import {
+    DSR_KINDS,
+    KIND_KEY,
+    OUTCOME_KEY,
+    STATUS_KEY,
+    STATUS_VARIANT,
+  } from '$lib/settings/privacyRequestView';
   import { formatDateTime } from '$lib/utils/formatting';
   import { locale, t } from '$stores/app/locale';
   import { toastStore } from '$stores/app/toast';
@@ -94,7 +100,10 @@
   });
 </script>
 
-<SettingsCard title={$t('privacyData.mine.requestsTitle')} description={$t('privacyData.mine.requestsIntro')}>
+<SettingsCard
+  title={$t('privacyData.mine.requestsTitle')}
+  description={$t('privacyData.mine.requestsIntro')}
+>
   <form on:submit|preventDefault={submit}>
     <label>
       <span>{$t('privacyData.requests.kind')}</span>
@@ -116,7 +125,14 @@
       </label>
       <label>
         <span>{$t('privacyData.mine.mfaCode')}</span>
-        <input type="text" inputmode="numeric" maxlength="16" autocomplete="one-time-code" bind:value={mfaCode} dir="ltr" />
+        <input
+          type="text"
+          inputmode="numeric"
+          maxlength="16"
+          autocomplete="one-time-code"
+          bind:value={mfaCode}
+          dir="ltr"
+        />
       </label>
     {/if}
     {#if errorKey}
@@ -151,7 +167,9 @@
       {/each}
     </ul>
     {#if nextCursor}
-      <button class="btn btn-secondary" type="button" on:click={more}>{$t('privacyData.loadMore')}</button>
+      <button class="btn btn-secondary" type="button" on:click={more}>
+        {$t('privacyData.loadMore')}
+      </button>
     {/if}
   {/if}
 </SettingsCard>

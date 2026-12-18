@@ -11,7 +11,12 @@
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import Badge from '$components/ui/Badge.svelte';
-  import { PrivacyRightsApi, isExportActive, type ExportOut, type ExportStatus } from '$lib/api/privacyRights';
+  import {
+    PrivacyRightsApi,
+    isExportActive,
+    type ExportOut,
+    type ExportStatus,
+  } from '$lib/api/privacyRights';
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
   import { formatDateTime, formatFileSize } from '$lib/utils/formatting';
   import { locale, t } from '$stores/app/locale';
@@ -100,7 +105,13 @@
 </script>
 
 <SettingsCard title={$t('privacyData.export.title')} description={$t('privacyData.export.intro')}>
-  <button class="btn btn-primary" type="button" disabled={busy} data-testid="export-request" on:click={request}>
+  <button
+    class="btn btn-primary"
+    type="button"
+    disabled={busy}
+    data-testid="export-request"
+    on:click={request}
+  >
     {$t('privacyData.export.request')}
   </button>
   {#if errorKey}
@@ -119,7 +130,9 @@
         <li data-testid="export-{item.status}">
           <Badge variant={VARIANT[item.status]}>{$t(STATUS_KEY[item.status])}</Badge>
           <span class="meta">
-            {item.scope === 'profile' ? $t('privacyData.export.scopeProfile') : $t('privacyData.export.scopeAccount')}
+            {item.scope === 'profile'
+              ? $t('privacyData.export.scopeProfile')
+              : $t('privacyData.export.scopeAccount')}
             · {formatDateTime(item.created_at, '-', $locale)}
             {#if item.size_bytes}· {formatFileSize(item.size_bytes)}{/if}
           </span>
@@ -128,7 +141,11 @@
               {$t('privacyData.export.download')}
             </button>
             {#if item.expires_at}
-              <span class="meta">{$t('privacyData.export.expires', { when: formatDateTime(item.expires_at, '-', $locale) })}</span>
+              <span class="meta">
+                {$t('privacyData.export.expires', {
+                  when: formatDateTime(item.expires_at, '-', $locale),
+                })}
+              </span>
             {/if}
           {:else if item.status === 'failed'}
             <span class="meta">{$t('privacyData.export.failedHint')}</span>

@@ -87,7 +87,6 @@
       removingMember = null;
     }
   }
-
 </script>
 
 <div class="member-list">
@@ -112,7 +111,10 @@
 
         <div class="member-meta">
           <GroupRoleBadge role={member.role} />
-          <span class="member-joined">{$t('groups.joined')} {formatDate(member.joined_at, $locale)}</span>
+          <span class="member-joined">
+            {$t('groups.joined')}
+            {formatDate(member.joined_at, $locale)}
+          </span>
         </div>
 
         <div class="member-actions">
@@ -120,7 +122,8 @@
             <select
               class="role-select"
               value={member.role}
-              on:change={(e) => handleRoleChange(member, e.currentTarget.value as 'admin' | 'member')}
+              on:change={(e) =>
+                handleRoleChange(member, e.currentTarget.value as 'admin' | 'member')}
               disabled={changingRoleFor === member.user_uuid}
             >
               <option value="admin">{$t('groups.roles.admin')}</option>
@@ -134,7 +137,17 @@
               title={$t('groups.removeMember')}
               aria-label={$t('groups.removeMember')}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg>
@@ -261,5 +274,4 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
-
 </style>

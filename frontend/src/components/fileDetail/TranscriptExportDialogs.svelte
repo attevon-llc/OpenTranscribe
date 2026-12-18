@@ -42,11 +42,18 @@
 
   // TXT export options modal state (localStorage persistence in $lib/export/txtExportPrefs)
   let showTxtExportOptions = false;
-  let txtExportOptions = { includeTimestamps: true, includeSpeakers: true, includeComments: false, hasComments: false };
+  let txtExportOptions = {
+    includeTimestamps: true,
+    includeSpeakers: true,
+    includeComments: false,
+    hasComments: false,
+  };
 
   // DOCX/PDF export (issue #1278). The options modal is a dynamic import: it is only ever
   // needed after someone picks Word or PDF, so it stays out of this route's initial chunk.
-  let DocumentExportOptionsModal: typeof import('$components/fileDetail/DocumentExportOptionsModal.svelte').default | null = null;
+  let DocumentExportOptionsModal:
+    | typeof import('$components/fileDetail/DocumentExportOptionsModal.svelte').default
+    | null = null;
   let showDocumentExportOptions = false;
   let documentFormat: 'docx' | 'pdf' = 'pdf';
   let documentOptions = { ...loadDocumentPrefs(), includeComments: false, hasComments: false };
@@ -81,7 +88,7 @@
         includeComments: false,
         hasComments,
         // When diarization disabled, force speakers off
-        ...(diarizationDisabled ? { includeSpeakers: false } : {})
+        ...(diarizationDisabled ? { includeSpeakers: false } : {}),
       };
       showTxtExportOptions = true;
       return;
@@ -156,7 +163,10 @@
     }
   }
 
-  async function processExportWithComments(includeComments: boolean, txtOptions?: { includeTimestamps: boolean; includeSpeakers: boolean }) {
+  async function processExportWithComments(
+    includeComments: boolean,
+    txtOptions?: { includeTimestamps: boolean; includeSpeakers: boolean }
+  ) {
     const format = pendingExportFormat;
     if (!file) return;
 
@@ -220,12 +230,12 @@
     showTxtExportOptions = false;
     saveTxtPrefs({
       includeTimestamps: txtExportOptions.includeTimestamps,
-      includeSpeakers: txtExportOptions.includeSpeakers
+      includeSpeakers: txtExportOptions.includeSpeakers,
     });
     pendingExportFormat = 'txt';
     await processExportWithComments(txtExportOptions.includeComments, {
       includeTimestamps: txtExportOptions.includeTimestamps,
-      includeSpeakers: txtExportOptions.includeSpeakers
+      includeSpeakers: txtExportOptions.includeSpeakers,
     });
   }
 
@@ -317,7 +327,7 @@
   {showOriginal}
   {canViewOriginal}
   on:confirm={handleTxtExportConfirm}
-  on:close={() => showTxtExportOptions = false}
+  on:close={() => (showTxtExportOptions = false)}
 />
 
 <!-- DOCX / PDF Export Options Modal (loaded on first use) -->

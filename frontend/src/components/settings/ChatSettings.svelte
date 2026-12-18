@@ -111,8 +111,7 @@
         rows="5"
         maxlength={MAX_PROMPT_CHARS}
         placeholder={$t('chat.controls.systemPromptPlaceholder')}
-        data-testid="chat-settings-system-prompt"
-      ></textarea>
+        data-testid="chat-settings-system-prompt"></textarea>
       <div class="field-footer">
         <span class="hint">{$t('chat.settings.defaultSystemPromptHint')}</span>
         <span class="char-count">

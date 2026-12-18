@@ -34,7 +34,9 @@
 
   function label(n: TakedownNotice): string {
     const date = formatDate(n.received_at, $locale);
-    return `${labelFor($t, TAKEDOWN_NOTICE_TYPE_KEYS, n.notice_type)} · ${n.requester_reference ?? ''} · ${date}`;
+    return `${labelFor($t, TAKEDOWN_NOTICE_TYPE_KEYS, n.notice_type)} · ${
+      n.requester_reference ?? ''
+    } · ${date}`;
   }
 </script>
 
@@ -84,8 +86,7 @@
         bind:value={basis.operatorReason}
         maxlength={BASIS_MAX_LENGTH}
         rows="2"
-        placeholder={$t('gallery.quarantine.operatorReasonPlaceholder')}
-      ></textarea>
+        placeholder={$t('gallery.quarantine.operatorReasonPlaceholder')}></textarea>
     </label>
   {/if}
 </fieldset>

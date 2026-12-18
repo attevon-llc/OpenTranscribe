@@ -18,7 +18,7 @@
     matchingProfileNames,
     pendingSuggestionOf,
     speakerNumberLabelOf,
-    uniqueProfileNames
+    uniqueProfileNames,
   } from '$lib/speakers/speakerMenu';
 
   export let segment: TranscriptSegment;
@@ -154,7 +154,7 @@
     dispatch('change', {
       segmentUuid: segment.uuid,
       speakerUuid: newSpeaker.uuid,
-      speaker: newSpeaker
+      speaker: newSpeaker,
     });
   }
 
@@ -170,7 +170,7 @@
     if (!pendingSuggestion) return;
     dispatch('speakerUpdate', {
       speakerId: pendingSuggestion.uuid,
-      newName: pendingSuggestion.name
+      newName: pendingSuggestion.name,
     });
     closeDropdown();
   }
@@ -246,7 +246,7 @@
   function handleSpeakerSelect(speakerUuid: string | null) {
     dispatch('change', {
       segmentUuid: segment.uuid,
-      speakerUuid
+      speakerUuid,
     });
     closeDropdown();
   }
@@ -295,7 +295,7 @@
       onEscape: closeDropdown,
       onAcceptSuggestion: acceptSuggestion,
       onCreateSpeaker: openCreateSpeakerModal,
-      onSelect: handleSpeakerSelect
+      onSelect: handleSpeakerSelect,
     });
     const { menu, inlineInput } = parts;
     inlineSaveButton = parts.inlineSaveButton;
@@ -530,29 +530,40 @@
       class:search-match={highlighted && !isCurrentMatch}
       class:current-match={isCurrentMatch}
     >
-      <SpeakerBadge {ordinal} label={triggerLabel} state={confirmedName ? 'confirmed' : 'generic'} size="sm" />
+      <SpeakerBadge
+        {ordinal}
+        label={triggerLabel}
+        state={confirmedName ? 'confirmed' : 'generic'}
+        size="sm"
+      />
     </span>
     {#if pendingSuggestion && !readOnly}
       <!-- The suggestion exists but is unconfirmed: a marker, not a name. -->
-      <span class="suggestion-marker" title={$t('speaker.unconfirmedSuggestion')} aria-hidden="true">
+      <span
+        class="suggestion-marker"
+        title={$t('speaker.unconfirmedSuggestion')}
+        aria-hidden="true"
+      >
         <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+          <path
+            d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
+          />
         </svg>
       </span>
     {/if}
     {#if !readOnly}
-    <svg
-      class="dropdown-arrow"
-      class:open={isOpen}
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-    >
-      <polyline points="6 9 12 15 18 9"></polyline>
-    </svg>
+      <svg
+        class="dropdown-arrow"
+        class:open={isOpen}
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
     {/if}
   </button>
 </div>

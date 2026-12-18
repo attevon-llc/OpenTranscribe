@@ -87,11 +87,21 @@
 
   <span class="actions">
     {#if !afterSession}
-      <Button size="sm" variant="ghost" on:click={() => dispatch('opencaptions')} data-testid="live-captions-open">
+      <Button
+        size="sm"
+        variant="ghost"
+        on:click={() => dispatch('opencaptions')}
+        data-testid="live-captions-open"
+      >
         {$t('live.captions.open')}
       </Button>
     {/if}
-    <Button size="sm" variant="ghost" on:click={() => dispatch('togglefollow')} data-testid="live-follow-toggle">
+    <Button
+      size="sm"
+      variant="ghost"
+      on:click={() => dispatch('togglefollow')}
+      data-testid="live-follow-toggle"
+    >
       {following ? $t('live.status.pause') : $t('live.status.resume')}
     </Button>
     <label class="aloud">

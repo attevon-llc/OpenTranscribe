@@ -24,7 +24,8 @@
     keydown: KeyboardEvent;
   }>();
 
-  $: counterText = searchQuery && totalMatches > 0 ? `${currentMatchIndex + 1}/${totalMatches}` : '';
+  $: counterText =
+    searchQuery && totalMatches > 0 ? `${currentMatchIndex + 1}/${totalMatches}` : '';
 
   function handleKeydown(event: CustomEvent<KeyboardEvent>) {
     // Enter/Shift+Enter are handled by SearchBar (next/previous); forward the rest

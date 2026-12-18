@@ -11,7 +11,12 @@
   export let collections: Collection[] = [];
   export let isExpanded: boolean = false;
   export let fileId: string;
-  export let aiCollectionSuggestions: Array<{name: string, confidence: number, rationale?: string, description?: string}> = [];
+  export let aiCollectionSuggestions: Array<{
+    name: string;
+    confidence: number;
+    rationale?: string;
+    description?: string;
+  }> = [];
 
   const dispatch = createEventDispatcher();
   // A held file's collections are part of its preserved record (legal-hold design notes).
@@ -32,7 +37,7 @@
   <button
     class="section-toggle"
     on:click={toggleExpanded}
-    on:keydown={e => e.key === 'Enter' && toggleExpanded()}
+    on:keydown={(e) => e.key === 'Enter' && toggleExpanded()}
     title={$t('collectionsSection.toggleTooltip')}
     aria-expanded={isExpanded && !$supportSessionGate.readOnly}
   >
@@ -43,14 +48,27 @@
           <span class="collection-chip">{collection.name || $t('collectionsSection.unnamed')}</span>
         {/each}
         {#if collections.length > 3}
-          <span class="collection-chip more">{$t('collectionsSection.moreCount', { count: collections.length - 3 })}</span>
+          <span class="collection-chip more">
+            {$t('collectionsSection.moreCount', { count: collections.length - 3 })}
+          </span>
         {/if}
       {:else}
         <span class="no-collections">{$t('collectionsSection.noCollections')}</span>
       {/if}
     </div>
     <span class="dropdown-toggle" aria-hidden="true">
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({isExpanded ? '180deg' : '0deg'})">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        style="transform: rotate({isExpanded ? '180deg' : '0deg'})"
+      >
         <polyline points="6 9 12 15 18 9"></polyline>
       </svg>
     </span>
@@ -61,7 +79,9 @@
       {#if $frozen}
         <div class="collections-frozen">
           {#each collections as collection (collection.uuid)}
-            <span class="collection-chip">{collection.name || $t('collectionsSection.unnamed')}</span>
+            <span class="collection-chip">
+              {collection.name || $t('collectionsSection.unnamed')}
+            </span>
           {/each}
           <FrozenNote id="collections-frozen-note" />
         </div>

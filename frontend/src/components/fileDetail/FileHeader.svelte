@@ -90,7 +90,7 @@
 
     try {
       const response = await axiosInstance.put(`/files/${file.uuid}`, {
-        title: trimmedTitle
+        title: trimmedTitle,
       });
 
       if (response.data) {
@@ -124,7 +124,6 @@
       cancelEditingTitle();
     }
   }
-
 </script>
 
 <div class="file-header-main">
@@ -150,12 +149,31 @@
             title={$t('fileDetail.saveTitle')}
           >
             {#if isSaving}
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="spinning">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="spinning"
+              >
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
               </svg>
             {:else}
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             {/if}
@@ -168,7 +186,16 @@
             aria-label={$t('fileDetail.cancelTitle')}
             title={$t('fileDetail.cancelTitle')}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
@@ -180,11 +207,20 @@
         <h1>{getDisplayName(file)}</h1>
         {#if sharedPermission}
           <span class="shared-chip">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
             {$t('sharing.sharedChip', { permission: sharedPermission })}
           </span>
@@ -193,12 +229,25 @@
           type="button"
           on:click={startEditingTitle}
           class="edit-btn"
-          title={$demoMode ? $t('demo.readOnlyTooltip') : $frozen ? $t('holds.frozenControl') : $t('fileDetail.editDisplayName')}
+          title={$demoMode
+            ? $t('demo.readOnlyTooltip')
+            : $frozen
+              ? $t('holds.frozenControl')
+              : $t('fileDetail.editDisplayName')}
           aria-label={$t('fileDetail.editDisplayName')}
           disabled={$frozen || $demoMode}
           aria-describedby={$frozen ? 'held-file-banner-text' : undefined}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <path d="m18 2 4 4-14 14H4v-4z"></path>
             <path d="m14.5 5.5 4 4"></path>
           </svg>
@@ -215,7 +264,11 @@
   {#if file?.status === 'error'}
     <div class="status-message error" role="alert">
       <p class="error-heading"><strong>{$t('fileDetail.errorTitle')}</strong></p>
-      <p>{mediaErrorI18nKey ? $t(mediaErrorI18nKey) : file.user_message || $t('fileDetail.errorGeneric')}</p>
+      <p>
+        {mediaErrorI18nKey
+          ? $t(mediaErrorI18nKey)
+          : file.user_message || $t('fileDetail.errorGeneric')}
+      </p>
       {#if file.error_suggestions?.length}
         <p class="error-suggestions-title">{$t('fileDetail.errorSuggestionsTitle')}</p>
         <ul class="error-suggestions">
@@ -230,37 +283,62 @@
     <div class="processing-info">
       <div class="processing-header">
         <div class="processing-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <circle cx="12" cy="12" r="10"></circle>
             <polyline points="12 6 12 12 16 14"></polyline>
           </svg>
         </div>
         <div class="processing-status">
           <span class="processing-label">{$t('fileDetail.processingInProgress')}</span>
-          <span class="processing-step-text">{#if currentProcessingStep || file.progress_step}{currentProcessingStep || file.progress_step}{:else}{$t('fileDetail.processingFile')}{/if}</span>
+          <span class="processing-step-text">
+            {#if currentProcessingStep || file.progress_step}{currentProcessingStep ||
+                file.progress_step}{:else}{$t('fileDetail.processingFile')}{/if}
+          </span>
         </div>
         <span class="progress-percentage" dir="ltr">{file.progress || 0}%</span>
       </div>
 
-      <ProgressBar
-        percent={file.progress || 0}
-        ariaLabel={$t('fileDetail.processingInProgress')}
-      />
+      <ProgressBar percent={file.progress || 0} ariaLabel={$t('fileDetail.processingInProgress')} />
 
       <div class="processing-stages">
-        <div class="stage {(file.progress || 0) >= 5 ? 'active' : ''} {(file.progress || 0) >= 25 ? 'completed' : ''}">
+        <div
+          class="stage {(file.progress || 0) >= 5 ? 'active' : ''} {(file.progress || 0) >= 25
+            ? 'completed'
+            : ''}"
+        >
           <span class="stage-dot"></span>
           <span class="stage-label">{$t('fileDetail.stageSetup')}</span>
         </div>
-        <div class="stage {(file.progress || 0) >= 25 ? 'active' : ''} {(file.progress || 0) >= 65 ? 'completed' : ''}">
+        <div
+          class="stage {(file.progress || 0) >= 25 ? 'active' : ''} {(file.progress || 0) >= 65
+            ? 'completed'
+            : ''}"
+        >
           <span class="stage-dot"></span>
           <span class="stage-label">{$t('fileDetail.stageTranscription')}</span>
         </div>
-        <div class="stage {(file.progress || 0) >= 65 ? 'active' : ''} {(file.progress || 0) >= 85 ? 'completed' : ''}">
+        <div
+          class="stage {(file.progress || 0) >= 65 ? 'active' : ''} {(file.progress || 0) >= 85
+            ? 'completed'
+            : ''}"
+        >
           <span class="stage-dot"></span>
           <span class="stage-label">{$t('fileDetail.stageAnalysis')}</span>
         </div>
-        <div class="stage {(file.progress || 0) >= 85 ? 'active' : ''} {(file.progress || 0) >= 100 ? 'completed' : ''}">
+        <div
+          class="stage {(file.progress || 0) >= 85 ? 'active' : ''} {(file.progress || 0) >= 100
+            ? 'completed'
+            : ''}"
+        >
           <span class="stage-dot"></span>
           <span class="stage-label">{$t('fileDetail.stageFinalization')}</span>
         </div>
@@ -268,20 +346,34 @@
     </div>
   {/if}
 
-
   {#if file?.description}
     <div class="file-summary">
-
       {#if shouldTruncate(file.description)}
         {#if isExpanded}
           <p class="summary-text">
             {file.description}
-            <span class="expand-link" on:click={toggleExpanded} on:keydown={(e) => e.key === 'Enter' && toggleExpanded()} tabindex="0" role="button"> {$t('fileDetail.seeLess')}</span>
+            <span
+              class="expand-link"
+              on:click={toggleExpanded}
+              on:keydown={(e) => e.key === 'Enter' && toggleExpanded()}
+              tabindex="0"
+              role="button"
+            >
+              {$t('fileDetail.seeLess')}
+            </span>
           </p>
         {:else}
           <div class="truncated-wrapper">
             <p class="summary-text truncated">{file.description}</p>
-            <span class="expand-link" on:click={toggleExpanded} on:keydown={(e) => e.key === 'Enter' && toggleExpanded()} tabindex="0" role="button">{$t('fileDetail.seeMore')}</span>
+            <span
+              class="expand-link"
+              on:click={toggleExpanded}
+              on:keydown={(e) => e.key === 'Enter' && toggleExpanded()}
+              tabindex="0"
+              role="button"
+            >
+              {$t('fileDetail.seeMore')}
+            </span>
           </div>
         {/if}
       {:else}
@@ -437,7 +529,6 @@
     flex-shrink: 0;
   }
 
-
   .processing-stages {
     display: flex;
     justify-content: space-between;
@@ -491,7 +582,8 @@
   }
 
   @keyframes pulse {
-    0%, 100% {
+    0%,
+    100% {
       transform: scale(1);
       opacity: 1;
     }
@@ -572,7 +664,6 @@
     outline-offset: 2px;
     border-radius: var(--radius-xs);
   }
-
 
   /* Title editing styles */
   .title-display-container {

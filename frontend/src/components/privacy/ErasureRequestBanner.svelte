@@ -42,7 +42,7 @@
     try {
       const status = await getSelfErasureStatus();
       openErasureRequest.set(status.request);
-      lastErasureOutcome.set(status.request ? null : (status.last_outcome ?? null));
+      lastErasureOutcome.set(status.request ? null : status.last_outcome ?? null);
     } catch {
       // A banner is not worth an error; the Settings card reports load failures itself.
       openErasureRequest.set(null);
@@ -57,7 +57,10 @@
   // Fixed under the navbar (and a support banner), so the layout offsets its content by the
   // measured height, as for the support-access banner. In normal flow it sat BEHIND the fixed navbar.
   $: if (typeof document !== 'undefined') {
-    document.documentElement.style.setProperty('--erasure-banner-height', `${showBanner ? height : 0}px`);
+    document.documentElement.style.setProperty(
+      '--erasure-banner-height',
+      `${showBanner ? height : 0}px`
+    );
   }
   onDestroy(() => {
     if (typeof document !== 'undefined') {
@@ -74,14 +77,11 @@
 </script>
 
 {#if showBanner}
-  <div
-    class="erasure-banner"
-    role="status"
-    data-testid="erasure-banner"
-    use:measure
-  >
+  <div class="erasure-banner" role="status" data-testid="erasure-banner" use:measure>
     <span>
-      {request ? $t('banner.accountErasure.message', { date }) : $t('banner.accountErasure.blocked')}
+      {request
+        ? $t('banner.accountErasure.message', { date })
+        : $t('banner.accountErasure.blocked')}
     </span>
     <button type="button" class="manage" on:click={() => settingsModalStore.open('profile')}>
       {$t('banner.accountErasure.manage')}
@@ -93,7 +93,10 @@
   .erasure-banner {
     position: fixed;
     inset-inline: 0;
-    top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--support-banner-height) + var(--demo-banner-height));
+    top: calc(
+      var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--support-banner-height) +
+        var(--demo-banner-height)
+    );
     z-index: calc(var(--z-navbar) - 50);
     display: flex;
     flex-wrap: wrap;

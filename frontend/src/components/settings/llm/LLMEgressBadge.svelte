@@ -13,9 +13,12 @@
   /** Print the explanatory sentence under the badge (cards); tooltip only otherwise (task rows). */
   export let showNote = false;
 
-  $: label = egress === 'local' ? $t('llm.connections.egress.local') : $t('llm.connections.egress.remote');
+  $: label =
+    egress === 'local' ? $t('llm.connections.egress.local') : $t('llm.connections.egress.remote');
   $: note =
-    egress === 'local' ? $t('llm.connections.egress.localNote') : $t('llm.connections.egress.remoteNote');
+    egress === 'local'
+      ? $t('llm.connections.egress.localNote')
+      : $t('llm.connections.egress.remoteNote');
 </script>
 
 {#if egress}

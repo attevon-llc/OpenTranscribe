@@ -36,16 +36,32 @@
 
 <span class="header-right">
   {#if genderMismatchCount > 0}
-    <span class="outlier-chip" title={$t('speakers.cluster.outliersDetected', { count: genderMismatchCount })}>
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+    <span
+      class="outlier-chip"
+      title={$t('speakers.cluster.outliersDetected', { count: genderMismatchCount })}
+    >
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+      >
+        <path
+          d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+        />
+        <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
       </svg>
       {genderMismatchCount}
     </span>
   {/if}
   {#if cluster.quality_score != null && !isNaN(cluster.quality_score)}
-    <span class="quality-badge" style="color: {qualityColor(cluster.quality_score)}" title={$t('speakers.tooltip.qualityScore')}>
+    <span
+      class="quality-badge"
+      style="color: {qualityColor(cluster.quality_score)}"
+      title={$t('speakers.tooltip.qualityScore')}
+    >
       {$t('speakers.cluster.matchPercent', { score: (cluster.quality_score * 100).toFixed(0) })}
     </span>
   {/if}
@@ -54,7 +70,9 @@
       class="gender-chip"
       class:gender-coherent={!cluster.gender_composition.has_gender_conflict}
       class:gender-conflict={cluster.gender_composition.has_gender_conflict}
-      title={cluster.gender_composition.has_gender_conflict ? $t('speakers.cluster.genderConflict') : $t('speakers.cluster.genderCoherent')}
+      title={cluster.gender_composition.has_gender_conflict
+        ? $t('speakers.cluster.genderConflict')
+        : $t('speakers.cluster.genderCoherent')}
     >
       <!--
         Composed from the structured `dominant_gender`/`has_gender_conflict` fields
@@ -65,9 +83,13 @@
       <GenderBadge gender={cluster.gender_composition.dominant_gender} />
     </span>
   {/if}
-  <span class="member-count" title={$t('speakers.tooltip.memberCount')}>{$t('speakers.cluster.memberCount', { count: cluster.member_count })}</span>
+  <span class="member-count" title={$t('speakers.tooltip.memberCount')}>
+    {$t('speakers.cluster.memberCount', { count: cluster.member_count })}
+  </span>
   {#if cluster.promoted_to_profile_name}
-    <span class="promoted-badge">{$t('speakers.cluster.profile', { name: cluster.promoted_to_profile_name })}</span>
+    <span class="promoted-badge">
+      {$t('speakers.cluster.profile', { name: cluster.promoted_to_profile_name })}
+    </span>
   {/if}
 </span>
 

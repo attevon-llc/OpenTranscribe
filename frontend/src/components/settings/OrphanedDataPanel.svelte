@@ -50,10 +50,10 @@
   $: anyOrphans = searchRemovable + searchHeld > 0 || (storage?.orphan_files ?? 0) > 0;
   $: canRemove = !removing && searchRemovable + storageRemovable > 0;
   $: canOverride = !removing && (searchHeld > 0 || storageHeld);
-  $: storageObjects = storageRemovable > 0 ? (storage?.orphan_objects ?? 0) : 0;
-  $: storageBytes = storageRemovable > 0 ? (storage?.orphan_bytes ?? 0) : 0;
-  $: heldFiles = storageHeld ? (storage?.orphan_files ?? 0) : 0;
-  $: heldBytes = storageHeld ? (storage?.orphan_bytes ?? 0) : 0;
+  $: storageObjects = storageRemovable > 0 ? storage?.orphan_objects ?? 0 : 0;
+  $: storageBytes = storageRemovable > 0 ? storage?.orphan_bytes ?? 0 : 0;
+  $: heldFiles = storageHeld ? storage?.orphan_files ?? 0 : 0;
+  $: heldBytes = storageHeld ? storage?.orphan_bytes ?? 0 : 0;
   $: shownFileIds = (storage?.orphans ?? []).slice(0, LISTED_FILE_IDS).map((o) => o.file_id);
   $: moreFiles = Math.max(0, (storage?.orphan_files ?? 0) - shownFileIds.length);
 
@@ -177,14 +177,21 @@
 <div class="orphans" data-testid="orphaned-data-panel">
   <div class="orphans-head">
     <h4 class="orphans-title">{$t('settings.dataIntegrity.orphans.title')}</h4>
-    <button class="btn btn-secondary btn-sm" on:click={() => scan()} disabled={scanning || removing}>
+    <button
+      class="btn btn-secondary btn-sm"
+      on:click={() => scan()}
+      disabled={scanning || removing}
+    >
       {$t('settings.dataIntegrity.orphans.rescan')}
     </button>
   </div>
   <p class="orphans-desc">{$t('settings.dataIntegrity.orphans.description')}</p>
 
   {#if scanning}
-    <div class="orphans-state"><Spinner size="small" /> {$t('settings.dataIntegrity.orphans.scanning')}</div>
+    <div class="orphans-state">
+      <Spinner size="small" />
+      {$t('settings.dataIntegrity.orphans.scanning')}
+    </div>
   {:else if scanFailed}
     <p class="orphans-error" role="alert">{$t('settings.dataIntegrity.orphans.scanFailed')}</p>
   {:else}
@@ -196,7 +203,9 @@
         {:else}
           <div class="orphan-row">
             <span>{$t('settings.dataIntegrity.orphans.docsLabel')}</span>
-            <span class="orphan-val" data-testid="orphan-search-docs">{searchRemovable + searchHeld}</span>
+            <span class="orphan-val" data-testid="orphan-search-docs">
+              {searchRemovable + searchHeld}
+            </span>
           </div>
           {#each (search?.indices ?? []).filter((i) => i.orphaned_docs > 0) as idx (idx.name)}
             <div class="orphan-row sub">
@@ -211,7 +220,9 @@
         <div class="orphan-card-title">{$t('settings.dataIntegrity.orphans.storageTitle')}</div>
         <div class="orphan-row">
           <span>{$t('settings.dataIntegrity.orphans.filesLabel')}</span>
-          <span class="orphan-val" data-testid="orphan-storage-files">{storage?.orphan_files ?? 0}</span>
+          <span class="orphan-val" data-testid="orphan-storage-files">
+            {storage?.orphan_files ?? 0}
+          </span>
         </div>
         <div class="orphan-row">
           <span>{$t('settings.dataIntegrity.orphans.objectsLabel')}</span>
@@ -219,7 +230,9 @@
         </div>
         <div class="orphan-row">
           <span>{$t('settings.dataIntegrity.orphans.sizeLabel')}</span>
-          <span class="orphan-val" data-testid="orphan-storage-size">{formatFileSize(storage?.orphan_bytes ?? 0)}</span>
+          <span class="orphan-val" data-testid="orphan-storage-size">
+            {formatFileSize(storage?.orphan_bytes ?? 0)}
+          </span>
         </div>
         {#if shownFileIds.length > 0}
           <p class="muted ids">
@@ -231,7 +244,9 @@
         {/if}
         {#if (storage?.skipped_recent_files ?? 0) > 0}
           <p class="muted">
-            {$t('settings.dataIntegrity.orphans.skippedRecent', { count: storage?.skipped_recent_files ?? 0 })}
+            {$t('settings.dataIntegrity.orphans.skippedRecent', {
+              count: storage?.skipped_recent_files ?? 0,
+            })}
           </p>
         {/if}
       </div>
@@ -250,14 +265,14 @@
           <p>{$t('settings.dataIntegrity.orphans.guardSearch', { docs: searchHeld })}</p>
         {/if}
         {#if storageHeld}
-          <p>{$t('settings.dataIntegrity.orphans.guardStorage', { objects: storage?.orphan_objects ?? 0 })}</p>
+          <p>
+            {$t('settings.dataIntegrity.orphans.guardStorage', {
+              objects: storage?.orphan_objects ?? 0,
+            })}
+          </p>
         {/if}
         <p>{$t('settings.dataIntegrity.orphans.guardExplain')}</p>
-        <button
-          class="btn btn-secondary btn-sm"
-          on:click={askOverride}
-          disabled={!canOverride}
-        >
+        <button class="btn btn-secondary btn-sm" on:click={askOverride} disabled={!canOverride}>
           {$t('settings.dataIntegrity.orphans.guardOverrideButton')}
         </button>
       </div>
@@ -282,7 +297,9 @@
           {$t('settings.dataIntegrity.orphans.nothingToRemove')}
         </span>
       {:else if !canRemove && !removing}
-        <span id="orphans-hint" class="muted">{$t('settings.dataIntegrity.orphans.onlyHeldBack')}</span>
+        <span id="orphans-hint" class="muted">
+          {$t('settings.dataIntegrity.orphans.onlyHeldBack')}
+        </span>
       {/if}
     </div>
   {/if}

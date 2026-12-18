@@ -132,11 +132,20 @@
 <svelte:window on:keydown={handleKeydown} />
 
 {#if isOpen}
-  <div role="presentation" class="modal-backdrop" style="z-index: {zIndex}; --modal-instance-z-index: {zIndex};" on:click={handleBackdropClick} on:wheel|preventDefault|self on:touchmove|preventDefault|self>
+  <div
+    role="presentation"
+    class="modal-backdrop"
+    style="z-index: {zIndex}; --modal-instance-z-index: {zIndex};"
+    on:click={handleBackdropClick}
+    on:wheel|preventDefault|self
+    on:touchmove|preventDefault|self
+  >
     <div
       class="modal-container"
       class:fullscreen
-      style="{fullscreen ? '' : `max-width: ${maxWidth}`}{height && !fullscreen ? `; height: ${height}` : ''}"
+      style="{fullscreen ? '' : `max-width: ${maxWidth}`}{height && !fullscreen
+        ? `; height: ${height}`
+        : ''}"
       {role}
       aria-modal="true"
       aria-describedby={describedBy}
@@ -158,7 +167,17 @@
           </div>
         {/if}
         <button class="modal-close-button" on:click={onClose} aria-label={$t('modal.closeDialog')}>
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -260,7 +279,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: color var(--duration-base) ease, background-color var(--duration-base) ease;
+    transition:
+      color var(--duration-base) ease,
+      background-color var(--duration-base) ease;
     flex-shrink: 0;
   }
 

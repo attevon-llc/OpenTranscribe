@@ -306,7 +306,9 @@
 
     {#if selectedUuids.size > 0}
       <div class="bulk-bar">
-        <span>{$t('settings.watchSources.files.selectedCount', { count: selectedUuids.size })}</span>
+        <span>
+          {$t('settings.watchSources.files.selectedCount', { count: selectedUuids.size })}
+        </span>
         <button class="btn btn-secondary" on:click={() => retry([...selectedUuids])}>
           {$t('settings.watchSources.files.retrySelected')}
         </button>

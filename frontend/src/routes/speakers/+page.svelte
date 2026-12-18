@@ -20,10 +20,7 @@
   import SpeakerPreviewPlayer from '$components/speakers/SpeakerPreviewPlayer.svelte';
   import RetrievalQualityNotice from '$components/search/RetrievalQualityNotice.svelte';
   import { audioPlaybackStore } from '$stores/speakers/audioPlaybackStore';
-  import {
-    getSpeakerMediaPreview,
-    RENAME_PROPAGATION_TIMEOUT_MS
-  } from '$lib/api/speakerClusters';
+  import { getSpeakerMediaPreview, RENAME_PROPAGATION_TIMEOUT_MS } from '$lib/api/speakerClusters';
   import type { SpeakerMediaPreviewData } from '$lib/api/speakerClusters';
   import type { SpeakerInboxItem as InboxItem, SpeakerProfile } from '$lib/types/speakerCluster';
   import SpeakerPrivacyNotice from '$components/privacy/SpeakerPrivacyNotice.svelte';
@@ -40,7 +37,8 @@
   // profile is one click from where it was noticed rather than a manual
   // tab switch + hunt.
   const initialTab = page.url.searchParams.get('tab');
-  let activeTab: Tab = initialTab === 'profiles' || initialTab === 'inbox' ? initialTab : 'clusters';
+  let activeTab: Tab =
+    initialTab === 'profiles' || initialTab === 'inbox' ? initialTab : 'clusters';
 
   // The Clusters tab owns its list and flows; the page needs its total (tab badge) and a handle.
   let clustersSection: ClustersSection;
@@ -61,7 +59,9 @@
   // Sticky floating player state
   let speakerPreviewData: SpeakerMediaPreviewData | null = null;
   let previewCurrentTime = 0;
-  let previewPlayerRef: ReturnType<typeof import('$components/player/FloatingPreviewPlayer.svelte').default> | null = null;
+  let previewPlayerRef: ReturnType<
+    typeof import('$components/player/FloatingPreviewPlayer.svelte').default
+  > | null = null;
   const previewCache = createPreviewCache(getSpeakerMediaPreview);
 
   // Rename-propagation progress. Every rename here — a cluster label edit, promoting a
@@ -80,7 +80,10 @@
     const regenerated = detail?.regenerated ?? 0;
     if (regenerated > 0) {
       toastStore.success(
-        $t('speakers.renamePropagationComplete', { count: regenerated, name: detail?.new_name ?? '' })
+        $t('speakers.renamePropagationComplete', {
+          count: regenerated,
+          name: detail?.new_name ?? '',
+        })
       );
     }
     // Refresh whichever tab is showing summaries/profiles derived from the
@@ -93,9 +96,9 @@
     const results = await Promise.allSettled([
       clustersSection.load(true),
       loadProfiles(true),
-      loadInbox(true)
+      loadInbox(true),
     ]);
-    const failures = results.filter(r => r.status === 'rejected');
+    const failures = results.filter((r) => r.status === 'rejected');
     if (failures.length > 0) {
       toastStore.error($t('speakers.error.loadSections', { count: failures.length }));
     }
@@ -208,8 +211,13 @@
     inboxActionInProgress.add(speaker_uuid);
     inboxActionInProgress = inboxActionInProgress; // trigger reactivity
     try {
-      const item = inboxItems.find(i => i.speaker_uuid === speaker_uuid);
-      const outcome = await performInboxAction(type, speaker_uuid, profile_uuid, item?.suggested_name);
+      const item = inboxItems.find((i) => i.speaker_uuid === speaker_uuid);
+      const outcome = await performInboxAction(
+        type,
+        speaker_uuid,
+        profile_uuid,
+        item?.suggested_name
+      );
       if (outcome !== 'ignored') {
         inboxItems = inboxItems.filter((i) => i.speaker_uuid !== speaker_uuid);
         inboxTotal = Math.max(0, inboxTotal - 1);
@@ -237,7 +245,10 @@
     // Escape cancels merge/split mode from any tab
     if (e.key === 'Escape') {
       if (clustersSection.cancelActiveMode()) return;
-      if (speakerPreviewData) { closeSpeakerPreview(); return; }
+      if (speakerPreviewData) {
+        closeSpeakerPreview();
+        return;
+      }
     }
 
     const first = inboxItems[0];
@@ -262,7 +273,17 @@
 <div class="speakers-page">
   <div class="page-header">
     <a href={resolve('/')} class="back-to-gallery" title={$t('nav.backToGallery')}>
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <polyline points="15 18 9 12 15 6"></polyline>
       </svg>
     </a>
@@ -285,13 +306,21 @@
   <RetrievalQualityNotice surface="speakers" />
 
   <div class="tabs">
-    <button class="tab" class:active={activeTab === 'clusters'} on:click={() => switchTab('clusters')}>
+    <button
+      class="tab"
+      class:active={activeTab === 'clusters'}
+      on:click={() => switchTab('clusters')}
+    >
       {$t('speakers.tabs.clusters')}
       {#if clusterTotal > 0}
         <span class="badge">{clusterTotal}</span>
       {/if}
     </button>
-    <button class="tab" class:active={activeTab === 'profiles'} on:click={() => switchTab('profiles')}>
+    <button
+      class="tab"
+      class:active={activeTab === 'profiles'}
+      on:click={() => switchTab('profiles')}
+    >
       {$t('speakers.tabs.profiles')}
       {#if profiles.length > 0}
         <span class="badge">{profiles.length}</span>
@@ -343,9 +372,15 @@
       on:action={handleInboxAction}
       on:preview={(e) => openSpeakerPreview(e.detail.speaker_uuid)}
       on:prefetch={(e) => previewCache.prefetch(e.detail.speaker_uuid)}
-      on:prevPage={() => { inboxPages = previousPage(inboxPages); refreshInbox(); }}
+      on:prevPage={() => {
+        inboxPages = previousPage(inboxPages);
+        refreshInbox();
+      }}
       on:nextPage={() => {
-        if (inboxNextCursor) { inboxPages = nextPage(inboxPages, inboxNextCursor); refreshInbox(); }
+        if (inboxNextCursor) {
+          inboxPages = nextPage(inboxPages, inboxNextCursor);
+          refreshInbox();
+        }
       }}
     />
   {/if}
@@ -429,7 +464,9 @@
     color: var(--text-secondary);
     text-decoration: none;
     flex-shrink: 0;
-    transition: background var(--duration-fast), color var(--duration-fast);
+    transition:
+      background var(--duration-fast),
+      color var(--duration-fast);
   }
 
   .back-to-gallery:hover {
@@ -454,7 +491,9 @@
     cursor: pointer;
     border-bottom: 2px solid transparent;
     margin-bottom: calc(-1 * var(--space-0-5));
-    transition: color var(--duration-fast) ease, border-bottom-color var(--duration-fast) ease;
+    transition:
+      color var(--duration-fast) ease,
+      border-bottom-color var(--duration-fast) ease;
     display: flex;
     align-items: center;
     gap: var(--space-2);

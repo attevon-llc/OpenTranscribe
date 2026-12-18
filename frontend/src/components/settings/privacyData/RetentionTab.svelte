@@ -12,7 +12,11 @@
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import PolicyFieldsForm from './PolicyFieldsForm.svelte';
-  import { PrivacyApi, type LinkedPrivacySettings, type PrivacyPolicyAdmin } from '$lib/api/privacy';
+  import {
+    PrivacyApi,
+    type LinkedPrivacySettings,
+    type PrivacyPolicyAdmin,
+  } from '$lib/api/privacy';
   import { LINKED_ROWS, RETENTION_FIELDS } from '$lib/settings/privacyPolicyFields';
   import { settingsModalStore, type SettingsSection } from '$stores/settings/settingsModalStore';
   import { t } from '$stores/app/locale';
@@ -54,7 +58,10 @@
     <p class="error" role="alert">{$t('privacyData.policy.loadError')}</p>
     <button type="button" class="btn btn-secondary" on:click={load}>{$t('common.retry')}</button>
   {:else}
-    <SettingsCard title={$t('privacyData.retention.ownTitle')} description={$t('privacyData.retention.ownIntro')}>
+    <SettingsCard
+      title={$t('privacyData.retention.ownTitle')}
+      description={$t('privacyData.retention.ownIntro')}
+    >
       <PolicyFieldsForm
         {policy}
         fields={RETENTION_FIELDS}
@@ -63,7 +70,10 @@
       />
     </SettingsCard>
 
-    <SettingsCard title={$t('privacyData.retention.linkedTitle')} description={$t('privacyData.retention.linkedIntro')}>
+    <SettingsCard
+      title={$t('privacyData.retention.linkedTitle')}
+      description={$t('privacyData.retention.linkedIntro')}
+    >
       <table class="settings-table" data-testid="retention-linked">
         <thead>
           <tr>
@@ -80,7 +90,11 @@
               <td>{valueText(item.value, row.unit)}</td>
               <td>
                 {#if item.section_id}
-                  <button class="btn btn-secondary btn-sm" type="button" on:click={() => open(item.section_id ?? '')}>
+                  <button
+                    class="btn btn-secondary btn-sm"
+                    type="button"
+                    on:click={() => open(item.section_id ?? '')}
+                  >
                     {$t('privacyData.retention.openEditor')}
                   </button>
                 {:else}

@@ -7,6 +7,9 @@ and ``move-map.tasks.tsv``), or, for code outside the three domain layers, the l
 imports nothing from ``app`` is a test of repo tooling. A helper follows its users. A loose file
 at the top of ``backend/tests`` goes into its tier.
 
+A row the move tool has applied (new path tracked, old path gone) is returned as it is, with
+status ``applied``; ``--write`` after the moves only adds keep rows for files added since.
+
 Run it to rewrite the ledger after a test file is added or its imports change::
 
     backend/venv/bin/python backend/tests/unit/tooling/_tests_move_rule.py --write
@@ -548,9 +551,27 @@ def _helper_target(path: str, users: list[str], placed: dict[str, str]) -> tuple
     return "fixtures", f"rule: helper of {where} across tiers ({count})"
 
 
+def applied_rows(paths: list[str]) -> dict[str, list[str]]:
+    """The ledger's move rows already applied, by new path, with status ``applied``.
+
+    A row is applied once its new path is tracked and its old path is not. The rule returns such a
+    row as it is: the file now sits in a folder, where the placement below would call it a keep,
+    and the move tool would no longer see the move it has to check.
+    """
+    if not LEDGER.is_file():
+        return {}
+    known = set(paths)
+    return {
+        row[1]: [*row[:6], "applied", *row[7:]]
+        for row in read_rows(LEDGER)
+        if row[2] == "move" and row[1] in known and row[0] not in known
+    }
+
+
 def build_rows(paths: list[str] | None = None) -> list[list[str]]:
     """Every ledger row, sorted by old path."""
     paths = tracked() if paths is None else paths
+    applied = applied_rows(paths)
     domains = load_domains()
     homes = Homes(domains, load_module_homes(domains))
     sources = {
@@ -611,6 +632,9 @@ def build_rows(paths: list[str] | None = None) -> list[list[str]]:
         pending = waiting
     rows = []
     for path in paths:
+        if path in applied:
+            rows.append(applied[path])
+            continue
         if path not in placed:
             why = KEPT_PLUGINS.get(path, "-")
             rows.append([path, "keep", "keep", "-", "-", "-", "keep", why])
@@ -618,7 +642,7 @@ def build_rows(paths: list[str] | None = None) -> list[list[str]]:
         mark, detail = marks.get(path, ("no", ""))
         reason = reasons[path] + (f"; self-paths: {detail}" if detail else "")
         rows.append([path, placed[path], "move", "TST-8", "-", mark, "proposed", reason])
-    return rows
+    return sorted(rows, key=lambda row: row[0])
 
 
 def render(rows: list[list[str]]) -> str:

@@ -6,7 +6,8 @@ tracked path has exactly one row, every planned target is a folder the rule allo
 land on one path, the sorted test names are the same before and after, the layout guard finds
 nothing loose in the planned tree, and each file that finds others from its own location is
 marked. The last test compares the file with what the rule writes today; its message names the
-command that rewrites it.
+command that rewrites it. Once the moves start, a row the tool has applied (status ``applied``)
+stands for its new path, and only the rows not applied yet are read for their own-location marks.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 import functools
 import importlib.util
 from collections import Counter
+from pathlib import Path
 from types import ModuleType
 
 import pytest
@@ -29,9 +31,14 @@ UNIT_EXTRA = frozenset({"tooling", "support"})
 SELF_MARKS = frozenset({"parents", "parent-chain", "dirname", "indirect"})
 
 
+def _covers(row: list[str]) -> str:
+    """The tracked path a row stands for: its new path once applied, else its old path."""
+    return row[1] if row[6] == "applied" else row[0]
+
+
 def coverage_problems(rows: list[list[str]], tracked: list[str]) -> list[str]:
     """L5 item 2: every tracked path has exactly one row, and no row names a missing path."""
-    seen = Counter(row[0] for row in rows)
+    seen = Counter(_covers(row) for row in rows)
     problems = [f"no row: {path}" for path in tracked if path not in seen]
     problems += [f"{count} rows: {path}" for path, count in sorted(seen.items()) if count > 1]
     known = set(tracked)
@@ -56,7 +63,7 @@ def shape_problems(rows: list[list[str]]) -> list[str]:
             ok = (
                 action == "move"
                 and item == "TST-8"
-                and status == "proposed"
+                and status in ("proposed", "applied")
                 and reason.startswith(("rule: ", "by hand: "))
                 and (marks == "no" or marks.startswith("yes:"))
                 and kinds <= SELF_MARKS
@@ -184,16 +191,16 @@ def test_the_layout_guard_finds_nothing_loose_in_the_planned_tree() -> None:
 
 def test_each_moving_file_that_finds_others_from_its_own_location_is_marked() -> None:
     _, rows = _ledger()
+    marked = sum(row[2] == "move" and row[5] != "no" for row in rows)
+    assert marked > 700, "the path-depth marks were not computed"
     wrong = []
-    marked = 0
     for row in rows:
-        if row[2] != "move" or not row[0].endswith(".py"):
+        # An applied row's file has moved and been shifted; its mark records the file as it was.
+        if row[2] != "move" or row[6] == "applied" or not row[0].endswith(".py"):
             continue
         mark, _ = rule.self_paths((rule.REPO_ROOT / row[0]).read_text(encoding="utf-8"))
-        marked += mark != "no"
         if mark != row[5]:
             wrong.append(f"{row[0]}: ledger {row[5]}, file {mark}")
-    assert marked > 700, "the path-depth marks were not computed"
     assert wrong == [], f"rewrite with: {REWRITE}"
 
 
@@ -228,6 +235,26 @@ def test_a_missing_a_doubled_and_an_untracked_row_are_each_reported() -> None:
     assert coverage_problems([_KEEP, _MOVE], [_KEEP[0]]) == [
         f"row for a path that is not tracked: {_MOVE[0]}"
     ]
+
+
+def test_an_applied_row_covers_its_new_path_and_not_its_old_one() -> None:
+    applied = [*_MOVE[:6], "applied", _MOVE[7]]
+    assert shape_problems([applied]) == []
+    assert coverage_problems([_KEEP, applied], [_KEEP[0], _MOVE[1]]) == []
+    assert coverage_problems([_KEEP, applied], [_KEEP[0], _MOVE[0]]) == [
+        f"no row: {_MOVE[0]}",
+        f"row for a path that is not tracked: {_MOVE[1]}",
+    ]
+
+
+def test_the_rule_returns_an_applied_row_as_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger = tmp_path / "move-map.tests.tsv"
+    ledger.write_text(rule.render([_KEEP, _MOVE]), encoding="utf-8")
+    monkeypatch.setattr(rule, "LEDGER", ledger)
+    assert rule.applied_rows([_KEEP[0], _MOVE[0]]) == {}
+    assert rule.applied_rows([_KEEP[0], _MOVE[1]]) == {_MOVE[1]: [*_MOVE[:6], "applied", _MOVE[7]]}
 
 
 @pytest.mark.parametrize(

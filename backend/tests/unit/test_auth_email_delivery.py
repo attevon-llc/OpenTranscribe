@@ -62,12 +62,20 @@ class FakeQuery:
         return self._row
 
 
+class FakeResult:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def all(self):
+        return list(self._rows)
+
+
 class FakeSession:
     """Answers the two reads ``load_auth_mail_config`` performs.
 
-    ``get_setting`` reaches the DB through ``SystemSettings``; the config lookup
-    queries ``EmailNotificationConfig``. Dispatch on the queried model so one fake
-    covers both without a database.
+    ``get_setting`` reads ``(key, value)`` pairs with one ``execute``
+    (``system_setting_queries.setting_values``); the config lookup queries
+    ``EmailNotificationConfig``. One fake answers both without a database.
     """
 
     def __init__(self, *, setting_value: str | None, config=None) -> None:
@@ -75,14 +83,13 @@ class FakeSession:
         self._config = config
         self.closed = False
 
-    def query(self, model):
-        if model.__name__ == "SystemSettings":
-            row = None
-            if self._setting_value is not None:
-                row = type(
-                    "Row", (), {"key": AUTH_EMAIL_CONFIG_SETTING_KEY, "value": self._setting_value}
-                )()
-            return FakeQuery(row)
+    def execute(self, _statement):
+        rows = []
+        if self._setting_value is not None:
+            rows = [(AUTH_EMAIL_CONFIG_SETTING_KEY, self._setting_value)]
+        return FakeResult(rows)
+
+    def query(self, _model):
         return FakeQuery(self._config)
 
     def close(self):

@@ -136,6 +136,7 @@ def test_personal_scope_does_not_read_an_organization_row(db_session, monkeypatc
         raise AssertionError("personal scope must not query the organization policy table")
 
     monkeypatch.setattr(db_session, "query", boom)
+    monkeypatch.setattr(db_session, "execute", boom)
     assert resolve_redaction_floor(db_session, None) is None
 
 
@@ -145,7 +146,10 @@ def test_an_unreadable_stored_floor_raises_instead_of_reading_as_no_floor(db_ses
     def boom(*a, **k):
         raise RuntimeError("database went away")
 
+    # The stored floor is read through organization_queries.stored_floor_row (one execute);
+    # both session entry points fail so the test does not depend on which one the read uses.
     monkeypatch.setattr(db_session, "query", boom)
+    monkeypatch.setattr(db_session, "execute", boom)
     with pytest.raises(RuntimeError):
         resolve_redaction_floor(db_session, org.id)
 

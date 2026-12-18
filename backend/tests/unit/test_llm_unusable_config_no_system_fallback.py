@@ -46,10 +46,12 @@ def _config(**over) -> Mock:
 
 def _db(*rows) -> Mock:
     db = Mock()
-    # A real session answers every later read (the context-window record) with no row.
+    # A real session answers every later read with no row: the ORM lookups after ``rows``, and
+    # the context-window record (``system_setting_queries.setting_values``, one ``execute``).
     db.query.return_value.filter.return_value.first.side_effect = itertools.chain(
         rows, itertools.repeat(None)
     )
+    db.execute.return_value.all.return_value = []
     return db
 
 

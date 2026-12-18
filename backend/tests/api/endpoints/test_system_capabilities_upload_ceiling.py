@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.api.endpoints import system
+from app.api.endpoints.system import system
 from app.core import tenant_limits
 from app.core.config import settings
 from app.core.tenant_limits import TenantUploadLimits

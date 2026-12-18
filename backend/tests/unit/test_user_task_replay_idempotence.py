@@ -310,7 +310,7 @@ _MERGE_TARGET = {
 
 def test_the_speaker_merge_voiceprint_average_is_a_fixed_point(monkeypatch):
     """A merge replayed after it finished changes nothing."""
-    from app.api.endpoints import speakers_merge
+    from app.api.endpoints.speakers import speakers_merge
 
     store = _VoiceprintStore(monkeypatch)
 
@@ -327,7 +327,7 @@ def test_a_merge_lost_between_the_average_and_the_source_delete_is_not_averaged_
     monkeypatch,
 ):
     """The average landed, the source delete did not; the replay must not average it in again."""
-    from app.api.endpoints import speakers_merge
+    from app.api.endpoints.speakers import speakers_merge
 
     store = _VoiceprintStore(monkeypatch, failing_removes=1)
 
@@ -345,7 +345,7 @@ def test_a_merge_lost_between_the_average_and_the_source_delete_is_not_averaged_
 
 def test_a_later_merge_into_the_same_target_keeps_the_earlier_stamp(monkeypatch):
     """A replay of the first merge that runs after a second one must still see its stamp."""
-    from app.api.endpoints import speakers_merge
+    from app.api.endpoints.speakers import speakers_merge
 
     store = _VoiceprintStore(monkeypatch, failing_removes=1)
     store.docs["other"] = {"embedding": [1.0, 1.0]}
@@ -415,7 +415,7 @@ def test_a_replayed_matching_pass_does_not_relabel_a_speaker_it_already_labeled(
 
     from sqlalchemy.orm import Session
 
-    from app.api.endpoints import speaker_update as su
+    from app.api.endpoints.speakers import speaker_update as su
     from app.models.speaker import Speaker
     from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
@@ -465,8 +465,10 @@ def test_the_speaker_labeling_workflow_run_twice_changes_nothing_the_second_time
     """``process_speaker_update_background``'s matching step against Postgres, run twice."""
     import uuid as uuid_module
 
-    from app.api.endpoints import speaker_update as su
-    from app.api.endpoints.speakers_profile_workflow import _handle_speaker_labeling_workflow
+    from app.api.endpoints.speakers import speaker_update as su
+    from app.api.endpoints.speakers.speakers_profile_workflow import (
+        _handle_speaker_labeling_workflow,
+    )
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
     from app.models.speaker import SpeakerMatch

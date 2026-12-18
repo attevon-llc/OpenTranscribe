@@ -69,7 +69,7 @@ def test_a_group_cannot_be_shared_the_same_collection_twice(client, gov):
 
 
 def test_each_share_change_reindexes_the_collection_and_notifies(client, gov, monkeypatch):
-    from app.api.endpoints import media_collections_shares as shares
+    from app.api.endpoints.media_collections import media_collections_shares as shares
 
     reindexed: list[int] = []
     notified: list[tuple[int, str]] = []

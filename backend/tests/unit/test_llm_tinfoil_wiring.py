@@ -15,8 +15,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.api.endpoints.llm_model_discovery import _chat_models_only
-from app.api.endpoints.llm_model_discovery import _fetch_and_parse_models
+from app.api.endpoints.llm.llm_model_discovery import _chat_models_only
+from app.api.endpoints.llm.llm_model_discovery import _fetch_and_parse_models
 from app.core.config import settings
 from app.core.enums import LLMProvider
 from app.core.llm_providers import AuthScheme

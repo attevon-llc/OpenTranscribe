@@ -108,7 +108,7 @@ def model_engine(monkeypatch: pytest.MonkeyPatch) -> FakeModelEngine:
 @pytest.fixture
 def local_models_audit(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
     """The audit events the local-models admin routes log, captured instead of written."""
-    from app.api.endpoints import local_models
+    from app.api.endpoints.local_models import local_models
 
     captured: list[dict] = []
     monkeypatch.setattr(local_models.audit_logger, "log", lambda **kw: captured.append(kw))
@@ -118,7 +118,7 @@ def local_models_audit(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
 @pytest.fixture
 def local_models_quiet(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pin the local-models routes' surroundings: active model ``base``, no streaming engine."""
-    from app.api.endpoints import local_models
+    from app.api.endpoints.local_models import local_models
     from app.services.live import engine_pick
     from app.services.live.engine_pick import LiveCapacity
 

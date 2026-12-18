@@ -127,7 +127,7 @@ def test_rename_may_reuse_a_name_held_in_another_tenant(client, gov):
 
 
 def test_deleting_a_collection_reindexes_by_collection_id(client, gov, monkeypatch):
-    from app.api.endpoints import media_collections
+    from app.api.endpoints.media_collections import media_collections
 
     sent: list[tuple[tuple, dict]] = []
     monkeypatch.setattr(

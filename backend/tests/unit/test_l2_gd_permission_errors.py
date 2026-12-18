@@ -533,7 +533,7 @@ def test_batch_extract_topics_skips_a_refused_file_and_keeps_the_rest(
     task = MagicMock(id="task-l2gd")
     with (
         patch(
-            "app.api.endpoints.topics.TopicExtractionService.create_from_settings",
+            "app.api.endpoints.summaries.topics.TopicExtractionService.create_from_settings",
             return_value=MagicMock(),
         ),
         patch("app.tasks.topic_extraction.batch_extract_topics_task.delay", return_value=task),

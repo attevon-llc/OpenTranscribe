@@ -1,7 +1,7 @@
 /**
  * Typed API client for the periodic LDAP reconciliation/deprovisioning sweep (issue #484).
  *
- * Mirrors the backend Pydantic schemas in app/api/endpoints/directory_sync_settings.py.
+ * Mirrors the backend Pydantic schemas in app/api/endpoints/auth/directory_sync_settings.py.
  * All requests go through the shared axiosInstance (cookie auth, CSRF, 401 refresh).
  * Settings are DB-backed (SystemSettings) with coded defaults — no .env vars.
  */

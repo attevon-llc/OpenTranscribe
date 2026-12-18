@@ -278,7 +278,7 @@ class FakeUser:
 @pytest.fixture
 def audited(monkeypatch):
     """Capture what reaches the audit trail instead of indexing it."""
-    from app.api.endpoints import auth_email_delivery
+    from app.api.endpoints.auth import auth_email_delivery
 
     calls: list[dict] = []
     monkeypatch.setattr(
@@ -294,7 +294,7 @@ class TestEndpointContract:
 
     @staticmethod
     def _put(db, value):
-        from app.api.endpoints.auth_email_delivery import update_auth_mail_designation
+        from app.api.endpoints.auth.auth_email_delivery import update_auth_mail_designation
         from app.schemas.email_notification import AuthMailDesignationUpdate
 
         return update_auth_mail_designation(
@@ -346,7 +346,7 @@ class TestEndpointContract:
         assert audited == []
 
     def test_the_read_route_reports_a_dangling_designation(self, store, no_env_smtp):
-        from app.api.endpoints.auth_email_delivery import get_auth_mail_designation
+        from app.api.endpoints.auth.auth_email_delivery import get_auth_mail_designation
 
         db = _db(FakeConfig())
         mod.set_designation(db, CONFIG_UUID)
@@ -363,13 +363,13 @@ class TestDesignatedConfigIsProtected:
 
     @staticmethod
     def _delete(db, uuid):
-        from app.api.endpoints.watch_sources_email_configs import delete_email_config
+        from app.api.endpoints.watch_sources.watch_sources_email_configs import delete_email_config
 
         return delete_email_config(uuid, db, cast(Any, FakeUser()))
 
     @staticmethod
     def _disable(db, uuid, enabled=False):
-        from app.api.endpoints.watch_sources_email_configs import update_email_config
+        from app.api.endpoints.watch_sources.watch_sources_email_configs import update_email_config
         from app.schemas.email_notification import EmailConfigUpdate
 
         return update_email_config(

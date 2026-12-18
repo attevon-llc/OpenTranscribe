@@ -2,7 +2,7 @@
  * Placeholder-vs-human speaker names — the single frontend home for the rule.
  *
  * THE CONTRACT (shared with the backend's `^SPEAKER_\d+$` predicate in
- * `backend/app/api/endpoints/speakers.py` and with `canonical_speaker_label`):
+ * `backend/app/api/endpoints/speakers/speakers.py` and with `canonical_speaker_label`):
  *
  * - A name matching `^SPEAKER_\d+$` is a **diarization placeholder**, not a
  *   human-assigned identity. So is `null` / `undefined` / an empty-or-blank string.

@@ -140,7 +140,7 @@ The migration test in 4.3 covers the legacy data.
   `user_<uid>/youtube_<id>/` as an out-of-scope new shape, only as legacy.
 
 ### 4.2 Avatar: unique key per upload, swap under row lock (S2)
-`backend/app/api/endpoints/speaker_profiles.py` `upload_profile_avatar`:
+`backend/app/api/endpoints/speakers/speaker_profiles.py` `upload_profile_avatar`:
 1. Validate type and size (unchanged).
 2. `object_name = f"avatars/{current_user.id}/{profile.uuid}/{uuid4().hex}.{ext}"`, then upload it
    **before** taking any lock (no lock held across I/O).

@@ -33,7 +33,7 @@ def test_a_profile_embedding_that_was_not_removed_is_logged(monkeypatch, caplog)
 
 
 def test_a_merge_source_voiceprint_that_stays_is_logged(monkeypatch, caplog):
-    from app.api.endpoints import speakers_merge
+    from app.api.endpoints.speakers import speakers_merge
     from app.services import opensearch_service
 
     monkeypatch.setattr(

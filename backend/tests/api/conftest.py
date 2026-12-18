@@ -238,7 +238,7 @@ def uncached_metrics_page(monkeypatch):
     load-dependent failure). A zero TTL disables the reuse (the check is a strict ``<``) and the cached page is
     dropped so a scrape from an earlier test cannot answer this one.
     """
-    from app.api.endpoints import metrics as metrics_endpoint
+    from app.api.endpoints.system import metrics as metrics_endpoint
 
     monkeypatch.setattr(metrics_endpoint, "METRICS_PAGE_TTL_SECONDS", 0.0)
     monkeypatch.setattr(metrics_endpoint, "_page", None)

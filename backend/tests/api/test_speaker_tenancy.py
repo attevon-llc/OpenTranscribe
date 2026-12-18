@@ -510,7 +510,7 @@ def test_profile_gender_confirm_rewrites_only_the_callers_speakers(client, db_se
 
 def test_auto_profile_does_not_link_a_same_named_profile_of_another_tenant(world, monkeypatch):
     """The speaker gets its own tenant's "Jane Roe" instead (names are per tenant)."""
-    from app.api.endpoints.speakers_profile_workflow import auto_create_or_assign_profile
+    from app.api.endpoints.speakers.speakers_profile_workflow import auto_create_or_assign_profile
     from app.services import opensearch_service
 
     w = world
@@ -570,7 +570,7 @@ def test_create_profile_from_speaker_allows_a_name_held_in_another_tenant(client
 
 
 def test_retroactive_matching_scores_only_same_tenant_candidates(world, monkeypatch):
-    from app.api.endpoints import speaker_update
+    from app.api.endpoints.speakers import speaker_update
 
     w = world
     other_org_speaker = _mk_speaker(w.db, _mk_file(w.db, w.alice, w.org_a.id))

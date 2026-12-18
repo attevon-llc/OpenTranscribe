@@ -31,7 +31,7 @@ except the default (section 8.3), which the measurement decides and the report s
 - `engine/crates/ot-engine-server/src/jobs/{work.rs,request.rs}` and `asr/{mod.rs,recognise.rs}`: `WorkStage` runs recognition beside diarization; `Transcript { language, segments: Vec<pb::Segment> }` is what alignment refines in place.
 - `engine/crates/ot-engine-asr/src/validate.rs::validate_words`: the word invariants aligned words must keep (finite, `start < end`, ordered starts, inside the file).
 - `engine/models/manifest.toml`, `engine/crates/ot-engine-server/src/models/provision.rs`: model sets, pins, `serve_status`.
-- `backend/app/api/endpoints/engine_settings.py`, `backend/app/transcription/engine/config.py` (`to_snapshot`), `backend/app/engine_client/{request_builder.py,contract.py}`, `frontend/src/components/settings/EngineSettings.svelte`: the settings pattern end to end.
+- `backend/app/api/endpoints/engine_roles/engine_settings.py`, `backend/app/transcription/engine/config.py` (`to_snapshot`), `backend/app/engine_client/{request_builder.py,contract.py}`, `frontend/src/components/settings/EngineSettings.svelte`: the settings pattern end to end.
 - `scripts/wn_oracle/{run-baseline3-engine.sh,engine_baseline3.py}`, `scripts/parity/{align.py,asr_metrics.py}`: the measurement harness and the word-start metric.
 
 ## 2. The algorithm

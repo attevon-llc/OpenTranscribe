@@ -57,7 +57,7 @@ def test_is_llm_available_is_false_when_nothing_is_configured(not_configured):
 
 
 def test_llm_status_reports_settings_unavailable(unreadable_settings):
-    from app.api.endpoints.llm_status import get_llm_status
+    from app.api.endpoints.llm.llm_status import get_llm_status
 
     result = asyncio.run(get_llm_status(current_user=_ns(id=1), db=_db()))
 
@@ -69,7 +69,7 @@ def test_llm_status_reports_settings_unavailable(unreadable_settings):
 
 
 def test_llm_status_not_configured_keeps_the_configure_message(not_configured):
-    from app.api.endpoints.llm_status import get_llm_status
+    from app.api.endpoints.llm.llm_status import get_llm_status
 
     result = asyncio.run(get_llm_status(current_user=_ns(id=1), db=_db()))
 
@@ -131,7 +131,7 @@ def test_retry_summary_returns_503_with_the_settings_sentence(unreadable_setting
 
 
 def test_speaker_id_trigger_returns_503_on_an_outage(unreadable_settings, monkeypatch):
-    from app.api.endpoints import summarization as mod
+    from app.api.endpoints.summaries import summarization as mod
 
     media_file = _ns(id=1, uuid="u", speakers=[_ns()])
     monkeypatch.setattr(mod, "get_file_by_uuid_with_permission", lambda *a, **k: media_file)

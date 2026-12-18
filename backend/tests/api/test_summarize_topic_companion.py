@@ -99,7 +99,10 @@ def _stack(*, llm_configured: bool = True, redis=None):
     delay = MagicMock(return_value=MagicMock(id="topic-task"))
     notify = MagicMock(return_value=True)
     with (
-        patch("app.api.endpoints.summarization.is_llm_available", new=AsyncMock(return_value=True)),
+        patch(
+            "app.api.endpoints.summaries.summarization.is_llm_available",
+            new=AsyncMock(return_value=True),
+        ),
         patch(
             "app.services.llm.llm_service.LLMService.is_configured_for_user",
             return_value=llm_configured,

@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from app.api.endpoints import metrics as m
+from app.api.endpoints.system import metrics as m
 
 _SESSION: Any = object()  # the stubs never touch it
 

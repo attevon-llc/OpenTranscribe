@@ -1,7 +1,7 @@
 /**
  * Typed API client for the incremental media mirror (admin-only, issue #242).
  *
- * Mirrors the backend Pydantic schemas in app/api/endpoints/media_mirror_settings.py.
+ * Mirrors the backend Pydantic schemas in app/api/endpoints/backup/media_mirror_settings.py.
  * All requests go through the shared axiosInstance (cookie auth, CSRF, 401 refresh).
  * Settings are DB-backed (backup.mirror_* SystemSettings) with coded defaults — the
  * only env var is the BACKUP_MIRROR_HOST_PATH mount for the folder destination.

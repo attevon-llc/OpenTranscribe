@@ -54,7 +54,7 @@ def test_developer_venvs_and_tests_are_not_scanned(path: str) -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "backend/app/api/endpoints/asr_connection_tests.py",
+        "backend/app/api/endpoints/asr/asr_connection_tests.py",
         "backend/app/services/venv_probe.py",
         "backend/app/main.py",
         "backend/alembic/env.py",
@@ -67,5 +67,5 @@ def test_application_code_is_scanned(path: str) -> None:
 
 @pytest.mark.unit
 def test_the_rule_catches_the_two_entries_that_failed() -> None:
-    assert _excluded("backend/app/api/endpoints/asr_connection_tests.py", ("tests",))
+    assert _excluded("backend/app/api/endpoints/asr/asr_connection_tests.py", ("tests",))
     assert not _excluded("backend/venv-eval/lib/mod.py", ("/venv/",))

@@ -102,7 +102,7 @@ class TestProfileAssignmentTriggersMatching:
         ), "a newly attached profile must re-score"
 
         with patch(
-            "app.api.endpoints.speaker_update.trigger_retroactive_matching",
+            "app.api.endpoints.speakers.speaker_update.trigger_retroactive_matching",
             side_effect=fake_matching,
         ):
             result = speaker_update_task._rescore_against_profile(int(speaker.id))
@@ -152,7 +152,7 @@ class TestProfileAssignmentTriggersMatching:
         self, db_session, normal_user, file_with_speaker, profile
     ):
         """The endpoint never queued it at all, so the gate above was unreachable."""
-        from app.api.endpoints import speaker_profiles_matching
+        from app.api.endpoints.speakers import speaker_profiles_matching
 
         _, speaker = file_with_speaker
         dispatched: list[dict] = []

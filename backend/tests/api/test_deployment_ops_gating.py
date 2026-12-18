@@ -61,7 +61,7 @@ OPS = (
         "/api/search/reindex",
         "app.services.search.model_switch.dispatch_reindex_for_every_owner",
     ),
-    Op("POST", "/api/search/reindex/stop", "app.api.endpoints.search_reindex.read_fanout"),
+    Op("POST", "/api/search/reindex/stop", "app.api.endpoints.search.search_reindex.read_fanout"),
     Op(
         "POST",
         "/api/search/rebuild",
@@ -90,7 +90,7 @@ OPS = (
     Op(
         "POST",
         "/api/search/repair-indices",
-        "app.api.endpoints.search_index_health._probe_index_health",
+        "app.api.endpoints.search.search_index_health._probe_index_health",
         extra_patches={"app.services.opensearch_service.opensearch_client": object()},
     ),
     Op(
@@ -101,7 +101,7 @@ OPS = (
     Op(
         "PUT",
         "/api/search/chunking",
-        "app.api.endpoints.search_chunking.validate_chunk_params",
+        "app.api.endpoints.search.search_chunking.validate_chunk_params",
         kwargs={"json": {"target_words": 200, "overlap_words": 40}},
     ),
     Op(

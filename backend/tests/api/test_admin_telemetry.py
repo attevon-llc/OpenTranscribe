@@ -22,7 +22,7 @@ def allowed(monkeypatch):
 
 @pytest.fixture
 def audit_events(monkeypatch):
-    from app.api.endpoints import admin_telemetry
+    from app.api.endpoints.system import admin_telemetry
 
     captured: list[dict] = []
     monkeypatch.setattr(admin_telemetry.audit_logger, "log", lambda **kw: captured.append(kw))

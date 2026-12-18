@@ -292,7 +292,7 @@ class TestOrgAuditScope:
     def test_query_scoped_to_member_terms(self, two_orgs):
         """The org-admin read passes a ``terms`` filter on the org member ids;
         an org admin can never read another org's events."""
-        from app.api.endpoints.org_admin import get_org_audit_logs
+        from app.api.endpoints.organizations.org_admin import get_org_audit_logs
 
         ctx = RequestContext(user=two_orgs.admin_a, org_id=two_orgs.org_a.id, org_role="org:admin")
         captured = {}
@@ -301,7 +301,7 @@ class TestOrgAuditScope:
             captured.update(kwargs)
             return {"logs": [], "total": 0, "offset": 0, "limit": 100}
 
-        with patch("app.api.endpoints.org_admin.query_audit_logs", _fake_query):
+        with patch("app.api.endpoints.organizations.org_admin.query_audit_logs", _fake_query):
             # Direct call: pass the params FastAPI would resolve from Query(...).
             get_org_audit_logs(
                 start_date=None,
@@ -328,7 +328,7 @@ class TestOrgAuditScope:
 
     def test_user_id_filter_outside_org_is_403(self, two_orgs):
         """Filtering by a user_id outside the org is rejected (can't probe out)."""
-        from app.api.endpoints.org_admin import get_org_audit_logs
+        from app.api.endpoints.organizations.org_admin import get_org_audit_logs
 
         ctx = RequestContext(user=two_orgs.admin_a, org_id=two_orgs.org_a.id, org_role="org:admin")
         with pytest.raises(HTTPException) as exc:
@@ -463,7 +463,7 @@ class TestAuditOrgAttribution:
         """The org-admin endpoint threads BOTH the member set (legacy events)
         and its own org id (stamped events, incl. failed logins with user_id
         NULL) into the shared query."""
-        from app.api.endpoints.org_admin import get_org_audit_logs
+        from app.api.endpoints.organizations.org_admin import get_org_audit_logs
 
         ctx = RequestContext(user=two_orgs.admin_a, org_id=two_orgs.org_a.id, org_role="org:admin")
         captured = {}
@@ -472,7 +472,7 @@ class TestAuditOrgAttribution:
             captured.update(kwargs)
             return {"logs": [], "total": 0, "offset": 0, "limit": 100}
 
-        with patch("app.api.endpoints.org_admin.query_audit_logs", _fake_query):
+        with patch("app.api.endpoints.organizations.org_admin.query_audit_logs", _fake_query):
             get_org_audit_logs(
                 start_date=None,
                 end_date=None,

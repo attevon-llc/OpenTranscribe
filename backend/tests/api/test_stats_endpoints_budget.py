@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import inspect
 
-from app.api.endpoints import admin
+from app.api.endpoints.system import admin
 from app.models.media import MediaFile
 from tests.query_budget import count_statements
 

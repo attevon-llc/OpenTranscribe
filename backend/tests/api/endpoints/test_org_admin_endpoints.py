@@ -402,7 +402,7 @@ def audit_query_recorder(monkeypatch) -> list[dict]:
         calls.append(kwargs)
         return {"logs": [], "total": 0, "offset": 0, "limit": kwargs.get("limit", 100)}
 
-    monkeypatch.setattr("app.api.endpoints.org_admin.query_audit_logs", _record)
+    monkeypatch.setattr("app.api.endpoints.organizations.org_admin.query_audit_logs", _record)
     return calls
 
 

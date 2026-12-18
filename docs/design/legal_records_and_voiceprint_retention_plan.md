@@ -83,12 +83,12 @@ org audit stamp is a one-line change in `legal.py`.
   `is_default_provider`), `requires_acknowledgment` (only the operator acknowledgment, and only
   with the default provider). Vendored docs: `operator-acknowledgment`, `privacy-notice`,
   `terms-of-use`, `data-flows-annex`.
-- `backend/app/api/endpoints/legal.py`: `POST /acknowledgments` already reads `user_agent` from
+- `backend/app/api/endpoints/accounts/legal.py`: `POST /acknowledgments` already reads `user_agent` from
   `_get_client_info` but **does not store it**. It logs `AuditEventType.LEGAL_ACKNOWLEDGED`
   **without `organization_id`**, so `org_admin.org_audit_query` (which filters on the stamp or on
   membership attribution, `auth/audit.py` around line 778) shows it only by attribution.
   `GET /acknowledgments` **inner-joins `User`**, so a row with `user_id` NULL would vanish from it.
-- `backend/app/api/endpoints/first_run_wizard.py`: reads `operator_acknowledgment_status`, and
+- `backend/app/api/endpoints/system/first_run_wizard.py`: reads `operator_acknowledgment_status`, and
   around line 590 runs a **raw** `DELETE FROM "user" WHERE id = :u`. That is a deletion path that
   bypasses every service, so a DB-level rule is the only one that covers it.
 - `backend/app/services/privacy/gdpr_erasure_service.py`: `erase_user`, `erase_org_member_data`,
@@ -243,7 +243,7 @@ Detection arm in `backend/app/db/migrations.py::_detect_schema_version()`:
   `IntegrityError` retry handles both partial indexes.
 - Truncate `user_agent` to 512 server-side. Never trust its length.
 
-### 3.4 `backend/app/api/endpoints/legal.py`
+### 3.4 `backend/app/api/endpoints/accounts/legal.py`
 
 - Inject `ctx: RequestContext = Depends(get_current_context)` (`api/deps_context.py`).
 - `scope == "organization"` requires `ctx.org_id is not None and ctx.org_role == "org:admin"`.

@@ -300,7 +300,7 @@ class _Recorder:
 
 @pytest.fixture
 def side_effects(monkeypatch):
-    from app.api.endpoints import media_collections
+    from app.api.endpoints.media_collections import media_collections
     from app.services.audit import audit_outbox
     from app.services.chat import retrieval_cache
 

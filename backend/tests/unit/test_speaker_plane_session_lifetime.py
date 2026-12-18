@@ -66,10 +66,10 @@ from typing import Any
 import pytest
 from sqlalchemy.orm import Session
 
-from app.api.endpoints import speaker_update as su
-from app.api.endpoints import speakers_debug as spk_debug
-from app.api.endpoints import speakers_merge as spk_merge
-from app.api.endpoints import speakers_profile_workflow as spk_workflow
+from app.api.endpoints.speakers import speaker_update as su
+from app.api.endpoints.speakers import speakers_debug as spk_debug
+from app.api.endpoints.speakers import speakers_merge as spk_merge
+from app.api.endpoints.speakers import speakers_profile_workflow as spk_workflow
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile

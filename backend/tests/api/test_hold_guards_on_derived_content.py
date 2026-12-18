@@ -98,7 +98,7 @@ def test_deleting_a_held_files_speaker_is_refused(
     mf = _file(db_session, normal_user, held=True)
     speaker = _speaker(db_session, normal_user, mf)
     speaker_uuid = speaker.uuid
-    with patch("app.api.endpoints.speakers.capture_speaker_impact") as capture:
+    with patch("app.api.endpoints.speakers.speakers.capture_speaker_impact") as capture:
         _refused(client.delete(f"/api/speakers/{speaker_uuid}", headers=user_token_headers))
     capture.assert_not_called()
     assert db_session.query(Speaker).filter(Speaker.uuid == speaker_uuid).count() == 1
@@ -113,9 +113,9 @@ def test_deleting_an_unheld_files_speaker_works(
     speaker = _speaker(db_session, normal_user, mf)
     speaker_uuid = speaker.uuid
     with (
-        patch("app.api.endpoints.speakers.capture_speaker_impact"),
-        patch("app.api.endpoints.speakers.reconcile_speaker_impact"),
-        patch("app.api.endpoints.speakers.raise_if_incomplete"),
+        patch("app.api.endpoints.speakers.speakers.capture_speaker_impact"),
+        patch("app.api.endpoints.speakers.speakers.reconcile_speaker_impact"),
+        patch("app.api.endpoints.speakers.speakers.raise_if_incomplete"),
     ):
         response = client.delete(f"/api/speakers/{speaker_uuid}", headers=user_token_headers)
     assert response.status_code == status.HTTP_204_NO_CONTENT, response.text

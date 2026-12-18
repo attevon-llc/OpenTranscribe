@@ -141,7 +141,7 @@ def test_creating_a_notice_changes_no_file_and_is_audited(
     client, admin_token_headers, normal_user, db_session, monkeypatch
 ):
     fake = MagicMock()
-    monkeypatch.setattr("app.api.endpoints.admin_takedown_notices.audit_logger", fake)
+    monkeypatch.setattr("app.api.endpoints.takedown.admin_takedown_notices.audit_logger", fake)
     file = _file(db_session, normal_user)
 
     notice = _make_notice(client, admin_token_headers)
@@ -413,8 +413,10 @@ def test_an_export_over_the_cap_says_it_is_partial_and_is_audited(
     client, admin_token_headers, normal_user, db_session, monkeypatch
 ):
     fake = MagicMock()
-    monkeypatch.setattr("app.api.endpoints.admin_takedown_notices.audit_logger", fake)
-    monkeypatch.setattr("app.api.endpoints.admin_takedown_notices.TAKEDOWN_EXPORT_MAX_ROWS", 1)
+    monkeypatch.setattr("app.api.endpoints.takedown.admin_takedown_notices.audit_logger", fake)
+    monkeypatch.setattr(
+        "app.api.endpoints.takedown.admin_takedown_notices.TAKEDOWN_EXPORT_MAX_ROWS", 1
+    )
     notice = _make_notice(client, admin_token_headers)
     for _ in range(2):
         _quarantine(

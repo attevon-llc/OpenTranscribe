@@ -85,7 +85,7 @@ class TestSecretsNeverReachTheWire:
         """`config_value` is None for a sensitive key; `is_set` carries the signal."""
         import inspect
 
-        from app.api.endpoints import auth_config
+        from app.api.endpoints.auth import auth_config
 
         source = inspect.getsource(auth_config.get_all_configs)
         code = "\n".join(line.split("#")[0] for line in source.splitlines())

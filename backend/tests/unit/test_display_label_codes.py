@@ -31,7 +31,7 @@ def test_index_overview_entries_carry_a_kind_code():
 
 
 def test_active_local_model_info_carries_the_vram_numbers():
-    from app.api.endpoints import asr_local_model
+    from app.api.endpoints.local_models import asr_local_model
 
     with (
         patch.object(asr_local_model, "find_system_setting", return_value=None),

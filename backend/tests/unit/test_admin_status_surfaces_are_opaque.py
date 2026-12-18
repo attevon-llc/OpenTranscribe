@@ -50,7 +50,7 @@ ML_SENTINEL = "ml_commons index unreachable at /var/lib/opensearch/ml_cache"
 def test_backup_status_never_leaks_pg_dump_stderr(
     db_session, admin_user, monkeypatch, caplog, tmp_path
 ):
-    from app.api.endpoints import backup_settings
+    from app.api.endpoints.backup import backup_settings
     from app.services.backup import backup_config
     from app.services.backup import backup_service
 
@@ -85,7 +85,7 @@ def test_backup_status_never_leaks_pg_dump_stderr(
 
 
 def test_media_mirror_status_never_leaks_a_host_path(db_session, admin_user, monkeypatch, caplog):
-    from app.api.endpoints import media_mirror_settings
+    from app.api.endpoints.backup import media_mirror_settings
     from app.services.backup import media_mirror_engine
 
     def _raise_build_destination(*_args, **_kwargs):
@@ -115,7 +115,7 @@ def test_directory_sync_status_never_leaks_the_directory_url(
 ):
     from ldap3.core.exceptions import LDAPBindError
 
-    from app.api.endpoints import directory_sync_settings
+    from app.api.endpoints.auth import directory_sync_settings
     from app.services.auth import directory_sync_service as dss
 
     def _sentinel_config():

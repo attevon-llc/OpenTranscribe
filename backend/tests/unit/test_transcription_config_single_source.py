@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from app.api.endpoints import engine_settings
+from app.api.endpoints.engine_roles import engine_settings
 from app.transcription import boundary_resolver
 from app.transcription.engine.config import EngineConfig
 

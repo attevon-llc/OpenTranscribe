@@ -37,7 +37,7 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 
-from app.api.endpoints import auth_config as endpoint
+from app.api.endpoints.auth import auth_config as endpoint
 from app.schemas.auth_config import CATEGORY_SCHEMAS
 from app.schemas.auth_config_validation import MAX_CONFIG_KEY_LENGTH
 from app.schemas.auth_config_validation import coded_default

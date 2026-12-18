@@ -259,7 +259,7 @@ def test_the_batch_script_records_no_suggestion_on_a_person_verified_speaker(
 def test_retroactive_matching_suggests_to_a_person_verified_speaker_only_by_taking_it_over(
     db_session, normal_user, similarity
 ):
-    from app.api.endpoints import speaker_update
+    from app.api.endpoints.speakers import speaker_update
 
     person, control = _verified_and_control(db_session, normal_user)
     person.display_name = "Alice"

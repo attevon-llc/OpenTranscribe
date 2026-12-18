@@ -56,7 +56,7 @@ def test_the_status_says_whether_the_engine_backend_serves_transcription(
 ):
     """The per-file model picker lists every downloaded model only where the engine runs."""
     monkeypatch.setattr(
-        "app.api.endpoints.asr_provider_catalog.engine_backend_active", lambda: active
+        "app.api.endpoints.asr.asr_provider_catalog.engine_backend_active", lambda: active
     )
     response = client.get(_URL, headers=user_token_headers)
     assert response.status_code == status.HTTP_200_OK, response.text

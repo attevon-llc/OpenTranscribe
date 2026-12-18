@@ -313,7 +313,7 @@ def test_a_personal_owners_picker_ranks_only_their_readable_speakers(
 ):
     """The filter picker (``_get_unique_speakers_for_filter``) for a personal owner: their files
     plus the one collection another light owner shared with them."""
-    from app.api.endpoints import speakers_list_filters as filters
+    from app.api.endpoints.speakers import speakers_list_filters as filters
 
     db, h = seed_session, seed_handle
     user = db.get(User, h["small_personal"])

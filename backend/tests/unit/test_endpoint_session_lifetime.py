@@ -185,7 +185,7 @@ def test_repair_indices_probes_opensearch_outside_the_transaction(
     admin_user, tracked_db, repair_env
 ):
     """All eight probes run with the request transaction released."""
-    from app.api.endpoints import search_index_health as search_ep
+    from app.api.endpoints.search import search_index_health as search_ep
 
     repair_env(tracked_db, healthy=True)
 
@@ -211,7 +211,7 @@ def test_repair_indices_rebuilds_speakers_in_a_transaction_of_its_own(
     admin_user, tracked_db, repair_env
 ):
     """The Postgres rebuild is the LAST phase and does get a live transaction."""
-    from app.api.endpoints import search_index_health as search_ep
+    from app.api.endpoints.search import search_index_health as search_ep
 
     recorded = repair_env(tracked_db, healthy=False)
 
@@ -239,7 +239,7 @@ def test_backup_status_probes_opensearch_outside_the_transaction(
     db_session, admin_user, tracked_db, monkeypatch
 ):
     """The snapshot reachability probe must run with the request transaction released."""
-    from app.api.endpoints import backup_settings as bset
+    from app.api.endpoints.backup import backup_settings as bset
     from app.services.backup import opensearch_snapshot
 
     db_session.add(SystemSettings(key="backup.include_opensearch", value="true"))
@@ -270,7 +270,7 @@ def test_backup_status_skips_the_probe_when_opensearch_is_excluded(
     db_session, admin_user, tracked_db, monkeypatch
 ):
     """No probe at all when the setting is off — the response contract is unchanged."""
-    from app.api.endpoints import backup_settings as bset
+    from app.api.endpoints.backup import backup_settings as bset
     from app.services.backup import opensearch_snapshot
 
     db_session.add(SystemSettings(key="backup.include_opensearch", value="false"))
@@ -321,7 +321,7 @@ def test_llm_status_dials_the_provider_outside_the_transaction(
 ):
     import asyncio
 
-    from app.api.endpoints import llm_status as status_ep
+    from app.api.endpoints.llm import llm_status as status_ep
 
     monkeypatch.setattr(status_ep, "is_llm_available", _observing_llm_check(tracked_db, True))
     monkeypatch.setattr(
@@ -453,7 +453,7 @@ def _profile_cluster_world(db, user, seams):
 def test_merge_cleanup_runs_opensearch_with_no_transaction_open(
     tracked_db, normal_user, speaker_os_seams, monkeypatch
 ):
-    from app.api.endpoints.speakers_merge import _reconcile_speakers_after_merge
+    from app.api.endpoints.speakers.speakers_merge import _reconcile_speakers_after_merge
     from app.models.speaker import SpeakerCluster
     from app.models.speaker import SpeakerProfile
 
@@ -544,7 +544,7 @@ def test_profile_deleted_while_opensearch_ran_gets_no_write_and_no_orphan_docume
 def test_suggestions_read_queries_opensearch_with_no_transaction_open(
     tracked_db, normal_user, speaker_os_seams, monkeypatch
 ):
-    from app.api.endpoints import speaker_profiles_matching as matching
+    from app.api.endpoints.speakers import speaker_profiles_matching as matching
     from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
     from tests.fixtures.speaker_cleanup_seams import make_file
     from tests.fixtures.speaker_cleanup_seams import make_speaker

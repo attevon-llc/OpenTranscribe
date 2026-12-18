@@ -165,7 +165,7 @@ split-pipeline stages reconstruct them from pinned values without re-reading the
 All boundary settings are DB-backed `SystemSettings` (env is fallback only). The user-facing
 toggles and their effect are in the [features page](../features/boundary-correction.md).
 
-- **API:** `backend/app/api/endpoints/engine_settings.py` — `GET ""`, `POST "/update"`,
+- **API:** `backend/app/api/endpoints/engine_roles/engine_settings.py` — `GET ""`, `POST "/update"`,
   `DELETE "/{key}"` (reset to env/default) and `GET "/metrics"`. Each value is returned with its
   `source` (`db` / `env` / `default`). The update model validates `boundary_acoustic_cosine_margin`
   in [0, 1] and `boundary_acoustic_max_word_dur` in [0.1, 5.0].

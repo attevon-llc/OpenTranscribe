@@ -879,7 +879,7 @@ Edits: `backend/app/models/speaker.py`, `backend/app/models/__init__.py`,
 `backend/app/services/erasure_receipt/stores_pg.py`, `backend/app/services/erasure_receipt/inventory.py`
 (`INVENTORY_VERSION`), `backend/app/core/constants.py`, `backend/app/auth/audit_events.py`,
 `backend/app/auth/constants.py` (`CLOUD_SEAM_VERSION`), `backend/app/services/privacy/policy_admin.py`,
-`backend/app/schemas/privacy.py`, `backend/app/api/endpoints/privacy.py` (admin routes only),
+`backend/app/schemas/privacy.py`, `backend/app/api/endpoints/privacy/privacy.py` (admin routes only),
 `backend/openapi.json`, `frontend/src/lib/api/generated/openapi.d.ts`,
 `docs/design/v080_downstream_changes.md`, `backend/app/db/CLAUDE.md`, `backend/alembic/CLAUDE.md`.
 
@@ -895,7 +895,7 @@ query plans, API test, `./opentr.sh reset dev`-path and restart-path migration (
 **L2 - Profile lifecycle, deletion, retention, access log**
 
 Creates: `backend/app/services/privacy/profile_lifecycle.py`, `.../retention_steps.py`,
-`backend/app/tasks/privacy_retention.py`, `backend/app/api/endpoints/speaker_profile_privacy.py`,
+`backend/app/tasks/privacy_retention.py`, `backend/app/api/endpoints/privacy/speaker_profile_privacy.py`,
 `backend/app/schemas/profile_privacy.py`, tests: `tests/unit/test_privacy_purge_profile_scope.py`,
 `tests/unit/test_privacy_retention_steps.py`, `tests/unit/test_audit_index_retention.py`,
 `tests/unit/test_profile_access_log.py`, `tests/api/test_profile_withdraw_restrict.py`,
@@ -905,7 +905,7 @@ Creates: `backend/app/services/privacy/profile_lifecycle.py`, `.../retention_ste
 
 Edits: `backend/app/services/privacy/purge.py`, `purge_voiceprints.py`, `purge_residual.py`,
 `backend/app/tasks/privacy_purge_task.py` (only if scope serialization needs it),
-`backend/app/api/endpoints/speaker_profiles.py` (delete route -> lifecycle service, 202; view
+`backend/app/api/endpoints/speakers/speaker_profiles.py` (delete route -> lifecycle service, 202; view
 events), the other `speaker_profiles_*.py` read routes (view events only),
 `backend/app/services/audit/content_audit.py` (`GATED_EVENTS`), `backend/app/tasks/audit_retention.py`,
 `backend/app/core/celery_beat.py`, `backend/app/core/celery.py`, `backend/app/core/celery_routing.py`,
@@ -924,7 +924,7 @@ Verify: unit tests above, `tests/unit/test_hold_freeze_coverage.py`, `tests/unit
 Creates: `backend/app/services/privacy/notices.py`, `.../consent_service.py`,
 `.../profile_consent_gate.py`, `backend/app/privacy_templates/voiceprint-upload-statement.md`,
 `us-biometric-release.md`, `eu-art9-explicit-consent.md`,
-`backend/app/api/endpoints/privacy_consent.py`, `backend/app/schemas/privacy_consent.py`,
+`backend/app/api/endpoints/privacy/privacy_consent.py`, `backend/app/schemas/privacy_consent.py`,
 tests: `tests/unit/test_privacy_notices.py`, `tests/unit/test_profile_consent_gate.py`,
 `tests/unit/test_live_profile_scope_consent.py`, `tests/api/test_upload_consent_notice.py`,
 `tests/api/test_profile_consent_grant.py`, `tests/integration/test_consent_gate_no_embedding.py`.
@@ -951,7 +951,7 @@ API and integration files above, live e2e.
 Creates: `backend/app/services/privacy/dsr_service.py`,
 `backend/app/services/privacy/export/__init__.py`, `archive_schema.py`, `collect.py`,
 `writer.py`, `service.py`, `backend/app/tasks/privacy_export_task.py`,
-`backend/app/api/endpoints/privacy_rights.py` (self, admin and org-admin routers for exports and
+`backend/app/api/endpoints/privacy/privacy_rights.py` (self, admin and org-admin routers for exports and
 requests), `backend/app/schemas/privacy_rights.py`, tests:
 `tests/unit/test_dsr_transitions.py`, `tests/unit/test_export_archive_roundtrip.py`,
 `tests/unit/test_export_writer_bounds.py`, `tests/api/test_privacy_requests_api.py`,

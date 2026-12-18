@@ -1,6 +1,6 @@
 """Characterization tests for the admin engine-settings endpoints.
 
-Covers ``app/api/endpoints/engine_settings.py`` — the admin-only DB-backed
+Covers ``app/api/endpoints/engine_roles/engine_settings.py`` — the admin-only DB-backed
 engine settings (issue #193 boundary-correction knobs) plus the Redis-backed
 ``/metrics`` reader. The existing ``tests/test_engine_settings.py`` already pins
 the ``boundary_smoothing_enabled`` toggle round-trip; this suite fills the gaps:

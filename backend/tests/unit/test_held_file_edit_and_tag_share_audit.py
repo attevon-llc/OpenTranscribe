@@ -28,9 +28,9 @@ import pytest
 from fastapi import HTTPException
 
 from app.api import hold_refusal
-from app.api.endpoints import transcript_segments
 from app.api.endpoints.files import crud
 from app.api.endpoints.tags import sharing
+from app.api.endpoints.transcripts import transcript_segments
 from app.auth.audit_events import AuditEventType
 from app.schemas.transcript import SegmentSpeakerUpdate
 from app.schemas.transcript import TranscriptSegmentUpdate

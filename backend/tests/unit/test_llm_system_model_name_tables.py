@@ -36,15 +36,18 @@ def _isolate(monkeypatch: pytest.MonkeyPatch, provider: LLMProvider) -> str:
 
 
 def _started_model() -> str:
-    from app.api.endpoints.summarization import _start_summarization
+    from app.api.endpoints.summaries.summarization import _start_summarization
 
     db = MagicMock()
     db.get.return_value = None
     request = SummaryTaskRequest(force_regenerate=False)
     with (
-        patch("app.api.endpoints.summarization.summarize_transcript_task") as task,
+        patch("app.api.endpoints.summaries.summarization.summarize_transcript_task") as task,
         patch("app.tasks.summarization.send_summary_notification"),
-        patch("app.api.endpoints.summarization._queue_topic_companion", return_value="skipped"),
+        patch(
+            "app.api.endpoints.summaries.summarization._queue_topic_companion",
+            return_value="skipped",
+        ),
     ):
         task.delay.return_value = SimpleNamespace(id="t-1")
         result = _start_summarization(db, "f-uuid", 1, "f-uuid", request, 1)

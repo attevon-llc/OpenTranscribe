@@ -210,10 +210,12 @@ def test_manual_identify_speakers_button_works_with_the_switch_off(
     db_session.commit()
     with (
         patch(
-            "app.api.endpoints.summarization.is_llm_available",
+            "app.api.endpoints.summaries.summarization.is_llm_available",
             new=AsyncMock(return_value=True),
         ),
-        patch("app.api.endpoints.summarization.identify_speakers_llm_task.delay") as delay,
+        patch(
+            "app.api.endpoints.summaries.summarization.identify_speakers_llm_task.delay"
+        ) as delay,
     ):
         delay.return_value.id = "t-1"
         response = client.post(

@@ -17,7 +17,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 from app.api.endpoints.chat.citation_takedown import drop_quarantined_citations_bulk
-from app.api.endpoints.search_helpers import _drop_quarantined_search_hits
+from app.api.endpoints.search.search_helpers import _drop_quarantined_search_hits
 from app.models.media import MediaFile
 
 

@@ -112,7 +112,7 @@ def real_db():
             # `index_transcript_search_task` (run synchronously by every test via
             # `.apply()`) writes its own `Task` row via `create_task_record`, and
             # `task.media_file_id` has no ON DELETE — same reason
-            # `app/api/endpoints/admin.py`'s bulk user-delete path deletes `Task`
+            # `app/api/endpoints/system/admin.py`'s bulk user-delete path deletes `Task`
             # before `MediaFile`. Bulk `.delete()` here is Core-level and does not
             # run the ORM's `cascade="all, delete-orphan"` on `MediaFile.tasks`.
             db.query(Task).filter(Task.media_file_id.in_(created_media_file_ids)).delete(
@@ -290,7 +290,7 @@ def test_segment_text_edit_reaches_both_indices(throwaway_indices, real_db):
 
 
 def test_segment_speaker_reassignment_reaches_the_chunk_plane(throwaway_indices, real_db):
-    from app.api.endpoints.transcript_segments import update_segment_speaker
+    from app.api.endpoints.transcripts.transcript_segments import update_segment_speaker
     from app.schemas.transcript import SegmentSpeakerUpdate
     from app.services.access.request_context import RequestContext
 
@@ -333,7 +333,7 @@ def test_segment_speaker_reassignment_reaches_the_chunk_plane(throwaway_indices,
 
 
 def test_speaker_merge_reaches_the_chunk_plane(throwaway_indices, real_db):
-    from app.api.endpoints.speakers_merge import merge_speakers
+    from app.api.endpoints.speakers.speakers_merge import merge_speakers
 
     db, created_media_file_ids, created_user_ids = real_db
     user = _make_user(db, created_user_ids)

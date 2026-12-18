@@ -21,8 +21,8 @@ from google.auth.exceptions import DefaultCredentialsError
 from pydantic import ValidationError
 
 from app import schemas
-from app.api.endpoints.llm_config_helpers import _apply_credential_update
-from app.api.endpoints.llm_config_helpers import _apply_provider_options
+from app.api.endpoints.llm.llm_config_helpers import _apply_credential_update
+from app.api.endpoints.llm.llm_config_helpers import _apply_provider_options
 from app.core.config import settings
 from app.core.enums import LLMProvider
 from app.core.exceptions import LLMUnavailableError

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.api.endpoints import search_reindex
+from app.api.endpoints.search import search_reindex
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.access.request_context import RequestContext
 from app.services.search.embedding_provenance import DegradedFile

@@ -126,9 +126,9 @@ ignore_imports = [
   "app.services.storage.storage_recovery_service -> app.api.endpoints.files.upload_dispatch",  # upward import, function level: removal planned (layering)
   "app.services.watch_sources.processing -> app.api.endpoints.files.upload_dispatch",  # upward import, function level: removal planned (layering)
   "app.tasks.rediarize_task -> app.api.endpoints.files.reprocess_dispatch",  # upward import, function level: removal planned (layering)
-  "app.tasks.speaker_merge_task -> app.api.endpoints.speakers_merge",  # upward import, function level: removal planned (layering)
-  "app.tasks.speaker_update_task -> app.api.endpoints.speaker_update",  # upward import, function level: removal planned (layering)
-  "app.tasks.speaker_update_task -> app.api.endpoints.speakers_profile_workflow",  # upward import, function level: removal planned (layering)
+  "app.tasks.speaker_merge_task -> app.api.endpoints.speakers.speakers_merge",  # upward import, function level: removal planned (layering)
+  "app.tasks.speaker_update_task -> app.api.endpoints.speakers.speaker_update",  # upward import, function level: removal planned (layering)
+  "app.tasks.speaker_update_task -> app.api.endpoints.speakers.speakers_profile_workflow",  # upward import, function level: removal planned (layering)
 ]
 
 [[tool.importlinter.contracts]]
@@ -229,9 +229,9 @@ ignore_imports = [
   "app.services.watch_sources.fs_events.dispatcher -> app.tasks.watch_source_tasks",  # deliberate late binding: Celery task lookup
   "app.services.watch_sources.processing -> app.api.endpoints.files.upload_dispatch",  # upward import, function level: removal planned (layering)
   "app.tasks.rediarize_task -> app.api.endpoints.files.reprocess_dispatch",  # upward import, function level: removal planned (layering)
-  "app.tasks.speaker_merge_task -> app.api.endpoints.speakers_merge",  # upward import, function level: removal planned (layering)
-  "app.tasks.speaker_update_task -> app.api.endpoints.speaker_update",  # upward import, function level: removal planned (layering)
-  "app.tasks.speaker_update_task -> app.api.endpoints.speakers_profile_workflow",  # upward import, function level: removal planned (layering)
+  "app.tasks.speaker_merge_task -> app.api.endpoints.speakers.speakers_merge",  # upward import, function level: removal planned (layering)
+  "app.tasks.speaker_update_task -> app.api.endpoints.speakers.speaker_update",  # upward import, function level: removal planned (layering)
+  "app.tasks.speaker_update_task -> app.api.endpoints.speakers.speakers_profile_workflow",  # upward import, function level: removal planned (layering)
   "app.utils.benchmark_timing -> app.models.media",  # upward import, function level: removal planned (layering)
   "app.utils.db_helpers -> app.models.media",  # upward import, module level: removal planned (layering)
   "app.utils.file_hash -> app.models.media",  # upward import, function level: removal planned (layering)

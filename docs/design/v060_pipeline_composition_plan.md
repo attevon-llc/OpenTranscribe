@@ -40,7 +40,7 @@ detection is paired with a text-only provider).
 | Axis | Who sets it | Storage | Values | Reader |
 |---|---|---|---|---|
 | **Where** speakers are detected | each user | `UserSetting["transcription_diarization_source"]` | `provider` \| `local` \| `pyannote` \| `off`, default `provider` (`backend/app/core/constants.py:812-813`, duplicated at `backend/app/services/diarization/factory.py:19-20`) | see A3 |
-| **Which local engine** runs when "local" | super_admin | `SystemSettings["engine.diarizer_backend"]` -> env `ENGINE_DIARIZER_BACKEND` -> `native` (`backend/app/transcription/config.py:358-399`, `backend/app/api/endpoints/engine_settings.py:36,46,202-214`) | `native` (diar-native sidecar, in-process PyAnnote failover) \| `pyannote` | `backend/app/transcription/model_manager.py:99-180` |
+| **Which local engine** runs when "local" | super_admin | `SystemSettings["engine.diarizer_backend"]` -> env `ENGINE_DIARIZER_BACKEND` -> `native` (`backend/app/transcription/config.py:358-399`, `backend/app/api/endpoints/engine_roles/engine_settings.py:36,46,202-214`) | `native` (diar-native sidecar, in-process PyAnnote failover) \| `pyannote` | `backend/app/transcription/model_manager.py:99-180` |
 | **Which transcription engine** | each user | `UserSetting["active_asr_config_id"]` -> `UserASRSettings` row (own or shared) -> env `ASR_PROVIDER` -> `local` (`backend/app/services/asr/factory.py:540-614`) | `local` or one of 9 vendors | `dispatch.py:_resolve_gpu_queue`, `core.py:_resolve_asr_provider_or_none` |
 | Local Whisper model | super_admin, deployment-wide | `SystemSettings["asr.local_model"]` | any faster-whisper model | `transcription/config.py` |
 | Per-file model | per upload/reprocess | `media_file.requested_whisper_model` | admin model, or `tiny`/`tiny.en`/`base`/`base.en` (`backend/app/transcription/config.py:17`) | `dispatch.py:349` routes lightweight models to CPU |
@@ -694,7 +694,7 @@ the `word` and `segment` rows, with the equivalence test in WP4 as the gate.
 ## E. API and schema changes
 
 1. `GET /api/user-settings/pipeline` (new router module
-   `backend/app/api/endpoints/pipeline_settings.py`, registered in `backend/app/api/router.py`
+   `backend/app/api/endpoints/transcription/pipeline_settings.py`, registered in `backend/app/api/router.py`
    beside `diarization_settings`; role user; capability `transcription.prefs`). Response
    `PipelineView` (new `backend/app/schemas/pipeline.py`):
 
@@ -942,7 +942,7 @@ refusal is correct, tiny, and WP3 deletes it.
 ### WP2: `PipelinePlan` resolver + `GET /user-settings/pipeline` + capability fields. **M, ~2 days, backend only**
 
 Files: new `backend/app/services/transcription/pipeline_plan.py`, new `backend/app/schemas/pipeline.py`, new
-`backend/app/api/endpoints/pipeline_settings.py`, `backend/app/api/router.py`,
+`backend/app/api/endpoints/transcription/pipeline_settings.py`, `backend/app/api/router.py`,
 `backend/app/services/asr/factory.py` (`speaker_count_hints` and `timestamp_granularity` in
 catalog; `resolve_active_config`; `get_model_capabilities` gains `supports_diarization`,
 `speaker_count_hints`, `timestamp_granularity`), `backend/app/schemas/asr_settings.py` (capabilities typing),

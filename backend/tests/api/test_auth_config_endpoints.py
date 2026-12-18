@@ -1,4 +1,4 @@
-"""Characterization tests for ``app.api.endpoints.auth_config``.
+"""Characterization tests for ``app.api.endpoints.auth.auth_config``.
 
 Every route here is gated to the ``super_admin`` role. These tests pin the
 current authorization behavior (401 anonymous, 403 for non-super-admin with the

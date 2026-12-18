@@ -13,7 +13,7 @@ from typing import cast
 
 import pytest
 
-from app.api.endpoints import local_models
+from app.api.endpoints.local_models import local_models
 from app.core import live_streaming_catalog
 from app.core import local_asr_catalog as catalog
 from app.engine_client._gen import engine_pb2 as pb

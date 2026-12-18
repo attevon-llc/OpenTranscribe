@@ -291,7 +291,7 @@ def test_the_attribute_reset_leaves_held_files_speakers_alone(scoped, normal_use
 
 
 def test_voice_matching_never_offers_a_held_files_speaker_as_a_candidate(scoped, normal_user):
-    from app.api.endpoints.speaker_update import _load_candidates
+    from app.api.endpoints.speakers.speaker_update import _load_candidates
 
     held = _file(scoped, normal_user, held=True)
     free = _file(scoped, normal_user, held=False)

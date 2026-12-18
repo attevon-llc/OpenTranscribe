@@ -107,7 +107,7 @@ process: one event loop (the 26 `async def` handlers, all middleware, every WebS
 stream) and one GIL for 593 sync handlers on 60 threads. JSON/Pydantic serialisation, password
 hashing at login (PBKDF2 600,000 iterations, `backend/app/core/security.py:21-33`; hashlib releases
 the GIL, the rest does not) and Presidio snippet masking in search (about 2 s CPU per call, per the
-`/search` docstring, `backend/app/api/endpoints/search.py:142-147`) all compete for one core. The
+`/search` docstring, `backend/app/api/endpoints/search/search.py:142-147`) all compete for one core. The
 codebase records the assumption: `backend/app/core/CLAUDE.md` ("The single-process Prometheus
 registry assumes one uvicorn worker"). See R1.
 
@@ -179,10 +179,10 @@ process. Handlers with direct session use on the loop at this commit:
 | `sign_upload_parts` | `backend/app/api/endpoints/files/multipart.py:81` | per multipart batch |
 | `send_message` / `regenerate` / `edit_message` (conversation lookup, supersede) | `backend/app/api/endpoints/chat/messages.py:434,467,516` | per chat turn |
 | `logout`, `logout_all_sessions` | `backend/app/api/endpoints/auth/sessions.py:272,363` | per logout |
-| `trigger_summarization`, `identify_speakers` | `backend/app/api/endpoints/summarization.py:76,519` | per action |
-| `upload_profile_avatar` | `backend/app/api/endpoints/speaker_profiles_attributes.py:39` | rare |
-| `get_openai_compatible_models`, `get_anthropic_models` | `backend/app/api/endpoints/llm_model_discovery.py:231,394` | admin, rare |
-| `test_auth_connection` | `backend/app/api/endpoints/auth_config_connection_tests.py:42` | admin, rare |
+| `trigger_summarization`, `identify_speakers` | `backend/app/api/endpoints/summaries/summarization.py:76,519` | per action |
+| `upload_profile_avatar` | `backend/app/api/endpoints/speakers/speaker_profiles_attributes.py:39` | rare |
+| `get_openai_compatible_models`, `get_anthropic_models` | `backend/app/api/endpoints/llm/llm_model_discovery.py:231,394` | admin, rare |
+| `test_auth_connection` | `backend/app/api/endpoints/auth/auth_config_connection_tests.py:42` | admin, rare |
 | `oidc_login`, `oidc_callback`, `saml_sls` | `backend/app/api/endpoints/auth/oidc.py:65,165`, `auth/saml.py:331` | per SSO login |
 
 Fixed here: `/llm/status` and `/summary-status` (C2) and the WebSocket handshake (C4), the three
@@ -208,7 +208,7 @@ them. Now the session is closed once the turn is prepared; the stream persists t
 `session_scope`. (`regenerate`/`edit_message` already end with a commit, which releases the
 connection.)
 
-**F8 (Medium, fixed in C2).** `GET /llm/status` (`backend/app/api/endpoints/llm_status.py:29`, release at `:42`) is polled by every open SPA tab
+**F8 (Medium, fixed in C2).** `GET /llm/status` (`backend/app/api/endpoints/llm/llm_status.py:29`, release at `:42`) is polled by every open SPA tab
 every 120 s (`frontend/src/stores/llmStatus.ts:29`) and on focus; it awaited `is_llm_available`,
 which reads settings through a second session and dials the provider's `/v1/models`
 (`backend/app/services/llm/llm_health.py:159-215`, 3 s timeout) while the request session sat in an
@@ -216,7 +216,7 @@ open transaction. `GET /files/{uuid}/summary-status` (`backend/app/api/endpoints
 connections, one idle for the dial; `create_from_settings` and the summary reads also ran on the
 event loop.
 
-**F4 (Medium, open).** `search_transcripts` (`backend/app/api/endpoints/search.py:46`, OpenSearch
+**F4 (Medium, open).** `search_transcripts` (`backend/app/api/endpoints/search/search.py:46`, OpenSearch
 call at `:197`), `search_match_count` (`:366`) and `search_suggestions` (`:432`) run the hybrid
 OpenSearch query, and in `/search` the snippet masking, with the request transaction open. `/count`
 and `/suggestions` are per-keystroke and deliberately not rate limited. The auditor misses them

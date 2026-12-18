@@ -27,7 +27,7 @@ from fastapi import status
 from app.utils.encryption import SecretDecryptionError
 
 _BASE = "/api/asr-settings"
-_ENC = "app.api.endpoints.asr_settings"
+_ENC = "app.api.endpoints.asr.asr_settings"
 
 
 def _create_cloud_config(client, headers, *, name="Enc Cfg"):
@@ -129,7 +129,7 @@ def test_test_saved_config_decrypt_failure_409(client, user_token_headers):
     """test-config decrypt failure is a 409 telling the user to re-enter the key."""
     created = _create_cloud_config(client, user_token_headers, name="DecryptStored").json()
     with patch(
-        "app.api.endpoints.asr_connection_tests.decrypt_api_key",
+        "app.api.endpoints.asr.asr_connection_tests.decrypt_api_key",
         side_effect=SecretDecryptionError("x"),
     ):
         resp = client.post(f"{_BASE}/test-config/{created['uuid']}", headers=user_token_headers)

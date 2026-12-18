@@ -97,7 +97,7 @@ def delivery_spy(monkeypatch):
 
     for module in (
         "app.api.endpoints.files.single_file",
-        "app.api.endpoints.speaker_clusters",
+        "app.api.endpoints.clustering.speaker_clusters",
         "app.api.endpoints.files.playback",
     ):
         monkeypatch.setattr(f"{module}.resolve_delivery", _resolve)

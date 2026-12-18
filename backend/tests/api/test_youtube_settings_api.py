@@ -48,7 +48,8 @@ def test_defaults_when_nothing_is_stored(client, admin_token_headers):
 def test_put_persists_and_is_audited(client, admin_token_headers, monkeypatch):
     events = []
     monkeypatch.setattr(
-        "app.api.endpoints.youtube_settings.audit_logger.log", lambda **kw: events.append(kw)
+        "app.api.endpoints.media_sources.youtube_settings.audit_logger.log",
+        lambda **kw: events.append(kw),
     )
     resp = client.put(
         URL,

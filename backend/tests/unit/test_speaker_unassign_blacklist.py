@@ -391,7 +391,7 @@ def test_recluster_grouping_honours_the_cannot_link(
 
 
 def _retroactive(db, monkeypatch, labelled) -> dict[str, int]:
-    from app.api.endpoints import speaker_update
+    from app.api.endpoints.speakers import speaker_update
 
     monkeypatch.setattr(speaker_update, "_send_bulk_update_notification", lambda *a: None)
     return speaker_update.trigger_retroactive_matching(labelled, db)
@@ -656,7 +656,7 @@ def test_an_llm_suggestion_never_brings_back_a_name_the_user_unassigned(
 def test_typing_the_name_on_one_speaker_overrides_the_correction(
     db_session, normal_user, speaker_os_seams
 ):
-    from app.api.endpoints.speakers_profile_workflow import auto_create_or_assign_profile
+    from app.api.endpoints.speakers.speakers_profile_workflow import auto_create_or_assign_profile
 
     trio = _trio(db_session, normal_user, speaker_os_seams)
     _unassign_c(db_session, normal_user, trio)

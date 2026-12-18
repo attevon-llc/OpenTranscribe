@@ -256,7 +256,7 @@ def test_naming_a_cluster_member_someone_else_takes_it_out_of_the_old_cluster(
     db_session, normal_user, speaker_os_seams
 ):
     """Typing "Alice" on a member of Bob's cluster: the section is Alice's, not Bob's."""
-    from app.api.endpoints.speakers_profile_workflow import auto_create_or_assign_profile
+    from app.api.endpoints.speakers.speakers_profile_workflow import auto_create_or_assign_profile
 
     group = _bob_cluster(db_session, normal_user, speaker_os_seams, c_voice=VX)
     c = db_session.get(Speaker, group["c"].id)
@@ -442,8 +442,8 @@ def test_rejecting_a_profile_identification_is_honoured_by_retroactive_matching(
     db_session, normal_user, speaker_os_seams, monkeypatch
 ):
     """``verify?action=reject`` on a speaker auto-linked to Bob: Bob must not come back."""
-    from app.api.endpoints import speaker_update
-    from app.api.endpoints.speakers_suggestions import _reject_speaker_suggestion
+    from app.api.endpoints.speakers import speaker_update
+    from app.api.endpoints.speakers.speakers_suggestions import _reject_speaker_suggestion
 
     group = _bob_cluster(db_session, normal_user, speaker_os_seams)
     bob = group["profile"]
@@ -471,7 +471,7 @@ def test_rejecting_a_suggestion_blocks_the_profile_it_named(
     db_session, normal_user, speaker_os_seams
 ):
     """An unlinked speaker carrying a "Bob" suggestion: rejecting it means not Bob."""
-    from app.api.endpoints.speakers_suggestions import _reject_speaker_suggestion
+    from app.api.endpoints.speakers.speakers_suggestions import _reject_speaker_suggestion
 
     bob = make_profile(db_session, normal_user, BOB)
     s = _voiced(db_session, normal_user, speaker_os_seams, VA)

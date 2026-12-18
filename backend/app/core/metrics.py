@@ -2,7 +2,7 @@
 
 All collectors are registered on the **default** ``prometheus_client.REGISTRY``
 at import time, exactly once. The middleware (``app.middleware.observability``)
-and the ``/metrics`` endpoint (``app.api.endpoints.metrics``) read these.
+and the ``/metrics`` endpoint (``app.api.endpoints.system.metrics``) read these.
 
 Cardinality rules (do NOT relitigate — bounded label sets only):
   - NEVER use ``user_id``, raw request paths, query strings, or SQL text as a

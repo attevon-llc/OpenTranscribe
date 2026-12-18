@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi import HTTPException
 
-from app.api.endpoints.search_params import search_filter_params
+from app.api.endpoints.search.search_params import search_filter_params
 from app.models.media import MediaFile
 from app.services.search.file_index_metadata import FileIndexMetadata
 from app.services.search.filters import facet_selection_clauses

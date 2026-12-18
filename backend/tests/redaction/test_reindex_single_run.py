@@ -21,7 +21,7 @@ import pytest
 import redis
 
 from app import models
-from app.api.endpoints import redaction_settings
+from app.api.endpoints.redaction import redaction_settings
 from app.tasks import redaction_task
 
 

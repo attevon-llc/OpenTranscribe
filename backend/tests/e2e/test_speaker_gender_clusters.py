@@ -514,7 +514,7 @@ def propagation_cleanup(api_session: requests.Session, backend_url: str, api_tok
 class TestSpeakerRenamePropagationAcrossFiles:
     """A rename that updates a shared profile must repaint EVERY linked file (issue #432).
 
-    ``_handle_update_profile_action`` (``app/api/endpoints/speakers.py``) rewrites
+    ``_handle_update_profile_action`` (``app/api/endpoints/speakers/speakers.py``) rewrites
     ``display_name`` for every ``Speaker`` row linked to a profile, synchronously, in
     the same request that renames one of them — see
     ``tests/api/test_rename_propagation_dispatch.py`` for the dispatch-side coverage

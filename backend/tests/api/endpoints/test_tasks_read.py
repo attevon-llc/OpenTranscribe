@@ -252,7 +252,7 @@ class TestListTasksReportsFailure:
         page, so a broken query rendered as an empty task list with nothing
         reported anywhere.
         """
-        import app.api.endpoints.tasks as tasks_module
+        import app.api.endpoints.jobs.tasks as tasks_module
 
         def _boom(*_args, **_kwargs):
             raise RuntimeError("simulated query failure")

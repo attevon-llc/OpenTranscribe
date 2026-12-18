@@ -19,7 +19,7 @@ from fastapi import HTTPException
 from fastapi import Request
 from sqlalchemy.orm import Session
 
-from app.api.endpoints import asr_settings
+from app.api.endpoints.asr import asr_settings
 from app.core.config import settings
 from app.schemas.asr_settings import SetActiveASRConfigRequest
 from app.services.access.request_context import RequestContext

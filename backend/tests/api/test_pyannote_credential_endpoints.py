@@ -40,7 +40,7 @@ _KEY_OTHER = "fixture-key-bbbb-2222"
 
 @pytest.fixture
 def audit_events(monkeypatch) -> list[dict]:
-    from app.api.endpoints import diarization_settings
+    from app.api.endpoints.diarization import diarization_settings
 
     events: list[dict] = []
     monkeypatch.setattr(diarization_settings.audit_logger, "log", lambda **kw: events.append(kw))

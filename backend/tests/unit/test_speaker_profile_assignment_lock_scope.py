@@ -19,7 +19,7 @@ from typing import cast
 import pytest
 from sqlalchemy.orm import Session
 
-from app.api.endpoints import speakers_profile_workflow as workflow
+from app.api.endpoints.speakers import speakers_profile_workflow as workflow
 
 
 class _RecordingSession:

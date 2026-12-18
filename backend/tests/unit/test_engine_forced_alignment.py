@@ -15,7 +15,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.endpoints import engine_settings as es
+from app.api.endpoints.engine_roles import engine_settings as es
 from app.core.constants import FORCED_ALIGNMENT_LANGUAGES_KEY
 from app.engine_client import contract
 from app.engine_client import request_builder as rb

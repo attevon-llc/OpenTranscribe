@@ -372,7 +372,7 @@ class TestAdminSpeakerAccess:
 
         The old comment excused the 500 as "OpenSearch may be unavailable", but the authz
         check runs in ``_resolve_file_uuid_to_id`` before any OpenSearch call
-        (``app/api/endpoints/speakers.py:643``) — so a 500 on this path is a real bug and
+        (``app/api/endpoints/speakers/speakers.py:643``) — so a 500 on this path is a real bug and
         must fail the test.
         """
         response = client.get(

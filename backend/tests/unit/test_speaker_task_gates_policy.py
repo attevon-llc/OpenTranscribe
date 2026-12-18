@@ -15,8 +15,8 @@ from typing import Any
 
 import pytest
 
-from app.api.endpoints import speaker_update
-from app.api.endpoints import speakers_profile_workflow
+from app.api.endpoints.speakers import speaker_update
+from app.api.endpoints.speakers import speakers_profile_workflow
 from app.tasks import speaker_clustering
 from app.tasks import speaker_merge_task
 from tests.fixtures.privacy_switches import file_in
@@ -107,7 +107,9 @@ def _moved_out_of_a_profile(db, user, org, seams):
 
 
 def _call_speakers_endpoint(db, speaker, old, new):
-    from app.api.endpoints.speakers_profile_workflow import _handle_profile_embedding_updates
+    from app.api.endpoints.speakers.speakers_profile_workflow import (
+        _handle_profile_embedding_updates,
+    )
 
     return _handle_profile_embedding_updates(db, speaker.id, old.id, new.id, False)
 
@@ -202,7 +204,7 @@ def test_the_merge_plan_carries_the_policy_answer_for_the_survivors_file(
 @pytest.fixture
 def merge_downstream(monkeypatch) -> list[str]:
     """Stand in for everything the merge task does after the plan; returns the averaged sources."""
-    from app.api.endpoints import speakers_merge
+    from app.api.endpoints.speakers import speakers_merge
 
     averaged: list[str] = []
     monkeypatch.setattr(

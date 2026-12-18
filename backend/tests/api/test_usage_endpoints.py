@@ -1,6 +1,6 @@
 """API tests for GET /usage/me (savepoint-rolled-back).
 
-These two routes (``app/api/endpoints/usage.py``) had zero real exercise. Pinned
+These two routes (``app/api/endpoints/llm/usage.py``) had zero real exercise. Pinned
 real behavior confirmed from source:
 
 - Cost is **omitted (None)**, never ``0.0``, for a model absent from the rate

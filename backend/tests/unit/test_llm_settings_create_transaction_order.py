@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app import schemas
-from app.api.endpoints import llm_settings
+from app.api.endpoints.llm import llm_settings
 
 CRYPTO = {"test_encryption", "encrypt_api_key", "encrypt_bedrock_fields"}
 

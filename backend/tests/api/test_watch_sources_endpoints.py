@@ -511,7 +511,7 @@ def test_list_email_configs_admin_200(client, super_admin_token_headers):
 # ---------------------------------------------------------------------------
 # PUT /settings and PUT /email-configs/{uuid} — both are super_admin-only, not
 # just admin-only. `get_current_active_superuser` gates both routes (confirmed
-# from app/api/endpoints/watch_sources_settings.py and _email_configs.py); a plain admin (is_superuser=False)
+# from app/api/endpoints/watch_sources/watch_sources_settings.py and _email_configs.py); a plain admin (is_superuser=False)
 # is refused exactly like an ordinary user.
 # ---------------------------------------------------------------------------
 

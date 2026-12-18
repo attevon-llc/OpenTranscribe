@@ -1,7 +1,7 @@
 """Tests for ``app/services/jobs/task_filtering_service.py`` (issue #474).
 
 Pure logic, no DB/Redis/network — the service is a ``@staticmethod``-only class over
-plain ``dict`` "task" records supplied by ``app/api/endpoints/tasks.py`` (confirmed live
+plain ``dict`` "task" records supplied by ``app/api/endpoints/jobs/tasks.py`` (confirmed live
 caller: ``GET /tasks`` calls ``TaskFilteringService.filter_tasks_by_criteria`` after
 building per-task dicts from ``MediaFile``/``TaskModel`` rows).
 

@@ -22,7 +22,7 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture(autouse=True)
 def no_broker(monkeypatch):
-    from app.api.endpoints import media_collections
+    from app.api.endpoints.media_collections import media_collections
 
     sent: list[tuple[tuple, dict]] = []
     monkeypatch.setattr(

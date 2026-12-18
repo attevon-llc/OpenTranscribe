@@ -31,8 +31,8 @@ from fastapi import status
 from app.services.llm.llm_types import ConnectionCheck
 
 _BASE = "/api/llm-settings"
-_MOD = "app.api.endpoints.llm_settings"
-_CONN_MOD = "app.api.endpoints.llm_connection_tests"
+_MOD = "app.api.endpoints.llm.llm_settings"
+_CONN_MOD = "app.api.endpoints.llm.llm_connection_tests"
 _LOOPBACK = "http://127.0.0.1:11434"
 _BLOCKED_DETAIL = (
     "The provided URL could not be used. It must be a publicly reachable http(s) address."

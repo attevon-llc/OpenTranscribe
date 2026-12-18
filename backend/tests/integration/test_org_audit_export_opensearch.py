@@ -19,7 +19,7 @@ import uuid as uuid_pkg
 
 import pytest
 
-from app.api.endpoints.org_admin import org_audit_query
+from app.api.endpoints.organizations.org_admin import org_audit_query
 from app.auth.audit_query import query_audit_logs
 from app.services.access.request_context import RequestContext
 from tests.fixtures.opensearch_test_index import create_test_index

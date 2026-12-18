@@ -405,7 +405,7 @@ class TestSurfaceGates:
         self, client, super_admin_token_headers
     ):
         with patch(
-            "app.api.endpoints.speaker_attribute_migration.attribute_migration_progress"
+            "app.api.endpoints.embeddings.speaker_attribute_migration.attribute_migration_progress"
         ) as progress:
             progress.get_status.return_value = {"running": False}
             response = client.get(

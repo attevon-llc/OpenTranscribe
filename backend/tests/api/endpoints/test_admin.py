@@ -88,7 +88,7 @@ def test_admin_stats_gpu_stays_a_list_when_collection_fails(client, admin_token_
     def _boom():
         raise RuntimeError("psutil unavailable")
 
-    with patch("app.api.endpoints.admin.get_cpu_usage", _boom):
+    with patch("app.api.endpoints.system.admin.get_cpu_usage", _boom):
         response = client.get("/api/admin/stats", headers=admin_token_headers)
 
     assert response.status_code == status.HTTP_200_OK

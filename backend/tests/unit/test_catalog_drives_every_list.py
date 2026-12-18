@@ -12,7 +12,7 @@ from typing import cast
 
 import pytest
 
-from app.api.endpoints import local_models
+from app.api.endpoints.local_models import local_models
 from app.core import local_asr_catalog as catalog
 from app.schemas.processing_request import VALID_LOCAL_ASR_MODELS
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
@@ -77,7 +77,7 @@ def test_the_model_library_lists_the_catalog_ids_the_engine_serves(monkeypatch):
 def test_a_parakeet_model_cannot_be_the_pinned_python_worker_model():
     from fastapi import HTTPException
 
-    from app.api.endpoints import asr_local_model
+    from app.api.endpoints.local_models import asr_local_model
 
     body = asr_local_model._SetLocalModelRequest(model_name="parakeet-tdt-0.6b-v3")
     with pytest.raises(HTTPException) as caught:

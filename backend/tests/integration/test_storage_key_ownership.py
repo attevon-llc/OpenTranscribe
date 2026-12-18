@@ -251,7 +251,7 @@ def test_a_racing_avatar_upload_leaves_exactly_one_referenced_object(
     client, user_token_headers, normal_user, db_session, avatar_profile, monkeypatch
 ):
     """A second upload lands after the first wrote its object and before it updates the row."""
-    from app.api.endpoints import speaker_profiles_attributes
+    from app.api.endpoints.speakers import speaker_profiles_attributes
     from app.core.config import settings
 
     profile = avatar_profile

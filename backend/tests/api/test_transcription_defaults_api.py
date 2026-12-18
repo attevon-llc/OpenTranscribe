@@ -21,7 +21,8 @@ def test_put_is_audited_and_changes_what_a_task_without_user_values_uses(
 ):
     events = []
     monkeypatch.setattr(
-        "app.api.endpoints.transcription_defaults.audit_logger.log", lambda **kw: events.append(kw)
+        "app.api.endpoints.transcription.transcription_defaults.audit_logger.log",
+        lambda **kw: events.append(kw),
     )
     assert (
         client.put(URL, json={"vad_min_silence_ms": 1234}, headers=admin_token_headers).status_code

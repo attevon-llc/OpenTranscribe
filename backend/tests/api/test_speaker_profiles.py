@@ -439,7 +439,7 @@ def test_assign_profile_opensearch_failure_still_returns_200_and_writes_durably(
     _mf, spk = _make_file_and_speaker(db_session, normal_user)
 
     with patch(
-        "app.api.endpoints.speaker_profiles_matching.update_speaker_collections",
+        "app.api.endpoints.speakers.speaker_profiles_matching.update_speaker_collections",
         side_effect=RuntimeError("OpenSearch is down"),
     ):
         resp = client.post(
@@ -474,7 +474,7 @@ def test_assign_profile_opensearch_failure_response_does_not_claim_rollback(
     _mf, spk = _make_file_and_speaker(db_session, normal_user)
 
     with patch(
-        "app.api.endpoints.speaker_profiles_matching.update_speaker_collections",
+        "app.api.endpoints.speakers.speaker_profiles_matching.update_speaker_collections",
         side_effect=RuntimeError("OpenSearch is down"),
     ):
         resp = client.post(
@@ -518,7 +518,7 @@ def test_assign_profile_pre_commit_failure_still_500s_and_writes_nothing(
     _mf, spk = _make_file_and_speaker(db_session, normal_user)
 
     with patch(
-        "app.api.endpoints.speaker_profiles_matching.SpeakerMatchingService.assign_speaker_to_profile",
+        "app.api.endpoints.speakers.speaker_profiles_matching.SpeakerMatchingService.assign_speaker_to_profile",
         side_effect=RuntimeError("pre-commit failure"),
     ) as mock_assign:
         resp = client.post(

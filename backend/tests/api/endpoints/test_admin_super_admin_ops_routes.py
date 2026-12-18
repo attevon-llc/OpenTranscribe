@@ -192,7 +192,7 @@ def test_credential_kind_is_generated_for_a_forced_change_and_dev_wins_over_it(
     super_admin_user,
 ):
     """Classifier branches, called directly because the HTTP gate hides one of them."""
-    from app.api.endpoints.first_run_wizard import _credential_kind
+    from app.api.endpoints.system.first_run_wizard import _credential_kind
     from app.core.security import get_password_hash
     from app.initial_data import _DEV_ADMIN_PASSWORD
 

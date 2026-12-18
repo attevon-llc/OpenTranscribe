@@ -23,7 +23,7 @@ from typing import Any
 import ldap3
 import pytest
 
-from app.api.endpoints import auth_config_connection_tests
+from app.api.endpoints.auth import auth_config_connection_tests
 from app.auth import ldap_directory
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import _is_ldap_admin

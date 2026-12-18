@@ -73,7 +73,7 @@ def test_summarize_while_the_switch_is_off(client, db_session, headers, owners, 
     with (
         patch(SWITCH, return_value=False),
         patch(
-            "app.api.endpoints.summarization.is_llm_available",
+            "app.api.endpoints.summaries.summarization.is_llm_available",
             new=AsyncMock(return_value=True),
         ),
     ):

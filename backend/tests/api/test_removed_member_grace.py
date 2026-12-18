@@ -273,7 +273,7 @@ def test_only_a_super_admin_restores_a_super_admin_or_undoes_a_super_admins_remo
     from fastapi import HTTPException
     from starlette.requests import Request
 
-    from app.api.endpoints import admin_removed_members as route
+    from app.api.endpoints.organizations import admin_removed_members as route
     from app.auth import refusal_audit
 
     subject = User(id=7, role=subject_role, email="subject@example.com")

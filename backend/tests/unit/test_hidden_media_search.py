@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from fastapi import status
 from fixtures.media_rows import add_media_file
 
-from app.api.endpoints.search_helpers import _drop_quarantined_search_hits
+from app.api.endpoints.search.search_helpers import _drop_quarantined_search_hits
 from app.models.media import MediaFile
 from app.services.files import hidden_media_service
 from app.services.search import facets

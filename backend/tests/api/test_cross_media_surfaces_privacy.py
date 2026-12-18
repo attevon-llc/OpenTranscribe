@@ -13,9 +13,9 @@ import uuid as uuid_pkg
 
 import pytest
 
-from app.api.endpoints import speakers_debug
-from app.api.endpoints import speakers_merge
-from app.api.endpoints import speakers_occurrences
+from app.api.endpoints.speakers import speakers_debug
+from app.api.endpoints.speakers import speakers_merge
+from app.api.endpoints.speakers import speakers_occurrences
 from app.core import constants
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy

@@ -478,6 +478,18 @@ ver_alembic_has_revision() {
     python3 "$(dirname "${BASH_SOURCE[0]}")/alembic-head.py" "$1" --has-revision "$2"
 }
 
+# ---------------------------------------------------------------- capabilities
+
+# ver_tree_has_version_endpoint TREE -- 0 when the checkout at TREE ships the /api/version
+# endpoint module, 1 when not. A FROM tree has it at the flat path (v0.5.0 up to the backend
+# move) or in the system domain folder (after it); both are accepted, or B-5 of
+# test-upgrade.sh would skip silently for every release of the other layout.
+ver_tree_has_version_endpoint() {
+    local tree="$1"
+    [[ -f "$tree/backend/app/api/endpoints/version.py" ]] && return 0 # move-map: keep
+    [[ -f "$tree/backend/app/api/endpoints/system/version.py" ]]
+}
+
 # ------------------------------------------------------------------- reporting
 
 ver_summary() {

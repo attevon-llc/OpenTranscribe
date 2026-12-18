@@ -104,7 +104,7 @@ def test_the_catalog_prefills_current_priced_claude_models():
     The OpenRouter slug spells the version with a dot (``anthropic/claude-haiku-4.5``) where
     the first-party id uses a dash, so it is compared in first-party form.
     """
-    from app.api.endpoints.llm_provider_catalog import _get_provider_defaults
+    from app.api.endpoints.llm.llm_provider_catalog import _get_provider_defaults
 
     defaults = {str(d.provider.value): d.default_model for d in _get_provider_defaults()}
 

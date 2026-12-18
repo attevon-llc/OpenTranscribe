@@ -310,7 +310,7 @@ def _stored_row_section() -> dict[str, Any]:
 
 def _credential_update_section() -> dict[str, Any]:
     from app import schemas
-    from app.api.endpoints.llm_config_helpers import _apply_credential_update
+    from app.api.endpoints.llm.llm_config_helpers import _apply_credential_update
 
     out: dict[str, Any] = {}
     for old in ("openai", "bedrock", "ollama"):
@@ -328,15 +328,15 @@ def _credential_update_section() -> dict[str, Any]:
                 def run(si=settings_in, r=row, ud=update_data) -> dict[str, Any]:
                     with (
                         patch(
-                            "app.api.endpoints.llm_config_helpers._encrypt_bedrock_fields",
+                            "app.api.endpoints.llm.llm_config_helpers._encrypt_bedrock_fields",
                             return_value="<bedrock-blob>",
                         ),
                         patch(
-                            "app.api.endpoints.llm_config_helpers.encrypt_api_key",
+                            "app.api.endpoints.llm.llm_config_helpers.encrypt_api_key",
                             return_value="<encrypted-key>",
                         ),
                         patch(
-                            "app.api.endpoints.llm_config_helpers.test_encryption",
+                            "app.api.endpoints.llm.llm_config_helpers.test_encryption",
                             return_value=True,
                         ),
                     ):
@@ -348,7 +348,7 @@ def _credential_update_section() -> dict[str, Any]:
 
 
 def _catalog_section() -> dict[str, Any]:
-    from app.api.endpoints.llm_provider_catalog import _get_provider_defaults
+    from app.api.endpoints.llm.llm_provider_catalog import _get_provider_defaults
 
     old_fields = (
         "provider",

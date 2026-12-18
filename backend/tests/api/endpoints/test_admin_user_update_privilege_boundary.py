@@ -499,7 +499,7 @@ def test_a_re_verification_link_is_mailed_when_the_deployment_requires_it(
     """When the deployment requires verification, a mailbox change must send a
     fresh link to the NEW address. Negative control: with verification not
     required, no link is sent at all."""
-    from app.api.endpoints import users_self_service as users_module
+    from app.api.endpoints.accounts import users_self_service as users_module
     from app.auth import email_verification as email_verification_module
 
     sent: list[str] = []

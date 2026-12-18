@@ -6,10 +6,10 @@ list." Re-verified here with fresh eyes rather than trusting that comment: live 
 still import task objects through this module rather than their real implementation
 module —
 
-- ``app/api/endpoints/summarization.py`` and ``files/management.py``/``files/reprocess.py``
+- ``app/api/endpoints/summaries/summarization.py`` and ``files/management.py``/``files/reprocess.py``
   → ``identify_speakers_llm_task``
-- ``app/api/endpoints/transcript_segments.py`` → ``update_speaker_embedding_on_reassignment``
-- ``app/api/endpoints/speakers.py`` → ``process_speaker_update_background``
+- ``app/api/endpoints/transcripts/transcript_segments.py`` → ``update_speaker_embedding_on_reassignment``
+- ``app/api/endpoints/speakers/speakers.py`` → ``process_speaker_update_background``
 - ``app/services/jobs/task_recovery_post_transcription.py`` and ``app/tasks/speaker_attribute_task.py`` →
   ``identify_speakers_llm_task``
 

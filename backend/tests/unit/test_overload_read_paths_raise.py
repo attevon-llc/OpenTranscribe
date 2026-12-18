@@ -22,10 +22,10 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-from app.api.endpoints import embedding_migration
-from app.api.endpoints import search_reindex
+from app.api.endpoints.embeddings import embedding_migration
 from app.api.endpoints.files import detail_response
 from app.api.endpoints.files import redaction_gate
+from app.api.endpoints.search import search_reindex
 from app.db.request_deadline import RequestDeadlineExceededError
 
 pytestmark = pytest.mark.unit

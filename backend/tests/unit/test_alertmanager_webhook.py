@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.endpoints import alertmanager_webhook as mod
+from app.api.endpoints.system import alertmanager_webhook as mod
 from app.db.base import get_db
 
 pytestmark = pytest.mark.unit

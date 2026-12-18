@@ -98,7 +98,7 @@ def test_super_admin_reads_the_receipts_and_the_read_is_audited(
 ):
     entry = _entry(db_session, subject_type="user")
     receipt = _receipt(db_session, entry)
-    with patch("app.api.endpoints.erasure_receipts.audit_logger") as audit:
+    with patch("app.api.endpoints.erasure_receipt.erasure_receipts.audit_logger") as audit:
         response = client.get(f"{LIST}/{entry.uuid}/receipts", headers=super_admin_token_headers)
     assert response.status_code == 200, response.text
     [row] = response.json()

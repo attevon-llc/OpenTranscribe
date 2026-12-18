@@ -146,7 +146,7 @@ def test_the_credential_blob_and_the_sdk_dialect_go_together() -> None:
 
 
 def test_catalog_is_every_provider_but_the_legacy_alias() -> None:
-    from app.api.endpoints.llm_provider_catalog import _get_provider_defaults
+    from app.api.endpoints.llm.llm_provider_catalog import _get_provider_defaults
 
     catalog = _get_provider_defaults()
     assert {d.provider for d in catalog} == set(LLMProvider) - {LLMProvider.CLAUDE}
@@ -154,7 +154,7 @@ def test_catalog_is_every_provider_but_the_legacy_alias() -> None:
 
 
 def test_catalog_behaviour_fields_come_from_the_spec() -> None:
-    from app.api.endpoints.llm_provider_catalog import _get_provider_defaults
+    from app.api.endpoints.llm.llm_provider_catalog import _get_provider_defaults
 
     catalog = _get_provider_defaults()
     assert catalog

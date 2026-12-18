@@ -524,8 +524,8 @@ class _Backup:
 
 @pytest.fixture
 def backup(monkeypatch) -> _Backup:
-    from app.api.endpoints import live as live_endpoint
     from app.api.endpoints.files import upload as upload_module
+    from app.api.endpoints.live import live as live_endpoint
     from app.services.live import archive_recovery
     from app.services.live import finalise
     from app.services.storage import minio_service
@@ -792,7 +792,7 @@ def test_a_held_file_keeps_its_incomplete_recording(
 def test_a_failed_dispatch_puts_the_engine_recording_back(
     client, auth_headers, db_session, engine, backup, monkeypatch
 ) -> None:
-    from app.api.endpoints import live as live_endpoint
+    from app.api.endpoints.live import live as live_endpoint
     from app.services.live import finalise
 
     created, row, media = _ended_with_engine_recording(

@@ -893,7 +893,7 @@ class TestPromptShareAudit:
         self, client, db_session, normal_user, user_token_headers, monkeypatch
     ):
         """Sharing a prompt logs a PROMPT_SHARE audit event."""
-        from app.api.endpoints import prompts_sharing as prompts_module
+        from app.api.endpoints.summaries import prompts_sharing as prompts_module
         from app.auth.audit_events import AuditEventType
 
         events = []
@@ -918,7 +918,7 @@ class TestPromptShareAudit:
         self, client, db_session, normal_user, other_user, other_user_auth_headers, monkeypatch
     ):
         """Cloning a prompt logs a PROMPT_CLONE audit event referencing the source."""
-        from app.api.endpoints import prompts as prompts_module
+        from app.api.endpoints.summaries import prompts as prompts_module
         from app.auth.audit_events import AuditEventType
 
         events = []

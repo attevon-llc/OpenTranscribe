@@ -314,7 +314,7 @@ def _refuse_every_holder(monkeypatch):
     def _assess(db, user_id, target, *, request=None, refused_steps=None):
         return SwitchOutcome(plan=None, refusal=issue)
 
-    monkeypatch.setattr("app.api.endpoints.asr_settings.assess_asr_switch", _assess)
+    monkeypatch.setattr("app.api.endpoints.asr.asr_settings.assess_asr_switch", _assess)
 
 
 def test_delete_all_clears_the_pointers_of_members_of_a_shared_config(

@@ -132,7 +132,7 @@ to its `mutable_columns` (`cancelled_at`, `index_checked_at`, `status`).
   `scheduled_for > now` and all `cancelled` rows (test S3); `overdue_entries` must exclude
   `cancelled`.
 
-### 3.3 API `backend/app/api/endpoints/self_erasure.py` mounted at `/users/me/erasure-request`
+### 3.3 API `backend/app/api/endpoints/privacy/self_erasure.py` mounted at `/users/me/erasure-request`
 
 Mount before any `/users/{uuid}` router (see the `support_access.me_router` comment in
 `backend/app/api/router.py`). `get_current_active_user`; refuse support-access grants; rate limit

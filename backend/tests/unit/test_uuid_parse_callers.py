@@ -15,8 +15,8 @@ from typing import cast
 import pytest
 from fastapi import HTTPException
 
-from app.api.endpoints.speaker_clusters import _require_uuid
-from app.api.endpoints.tasks import _valid_uuids
+from app.api.endpoints.clustering.speaker_clusters import _require_uuid
+from app.api.endpoints.jobs.tasks import _valid_uuids
 from app.core.exceptions import InvalidInputError
 from app.services.access.uuid_helpers import validate_uuids
 from app.services.chat.language import _parse_uuids

@@ -13,7 +13,7 @@ from unittest.mock import patch
 from fastapi import status
 
 _BASE = "/api/llm-settings"
-_CONN_MOD = "app.api.endpoints.llm_connection_tests"
+_CONN_MOD = "app.api.endpoints.llm.llm_connection_tests"
 _GLOBAL = (
     "https://aiplatform.googleapis.com/v1/projects/my-project-123/locations/global"
     "/endpoints/openapi/chat/completions"

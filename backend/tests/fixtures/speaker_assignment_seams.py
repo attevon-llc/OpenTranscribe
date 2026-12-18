@@ -71,7 +71,9 @@ def speaker_assignment_seams(
         return rec["voiceprints"].get(str(speaker_uuid))
 
     # Imported by name at module scope there, so the module attribute is what is read.
-    monkeypatch.setattr("app.api.endpoints.speaker_update.get_speaker_embedding", get_voiceprint)
+    monkeypatch.setattr(
+        "app.api.endpoints.speakers.speaker_update.get_speaker_embedding", get_voiceprint
+    )
 
     def similarity_search(
         embedding,

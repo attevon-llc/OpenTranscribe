@@ -35,7 +35,7 @@ def not_configured(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_test_connection_reports_the_outage_not_no_provider(unreadable_settings):
-    from app.api.endpoints.llm_status import test_llm_connection
+    from app.api.endpoints.llm.llm_status import test_llm_connection
 
     with pytest.raises(ServiceUnavailableError) as exc:
         test_llm_connection(current_user=_ns(id=1))
@@ -45,7 +45,7 @@ def test_test_connection_reports_the_outage_not_no_provider(unreadable_settings)
 
 
 def test_test_connection_with_nothing_configured_keeps_its_message(not_configured):
-    from app.api.endpoints.llm_status import test_llm_connection
+    from app.api.endpoints.llm.llm_status import test_llm_connection
 
     result = test_llm_connection(current_user=_ns(id=1))
 

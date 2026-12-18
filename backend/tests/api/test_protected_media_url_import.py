@@ -26,7 +26,7 @@ from fastapi import status
 
 import app.api.endpoints.files.url_processing as url_processing
 import app.api.endpoints.files.url_video_import as url_video_import
-import app.api.endpoints.system as system_endpoints
+import app.api.endpoints.system.system as system_endpoints
 import app.utils.task_secret_handoff as handoff
 from app.core.exceptions import InvalidInputError
 from app.models.media import MediaFile

@@ -9,7 +9,7 @@ Collections modal (`CollectionsPanel.svelte` + its `$components/collections/*`
 children), driven from the gallery's "Manage collections" entry point.
 
 **Confirmed backend behavior (read before touching the delete test):**
-`DELETE /api/collections/{collection_uuid}` (`app/api/endpoints/media_collections.py`,
+`DELETE /api/collections/{collection_uuid}` (`app/api/endpoints/media_collections/media_collections.py`,
 `delete_collection`, ~line 756) deletes only the `Collection` row; its cascade removes
 `CollectionShare`/`CollectionMember` rows (the join table), never the underlying
 `MediaFile` rows. The handler reindexes the member files' OpenSearch access lists
@@ -285,7 +285,7 @@ class TestCollectionMutations:
         """The confirmed real behavior: cascade removes membership, never the MediaFile.
 
         See the module docstring for the exact backend citation
-        (`app/api/endpoints/media_collections.py::delete_collection`).
+        (`app/api/endpoints/media_collections/media_collections.py::delete_collection`).
         """
         token = collection_api._token
         assert token, "collection_api must be logged in before uploading"

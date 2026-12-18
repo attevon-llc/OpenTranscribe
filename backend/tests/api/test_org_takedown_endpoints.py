@@ -465,7 +465,7 @@ class TestOrganizationTakedown:
 
         for module in ("org_admin", "org_admin_audit"):
             monkeypatch.setattr(f"app.api.endpoints.{module}.query_audit_logs", _serve)
-        monkeypatch.setattr("app.api.endpoints.org_admin_audit.audit_logger", MagicMock())
+        monkeypatch.setattr("app.api.endpoints.audit.org_admin_audit.audit_logger", MagicMock())
 
         bodies = [
             w.client.get("/api/org-admin/audit-logs", headers=w.admin_a_headers),

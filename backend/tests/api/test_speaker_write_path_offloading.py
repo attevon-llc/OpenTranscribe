@@ -65,7 +65,7 @@ def no_opensearch():
     """
     with (
         patch(
-            "app.api.endpoints.speakers_profile_workflow.update_speaker_display_name"
+            "app.api.endpoints.speakers.speakers_profile_workflow.update_speaker_display_name"
         ) as name_mock,
         patch("app.services.opensearch_service.get_speaker_embedding") as get_mock,
         patch("app.services.opensearch_service.add_speaker_embedding") as add_mock,

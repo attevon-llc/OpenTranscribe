@@ -23,11 +23,11 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.responses import Response
 
-from app.api.endpoints.alertmanager_webhook import router as alertmanager_webhook_router
-from app.api.endpoints.metrics import router as metrics_router
 from app.api.endpoints.scim import router as scim_router
 from app.api.endpoints.scim.errors import SCIMError
 from app.api.endpoints.scim.errors import scim_error_handler
+from app.api.endpoints.system.alertmanager_webhook import router as alertmanager_webhook_router
+from app.api.endpoints.system.metrics import router as metrics_router
 from app.api.health import router as health_router
 from app.api.hold_refusal import hold_refused_handler
 from app.api.overload_response import handle_db_overload

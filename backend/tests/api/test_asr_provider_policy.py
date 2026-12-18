@@ -32,7 +32,7 @@ pytestmark = pytest.mark.usefixtures("pipeline_env")
 
 @pytest.fixture
 def audit_events(monkeypatch):
-    from app.api.endpoints import asr_provider_policy
+    from app.api.endpoints.asr import asr_provider_policy
 
     captured: list[dict] = []
     monkeypatch.setattr(asr_provider_policy.audit_logger, "log", lambda **kw: captured.append(kw))

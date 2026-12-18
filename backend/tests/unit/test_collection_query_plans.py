@@ -285,7 +285,7 @@ def test_collections_holding_a_selection_read_the_files_memberships(seed_session
 
 
 def test_a_listing_page_costs_the_same_statements_for_any_size(seed_session, seed_handle):
-    from app.api.endpoints.media_collections_listing import list_collections
+    from app.api.endpoints.media_collections.media_collections_listing import list_collections
 
     db, h = seed_session, seed_handle
     me = db.get(User, h["small_member_a"])

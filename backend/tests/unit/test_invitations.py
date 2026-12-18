@@ -484,7 +484,7 @@ class TestAdminDirectCreation:
         return UserCreate(**params)
 
     def test_auth_type_is_settable_and_stores_no_local_password(self, db, monkeypatch):
-        from app.api.endpoints import users as users_module
+        from app.api.endpoints.accounts import users as users_module
 
         monkeypatch.setattr(users_module, "add_password_to_history", lambda *a, **k: None)
         payload = self._payload(monkeypatch, auth_type="ldap", password=None)
@@ -495,7 +495,7 @@ class TestAdminDirectCreation:
         assert user.must_change_password is False
 
     def test_local_account_is_forced_to_change_the_admin_chosen_password(self, db, monkeypatch):
-        from app.api.endpoints import users as users_module
+        from app.api.endpoints.accounts import users as users_module
 
         recorded = []
         monkeypatch.setattr(

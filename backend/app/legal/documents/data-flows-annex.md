@@ -132,7 +132,7 @@ AI is admin-only** (`requires_admin=True`) and has no API key: it signs in with 
 Google Cloud identity (Application Default Credentials, `backend/app/services/llm/llm_vertex_auth.py`),
 so text sent through that connection is sent under the operator's Google Cloud project, not a
 per-user account. Only an administrator can configure or test it
-(`backend/app/api/endpoints/llm_config_helpers.py`). Locality of a provider is decided by the provider type and
+(`backend/app/api/endpoints/llm/llm_config_helpers.py`). Locality of a provider is decided by the provider type and
 address, and anything unclear counts as remote
 (`backend/app/services/redaction/llm_guard.py`, `is_local_provider`).
 
@@ -188,7 +188,7 @@ contacts a third party.
   (`backend/app/api/endpoints/files/playback.py`, `backend/app/services/playback/`).
 - **Transcript import.** A user can import an SRT, WebVTT, SBV or OpenTranscribe JSON transcript.
   The file is parsed in the backend and held for up to one hour in the deployment's Redis while
-  the import runs; the result is a transcript with no media (`backend/app/api/endpoints/imports.py`,
+  the import runs; the result is a transcript with no media (`backend/app/api/endpoints/transcript_import/imports.py`,
   `backend/app/services/transcript_import/`). Later summaries or chat on it use the providers in
   section 3 like any transcript.
 - **JSON v2 export.** A user can download a transcript as `opentranscribe.transcript` schema version

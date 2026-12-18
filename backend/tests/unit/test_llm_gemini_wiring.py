@@ -14,8 +14,8 @@ import asyncio
 
 import pytest
 
-from app.api.endpoints.llm_model_discovery import _fetch_and_parse_models
-from app.api.endpoints.llm_model_discovery import _models_url
+from app.api.endpoints.llm.llm_model_discovery import _fetch_and_parse_models
+from app.api.endpoints.llm.llm_model_discovery import _models_url
 from app.core.config import settings
 from app.core.enums import LLMProvider
 from app.core.llm_providers import AuthScheme

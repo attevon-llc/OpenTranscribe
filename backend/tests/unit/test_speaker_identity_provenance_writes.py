@@ -183,7 +183,7 @@ def test_propagation_records_a_link_and_never_downgrades_a_voiceprint(
 
 
 def test_retroactive_auto_apply_is_a_voiceprint(db_session, normal_user, speaker_assignment_seams):
-    from app.api.endpoints.speaker_update import trigger_retroactive_matching
+    from app.api.endpoints.speakers.speaker_update import trigger_retroactive_matching
 
     profile = make_profile(db_session, normal_user, "Alice")
     labelled = make_speaker(
@@ -202,7 +202,7 @@ def test_retroactive_auto_apply_is_a_voiceprint(db_session, normal_user, speaker
     db_session.commit()
 
     with (
-        patch("app.api.endpoints.speaker_update._send_bulk_update_notification"),
+        patch("app.api.endpoints.speakers.speaker_update._send_bulk_update_notification"),
         patch(_RENAME_DELAY),
     ):
         result = trigger_retroactive_matching(labelled, db_session)
@@ -371,7 +371,9 @@ def test_promoting_a_cluster_makes_its_members_human(db_session, normal_user):
 
 
 def test_creating_a_new_profile_from_a_typed_name_is_a_human_identity(db_session, normal_user):
-    from app.api.endpoints.speakers_profile_workflow import _handle_create_new_profile_action
+    from app.api.endpoints.speakers.speakers_profile_workflow import (
+        _handle_create_new_profile_action,
+    )
 
     speaker, _ = _machine_named(db_session, normal_user, linked=False)
 
@@ -412,13 +414,13 @@ def test_a_name_typed_for_a_speaker_with_no_profile_yet_is_human(
 ):
     """``auto_create_or_assign_profile`` links the typed name to a profile (an existing
     same-named one, or a new one); either way the link is the person's."""
-    from app.api.endpoints.speakers_profile_workflow import auto_create_or_assign_profile
+    from app.api.endpoints.speakers.speakers_profile_workflow import auto_create_or_assign_profile
 
     speaker, _ = _machine_named(db_session, normal_user, linked=False)
     if profile_exists:
         make_profile(db_session, normal_user, "Zed")
     speaker.display_name = "Zed"
-    with patch("app.api.endpoints.speakers_profile_workflow._update_profile_embedding"):
+    with patch("app.api.endpoints.speakers.speakers_profile_workflow._update_profile_embedding"):
         assert auto_create_or_assign_profile(speaker, "Zed", db_session)
     db_session.commit()
 

@@ -202,7 +202,7 @@ class TestSegmentSpeakerAssignmentUsesFileTenant:
         return segment
 
     def _assign(self, world, key: str, bypass):
-        from app.api.endpoints.transcript_segments import _get_new_speaker_id
+        from app.api.endpoints.transcripts.transcript_segments import _get_new_speaker_id
 
         update = SegmentSpeakerUpdate(speaker_uuid=str(world["speakers"][key].uuid))
         return _get_new_speaker_id(
@@ -268,7 +268,7 @@ class TestCrossTenantAuditCarriesFileTenant:
     """The record written when the platform role acts across tenants names the file's tenant."""
 
     def _assign_as_platform_admin(self, world, key: str, monkeypatch) -> list[dict]:
-        from app.api.endpoints.transcript_segments import _get_new_speaker_id
+        from app.api.endpoints.transcripts.transcript_segments import _get_new_speaker_id
         from app.auth.audit import audit_logger
 
         events: list[dict] = []

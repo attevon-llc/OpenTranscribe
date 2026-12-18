@@ -137,41 +137,7 @@ layer that set it (`operator file <path>` or `environment`). `profile_values.val
 `provisional` while a derived value serves, `operator` once your layers replace a value the profile
 sets (every derived key, or any measured one), and `measured` otherwise.
 
-### Cards without a shipped profile
-
-Any other NVIDIA card an engine image serves (an RTX 40 or RTX 50 card, an RTX 3090, an A100,
-an H100) starts with `gpu.profile = "auto"` too. The engine derives its profile at start from
-the card's NVML total memory, SM count and compute capability, by the same rules (the same code
-checks the shipped provisional profiles), and names it after the card:
-`derived-sm89-24564mib-128sm` is a card of compute capability 8.9 with 24564 MiB and 128 SMs.
-Every derived value is provisional, with the same WARN, `/healthz` and `config check` reports as
-above. `gpu.profile` can name a derived profile on any host, so
-`ot-engine config check` on a file with `[gpu] profile = "derived-sm89-24564mib-128sm"` shows
-what such a card would start with.
-
-The compute capability picks the kernel tier:
-
-| Compute capability | Tier | Cards | Image |
-|---|---|---|---|
-| 7.5 | `sm75` | RTX 20, T4 | `opentranscribe-engine-sm75` or any other CUDA image |
-| 8.0 | `sm80` | A100 | `opentranscribe-engine` (or any CUDA image except `-sm75`) |
-| 8.6, 8.7 | `sm86` | RTX 30, A10G, A6000 | `opentranscribe-engine` (or any CUDA image except `-sm75`) |
-| 8.9 | `sm89` | RTX 40, L4, L40S | `opentranscribe-engine-rtx40` or `opentranscribe-engine` |
-| 9.0 | `sm90` | H100, H200 | `opentranscribe-engine-sm90` or `opentranscribe-engine` |
-| 12.x | `sm120` | RTX 50 | `opentranscribe-engine-rtx50` |
-
-A card of any other compute capability (before Turing, or 10.x and 11.x) is refused at start with
-a message naming its capability; name a profile with `gpu.profile` to run on it anyway. An image
-whose speaker-model kernels stop below the card's tier refuses it too and names the image to use:
-the RTX 30 / RTX 40 / H100 images on an RTX 50 card, the `-sm75` image on anything newer than
-Turing. An 8 GB card fits the default models. A smaller one fails the VRAM budget check like any
-profile does (the message names `gpu.vram_budget_mb` or the lazy Whisper's lease); start it with
-the 4 GB class and a light Whisper (`gpu.classes = ["vram-4g","light-small"]`, below).
-
-`./opentr.sh start dev --with-engine-sweep` (never automatic) mounts
-`engine/config/operator.sweep.toml`: values marked **SWEEP-ONLY, NOT MEASURED**. As an operator
-file it overrides the profile, measured values included, so use it only for functional tests on a
-card whose profile still has pending values; numbers taken with it are not release numbers.
+The Cards without a shipped profile reference is on [Engine images per GPU family](../configuration/engine-images.md#cards-without-a-shipped-profile).
 
 ### Classes: a 4 GB budget and the light Whisper models
 

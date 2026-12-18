@@ -38,3 +38,25 @@ A few of these are worth knowing about specifically:
   driven by a directory group mapping rather than by a person.
 - **Login-banner refusals are deliberately not audited per request** — they would fire on every
   request of every pre-acknowledgment session. The acknowledgment itself is the artefact.
+
+### What the audit log records
+
+| Event | When |
+|---|---|
+| `content.hold.place` | A hold is placed. Recorded in the same transaction as the hold, whatever the content-auditing switch says. Carries ids and counts, never the reason. |
+| `content.hold.release` | A hold is released, the same way. |
+| `content.hold.refused` | A change, delete or reprocess of a held file was refused. Carries the action that was tried (for example `segment_edit`, `file_update`, `tag_add`) and who holds it. Best-effort: written outside the refused request. |
+| `content.hold.annotation` | A comment was added to a held file. Recorded in the comment's own transaction. |
+
+`content.transcript.edit` was recorded for edits to held files before 0.7.0 and is no longer
+written; earlier rows stay and keep their label. To see everything that happened to one file, filter
+the audit log by its file ID (see [Audit Log Viewer](../compliance/audit-log.md#audit-log-viewer)).
+
+## Audit events
+
+`privacy.consent.grant`, `privacy.consent.withdraw`, `privacy.profile.restrict`,
+`privacy.notice.change`, `privacy.preset.apply`, `privacy.export.requested`,
+`privacy.export.completed`, `privacy.export.downloaded`, `privacy.dsr.received`,
+`privacy.dsr.status_change`, `speaker_profile.delete`. Optionally, viewing a profile is logged
+(`audit.content_access.enabled`, off by default; on in both compliance presets). Events carry
+identifiers and codes only, never names or message text.

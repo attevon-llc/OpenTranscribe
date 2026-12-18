@@ -310,17 +310,7 @@ The monitoring overlay ships working alerting, not just metrics. Prometheus load
 sends firing alerts to the bundled Alertmanager
 ([configuration](https://prometheus.io/docs/alerting/latest/configuration/)).
 
-| Alert | Fires when |
-|-------|-----------|
-| `BackendDown`, `HostMetricsDown`, `AlertmanagerDown` | `up == 0` for the backend, node-exporter or Alertmanager job |
-| `WorkerMetricsTargetDown` | a worker stops answering on `WORKER_METRICS_PORT` while other workers still do (quiet when the port is not enabled at all) |
-| `DiskSpaceLow` | under 10% free on a real filesystem for 10 minutes |
-| `CeleryQueueBacklog`, `CeleryQueueStarved` | a queue holds more than 50 pending tasks for 15 minutes, or its oldest message has waited over 30 minutes |
-| `SecurityStateDegraded` | `security_state_degraded_total` increased in the last 10 minutes |
-| `HttpServerErrorRate` | more than 5% of API requests returned 5xx over 5 minutes, sustained for 10 minutes, and only while traffic is above 0.1 requests per second (a near-idle instance does not page on a handful of failures) |
-| `BackupStale` | the last successful database backup is older than 1.5 times the longest gap of `backup.schedule` (36 hours for the daily default, 10.5 days for a weekly schedule), via the `backup_stale_after_seconds` gauge. Silent until a first backup has succeeded and while backups are disabled |
-| `AuditSpoolDegraded` | `audit_spool_total{result="degraded"}` increased in the last 10 minutes: audit events could not be recorded in the outbox and were indexed on the request (see [Governance audit outbox](./audit-outbox.md#governance-audit-outbox)) |
-| `AuditOutboxStuck` | `audit_outbox_stuck_events > 0` for 5 minutes (see [Governance audit outbox](./audit-outbox.md#governance-audit-outbox)) |
+The Alerting rules and Alertmanager reference is on [Metrics and alert rules](../configuration/metrics.md#alerting-rules-and-alertmanager).
 
 **Delivery.** Alertmanager posts to the backend at `/internal/alertmanager/webhook`, which turns
 firing alerts into notifications for every admin. Because one request notifies every admin, the

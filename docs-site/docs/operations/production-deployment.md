@@ -278,28 +278,7 @@ sudo certbot renew --dry-run
 echo "0 0 1 * * certbot renew --quiet && cd /opt/opentranscribe && docker compose \$(./opentranscribe.sh compose-files 2>/dev/null) restart nginx" | sudo tee -a /etc/crontab
 ```
 
-### Proxy Routes
-
-| Path | Upstream | Purpose |
-|------|----------|---------|
-| `/` | `frontend:8080` | Svelte SPA |
-| `/api/ws` | `backend:8080` | WebSocket notifications |
-| `/api/` | `backend:8080` | REST API |
-| `/docs/` | `docs:8080` | Embedded documentation site |
-| `/flower/` | `flower:5555` | Celery monitoring dashboard (admin and super admin only: nginx checks the session with `auth_request`, then sends Flower's own Basic credential from `FLOWER_USER`/`FLOWER_PASSWORD`) |
-| `/minio/` | `minio:9001` | Object store console |
-| `/s3/` | `minio:9000` | S3 API (presigned URLs) |
-| `/metrics`, `/metrics/queues` | _(none)_ | Answered with 404 at the proxy; Prometheus scrapes the backend over the internal network |
-
-`flower` is optional: the public demo runs none. nginx therefore resolves it per request through
-Docker's DNS (`resolver 127.0.0.11`) instead of at startup, so with no Flower `/flower/` answers
-502 and every other route keeps working. The frontend image does the same for `/docs/`. A custom
-nginx config that names an optional service literally in `proxy_pass` will refuse to start with
-`host not found in upstream` when that service is not running.
-
----
-
-4. Database Hardening, 6. Redis Security, 7. OpenSearch Security: see [Harden PostgreSQL, Redis and OpenSearch](./hardening-data-stores.md).
+The Proxy Routes reference is on [Ports, services and proxy routes](../configuration/ports-and-services.md#proxy-routes).
 
 ## 8. Container Security
 

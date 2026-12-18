@@ -268,24 +268,7 @@ celery -A app.core.celery inspect active
 
 ## Advanced Configuration
 
-### Custom Ports
-
-Set the host ports in `.env`; the compose files already read them:
-
-```bash
-FRONTEND_PORT=5173
-BACKEND_PORT=5174
-FLOWER_PORT=5175
-POSTGRES_PORT=5176
-REDIS_PORT=5177
-MINIO_PORT=5178
-MINIO_CONSOLE_PORT=5179
-OPENSEARCH_PORT=5180
-OPENSEARCH_ADMIN_PORT=5181
-DOCS_PORT=5183
-```
-
-Every port except the frontend's is published on `127.0.0.1` only. `BACKEND_BIND_HOST` and `DOCS_BIND_HOST` (default `127.0.0.1`) move the API and docs ports. `FRONTEND_BIND_HOST` defaults to every interface when the frontend is the front door and to `127.0.0.1` behind the HTTPS overlay. See [Restricting Exposed Ports](../operations/production-deployment.md#restricting-exposed-ports).
+The Custom Ports reference is on [Ports, services and proxy routes](../configuration/ports-and-services.md#custom-ports).
 
 ### Resource Limits
 

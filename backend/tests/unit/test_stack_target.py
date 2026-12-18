@@ -357,11 +357,22 @@ def test_loaded_extension_is_clean(docker: Callable, repo: Path) -> None:
     sql = {
         "shared_preload_libraries": "pg_stat_statements, auto_explain",
         "compute_query_id": "auto",
-        "pg_extension": "1",
+        "pg_extension": "plpgsql\npg_stat_statements",
     }
     docker(demo_with(sql=sql))
     stack = st.resolve(repo, fresh="demo")
     assert st.run_checks(stack, ["ext:pg_stat_statements"], {}) == []
+
+
+def test_preloaded_but_not_created_extension_is_25(docker: Callable, repo: Path) -> None:
+    sql = {
+        "shared_preload_libraries": "pg_stat_statements",
+        "compute_query_id": "auto",
+        "pg_extension": "plpgsql",
+    }
+    docker(demo_with(sql=sql))
+    stack = st.resolve(repo, fresh="demo")
+    assert code_of(lambda: st.check_ext(stack, "pg_stat_statements")) == st.MISSING_SETTING
 
 
 def test_cenv_mismatch_is_25(docker: Callable, repo: Path) -> None:
@@ -433,7 +444,7 @@ def test_prepare_when_already_loaded_restarts_nothing(docker: Callable, repo: Pa
     sql = {
         "shared_preload_libraries": "pg_stat_statements",
         "compute_query_id": "auto",
-        "pg_extension": "1",
+        "pg_extension": "plpgsql\npg_stat_statements",
     }
     log = docker(demo_with(sql=sql))
     (repo / "opentr.sh").write_text('#!/bin/sh\necho "$@" >> "$FAKE_DOCKER_LOG"\n')

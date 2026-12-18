@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 # System statistics utility functions
 def get_system_uptime() -> str:
-    """Get system uptime in a readable format"""
+    """Get system uptime in a readable format."""
     try:
         # Get boot time and calculate uptime
         boot_time = datetime.fromtimestamp(psutil.boot_time(), tz=UTC)
@@ -39,7 +39,7 @@ def get_system_uptime() -> str:
 
 
 def get_memory_usage() -> dict[str, Any]:
-    """Get system memory usage"""
+    """Get system memory usage."""
     try:
         # Get virtual memory statistics
         memory = psutil.virtual_memory()
@@ -96,7 +96,7 @@ psutil.cpu_percent(interval=None)
 
 
 def get_disk_usage() -> dict[str, Any]:
-    """Get disk usage information"""
+    """Get disk usage information."""
     try:
         # Get disk usage for the root directory
         disk = psutil.disk_usage("/")

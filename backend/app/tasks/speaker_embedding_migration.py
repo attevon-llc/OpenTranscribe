@@ -1,5 +1,4 @@
-"""
-Celery task for normalizing existing speaker embeddings to L2 unit vectors.
+"""Celery task for normalizing existing speaker embeddings to L2 unit vectors.
 
 This task runs on backend startup and normalizes all speaker embeddings in OpenSearch
 that were created before L2 normalization was added. Normalized embeddings provide

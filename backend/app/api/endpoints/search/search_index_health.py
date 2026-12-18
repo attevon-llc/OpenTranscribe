@@ -70,8 +70,7 @@ def get_index_health(
     except CLUSTER_UNAVAILABLE_ERRORS as e:
         logger.warning("Could not resolve aliases: %s", e, exc_info=True)
 
-    for idx in indices:
-        concrete_names.append(alias_map.get(idx, idx))
+    concrete_names.extend(alias_map.get(idx, idx) for idx in indices)
 
     index_stats: dict[str, int] = {}
     try:

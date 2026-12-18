@@ -172,7 +172,12 @@ run_deny() {
         echo "cargo-deny is not installed: cargo install cargo-deny --locked" >&2
         exit 1
     }
-    cargo deny check
+    # The three ENGINE_DENY_* knobs exist so a test can point the same function at a planted
+    # workspace (backend/tests/unit/tooling/test_engine_deny_gate.py); unset, it is the real gate.
+    local -a global checks
+    read -ra global <<<"${ENGINE_DENY_ARGS-}"
+    read -ra checks <<<"${ENGINE_DENY_CHECKS-}"
+    (cd "${ENGINE_DENY_DIR:-.}" && cargo deny "${global[@]}" check "${checks[@]}")
 }
 
 # Every manifest under engine/ that opens its own [workspace], relative to engine/: cargo-shear

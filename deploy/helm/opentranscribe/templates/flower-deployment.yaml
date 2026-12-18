@@ -1,0 +1,73 @@
+{{- if .Values.flower.enabled }}
+{{- $prefix := .Values.flower.urlPrefix -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-flower
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "flower") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "flower") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentranscribe.labels" (dict "root" . "component" "flower") | nindent 8 }}
+      {{- include "opentranscribe.podAnnotations" . | nindent 6 }}
+    spec:
+      {{- include "opentranscribe.podCommon" (dict "root" . "placement" true) | nindent 6 }}
+      securityContext:
+        {{- include "opentranscribe.podSecurity" (dict "user" 1000 "group" 999 "fsGroup" 999) | nindent 8 }}
+      containers:
+        - name: flower
+          image: {{ include "opentranscribe.image" (dict "root" . "repo" .Values.image.backend) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - python
+            - -m
+            - celery
+            - -A
+            - app.core.celery
+            - flower
+            - --port=5555
+            - --url_prefix={{ $prefix }}
+            - --persistent=True
+            - --db=/app/temp/flower.db
+            - --max_tasks=10000
+            - --natural_time=True
+            - --auto_refresh=True
+            - --tasks_columns=name,uuid,state,received,started,runtime,worker,args
+            - --purge_offline_workers=600
+            - --inspect_timeout=10000
+            - --basic_auth=$(FLOWER_USER):$(FLOWER_PASSWORD)
+          ports:
+            - name: http
+              containerPort: 5555
+          envFrom:
+            {{- include "opentranscribe.backendEnvFrom" . | nindent 12 }}
+          env:
+            {{- include "opentranscribe.secretEnv" (dict "root" . "name" "REDIS_PASSWORD" "key" "REDIS_PASSWORD") | nindent 12 }}
+            - name: CELERY_BROKER_URL
+              value: {{ printf "redis://:$(REDIS_PASSWORD)@%s:%s/0" (include "opentranscribe.host" (dict "root" . "svc" "redis")) (include "opentranscribe.port" (dict "root" . "svc" "redis")) | quote }}
+            {{- include "opentranscribe.secretEnv" (dict "root" . "name" "FLOWER_PASSWORD" "key" "FLOWER_PASSWORD") | nindent 12 }}
+            - name: FLOWER_USER
+              value: {{ .Values.env.FLOWER_USER | default "admin" | quote }}
+          {{- include "opentranscribe.probes" (dict "start" 30 "period" 30 "timeout" 10 "retries" 3 "handler" (dict "httpGet" (dict "path" (printf "/%s/healthcheck" $prefix) "port" "http"))) | nindent 10 }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          {{- with index .Values.resources "flower" }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: flower-data
+              mountPath: /app/temp
+      volumes:
+        - name: flower-data
+          persistentVolumeClaim:
+            claimName: {{ include "opentranscribe.fullname" . }}-flower-data
+{{- end }}

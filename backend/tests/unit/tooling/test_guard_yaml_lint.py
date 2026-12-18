@@ -30,3 +30,40 @@ class TestYamlLint(RatchetSuite):
             "ci/a.yml::document-start": 2,
             "ci/a.yml::colons": 1,
         }
+
+
+def test_helm_templates_are_not_linted_but_other_yaml_is(tmp_path, monkeypatch) -> None:
+    """Go templates are not YAML (yamllint reads `{{` as a syntax error); other YAML is linted."""
+    import subprocess
+
+    root = tmp_path / "repo"
+    planted = {
+        "ci/a.yml": "x: 1\n",
+        "deploy/helm/chart/templates/dep.yaml": "a: {{ .Values.x }}\n",
+        "deploy/helm/chart/values.yaml": "x: 1\n",
+        "scripts/guards/config/yamllint.yaml": "\n",
+    }
+    for name, content in planted.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(content, encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    seen = tmp_path / "argv.txt"
+    tool = bindir / "yamllint"
+    tool.write_text(
+        "#!/bin/bash\n"
+        f'if [[ "$1" == "--version" ]]; then echo "yamllint {guard.PINNED}"; exit 0; fi\n'
+        f'printf "%s\\n" "$@" > "{seen}"\n',
+        encoding="utf-8",
+    )
+    tool.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bindir}:/usr/bin:/bin")
+
+    assert guard.scan(root) == {}
+
+    argv = seen.read_text(encoding="utf-8").split()
+    assert "ci/a.yml" in argv
+    assert "deploy/helm/chart/values.yaml" in argv
+    assert "deploy/helm/chart/templates/dep.yaml" not in argv

@@ -1,0 +1,246 @@
+---
+# OpenTranscribe chart values. This file is the `standard` footprint of the compose chain.
+# Comments of the form `# --` are read by helm-docs. Counts are strings (a `--set` integer is
+# converted in the template).
+
+# -- nameOverride replaces the chart name in resource names.
+nameOverride: ""
+# -- fullnameOverride replaces the whole workload name prefix (Services keep fixed names).
+fullnameOverride: ""
+# -- commonLabels are added to every resource.
+commonLabels: {}
+# -- podAnnotations are added to every pod.
+podAnnotations: {}
+# -- imagePullSecrets is a map of Secret name to true; rendered as the pull-secret list.
+imagePullSecrets: {}
+# -- nodeSelector applies to every pod except the engine.
+nodeSelector: {}
+# -- tolerations is a map of name to toleration, for every pod except the engine.
+tolerations: {}
+
+image:
+  # -- image.registry is the registry of the four application images.
+  registry: "docker.io"
+  # -- image.namespace is the repository prefix (contract C12).
+  namespace: "davidamacey"
+  # -- image.tag overrides the tag; empty means the chart's appVersion (= VERSION).
+  tag: ""
+  # -- image.pullPolicy is the pull policy of every container.
+  pullPolicy: "IfNotPresent"
+  # -- image.backend is the repository of the API, workers, beat, flower, internal-rpc and migrate.
+  backend: "opentranscribe-backend"
+  # -- image.frontend is the repository of the web server.
+  frontend: "opentranscribe-frontend"
+  # -- image.docs is the repository of the docs site.
+  docs: "opentranscribe-docs"
+  # -- image.engine is the repository of the engine (CUDA build; it also runs the CPU profile).
+  engine: "opentranscribe-engine"
+  # -- image.postgres is the full reference docker-compose.yml pins, with its digest.
+  postgres: "postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"
+  # -- image.minio is the full reference docker-compose.yml pins, with its digest.
+  minio: "docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7"
+  # -- image.redis is the full reference docker-compose.yml pins, with its digest.
+  redis: "redis:8.2.11-alpine3.22@sha256:da23c2478319ceb4903857d77a2fd7aa5137d9e9d4c8165dafbacedac6403e95"
+  # -- image.opensearch is the full reference docker-compose.yml pins, with its digest.
+  opensearch: "opensearchproject/opensearch:3.10.1@sha256:e4376b22e50c281676aba06a35eefcb28c6481d956ac751c71f2a4551eb4a108"
+
+serviceAccount:
+  # -- serviceAccount.create makes one ServiceAccount for all pods.
+  create: true
+  # -- serviceAccount.name is the account to use; empty means the fullname.
+  name: ""
+
+# -- existingSecret names the Secret of the key list in the chart README; required unless testSecret.create.
+existingSecret: ""
+testSecret:
+  # -- testSecret.create generates the Secret with random values; test installs only.
+  create: false
+liveKeys:
+  # -- liveKeys.existingConfigMap holds <kid>.pub.pem files; empty disables live sessions (503).
+  existingConfigMap: ""
+
+# -- env is a map of application setting (its D5 name) to value, passed unchanged into the ConfigMap.
+env: {}
+# -- secretEnv is a map of setting name to key in existingSecret, for credentials beyond the key list.
+secretEnv: {}
+
+replicas:
+  # -- replicas.api is the API pod count.
+  api: "1"
+  # -- replicas.frontend is the web server pod count.
+  frontend: "1"
+  # -- replicas.workerGpu is the count of the worker that feeds the engine (queue gpu).
+  workerGpu: "1"
+  # -- replicas.workerDownload is the count for queue download.
+  workerDownload: "1"
+  # -- replicas.workerCpu is the count for queues cpu, utility, voiceprint-upgrade.
+  workerCpu: "1"
+  # -- replicas.workerRedaction is the count for queue redaction.
+  workerRedaction: "1"
+  # -- replicas.workerCloudAsr is the count for queues cloud-asr, engine.
+  workerCloudAsr: "1"
+  # -- replicas.workerNlp is the count for queues nlp, celery.
+  workerNlp: "1"
+  # -- replicas.workerEmbedding is the count for queue embedding.
+  workerEmbedding: "1"
+
+# -- concurrency.<worker> is that worker's --concurrency (the compose defaults).
+concurrency:
+  workerGpu: "1"
+  workerDownload: "5"
+  workerCpu: "8"
+  workerRedaction: "2"
+  workerCloudAsr: "16"
+  workerNlp: "4"
+
+# -- resources.<component> is that container's requests and limits (component: api, worker-gpu,
+# worker-download, worker-cpu, worker-redaction, worker-cloud-asr, worker-nlp, worker-embedding,
+# beat, internal-rpc, engine, frontend, flower, docs, postgres, minio, redis, opensearch).
+resources: {}
+
+gpu:
+  # -- gpu.enabled makes the engine request one GPU and run its GPU profile.
+  enabled: false
+  # -- gpu.resourceName is the device plugin's resource, set in resources.limits.
+  resourceName: "nvidia.com/gpu"
+  # -- gpu.runtimeClassName is the engine pod's RuntimeClass; "nvidia" where it is not the default runtime.
+  runtimeClassName: ""
+  # -- gpu.profile is OT_ENGINE__GPU__PROFILE when gpu.enabled.
+  profile: "auto"
+  # -- gpu.nodeSelector places the engine pod.
+  nodeSelector: {}
+  # -- gpu.tolerations is a map of name to toleration for the engine pod.
+  tolerations: {}
+
+engine:
+  # -- engine.cpuProfile is OT_ENGINE__CPU__PROFILE.
+  cpuProfile: "server"
+  # -- engine.catalogProfile is OT_ENGINE__CATALOG__PROFILE.
+  catalogProfile: "self_hosted"
+  # -- engine.startupSeconds bounds the engine's startup probe.
+  startupSeconds: "300"
+  # -- engine.env is a map of further OT_ENGINE__* settings.
+  env: {}
+  persistence:
+    # -- engine.persistence.storageClass is the class of the spool and playback claims.
+    storageClass: ""
+    # -- engine.persistence.spoolSize is the decoded-audio spool claim.
+    spoolSize: "20Gi"
+    # -- engine.persistence.playbackSize is the playback cache claim.
+    playbackSize: "20Gi"
+  models:
+    # -- engine.models.sharedExistingClaim is a read-only claim of provisioned model sets, mounted at /models/engine-shared.
+    sharedExistingClaim: ""
+  liveArchive:
+    # -- engine.liveArchive.provision runs the archive-credentials init container (needs the in-chart or an external MinIO admin).
+    provision: true
+    # -- engine.liveArchive.existingSecret holds access_key and secret_key when provision is false.
+    existingSecret: ""
+
+sharedStorage:
+  # -- sharedStorage.storageClass is the class of scratch, models, app-data and audit-logs.
+  storageClass: ""
+  # -- sharedStorage.accessMode is ReadWriteMany, or ReadWriteOnce on a one-node cluster.
+  accessMode: "ReadWriteMany"
+  # -- sharedStorage.scratchSize is the pipeline scratch claim.
+  scratchSize: "50Gi"
+  # -- sharedStorage.modelsSize is the model cache claim.
+  modelsSize: "20Gi"
+  # -- sharedStorage.modelsExistingClaim uses a provisioned model claim instead of creating one.
+  modelsExistingClaim: ""
+  # -- sharedStorage.appDataSize is the erasure-journal claim.
+  appDataSize: "1Gi"
+  # -- sharedStorage.auditLogsSize is the audit fallback-log claim.
+  auditLogsSize: "1Gi"
+
+persistence:
+  # -- persistence.keepOnUninstall keeps every claim on helm uninstall (resource-policy keep; StatefulSet retention Retain).
+  keepOnUninstall: true
+
+postgres:
+  # -- postgres.enabled runs the in-chart database.
+  enabled: true
+  external:
+    # -- postgres.external.host is the database host when enabled is false.
+    host: ""
+    # -- postgres.external.port is its port.
+    port: "5432"
+  # -- postgres.config is a map of server setting to value (the ten -c flags; compose defaults).
+  config: {}
+  persistence:
+    # -- postgres.persistence.storageClass is the data claim's class.
+    storageClass: ""
+    # -- postgres.persistence.size is the data claim's size.
+    size: "20Gi"
+redis:
+  # -- redis.enabled runs the in-chart Redis.
+  enabled: true
+  external:
+    # -- redis.external.host is the Redis host when enabled is false.
+    host: ""
+    # -- redis.external.port is its port.
+    port: "6379"
+  persistence:
+    # -- redis.persistence.storageClass is the data claim's class.
+    storageClass: ""
+    # -- redis.persistence.size is the data claim's size.
+    size: "2Gi"
+minio:
+  # -- minio.enabled runs the in-chart object store.
+  enabled: true
+  external:
+    # -- minio.external.host is the S3 endpoint host when enabled is false.
+    host: ""
+    # -- minio.external.port is its port.
+    port: "9000"
+  persistence:
+    # -- minio.persistence.storageClass is the data claim's class.
+    storageClass: ""
+    # -- minio.persistence.size is the data claim's size.
+    size: "100Gi"
+opensearch:
+  # -- opensearch.enabled runs the in-chart search service.
+  enabled: true
+  external:
+    # -- opensearch.external.host is the search host when enabled is false.
+    host: ""
+    # -- opensearch.external.port is its port.
+    port: "9200"
+  # -- opensearch.javaOpts is OPENSEARCH_JAVA_OPTS (the compose default; the ci files use 2g).
+  javaOpts: "-Xms4g -Xmx4g"
+  # -- opensearch.memoryLock is bootstrap.memory_lock; needs a node that grants memlock.
+  memoryLock: false
+  sysctlInit:
+    # -- opensearch.sysctlInit.enabled adds a privileged init container that sets vm.max_map_count=262144.
+    enabled: false
+  persistence:
+    # -- opensearch.persistence.storageClass is the data claim's class.
+    storageClass: ""
+    # -- opensearch.persistence.size is the data claim's size.
+    size: "20Gi"
+
+flower:
+  # -- flower.enabled runs the task monitor.
+  enabled: true
+  # -- flower.urlPrefix is its path prefix behind the web server.
+  urlPrefix: "flower"
+  persistence:
+    # -- flower.persistence.storageClass is its claim's class.
+    storageClass: ""
+    # -- flower.persistence.size is its claim's size.
+    size: "1Gi"
+docs:
+  # -- docs.enabled runs the bundled docs site.
+  enabled: true
+
+ingress:
+  # -- ingress.enabled creates one Ingress to the frontend Service.
+  enabled: false
+  # -- ingress.className is the IngressClass.
+  className: ""
+  # -- ingress.annotations are passed through; none by default.
+  annotations: {}
+  # -- ingress.hosts is a map of host name to path (default "/").
+  hosts: {}
+  # -- ingress.tlsSecretName is the TLS Secret for those hosts.
+  tlsSecretName: ""

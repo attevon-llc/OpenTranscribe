@@ -169,8 +169,7 @@ def get_file_collections(
 
 
 def set_file_urls(db_file: MediaFile, bypass: PlatformBypass = PlatformBypass.none()) -> None:
-    """
-    Set download, preview, and thumbnail URLs for a media file.
+    """Set download, preview, and thumbnail URLs for a media file.
 
     Thumbnails use presigned URLs (industry standard: Google, AWS, Apple).
     This embeds authentication in the URL itself, allowing <img> tags to load
@@ -224,8 +223,7 @@ def set_file_urls(db_file: MediaFile, bypass: PlatformBypass = PlatformBypass.no
 def _get_or_compute_analytics(
     db: Session, file_id: int, file_status: FileStatus, file_uuid: str | None = None
 ) -> Analytics | None:
-    """
-    Get stored analytics for a file; queue the computation when a completed file has none.
+    """Get stored analytics for a file; queue the computation when a completed file has none.
 
     A GET must not write, so a missing row is computed by the CPU-queue task and this returns
     None (``analytics: null`` on the wire) until it lands.
@@ -258,8 +256,7 @@ def _get_or_compute_analytics(
 
 
 def _add_error_info_to_response(response: MediaFileDetail, db_file: MediaFile) -> None:
-    """
-    Add error categorization information to response for failed files.
+    """Add error categorization information to response for failed files.
 
     Args:
         response: MediaFileDetail response to update
@@ -290,8 +287,7 @@ def _build_media_file_response(
     redaction_cfg: Any = None,
     reveal_categories: set | None = None,
 ) -> MediaFileDetail:
-    """
-    Build the MediaFileDetail response with all formatted fields.
+    """Build the MediaFileDetail response with all formatted fields.
 
     Args:
         db_file: MediaFile object
@@ -303,6 +299,9 @@ def _build_media_file_response(
         total_segments: Total segment count for pagination
         segment_limit: Segment page size (None = every segment)
         next_segment_cursor: Cursor of the page after this first one, or None
+        redaction_cfg: The caller's effective redaction configuration, or None when redaction is off.
+        reveal_categories: Redaction categories the caller is allowed to see unmasked.
+        total_speaker_segments: Number of speaker segments in the whole transcript.
 
     Returns:
         MediaFileDetail response object
@@ -432,8 +431,7 @@ def get_media_file_detail(
     reveal_hold_uuids: bool = False,
     tag_rights: TagWriteRights | None = None,
 ) -> MediaFileDetail:
-    """
-    Get detailed media file information including tags, analytics, and formatted fields.
+    """Get detailed media file information including tags, analytics, and formatted fields.
 
     Args:
         db: Database session
@@ -444,6 +442,8 @@ def get_media_file_detail(
         reveal_hold_uuids: Include the organization hold uuids in ``hold`` (the caller
             administers the file's organization). Who holds the file is shown to everyone.
         tag_rights: The request's tag write rights, reported as each tag's ``can_write``.
+        organization_id: Tenant the request is scoped to.
+        redact: Redaction mode requested by the caller.
 
     Returns:
         MediaFileDetail object with all computed and formatted data

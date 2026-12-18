@@ -92,8 +92,7 @@ def search_transcripts(
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> dict[str, Any]:
-    """
-    Google-style hybrid search across all transcripts.
+    """Google-style hybrid search across all transcripts.
 
     Returns results grouped by file with timestamped occurrences.
     Uses BM25 + vector search with Reciprocal Rank Fusion (RRF).
@@ -108,6 +107,14 @@ def search_transcripts(
         date_to: Optional end date filter.
         sort_by: Sort field - relevance, upload_time, completed_at, filename, duration, file_size.
         sort_order: Sort direction - asc or desc.
+        ctx: Request context (user, tenant and role).
+        db: Database session.
+        filters: Shared search filter parameters.
+        request: The incoming request.
+        response: The outgoing response, for headers and cookies.
+        result_type: Deprecated; superseded by ``sources`` (issue #760).
+        search_mode: Search mode: hybrid or keyword.
+        sources: Which result sources to search; wins over ``result_type`` when both are supplied.
 
     Returns:
         Search results grouped by file with highlighted snippets.
@@ -413,8 +420,7 @@ def search_suggestions(
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),  # preserve the is_active gate
 ) -> list[dict[str, Any]]:
-    """
-    Auto-complete suggestions as user types.
+    """Auto-complete suggestions as user types.
 
     Returns ranked suggestions from title prefix matches,
     speaker name matches, and frequent content terms.
@@ -427,6 +433,8 @@ def search_suggestions(
     Args:
         q: Search prefix text.
         limit: Maximum number of suggestions.
+        ctx: Request context (user, tenant and role).
+        db: Database session.
 
     Returns:
         List of suggestion items with type and text.
@@ -465,6 +473,8 @@ def search_did_you_mean(
 
     Args:
         q: The query that found few or no results.
+        ctx: Request context (user, tenant and role).
+        db: Database session.
 
     Returns:
         ``{"suggestion": {"text", "highlighted"} | null}``.

@@ -35,7 +35,6 @@ def _handle_retry_action(
     after the single-file route was hardened (issue #545-adjacent — a fix landed on
     fewer than every route reachable for the same action).
     """
-
     db_file = get_file_by_id(db, file_id)
     if not db_file:
         return BulkActionResult(
@@ -112,7 +111,6 @@ def _handle_reprocess_action(
     ceiling on every future retry of the file too, including through the routes that
     do enforce it.
     """
-
     db_file = get_file_by_id(db, file_id)
     if not db_file:
         return BulkActionResult(

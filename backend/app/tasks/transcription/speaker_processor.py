@@ -1,3 +1,5 @@
+"""Speaker-creation helpers for the transcription pipeline."""
+
 import logging
 import uuid as uuid_module
 from datetime import UTC
@@ -19,8 +21,7 @@ _FALLBACK_SPEAKER = "SPEAKER_00"
 
 
 def normalize_speaker_label(speaker_id: str | None) -> str:
-    """
-    Normalize speaker labels to ensure consistent format (SPEAKER_XX).
+    """Normalize speaker labels to ensure consistent format (SPEAKER_XX).
 
     Delegates to the canonical ``app.services.asr.base.normalize_speaker_label``
     — the implementation every ASR/diarization provider already normalizes
@@ -45,8 +46,7 @@ def normalize_speaker_label(speaker_id: str | None) -> str:
 
 
 def extract_unique_speakers(segments: list[dict[str, Any]]) -> set[str]:
-    """
-    Extract unique speaker IDs from transcription segments.
+    """Extract unique speaker IDs from transcription segments.
 
     Segments whose ``speaker`` field is None (e.g. from cloud providers that don't
     support diarization) are assigned the canonical fallback label ``SPEAKER_00``
@@ -80,8 +80,7 @@ def extract_unique_speakers(segments: list[dict[str, Any]]) -> set[str]:
 def create_or_get_speaker(
     db: Session, user_id: int, media_file_id: int, speaker_label: str
 ) -> Speaker:
-    """
-    Create a new speaker or get existing one from database for a specific file.
+    """Create a new speaker or get existing one from database for a specific file.
 
     Args:
         db: Database session
@@ -148,8 +147,7 @@ def create_or_get_speaker(
 def create_speaker_mapping(
     db: Session, user_id: int, media_file_id: int, unique_speakers: set[str]
 ) -> dict[str, int]:
-    """
-    Create a mapping of speaker labels to database IDs for a specific file.
+    """Create a mapping of speaker labels to database IDs for a specific file.
 
     Args:
         db: Database session
@@ -182,8 +180,7 @@ def create_speaker_mapping(
 def process_segments_with_speakers(
     segments: list[dict[str, Any]], speaker_mapping: dict[str, int]
 ) -> list[dict[str, Any]]:
-    """
-    Process transcription segments and add speaker database IDs.
+    """Process transcription segments and add speaker database IDs.
 
     Args:
         segments: List of transcription segments from WhisperX
@@ -214,18 +211,18 @@ def process_segments_with_speakers(
 
         # Process word-level timestamps (always available from faster-whisper
         # native word_timestamps=True)
-        words_data = []
+        words_data: list[dict[str, Any]] = []
         if "words" in segment:
-            for word in segment["words"]:
-                if "start" in word and "end" in word:
-                    words_data.append(
-                        {
-                            "word": word.get("word", ""),
-                            "start": word.get("start", 0.0),
-                            "end": word.get("end", 0.0),
-                            "score": word.get("score", 1.0),
-                        }
-                    )
+            words_data.extend(
+                {
+                    "word": word.get("word", ""),
+                    "start": word.get("start", 0.0),
+                    "end": word.get("end", 0.0),
+                    "score": word.get("score", 1.0),
+                }
+                for word in segment["words"]
+                if "start" in word and "end" in word
+            )
 
         # Create processed segment
         processed_segment = {
@@ -247,8 +244,7 @@ def mark_overlapping_segments(
     segments: list[dict[str, Any]],
     overlap_regions: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """
-    Mark segments that occur during overlapping speech regions.
+    """Mark segments that occur during overlapping speech regions.
 
     Uses NumPy vectorized operations for O(1) overlap detection instead of O(n*m) nested loops.
     Segments with time overlap with detected overlap regions are grouped together
@@ -291,7 +287,7 @@ def mark_overlapping_segments(
     region_ends = np.array([r["end"] for r in overlap_regions], dtype=np.float64)
 
     # Vectorized overlap detection using broadcasting
-    # Shape: (num_segments, num_regions)
+    # The matrix has one row per segment and one column per region.
     # Overlap occurs when: seg_start < region_end AND seg_end > region_start
     overlaps_matrix = (seg_starts[:, np.newaxis] < region_ends) & (
         seg_ends[:, np.newaxis] > region_starts
@@ -318,8 +314,9 @@ def mark_overlapping_segments(
     for i, region_idx in enumerate(valid_region_indices):
         overlapping_indices = np.where(overlaps_matrix[:, region_idx])[0]
         group_id = group_ids[i]
-        for seg_idx in overlapping_indices:
-            assignments.append((int(seg_idx), group_id, int(region_idx)))
+        assignments.extend(
+            (int(seg_idx), group_id, int(region_idx)) for seg_idx in overlapping_indices
+        )
 
     # Vectorized confidence calculation for all assignments at once
     if assignments:

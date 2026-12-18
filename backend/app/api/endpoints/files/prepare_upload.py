@@ -1,3 +1,5 @@
+"""Prepare an upload: create the placeholder record before the bytes arrive."""
+
 import logging
 import uuid as uuid_lib
 from typing import Any
@@ -44,6 +46,7 @@ router = APIRouter()
 
 class FileMetadata:
     """Lightweight class containing essential file information without the actual file content.
+
     Used for creating database records before the actual file upload starts.
 
     Attributes:
@@ -59,6 +62,7 @@ class FileMetadata:
         content_type: str,
         extracted_from_video: dict[str, Any] | None = None,
     ):
+        """Hold the identifying metadata of the file about to be uploaded."""
         self.filename = filename
         self.content_type = content_type
         self.file_hash: str | None = None
@@ -187,8 +191,8 @@ async def prepare_upload(
     ctx: MediaSubmitContext,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """
-    Prepare for a file upload by creating a MediaFile record and returning the file ID.
+    """Prepare for a file upload by creating a MediaFile record and returning the file ID.
+
     This allows the frontend to track the file ID before the actual upload begins.
 
     If a file hash is provided, check if a duplicate file already exists. When

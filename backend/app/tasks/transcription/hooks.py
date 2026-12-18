@@ -44,6 +44,12 @@ class QuotaExceededError(DomainError):
     status_code = 402
 
     def __init__(self, detail: str = "Transcription quota exceeded", hours_over: float = 0.0):
+        """Create the error.
+
+        Args:
+            detail: Message returned to the client.
+            hours_over: Hours by which the quota is exceeded.
+        """
         super().__init__(detail)
         self.hours_over = hours_over
 
@@ -68,6 +74,12 @@ class DispatchBlockedError(DomainError):
     status_code = 403
 
     def __init__(self, detail: str | dict = "Transcription blocked", status_code: int = 403):
+        """Create the error.
+
+        Args:
+            detail: Message or structured body returned to the client.
+            status_code: HTTP status code to answer with.
+        """
         super().__init__(detail)
         self.status_code = status_code
 
@@ -82,6 +94,12 @@ class LegalAcceptanceRequiredError(DispatchBlockedError):
     """
 
     def __init__(self, code: str, document_keys: tuple[str, ...] | list[str] = ()):
+        """Create the error.
+
+        Args:
+            code: Machine-readable refusal code.
+            document_keys: Legal documents the user has yet to accept.
+        """
         status_code = 503 if code == "legal_gate_unavailable" else 403
         super().__init__(
             detail={"code": code, "documents": list(document_keys)}, status_code=status_code
@@ -174,8 +192,11 @@ def fire_before_dispatch(ctx: DispatchContext) -> None:
 
 
 def fire_transcription_complete(ctx: CompletionContext) -> None:
-    """Run completion hooks. Failures are contained — metering problems must
-    never mark a successful transcription as failed."""
+    """Run completion hooks.
+
+    Failures are contained — metering problems must never mark a successful transcription as
+    failed.
+    """
     for hook in _transcription_complete_hooks:
         try:
             hook(ctx)

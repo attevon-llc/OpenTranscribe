@@ -1,5 +1,6 @@
-"""Operator-triggered re-embed of files stranded text-only by a neural-search degraded
-window (issue #626, the follow-up to #625's neural-search-availability retry/backoff).
+"""Operator-triggered re-embed of files stranded text-only by a neural-search degraded window.
+
+Issue #626, the follow-up to #625's neural-search-availability retry/backoff.
 
 A degraded window means the neural ingest pipeline was unavailable at index time, so
 ``index_transcript_chunks`` wrote chunk-plane documents with ``embedding_model = None`` —
@@ -47,6 +48,7 @@ def _reembed_degraded_files(self: Any, triggered_by: int, limit: int = 500) -> d
     (locked, task-registered).
 
     Args:
+        self: The bound Celery task instance.
         triggered_by: The admin user id who requested this run (recorded on the Task row;
             this is a corpus-wide operation with no single owning file, hence the
             ``media_file_id=None`` widening in ``task_status.create_task_record``).

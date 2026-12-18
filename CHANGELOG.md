@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Audit log paging is by cursor.** `GET /admin/audit-logs` and `GET /org-admin/audit-logs` take an opaque `cursor` and return `next_cursor` (null on the last page) instead of `offset`; a malformed cursor is a 422. Paging no longer stops at 10,000 events or slows with depth. `total` is counted up to 10,000.
+
 ## [0.7.0] - 2026-12-08
 
 This release combines what was planned as three releases. Speech and media processing moves into

@@ -1,6 +1,6 @@
 # services/search/indexing — per-plane write paths of `TranscriptIndexingService`
 
-`TranscriptIndexingService` (in `../indexing_service.py`) is composed from mixins here:
+`TranscriptIndexingService` (in `services/search/indexing_service.py`) is composed from mixins here:
 `chunk_plane` (delete / erasure count / stale-tail prune), `digest_plane`, `summary_plane`,
 over `bulk` (bulk write + transient retry, `_suspended_refresh_for_large_index`) and `orphans`
 (the realtime `mget` orphan walk shared by the three prunes, issue #435).

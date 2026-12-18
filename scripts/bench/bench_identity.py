@@ -158,7 +158,7 @@ def host_identity(
     except IdentityError:
         docker = None
     coord = os.environ.get('HOST_COORD_DIR', '').strip()
-    home = os.path.expanduser(coord) if coord else None
+    home = str(Path(coord).expanduser()) if coord else None
     return {
         'cpu_model': models[0].strip() if models else None,
         'cpu_threads': len(models),
@@ -223,6 +223,7 @@ def extended_identity(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Collect the bench identity record and write it as JSON."""
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--gpu', type=int, help='GPU index (nvidia-smi / PCI order); omit for CPU-only')
     ap.add_argument(

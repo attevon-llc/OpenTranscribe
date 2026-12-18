@@ -17,8 +17,7 @@ class LLMChunkingMixin(LLMHost):
         return self._estimate_tokens(text)
 
     def _estimate_tokens(self, text: str) -> int:
-        """
-        Estimate token count using more accurate heuristics.
+        """Estimate token count using more accurate heuristics.
 
         This method provides a reasonable approximation for OpenAI-style tokenization
         without requiring the tiktoken library. The estimation is conservative to
@@ -108,9 +107,7 @@ class LLMChunkingMixin(LLMHost):
     def _chunk_transcript_intelligently(
         self, transcript: str, chunk_overlap: int = 200
     ) -> list[str]:
-        """
-        Split transcript into intelligent chunks using ONLY user's max_tokens setting
-        """
+        """Split transcript into intelligent chunks using ONLY user's max_tokens setting."""
         # Reserve the ACTUAL response budget, not a flat guess -- this used to subtract a
         # flat 2000 regardless of self.response_tokens (up to 16384), so a transcript sized
         # to "fit" here could still overflow the model's real context once the requested

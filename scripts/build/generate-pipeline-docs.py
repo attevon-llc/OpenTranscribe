@@ -28,7 +28,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import os
-import subprocess  # runs two of this repo's own scripts with fixed argv  # nosec B404
+import subprocess  # nosec B404 -- runs two of this repo's own scripts with fixed argv
 import sys
 import tempfile
 from collections.abc import Callable
@@ -63,7 +63,7 @@ def _table(header: list[str], rows: list[list[str]]) -> str:
 
 
 def _script_rows(*argv: str) -> list[list[str]]:
-    out = subprocess.run(  # fixed argv, repo-local script  # nosec B603
+    out = subprocess.run(  # nosec B603 -- fixed argv, repo-local script
         list(argv), cwd=REPO_ROOT, check=True, capture_output=True, text=True
     ).stdout
     return [line.split('\t') for line in out.splitlines() if line.strip()]
@@ -95,6 +95,7 @@ def _tags(capability: str, platforms: list[str]) -> str:
 
 
 def render_images() -> str:
+    """Render the Docker image and platform table from the build and scan scripts."""
     repos = dict(_script_rows('./scripts/security/security-scan.sh', 'list-repos'))
     rows = []
     for component, capability, platforms in _script_rows(
@@ -122,6 +123,7 @@ _TIMING_LABEL = {'word': 'word timing', 'segment': 'segment timing', 'none': 'no
 
 
 def render_provider_speakers() -> str:
+    """Render the table of speaker-detection options each ASR provider supports."""
     _prepare_environment()
     from app.services.asr.catalog import ASR_PROVIDER_CATALOG
     from app.services.asr.factory import ASRProviderFactory
@@ -330,6 +332,7 @@ def render_model_licences() -> str:
 
 
 def render_validity_matrix() -> str:
+    """Render the transcription by speaker-detection validity matrix from the pipeline planner."""
     _prepare_environment()
     header = ['Transcription \\ Speaker detection'] + [title for _s, title in COLUMNS]
     parts = [
@@ -376,6 +379,7 @@ def drift(out_dir: Path = OUT_DIR, generated: dict[str, str] | None = None) -> l
 
 
 def main() -> int:
+    """Write the generated pipeline docs, or verify they are current in check mode."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--write', action='store_true', help='regenerate the partials')

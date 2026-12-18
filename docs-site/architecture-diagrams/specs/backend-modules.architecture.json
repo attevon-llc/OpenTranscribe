@@ -12,14 +12,14 @@
     ]
   },
   "components": [
-    { "id": "api", "type": "backend", "label": "api/", "sublabel": "~45 routers", "pos": [80, 120], "size": [150, 64] },
+    { "id": "api", "type": "backend", "label": "api/", "sublabel": "37 endpoint packages", "pos": [80, 120], "size": [150, 64] },
     { "id": "auth", "type": "security", "label": "auth/", "sublabel": "sessions, MFA, SSO", "pos": [440, 120], "size": [150, 64] },
     { "id": "schemas", "type": "backend", "label": "schemas/", "sublabel": "Pydantic contracts", "pos": [800, 120], "size": [150, 64] },
-    { "id": "services", "type": "backend", "label": "services/", "sublabel": "asr, chat, search + 6 more", "pos": [440, 280], "size": [150, 70] },
+    { "id": "services", "type": "backend", "label": "services/", "sublabel": "47 domain packages", "pos": [440, 280], "size": [150, 70] },
     { "id": "tasks", "type": "messagebus", "label": "tasks/", "sublabel": "Celery jobs", "pos": [80, 280], "size": [150, 64] },
     { "id": "models", "type": "database", "label": "models/", "sublabel": "SQLAlchemy ORM", "pos": [440, 440], "size": [150, 64] },
     { "id": "db", "type": "database", "label": "db/", "sublabel": "session + base", "pos": [800, 440], "size": [150, 64] },
-    { "id": "core", "type": "backend", "label": "core/", "sublabel": "config, celery.py", "pos": [80, 440], "size": [150, 64] },
+    { "id": "core", "type": "backend", "label": "core/", "sublabel": "config, celery, queues", "pos": [80, 440], "size": [150, 64] },
     { "id": "utils", "type": "backend", "label": "utils/", "sublabel": "shared helpers", "pos": [800, 280], "size": [150, 64] }
   ],
   "connections": [
@@ -36,6 +36,6 @@
   "cards": [
     { "dot": "cyan", "title": "Two callers, one services layer", "items": ["FastAPI routers (sync request) and Celery tasks (async job) both call into services/ — no duplicated business logic", "This is exactly the layering pyreverse's astroid crash prevented it from ever showing"] },
     { "dot": "rose", "title": "auth/ is not just another router group", "items": ["Sessions, MFA, OIDC/LDAP/SCIM, privilege model — role∈{user,admin,super_admin} is the sole authz truth repo-wide"] },
-    { "dot": "emerald", "title": "9 top-level packages, not 1 flat api/", "items": ["services/ alone has 9 subpackages (asr, chat, search, redaction, watch_sources, diarization, documents, ingest_artifacts, opensearch_service)"] }
+    { "dot": "emerald", "title": "Domain packages, not one flat api/", "items": ["services/ alone has 47 domain packages (asr, chat, search, redaction, watch_sources, diarization, speakers, holds, takedown, playback, ingest_artifacts, opensearch_service and more)"] }
   ]
 }

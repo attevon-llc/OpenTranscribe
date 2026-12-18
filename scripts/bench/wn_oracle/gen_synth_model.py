@@ -53,6 +53,7 @@ def corpus(seed: int, lines: int = 4000) -> list[str]:
 
 
 def build_tokenizer(layout: dict, seed: int, path: Path) -> None:
+    """Train a small byte-level BPE tokenizer for the synthetic model and save it to ``path``."""
     from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
 
     tok = Tokenizer(models.BPE())
@@ -117,6 +118,7 @@ def eot_row(model, layout: dict, seed: int):
 
 
 def build_model(layout: dict, seed: int, init_std: float, timestamp_scale: float):
+    """Build the seeded, randomly initialised tiny Whisper model for ``layout``."""
     import torch
     from transformers import GenerationConfig, WhisperConfig, WhisperForConditionalGeneration
 
@@ -171,6 +173,7 @@ def build_model(layout: dict, seed: int, init_std: float, timestamp_scale: float
 
 
 def main() -> None:
+    """Write the synthetic Whisper model and tokenizer under ``--out``."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

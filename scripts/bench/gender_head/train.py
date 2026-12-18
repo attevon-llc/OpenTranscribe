@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from sklearn.model_selection import GroupKFold
@@ -41,7 +41,7 @@ class Labelled:
     @property
     def is_male(self) -> np.ndarray:
         """Return a boolean array that is true where the label is male."""
-        return self.sex == 'M'
+        return cast(np.ndarray, self.sex == 'M')
 
     def __len__(self) -> int:
         """Return the number of rows."""

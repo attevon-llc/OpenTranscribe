@@ -214,9 +214,9 @@ def word_positions(run: Run, session: int) -> dict[tuple[int, int], Word]:
             committed[utt] = max(committed[utt], base + len(items))
         else:
             for index in range(base + len(items), shown_to[utt]):
-                word = words.get((utt, index))
-                if word and word.final is None and word.shown and word.shown[-1][1] is not None:
-                    word.show(us, None, word.shown[-1][2])
+                seen = words.get((utt, index))
+                if seen and seen.final is None and seen.shown and seen.shown[-1][1] is not None:
+                    seen.show(us, None, seen.shown[-1][2])
             shown_to[utt] = base + len(items)
     return dict(sorted(words.items()))
 
@@ -234,7 +234,9 @@ def reference_ends(
     ``difflib.SequenceMatcher`` over normalised text. Returns ``(ends, final words)``.
     """
     finals = [(key, word.final) for key, word in words.items() if word.final is not None]
-    info = next((s for s in run.plan.get('sessions', []) if int(s.get('index', -1)) == session), {})
+    info: dict[str, Any] = next(
+        (s for s in run.plan.get('sessions', []) if int(s.get('index', -1)) == session), {}
+    )
     path = ref_dir / f'{info.get("recording_id", "")}.json'
     if not finals or not path.is_file():
         return {}, len(finals)
@@ -371,7 +373,7 @@ def _identity(run: Run, session: int, truth: dict[str, str]) -> tuple[list[float
     high = right = 0
     for us, ev in run.events.get(session, []):
         kind, speaker = ev.get('type'), ev.get('speaker')
-        if kind == 'speaker':
+        if kind == 'speaker' and speaker is not None:
             heard[int(speaker)] = float(ev.get('first_heard', 0))
         elif kind in ('speaker_identity', 'speaker_suggestion') and speaker is not None:
             first.setdefault(int(speaker), us)

@@ -51,9 +51,11 @@ class UserMediaSource(
 
     @property
     def has_credentials(self) -> bool:
+        """Whether both a username and a password are stored."""
         return bool(self.username and self.password)
 
     def __repr__(self) -> str:
+        """Render the source without its credentials, for logs."""
         return (
             f"<UserMediaSource(user_id={self.user_id}, hostname={self.hostname!r}, "
             f"provider={self.provider_type})>"

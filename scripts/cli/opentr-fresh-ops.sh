@@ -286,7 +286,7 @@ fresh_destroy() {
     # (root, on a host with no subuid mapping for that gid) — it fails AND leaves every byte in
     # place, but the `|| true` swallowed that as if there had been nothing to do, so the success
     # line below printed while the tree stayed on disk (adversarial-audit finding: the #347
-    # leak). Retry once with the same docker-busybox chown fix_model_cache_permissions uses for
+    # leak). Retry once with the same helper-container chown fix_model_cache_permissions uses for
     # the identical ownership hazard, then report what is ACTUALLY true on disk — never a
     # fixed success line regardless of outcome.
     local engine_dir_left=""
@@ -295,8 +295,8 @@ fresh_destroy() {
         if [ -d "$engine_dir" ] && command -v docker &>/dev/null; then
             local dir_abs
             dir_abs="$(cd "$engine_dir" && pwd)"
-            docker run --rm -v "${dir_abs}:/reclaim" busybox:latest \
-                chown -R "$(id -u):$(id -g)" /reclaim >/dev/null 2>&1 || true
+            docker run --rm --entrypoint chown --user 0:0 -v "${dir_abs}:/reclaim" "$OT_HELPER_IMAGE" \
+                -R "$(id -u):$(id -g)" /reclaim >/dev/null 2>&1 || true
             rm -rf "$engine_dir" 2>/dev/null || true
         fi
         [ -d "$engine_dir" ] && engine_dir_left="$engine_dir"

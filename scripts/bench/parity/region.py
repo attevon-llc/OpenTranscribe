@@ -9,6 +9,8 @@ reads as a catastrophic regression. Every scorer therefore crops BOTH sides to
 
 from __future__ import annotations
 
+from typing import cast
+
 from parity.normalize import Token
 
 
@@ -26,7 +28,7 @@ def effective_region(scored: tuple[float, float], duration_s: float | None) -> t
 def _midpoint(tok: Token) -> float | None:
     if tok.start is None:
         return None
-    return (tok.start + (tok.end if tok.end is not None else tok.start)) / 2.0
+    return cast(float | None, (tok.start + (tok.end if tok.end is not None else tok.start)) / 2.0)
 
 
 def crop_tokens(tokens: list[Token], region: tuple[float, float]) -> list[Token]:

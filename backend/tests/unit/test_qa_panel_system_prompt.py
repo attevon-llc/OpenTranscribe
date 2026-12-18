@@ -78,16 +78,13 @@ def test_the_prompt_is_seeded_as_a_selectable_system_default() -> None:
 
     seeded: list[dict] = []
 
-    class _Query:
-        def filter(self, *a, **kw):
-            return self
-
-        def first(self):
-            return None  # nothing exists yet, so every prompt is created
+    class _Rows:
+        def all(self):
+            return []  # nothing exists yet, so every prompt is created
 
     class _Session:
-        def query(self, *a, **kw):
-            return _Query()
+        def scalars(self, *a, **kw):
+            return _Rows()
 
         def add(self, obj):
             seeded.append(

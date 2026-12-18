@@ -68,6 +68,7 @@ class GoldItem:
 
     @property
     def located(self) -> bool:
+        """Whether the summary has a start time."""
         return self.start_time is not None
 
 

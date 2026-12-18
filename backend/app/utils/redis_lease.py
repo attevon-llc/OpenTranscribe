@@ -46,6 +46,7 @@ class LeaseHeartbeat:
     """
 
     def __init__(self, lock: Lock, *, ttl: float, max_hold: float | None, name: str) -> None:
+        """Wrap ``lock`` with a time to live and a maximum hold time."""
         self._lock = lock
         self._interval = max(ttl / BEATS_PER_TTL, 0.05)
         self._max_hold = max_hold

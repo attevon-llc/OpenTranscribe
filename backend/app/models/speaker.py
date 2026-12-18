@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
 
 class SpeakerProfile(OwnerSinceMixin, Base):
-    """Global speaker profile that can be identified across multiple media files"""
+    """Global speaker profile that can be identified across multiple media files."""
 
     __tablename__ = "speaker_profile"
 
@@ -162,7 +162,7 @@ class SpeakerProfile(OwnerSinceMixin, Base):
 
 
 class Speaker(OwnerSinceMixin, Base):
-    """Speaker instance within a specific media file"""
+    """Speaker instance within a specific media file."""
 
     __tablename__ = "speaker"
 
@@ -325,7 +325,7 @@ class Speaker(OwnerSinceMixin, Base):
 
 
 class SpeakerCollection(OwnerSinceMixin, Base):
-    """Collection of speaker profiles for organization"""
+    """Collection of speaker profiles for organization."""
 
     __tablename__ = "speaker_collection"
 
@@ -368,7 +368,7 @@ class SpeakerCollection(OwnerSinceMixin, Base):
 
 
 class SpeakerCollectionMember(Base):
-    """Members of a speaker collection"""
+    """Members of a speaker collection."""
 
     __tablename__ = "speaker_collection_member"
 
@@ -482,7 +482,7 @@ class SpeakerClusterMember(Base):
 
 
 class SpeakerMatch(Base):
-    """Cross-references between similar speakers across different media files"""
+    """Cross-references between similar speakers across different media files."""
 
     __tablename__ = "speaker_match"
 

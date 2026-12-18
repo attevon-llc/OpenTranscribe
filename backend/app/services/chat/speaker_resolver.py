@@ -1,4 +1,4 @@
-"""Deterministic, Postgres-only speaker-mention resolution (issue #403 family).
+r"""Deterministic, Postgres-only speaker-mention resolution (issue #403 family).
 
 Matches a name typed in the question text ("what did Dana say about pricing?")
 against the caller's *accessible* speaker roster, purely with SQL + string
@@ -19,7 +19,7 @@ candidate names instead of guessing.
 capitalization conventions (``extract_candidates``) still drive the original
 track. A second track (``extract_script_aware_candidates``) covers scripts
 where capitalization carries no signal at all: scriptio-continua scripts
-(CJK ideographs, kana, Thai/Lao/Myanmar/Khmer — no word boundaries, so ``\\b``
+(CJK ideographs, kana, Thai/Lao/Myanmar/Khmer — no word boundaries, so ``\b``
 never matches inside them) extract as maximal same-script RUNS instead of
 words, and spaced-but-caseless scripts (Hangul, Arabic, Hebrew, Devanagari)
 extract as ordinary whitespace tokens with no common-word/sentence-initial
@@ -166,8 +166,10 @@ def resolve_speaker_mentions(
     file_uuids: list[str] | None = None,
     roster: Roster | None = None,
 ) -> SpeakerMentionResolution:
-    """Resolve every name candidate in ``question`` against a roster scoped
-    to those SAME candidates (issue #524).
+    """Resolve every name candidate in ``question`` against a candidate-scoped roster.
+
+    Resolve every name candidate in ``question`` against a roster scoped to those SAME
+    candidates (issue #524).
 
     Candidates come from both extraction tracks — :func:`extract_candidates`
     (Latin capitalization) and :func:`extract_script_aware_candidates`

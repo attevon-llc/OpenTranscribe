@@ -71,8 +71,8 @@ fresh_prepare_owned_dir() {
     owner=$(stat -c '%u' "$dir" 2>/dev/null || stat -f '%u' "$dir" 2>/dev/null || echo "unknown")
     [ "$owner" = "1000" ] && return 0
     if command -v docker &>/dev/null &&
-        docker run --rm -v "$dir:/models" busybox:latest \
-            sh -c "chown -R ${CONTAINER_UID_GID:-1000:999} /models && chmod -R 755 /models" \
+        docker run --rm --entrypoint sh --user 0:0 -v "$dir:/models" "$OT_HELPER_IMAGE" \
+            -c "chown -R ${CONTAINER_UID_GID:-1000:999} /models && chmod -R 755 /models" \
             >/dev/null 2>&1; then
         return 0
     fi

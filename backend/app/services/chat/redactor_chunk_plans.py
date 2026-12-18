@@ -104,6 +104,7 @@ def _effective_cfg_for_owner(
         requester_cfg: The already-resolved requester policy.
         owner_cache: Memoizes one owner id's resolved policy across every
             chunk/digest from the same file within this ``_gather`` call.
+        owner_organization_id: The scan row's own tenant, or None.
 
     Returns:
         ``union_effective_config(requester_cfg, owner_cfg)`` — see that

@@ -41,6 +41,7 @@ def _resolve_output_policy(
         organization_id: The requester's active tenant scope, threaded into
             ``resolve_effective_config`` so a registered per-org redaction
             floor (issue #982/#987) is actually consulted (#988).
+        user_id: The requesting user's id.
     """
     from app.db.session_utils import session_scope
     from app.services.redaction.config import resolve_effective_config

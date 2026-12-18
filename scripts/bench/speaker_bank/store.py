@@ -64,10 +64,12 @@ def default_root() -> Path:
 
 
 def sha256_bytes(data: bytes) -> str:
+    """Return the hex SHA-256 of ``data``."""
     return hashlib.sha256(data).hexdigest()
 
 
 def sha256_file(path: Path) -> str:
+    """Return the hex SHA-256 of a file, read in 1 MiB blocks."""
     digest = hashlib.sha256()
     with path.open('rb') as fh:
         for block in iter(lambda: fh.read(1 << 20), b''):
@@ -89,6 +91,7 @@ def dump_jsonl(rows: Iterable[dict[str, Any]]) -> bytes:
 
 
 def parse_jsonl(data: bytes) -> list[dict[str, Any]]:
+    """Parse JSON Lines bytes into records, skipping blank lines."""
     return [json.loads(line) for line in data.decode().splitlines() if line.strip()]
 
 
@@ -99,6 +102,7 @@ class Layout:
     root: Path
 
     def labels(self, dataset: str, recording_id: str) -> Path:
+        """Return the path of a recording's labels file."""
         return self.root / 'labels' / dataset / f'{recording_id}.labels.jsonl'
 
     def attributes(self, dataset: str) -> Path:
@@ -106,15 +110,19 @@ class Layout:
         return self.root / 'labels' / 'attributes' / f'{dataset}.participants.jsonl'
 
     def key_dir(self, key_id: str) -> Path:
+        """Return the directory holding one key set."""
         return self.root / 'sets' / key_id
 
     def key_json(self, key_id: str) -> Path:
+        """Return the path of a key set's ``KEY.json``."""
         return self.key_dir(key_id) / 'KEY.json'
 
     def recording_file(self, key_id: str, dataset: str, recording_id: str, suffix: str) -> Path:
+        """Return the path of one recording's file of the given suffix in a key set."""
         return self.key_dir(key_id) / dataset / f'{recording_id}.{suffix}'
 
     def relative(self, path: Path) -> str:
+        """Return ``path`` relative to the bank root, with forward slashes."""
         return path.relative_to(self.root).as_posix()
 
 
@@ -147,7 +155,7 @@ def publish(layout: Layout, path: Path, data: bytes) -> bool:
 
 
 def tensors_bytes(tensors: dict[str, np.ndarray], metadata: dict[str, str]) -> bytes:
-    """safetensors bytes of ``tensors`` with string ``metadata`` in the header."""
+    """Safetensors bytes of ``tensors`` with string ``metadata`` in the header."""
     return st_save({k: np.ascontiguousarray(v) for k, v in tensors.items()}, metadata=metadata)
 
 

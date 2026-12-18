@@ -41,6 +41,7 @@ class DiarizationNotConfiguredError(RuntimeError):
     MESSAGE = DIARIZATION_NOT_CONFIGURED_MESSAGE
 
     def __init__(self) -> None:
+        """Initialize the DiarizationNotConfiguredError."""
         super().__init__(self.MESSAGE)
 
 

@@ -35,9 +35,11 @@ class VideoProcessingHost:
             include_speakers: bool = True,
             *,
             redaction_fingerprint: str,
-        ) -> str: ...
+        ) -> str:
+            """Return the cache key of a processed video."""
 
-        def is_video_cached(self, cache_key: str) -> bool: ...
+        def is_video_cached(self, cache_key: str) -> bool:
+            """Return whether the processed video is already cached."""
 
         def _send_download_progress_sync(
             self,

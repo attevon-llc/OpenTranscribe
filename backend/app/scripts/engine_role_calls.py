@@ -11,7 +11,6 @@ app's own typed error carrying the engine's text.
 
 from __future__ import annotations
 
-import os
 import shutil
 import uuid
 from pathlib import Path
@@ -116,7 +115,7 @@ def call_transcribe_diarize(audio: Path) -> str:
     # The engine parses job_id and file_ref as UUIDs (grpc/convert.rs `job_spec`).
     job_id = str(uuid.uuid4())
     staged = Path(resolve_engine_shared_volume_path()) / f"engine-role-probe-{job_id}.wav"
-    os.makedirs(staged.parent, exist_ok=True)
+    staged.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(audio, staged)
     try:
         client = get_client()

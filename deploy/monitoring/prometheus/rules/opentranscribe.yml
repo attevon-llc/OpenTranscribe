@@ -22,6 +22,8 @@ groups:
       # worker target is down by design. `and on() (count(... == 1) > 0)` keeps this
       # silent until at least one worker is being scraped, so it flags a worker that
       # stopped answering rather than a deployment that never enabled the port.
+      # Targets are discovered by DNS (prometheus.yml), so a worker service the layout runs
+      # at zero replicas has no series here and cannot fire it.
       - alert: WorkerMetricsTargetDown
         expr: |
           up{job="opentranscribe-workers"} == 0
@@ -31,7 +33,7 @@ groups:
           severity: warning
         annotations:
           summary: "A Celery worker stopped serving metrics"
-          description: "{{ $labels.instance }} is down while other workers are still scraped."
+          description: "{{ $labels.worker }} ({{ $labels.instance }}) is down while other workers are still scraped."
 
       - alert: HostMetricsDown
         expr: up{job="node-exporter"} == 0

@@ -1,5 +1,4 @@
-"""
-Pydantic schemas for OpenTranscribe API.
+"""Pydantic schemas for OpenTranscribe API.
 
 This package contains validation schemas for request/response models.
 """

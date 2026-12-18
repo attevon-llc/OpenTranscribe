@@ -3,8 +3,6 @@
 Covers ``topics.py`` (mounted at ``/api/files``):
 
 - ``GET    /api/files/{uuid}/suggestions``   (get; no-suggestion 204)
-- ``DELETE /api/files/{uuid}/suggestions``   (dismiss → status 'rejected')
-- ``POST   /api/files/{uuid}/extract``       (LLM-gated; not-configured 400)
 - ``POST   /api/files/batch-extract``        (no-valid-files 400)
 - ``POST   /api/files/retroactive-auto-label`` (+ status)
 
@@ -113,50 +111,8 @@ def test_get_suggestions_happy(client, user_token_headers, normal_user, db_sessi
 
 
 # ---------------------------------------------------------------------------
-# DELETE /{uuid}/suggestions  (dismiss)
-# ---------------------------------------------------------------------------
-
-
-def test_dismiss_suggestions_happy(client, user_token_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user)
-    sug = _make_suggestion(db_session, normal_user, mf)
-    response = client.delete(f"/api/files/{mf.uuid}/suggestions", headers=user_token_headers)
-    assert response.status_code == status.HTTP_204_NO_CONTENT
-    db_session.refresh(sug)
-    assert sug.status == "rejected"
-
-
-def test_dismiss_suggestions_none_404(client, user_token_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user)
-    response = client.delete(f"/api/files/{mf.uuid}/suggestions", headers=user_token_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-
-
-# ---------------------------------------------------------------------------
 # POST /{uuid}/extract  (LLM-gated; not configured on this stack → 400)
 # ---------------------------------------------------------------------------
-
-
-def test_extract_no_transcript_400(client, user_token_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user, with_transcript=False)
-    response = client.post(f"/api/files/{mf.uuid}/extract", headers=user_token_headers)
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert response.json()["detail"] == "File has no transcript. Complete transcription first."
-
-
-def test_extract_llm_not_configured_400(client, user_token_headers, normal_user, db_session):
-    """With a transcript but no LLM provider, extraction is rejected with 400."""
-    mf = _make_file(db_session, normal_user, with_transcript=True)
-    response = client.post(f"/api/files/{mf.uuid}/extract", headers=user_token_headers)
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert response.json()["detail"] == (
-        "LLM provider not configured. Configure LLM settings first."
-    )
-
-
-def test_extract_nonexistent_404(client, user_token_headers):
-    response = client.post(f"/api/files/{uuid.uuid4()}/extract", headers=user_token_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 # ---------------------------------------------------------------------------

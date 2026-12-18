@@ -82,21 +82,23 @@ scan_trivy_in_cache() {
     print_info "  - JSON: ${json_output}"
     print_info "  - Text: ${txt_output}"
 
-    # Check for CRITICAL vulnerabilities
-    local critical_count
-    local high_count
+    # The gate (ruling R2): HIGH and CRITICAL findings that have a published fix. The report keeps
+    # every finding; only the verdict ignores the unfixed ones, the same cut as
+    # `trivy --ignore-unfixed` (a finding with no FixedVersion).
+    # https://trivy.dev/docs/latest/guide/configuration/filtering/
+    local gate_count total_count
     local shape='type == "object" and has("SchemaVersion") and has("ArtifactName")'
-    critical_count=$(scan_report_count "${json_output}" "${shape}" \
-        '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL")] | length') ||
+    gate_count=$(scan_report_count "${json_output}" "${shape}" \
+        '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" or .Severity == "HIGH") | select((.FixedVersion // "") != "")] | length') ||
         return "${EXIT_COULD_NOT_SCAN}"
-    high_count=$(scan_report_count "${json_output}" "${shape}" \
-        '[.Results[]?.Vulnerabilities[]? | select(.Severity == "HIGH")] | length') ||
+    total_count=$(scan_report_count "${json_output}" "${shape}" \
+        '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" or .Severity == "HIGH")] | length') ||
         return "${EXIT_COULD_NOT_SCAN}"
 
-    print_info "Found ${critical_count} CRITICAL and ${high_count} HIGH severity vulnerabilities"
+    print_info "Found ${total_count} HIGH/CRITICAL vulnerabilities, ${gate_count} of them with a published fix"
 
-    if [ "${FAIL_ON_CRITICAL}" = "true" ] && [ "${critical_count}" -gt 0 ]; then
-        print_error "CRITICAL vulnerabilities found - scan failed"
+    if [ "${FAIL_ON_CRITICAL}" = "true" ] && [ "${gate_count}" -gt 0 ]; then
+        print_error "HIGH/CRITICAL vulnerabilities with a published fix found - scan failed"
         return 1
     fi
 

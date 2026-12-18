@@ -31,6 +31,7 @@ from app.services.privacy.redact_view import machine_identity_clauses
 
 
 def users_with_ids(db: Session, user_ids: Collection[int]) -> list[User]:
+    """The users with these ids."""
     return db.query(User).filter(User.id.in_(user_ids)).all()
 
 
@@ -68,6 +69,7 @@ def list_profiles(
 
 
 def profile_ids_owned_by(db: Session, user_id: int) -> set[int]:
+    """Ids of the profiles the user owns."""
     rows = db.query(SpeakerProfile.id).filter(SpeakerProfile.user_id == user_id).all()
     return {row[0] for row in rows}
 
@@ -107,6 +109,7 @@ def profile_media_instance_counts(
 
 
 def speakers_linked_to(db: Session, profile_id: int) -> list[Speaker]:
+    """Every speaker linked to the profile."""
     return db.query(Speaker).filter(Speaker.profile_id == profile_id).all()
 
 
@@ -122,6 +125,7 @@ def media_file_ids_linked_to(db: Session, profile_id: int) -> set[int]:
 
 
 def clusters_promoted_to(db: Session, profile_id: int) -> list[SpeakerCluster]:
+    """Every cluster promoted to the profile."""
     return (
         db.query(SpeakerCluster).filter(SpeakerCluster.promoted_to_profile_id == profile_id).all()
     )

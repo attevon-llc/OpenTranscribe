@@ -6,6 +6,7 @@ import logging
 import os
 import sys
 import time
+from pathlib import Path
 
 import redis
 import requests
@@ -32,7 +33,8 @@ from e2e_bench.stages import calculate_stages, collect_benchmark_data, collect_v
 logger = logging.getLogger(__name__)
 
 
-def main():
+def _build_parser() -> argparse.ArgumentParser:
+    """The command-line parser for the end-to-end transcription benchmark."""
     parser = argparse.ArgumentParser(
         description='E2E transcription benchmark',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -101,6 +103,143 @@ Examples:
         action='store_true',
         help='Disable TLS certificate verification (for self-signed certs)',
     )
+    return parser
+
+
+def _dispatch_upload(args, r, token: str, verify: bool) -> tuple[str, str, float] | None:
+    """Upload the fixture; returns ``(file_uuid, task_id, dispatch_time)`` or None on failure."""
+    print(f'  Uploading fixture: {args.fixture_file}')
+    dispatch_time = time.time()
+    try:
+        client_hash_elapsed, upload_resp, put_elapsed = upload_file_via_api(
+            args.backend_url, token, args.fixture_file, verify=verify
+        )
+    except (requests.RequestException, OSError) as e:
+        logger.exception('upload failed')
+        print(f'  Upload failed: {e}', file=sys.stderr)
+        return None
+    file_uuid = str(upload_resp.get('uuid') or upload_resp.get('id') or '')
+    if not file_uuid:
+        print('  Upload returned no UUID', file=sys.stderr)
+        return None
+    print(f'  Uploaded file {file_uuid} (hash={client_hash_elapsed:.1f}s, put={put_elapsed:.1f}s)')
+    # Brief delay to let the dispatch write hit Redis
+    time.sleep(1.5)
+    task_id = (
+        find_benchmark_task_id(r, dispatch_time, match_field='http_request_received')
+        or find_benchmark_task_id(r, dispatch_time)
+        or get_task_id_for_file_via_api(args.backend_url, file_uuid, token, verify=verify)
+    )
+    return file_uuid, task_id, dispatch_time
+
+
+def _print_iteration_feedback(stages: dict, vram_data: dict) -> None:
+    """Quick per-iteration summary of the stage timings and the VRAM profile."""
+    gpu_dur = stages.get('gpu_duration', 0)
+    pre_dur = stages.get('preprocess_duration', 0)
+    http_dur = stages.get('http_total_duration')
+    user_perc = stages.get('user_perceived_duration')
+    if http_dur is not None:
+        perc_fmt = f'{user_perc:.1f}s' if user_perc else 'n/a'
+        print(
+            f'  HTTP: {http_dur:.1f}s | Preprocess: {pre_dur:.1f}s | '
+            f'GPU: {gpu_dur:.1f}s | User-perceived: {perc_fmt}'
+        )
+    else:
+        print(
+            f'  Preprocess: {pre_dur:.1f}s | GPU: {gpu_dur:.1f}s | '
+            f'Gaps: {stages.get("preprocess_to_gpu_gap", 0):.1f}s + '
+            f'{stages.get("gpu_to_postprocess_gap", 0):.1f}s'
+        )
+    if vram_data:
+        print(f'  VRAM profile: {len(vram_data.get("steps", []))} steps captured')
+    else:
+        print('  VRAM profile: None (enable ENABLE_VRAM_PROFILING=true)')
+
+
+def _run_iteration(args, r, token: str, verify: bool, i: int) -> tuple[dict, dict] | None:
+    """Run one iteration; returns ``(result, vram_data)`` or None when it must be skipped."""
+    if args.mode == 'upload':
+        dispatched = _dispatch_upload(args, r, token, verify)
+        if dispatched is None:
+            return None
+        current_file_uuid, task_id, dispatch_time = dispatched
+    else:
+        current_file_uuid = args.file_uuid
+        print(f'  Triggering reprocess for {current_file_uuid}...')
+        dispatch_time = time.time()
+        trigger_reprocess(args.backend_url, current_file_uuid, token, verify=verify)
+        task_id = get_task_id_for_file(current_file_uuid)
+
+    if task_id:
+        print(f'  Task ID: {task_id}')
+
+    print('  Waiting for completion...')
+    wall_start = dispatch_time  # measure from dispatch/upload-start, not poll-start
+    success = poll_task_completion(
+        args.backend_url,
+        current_file_uuid,
+        token,
+        timeout=args.timeout,
+        verify=verify,
+    )
+    wall_elapsed = time.time() - wall_start
+
+    if not success:
+        print(f'  Skipping iteration {i + 1} (failed/timeout)')
+        return None
+
+    print(f'  Completed in {fmt_duration(wall_elapsed)}')
+
+    # Brief delay for Redis data propagation
+    time.sleep(3)
+
+    # Resolve benchmark task_id if not already known
+    if not task_id:
+        task_id = find_benchmark_task_id(r, dispatch_time)
+        if not task_id:
+            print('  WARNING: Could not resolve task_id from Redis or DB')
+            return None
+
+    bench_data = collect_benchmark_data(r, task_id)
+    vram_data = collect_vram_data(r, task_id)
+    stages = calculate_stages(bench_data)
+    result = {
+        'iteration': i + 1,
+        'task_id': task_id,
+        'file_uuid': current_file_uuid,
+        'wall_elapsed': wall_elapsed,
+        'raw_timestamps': bench_data,
+        'stages': stages,
+    }
+    _print_iteration_feedback(stages, vram_data)
+    return result, vram_data
+
+
+def _write_csv(path: str, all_results: list[dict]) -> None:
+    """Write one row per iteration: identity, wall time, then every stage duration."""
+    stage_names: set[str] = set()
+    for r_item in all_results:
+        stage_names.update(r_item.get('stages', {}).keys())
+    stage_keys = sorted(stage_names)
+
+    with Path(path).open('w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(['iteration', 'task_id', 'file_uuid', 'wall_elapsed'] + stage_keys)
+        for r_item in all_results:
+            row = [
+                r_item['iteration'],
+                r_item['task_id'],
+                r_item.get('file_uuid', ''),
+                f'{r_item["wall_elapsed"]:.3f}',
+            ]
+            row += [r_item['stages'].get(k, '') for k in stage_keys]
+            writer.writerow(row)
+
+
+def main():
+    """Parse arguments and run the end-to-end transcription benchmark."""
+    parser = _build_parser()
     args = parser.parse_args()
 
     if args.mode == 'reprocess' and not args.file_uuid:
@@ -144,112 +283,11 @@ Examples:
             time.sleep(INTER_ITERATION_WAIT)
 
         print(f'\n--- Iteration {i + 1}/{args.iterations} ---')
-
-        if args.mode == 'upload':
-            print(f'  Uploading fixture: {args.fixture_file}')
-            dispatch_time = time.time()
-            try:
-                client_hash_elapsed, upload_resp, put_elapsed = upload_file_via_api(
-                    args.backend_url, token, args.fixture_file, verify=verify
-                )
-            except (requests.RequestException, OSError) as e:
-                logger.exception('upload failed')
-                print(f'  Upload failed: {e}', file=sys.stderr)
-                continue
-            current_file_uuid = str(upload_resp.get('uuid') or upload_resp.get('id') or '')
-            if not current_file_uuid:
-                print('  Upload returned no UUID', file=sys.stderr)
-                continue
-            print(
-                f'  Uploaded file {current_file_uuid} '
-                f'(hash={client_hash_elapsed:.1f}s, put={put_elapsed:.1f}s)'
-            )
-            # Brief delay to let the dispatch write hit Redis
-            time.sleep(1.5)
-            resolved_id = find_benchmark_task_id(
-                r, dispatch_time, match_field='http_request_received'
-            )
-            if not resolved_id:
-                resolved_id = find_benchmark_task_id(r, dispatch_time)
-            if not resolved_id:
-                resolved_id = get_task_id_for_file_via_api(
-                    args.backend_url, current_file_uuid, token, verify=verify
-                )
-            task_id = resolved_id
-        else:
-            print(f'  Triggering reprocess for {current_file_uuid}...')
-            dispatch_time = time.time()
-            trigger_reprocess(args.backend_url, current_file_uuid, token, verify=verify)
-            task_id = get_task_id_for_file(current_file_uuid)
-
-        if task_id:
-            print(f'  Task ID: {task_id}')
-
-        print('  Waiting for completion...')
-        wall_start = dispatch_time  # measure from dispatch/upload-start, not poll-start
-        success = poll_task_completion(
-            args.backend_url,
-            current_file_uuid,
-            token,
-            timeout=args.timeout,
-            verify=verify,
-        )
-        wall_elapsed = time.time() - wall_start
-
-        if not success:
-            print(f'  Skipping iteration {i + 1} (failed/timeout)')
+        outcome = _run_iteration(args, r, token, verify, i)
+        if outcome is None:
             continue
-
-        print(f'  Completed in {fmt_duration(wall_elapsed)}')
-
-        # Brief delay for Redis data propagation
-        time.sleep(3)
-
-        # Resolve benchmark task_id if not already known
-        if not task_id:
-            resolved_id = find_benchmark_task_id(r, dispatch_time)
-            if resolved_id:
-                task_id = resolved_id
-            else:
-                print('  WARNING: Could not resolve task_id from Redis or DB')
-                continue
-
-        bench_data = collect_benchmark_data(r, task_id)
-        vram_data = collect_vram_data(r, task_id)
-        stages = calculate_stages(bench_data)
-
-        result = {
-            'iteration': i + 1,
-            'task_id': task_id,
-            'file_uuid': current_file_uuid,
-            'wall_elapsed': wall_elapsed,
-            'raw_timestamps': bench_data,
-            'stages': stages,
-        }
-        all_results.append(result)
-        all_vram.append(vram_data)
-
-        # Quick per-iteration feedback
-        gpu_dur = stages.get('gpu_duration', 0)
-        pre_dur = stages.get('preprocess_duration', 0)
-        http_dur = stages.get('http_total_duration')
-        user_perc = stages.get('user_perceived_duration')
-        if http_dur is not None:
-            perc_fmt = f'{user_perc:.1f}s' if user_perc else 'n/a'
-            print(
-                f'  HTTP: {http_dur:.1f}s | Preprocess: {pre_dur:.1f}s | '
-                f'GPU: {gpu_dur:.1f}s | User-perceived: {perc_fmt}'
-            )
-        else:
-            print(
-                f'  Preprocess: {pre_dur:.1f}s | GPU: {gpu_dur:.1f}s | '
-                f'Gaps: {stages.get("preprocess_to_gpu_gap", 0):.1f}s + '
-                f'{stages.get("gpu_to_postprocess_gap", 0):.1f}s'
-            )
-        if vram_data:
-            print(f'  VRAM profile: {len(vram_data.get("steps", []))} steps captured')
-        else:
-            print('  VRAM profile: None (enable ENABLE_VRAM_PROFILING=true)')
+        all_results.append(outcome[0])
+        all_vram.append(outcome[1])
 
     if not all_results:
         print('ERROR: no iteration completed', file=sys.stderr)
@@ -259,23 +297,7 @@ Examples:
     last_uuid = all_results[-1]['file_uuid']
     file_meta = get_file_metadata(args.backend_url, last_uuid, token, verify=verify)
 
-    stage_keys = set()
-    for r_item in all_results:
-        stage_keys.update(r_item.get('stages', {}).keys())
-    stage_keys = sorted(stage_keys)
-
-    with open(args.output, 'w', newline='') as f:
-        writer = csv.writer(f)
-        writer.writerow(['iteration', 'task_id', 'file_uuid', 'wall_elapsed'] + stage_keys)
-        for r_item in all_results:
-            row = [
-                r_item['iteration'],
-                r_item['task_id'],
-                r_item.get('file_uuid', ''),
-                f'{r_item["wall_elapsed"]:.3f}',
-            ]
-            row += [r_item['stages'].get(k, '') for k in stage_keys]
-            writer.writerow(row)
+    _write_csv(args.output, all_results)
 
     print(f'\nCSV written to {args.output}')
 

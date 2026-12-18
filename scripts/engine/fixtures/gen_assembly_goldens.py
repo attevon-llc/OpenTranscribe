@@ -45,7 +45,7 @@ import json
 import os
 import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -60,8 +60,11 @@ OUT_SCHEMA = 'ot-assembly-golden-out/v1'
 
 
 def bootstrap_backend() -> None:
-    """Make ``app`` importable. ``app.core.config`` creates its temp dir at import, so keep it
-    out of the filesystem root."""
+    """Make ``app`` importable.
+
+    ``app.core.config`` creates its temp dir at import, so keep it
+    out of the filesystem root.
+    """
     sys.path.insert(0, str(REPO / 'backend'))
     os.environ.setdefault('TEMP_DIR', tempfile.mkdtemp(prefix='ot-assembly-goldens-'))
 
@@ -154,7 +157,15 @@ def sentences_from(raw: list[dict], spans: list[Any]) -> Iterator[None]:
         if sp is not None
     }
 
-    def sentences(texts: list[str], _language: str | None, **_call: Any) -> Any:
+    def sentences(
+        texts: Sequence[str],
+        language: str | None,
+        *,
+        priority: engine_text.Priority,
+        timeout_s: float,
+    ) -> engine_text.SentencesResult:
+        # The recorded splitter answers from the fixture and has no use for the call options.
+        del language, priority, timeout_s
         return engine_text.SentencesResult('recorded-nltk-punkt', [by_text[t] for t in texts])
 
     real = engine_text.sentences

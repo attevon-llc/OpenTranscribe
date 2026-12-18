@@ -66,12 +66,15 @@ BLOCKING_CODES: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class PlanIssue:
+    """One problem the plan found, with a stable code, a severity and the step it concerns."""
+
     code: str  # stable; also the i18n key suffix settings.pipeline.issue.<code>
     severity: Severity
     step: Step
 
     @property
     def message(self) -> str:
+        """The human-readable text for the issue's code."""
         return ISSUE_MESSAGES[self.code]
 
 
@@ -87,6 +90,8 @@ class DiarizerConfigInfo:
 
 @dataclass(frozen=True)
 class PlanInputs:
+    """Everything the planner reads about a file and the deployment, as plain data."""
+
     deployment_mode: str  # "full" | "lite"
     asr_provider: str  # "local" or a vendor id, resolved like create_for_user
     asr_model: str | None
@@ -114,6 +119,8 @@ class PlanInputs:
 
 @dataclass(frozen=True)
 class TranscriptionStep:
+    """How the transcription step runs: engine, provider, model, placement and queue."""
+
     engine: TranscriptionEngine
     provider: str
     model: str | None
@@ -126,6 +133,8 @@ class TranscriptionStep:
 
 @dataclass(frozen=True)
 class DiarizationStep:
+    """How the diarization step runs: source, engine, provider, placement and queue."""
+
     source: str  # the stored value, unchanged
     engine: DiarizationEngine
     provider: str | None
@@ -139,6 +148,8 @@ class DiarizationStep:
 
 @dataclass(frozen=True)
 class SpeakerIdStep:
+    """How speaker identification runs, or that it does not."""
+
     runs: bool
     where: Where
     backend: str
@@ -148,12 +159,15 @@ class SpeakerIdStep:
 
 @dataclass(frozen=True)
 class PipelinePlan:
+    """The resolved steps of one file's pipeline, with any issues found."""
+
     transcription: TranscriptionStep
     diarization: DiarizationStep
     speaker_id: SpeakerIdStep
     issues: tuple[PlanIssue, ...] = field(default_factory=tuple)
 
     def blocking(self) -> tuple[PlanIssue, ...]:
+        """The error-severity issues, which stop the pipeline."""
         return tuple(i for i in self.issues if i.severity == "error")
 
     def to_context(self) -> dict:
@@ -162,6 +176,7 @@ class PipelinePlan:
 
     @classmethod
     def from_context(cls, data: dict) -> PipelinePlan:
+        """Rebuild a plan from :meth:`to_context`'s output."""
         return cls(
             transcription=TranscriptionStep(**data["transcription"]),
             diarization=DiarizationStep(**data["diarization"]),

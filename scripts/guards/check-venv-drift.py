@@ -54,6 +54,7 @@ def satisfies(have: str, pinned: str) -> bool:
 
 
 def installed_version(name: str) -> str | None:
+    """Return the installed version of a distribution, or None when it is not installed."""
     try:
         return md.version(normalise(name))
     except md.PackageNotFoundError:
@@ -61,6 +62,7 @@ def installed_version(name: str) -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Compare the venv against the requirements pins and report drift."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         '--requirements',

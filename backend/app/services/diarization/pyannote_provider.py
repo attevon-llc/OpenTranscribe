@@ -10,10 +10,10 @@ API reference: https://api.pyannote.ai/docs
 from __future__ import annotations
 
 import logging
-import os
 import time
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 
 import httpx
 
@@ -73,6 +73,7 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
     """
 
     def __init__(self, api_key: str, model_name: str = PYANNOTE_DEFAULT_DIARIZATION_MODEL) -> None:
+        """Initialize the PyAnnoteCloudDiarizationProvider."""
         self._api_key = api_key
         self._model_name = current_pyannote_model(model_name)
 
@@ -80,6 +81,7 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
     def provider_name(self) -> str:
         # ``pyannote.ai``, never ``pyannote``: that is the local in-process engine's id,
         # and a file's provenance must say which of the two detected its speakers (#1229).
+        """Return the provider's identifier."""
         return PYANNOTE_AI
 
     # -- Connection validation ---------------------------------------------------
@@ -146,7 +148,7 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
             FileNotFoundError: If *audio_path* does not exist.
             RuntimeError: On upload failure, job failure, or timeout.
         """
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
         api_key = config.api_key or self._api_key
@@ -154,7 +156,7 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
             raise RuntimeError("pyannote.ai API key is required for cloud diarization")
 
         model = current_pyannote_model(config.model_name) if config.model_name else self._model_name
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
 
         logger.info(
@@ -279,15 +281,15 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
         Raises:
             RuntimeError: If the upload fails.
         """
-        file_size = os.path.getsize(audio_path)
+        file_size = Path(audio_path).stat().st_size
         logger.debug(
             "pyannote.ai uploading %s (%.1f MB)",
-            os.path.basename(audio_path),
+            Path(audio_path).name,
             file_size / (1024 * 1024),
         )
 
         try:
-            with open(audio_path, "rb") as f:
+            with Path(audio_path).open("rb") as f:
                 resp = httpx.put(
                     upload_url,
                     content=f.read(),

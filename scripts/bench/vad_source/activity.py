@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import cast
 from unittest import mock
 
 import numpy as np
@@ -50,10 +51,13 @@ def round_ties_even(value: np.ndarray) -> np.ndarray:
     lower = np.floor(value)
     fraction = value - lower
     even = np.where(lower % 2 == 0, lower, lower + 1.0)
-    return np.where(
-        fraction < 0.5 - _TIE_EPS,
-        lower,
-        np.where(fraction > 0.5 + _TIE_EPS, np.ceil(value), even),
+    return cast(
+        np.ndarray,
+        np.where(
+            fraction < 0.5 - _TIE_EPS,
+            lower,
+            np.where(fraction > 0.5 + _TIE_EPS, np.ceil(value), even),
+        ),
     )
 
 

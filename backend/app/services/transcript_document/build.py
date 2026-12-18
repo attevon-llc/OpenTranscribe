@@ -57,6 +57,7 @@ class DocumentExportRefusedError(Exception):
     """The export must not be produced. ``reason`` is a key of ``DOCUMENT_EXPORT_ERRORS``."""
 
     def __init__(self, reason: str) -> None:
+        """Carry the ``reason`` the export was refused."""
         super().__init__(reason)
         self.reason = reason
 

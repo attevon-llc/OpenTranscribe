@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ratchet guard: global CSS classes that no frontend source references.
+r"""Ratchet guard: global CSS classes that no frontend source references.
 
 A global class is one defined in a tracked ``frontend/src/styles/*.css`` file or inside a
 ``:global(...)`` selector of a component ``<style>`` block. svelte-check already reports an unused
@@ -14,7 +14,7 @@ string literals. It is deliberately lenient: a class named like a common word pa
 word appears somewhere. The guard therefore reports only classes that are certainly unused.
 
 Names built at runtime are handled two ways. A template-literal or concatenation prefix seen in
-a source (``\\`badge-${tone}\\```, ``'icon-' + name``) marks every class starting with it as
+a source (``\`badge-${tone}\```, ``'icon-' + name``) marks every class starting with it as
 referenced. Anything else (third-party DOM such as Plyr or highlight.js, classes set by a
 library at runtime) goes in ``allowlists/unused_css.txt`` as ``prefix<TAB>1<TAB>class: reason``
 where the key is a class name or a ``prefix*`` pattern.
@@ -185,6 +185,7 @@ def stale_allowlist(root: Path, allow: dict[str, bl.Entry]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check unused CSS selectors against the baseline; return non-zero on new ones."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--root', type=Path, default=None, help='repository root')
     parser.add_argument('--baseline', type=Path, default=None, help='baseline file')

@@ -38,14 +38,14 @@ EPS = 1e-8  # the app's norm clamp
 def _unit_rows(vectors: np.ndarray, dtype: type[np.floating]) -> np.ndarray:
     rows = np.asarray(vectors, dtype=dtype)
     norms = np.linalg.norm(rows.astype(np.float32), axis=1, keepdims=True).astype(dtype)
-    return rows / np.maximum(norms, dtype(EPS))
+    return np.asarray(rows / np.maximum(norms, dtype(EPS)))
 
 
 def similarity_matrix(vectors: np.ndarray, precision: Precision = 'fp32') -> np.ndarray:
     """Pairwise cosine similarity as the app computes it, as a float32 ``[n, n]`` array."""
     if precision == 'fp32':
         unit = _unit_rows(vectors, np.float32)
-        return unit @ unit.T
+        return np.asarray(unit @ unit.T)
     if precision == 'fp16':
         half = _unit_rows(vectors, np.float16)
         product = half.astype(np.float32) @ half.astype(np.float32).T
@@ -60,12 +60,14 @@ def distance_matrix(similarity: np.ndarray) -> np.ndarray:
     sim = np.maximum(sim, sim.T)
     dist = np.clip(1.0 - sim, 0.0, 2.0)
     np.fill_diagonal(dist, 0.0)
-    return dist
+    return np.asarray(dist)
 
 
 def complete_linkage(similarity: np.ndarray) -> np.ndarray:
     """Return scipy's complete-linkage matrix ``Z`` of the app's distances (two rows or more)."""
-    return linkage(squareform(distance_matrix(similarity), checks=False), method='complete')
+    return np.asarray(
+        linkage(squareform(distance_matrix(similarity), checks=False), method='complete')
+    )
 
 
 def complete_linkage_groups(similarity: np.ndarray, threshold: float) -> np.ndarray:

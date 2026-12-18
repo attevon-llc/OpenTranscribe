@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Compare a Rust model output with its Python oracle (the Rust pipeline design notes).
+r"""Compare a Rust model output with its Python oracle (the Rust pipeline design notes).
 
-    python3 scripts/bench/model_parity/compare.py --target toxicity-en --oracle ORACLE_DIR --rust RUST_DIR \\
+    python3 scripts/bench/model_parity/compare.py --target toxicity-en --oracle ORACLE_DIR --rust RUST_DIR \
         [--score-out SCORES.json] [--report-md REPORT.md]
 
 The six comparison kinds work on plain Python data, so they are unit-tested without a model:
@@ -320,6 +320,7 @@ def score_file(target: str, results: list[dict]) -> dict:
 
 
 def markdown(target: str, results: list[dict]) -> str:
+    """Render the comparison results for ``target`` as a Markdown report."""
     lines = [f'# Model parity: `{target}`', '']
     for result in results:
         lines.append(f'## {result["kind"]}: {"pass" if result["ok"] else "FAIL"}')
@@ -335,6 +336,7 @@ def markdown(target: str, results: list[dict]) -> str:
 
 
 def main() -> int:
+    """Compare oracle and Rust outputs for one target and return the exit status."""
     import compare_targets
 
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])

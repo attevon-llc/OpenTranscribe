@@ -25,6 +25,7 @@ class InputError(Exception):
 def build_parser(
     description: str, extra_args: Callable[[argparse.ArgumentParser], None] | None = None
 ) -> argparse.ArgumentParser:
+    """Build the parser shared by the scoring CLIs, adding ``extra_args`` when given."""
     ap = argparse.ArgumentParser(description=description)
     ap.add_argument('--hyp', type=Path, required=True, help='ot-parity-hyp/v1 file or directory')
     ap.add_argument('--ref', type=Path, required=True, help='ot-parity-ref/v1 file or directory')

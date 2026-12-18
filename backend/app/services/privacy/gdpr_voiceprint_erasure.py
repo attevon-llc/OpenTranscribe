@@ -54,7 +54,7 @@ def _erase_speaker_voiceprints(
             (the org-member re-run keeps what the member was handed after the erasure:
             ``erasure_org_member_rerun.AcquiredAfter.must_not``).
         keep_ids: Document ids the stamp also matches but a legal hold keeps
-            (``capture.held_voices``): the speakers of a held file and the profiles and cluster
+            (``capture_queries.held_voices``): the speakers of a held file and the profiles and cluster
             centroids holding one of their voices. Excluded with ``must_not``; re-diarizing a
             held file to rebuild them is refused, so a deletion could not be undone.
         personal_only: Also require that the doc carries no organization, i.e. only

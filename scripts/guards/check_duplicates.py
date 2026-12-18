@@ -235,6 +235,7 @@ def collect(root: Path, timeout: int) -> tuple[dict[str, int], list[dict[str, ob
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check the duplicate-code baseline; return non-zero on new duplicates."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--root', type=Path, default=None, help='repo root (default: auto)')
     parser.add_argument('--baseline', type=Path, default=_DEFAULT_BASELINE)

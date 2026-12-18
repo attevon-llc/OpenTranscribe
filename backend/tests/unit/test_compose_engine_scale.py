@@ -7,6 +7,7 @@ the card lookups stubbed.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from functools import cache
@@ -184,8 +185,11 @@ echo "cards=${{ENGINE_GPU_CARDS:-}}"
 echo "profiles=$COMPOSE_PROFILES"
 echo "files=$COMPOSE_FILES"
 """
+    # Only what the test sets: an OT_ENGINE_MAX_INFLIGHT or GPU_SCALE_WORKERS in the runner's
+    # environment (a .env loaded by the suite) changed the derived worker count on wave D.
+    clean = {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
     return subprocess.run(
-        ["bash", "-c", script], capture_output=True, text=True, timeout=30, check=False
+        ["bash", "-c", script], capture_output=True, text=True, timeout=30, check=False, env=clean
     )
 
 

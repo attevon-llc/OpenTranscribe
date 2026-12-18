@@ -31,9 +31,9 @@ return segment-level log-probabilities; those segments use ``confidence=None``.
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
@@ -56,20 +56,26 @@ _MAX_MB = 25
 
 
 class OpenAIASRProvider(ASRProvider):
+    """ASR provider for OpenAIASR."""
+
     def __init__(self, api_key: str, model_name: str = "gpt-4o-transcribe"):
+        """Initialize the OpenAIASRProvider."""
         self._api_key = api_key
         self._model_name = model_name
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "openai"
 
     def supports_diarization(self) -> bool:
         # Only gpt-4o-transcribe-diarize (response_format="diarized_json") returns
         # speaker labels; whisper-1 and plain gpt-4o-transcribe never do.
+        """Return whether this provider can label speakers."""
         return self._model_name == "gpt-4o-transcribe-diarize"
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return self._model_name == "whisper-1"
 
     def validate_connection(self) -> tuple[bool, str, float]:
@@ -94,6 +100,7 @@ class OpenAIASRProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             from openai import Omit
             from openai import OpenAI
@@ -103,17 +110,17 @@ class OpenAIASRProvider(ASRProvider):
             raise RuntimeError("openai not installed. Run: pip install openai") from err
 
         # Validate the file exists before attempting network I/O.
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        size_mb = os.path.getsize(audio_path) / (1024 * 1024)
+        size_mb = Path(audio_path).stat().st_size / (1024 * 1024)
         if size_mb > _MAX_MB:
             raise RuntimeError(
                 f"File {size_mb:.1f} MB exceeds OpenAI's {_MAX_MB} MB limit. "
                 "Compress or trim the audio first."
             )
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "OpenAI transcribe start: file=%s model=%s lang=%s translate=%s",
@@ -131,7 +138,7 @@ class OpenAIASRProvider(ASRProvider):
 
         resp: Transcription | TranscriptionDiarized | TranscriptionVerbose | TranslationVerbose
         try:
-            with open(audio_path, "rb") as af:
+            with Path(audio_path).open("rb") as af:
                 if self._model_name == "whisper-1" and config.translate_to_english:
                     resp = client.audio.translations.create(
                         model="whisper-1", file=af, response_format="verbose_json"

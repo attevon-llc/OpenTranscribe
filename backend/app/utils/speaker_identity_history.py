@@ -80,6 +80,7 @@ class EventDraft:
 
     @property
     def actor_kind(self) -> str:
+        """``user`` when a person made the change, else ``system``."""
         return "user" if self.actor_user_id is not None else "system"
 
 

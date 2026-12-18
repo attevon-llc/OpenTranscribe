@@ -10,10 +10,10 @@
 #   "transformers==5.10.4",
 # ]
 # ///
-"""O-real-T: `transformers` on a real Whisper checkpoint, per oracle window (WN plan 3.1). GPU leg.
+r"""O-real-T: `transformers` on a real Whisper checkpoint, per oracle window (WN plan 3.1). GPU leg.
 
-    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/bench/wn_oracle/oracle_real_transformers.py \\
-        --snapshot HF_SNAPSHOT_DIR --manifest docs/results/benchmark-corpus/wn_oracle_windows.json \\
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/bench/wn_oracle/oracle_real_transformers.py \
+        --snapshot HF_SNAPSHOT_DIR --manifest docs/results/benchmark-corpus/wn_oracle_windows.json \
         --set O20 --dumps DUMPS_DIR --language en --out OUT_DIR
 
 ``DUMPS_DIR/<source>/{audio.f32,windows.json}`` come from ``oracle_real_faster_whisper.py dump``;
@@ -98,6 +98,7 @@ def generate_timestamps(model, features, num_frames: int, language: str):
 
 
 def main() -> None:
+    """Run the real Hugging Face Whisper snapshot on the oracle inputs and write its outputs."""
     import json
 
     ap = argparse.ArgumentParser(

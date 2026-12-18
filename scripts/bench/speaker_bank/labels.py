@@ -29,6 +29,8 @@ LOCAL_DATASETS = ('earnings21',)
 
 @dataclass(frozen=True, slots=True)
 class RefTurn:
+    """One reference speaker turn."""
+
     start: float
     end: float
     speaker: str

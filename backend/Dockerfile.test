@@ -58,7 +58,7 @@ ARG BASE_IMAGE=opentranscribe-backend:latest
 
 # Same interpreter line and distribution as the prod image's builder (Dockerfile.prod), so a
 # wheel built here imports in the base image. Only the wheels leave this stage.
-FROM python:3.13-slim-trixie AS test-wheels
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS test-wheels
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements-test.txt /tmp/requirements-test.txt

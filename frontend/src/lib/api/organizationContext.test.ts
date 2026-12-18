@@ -81,7 +81,7 @@ describe('organizationContext', () => {
     const list = {
       shared_contexts: [
         {
-          user_id: 'u1',
+          user_uuid: 'u1',
           owner_name: 'Jane',
           owner_role: 'admin',
           context_text: 'x',
@@ -96,7 +96,7 @@ describe('organizationContext', () => {
     expect(result).toEqual(list);
   });
 
-  it('adopts a shared context by owner user_id', async () => {
+  it('adopts a shared context by owner user_uuid', async () => {
     const settings = {
       context_text: 'Shared text',
       include_in_default_prompts: true,
@@ -109,12 +109,12 @@ describe('organizationContext', () => {
     const result = await useSharedOrganizationContext('u1');
     expect(mockInstance.post).toHaveBeenCalledWith(
       '/user-settings/organization-context/use-shared',
-      { user_id: 'u1' }
+      { user_uuid: 'u1' }
     );
     expect(result).toEqual(settings);
   });
 
-  it('clears the adopted shared context with a null user_id', async () => {
+  it('clears the adopted shared context with a null user_uuid', async () => {
     const cleared = {
       context_text: '',
       include_in_default_prompts: true,
@@ -127,7 +127,7 @@ describe('organizationContext', () => {
     const result = await useSharedOrganizationContext(null);
     expect(mockInstance.post).toHaveBeenCalledWith(
       '/user-settings/organization-context/use-shared',
-      { user_id: null }
+      { user_uuid: null }
     );
     expect(result).toEqual(cleared);
   });

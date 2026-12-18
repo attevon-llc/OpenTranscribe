@@ -1,0 +1,2 @@
+# SQL-FINAL: the redispatch sweep asks Postgres once instead of in batches.
+backend/tests/unit/test_live_assembly_redispatch.py::test_the_uuids_are_asked_in_bounded_batches	backend/tests/unit/test_live_assembly_redispatch.py::test_every_listed_uuid_is_asked_in_one_call (the sweep no longer batches; the one-statement proof is backend/tests/unit/live/test_assembly_redispatch_statement_count.py)

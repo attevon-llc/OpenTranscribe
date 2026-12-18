@@ -6,9 +6,9 @@ Targets deepgram-sdk >= 6.0.0 (Fern-generated client with keyword-only APIs).
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
@@ -81,18 +81,24 @@ def _group_words_into_segments(words: list, fallback_text: str) -> list:
 
 
 class DeepgramProvider(ASRProvider):
+    """ASR provider for Deepgram."""
+
     def __init__(self, api_key: str, model_name: str = "nova-3"):
+        """Initialize the DeepgramProvider."""
         self._api_key = api_key
         self._model_name = model_name
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "deepgram"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def validate_connection(self) -> tuple[bool, str, float]:
@@ -118,6 +124,7 @@ class DeepgramProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             from deepgram import DeepgramClient
         except ImportError as err:
@@ -126,10 +133,10 @@ class DeepgramProvider(ASRProvider):
             ) from err
 
         # Validate the file exists before attempting network I/O.
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "Deepgram transcribe start: file=%s model=%s diarize=%s lang=%s",
@@ -162,7 +169,7 @@ class DeepgramProvider(ASRProvider):
 
         # Read file into bytes — the v6 SDK expects bytes or an iterator for request=.
         try:
-            with open(audio_path, "rb") as f:
+            with Path(audio_path).open("rb") as f:
                 audio_bytes = f.read()
             response = client.listen.v1.media.transcribe_file(
                 request=audio_bytes, **transcribe_kwargs

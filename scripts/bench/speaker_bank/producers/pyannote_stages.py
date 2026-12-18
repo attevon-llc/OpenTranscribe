@@ -16,8 +16,11 @@ import numpy as np
 def clustering_stages(
     clustering: Any, embeddings: np.ndarray, binarized: Any
 ) -> dict[str, np.ndarray]:
-    """``train_chunk_idx, train_speaker_idx, ahc_clusters, plda_features, plda_phi, vbx_gamma,
-    vbx_pi, hard_clusters`` for one recording; ``clustering`` is ``pipeline.clustering``."""
+    """Return the clustering stage arrays for one recording.
+
+    The keys are ``train_chunk_idx, train_speaker_idx, ahc_clusters, plda_features, plda_phi,
+    vbx_gamma, vbx_pi, hard_clusters`` for one recording; ``clustering`` is ``pipeline.clustering``.
+    """
     from pyannote.audio.utils.vbx import cluster_vbx
     from scipy.cluster.hierarchy import fcluster, linkage
 

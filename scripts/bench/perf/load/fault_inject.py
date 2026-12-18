@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import string
 import subprocess
 import sys
 import time
@@ -46,11 +47,10 @@ ENGINE_SERVICE = 'ot-engine'
 PG_SERVICE = 'postgres'
 #: The task types that park on an engine role (``app/tasks/engine_roles/engine_role_targets.py``).
 TASK_TYPES = ('search_indexing', 'speaker_embedding', 'redaction_detection')
-COUNT_SQL = (
-    "SELECT status, count(*) FROM task WHERE task_type IN ('"
-    + "','".join(TASK_TYPES)
-    + "') AND status IN ('waiting', 'pending', 'in_progress') GROUP BY status"
-)
+COUNT_SQL = string.Template(
+    "SELECT status, count(*) FROM task WHERE task_type IN ('${types}') "
+    "AND status IN ('waiting', 'pending', 'in_progress') GROUP BY status"
+).substitute(types="','".join(TASK_TYPES))
 DOCKER_TIMEOUT_S = 600.0
 
 
@@ -92,7 +92,7 @@ def _service_container(project: str, service: str) -> str:
     matches = [cid for cid, svc in project_containers(project).items() if svc == service]
     if len(matches) != 1:
         raise RuntimeError(f'{project}: expected one {service} container, found {len(matches)}')
-    return matches[0]
+    return str(matches[0])
 
 
 class Run:

@@ -64,6 +64,7 @@ import time
 from collections.abc import Callable
 from collections.abc import MutableMapping
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from app.core import queue_wait
@@ -166,6 +167,7 @@ class WorkerTaskMetrics:
         clock: Callable[[], float] = time.monotonic,
         wall_clock: Callable[[], float] = time.time,
     ) -> None:
+        """Create the metrics registry using ``clock`` and ``wall_clock``."""
         from prometheus_client import CollectorRegistry
         from prometheus_client import Counter
         from prometheus_client import Histogram
@@ -208,11 +210,13 @@ class WorkerTaskMetrics:
         self._lock = threading.Lock()
 
     def record_outcome(self, task: Any, outcome: str) -> None:
+        """Count one finished task with its ``outcome``."""
         if outcome not in OUTCOMES:
             return
         self.tasks_total.labels(task_label(task), outcome).inc()
 
     def task_started(self, task_id: str) -> None:
+        """Note that ``task_id`` has started running."""
         with self._lock:
             if len(self._started) >= MAX_TRACKED_RUNS:
                 self._started.clear()
@@ -239,6 +243,7 @@ class WorkerTaskMetrics:
         self.queue_wait_seconds.labels(queue, task_label(task)).observe(waited)
 
     def task_finished(self, task: Any, task_id: str) -> None:
+        """Record the run time of ``task_id`` and note that it finished."""
         with self._lock:
             started = self._started.pop(task_id, None)
         if started is None:
@@ -315,10 +320,11 @@ def _prepare_multiproc_dir(env: MutableMapping[str, str]) -> str:
     path = (env.get(MULTIPROC_DIR_ENV) or "").strip()
     if not path:
         return tempfile.mkdtemp(prefix="celery-worker-metrics-")
-    os.makedirs(path, exist_ok=True)
-    for entry in os.listdir(path):
-        if entry.endswith(".db"):
-            os.unlink(os.path.join(path, entry))
+    directory = Path(path)
+    directory.mkdir(parents=True, exist_ok=True)
+    for entry in directory.iterdir():
+        if entry.name.endswith(".db"):
+            entry.unlink()
     return path
 
 
@@ -404,24 +410,29 @@ def _record(outcome: str, sender: Any) -> None:
 
 
 def on_task_success(sender: Any = None, **_: Any) -> None:
+    """``task_success`` receiver: count a success."""
     _record("success", sender)
 
 
 def on_task_failure(sender: Any = None, **_: Any) -> None:
+    """``task_failure`` receiver: count a failure."""
     _record("failure", sender)
 
 
 def on_task_retry(sender: Any = None, **_: Any) -> None:
+    """``task_retry`` receiver: count a retry."""
     _record("retry", sender)
 
 
 def on_task_revoked(sender: Any = None, **_: Any) -> None:
+    """``task_revoked`` receiver: count a revocation."""
     _record("revoked", sender)
 
 
 def on_task_prerun(
     sender: Any = None, task_id: str | None = None, task: Any = None, **_: Any
 ) -> None:
+    """``task_prerun`` receiver: note that the task started."""
     metrics = _metrics
     if metrics is None or task_id is None:
         return
@@ -438,6 +449,7 @@ def on_task_prerun(
 def on_task_postrun(
     sender: Any = None, task_id: str | None = None, task: Any = None, **_: Any
 ) -> None:
+    """``task_postrun`` receiver: note that the task finished."""
     metrics = _metrics
     if metrics is None or task_id is None:
         return

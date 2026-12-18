@@ -61,6 +61,7 @@ class ScanDispatcher:
         clock: Callable[[], float] = time.monotonic,
         lock_timeout: int = 60,
     ) -> None:
+        """Set the ``dispatch`` callback, the ``clock`` and the scan lock timeout in seconds."""
         self._dispatch = dispatch or _default_dispatch
         self._clock = clock
         self._lock_timeout = lock_timeout

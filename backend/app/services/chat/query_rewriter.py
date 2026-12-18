@@ -75,7 +75,7 @@ _REWRITE_WITH_PLAN_MAX_TOKENS = 300
 
 
 def _sanitize(raw: str, fallback: str) -> str:
-    """Reduce model output to a single plausible query line.
+    r"""Reduce model output to a single plausible query line.
 
     The rewriter's output feeds a search query, so anything multi-line, empty or
     suspiciously long is treated as the model ignoring its instructions.
@@ -83,7 +83,7 @@ def _sanitize(raw: str, fallback: str) -> str:
     **The ``INTENT:`` guard is not defensive tidying.** ``strip()`` runs before
     the split, so a response whose first line is blank promotes the second line
     to first — and the second line is the intent declaration. Without this,
-    ``"\\nINTENT: lookup"`` searched the corpus for the literal string
+    ``"\nINTENT: lookup"`` searched the corpus for the literal string
     "INTENT: lookup" and returned nothing, which surfaces as a confident "I
     don't have enough information" over a library full of matching material.
     Found by the test that pins it.

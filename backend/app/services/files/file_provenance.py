@@ -19,7 +19,6 @@ import logging
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -28,6 +27,7 @@ from app.schemas.processing_provenance import ASR_WARNING_RE
 from app.schemas.processing_provenance import ROUTING_REASONS
 from app.schemas.processing_provenance import STEP_ORDER
 from app.schemas.processing_provenance import ProvenanceEntry
+from app.services.files import file_provenance_queries as q
 from app.services.transcription.pipeline_plan import PYANNOTE_AI
 
 logger = logging.getLogger(__name__)
@@ -51,31 +51,6 @@ def _local_diarizer(provider: str | None) -> bool:
 
 
 _FACT_KEYS = frozenset(ProvenanceEntry.model_fields) - {"completed_at"}
-
-_MERGE_SQL = text(
-    """
-    UPDATE media_file
-       SET processing_provenance = jsonb_set(
-             CASE WHEN jsonb_typeof(processing_provenance -> 'steps') = 'object'
-                  THEN processing_provenance
-                  ELSE '{"v": 1, "steps": {}}'::jsonb END,
-             ARRAY['steps', CAST(:stage AS text)],
-             CAST(:entry AS jsonb),
-             true)
-     WHERE id = :file_id
-    """
-)
-
-#: A new transcription run starts a fresh document: the steps of an earlier run (its
-#: speakers, voiceprints, summary) no longer describe this transcript.
-_NEW_RUN_SQL = text(
-    """
-    UPDATE media_file
-       SET processing_provenance = jsonb_build_object(
-             'v', 1, 'steps', jsonb_build_object(CAST(:stage AS text), CAST(:entry AS jsonb)))
-     WHERE id = :file_id
-    """
-)
 
 
 def record_stage(
@@ -118,13 +93,9 @@ def record_stage(
             exc.error_count(),
         )
         return False
-    params = {
-        "file_id": file_id,
-        "stage": stage,
-        "entry": entry.model_dump_json(exclude_none=True),
-    }
+    entry_json = entry.model_dump_json(exclude_none=True)
     try:
-        isolated(db, lambda: db.execute(_NEW_RUN_SQL if new_run else _MERGE_SQL, params))
+        isolated(db, lambda: q.write_stage(db, file_id, stage, entry_json, new_run=new_run))
     except SQLAlchemyError as exc:
         logger.warning(
             "Provenance for file %s stage %s not recorded: %s", file_id, stage, type(exc).__name__
@@ -305,14 +276,8 @@ def record_diarization(
         execution: How it ran (``post_stage_local`` / ``post_stage_cloud``).
         merge: The granularity the turns were merged into the text at.
     """
-    from app.models.media import MediaFile
-
-    media_file = db.get(MediaFile, file_id)
-    if media_file is None:
+    if not q.set_diarization_columns(db, file_id, provider, model):
         return
-    media_file.diarization_provider = provider
-    media_file.diarization_model = model
-    media_file.diarization_disabled = False
     if provider is not None:
         record_stage(
             db,
@@ -341,12 +306,11 @@ def voiceprint_facts(voiceprints: Any) -> dict[str, Any]:
 
 def record_inline_voiceprints(db: Session, file_id: int, dims: int) -> None:
     """Voiceprints taken from the diarizer's own per-speaker vectors (no extra pass)."""
-    from app.models.media import MediaFile
     from app.services.embeddings.embedding_mode_service import MODE_V3
     from app.services.embeddings.embedding_mode_service import MODE_V4
     from app.services.embeddings.embedding_mode_service import EmbeddingModeService
 
-    engine = db.query(MediaFile.diarization_provider).filter(MediaFile.id == file_id).scalar()
+    engine = q.diarization_provider_of(db, file_id)
     by_dims = {EmbeddingModeService.get_embedding_dimension(m): m for m in (MODE_V3, MODE_V4)}
     mode = by_dims.get(dims)
     record_stage(

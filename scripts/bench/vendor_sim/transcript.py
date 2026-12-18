@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 
 from vendor_sim import appenv
@@ -40,7 +41,13 @@ def assign_words(words: Sequence[Mapping[str, Any]], turns: Sequence[OurTurn]) -
 
     body = [{'word': w['word'], 'start': w['start'], 'end': w['end']} for w in words]
     segment = {'start': body[0]['start'], 'end': body[-1]['end'], 'words': body}
-    result = assign_speakers(diarize_segments_to_frame(turns), {'segments': [segment]}, 'word')
+    result = assign_speakers(
+        diarize_segments_to_frame(
+            [SimpleNamespace(start=t.start, end=t.end, speaker=t.speaker) for t in turns]
+        ),
+        {'segments': [segment]},
+        'word',
+    )
     return [str(w['speaker']) for w in result['segments'][0]['words']]
 
 

@@ -143,7 +143,8 @@ class TraceEvent:
 class TraceRecorder(Protocol):
     """What a turn hands to the pipeline. Implementations must not raise."""
 
-    def record(self, event: TraceEvent) -> None: ...
+    def record(self, event: TraceEvent) -> None:
+        """Record one trace event."""
 
 
 class NullTraceRecorder:
@@ -152,7 +153,8 @@ class NullTraceRecorder:
     __slots__ = ()
 
     def record(self, event: TraceEvent) -> None:
-        return None
+        """Record one trace event."""
+        return
 
 
 NULL_RECORDER: TraceRecorder = NullTraceRecorder()

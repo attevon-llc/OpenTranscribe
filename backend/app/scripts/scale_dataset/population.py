@@ -27,7 +27,7 @@ POPULATION_FILE = Path(__file__).with_name("population.yaml")
 def rng(dataset: str, *parts: object) -> random.Random:
     """A generator keyed by the dataset id and the entity ``parts`` (stable across processes)."""
     digest = hashlib.sha256(":".join((dataset, *map(str, parts))).encode()).digest()
-    return random.Random(int.from_bytes(digest[:8], "big"))  # noqa: S311 - seeded, reproducible draws  # nosec B311
+    return random.Random(int.from_bytes(digest[:8], "big"))  # noqa: S311 - seeded, reproducible draws  # nosec B311 - seeded, reproducible draws
 
 
 def poisson(r: random.Random, mean: float) -> int:

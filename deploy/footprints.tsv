@@ -1,0 +1,17 @@
+# Deployment footprints: one row per footprint, read only by scripts/lib/footprint.sh.
+# Plan: docs/design/repo-hardening/05-deployment-footprints.md "Design"; values and evidence:
+# docs/design/repo-hardening/inventory/footprints.md "Rows for deploy/footprints.tsv".
+#
+# Tab-separated. Every cell is set. `-` means the column does not apply and nothing is exported,
+# so the compose chain keeps its own default. `unmeasured` (ruling R5) means no run has measured
+# the value yet; the evidence column says whether the row's other numbers are measured or are
+# proposals read from the code (FP-1's runs merged-c2, merged-c4, heap-1g, heap-2g, optional and
+# standard are still to be made). No OT_FOOTPRINT in .env means `standard` (C11).
+#
+# layout: home = deploy/compose/docker-compose.home.yml last in the chain; split = today's chain.
+# The home overlay's written defaults equal the `small` row (tests/unit/tooling/test_footprints.py).
+# Profile columns name a file under engine/config/profiles/ without `.toml`.
+footprint	layout	cpu_worker_concurrency	io_worker_concurrency	search_heap	engine_gpu_profile	engine_cpu_profile	flower	docs	min_ram_gb	min_vram_gb	evidence
+tiny	home	2	4	1g	-	-	0	0	unmeasured	0	unmeasured
+small	home	4	8	2g	-	-	1	1	unmeasured	12	unmeasured
+standard	split	-	-	-	-	-	1	1	unmeasured	12	compose-defaults

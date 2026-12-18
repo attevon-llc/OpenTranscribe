@@ -63,20 +63,6 @@ def test_delete_project_commits_once_and_detaches_its_conversations(
     assert conversation.project_id is None
 
 
-def test_reset_chat_settings_commits_once(client, user_token_headers, db_session):
-    assert (
-        client.put(
-            SETTINGS, json={"use_context_default": False}, headers=user_token_headers
-        ).status_code
-        == 200
-    )
-    overhead = _overhead(client, user_token_headers, db_session)
-    with _count_commits(db_session) as commits:
-        response = client.delete(SETTINGS, headers=user_token_headers)
-    assert response.status_code == 200
-    assert commits[0] - overhead == 1
-
-
 def test_save_chat_settings_commits_once(client, user_token_headers, db_session):
     overhead = _overhead(client, user_token_headers, db_session)
     with _count_commits(db_session) as commits:

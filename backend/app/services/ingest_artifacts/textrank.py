@@ -102,13 +102,14 @@ _STOPWORD_LANG_MAP: dict[str, str] = dict(
 
 
 def _combining_mark_ranges(limit: int = 0x10000) -> str:
-    """``\\uXXXX-\\uYYYY`` regex ranges covering every BMP codepoint whose Unicode
-    general category is ``Mn`` (nonspacing mark) or ``Mc`` (spacing combining mark),
-    collapsed into contiguous runs.
+    r"""Return ``\uXXXX-\uYYYY`` regex ranges covering every BMP combining mark.
 
-    ``[^\\W\\d_]`` — the class ``_TOKEN_RE`` used before this fix — is Python's word
+    That is every codepoint whose Unicode general category is ``Mn`` (nonspacing mark) or
+    ``Mc`` (spacing combining mark), collapsed into contiguous runs.
+
+    ``[^\W\d_]`` — the class ``_TOKEN_RE`` used before this fix — is Python's word
     class minus digits and underscore, and a combining mark is not a member: Python
-    classifies ``\\w`` from the same general-category table this function reads, and
+    classifies ``\w`` from the same general-category table this function reads, and
     Mn/Mc are neither letters nor digits. So a base consonant followed by its own
     combining vowel or tone sign (Thai ``ก`` + ``ั``, Devanagari ``क`` + ``ि``) tokenized
     as two separate one-character matches — TextRank then scored fragments of a single

@@ -310,7 +310,7 @@ _OVERVIEW_ATTACHED_RULE = (
 
 
 def _strip_absent_block_rules(system_prompt: str, present: dict[str, bool]) -> str:
-    """Remove base rules whose block did not reach THIS turn's prompt (#536).
+    r"""Remove base rules whose block did not reach THIS turn's prompt (#536).
 
     ``build_system_prompt`` runs before retrieval and always includes every
     block-referencing rule — it has no way to know yet which blocks this turn
@@ -320,10 +320,10 @@ def _strip_absent_block_rules(system_prompt: str, present: dict[str, bool]) -> s
     rule for a block that is, so a turn WITH the block keeps byte-identical
     wording and position to before this existed.
 
-    Each rule constant is looked up with a leading ``"\\n"``: every rule in
+    Each rule constant is looked up with a leading ``"\n"``: every rule in
     ``BASE_SYSTEM_RULES`` except rule 1 is preceded by exactly one newline
-    (the ``"\\n".join`` that builds it), including the last one, which has
-    nothing trailing it — so removing ``"\\n" + rule`` closes the gap left
+    (the ``"\n".join`` that builds it), including the last one, which has
+    nothing trailing it — so removing ``"\n" + rule`` closes the gap left
     behind regardless of whether the rule sits in the middle of the list or
     at the end.
 

@@ -1,5 +1,4 @@
-"""
-Task Filtering Service for server-side task filtering and processing.
+"""Task Filtering Service for server-side task filtering and processing.
 
 This service handles the complex filtering logic that was previously done on the frontend.
 
@@ -34,8 +33,7 @@ class TaskFilteringService:
         date_from: str | None = None,
         date_to: str | None = None,
     ) -> list[dict[str, Any]]:
-        """
-        Filter tasks based on multiple criteria.
+        """Filter tasks based on multiple criteria.
 
         Args:
             tasks: List of task dictionaries
@@ -80,8 +78,7 @@ class TaskFilteringService:
 
     @staticmethod
     def _matches_age_filter(task: dict[str, Any], age_filter: str) -> bool:
-        """
-        Check if task matches age filter criteria.
+        """Check if task matches age filter criteria.
 
         Args:
             task: Task dictionary
@@ -121,8 +118,7 @@ class TaskFilteringService:
     def _matches_date_range(
         task: dict[str, Any], date_from: str | None, date_to: str | None
     ) -> bool:
-        """
-        Check if task matches date range criteria.
+        """Check if task matches date range criteria.
 
         Args:
             task: Task dictionary
@@ -162,8 +158,7 @@ class TaskFilteringService:
 
     @staticmethod
     def _add_computed_fields(task: dict[str, Any]) -> dict[str, Any]:
-        """
-        Add computed fields to task for frontend display.
+        """Add computed fields to task for frontend display.
 
         Args:
             task: Task dictionary
@@ -207,8 +202,7 @@ class TaskFilteringService:
 
     @staticmethod
     def _compute_age_category(task: dict[str, Any]) -> str:
-        """
-        Compute age category for a task.
+        """Compute age category for a task.
 
         Args:
             task: Task dictionary
@@ -240,8 +234,7 @@ class TaskFilteringService:
 
     @staticmethod
     def _format_task_duration(task: dict[str, Any]) -> str | None:
-        """
-        Format task duration for display.
+        """Format task duration for display.
 
         Args:
             task: Task dictionary
@@ -282,8 +275,7 @@ class TaskFilteringService:
 
     @staticmethod
     def _format_status_display(task: dict[str, Any]) -> str:
-        """
-        Format status for display.
+        """Format status for display.
 
         Args:
             task: Task dictionary

@@ -67,7 +67,8 @@ class RefreshTokenOps:
         @staticmethod
         def _hash_token(token: str) -> str: ...
 
-        def verify_token_with_fallback(self, token: str) -> dict: ...
+        def verify_token_with_fallback(self, token: str) -> dict:
+            """Verify ``token``, falling back to the durable store when Redis is down."""
 
         def is_token_revoked(
             self,
@@ -75,11 +76,11 @@ class RefreshTokenOps:
             db: Session | None = None,
             user_uuid: str | None = None,
             issued_at: int | None = None,
-        ) -> bool: ...
+        ) -> bool:
+            """Report whether the token ``jti`` has been revoked."""
 
-        def revoke_token(
-            self, db: Session, jti: str, expires_at: datetime | None = None
-        ) -> None: ...
+        def revoke_token(self, db: Session, jti: str, expires_at: datetime | None = None) -> None:
+            """Revoke the token ``jti`` until ``expires_at``."""
 
         def _publish_revocation(
             self, jti: str, expires_at: datetime | None, owner_id: int | None, *, durable: bool
@@ -98,8 +99,7 @@ class RefreshTokenOps:
         enforce_concurrent_limit: bool = True,
         audit_stager: Callable[..., object] | None = None,
     ) -> tuple[str, RefreshToken]:
-        """
-        Create a new refresh token for a user.
+        """Create a new refresh token for a user.
 
         Creates a JWT refresh token with:
         - User UUID in 'sub' claim
@@ -271,8 +271,7 @@ class RefreshTokenOps:
     def verify_refresh_token(
         self, db: Session, token: str
     ) -> tuple[dict | None, RefreshToken | None]:
-        """
-        Verify a refresh token and return its payload.
+        """Verify a refresh token and return its payload.
 
         Validation steps:
         1. Decode and verify JWT signature
@@ -425,8 +424,7 @@ class RefreshTokenOps:
         user_agent: str | None = None,
         ip_address: str | None = None,
     ) -> tuple[str, RefreshToken]:
-        """
-        Rotate a refresh token by revoking the old one and creating a new one.
+        """Rotate a refresh token by revoking the old one and creating a new one.
 
         This implements OAuth 2.1 refresh token rotation best practice:
         - Claims (revokes) the old refresh token with one conditional UPDATE, so a

@@ -234,8 +234,8 @@ def _batch_assign(
         qs = query_starts[chunk_start:chunk_end, None]
         qe = query_ends[chunk_start:chunk_end, None]
 
-        # Overlap: max(0, min(query_end, diar_end) - max(query_start, diar_start))
-        # Shape: (chunk, M)
+        # Overlap of each query span with each diarization span, clamped at zero;
+        # shape (chunk, M).
         overlap = np.maximum(
             0, np.minimum(qe, d_ends[None, :]) - np.maximum(qs, d_starts[None, :])
         ).astype(np.float32)

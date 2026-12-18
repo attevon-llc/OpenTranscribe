@@ -10,6 +10,8 @@ from pydantic_settings import BaseSettings
 
 
 class ProxyAuthSettings(BaseSettings):
+    """Settings for a reverse proxy that asserts the user identity in a header."""
+
     # An authenticating reverse proxy asserts the identity in a header. Everything
     # here is also settable in the admin UI (category "proxy"), which wins; these are
     # the .env fallbacks and, for PROXY_ENABLED/PROXY_TRUSTED_PROXIES, what the

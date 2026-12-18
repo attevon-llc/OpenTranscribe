@@ -28,8 +28,8 @@ build/
 .docusaurus/
 
 # Environment
-.env
-.env.*
+**/.env
+**/.env.*
 
 # VCS / editor / OS
 .git/

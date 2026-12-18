@@ -130,7 +130,7 @@ def load_account_purge_plans(db: Session, user_id: int) -> AccountPurgePlan:
 
 
 def purge_account_external_copies(plan: AccountPurgePlan) -> list[dict[str, Any]]:
-    """Destroy every external copy an ACCOUNT owned. **Takes no Session, never raises.**
+    """Destroy every external copy an ACCOUNT owned. **Takes no Session, never raises.**.
 
     Runs after the account's rows are already committed (see
     ``user_deletion_service.delete_user_account``): the rows are gone, so a

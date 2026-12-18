@@ -58,13 +58,13 @@ def main(fixture_dir: Path) -> None:
     """Write ``goldens.json`` next to ``tokenizer.json``."""
     from transformers import PreTrainedTokenizerFast  # heavy and optional: `--help` needs none
 
-    tok = PreTrainedTokenizerFast(
-        tokenizer_file=str(fixture_dir / 'tokenizer.json'),
-        pad_token='[PAD]',
-        cls_token='[CLS]',
-        sep_token='[SEP]',
-        unk_token='[UNK]',
-    )
+    specials = {
+        'pad_token': '[PAD]',
+        'cls_token': '[CLS]',
+        'sep_token': '[SEP]',
+        'unk_token': '[UNK]',
+    }
+    tok = PreTrainedTokenizerFast(tokenizer_file=str(fixture_dir / 'tokenizer.json'), **specials)
     common = {
         'padding': True,
         'truncation': True,

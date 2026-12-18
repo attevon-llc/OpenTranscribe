@@ -11,6 +11,7 @@ import hashlib
 import importlib
 import json
 import os
+import subprocess
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -65,6 +66,7 @@ def synth_layout() -> dict[str, Any]:
 
 
 def sha256_file(path: Path) -> str:
+    """Return the SHA-256 hex digest of the file at ``path``."""
     digest = hashlib.sha256()
     with path.open('rb') as fh:
         for block in iter(lambda: fh.read(1 << 20), b''):
@@ -156,7 +158,7 @@ def ensure_cuda12_runtime() -> None:
     """
     env = cuda12_reexec_env(os.environ, _cuda12_lib_dirs)
     if env is not None:
-        os.execve(sys.executable, [sys.executable, *sys.argv], env)
+        sys.exit(subprocess.run([sys.executable, *sys.argv], env=env, check=False).returncode)
 
 
 # Valid mel frames of the eight synthetic inputs: the rest is zero padding, as faster-whisper pads

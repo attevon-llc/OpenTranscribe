@@ -1,27 +1,22 @@
-<script>
+<script lang="ts">
   import { t, locale } from '$stores/locale';
   import { formatDateTime } from '$lib/utils/formatting';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Badge from '$components/ui/Badge.svelte';
   import { badgeVariantForStatus } from '$lib/fileStatus/statusVariant';
+  import type { Invitation } from '$lib/api/invitations';
   import UsersLoading from './UsersLoading.svelte';
   import UserTableFrame from './UserTableFrame.svelte';
 
-  /** @type {Array<import('$lib/api/invitations').Invitation>} */
-  export let invitations = [];
+  export let invitations: Invitation[] = [];
   export let loading = false;
   /** UUID of the invitation being revoked, or null. */
-  /** @type {string|null} */
-  export let pendingUuid = null;
-  /** @type {Record<string, string>} */
-  export let roleLabels = {};
-  /** @type {Record<string, string>} */
-  export let authTypeLabels = {};
+  export let pendingUuid: string | null = null;
+  export let roleLabels: Record<string, string> = {};
+  export let authTypeLabels: Record<string, string> = {};
   /** Labels for the server-computed `status`; it is never re-derived here. */
-  /** @type {Record<string, string>} */
-  export let statusLabels = {};
-  /** @type {(invitation: import('$lib/api/invitations').Invitation) => void} */
-  export let onRevoke = () => {};
+  export let statusLabels: Record<string, string> = {};
+  export let onRevoke: (invitation: Invitation) => void = () => {};
 </script>
 
 <!-- Pending invitations. `status` is computed server-side; this renders it. -->

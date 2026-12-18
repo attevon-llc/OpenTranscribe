@@ -141,7 +141,7 @@
 
   /**
    * Create a new user from the add-user form's values.
-   * @param {{username: string, email: string, password: string, role: string, authType: import('$lib/api/invitations').AuthType, needsPassword: boolean}} values
+   * @param {import('$lib/users/userTypes').NewUserValues} values
    */
   async function createUser(values) {
     if (!values.username || !values.email || (values.needsPassword && !values.password)) {
@@ -166,7 +166,7 @@
 
   /**
    * Create the user after any confirmation step
-   * @param {{username: string, email: string, password: string, role: string, authType: import('$lib/api/invitations').AuthType}} values
+   * @param {import('$lib/users/userTypes').NewUserValues} values
    */
   async function executeCreateUser(values) {
     try {

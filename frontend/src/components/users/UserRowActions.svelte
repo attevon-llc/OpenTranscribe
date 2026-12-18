@@ -1,30 +1,26 @@
-<script>
+<script lang="ts">
   import { t, locale } from '$stores/locale';
   import { formatDateTime } from '$lib/utils/formatting';
+  import type { AccountActions } from '$lib/users/accountActions';
+  import type { TableUser } from '$lib/users/userTypes';
 
-  /** @type {import('$lib/users/userTypes').TableUser} */
-  export let currentUser;
+  export let currentUser: TableUser;
   /** The signed-in viewer's uuid: a row never offers actions on itself. */
-  export let currentUserId = null;
+  export let currentUserId: string | null = null;
   /** UUID of the row with an account action in flight; its buttons are disabled. */
-  export let pendingUuid = null;
+  export let pendingUuid: string | null = null;
   /** The per-row mutations from `createAccountActions`. */
-  export let accountActions;
-  /** @type {(uuid: string) => void} */
-  export let onUserRecovery = () => {};
-  /** @type {(user: import('$lib/users/userTypes').TableUser) => void} */
-  export let onResetPassword = () => {};
-  /** @type {(user: import('$lib/users/userTypes').TableUser) => void} */
-  export let onLinkIdentity = () => {};
+  export let accountActions: AccountActions;
+  export let onUserRecovery: (uuid: string) => void = () => {};
+  export let onResetPassword: (user: TableUser) => void = () => {};
+  export let onLinkIdentity: (user: TableUser) => void = () => {};
   /** UUID of the row whose expiration-date editor is open, or null. */
-  export let expirationEditUuid = null;
+  export let expirationEditUuid: string | null = null;
   /** Value bound to the open row's `<input type="date">`. */
   export let expirationEditValue = '';
-  /** @type {(user: import('$lib/users/userTypes').TableUser) => void} */
-  export let onOpenExpiration = () => {};
-  export let onCloseExpiration = () => {};
-  /** @type {(user: import('$lib/users/userTypes').TableUser) => void} */
-  export let onSaveExpiration = () => {};
+  export let onOpenExpiration: (user: TableUser) => void = () => {};
+  export let onCloseExpiration: () => void = () => {};
+  export let onSaveExpiration: (user: TableUser) => void = () => {};
 
   // What this viewer may do on this row: the server's allowed_actions.
   $: can = new Set(currentUser.allowed_actions ?? []);

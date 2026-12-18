@@ -1,3 +1,5 @@
+import type { AuthType } from '$lib/api/invitations';
+
 /** One row of `GET /admin/users` as the user table renders it. */
 export interface TableUser {
   uuid: string;
@@ -18,4 +20,15 @@ export interface TableUser {
   account_expires_at?: string | null;
   /** What this viewer may do on the row (server-computed). */
   allowed_actions?: string[];
+}
+
+/** What the add-user form hands the table when it is submitted. */
+export interface NewUserValues {
+  username: string;
+  email: string;
+  password: string;
+  role: string;
+  authType: AuthType;
+  /** Only a local account holds a password. */
+  needsPassword: boolean;
 }

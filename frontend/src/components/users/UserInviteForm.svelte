@@ -1,4 +1,5 @@
-<script>
+<script lang="ts">
+  import type { Writable } from 'svelte/store';
   import { t } from '$stores/locale';
   import AuthMailNotice from '$components/ui/AuthMailNotice.svelte';
   import {
@@ -6,20 +7,20 @@
     INVITE_EXPIRY_MIN_HOURS,
     INVITE_EXPIRY_MAX_HOURS,
   } from '$lib/api/invitations';
+  import type { InvitationsController } from '$lib/users/invitationsController';
   import UserFormPanel from './UserFormPanel.svelte';
 
   /** Store: the invite form from `createInvitationsController`. */
-  export let inviteForm;
+  export let inviteForm: InvitationsController['form'];
   /** Store: an invitation is being sent. */
-  export let inviteSubmitting;
+  export let inviteSubmitting: Writable<boolean>;
   /** Sends the invitation. */
-  export let onSend = () => {};
+  export let onSend: () => void = () => {};
   /** The viewer is a super_admin (shows the mail-readiness notice). */
   export let isSuperAdmin = false;
   /** The viewer may mint admin and super_admin accounts. */
   export let canElevate = false;
-  /** @type {Record<string, string>} */
-  export let authTypeLabels = {};
+  export let authTypeLabels: Record<string, string> = {};
 </script>
 
 <UserFormPanel title={$t('userManagement.inviteUser')}>

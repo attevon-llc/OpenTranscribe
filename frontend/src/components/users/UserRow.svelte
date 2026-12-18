@@ -1,15 +1,13 @@
-<script>
+<script lang="ts">
   import { t, locale } from '$stores/locale';
   import { formatDateTime } from '$lib/utils/formatting';
   import Badge from '$components/ui/Badge.svelte';
   import { AUTH_TYPE_SERVICE } from '$lib/users/rowPermissions';
+  import type { TableUser } from '$lib/users/userTypes';
 
-  /** @type {import('$lib/users/userTypes').TableUser} */
-  export let currentUser;
-  /** @type {Record<string, string>} */
-  export let roleLabels = {};
-  /** @type {(userId: string, event: Event) => void} */
-  export let onRoleChange = () => {};
+  export let currentUser: TableUser;
+  export let roleLabels: Record<string, string> = {};
+  export let onRoleChange: (userId: string, event: Event) => void = () => {};
 
   // What this viewer may do on this row: the server's allowed_actions.
   $: can = new Set(currentUser.allowed_actions ?? []);

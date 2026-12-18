@@ -1,17 +1,14 @@
-<script>
+<script lang="ts">
   import { t } from '$stores/locale';
-  import { AUTH_TYPES } from '$lib/api/invitations';
+  import { AUTH_TYPES, type AuthType } from '$lib/api/invitations';
+  import type { NewUserValues } from '$lib/users/userTypes';
   import UserFormPanel from './UserFormPanel.svelte';
 
-  /**
-   * Called with the entered values when the form is submitted.
-   * @type {(values: {username: string, email: string, password: string, role: string, authType: import("$lib/api/invitations").AuthType, needsPassword: boolean}) => void}
-   */
-  export let onCreate = () => {};
+  /** Called with the entered values when the form is submitted. */
+  export let onCreate: (values: NewUserValues) => void = () => {};
   /** The viewer may mint admin and super_admin accounts. */
   export let canElevate = false;
-  /** @type {Record<string, string>} */
-  export let authTypeLabels = {};
+  export let authTypeLabels: Record<string, string> = {};
   /** Server-owned minimum password length. */
   export let passwordMinLength = 12;
 
@@ -24,9 +21,8 @@
    * Identity source for a directly-created account. Without this every
    * admin-created user was `local`, which on a deployment that has turned local
    * passwords off produces an account that can never sign in.
-   * @type {import('$lib/api/invitations').AuthType}
    */
-  let newAuthType = 'local';
+  let newAuthType: AuthType = 'local';
 
   // Only a local account holds a password; the server rejects one on any other
   // auth_type rather than storing a credential it will never accept.

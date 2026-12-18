@@ -39,6 +39,7 @@ from app.core.enums import TranscriptionStage
 from app.core.env import env_bool
 from app.core.queues import CeleryQueues
 from app.core.queues import GPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import TranscriptSegment
@@ -563,7 +564,7 @@ def _record_failure(file_uuid: str, task_id: str, error: Exception) -> str:
     return error_msg
 
 
-@celery_app.task(bind=True, name="rediarize", priority=GPUPriority.USER_REDIARIZ)
+@celery_app.task(bind=True, name="rediarize", base=OneShotTask, priority=GPUPriority.USER_REDIARIZ)
 def rediarize_task(
     self: Any,
     file_uuid: str,

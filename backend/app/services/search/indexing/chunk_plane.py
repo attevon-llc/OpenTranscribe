@@ -1,6 +1,9 @@
 """Chunk plane of ``TranscriptIndexingService``: per-file delete, erasure count, stale-tail prune."""
 
+import functools
+import inspect
 import logging
+from collections.abc import Callable
 
 from opensearchpy.exceptions import OpenSearchException
 
@@ -9,12 +12,74 @@ from app.core.exceptions import SearchIndexError
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
+from app.utils.task_lock import task_lock_manager
 
 from ..plane_queries import chunk_plane_query
 from ..plane_queries import file_plane_query
 from .orphans import OrphanProbeMixin
 
 logger = logging.getLogger(__name__)
+
+#: Longest a second writer of one file waits for the first, in seconds. Bounded so a wedged
+#: holder cannot pin an embedding worker; the task then retries instead of skipping.
+CHUNK_PLANE_LOCK_WAIT_SECONDS = 30
+
+#: Backstop for the renewed lease on a holder that is alive but wedged (see ``acquire_lock``).
+CHUNK_PLANE_LOCK_MAX_HOLD_SECONDS = 1800
+
+
+class ChunkPlaneBusyError(SearchIndexError):
+    """Another writer holds this file's chunk plane; the caller must retry, never skip."""
+
+
+def chunk_plane_lock_key(file_uuid: str) -> str:
+    """Redis key of the per-file chunk-plane write lease.
+
+    Args:
+        file_uuid: UUID of the media file.
+
+    Returns:
+        The lock key.
+    """
+    return f"chunk_plane_write:{file_uuid}"
+
+
+def serialised_per_file[**P, R](func: Callable[P, R]) -> Callable[P, R]:
+    """Run the decorated writer under the file's chunk-plane lease.
+
+    Document ids are ``{file_uuid}_{chunk_index}``, so two overlapping writers of one file
+    cannot be reconciled afterwards: the shorter one prunes a tail the longer has not yet
+    written. The lease is ``task_lock_manager.acquire_lock`` (renewed by a heartbeat, so a
+    crashed holder frees the file within one TTL). Contention is normal (the recovery sweep
+    re-dispatches in-flight files by design): the second writer waits up to
+    ``CHUNK_PLANE_LOCK_WAIT_SECONDS`` and then raises :class:`ChunkPlaneBusyError`, which the
+    task turns into ``Task.retry``.
+
+    The decorated function must take the file's UUID as ``file_uuid``.
+
+    Args:
+        func: The writer to serialise.
+
+    Returns:
+        The wrapped writer, with the same signature.
+    """
+    signature = inspect.signature(func)
+
+    @functools.wraps(func)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        file_uuid = str(signature.bind(*args, **kwargs).arguments["file_uuid"])
+        with task_lock_manager.acquire_lock(
+            chunk_plane_lock_key(file_uuid),
+            timeout=CHUNK_PLANE_LOCK_MAX_HOLD_SECONDS,
+            blocking_timeout=CHUNK_PLANE_LOCK_WAIT_SECONDS,
+        ) as held:
+            if not held:
+                raise ChunkPlaneBusyError(
+                    f"Another writer holds the chunk plane of file {file_uuid}; retry"
+                )
+            return func(*args, **kwargs)
+
+    return wrapper
 
 
 class ChunkPlaneMixin(OrphanProbeMixin):
@@ -163,7 +228,7 @@ class ChunkPlaneMixin(OrphanProbeMixin):
           ``index_transcript_chunks`` calls completes in 125–224 ms at this cluster's
           production ``refresh_interval``, and the stale tail survived **11 of 12
           pairs**.
-        * **Nothing serialises the callers.** Five dispatch sites reach the
+        * **Several callers reach it at once.** Five dispatch sites reach the
           single-file indexing task — ``tasks/transcription/enrich.py``,
           ``tasks/transcription/background.py``, ``services/task_recovery_service.py``,
           ``api/endpoints/files/reprocess.py`` (user-triggered, at any moment, with no
@@ -171,7 +236,8 @@ class ChunkPlaneMixin(OrphanProbeMixin):
           the batch loop in ``tasks/reindex_task.py``. The recovery sweep is the
           sharpest: it branches on the index record being *missing*, not on the
           original task having *stopped*, so a file whose indexing is in flight gets a
-          second dispatch by design.
+          second dispatch by design. Those calls are serialised per file by
+          :func:`serialised_per_file`, which wraps ``index_transcript_chunks``.
 
         **What the mechanism now guarantees**, and only this: any orphan that exists
         when :meth:`_orphaned_document_ids` runs is found, whether or not a refresh
@@ -183,12 +249,11 @@ class ChunkPlaneMixin(OrphanProbeMixin):
         changes which *visible* documents match, it cannot make invisible ones
         visible.
 
-        **What it does NOT guarantee.** Two genuinely overlapping
-        ``index_transcript_chunks`` calls for one file are still not serialised by
-        anything. If a second call's probe runs before a first call's bulk load
-        returns, the tail it has not written yet cannot be found — by any mechanism
-        short of a lock. Interleaved writers on one file remain a coordination
-        problem, not a visibility one.
+        **What it does NOT guarantee.** It does not order overlapping writers: that is
+        the per-file lease's job (:func:`serialised_per_file`), held across the bulk load
+        and this prune, so the probe never runs while another writer's tail is still
+        unwritten. Outside that lease (a Redis outage fails this key open, see
+        ``FAIL_OPEN_LOCKS``) two overlapping calls are again uncoordinated.
 
         **Cost, measured rather than assumed** (real mapping, 384-d HNSW, 50
         chunks/file, 25 samples, at 5k/15k/30k documents): the probe is

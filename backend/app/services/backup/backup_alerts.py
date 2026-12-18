@@ -23,6 +23,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.services.backup.backup_queries import admin_user_ids
+
 logger = logging.getLogger(__name__)
 
 # WebSocket event types consumed by the frontend notification store.
@@ -30,19 +32,11 @@ EVENT_TYPE = "backup_status"
 MIRROR_EVENT_TYPE = "media_mirror_status"
 
 
-def _admin_user_ids(db: Session) -> list[int]:
-    """Return ids of all admin/super_admin users (alert recipients)."""
-    from app.models.user import User
-
-    rows = db.query(User.id).filter(User.role.in_(("admin", "super_admin"))).all()
-    return [row[0] for row in rows]
-
-
 def _notify_admins(db: Session, *, status: str, message: str, event_type: str = EVENT_TYPE) -> None:
     """Fan a task notification out to every admin (best-effort)."""
     from app.services.notifications.notification_service import send_task_notification
 
-    for user_id in _admin_user_ids(db):
+    for user_id in admin_user_ids(db):
         send_task_notification(user_id, event_type, status=status, message=message, db=db)
 
 

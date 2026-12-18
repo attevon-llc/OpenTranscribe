@@ -32,7 +32,7 @@ _TOOL = 'speaker_bank.v070_pyannote/1'
 CHUNK_STAGES = (
     'segmentation_u8', 'embeddings', 'chunk_start_s', 'train_chunk_idx', 'train_speaker_idx',
     'ahc_clusters', 'plda_features', 'plda_phi', 'vbx_gamma', 'vbx_pi', 'hard_clusters', 'centroids',
-)  # fmt: skip
+)  # fmt: skip # hand-wrapped call kept readable
 
 
 def unit_rows(centroids: np.ndarray) -> np.ndarray:
@@ -44,6 +44,8 @@ def unit_rows(centroids: np.ndarray) -> np.ndarray:
 
 
 class V070PyannoteProducer:
+    """Produces chunk and speaker output with the v0.7.0 pyannote diarizer."""
+
     name = 'v070-pyannote'
     kinds: tuple[str, ...] = ('chunk', 'speaker')
     extras: dict[str, tuple[str, ...]] = {
@@ -52,10 +54,12 @@ class V070PyannoteProducer:
     }
 
     def __init__(self, device: str = 'cuda') -> None:
+        """Create the producer for a torch device; the diarizer loads lazily."""
         self.device = device
         self._diarizer: Any = None
 
     def key_document(self, kind: str) -> dict[str, Any]:
+        """Return the key document that identifies the output of ``kind``."""
         snap = snapshot_dir()
         policy = 'chunk' if kind == 'chunk' else 'speaker_system'
         identity = {
@@ -112,6 +116,7 @@ class V070PyannoteProducer:
     def produce(
         self, recording: Recording, labels: list[dict[str, Any]], kinds: list[str]
     ) -> dict[str, Product]:
+        """Diarize one recording with pyannote and return the requested kinds."""
         samples = audio.read_wav(recording.audio_path)
         diarizer, raw, captured = self._run(samples)
         exclusive = diarizer._extract_diarization(raw, prefer_exclusive=True)
@@ -132,7 +137,7 @@ class V070PyannoteProducer:
             'rttm': outputs.rttm_text(recording.recording_id, excl_turns),
             'full.rttm': outputs.rttm_text(recording.recording_id, full_turns),
             'hyp.json': outputs.hyp_document(recording, self.name, excl_turns, {'engine': 'pyannote-fork', 'num_speakers': len(speakers)}),
-        }  # fmt: skip
+        }  # fmt: skip # hand-aligned literal layout
         products: dict[str, Product] = {}
         if 'chunk' in kinds:
             tensors = {

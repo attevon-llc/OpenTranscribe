@@ -64,7 +64,7 @@ def load_vendor_key(
                     float(quality[row['row']]), float(row.get('speech_s') or 0.0),
                     int(row['n_members']),
                 )
-            )  # fmt: skip
+            )  # fmt: skip # hand-wrapped call kept readable
     return out
 
 

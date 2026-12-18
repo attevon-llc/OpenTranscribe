@@ -221,10 +221,9 @@ def test_bulk_tag_actions_are_not_processing(
     "path",
     [
         "/api/files/{u}/summarize",
-        "/api/files/{u}/extract",
         "/api/files/{u}/retry-summary",
     ],
-    ids=["summarize", "topics", "retry-summary"],
+    ids=["summarize", "retry-summary"],
 )
 def test_ai_routes_are_refused(client, user_token_headers, normal_user, db_session, gate_on, path):
     media_file = _file(db_session, normal_user)

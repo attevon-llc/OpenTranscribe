@@ -32,10 +32,11 @@ import argparse
 import json
 import re
 import sys
-import xml.etree.ElementTree as ET
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from defusedxml.ElementTree import fromstring as xml_from_string
 
 #: pytest-xdist appends "@<group>" to the test name when --dist loadgroup is active.
 _GROUP_SUFFIX = re.compile(r'@([A-Za-z0-9_]+)$')
@@ -63,6 +64,7 @@ class Case:
 
     @property
     def nodeid(self) -> str:
+        """The pytest-style ``classname::name`` id."""
         return f'{self.classname}::{self.name}'
 
     @property
@@ -97,15 +99,17 @@ class Report:
 
     def groups(self) -> list[tuple[str, int, float]]:
         """(group, n, summed duration), worst first. Each group is one worker."""
-        total: Counter[str] = Counter()
+        total: defaultdict[str, float] = defaultdict(float)
         count: Counter[str] = Counter()
         for c in self.cases:
             if c.group:
                 total[c.group] += c.duration
                 count[c.group] += 1
-        return [(g, count[g], t) for g, t in total.most_common()]
+        ranked = sorted(total.items(), key=lambda kv: kv[1], reverse=True)
+        return [(g, count[g], t) for g, t in ranked]
 
     def percentiles(self) -> dict[str, float]:
+        """Nearest-rank percentiles of the case durations, or an empty dict without cases."""
         if not self.cases:
             return {}
         ds = sorted(c.duration for c in self.cases)
@@ -167,7 +171,7 @@ def _describe(run: list[Case]) -> dict:
 
 def load(path: Path) -> Report:
     """Parse a JUnit XML into a Report."""
-    root = ET.parse(path).getroot()
+    root = xml_from_string(path.read_bytes())
     suite = root if root.tag == 'testsuite' else root[0]
     report = Report(
         path=path,
@@ -257,8 +261,8 @@ def render(report: Report, baseline: Report | None, top: int) -> None:
         print(f'{header} — \033[32mnone\033[0m (no unrelated tests share a duration band)')
 
     print(f'\n  \033[1mslowest {top}\033[0m')
-    for c in sorted(report.cases, key=lambda c: -c.duration)[:top]:
-        print(f'    {c.duration:7.2f} s  {c.nodeid}')
+    for case in sorted(report.cases, key=lambda k: -k.duration)[:top]:
+        print(f'    {case.duration:7.2f} s  {case.nodeid}')
 
     if baseline:
         print('\n  \033[1mregression checks\033[0m')
@@ -280,6 +284,7 @@ def _check(label: str, ok: bool, detail: str) -> None:
 
 
 def main() -> int:
+    """Print the slowest tests and modules from a JUnit XML file."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

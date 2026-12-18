@@ -56,6 +56,7 @@ class PurgeSummary:
     residual_errors: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
+        """The counts as JSON-safe data."""
         return {
             "selected": self.selected,
             "purged": self.purged,

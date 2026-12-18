@@ -19,6 +19,8 @@ import routes
 import scenario
 from locust import FastHttpUser, between
 
+#: Load-shape randomness (which file, which filter); not security-sensitive and not seeded.
+RNG = random.SystemRandom()
 _COUNTERS: defaultdict[str, itertools.count[int]] = defaultdict(itertools.count)
 #: Files each signed-in identity has listed, shared by every simulated user in this process; the
 #: cross-tenant canary asks for a file that belongs to somebody else.
@@ -47,9 +49,11 @@ class SeededUser(FastHttpUser):
     file_filter: dict[str, Any] = {}
 
     def identity_index(self) -> int:
-        return scenario.pool_index(self.pool, next(_COUNTERS[self.pool]), self.seeded_users)
+        """Return the index of the seeded account this simulated user logs in as."""
+        return int(scenario.pool_index(self.pool, next(_COUNTERS[self.pool]), self.seeded_users))
 
     def on_start(self) -> None:
+        """Read the run options, then probe the session anonymously and log in."""
         options = self.environment.parsed_options
         self.timeout = options.request_timeout if options else 60.0
         self.seeded_users = options.seeded_users if options else 1000
@@ -123,7 +127,7 @@ class SeededUser(FastHttpUser):
             FILES_BY_OWNER[self.email] = uuids
 
     def _a_file(self) -> str | None:
-        return random.choice(self.file_uuids) if self.file_uuids else None
+        return RNG.choice(self.file_uuids) if self.file_uuids else None
 
     def _collection_roundtrip(self) -> None:
         """Create a collection, fill it with two files, read it, empty it and delete it."""
@@ -136,7 +140,7 @@ class SeededUser(FastHttpUser):
         if resp.status_code != 200:
             return
         fill = {'collection_uuid': resp.json()['uuid']}
-        members = {'media_file_ids': random.sample(self.file_uuids, 2)}
+        members = {'media_file_ids': RNG.sample(self.file_uuids, 2)}
         # 409 is the app's correct answer for a file under a legal hold (content hold).
         self._call('collections.add_media', fill=fill, json=members, expect=(200, 409))
         self._call('collections.media', fill=fill, params={'limit': 20})

@@ -23,6 +23,7 @@ import logging
 import threading
 import warnings
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -158,7 +159,7 @@ def load_signing_key(path: str) -> LiveSigningKey:
         LiveTokenError: The file cannot be read or does not hold an Ed25519 private key.
     """
     try:
-        with open(path, "rb") as handle:
+        with Path(path).open("rb") as handle:
             pem = handle.read()
         private = serialization.load_pem_private_key(pem, password=None)
         public_pem = private.public_key().public_bytes(

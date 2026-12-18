@@ -25,10 +25,11 @@ ROOT = Path(__file__).resolve().parents[4]
 KNOWN_DRIFT: dict[str, str] = {}
 
 BUILD = "scripts/build/docker-build-push.sh"
+PUBLISH = "scripts/lib/docker-build-push/publish.sh"
 SCAN = "scripts/security/security-scan.sh"
 PLATFORMS = "scripts/lib/component-platforms.sh"
 TIERS = "engine/crates/ot-engine-server/src/image_tiers.rs"
-FILES = [BUILD, SCAN, PLATFORMS, TIERS]
+FILES = [BUILD, PUBLISH, SCAN, PLATFORMS, TIERS]
 SCANNED_SUFFIXES = (".sh", ".yml", ".py", ".rs")
 SKIP = (
     "docs/design/",
@@ -80,8 +81,8 @@ def findings(root: Path) -> dict[str, str]:
             f"names {sorted(scan_map)}, the component table {sorted(components)}"
         )
 
-    function = re.search(r"component_repo\(\) \{(.*?)\n\}", build_text, re.S)
-    assert function, f"{BUILD} no longer defines component_repo"
+    function = re.search(r"component_repo\(\) \{(.*?)\n\}", drift.read(root, PUBLISH), re.S)
+    assert function, f"{PUBLISH} no longer defines component_repo"
     build_map = {
         c: _resolve(v, build_vars)
         for c, v in re.findall(r'^\s+([a-z]+)\) echo "([^"]+)"', function[1], re.M)
@@ -148,7 +149,7 @@ def test_every_image_repository_name_agrees_with_the_component_table() -> None:
             "SCAN_COMPONENT_REPO",
         ),
         (
-            BUILD,
+            PUBLISH,
             'frontend) echo "${REPO_FRONTEND}" ;;',
             'frontend) echo "${REPO_DOCS}" ;;',
             "component_repo:frontend",

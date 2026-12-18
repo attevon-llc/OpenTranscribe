@@ -28,6 +28,7 @@ import sys
 
 
 def main() -> int:
+    """Print how CUDA device indices map to physical GPUs under the current ordering settings."""
     try:
         lib = ctypes.CDLL('libcuda.so.1')
     except OSError as e:

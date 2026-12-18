@@ -67,7 +67,7 @@ _SCORE = re.compile(r'`(?P<name>[^`]+)` is too complex \((?P<score>\d+) >')
 
 
 def _ruff(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # fixed argv, our own interpreter  # nosec B603
+    return subprocess.run(  # nosec B603 -- fixed argv, our own interpreter
         [sys.executable, '-m', 'ruff', *args],
         cwd=root,
         capture_output=True,
@@ -151,6 +151,7 @@ def _qualnames(path: Path) -> dict[tuple[int, str], str]:
 
 
 def complexity_violations(root: Path) -> dict[str, int]:
+    """Count functions over the complexity limit per file."""
     rows = run_ruff(
         root,
         '--select',
@@ -264,6 +265,7 @@ def family_counts(root: Path) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check ruff findings and complexity against the baselines."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--complexity-baseline', type=Path, default=BASELINES / 'complexity.txt')
     parser.add_argument(

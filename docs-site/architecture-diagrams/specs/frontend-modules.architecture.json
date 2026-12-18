@@ -13,7 +13,7 @@
   },
   "components": [
     { "id": "routes", "type": "frontend", "label": "routes/", "sublabel": "SvelteKit pages", "pos": [440, 120], "size": [150, 64] },
-    { "id": "components", "type": "frontend", "label": "components/", "sublabel": "75 shared UI components", "pos": [80, 280], "size": [150, 70] },
+    { "id": "components", "type": "frontend", "label": "components/", "sublabel": "36 component folders", "pos": [80, 280], "size": [150, 70] },
     { "id": "stores", "type": "backend", "label": "stores/", "sublabel": "Svelte state", "pos": [440, 280], "size": [150, 64] },
     { "id": "lib", "type": "backend", "label": "lib/api, lib/axios", "sublabel": "HTTP client + endpoints", "pos": [800, 280], "size": [160, 64] },
     { "id": "cloud", "type": "cloud", "label": "lib/cloud/", "sublabel": "stub seam, code is private", "pos": [800, 440], "size": [160, 64] },

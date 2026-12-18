@@ -163,7 +163,7 @@ class AudioExtractionMixin(VideoProcessingHost):
         with tempfile.TemporaryDirectory() as temp_dir:
             output_path = Path(temp_dir) / "audio"
             try:
-                with open(output_path, "wb") as out:
+                with Path(output_path).open("wb") as out:
                     exported = engine_media.render_audio_export(
                         source,
                         out,

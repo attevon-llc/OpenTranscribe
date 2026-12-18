@@ -109,6 +109,7 @@ class RemoteEmbeddingProvider:
     server_side = False
 
     def __init__(self, spec: EmbeddingSpec, urls: Sequence[str], api_key: str = "") -> None:
+        """Initialize the RemoteEmbeddingProvider."""
         self.spec = spec
         self._urls = list(urls)
         self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}

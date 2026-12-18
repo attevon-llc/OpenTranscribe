@@ -44,7 +44,7 @@ The ledger is every ``docs/design/repo-hardening/inventory/move-map*.tsv`` read 
     work item. Run it after changing this tool and before a lane applies a work item.
 
 Keeping an old path on purpose: write ``move-map: keep`` on the line, in a comment of the
-file's kind (``# move-map: keep``, ``<!-- move-map: keep -->``, ``// move-map: keep``). The
+file's kind (``# move-map: keep``, ``{/*move-map: keep*/}`` in an MDX page, ``// move-map: keep``). The
 line is then never rewritten and never reported by ``--check``. In Python the comment ends a
 simple statement and covers all of it. No file uses the marker yet.
 

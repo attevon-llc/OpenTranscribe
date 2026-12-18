@@ -260,7 +260,7 @@ def tiny_model(target: Path, ctc: bool) -> None:
     extractor = Wav2Vec2FeatureExtractor(
         feature_size=1, sampling_rate=RATE, padding_value=0.0, do_normalize=True,
         return_attention_mask=False,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     model.save_pretrained(str(target), safe_serialization=True)
     if ctc:
         vocab = {token: i for i, token in enumerate(TINY_CTC_VOCAB)}
@@ -297,7 +297,7 @@ def real_clips() -> tuple[list, list[dict]]:
         samples = round(CLIP_SECONDS * RATE)
         clips.append(read_wav(Path(doc['audio']), start, samples))
         meta.append({'recording': name, 'speaker': speaker, 'start': start, 'samples': samples,
-                     'sex': doc['sex'].get(speaker)})  # fmt: skip
+                     'sex': doc['sex'].get(speaker)})  # fmt: skip # hand-wrapped call kept readable
     return clips, meta
 
 

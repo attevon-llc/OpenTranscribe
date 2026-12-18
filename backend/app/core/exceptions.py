@@ -31,7 +31,7 @@ class OpenTranscribeError(Exception):
 class StorageError(OpenTranscribeError):
     """MinIO/S3 storage operation failures.
 
-    Raised by ``services/minio_service`` with ``raise ... from exc`` so the library
+    Raised by ``services/storage/minio_service`` with ``raise ... from exc`` so the library
     exception stays on ``__cause__``. A missing object is not this: ``download_file`` keeps
     raising ``FileNotFoundError`` for it, which callers map to a 404.
     """

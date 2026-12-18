@@ -171,14 +171,10 @@ def get_suggestions(
         if len(response.get("responses", [])) > 1:
             speaker_resp = response["responses"][1]
             buckets = speaker_resp.get("aggregations", {}).get("speakers", {}).get("buckets", [])
-            for bucket in buckets:
-                suggestions.append(
-                    {
-                        "type": "speaker",
-                        "text": bucket["key"],
-                        "count": bucket["doc_count"],
-                    }
-                )
+            suggestions.extend(
+                {"type": "speaker", "text": bucket["key"], "count": bucket["doc_count"]}
+                for bucket in buckets
+            )
 
     except OpenSearchException as e:
         logger.exception(f"Error getting suggestions: {e}")

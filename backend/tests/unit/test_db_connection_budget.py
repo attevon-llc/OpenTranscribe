@@ -171,6 +171,70 @@ def test_the_scan_sees_every_worker(compose) -> None:
         assert rows[threaded][1] == 1, rows[threaded]
 
 
+#: The home layout of the tiny and small footprints (FP-2). It is not one of
+#: ``_WORKER_OVERLAYS``: those lay their commands over the standard layout's worst case, and the
+#: home commands would replace the standard CPU worker's eight processes with fewer.
+_HOME_OVERLAY = _REPO / "deploy/compose/docker-compose.home.yml"
+_FOOTPRINTS = _REPO / "deploy/footprints.tsv"
+#: footprints.tsv column -> the variable the home overlay interpolates.
+_HOME_VARIABLES = {
+    "cpu_worker_concurrency": "OT_HOME_CPU_CONCURRENCY",
+    "io_worker_concurrency": "OT_HOME_IO_CONCURRENCY",
+    "flower": "OT_HOME_FLOWER_REPLICAS",
+    "docs": "OT_HOME_DOCS_REPLICAS",
+}
+
+
+def _home_rows() -> list[dict[str, str]]:
+    lines = [
+        line.split("\t")
+        for line in _FOOTPRINTS.read_text().splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    header, rows = lines[0], [dict(zip(lines[0], row, strict=True)) for row in lines[1:]]
+    assert "layout" in header
+    return [row for row in rows if row["layout"] == "home"]
+
+
+def home_compose(row: dict[str, str]) -> dict[str, Any]:
+    """The base file with the home overlay's commands, and without the services it turns off.
+
+    The row's values stand in for the overlay's ``${OT_HOME_*:-default}``, as the footprint
+    library exports them; a service at zero replicas (or ``scale: 0``) opens no connection.
+    """
+    text = _HOME_OVERLAY.read_text()
+    for column, variable in _HOME_VARIABLES.items():
+        text = re.sub(rf"\$\{{{variable}:-[^}}]*\}}", row[column], text)
+    merged: dict[str, Any] = yaml.safe_load(_COMPOSE.read_text())
+    for name, service in (yaml.safe_load(text)["services"] or {}).items():
+        if "command" in service:
+            merged["services"][name]["command"] = service["command"]
+        if "deploy" in service:
+            merged["services"][name]["deploy"] = service["deploy"]
+
+    def runs(service: dict[str, Any]) -> bool:
+        count = (service.get("deploy") or {}).get("replicas", service.get("scale", 1))
+        return int(_resolve(str(count))) > 0
+
+    merged["services"] = {name: s for name, s in merged["services"].items() if runs(s)}
+    return merged
+
+
+def test_the_home_layout_fits_inside_max_connections() -> None:
+    home = _home_rows()
+    assert [row["footprint"] for row in home] == ["tiny", "small"]
+    for row in home:
+        merged = home_compose(row)
+        rows = {name: (capacity, processes) for name, capacity, processes in budget_rows(merged)}
+        # The merged workers fork their row's concurrency; the absorbed services are gone.
+        assert rows["celery-cpu-worker"][1] == int(row["cpu_worker_concurrency"]) + 1
+        assert rows["celery-download-worker"][1] == int(row["io_worker_concurrency"]) + 1
+        assert not {"celery-nlp-worker", "celery-redaction", "celery-cloud-asr-worker"} & set(rows)
+        total = sum(capacity * processes for capacity, processes in rows.values())
+        usable = _max_connections(merged) - SUPERUSER_RESERVED_CONNECTIONS - RESERVED_CONNECTIONS
+        assert total <= usable, f"home {row['footprint']}: {total} > {usable}: {rows}"
+
+
 def test_the_budget_arithmetic_catches_an_overrun() -> None:
     """A deliberately oversized service must fail the same comparison the real test makes."""
     oversized = {

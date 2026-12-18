@@ -92,16 +92,6 @@ class TopicSuggestionResponse(UUIDBaseSchema):
 # ============================================================================
 
 
-class ExtractTopicsRequest(BaseModel):
-    """Request to extract AI suggestions from transcript.
-
-    Attributes:
-        force_regenerate: Force re-extraction even if suggestions exist
-    """
-
-    force_regenerate: bool = Field(False, description="Force re-extraction")
-
-
 # ============================================================================
 # LLM Response Schemas (Internal parsing)
 # ============================================================================

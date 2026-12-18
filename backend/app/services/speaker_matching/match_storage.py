@@ -36,8 +36,7 @@ def build_speaker_match_query(
     exclude_speaker_id: int,
     organization_id: int | None = None,
 ) -> dict[str, Any]:
-    """
-    Build OpenSearch query for finding speaker matches.
+    """Build OpenSearch query for finding speaker matches.
 
     The one builder for the speaker-to-speaker kNN, so the tenant filter is
     written once for every caller.
@@ -48,6 +47,7 @@ def build_speaker_match_query(
         exclude_speaker_id: Speaker ID to exclude from results
         organization_id: Tenant scope (None = personal) — org term when
             set, else the personal ``must_not exists`` gate.
+        self: The service the method is bound to.
 
     Returns:
         OpenSearch query dictionary
@@ -85,13 +85,13 @@ def build_speaker_match_query(
 def create_speaker_match_record(
     self: "SpeakerMatchingService", speaker1_id: int, speaker2_id: int, score: float
 ) -> bool:
-    """
-    Create a new speaker match record in the database.
+    """Create a new speaker match record in the database.
 
     Args:
         speaker1_id: First speaker ID (smaller)
         speaker2_id: Second speaker ID (larger)
         score: Confidence score
+        self: The service the method is bound to.
 
     Returns:
         True if match was created successfully
@@ -128,12 +128,12 @@ def create_speaker_match_record(
 def build_match_result(
     self: "SpeakerMatchingService", matched_speaker: Speaker, score: float
 ) -> dict[str, Any]:
-    """
-    Build a match result dictionary from a speaker.
+    """Build a match result dictionary from a speaker.
 
     Args:
         matched_speaker: Speaker object
         score: Confidence score
+        self: The service the method is bound to.
 
     Returns:
         Match result dictionary
@@ -152,13 +152,13 @@ def build_match_result(
 def process_match_hit(
     self: "SpeakerMatchingService", hit: dict[str, Any], new_speaker_id: int, threshold: float
 ) -> dict[str, Any] | None:
-    """
-    Process a single OpenSearch match hit.
+    """Process a single OpenSearch match hit.
 
     Args:
         hit: OpenSearch hit dictionary
         new_speaker_id: ID of the new speaker
         threshold: Minimum similarity threshold
+        self: The service the method is bound to.
 
     Returns:
         Match result dictionary or None if processing failed
@@ -198,14 +198,14 @@ def perform_opensearch_query(
     new_speaker_id: int,
     organization_id: int | None = None,
 ) -> dict[str, Any] | None:
-    """
-    Perform OpenSearch query for speaker matches.
+    """Perform OpenSearch query for speaker matches.
 
     Args:
         embedding: Speaker embedding vector
         user_id: User ID
         new_speaker_id: ID of the speaker to exclude from the hits
         organization_id: Tenant scope (None = personal)
+        self: The service the method is bound to.
 
     Returns:
         OpenSearch response or None if client unavailable
@@ -232,8 +232,7 @@ def find_and_store_speaker_matches(
     organization_id: OrgScope = UNSCOPED,
     diagnostics: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """
-    Find all similar speakers and store matches in the database.
+    """Find all similar speakers and store matches in the database.
 
     Matching is best-effort for the callers (a speaker is still processed when the
     index is unreachable), so an OpenSearch failure returns ``[]`` rather than
@@ -250,6 +249,8 @@ def find_and_store_speaker_matches(
             speaker's file, which gates both kNN queries so speaker-match records
             never pair voiceprints across tenants; a hint naming a different
             organization can narrow the answer and never widen it.
+        diagnostics: Collector for per-stage diagnostics, or ``None``.
+        self: The service the method is bound to.
 
     Returns:
         List of found matches

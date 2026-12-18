@@ -109,14 +109,6 @@ def _file_with_transcript(db_session, owner) -> MediaFile:
     return media
 
 
-def test_topic_extract_is_a_503_when_llm_settings_cannot_be_read(
-    client, user_token_headers, normal_user, db_session, settings_unreadable
-):
-    media = _file_with_transcript(db_session, normal_user)
-    response = client.post(f"/api/files/{media.uuid}/extract", headers=user_token_headers)
-    assert _outage_fields(response) == OUTAGE
-
-
 def test_batch_topic_extract_is_a_503_when_llm_settings_cannot_be_read(
     client, user_token_headers, normal_user, db_session, settings_unreadable
 ):

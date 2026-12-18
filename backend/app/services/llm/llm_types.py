@@ -56,7 +56,7 @@ SDK_PROVIDERS: frozenset[LLMProvider] = providers_where(
 
 @dataclass
 class LLMResponse:
-    """Standardized response from LLM"""
+    """Standardized response from LLM."""
 
     content: str
     usage_tokens: int | None = None
@@ -67,7 +67,7 @@ class LLMResponse:
 
 @dataclass
 class LLMConfig:
-    """Configuration for LLM provider"""
+    """Configuration for LLM provider."""
 
     provider: LLMProvider
     model: str
@@ -91,7 +91,8 @@ class SupportsChatCompletion(Protocol):
     ``LLMService`` satisfies it; so does any stand-in that implements ``chat_completion``.
     """
 
-    def chat_completion(self, messages: list[dict[str, str]], **kwargs: Any) -> LLMResponse: ...
+    def chat_completion(self, messages: list[dict[str, str]], **kwargs: Any) -> LLMResponse:
+        """Run a chat completion and return the full response."""
 
 
 class _NamedValue(Protocol):
@@ -103,18 +104,23 @@ class ChatLLMConfig(Protocol):
     """The slice of ``LLMConfig`` the chat pipeline reads (audit rows, locality check)."""
 
     @property
-    def provider(self) -> _NamedValue: ...
+    def provider(self) -> _NamedValue:
+        """Return the provider."""
+
     @property
-    def model(self) -> str: ...
+    def model(self) -> str:
+        """Return the model name."""
 
 
 class TurnAccountingLLM(Protocol):
     """What persisting a finished turn reads of its model: audit identity and token estimates."""
 
     @property
-    def config(self) -> ChatLLMConfig: ...
+    def config(self) -> ChatLLMConfig:
+        """Return the chat configuration."""
 
-    def estimate_tokens(self, text: str) -> int: ...
+    def estimate_tokens(self, text: str) -> int:
+        """Estimate the token count of ``text``."""
 
 
 class ChatPrepLLM(TurnAccountingLLM, SupportsChatCompletion, Protocol):
@@ -128,16 +134,20 @@ class ChatLLM(ChatPrepLLM, Protocol):
     """
 
     @property
-    def user_context_window(self) -> int: ...
+    def user_context_window(self) -> int:
+        """Return the context window available for the user prompt."""
+
     @property
-    def response_tokens(self) -> int: ...
+    def response_tokens(self) -> int:
+        """Return the tokens reserved for the response."""
 
     def chat_completion_stream(
         self,
         messages: list[dict[str, str]],
         cancel_event: threading.Event | None = None,
         **kwargs: Any,
-    ) -> AsyncGenerator[LLMStreamEvent, None]: ...
+    ) -> AsyncGenerator[LLMStreamEvent, None]:
+        """Run a chat completion and yield stream events."""
 
 
 class LLMHost:
@@ -150,6 +160,7 @@ class LLMHost:
 
     if TYPE_CHECKING:
 
-        def chat_completion(self, messages: list[dict[str, str]], **kwargs: Any) -> LLMResponse: ...
+        def chat_completion(self, messages: list[dict[str, str]], **kwargs: Any) -> LLMResponse:
+            """Run a chat completion and return the full response."""
 
         def _get_headers(self) -> dict[str, str]: ...

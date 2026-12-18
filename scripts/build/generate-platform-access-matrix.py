@@ -42,10 +42,12 @@ def _generate() -> str:
 
     from app.main import app
 
-    return matrix.render(matrix.build_rows(app))
+    rendered: str = matrix.render(matrix.build_rows(app))
+    return rendered
 
 
 def main() -> int:
+    """Write the platform access matrix doc, or verify it is current in check mode."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--write', action='store_true')

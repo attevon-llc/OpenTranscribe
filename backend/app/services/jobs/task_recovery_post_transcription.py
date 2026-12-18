@@ -30,8 +30,7 @@ class TaskRecoveryPostTranscriptionMixin:
         db: Session,
         incomplete_files: list,
     ) -> dict[str, int]:
-        """
-        Dispatch missing post-transcription tasks for COMPLETED files.
+        """Dispatch missing post-transcription tasks for COMPLETED files.
 
         For each file, dispatches whichever tasks are missing (analytics,
         speaker ID, summary, topics). Each dispatch is individually
@@ -196,8 +195,7 @@ class TaskRecoveryPostTranscriptionMixin:
         return stats
 
     def recover_stuck_llm_tasks(self, db: Session, stuck_tasks: list[Task]) -> dict[str, int]:
-        """
-        Mark LLM tasks stuck in_progress for > 6 hours as failed.
+        """Mark LLM tasks stuck in_progress for > 6 hours as failed.
 
         These tasks are abandoned (worker crash, network timeout) and need
         to be marked failed so recovery can retry them.
@@ -250,8 +248,7 @@ class TaskRecoveryPostTranscriptionMixin:
     def recover_false_positive_failed_tasks(
         self, db: Session, false_positive_tasks: list[Task]
     ) -> dict[str, int]:
-        """
-        Reset tasks falsely marked failed by overly aggressive recovery.
+        """Reset tasks falsely marked failed by overly aggressive recovery.
 
         These tasks have error "Task recovered after being stuck in processing"
         but likely completed successfully. Reset to pending for automatic retry.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate or verify the committed OpenAPI schema snapshot (issue #798, step 1).
+r"""Generate or verify the committed OpenAPI schema snapshot (issue #798, step 1).
 
 Usage:
     backend/venv/bin/python scripts/build/generate-openapi.py --write   # regenerate backend/openapi.json
@@ -11,7 +11,7 @@ scripts/CLAUDE.md.
 
 Determinism notes (measured, do not "fix" what already works):
 - The document is serialized with ``indent=2, sort_keys=True, ensure_ascii=False,
-  separators=(",", ": ")`` plus a trailing ``"\\n"``. The trailing newline is
+  separators=(",", ": ")`` plus a trailing ``"\n"``. The trailing newline is
   mandatory: without it, the ``end-of-file-fixer`` pre-commit hook rewrites the file
   CI compares against and the check flaps.
 - ``info.version`` is the one real churn source: ``app.main`` embeds ``APP_VERSION``,
@@ -112,6 +112,7 @@ def _check_floors(schema: dict[str, Any], label: str) -> None:
 
 
 def cmd_write() -> int:
+    """Regenerate the committed OpenAPI snapshot from the live app schema."""
     schema = _generate()
     _check_floors(schema, 'generated schema')
     SNAPSHOT_PATH.write_text(_serialize(schema), encoding='utf-8')
@@ -124,6 +125,7 @@ def cmd_check() -> int:
     # deployment serving nothing (the analogous case in test-upgrade.sh), this file is
     # checked into git — its absence means the gate itself is broken, not that there is
     # nothing to check.
+    """Fail when the committed OpenAPI snapshot differs from the schema the app generates now."""
     if not SNAPSHOT_PATH.is_file() or SNAPSHOT_PATH.stat().st_size == 0:
         print(
             f'error: {SNAPSHOT_PATH} is missing or empty. '
@@ -167,6 +169,7 @@ def cmd_check() -> int:
 
 
 def main() -> int:
+    """Dispatch to the ``--write`` or ``--check`` mode and return its exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--write', action='store_true', help='regenerate backend/openapi.json')

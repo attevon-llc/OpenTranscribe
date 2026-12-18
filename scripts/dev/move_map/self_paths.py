@@ -151,6 +151,7 @@ def _joined_parts(module: cst.Module) -> dict[cst.CSTNode, list[str]]:
             isinstance(left, cst.BinaryOperation)
             and isinstance(left.operator, cst.Divide)
             and isinstance(left.right, cst.SimpleString)
+            and isinstance(left.right.evaluated_value, str)
         ):
             parts.insert(0, left.right.evaluated_value)
             left = left.left

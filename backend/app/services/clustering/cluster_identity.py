@@ -53,6 +53,7 @@ def promote_cluster_to_profile(
         user_id: Owner user ID.
         description: Optional profile description.
         organization_id: Tenant the cluster must belong to.
+        self: The service instance.
 
     Returns:
         The created SpeakerProfile, or None when not found or not permitted.

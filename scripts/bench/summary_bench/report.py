@@ -103,13 +103,13 @@ def render_markdown(metrics: dict[str, Any]) -> str:
     def fmt(v: float | None) -> str:
         return '-' if v is None else f'{v:.3f}'
 
-    for a in metrics['aggregates']:
-        lines.append(
-            f'| {a["input"]} | {a["arm"]} | {a["cells"]} | {a["errors"]} | {a["voids"]} '
-            f'| {fmt(a["carry_recall_mean"])} | {fmt(a["gold_decisions_recall_mean"])} '
-            f'| {fmt(a["gold_actions_recall_mean"])} | {a["fail_b"]} | {a["fail_c"]} '
-            f'| {a["disclosed"]} | {a["absence_claim"]} |'
-        )
+    lines.extend(
+        f'| {a["input"]} | {a["arm"]} | {a["cells"]} | {a["errors"]} | {a["voids"]} '
+        f'| {fmt(a["carry_recall_mean"])} | {fmt(a["gold_decisions_recall_mean"])} '
+        f'| {fmt(a["gold_actions_recall_mean"])} | {a["fail_b"]} | {a["fail_c"]} '
+        f'| {a["disclosed"]} | {a["absence_claim"]} |'
+        for a in metrics['aggregates']
+    )
     for cut in metrics['cuts']:
         lines += ['', f'Cut: {cut}']
     lines += [
@@ -121,6 +121,7 @@ def render_markdown(metrics: dict[str, Any]) -> str:
 
 
 def write_metrics(metrics: dict[str, Any], directory: Path) -> tuple[Path, Path]:
+    """Write ``metrics.json`` and ``metrics.md`` into ``directory`` and return both paths."""
     directory.mkdir(parents=True, exist_ok=True)
     json_path, md_path = directory / 'metrics.json', directory / 'metrics.md'
     json_path.write_text(json.dumps(metrics, indent=2, sort_keys=True) + '\n', encoding='utf-8')

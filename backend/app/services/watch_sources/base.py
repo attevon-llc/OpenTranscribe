@@ -70,9 +70,11 @@ class BaseWatchSourceClient(ABC):
         """Release any held connection/session. Default: no-op."""
 
     def __enter__(self) -> BaseWatchSourceClient:
+        """Enter the context; the client is closed on exit."""
         return self
 
     def __exit__(self, *exc: object) -> None:
+        """Close the client."""
         self.close()
 
 

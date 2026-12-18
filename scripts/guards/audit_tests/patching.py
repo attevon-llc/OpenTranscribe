@@ -217,20 +217,21 @@ def _substitution_targets(
       (``fake_opensearch``, ``mock_redis_unavailable``). Kept as the fallback for fixtures
       defined in a ``conftest.py`` this scan cannot see.
     """
-    out: list[tuple[str, str]] = []
-    for service in sorted(_direct_patch_services(fn)):
-        out.append((service, f'patches {service}'))
+    out: list[tuple[str, str]] = [
+        (service, f'patches {service}') for service in sorted(_direct_patch_services(fn))
+    ]
 
     for param in _params(fn):
         resolved = fixture_services.get(param)
         if resolved:
-            for service in sorted(resolved):
-                out.append((service, f'fixture {param} patches {service}'))
+            out.extend(
+                (service, f'fixture {param} patches {service}') for service in sorted(resolved)
+            )
             continue
         if words(param) & _DOUBLE_WORDS:
-            service = _service_of(param, use_name_tokens=True)
-            if service is not None:
-                out.append((service, f'fixture {param}'))
+            named = _service_of(param, use_name_tokens=True)
+            if named is not None:
+                out.append((named, f'fixture {param}'))
     return out
 
 

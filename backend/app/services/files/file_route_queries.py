@@ -14,11 +14,13 @@ from typing import Any
 import urllib3
 from minio.error import MinioException
 from sqlalchemy import func
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import text
 from sqlalchemy import tuple_
 from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import lazyload
 from sqlalchemy.orm import selectinload
 
 from app.core import redaction_defaults
@@ -46,6 +48,21 @@ _logger = logging.getLogger(__name__)
 def get_file_by_id(db: Session, file_id: int) -> MediaFile | None:
     """One media file by primary key, or None. No tenant or ownership gate."""
     return db.query(MediaFile).filter(MediaFile.id == file_id).first()
+
+
+def reload_files(db: Session, files: Sequence[MediaFile]) -> None:
+    """Reload ``files`` (expired by a commit) from the database in one statement.
+
+    ``populate_existing`` refreshes the rows already in the session's identity map
+    (https://docs.sqlalchemy.org/en/20/orm/queryguide/api.html#populate-existing);
+    ``lazyload("*")`` keeps the model's default eager relationships out of this refresh.
+    """
+    # The identity key, not ``file.id``: reading an expired attribute would reload the row.
+    ids = [identity[0] for file in files if (identity := sa_inspect(file).identity)]
+    if ids:
+        db.query(MediaFile).options(lazyload("*")).filter(
+            MediaFile.id.in_(ids)
+        ).populate_existing().all()
 
 
 def get_file_by_public_uuid(db: Session, file_uuid: Any) -> MediaFile | None:

@@ -39,6 +39,7 @@ def _llm(p: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser with one subcommand per benchmark stage."""
     parser = argparse.ArgumentParser(
         prog='benchmark_summary.py',
         description='Measure the multi-slice summary scope and merge rules on a real model.',

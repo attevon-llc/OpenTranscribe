@@ -78,7 +78,7 @@ def _dockerfile_from_versions() -> set[str]:
     dockerfile = (CONTEXT / "Dockerfile").read_text(encoding="utf-8")
     return set(
         re.findall(
-            r"^FROM\s+quay\.io/keycloak/keycloak:(\S+?)(?:\s+AS\s+\S+)?\s*$",
+            r"^FROM\s+quay\.io/keycloak/keycloak:([^\s@]+)(?:@sha256:[0-9a-f]{64})?(?:\s+AS\s+\S+)?\s*$",
             dockerfile,
             re.M | re.I,
         )

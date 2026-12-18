@@ -68,6 +68,7 @@ def resolve(config: dict[str, Any], hook_id: str, python: str | None = None) -> 
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the pre-commit hook entry with the guards' shared setup."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
     parser.add_argument('--config', type=Path, default=REPO_ROOT / '.pre-commit-config.yaml')
     parser.add_argument('--python', help='interpreter for language: python hooks')

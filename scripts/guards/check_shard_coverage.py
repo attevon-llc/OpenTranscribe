@@ -25,6 +25,7 @@ from pathlib import Path
 
 
 def read_ids(path: Path) -> list[str]:
+    """Read non-blank test ids from a file, one per line."""
     return [line for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
 
 
@@ -58,6 +59,7 @@ def check(full: list[str], shards: dict[str, list[str]]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Verify the test shards partition the full test list exactly."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument(
         '--full', required=True, type=Path, help='manifest of the unsplit collection'

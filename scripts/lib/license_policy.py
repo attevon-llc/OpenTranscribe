@@ -132,6 +132,7 @@ CATEGORY_LABEL = {
 
 
 def normalize_token(tok: str) -> str:
+    """Lowercase an SPDX token and strip surrounding parentheses and whitespace."""
     return tok.strip().strip('()').lower()
 
 

@@ -16,6 +16,8 @@ Stdlib only: the rehearsal runs on a bare host.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import sys
@@ -54,8 +56,11 @@ def _is_bool(value: Any) -> bool:
 
 
 def head(db_head: str, derived_head: str, min_rev: str) -> Verdict:
-    """The database sits at the head derived from the migration graph, and that head is not older
-    than the revision that introduced the v0.6.0 columns (a floor, not a pinned head)."""
+    """Check the database sits at the head derived from the migration graph.
+
+    The head must also not be older
+    than the revision that introduced the v0.6.0 columns (a floor, not a pinned head).
+    """
     if not db_head or not derived_head:
         return FAIL, f'empty alembic head (db={db_head!r}, derived={derived_head!r})'
     if db_head != derived_head:
@@ -440,7 +445,12 @@ def embeddings(raw: str) -> Verdict:
     if not isinstance(body, dict) or body.get('error'):
         return FAIL, f'probe failed: {body.get("error") if isinstance(body, dict) else raw[:80]}'
     total, embedded = body.get('total'), body.get('embedded')
-    if not all(isinstance(n, int) and not isinstance(n, bool) for n in (total, embedded)):
+    if (
+        not isinstance(total, int)
+        or isinstance(total, bool)
+        or not isinstance(embedded, int)
+        or isinstance(embedded, bool)
+    ):
         return FAIL, f'chunk counts are not numbers (total={total!r}, embedded={embedded!r})'
     if total < 1:
         return FAIL, 'the file has no chunk documents in the index'
@@ -674,14 +684,36 @@ PREDICATES: dict[str, Callable[..., Verdict]] = {
 }
 #: Predicates whose first argument is the stdin document rather than a positional argument.
 STDIN_FIRST = {
-    "columns", "backfill-record", "privacy-policy", "effective", "speaker-name", "purge-status",
-    "purge-terminal", "audit-search", "sse-ready", "post-processing", "pp-settled", "policy-still-enabled", "aws-bucket",
-    "os-labels", "thumbnail", "embeddings", "drift-scan", "os-seed", "os-docs", "purge-residual-complete", "backfill-consistent",
-    "v448-tasks", "v448-guard", "pipeline-evidence", "worker-log-clean",
-}  # fmt: skip
+    'columns',
+    'backfill-record',
+    'privacy-policy',
+    'effective',
+    'speaker-name',
+    'purge-status',
+    'purge-terminal',
+    'audit-search',
+    'sse-ready',
+    'post-processing',
+    'pp-settled',
+    'policy-still-enabled',
+    'aws-bucket',
+    'os-labels',
+    'thumbnail',
+    'embeddings',
+    'drift-scan',
+    'os-seed',
+    'os-docs',
+    'purge-residual-complete',
+    'backfill-consistent',
+    'v448-tasks',
+    'v448-guard',
+    'pipeline-evidence',
+    'worker-log-clean',
+}  # fmt: skip -- hand-aligned table
 
 
 def main(argv: list[str]) -> int:
+    """Run the named feature check against the stack and return its exit code."""
     if len(argv) < 2 or argv[1] not in PREDICATES:
         print(
             f'usage: {argv[0]} PREDICATE [ARGS...]; known: {", ".join(sorted(PREDICATES))}',
@@ -708,5 +740,51 @@ def main(argv: list[str]) -> int:
     return code
 
 
+def field(body: str, key: str) -> str:
+    """Top-level ``key`` of a JSON body (booleans lower-cased); empty when absent or malformed."""
+    try:
+        value = json.loads(body)[key]
+    except (ValueError, TypeError, KeyError, IndexError):
+        value = ''
+    return str(value).lower() if isinstance(value, bool) else str(value)
+
+
+def _read_chunk(stream: Any) -> str:
+    length = int(stream.readline())
+    return str(stream.read(length), 'utf-8', errors='replace')
+
+
+def serve(stream: Any, out: Any) -> int:
+    r"""Answer many requests from one process (the shell self-test makes ~800 of them).
+
+    Request:  ``argc\n`` then argc length-prefixed args (``len\n<bytes>``), then the stdin body
+    the same way. ``@field KEY`` is the shell's fc_field. Response: ``rc len\n<detail>``, the
+    detail stripped of trailing newlines exactly as ``$(...)`` strips them. The real rehearsal does
+    not use this: it runs one process per call as before.
+    """
+    while True:
+        header = stream.readline()
+        if not header:
+            return 0
+        args = [_read_chunk(stream) for _ in range(int(header))]
+        body = _read_chunk(stream)
+        if args[0] == '@field':
+            code, detail = PASS, field(body, args[1])
+        else:
+            buf = io.StringIO()
+            stdin, sys.stdin = sys.stdin, io.StringIO(body)
+            try:
+                with contextlib.redirect_stdout(buf):
+                    code = main(['feature-checks.py', *args])
+            finally:
+                sys.stdin = stdin
+            detail = buf.getvalue()
+        payload = detail.rstrip('\n').encode('utf-8')
+        out.write(f'{code} {len(payload)}\n'.encode() + payload)
+        out.flush()
+
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--serve']:
+        sys.exit(serve(sys.stdin.buffer, sys.stdout.buffer))
     sys.exit(main(sys.argv))

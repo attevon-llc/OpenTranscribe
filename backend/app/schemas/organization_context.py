@@ -4,6 +4,8 @@ These schemas define the request/response models for user-level organization
 context that is injected into LLM system prompts during summarization.
 """
 
+import uuid
+
 from pydantic import BaseModel
 from pydantic import Field
 
@@ -38,7 +40,7 @@ class OrganizationContextSettings(BaseModel):
     )
     using_shared_from: str | None = Field(
         default=None,
-        description="User ID whose shared context this user is using (null = own)",
+        description="UUID of the user whose shared context this user is using (null = own)",
     )
 
     model_config = {
@@ -97,12 +99,21 @@ class OrganizationContextUpdate(BaseModel):
 class SharedOrganizationContext(BaseModel):
     """A shared organization context from another user."""
 
-    user_id: str
+    user_uuid: str
     owner_name: str
     owner_role: str
     context_text: str
     is_active: bool = Field(
         False, description="Whether the current user is using this shared context"
+    )
+
+
+class UseSharedOrganizationContext(BaseModel):
+    """Request to adopt another user's shared context, or to stop using one."""
+
+    user_uuid: uuid.UUID | None = Field(
+        default=None,
+        description="UUID of the user whose shared context to use; null reverts to your own",
     )
 
 

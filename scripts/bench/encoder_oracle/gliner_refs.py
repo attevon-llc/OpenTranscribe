@@ -44,6 +44,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import cast
 
 # The sibling helpers: under -I the script's own directory is not on the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -65,7 +66,9 @@ def app_labels() -> list[str]:
         built, _ = gliner_fake.analyzer()
         entities = built.get_supported_entities('en')
     recognizer = next(r for r in built.registry.recognizers if isinstance(r, GLiNERRecognizer))
-    return recognizer._GLiNERRecognizer__create_input_labels(entities)
+    # Presidio's private, name-mangled label builder: the app's recognizer calls the same one.
+    create_input_labels = vars(GLiNERRecognizer)['_GLiNERRecognizer__create_input_labels']
+    return cast(list[str], create_input_labels(recognizer, entities))
 
 
 def presidio_chunks(texts: list[str]) -> list[str]:
@@ -101,7 +104,7 @@ def run(model, labels: list[str], texts: list[str]) -> tuple[dict, dict]:
     def hook(_module, _args, kwargs, output):
         seen.append({k: kwargs[k].clone() for k in ('input_ids', 'attention_mask', 'words_mask')}
                     | {'text_lengths': kwargs['text_lengths'].clone(),
-                       'logits': output.logits.clone()})  # fmt: skip
+                       'logits': output.logits.clone()})  # fmt: skip # hand-wrapped call kept readable
 
     handle = model.model.register_forward_hook(hook, with_kwargs=True)
     rows, logits = [], []
@@ -123,7 +126,7 @@ def run(model, labels: list[str], texts: list[str]) -> tuple[dict, dict]:
                 'input_ids': s['input_ids'][0, :n].tolist(),
                 'words_mask': s['words_mask'][0, :n].tolist(),
                 'entities': [[p['start'], p['end'], p['label'], p['score']] for p in got],
-            })  # fmt: skip
+            })  # fmt: skip # hand-wrapped call kept readable
     handle.remove()
     doc = {
         'labels': labels,

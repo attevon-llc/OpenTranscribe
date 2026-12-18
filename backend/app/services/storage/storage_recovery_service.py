@@ -51,6 +51,8 @@ from app.models.media import MediaFile
 from app.models.user import User
 from app.services.media_sources.media_download_formats import YOUTUBE_EXTRACTOR_ARGS
 from app.services.media_sources.media_download_formats import YT_DLP_BASE_OPTS
+from app.services.storage.recovery_queries import files_by_ids
+from app.services.storage.recovery_queries import stored_paths
 from app.utils.file_validation import MEDIA_EXTENSIONS
 from app.utils.media_types import file_extension
 from app.utils.media_types import normalize_media_content_type
@@ -103,6 +105,7 @@ class ReingestSummary:
     registered_uuids: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
+        """The counters as JSON-safe data."""
         return {
             "discovered": self.discovered,
             "registered": self.registered,
@@ -168,8 +171,7 @@ def existing_storage_paths(db: Session) -> set[str]:
     Used for O(1) idempotency checks during discovery — one query instead of a
     per-object SELECT.
     """
-    rows = db.query(MediaFile.storage_path).filter(MediaFile.storage_path != "").all()
-    return {r[0] for r in rows if r[0]}
+    return {path for path in stored_paths(db) if path}
 
 
 def register_object(
@@ -285,16 +287,14 @@ def reingest_objects(
         try:
             media_file = register_object(db, object_name=object_name, size=size, user=user)
             fingerprint_object(media_file)
+            # Read before the commit expires the row: no reload per registered file.
+            media_id, media_uuid = media_file.id, str(media_file.uuid)
             db.commit()
-            db.refresh(media_file)
             seen_paths.add(object_name)
             summary.registered += 1
-            summary.registered_uuids.append(str(media_file.uuid))
+            summary.registered_uuids.append(media_uuid)
             logger.info(
-                "registered media_file id=%s uuid=%s path=%s",
-                media_file.id,
-                media_file.uuid,
-                object_name,
+                "registered media_file id=%s uuid=%s path=%s", media_id, media_uuid, object_name
             )
         except IntegrityError:
             # Another run (or a normal ingest) registered this key between our snapshot and
@@ -321,10 +321,10 @@ def reingest_objects(
                     task_id=None,
                 )
                 summary.dispatched += 1
-                logger.info("dispatched pipeline for media_file id=%s", media_file.id)
+                logger.info("dispatched pipeline for media_file id=%s", media_id)
             except Exception as exc:  # boundary: per-item isolation, counted in summary.errors
                 summary.errors += 1
-                logger.exception("dispatch failed for media_file id=%s: %s", media_file.id, exc)
+                logger.exception("dispatch failed for media_file id=%s: %s", media_id, exc)
 
     return summary
 
@@ -523,8 +523,9 @@ def match_metadata_by_duration(
 def apply_metadata_matches(db: Session, matches: dict[int, dict[str, Any]]) -> int:
     """Fill title/source_url on rows from duration matches. Returns rows updated."""
     updated = 0
+    rows = {row.id: row for row in files_by_ids(db, list(matches))}
     for media_file_id, rec in matches.items():
-        row = db.query(MediaFile).filter(MediaFile.id == media_file_id).first()
+        row = rows.get(media_file_id)
         if row is None:
             continue
         title = rec.get("title")

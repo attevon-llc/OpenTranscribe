@@ -6,10 +6,12 @@ from datetime import datetime
 
 
 def now_ts() -> str:
-    return datetime.now().strftime('%H:%M:%S')
+    """Return the current local time as ``HH:MM:SS``."""
+    return datetime.now().astimezone().strftime('%H:%M:%S')
 
 
 def fmt_duration(seconds: float) -> str:
+    """Format ``seconds`` compactly as seconds, minutes or hours."""
     if seconds < 60:
         return f'{seconds:.1f}s'
     m, s = divmod(int(seconds), 60)

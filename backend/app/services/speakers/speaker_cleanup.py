@@ -110,6 +110,7 @@ class SpeakerCleanupIncompleteError(SearchIndexError):
     """
 
     def __init__(self, residual: list[dict[str, Any]]):
+        """Name the stages of the ``residual`` work that did not finish."""
         super().__init__(CLEANUP_INCOMPLETE_MESSAGE)
         self.stages = sorted({str(r.get("stage")) for r in residual})
 
@@ -143,6 +144,7 @@ class SpeakerImpact:
     relabel_speaker_ids: set[int] = field(default_factory=set)
 
     def __or__(self, other: SpeakerImpact) -> SpeakerImpact:
+        """Merge two impacts into one covering both."""
         return SpeakerImpact(
             owner_ids=self.owner_ids | other.owner_ids,
             erase_speaker_uuids=self.erase_speaker_uuids | other.erase_speaker_uuids,

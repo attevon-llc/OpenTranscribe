@@ -1,13 +1,12 @@
-"""Generate the data tables ot-spacy reads, from the Python spaCy is run under (plan §4.2 items 2-4).
+r"""Generate the data tables ot-spacy reads, from the Python spaCy is run under (plan §4.2 items 2-4).
 
-    CUDA_VISIBLE_DEVICES= backend/venv/bin/python -I scripts/bench/spacy_oracle/gen_tables.py \
-        --out engine/crates/ot-spacy/data
+    CUDA_VISIBLE_DEVICES= backend/venv/bin/python -I scripts/bench/spacy_oracle/gen_tables.py         --out engine/crates/ot-spacy/data
 
 spaCy's lexeme attributes call ``str.lower``, ``str.isalpha``, ``str.isupper``, ``str.isdigit``,
 ``str.isspace`` and ``unicodedata.category``, and its tokenizer patterns run on Python's ``re``,
-whose ``\\w``, ``\\d`` and ``\\s`` are CPython's own Unicode predicates. Rust's ``char`` methods and
+whose ``\w``, ``\d`` and ``\s`` are CPython's own Unicode predicates. Rust's ``char`` methods and
 the ``regex`` crate's classes follow a different Unicode version and different definitions
-(``\\w`` and ``is_alphabetic`` include combining marks; Python's do not), so exact parity needs
+(``\w`` and ``is_alphabetic`` include combining marks; Python's do not), so exact parity needs
 CPython's answers, which this script records for every code point:
 
 * ``python_unicode.json``: inclusive code-point ranges for each predicate, the full lowercase
@@ -66,6 +65,7 @@ def _provenance() -> dict[str, str]:
 
 
 def unicode_tables() -> dict[str, object]:
+    """Build the Unicode case and character-class tables the Rust port reads."""
     word = re.compile(r'\w')
     digit = re.compile(r'\d')
     space = re.compile(r'\s')
@@ -99,12 +99,14 @@ def unicode_tables() -> dict[str, object]:
 
 
 def symbol_table() -> dict[str, object]:
+    """Return the spaCy symbol names table."""
     from spacy.symbols import NAMES
 
     return {'provenance': _provenance(), 'names': list(NAMES)}
 
 
 def english_tables() -> dict[str, object]:
+    """Return the English stop words, lexical-attribute data and norm exceptions."""
     from spacy.lang.en import lex_attrs as en_lex
     from spacy.lang.en.stop_words import STOP_WORDS
     from spacy.lang.norm_exceptions import BASE_NORMS
@@ -119,6 +121,7 @@ def english_tables() -> dict[str, object]:
 
 
 def main() -> int:
+    """Write the generated tables as JSON files under ``--out``."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

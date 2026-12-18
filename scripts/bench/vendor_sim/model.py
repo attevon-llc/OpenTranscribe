@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from parity.schema import VENDOR_TIMELINE_SCHEMA, SchemaError
 
@@ -29,7 +29,7 @@ class Participant:
     @property
     def speech_s(self) -> float:
         """Return the total speech duration of the participant in seconds."""
-        return sp.length(self.turns)
+        return cast(float, sp.length(self.turns))
 
 
 @dataclass(frozen=True, slots=True)

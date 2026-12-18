@@ -52,6 +52,7 @@ def summarize_v5_docs(docs: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def take(rn: Runner, stack: Stack) -> dict[str, Any]:
+    """Capture the stack's speaker, run and review state as a snapshot document."""
     snap: dict[str, Any] = {'stack': stack.project}
     snap['speakers'] = stack.psql_json(rn, SPEAKERS_SQL) or []
     snap['library_hours'] = float(stack.psql(rn, HOURS_SQL) or 0)
@@ -76,6 +77,7 @@ def take(rn: Runner, stack: Stack) -> dict[str, Any]:
 
 
 def add_arguments(p: Any) -> None:
+    """Add the snapshot subcommand arguments to ``p``."""
     p.add_argument('--out', type=Path, required=True, help='directory to write snapshot.json into')
     p.add_argument(
         '--csv-counts',
@@ -101,6 +103,7 @@ def add_arguments(p: Any) -> None:
 
 
 def run(rn: Runner, stack: Stack, args: Any) -> int:
+    """Take a snapshot and write it to ``--out``."""
     snap = take(rn, stack)
     if args.csv_counts:
         snap['csv_row_counts'] = {

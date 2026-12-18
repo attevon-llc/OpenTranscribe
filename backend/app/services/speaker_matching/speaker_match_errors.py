@@ -9,6 +9,7 @@ class SuggestionSyncIncompleteError(Exception):
     """
 
     def __init__(self, auto_applied_count: int, suggested_count: int) -> None:
+        """Record how many suggestions were auto-applied and how many only suggested."""
         super().__init__(
             f"suggestion sync incomplete after {auto_applied_count} auto-applied, "
             f"{suggested_count} suggested"

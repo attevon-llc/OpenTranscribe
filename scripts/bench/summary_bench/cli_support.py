@@ -32,6 +32,7 @@ class Run:
 
     @cached_property
     def gold(self) -> dict[str, list[GoldRef]]:
+        """Gold references per input id."""
         return {
             input_id: gold_refs(spec, self.paths, self.lock['inputs'][input_id])
             for input_id, spec in self.specs.items()
@@ -39,6 +40,7 @@ class Run:
 
     @property
     def scored(self) -> list[tuple[dict[str, Any], CellScore]]:
+        """Per-cell scores, computed once and cached."""
         if self._scored is None:
             self._scored = score_records(self.records, self.lock, self.specs, self.paths)
         return self._scored
@@ -46,10 +48,11 @@ class Run:
     @cached_property
     def rendered(self) -> dict[str, RenderedInput]:
         """Re-rendered inputs, verified against the lock (they hold corpus text: memory only)."""
-        return verify_lock(self.lock, tuple(self.specs.values()), self.paths)
+        return dict(verify_lock(self.lock, tuple(self.specs.values()), self.paths))
 
 
 def load_run(args: Namespace) -> Run:
+    """Load a finished run directory, failing when it has no ``meta.json`` or records."""
     run_dir = Path(args.run_dir).expanduser()
     meta_path = run_dir / 'meta.json'
     if not meta_path.exists():

@@ -41,6 +41,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from typing import Any
 
 SEED = 20261205
 
@@ -317,7 +318,7 @@ def _layer_cases(put, cases, prefix, model, attentions, *, ids, lens, extra, hea
 
     batch, seq = ids.shape
     mask = torch.arange(seq)[None, :] < torch.tensor(lens)[:, None]
-    captured = [{} for _ in attentions]
+    captured: list[dict[str, Any]] = [{} for _ in attentions]
     hooks = []
     for store, (q, k, v, context_hook) in zip(captured, attentions, strict=True):
         for name, linear in (('q', q), ('k', k), ('v', v)):
@@ -400,6 +401,12 @@ def _deberta_cases(put, cases, ids, *, d, heads):
     from transformers.models.deberta_v2.modeling_deberta_v2 import make_log_bucket_position
 
     buckets, positions = 16, 64
+    # Accepted by DebertaV2Config at runtime; its type stubs do not list them.
+    relative_options: dict[str, Any] = {
+        'position_buckets': buckets,
+        'share_att_key': True,
+        'norm_rel_ebd': 'layer_norm',
+    }
     deberta = DebertaV2Model(
         DebertaV2Config(
             vocab_size=50,
@@ -411,11 +418,9 @@ def _deberta_cases(put, cases, ids, *, d, heads):
             type_vocab_size=0,
             position_biased_input=False,
             relative_attention=True,
-            position_buckets=buckets,
+            **relative_options,
             max_relative_positions=positions,
             pos_att_type=['p2c', 'c2p'],
-            share_att_key=True,
-            norm_rel_ebd='layer_norm',
             layer_norm_eps=1e-7,
         )
     ).eval()

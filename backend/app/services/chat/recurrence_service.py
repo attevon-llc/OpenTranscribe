@@ -134,7 +134,7 @@ def gather_recurrence_source_items(
     unmask_for_local: bool = False,
     remote_llm: bool = False,
 ) -> tuple[list[recurrence.SourceItem], dict[str, Any]]:
-    """Read, normalize and mask every recurrence-eligible item across the scope.
+    r"""Read, normalize and mask every recurrence-eligible item across the scope.
 
     **Bounded scope only** — ``file_uuids`` must be a real, non-empty list,
     never ``None`` ("all accessible"). Same precondition
@@ -175,7 +175,7 @@ def gather_recurrence_source_items(
             floor (``redaction.egress_policy.for_remote_llm``, decision D1) first.
 
     Returns:
-        ``(items, coverage)`` — masked :class:`recurrence.SourceItem`\\ s ready
+        ``(items, coverage)`` — masked :class:`recurrence.SourceItem`\ s ready
         for :func:`recurrence.detect_recurring_items`, and an I/O-side
         coverage dict (``masking_failed_files``,
         ``files_without_summary_or_keyphrases``, and ``declined`` when the

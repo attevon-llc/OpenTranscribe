@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""G2 fairness: how much of its solo speed does the shortest ladder file keep inside a mix?
+r"""G2 fairness: how much of its solo speed does the shortest ladder file keep inside a mix?
 
 Reads two finished ``benchmark_parallel.py`` runs (their ``metrics.json``): the shortest file
 alone, then the same file inside a concurrency-8 mix. A file's speed is its audio seconds over its
@@ -7,9 +7,9 @@ own wall seconds (``duration_s / wall_elapsed_s``); the fairness ratio is ``mix 
 falls to about 13% on the A6000; the gate (``fairness.short_file_ratio_min`` in
 ``docs/results/benchmark-corpus/parity_thresholds.json``) is 0.40.
 
-    python3 scripts/bench/bench_parallel/fairness.py --solo RUN_A/metrics.json --mix RUN_B/metrics.json \\
+    python3 scripts/bench/bench_parallel/fairness.py --solo RUN_A/metrics.json --mix RUN_B/metrics.json \
         --system v080-w2-whisper --out fairness.json
-    python3 scripts/bench/parity_gate.py --scores fairness.json --family fairness \\
+    python3 scripts/bench/parity_gate.py --scores fairness.json --family fairness \
         --thresholds docs/results/benchmark-corpus/parity_thresholds.json
 
 The two runs are refused (exit 2, never a ratio) when they are not comparable: another commit or
@@ -87,6 +87,8 @@ def fairness(solo: dict[str, Any], mix: dict[str, Any], concurrency: int, name: 
 
 
 def score_text(result: dict[str, Any], system: str, concurrency: int) -> str:
+    """Render one fairness result as a parity-score JSON document."""
+
     def m(value: float) -> dict[str, Any]:
         return {'value': round(value, DECIMALS) + 0.0, 'n': 1}
 
@@ -110,6 +112,7 @@ def score_text(result: dict[str, Any], system: str, concurrency: int) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Compare a solo run with a mixed run and write the fairness score file."""
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--solo', type=Path, required=True, help='metrics.json of the solo run')
     ap.add_argument('--mix', type=Path, required=True, help='metrics.json of the mixed run')
@@ -124,8 +127,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f'fairness: {exc}', file=sys.stderr)
         return 2
     args.out.write_text(score_text(result, args.system, args.concurrency))
-    print(f'{result["filename"]}: solo {result["solo_rtf"]:.1f}x, mix {result["mix_rtf"]:.1f}x, '
-          f'ratio {result["ratio"]:.3f}')  # fmt: skip
+    print(
+        f'{result["filename"]}: solo {result["solo_rtf"]:.1f}x, mix {result["mix_rtf"]:.1f}x, '
+        f'ratio {result["ratio"]:.3f}'
+    )
     return 0
 
 

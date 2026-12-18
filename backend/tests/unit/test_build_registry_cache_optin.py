@@ -29,7 +29,9 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PUSH_SH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
-# The per-component build functions live in the library the script sources.
+# The per-component build functions and the buildx argument builders live in the libraries the
+# script sources.
+BUILD_ARGS_SH = REPO_ROOT / "scripts" / "lib" / "docker-build-push" / "build-args.sh"
 COMPONENT_BUILDS_SH = REPO_ROOT / "scripts" / "lib" / "component-builds.sh"
 BUILD_STAGE_SH = REPO_ROOT / "scripts" / "release" / "40-build.sh"
 
@@ -40,12 +42,12 @@ pytestmark = pytest.mark.skipif(
 
 def _extract_function(name: str) -> str:
     out = subprocess.run(
-        ["sed", "-n", f"/^{name}()/,/^}}/p", str(PUSH_SH), str(COMPONENT_BUILDS_SH)],
+        ["sed", "-n", f"/^{name}()/,/^}}/p", str(BUILD_ARGS_SH), str(COMPONENT_BUILDS_SH)],
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    assert out.strip(), f"{name}() not found in {PUSH_SH.name} or {COMPONENT_BUILDS_SH.name}"
+    assert out.strip(), f"{name}() not found in {BUILD_ARGS_SH.name} or {COMPONENT_BUILDS_SH.name}"
     return out
 
 

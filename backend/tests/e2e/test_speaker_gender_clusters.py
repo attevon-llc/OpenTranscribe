@@ -413,53 +413,6 @@ class TestSpeakerClustersAPI:
             assert "gender_confidence" in member
             assert "gender_confirmed_by_user" in member
 
-    def test_confirm_speaker_gender_endpoint(
-        self, owned_speaker: dict, api_session: requests.Session, backend_url: str
-    ):
-        """POST /speakers/{uuid}/confirm-gender sets gender on a speaker we own.
-
-        This used to re-confirm an ambient cluster member's existing gender and call
-        that a no-op. Even where the write really is value-preserving, it is a write to
-        somebody's real row — and it skipped entirely when no confirmed member existed,
-        so whether it tested anything depended on the state of the dev library.
-        Owning the speaker means the assertion is unconditional and the value can
-        actually be *changed*, which is what the endpoint is for.
-        """
-        speaker_uuid = owned_speaker["uuid"]
-
-        confirm_resp = api_session.post(
-            f"{backend_url}/api/speakers/{speaker_uuid}/confirm-gender?gender=female",
-            timeout=10,
-        )
-        assert confirm_resp.status_code == 200, f"confirm-gender failed: {confirm_resp.text[:300]}"
-        result = confirm_resp.json()
-        assert result["predicted_gender"] == "female"
-        assert result["gender_confirmed_by_user"] is True
-
-        # The opposite value, so "always returns what you sent" cannot pass.
-        confirm_resp = api_session.post(
-            f"{backend_url}/api/speakers/{speaker_uuid}/confirm-gender?gender=male",
-            timeout=10,
-        )
-        assert confirm_resp.status_code == 200
-        assert confirm_resp.json()["predicted_gender"] == "male"
-
-    def test_confirm_speaker_gender_invalid(
-        self, owned_speaker: dict, api_session: requests.Session, backend_url: str
-    ):
-        """POST /speakers/{uuid}/confirm-gender rejects an invalid gender.
-
-        Validation is refused before any write, so this could not corrupt an ambient
-        speaker — but it previously *skipped* whenever the dev library held no
-        clusters, meaning it provided no coverage on a fresh stack. Using the owned
-        speaker makes it unconditional.
-        """
-        bad_resp = api_session.post(
-            f"{backend_url}/api/speakers/{owned_speaker['uuid']}/confirm-gender?gender=invalid",
-            timeout=10,
-        )
-        assert bad_resp.status_code == 400
-
     def test_confirm_profile_gender_endpoint(
         self, owned_profile: str, api_session: requests.Session, backend_url: str
     ):

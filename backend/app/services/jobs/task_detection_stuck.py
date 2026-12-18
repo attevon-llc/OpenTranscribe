@@ -44,8 +44,7 @@ class TaskDetectionStuckMixin:
     config: TaskRecoveryConfig
 
     def identify_stuck_tasks(self, db: Session) -> list[Task]:
-        """
-        Identify tasks that appear to be stuck in processing or pending state.
+        """Identify tasks that appear to be stuck in processing or pending state.
 
         A task is considered stuck if:
         1. It's in "pending" or "in_progress" state
@@ -97,8 +96,7 @@ class TaskDetectionStuckMixin:
         return stuck_tasks
 
     def identify_stuck_files_without_active_celery_tasks(self, db: Session) -> list[MediaFile]:
-        """
-        Identify files that are stuck in PROCESSING state without any active Celery tasks.
+        """Identify files that are stuck in PROCESSING state without any active Celery tasks.
 
         This method identifies files that are marked as PROCESSING but have:
         1. No tasks in "pending" or "in_progress" state
@@ -195,8 +193,7 @@ class TaskDetectionStuckMixin:
         return stuck_files
 
     def identify_inconsistent_media_files(self, db: Session) -> list[MediaFile]:
-        """
-        Identify media files with inconsistent states.
+        """Identify media files with inconsistent states.
 
         A media file is considered inconsistent if:
         1. It's in PROCESSING state but has no active tasks
@@ -223,8 +220,7 @@ class TaskDetectionStuckMixin:
         return inconsistent_files
 
     def identify_orphaned_tasks(self, db: Session) -> list[Task]:
-        """
-        Identify tasks that were orphaned during system shutdown.
+        """Identify tasks that were orphaned during system shutdown.
 
         Args:
             db: Database session
@@ -246,8 +242,7 @@ class TaskDetectionStuckMixin:
         return orphaned_tasks
 
     def identify_abandoned_files(self, db: Session) -> tuple[list[MediaFile], list[str]]:
-        """
-        Identify files that were abandoned during processing.
+        """Identify files that were abandoned during processing.
 
         Includes:
         - Downloaded files (file_size > 0) stuck in PROCESSING

@@ -569,6 +569,7 @@ def scan(root: Path) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Lint Alembic revisions for unsafe operations; return non-zero on new findings."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0] if __doc__ else None)
     parser.add_argument(
         '--root', type=Path, default=None, help='repository root (default: found from this file)'

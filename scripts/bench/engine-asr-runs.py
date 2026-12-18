@@ -48,7 +48,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 HERE = Path(__file__).resolve().parent
 #: ``--models`` token for "no per-job model: the engine's default".
@@ -224,7 +224,7 @@ def summarise(
     wall = sum(v['wall_s'] for v in files.values())
 
     def metric(key: str) -> float | None:
-        return aggregate.get(key, {}).get('value')
+        return cast(float | None, aggregate.get(key, {}).get('value'))
 
     return {
         'run': name,
@@ -261,9 +261,12 @@ def cmd_run(a: argparse.Namespace) -> int:
     from app.engine_client.errors import EngineBusyError, EngineError
 
     eb.SNAPSHOT.update({**SNAPSHOT_OVERRIDES, 'source_language': a.language})
-    client = EngineClient(
-        a.grpc, headers=lambda s=a.secret_file.read_text().strip(): {'authorization': f'Bearer {s}'}
-    )
+    secret = a.secret_file.read_text().strip()
+
+    def auth_headers() -> dict[str, str]:
+        return {'authorization': f'Bearer {secret}'}
+
+    client = EngineClient(a.grpc, headers=auth_headers)
     features = client.capacity()
     meetings = parse_meetings(a.list.read_text())
     policy = RetryPolicy(a.busy_attempts, a.busy_default_s, a.busy_cap_s)
@@ -274,14 +277,22 @@ def cmd_run(a: argparse.Namespace) -> int:
         vram = eb.VramPeak(a.gpu, a.engine_pid) if a.engine_pid else None
         if vram:
             vram.start()
+
+        def submit(path: str, ask: Any = ask) -> tuple[Any, float]:
+            return cast(tuple[Any, float], eb._submit(client, features, path, ask, ()))
+
+        def write_hyp(rid: str, result: Any, label: str = out.name) -> dict[str, Any]:
+            return cast(
+                dict[str, Any],
+                eb._doc(rid, result, _words(eb._assigned(result, rid)), [], {'run': label}),
+            )
+
         rows = run_meetings(
             meetings,
             out=out,
             audio_path=lambda rid: str(a.audio_root / f'{rid}{a.audio_suffix}'),
-            submit=lambda path, ask=ask: eb._submit(client, features, path, ask, ()),
-            write_hyp=lambda rid, result, label=out.name: eb._doc(
-                rid, result, _words(eb._assigned(result, rid)), [], {'run': label}
-            ),
+            submit=submit,
+            write_hyp=write_hyp,
             policy=policy,
             busy_type=EngineBusyError,
             fail_types=(EngineError, OSError),

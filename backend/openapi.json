@@ -9222,19 +9222,6 @@
         "title": "ExportPage",
         "type": "object"
       },
-      "ExtractTopicsRequest": {
-        "description": "Request to extract AI suggestions from transcript\n\nAttributes:\n    force_regenerate: Force re-extraction even if suggestions exist",
-        "properties": {
-          "force_regenerate": {
-            "default": false,
-            "description": "Force re-extraction",
-            "title": "Force Regenerate",
-            "type": "boolean"
-          }
-        },
-        "title": "ExtractTopicsRequest",
-        "type": "object"
-      },
       "FacetBucket": {
         "description": "One facet value and the number of distinct FILES (not chunks) that carry it.",
         "properties": {
@@ -16670,7 +16657,7 @@
                 "type": "null"
               }
             ],
-            "description": "User ID whose shared context this user is using (null = own)",
+            "description": "UUID of the user whose shared context this user is using (null = own)",
             "title": "Using Shared From"
           }
         },
@@ -24662,13 +24649,13 @@
             "title": "Owner Role",
             "type": "string"
           },
-          "user_id": {
-            "title": "User Id",
+          "user_uuid": {
+            "title": "User Uuid",
             "type": "string"
           }
         },
         "required": [
-          "user_id",
+          "user_uuid",
           "owner_name",
           "owner_role",
           "context_text"
@@ -25348,35 +25335,6 @@
           }
         },
         "title": "SpeakerAttributeSettingsUpdate",
-        "type": "object"
-      },
-      "SpeakerAttributeSystemDefaults": {
-        "description": "System-level defaults for speaker attribute settings.",
-        "properties": {
-          "auto_llm_speaker_identification": {
-            "title": "Auto Llm Speaker Identification",
-            "type": "boolean"
-          },
-          "detection_enabled": {
-            "title": "Detection Enabled",
-            "type": "boolean"
-          },
-          "gender_detection_enabled": {
-            "title": "Gender Detection Enabled",
-            "type": "boolean"
-          },
-          "show_attributes_on_cards": {
-            "title": "Show Attributes On Cards",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "detection_enabled",
-          "gender_detection_enabled",
-          "show_attributes_on_cards",
-          "auto_llm_speaker_identification"
-        ],
-        "title": "SpeakerAttributeSystemDefaults",
         "type": "object"
       },
       "SpeakerClusterUpdate": {
@@ -30416,6 +30374,26 @@
           "server_time"
         ],
         "title": "UsePage",
+        "type": "object"
+      },
+      "UseSharedOrganizationContext": {
+        "description": "Request to adopt another user's shared context, or to stop using one.",
+        "properties": {
+          "user_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UUID of the user whose shared context to use; null reverts to your own",
+            "title": "User Uuid"
+          }
+        },
+        "title": "UseSharedOrganizationContext",
         "type": "object"
       },
       "User": {
@@ -49434,70 +49412,6 @@
         ]
       }
     },
-    "/api/files/{file_uuid}/extract": {
-      "post": {
-        "description": "Extract AI suggestions from a transcript (or regenerate existing)\n\nThis endpoint triggers the Celery task for extraction.\nResults will be delivered via WebSocket notification.\n\nArgs:\n    file_uuid: Media file UUID\n    request_data: Extraction request parameters\n    db: Database session\n    current_user: Authenticated user\n\nReturns:\n    Acknowledgment that extraction has been triggered",
-        "operationId": "extract_topics_api_files__file_uuid__extract_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExtractTopicsRequest",
-                "default": {
-                  "force_regenerate": false
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Extract Topics Api Files  File Uuid  Extract Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Extract Topics",
-        "tags": [
-          "topics"
-        ]
-      }
-    },
     "/api/files/{file_uuid}/force": {
       "delete": {
         "description": "Move a file to the trash even while a task is running on it (admin only).\n\nSince issue #1101 every delete is reversible, so this is the same move to the trash as\n``DELETE /files/{uuid}`` (whose in-flight refusal is gone too); it no longer destroys\nanything. ``DELETE /files/{uuid}/purge`` is the explicit destroy, from the trash only.",
@@ -50676,45 +50590,6 @@
       }
     },
     "/api/files/{file_uuid}/suggestions": {
-      "delete": {
-        "description": "Dismiss/reject AI suggestions\n\nUpdates suggestion status to 'rejected' but keeps the data for\nfuture analysis and improvement.\n\nArgs:\n    file_uuid: Media file UUID\n    db: Database session\n    current_user: Authenticated user",
-        "operationId": "dismiss_topic_suggestions_api_files__file_uuid__suggestions_delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Dismiss Topic Suggestions",
-        "tags": [
-          "topics"
-        ]
-      },
       "get": {
         "description": "Get AI tag and collection suggestions for a media file\n\nAnswers 204 (no body) when the file has no suggestions yet, so the file page's routine\nprobe is not a failed request; 404 is reserved for a file that does not exist.\n\nArgs:\n    file_uuid: Media file UUID\n    db: Database session\n    current_user: Authenticated user\n\nReturns:\n    Tag and collection suggestions from AI",
         "operationId": "get_topic_suggestions_api_files__file_uuid__suggestions_get",
@@ -61286,45 +61161,6 @@
       }
     },
     "/api/speakers/{speaker_uuid}": {
-      "delete": {
-        "description": "Delete one speaker row from a media file's diarization result.\n\nConsumed by the file-detail speaker panel. Authorization is broader than\nownership: the owner or an admin always passes, and a non-owner needs\n``editor`` on the underlying media file via ``PermissionService`` — a ``viewer``\non a shared file gets 403, since deleting a speaker rewrites the transcript's\nattribution for everyone the file is shared with.\n\nThis removes the per-file speaker, not the cross-media ``SpeakerProfile`` it may\nbe assigned to; the profile and its other occurrences survive. After the row\ndelete commits, ``speaker_cleanup`` removes every copy of the voice (issue #1214):\nthe speaker's voiceprint from every speaker index (verified), its clusters'\ncentroids rebuilt from the remaining members (an emptied cluster is deleted with\nits centroid), its profile's embedding rebuilt from the remaining members, and the\nfile re-indexed so no index plane still names the speaker. An aggregate that can be\nneither rebuilt nor erased answers 503 with a fixed message — the delete itself has\ncommitted — and is logged at ERROR for repair.",
-        "operationId": "delete_speaker_api_speakers__speaker_uuid__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "speaker_uuid",
-            "required": true,
-            "schema": {
-              "title": "Speaker Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Delete Speaker",
-        "tags": [
-          "speakers"
-        ]
-      },
       "get": {
         "description": "Get details of a specific speaker with computed status",
         "operationId": "get_speaker_api_speakers__speaker_uuid__get",
@@ -61423,67 +61259,6 @@
           }
         ],
         "summary": "Update Speaker",
-        "tags": [
-          "speakers"
-        ]
-      }
-    },
-    "/api/speakers/{speaker_uuid}/confirm-gender": {
-      "post": {
-        "description": "Confirm or set the predicted gender for a speaker.",
-        "operationId": "confirm_speaker_gender_api_speakers__speaker_uuid__confirm_gender_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "speaker_uuid",
-            "required": true,
-            "schema": {
-              "title": "Speaker Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Gender value: 'male' or 'female'",
-            "in": "query",
-            "name": "gender",
-            "required": true,
-            "schema": {
-              "description": "Gender value: 'male' or 'female'",
-              "title": "Gender",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Confirm Speaker Gender Api Speakers  Speaker Uuid  Confirm Gender Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Confirm Speaker Gender",
         "tags": [
           "speakers"
         ]
@@ -64124,33 +63899,6 @@
       }
     },
     "/api/user-settings/chat": {
-      "delete": {
-        "description": "Reset the caller's chat preferences to defaults.",
-        "operationId": "reset_chat_user_settings_api_user_settings_chat_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Reset Chat User Settings Api User Settings Chat Delete",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Reset Chat User Settings",
-        "tags": [
-          "chat-settings"
-        ]
-      },
       "get": {
         "description": "Return the caller's chat preferences (coded defaults for unset fields).",
         "operationId": "get_chat_user_settings_api_user_settings_chat_get",
@@ -64807,9 +64555,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "title": "Body",
-                "type": "object"
+                "$ref": "#/components/schemas/UseSharedOrganizationContext"
               }
             }
           },
@@ -65196,33 +64942,6 @@
           }
         ],
         "summary": "Update Speaker Attribute Settings",
-        "tags": [
-          "user-settings"
-        ]
-      }
-    },
-    "/api/user-settings/speaker-attributes/system-defaults": {
-      "get": {
-        "description": "Get system-level speaker attribute defaults.",
-        "operationId": "get_speaker_attribute_system_defaults_api_user_settings_speaker_attributes_system_defaults_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpeakerAttributeSystemDefaults"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Speaker Attribute System Defaults",
         "tags": [
           "user-settings"
         ]

@@ -417,6 +417,11 @@ def parse_allowlist(text: str, source: str = '<allowlist>') -> dict[tuple[str, s
 
 
 def load_allowlist(path: Path) -> dict[tuple[str, str, str], str]:
+    """Read the licence allowlist file.
+
+    Raises:
+        InputError: If the file cannot be read or parsed.
+    """
     try:
         return parse_allowlist(path.read_text(encoding='utf-8'), str(path))
     except OSError as exc:
@@ -438,6 +443,8 @@ class Row:
 
 @dataclasses.dataclass
 class Result:
+    """Outcome of the licence evaluation: classified rows plus gate errors."""
+
     rows: list[Row]
     errors: list[str]
 
@@ -471,12 +478,12 @@ def evaluate(
                 f'({reason}); replace it or add a reasoned allowlist line'
             )
     scanned_set = set(scanned)
-    for key in allowlist:
-        if key[0] in scanned_set and key not in matched:
-            errors.append(
-                f'STALE allowlist line {key[0]}:{key[1]} {key[2]!r}: no scanned package declares '
-                'that licence and fails on it any more (removed, relicensed or now allowed)'
-            )
+    errors.extend(
+        f'STALE allowlist line {key[0]}:{key[1]} {key[2]!r}: no scanned package declares '
+        'that licence and fails on it any more (removed, relicensed or now allowed)'
+        for key in allowlist
+        if key[0] in scanned_set and key not in matched
+    )
     return Result(rows, errors)
 
 
@@ -499,12 +506,12 @@ def check_license_doc(rows: Iterable[Row], doc: Path) -> list[str]:
     tokens = set(_DOC_TOKEN.findall(text))
     prefixes = tuple(t[:-1] for t in tokens if t.endswith('*'))
     errors: list[str] = []
-    for name in sorted({r.package.name for r in rows if r.category != 'allow'}):
-        if name not in tokens and not name.startswith(prefixes):
-            errors.append(
-                f'UNDOCUMENTED: {name} is not permissive but {doc.name} does not name it '
-                '(add what / why / where / licence / compatibility)'
-            )
+    errors.extend(
+        f'UNDOCUMENTED: {name} is not permissive but {doc.name} does not name it '
+        '(add what / why / where / licence / compatibility)'
+        for name in sorted({r.package.name for r in rows if r.category != 'allow'})
+        if name not in tokens and not name.startswith(prefixes)
+    )
     return errors
 
 
@@ -555,6 +562,7 @@ def _counts(rows: list[Row]) -> dict[str, dict[str, int]]:
 
 
 def render_json(result: Result, extra: Mapping[str, object]) -> str:
+    """Render the result as JSON, with ``extra`` merged into the document."""
     rows = result.rows
     payload = {
         'status': 'fail' if result.errors else 'pass',
@@ -584,6 +592,7 @@ def _row_dict(row: Row) -> dict[str, object]:
 
 
 def render_csv(result: Result) -> str:
+    """Render every package row as CSV."""
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator='\n')
     writer.writerow(
@@ -611,6 +620,7 @@ def _md_cell(text: str) -> str:
 
 
 def render_markdown(result: Result, notes: list[str]) -> str:
+    """Render the result as a Markdown report, with ``notes`` listed at the end."""
     rows = result.rows
     lines = [
         '# Dependency licence gate',

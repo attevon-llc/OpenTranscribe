@@ -35,6 +35,7 @@ class Turn:
     length: int = 0
 
     def add(self, token: str, punctuation: str, ids: list[str]) -> None:
+        """Append a token and its punctuation, recording its character span and entity ids."""
         if self.parts:
             self.length += 1  # the joining space
         start = self.length
@@ -45,6 +46,7 @@ class Turn:
 
     @property
     def text(self) -> str:
+        """The joined text of all parts, separated by single spaces."""
         return ' '.join(self.parts)
 
 
@@ -76,9 +78,9 @@ def entity_runs(turn: Turn, classes: dict[str, str]) -> list[dict[str, Any]]:
             # sidecar ids), so an entity without a sidecar class is not an entity.
             continue
         run = [indexes[0]]
-        for index in [*indexes[1:], None]:
-            if index is not None and index == run[-1] + 1:
-                run.append(index)
+        for nxt in [*indexes[1:], None]:
+            if nxt is not None and nxt == run[-1] + 1:
+                run.append(nxt)
                 continue
             spans.append(
                 {
@@ -88,7 +90,7 @@ def entity_runs(turn: Turn, classes: dict[str, str]) -> list[dict[str, Any]]:
                     'end': turn.tokens[run[-1]]['end'],
                 }
             )
-            run = [index] if index is not None else []
+            run = [nxt] if nxt is not None else []
     return sorted(spans, key=lambda s: (s['start'], s['end'], s['id']))
 
 

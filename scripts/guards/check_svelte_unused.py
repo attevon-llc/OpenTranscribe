@@ -57,6 +57,7 @@ def parse(text: str) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check unused Svelte exports against the baseline; return non-zero on new ones."""
     return sc.main(RATCHET, argv)
 
 

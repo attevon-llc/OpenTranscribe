@@ -27,11 +27,9 @@ vi.mock('$stores/auth/auth', async () => {
   return { user: writable<{ uuid: string; role: string } | null>(null) };
 });
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
+vi.mock('$stores/locale');
 
 import UserManagementTable from './UserManagementTable.svelte';
 import { user as mockUser } from '$stores/auth/auth';

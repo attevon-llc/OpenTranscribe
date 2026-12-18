@@ -24,7 +24,7 @@ vi.mock('$stores/live/recording', async () =>
   (await import('$testMocks/navbarMocks')).recordingMock()
 );
 vi.mock('$stores/upload/uploads', () => ({ uploadsStore: {} }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
 vi.mock('$lib/gallery/prefetch', () => ({
   prefetchSpeakersData: vi.fn(),

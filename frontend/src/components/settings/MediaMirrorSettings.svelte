@@ -585,14 +585,6 @@
     font-style: italic;
   }
 
-  .fields-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--space-3) var(--space-5);
-    margin-top: var(--space-3);
-    margin-bottom: var(--space-3);
-  }
-
   .toggle-label {
     display: flex;
     align-items: center;
@@ -609,38 +601,5 @@
   .number-input {
     width: 110px;
     text-align: center;
-  }
-
-  .button-row .btn-secondary {
-    margin-inline-end: auto;
-  }
-
-  @media (max-width: 768px) {
-    .fields-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .action-row {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .action-row .btn {
-      width: 100%;
-      min-height: 44px;
-    }
-
-    .button-row {
-      flex-wrap: wrap;
-    }
-
-    .button-row .btn-secondary {
-      margin-inline-end: 0;
-    }
-
-    .button-row .btn {
-      flex: 1;
-      min-height: 44px;
-    }
   }
 </style>

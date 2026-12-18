@@ -142,7 +142,7 @@ file tore down and aborted the whole run (`EnvironmentTeardownError: Closing rpc
 mocking the module that issues the call (`vi.mock('$lib/api/...')` or a `$testMocks/*` helper), never
 by weakening the guard. This is Vitest's "Mocking requests" contract (unhandled requests are errors)
 without adding MSW, because this suite stubs at module level. `src/test-mocks/test-network-guard.test.ts` is
-the permanent control.
+the permanent control. Module mocks (default `__mocks__`, shared `$testMocks/<family>` stubs): `src/test-mocks/CLAUDE.md`.
 
 ## Path aliases (never use `../../`)
 

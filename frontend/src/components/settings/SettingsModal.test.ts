@@ -13,30 +13,16 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
-vi.mock('$lib/axios', async () =>
-  (await import('$testMocks/settingsModalMocks')).settingsAxiosMock(mockAxios)
-);
+const mocks = await vi.hoisted(() => import('$testMocks/settingsModalMocks'));
+vi.mock('$lib/axios', () => mocks.axiosModule());
 
-vi.mock('$stores/auth/auth', async () =>
-  (await import('$testMocks/settingsModalMocks')).authUserMock()
-);
+vi.mock('$stores/auth/auth', () => mocks.authUserMock());
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
+vi.mock('$stores/locale');
 
-const mockUserSettingsApi = vi.hoisted(() => ({
-  getRecordingSettings: vi.fn(),
-  updateRecordingSettings: vi.fn(),
-  resetRecordingSettings: vi.fn(),
-}));
-vi.mock('$lib/api/userSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/api/userSettings')>();
-  return { ...actual, UserSettingsApi: mockUserSettingsApi };
-});
+vi.mock('$lib/api/userSettings', () => mocks.userSettingsModule());
 
 const mockUserApprovalsApi = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('$lib/api/userApprovals', () => ({
@@ -68,7 +54,7 @@ import SettingsModal from './SettingsModal.svelte';
 import { user as mockUser } from '$stores/auth/auth';
 import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';
 import { capabilities } from '$stores/capabilities';
-import { RECORDING_SETTINGS } from '$testMocks/settingsModalMocks';
+import { RECORDING_SETTINGS, mockAxios, mockUserSettingsApi } from '$testMocks/settingsModalMocks';
 import { resetSettingsModalState } from '$testMocks/settingsModalState';
 import { sectionLoaders, startIdlePrefetch } from '$lib/settings/sectionLoaders';
 import { afterNavigateCallbacks } from '$testMocks/app-navigation';

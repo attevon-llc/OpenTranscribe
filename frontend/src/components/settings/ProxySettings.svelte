@@ -296,57 +296,12 @@
 </div>
 
 <style>
-  .section :global(.form-field) {
-    flex: 1;
-    margin-bottom: var(--space-4);
-  }
-
   .section :global(.form-field input[type='text']),
   .section :global(.form-field input[type='password']) {
     width: 100%;
   }
 
-  .section :global(.form-field input:disabled) {
-    cursor: not-allowed;
-  }
-
-  .input-with-toggle {
-    display: flex;
-    gap: var(--space-2);
-  }
-
-  .input-with-toggle input {
-    flex: 1;
-  }
-
-  .help-text.indented {
-    margin-inline-start: var(--space-6);
-    margin-bottom: var(--space-3);
-  }
-
   .ceiling-warning {
     margin: var(--space-2) 0 var(--space-4) 0;
-    padding: var(--space-2-5) var(--space-3);
-    border: 1px solid var(--color-warning-border);
-    border-radius: var(--radius-md);
-    background: var(--color-warning-bg);
-    color: var(--color-warning-text);
-    font-size: var(--settings-badge-size);
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--settings-text-size);
-    margin-bottom: var(--space-2);
-  }
-
-  @media (max-width: 768px) {
-    .form-row {
-      flex-direction: column;
-      gap: 0;
-    }
   }
 </style>

@@ -34,7 +34,7 @@ const mockSharingApi = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/sharing', () => ({ SharingApi: mockSharingApi }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 import CurrentSharesList from './CurrentSharesList.svelte';
 import { sharingStore } from '$stores/sharing/sharing';

@@ -17,9 +17,9 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale');
 
 const mockUploadsStore = vi.hoisted(() => ({
   addFile: vi.fn(() => 'upload-id-1'),

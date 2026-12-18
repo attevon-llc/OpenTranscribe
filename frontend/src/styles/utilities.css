@@ -67,6 +67,36 @@
   border-radius: var(--radius-xs);
 }
 
+/* A link-button inside a sentence or a row of text: always underlined, the text's own font, and a
+   full-height hit target. The hover selector carries :not(:disabled) so it outranks the bare
+   `button:hover:not(:disabled)` fill and shadow of form-elements.css. */
+.link-btn-inline {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--primary-on-surface);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-btn-inline:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.link-btn-inline:focus,
+.link-btn-inline:hover:not(:disabled) {
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
 /* A small warning note in a form or dialog: warning-tinted box, body-colour text. */
 .warning-note {
   margin: 0;

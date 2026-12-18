@@ -34,9 +34,7 @@ const mockAxios = vi.hoisted(() => ({
 }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
+vi.mock('$stores/locale');
 
 const mockGetAISuggestions = vi.hoisted(() => vi.fn());
 vi.mock('$lib/api/suggestions', () => ({ getAISuggestions: mockGetAISuggestions }));

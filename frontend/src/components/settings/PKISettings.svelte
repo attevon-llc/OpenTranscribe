@@ -78,9 +78,9 @@
 
   <div class="section" class:disabled={!formData.pki_enabled}>
     <SettingsCard title={$t('settings.pki.authenticationMode')}>
-      <div class="radio-group">
+      <div class="settings-radio-group">
         {#each pkiModes as mode (mode.value)}
-          <label class="radio-label">
+          <label class="settings-radio-card">
             <input
               type="radio"
               name="pki_mode"
@@ -89,9 +89,9 @@
               on:change={handleChange}
               disabled={!formData.pki_enabled}
             />
-            <div class="radio-content">
-              <span class="radio-title">{$t(mode.labelKey)}</span>
-              <span class="radio-description">{$t(mode.descKey)}</span>
+            <div class="settings-radio-content">
+              <span class="settings-radio-title">{$t(mode.labelKey)}</span>
+              <span class="settings-radio-description">{$t(mode.descKey)}</span>
             </div>
           </label>
         {/each}
@@ -303,56 +303,6 @@
 </div>
 
 <style>
-  .radio-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .radio-label {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-    cursor: pointer;
-    transition:
-      border-color var(--duration-base),
-      background-color var(--duration-base);
-  }
-
-  .radio-label:hover {
-    border-color: var(--primary-color);
-  }
-
-  .radio-label input[type='radio'] {
-    margin-top: var(--space-1);
-    width: 1rem;
-    height: 1rem;
-  }
-
-  .radio-content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .radio-title {
-    font-weight: var(--font-weight-medium);
-    color: var(--text-color);
-  }
-
-  .radio-description {
-    font-size: var(--settings-badge-size);
-    color: var(--color-text-tertiary);
-  }
-
-  .section :global(.form-field) {
-    flex: 1;
-    margin-bottom: var(--space-4);
-  }
-
   .section :global(.form-field input[type='text']),
   .section :global(.form-field input[type='number']),
   .section :global(.form-field textarea) {
@@ -364,44 +314,16 @@
     min-height: 80px;
   }
 
-  .section :global(.form-field input:disabled),
-  .section :global(.form-field textarea:disabled) {
-    cursor: not-allowed;
-  }
-
-  .help-text.indented {
-    margin-inline-start: var(--space-6);
-    margin-bottom: var(--space-3);
-  }
-
-  .ceiling-warning {
-    margin: var(--space-2) 0 0 var(--space-6);
-    padding: var(--space-2-5) var(--space-3);
-    border: 1px solid var(--color-warning-border);
-    border-radius: var(--radius-md);
-    background: var(--color-warning-bg);
-    color: var(--color-warning-text);
-    font-size: var(--settings-badge-size);
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--settings-text-size);
-    margin-bottom: var(--space-2);
-  }
-
   .revocation-options {
     margin-top: var(--space-4);
     padding-inline-start: var(--space-6);
   }
 
-  @media (max-width: 768px) {
-    .form-row {
-      flex-direction: column;
-      gap: 0;
-    }
+  .ceiling-warning {
+    margin: var(--space-2) 0 0 var(--space-6);
+  }
+
+  .settings-radio-group {
+    gap: var(--space-3);
   }
 </style>

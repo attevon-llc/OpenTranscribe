@@ -22,7 +22,7 @@ vi.mock('$lib/axios', () => ({
   abortAllRequests: vi.fn(),
 }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale');
 
 import { FakeWebSocket, installFakeWebSocket, restoreWebSocket } from '$testMocks/fakeWebSocket';
 import { authStore } from '$stores/auth/auth';

@@ -153,7 +153,7 @@
             {$t('settings.speakerIdentification.credential.provider')}
             <button
               type="button"
-              class="link-button"
+              class="link-btn-inline"
               on:click={() => dispatch('navigate', 'asr-cloud-providers')}
             >
               {$t('settings.speakerIdentification.credential.providerLink', {
@@ -207,7 +207,7 @@
             {$t('settings.speakerIdentification.source.asrConfigNone')}
             <button
               type="button"
-              class="link-button"
+              class="link-btn-inline"
               data-testid="asr-config-add-link"
               on:click={() => dispatch('navigate', 'asr-provider')}
             >
@@ -311,31 +311,7 @@
     color: var(--text-secondary);
   }
 
-  .link-button {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--target-min);
+  .link-btn-inline {
     margin-inline-start: var(--space-1);
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    background: none;
-    color: var(--primary-on-surface);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
-  }
-
-  .link-button:hover,
-  .link-button:focus {
-    background: none;
-    box-shadow: none;
-    transform: none;
-  }
-
-  .link-button:focus-visible {
-    outline: 2px solid var(--focus-ring-color);
-    outline-offset: 2px;
   }
 </style>

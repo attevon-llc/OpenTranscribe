@@ -489,11 +489,6 @@
 </div>
 
 <style>
-  .section :global(.form-field) {
-    flex: 1;
-    margin-bottom: var(--space-4);
-  }
-
   .section :global(.form-field input[type='text']),
   .section :global(.form-field input[type='password']),
   .section :global(.form-field textarea) {
@@ -507,16 +502,6 @@
     font-size: var(--settings-badge-size);
   }
 
-  .section :global(.form-field input:disabled),
-  .section :global(.form-field textarea:disabled) {
-    cursor: not-allowed;
-  }
-
-  .help-text.indented {
-    margin-inline-start: var(--space-6);
-    margin-bottom: var(--space-3);
-  }
-
   .admission-warning {
     margin: var(--space-2) 0 0 0;
     padding: var(--space-2-5) var(--space-3);
@@ -526,14 +511,5 @@
     color: var(--text-color);
     font-size: var(--settings-badge-size);
     line-height: 1.5;
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--settings-text-size);
-    margin-bottom: var(--space-2);
   }
 </style>

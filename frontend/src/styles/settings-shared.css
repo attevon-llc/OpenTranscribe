@@ -195,3 +195,49 @@
   font-weight: var(--font-weight-medium);
   color: var(--text-secondary);
 }
+
+/* A column of radio options, each a bordered card with a title and a description (PKI mode, session policy). */
+.settings-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.settings-radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-base),
+    background-color var(--duration-base);
+}
+
+.settings-radio-card:hover {
+  border-color: var(--primary-color);
+}
+
+.settings-radio-card input[type='radio'] {
+  margin-top: var(--space-1);
+  width: 1rem;
+  height: 1rem;
+}
+
+.settings-radio-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.settings-radio-title {
+  font-weight: var(--font-weight-medium);
+  color: var(--text-color);
+}
+
+.settings-radio-description {
+  font-size: var(--settings-badge-size);
+  color: var(--color-text-tertiary);
+}

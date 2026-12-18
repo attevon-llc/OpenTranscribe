@@ -1,33 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+const mocks = await vi.hoisted(() => import('$testMocks/transcriptionSettingsFixtures'));
+vi.mock('$stores/locale');
+vi.mock('$stores/toast');
 
-const api = vi.hoisted(() => ({
-  getTranscriptionSettings: vi.fn(),
-  getTranscriptionSystemDefaults: vi.fn(),
-  updateTranscriptionSettings: vi.fn(),
-  resetTranscriptionSettings: vi.fn(),
-}));
-vi.mock('$lib/api/transcriptionSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/api/transcriptionSettings')>();
-  return { ...actual, ...api };
-});
-const pipelineApi = vi.hoisted(() => ({ getPipelineView: vi.fn() }));
-vi.mock('$lib/api/pipeline', () => pipelineApi);
-const asrApi = vi.hoisted(() => ({
-  getSettings: vi.fn(),
-  getProviders: vi.fn(),
-  getProviderDisplayName: (p: string) => p,
-}));
-vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asrApi }));
+vi.mock('$lib/api/transcriptionSettings', () => mocks.transcriptionSettingsModule());
+vi.mock('$lib/api/pipeline', () => mocks.pipelineApi);
+vi.mock('$lib/api/asrSettings', () => mocks.asrSettingsModule());
 const key = vi.hoisted(() => ({
   getPyannoteCredential: vi.fn(),
   savePyannoteCredential: vi.fn(),
@@ -37,8 +17,12 @@ const key = vi.hoisted(() => ({
 vi.mock('$lib/api/pyannoteCredential', () => key);
 
 import SpeakerDetectionSettings from './SpeakerDetectionSettings.svelte';
+import { api, stubSpeakerDetectionProviders } from '$testMocks/transcriptionSettingsFixtures';
+import { toastStore } from '$stores/toast';
 import { fullLocalView } from '$lib/settings/pipelineViewFixtures';
 import { capabilities, resetCapabilities } from '$stores/capabilities';
+
+const toast = vi.mocked(toastStore);
 
 const SETTINGS = {
   diarization_source: 'provider',
@@ -54,14 +38,7 @@ const STATUS = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  pipelineApi.getPipelineView.mockResolvedValue(fullLocalView());
-  asrApi.getSettings.mockResolvedValue({
-    configurations: [],
-    shared_configurations: [],
-    active_configuration_uuid: undefined,
-    total: 0,
-  });
-  asrApi.getProviders.mockResolvedValue({ providers: [] });
+  stubSpeakerDetectionProviders(fullLocalView());
   api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS });
   api.getTranscriptionSystemDefaults.mockResolvedValue({
     diarization_source_default: 'provider',

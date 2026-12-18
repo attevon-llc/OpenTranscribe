@@ -49,7 +49,7 @@ vi.mock('axios', () => ({ default: mockAxiosDefault }));
 
 vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale');
 
 vi.mock('$lib/services/fileFingerprint', () => ({ fingerprintFile: mockFingerprintFile }));
 vi.mock('$lib/services/multipartUploader', () => ({ uploadInParts: mockUploadInParts }));

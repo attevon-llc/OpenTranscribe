@@ -20,7 +20,7 @@ vi.mock('$stores/locale', () => ({
   },
 }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 const mockGroupsApi = vi.hoisted(() => ({
   searchUsers: vi.fn(),

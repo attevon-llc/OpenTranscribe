@@ -20,6 +20,7 @@ vi.mock('$stores/locale', async () =>
 vi.mock('$lib/gallery/prefetch', () => mocks.mockPrefetch);
 
 import VirtualList from './VirtualList.svelte';
+import { NO_SELECTION } from '$lib/gallery/fileRowActions';
 import { mockGalleryStore } from '$testMocks/galleryRowMocks';
 import { gotoCalls } from '$testMocks/app-navigation';
 
@@ -142,7 +143,7 @@ describe('interaction', () => {
     const { container } = render(VirtualList, { props: { items, scrollContainer } });
     await tick();
 
-    const link = container.querySelector('.file-list-link') as HTMLElement;
+    const link = container.querySelector('.file-row-link') as HTMLElement;
     await fireEvent.click(link);
 
     expect(gotoCalls).toContain('/files/f0');
@@ -155,7 +156,7 @@ describe('interaction', () => {
     const { container } = render(VirtualList, { props: { items, scrollContainer } });
     await tick();
 
-    const link = container.querySelector('.file-list-link') as HTMLElement;
+    const link = container.querySelector('.file-row-link') as HTMLElement;
     await fireEvent.click(link, { ctrlKey: true });
 
     expect(gotoCalls).toHaveLength(0);
@@ -167,7 +168,7 @@ describe('interaction', () => {
     const items = [file('f0')];
 
     const { container } = render(VirtualList, {
-      props: { items, scrollContainer, isSelecting: true },
+      props: { items, scrollContainer, selection: { ...NO_SELECTION, isSelecting: true } },
     });
     await tick();
 

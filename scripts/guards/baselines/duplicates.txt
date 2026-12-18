@@ -231,8 +231,6 @@ engine/crates/ot-whisper/tests/sm75_tier_gpu.rs	2	Rust clone present when the gu
 engine/xtask/tests/upstream_check.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 frontend/Dockerfile.prod	1	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
 frontend/ffmpeg-wasm-build/Dockerfile	1	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
-frontend/src/components/gallery/VirtualGrid.svelte	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-frontend/src/components/gallery/VirtualList.svelte	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 frontend/src/components/settings/PromptSettings.svelte	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 opentr.sh	2	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
 opentranscribe.sh	5	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify

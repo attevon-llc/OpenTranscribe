@@ -5,6 +5,21 @@ import { formatDate } from '$lib/utils/formatting';
 import { prefetchFileDetails } from '$lib/gallery/prefetch';
 import type { MediaFile } from '$lib/types/media';
 
+/** What the virtual list and grid need to know about the selection and in-flight rows. */
+export interface RowSelection {
+  isSelecting: boolean;
+  selectedFiles: Set<string>;
+  pendingNewFiles: Set<string>;
+  pendingDeletions: Set<string>;
+}
+
+export const NO_SELECTION: RowSelection = {
+  isSelecting: false,
+  selectedFiles: new Set(),
+  pendingNewFiles: new Set(),
+  pendingDeletions: new Set(),
+};
+
 /** The server's `formatted_upload_date` is English-only; format the date in the app language. */
 export function uploadDate(file: MediaFile, lang: string): string {
   return file.upload_time ? formatDate(file.upload_time, lang) : file.formatted_upload_date ?? '';

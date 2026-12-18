@@ -10,7 +10,7 @@ Flow:
     4. This endpoint verifies the object exists, computes imohash, dispatches
        the transcription pipeline, and returns the file record.
 
-See ``docs/PIPELINE_TIMING.md`` for the marker reference.
+See ``docs-site/docs/developer-guide/performance-testing.md`` for the marker reference.
 """
 
 from __future__ import annotations

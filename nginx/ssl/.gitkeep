@@ -8,4 +8,4 @@
 #   server.key - Private key (keep secure!)
 #
 # These files are gitignored for security.
-# See docs/NGINX_SETUP.md for setup instructions.
+# See docs-site/docs/configuration/nginx-setup.md for setup instructions.

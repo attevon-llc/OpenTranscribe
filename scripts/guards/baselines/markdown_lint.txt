@@ -23,14 +23,6 @@ benchmark/diarization-boundary/README.md::MD040	2	Markdown written before it was
 docs-site/README.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/developer-guide/full-test-matrix.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/developer-guide/full-test-matrix.md::MD040	11	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/AUTH_DEPLOYMENT_GUIDE.md::MD040	2	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/BUILD_PIPELINE.md::MD040	3	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/FIPS_140_3_COMPLIANCE.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/FIPS_COMPLIANCE.md::MD040	2	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/OIDC_SETUP.md::MD040	2	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/PKI_SETUP.md::MD040	2	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/RELEASE_PROCESS.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/database-schema.md::MD040	3	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 frontend/README.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 scripts/README.md::MD040	5	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 scripts/README.md::MD051	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited

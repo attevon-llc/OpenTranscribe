@@ -152,7 +152,7 @@ class Settings(
     #
     # It does NOT hide the username/password form — LDAP authenticates through the
     # same form — and it never applies to an active super_admin, which is the
-    # documented break-glass account (docs/AUTH_DEPLOYMENT_GUIDE.md). Both are
+    # documented break-glass account (docs-site/docs/authentication/overview.md). Both are
     # deliberate: without the first, disabling local auth would break LDAP login;
     # without the second, a misconfiguration would lock every administrator out of
     # the very screen needed to undo it.

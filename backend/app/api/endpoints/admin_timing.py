@@ -1,7 +1,7 @@
 """Admin endpoints for inspecting end-to-end pipeline timing.
 
 Exposes the ``benchmark:{task_id}`` Redis hash and the durable
-``file_pipeline_timing`` table. See ``docs/PIPELINE_TIMING.md`` for the
+``file_pipeline_timing`` table. See ``docs-site/docs/developer-guide/performance-testing.md`` for the
 marker reference and interpretation notes.
 
 Guarded by the standard admin dependency — the timing data can include

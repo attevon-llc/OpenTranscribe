@@ -1,7 +1,7 @@
 """The LDAP operator documentation and the ``LDAP_*`` setting comments say what the code does.
 
-Both were written once and drifted. ``docs/LDAP_AUTH.md`` documents error strings that do
-not exist, reads the local-login fallback log line as a database fault, a SQL recipe that
+Both were written once and drifted. The operator guide (the docs-site page
+``authentication/ldap.md``) documented error strings that do not exist, reads the local-login fallback log line as a database fault, a SQL recipe that
 plants an empty password hash, and omits the group settings entirely; ``config.py`` calls the two group
 lists comma-separated when the parser splits them on semicolons (a DN contains commas).
 
@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-DOC = _REPO / "docs" / "LDAP_AUTH.md"
+DOC = _REPO / "docs-site" / "docs" / "authentication" / "ldap.md"
 CONFIG = _REPO / "backend" / "app" / "core" / "settings_identity.py"
 
 #: Every LDAP setting an operator can put in ``.env``.
@@ -68,7 +68,7 @@ REQUIRED = {
     "the overlay's network alias": "lldap-test",
     "the admin link-identity action": "link-identity",
     "the read-timeout log message": "did not answer within",
-    "the group-mapping page": "authentication/groups",
+    "the group-mapping page": "](./groups)",
 }
 
 

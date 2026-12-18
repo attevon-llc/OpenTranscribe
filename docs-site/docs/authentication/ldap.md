@@ -105,6 +105,11 @@ that link is only made when the directory asserts the address is verified, and *
 audited with `error_code ACCOUNT_LINK_REFUSED`. See
 [Account linking](./overview#account-linking) for the operator remedy.
 
+To join a directory identity to an existing account, an administrator links it explicitly with
+the link-identity action (`PUT /api/admin/users/{user_uuid}/link-identity`). A local account
+linked this way becomes an LDAP account at its next directory login, and its local password is
+removed at that moment.
+
 ## Directory sync and deprovisioning
 
 A periodic sweep probes every active `auth_type='ldap'` account against the directory:
@@ -204,6 +209,7 @@ between the two directory paths.
 | Log: `LDAP service account bind was refused: check the bind DN, its password and the TLS settings` | Server, port, TLS settings and service-account credentials |
 | Log: `certificate verify failed` (`unable to get local issuer certificate`, `Hostname mismatch` or `IP address mismatch`) | The directory's certificate is not trusted (set `ldap_ca_cert_file`) or does not list the host name or IP address in `ldap_server` (or the name in `ldap_tls_server_name`) |
 | Log: `The LDAP CA certificate file ... cannot be used` | `ldap_ca_cert_file` is missing, unreadable or not PEM; the path is inside the backend container |
+| Log: `The LDAP server did not answer within <N> s; bind refused` | The server accepted the connection and then went silent past `ldap_timeout` (default 10 s, 1-300), which bounds the TCP connect and each read; the login is refused instead of hanging |
 | Log: `LDAP user not found: <name>` | `ldap_search_base` and `ldap_user_search_filter` |
 | Log: `LDAP login refused for <name>: email attribute ... is missing or invalid` | `ldap_email_attr` is populated, with a valid address, for that account |
 | User authenticates but is refused | `ldap_user_groups` — they are not in a required group. Turn on `ldap_recursive_groups` if membership is nested |

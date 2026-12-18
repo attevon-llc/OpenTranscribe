@@ -380,10 +380,8 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   **No `--with-saml-test` container yet** — a local test IdP for SAML (SimpleSAMLphp or a
   Keycloak SAML client) is deferred scope, matching the other providers' real-login E2E
   verification round (task #20/#14) rather than shipped ahead of it.
-- Setup docs: `docs/PKI_SETUP.md`, `docs/LDAP_AUTH.md`, `docs/OIDC_SETUP.md` (the old
-  `docs/KEYCLOAK_SETUP.md` is a redirect stub — a few inbound links (`rg KEYCLOAK_SETUP`), including
-  `scripts/test-all-auth.sh`, so don't delete it), and
-  `docs-site/docs/authentication/{overview,ldap,oidc,saml,pki,proxy,groups}.md`.
+- Setup docs: `docs-site/docs/authentication/{overview,ldap,oidc,saml,pki,proxy,groups}.md`, the
+  one home (the loose guides that once sat under `docs/` are gone).
   The old docs-site `authentication/keycloak` URL is redirected to `oidc` by
   `@docusaurus/plugin-client-redirects` in `docs-site/docusaurus.config.ts`.
 - **Surface that exists but has no admin UI** — say so when documenting it, don't imply a

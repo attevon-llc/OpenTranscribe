@@ -816,4 +816,3 @@ matrix runs the release twice.
 | `scripts/lib/release-verify.sh` | The verifier (pinned by SHA-256 and loaded by `opentranscribe.sh`, embedded verbatim in `setup-opentranscribe.sh`) |
 | `scripts/release-tests/` | The four rehearsal scenarios + `lib/guardrails.sh` |
 | `scripts/release-tests/selftest-cleanup.sh` | Numbered cases over the harness's own destructive paths; prints a pass/fail tally — **run after any `guardrails.sh` change** |
-| `docs/RELEASE_PROCESS.md` | Historical pointer — superseded by this page |

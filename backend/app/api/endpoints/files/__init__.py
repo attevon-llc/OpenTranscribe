@@ -167,7 +167,7 @@ async def upload_media_file(
     try:
         from app.services.system.redis_cache_service import redis_cache
 
-        redis_cache.invalidate_user_files(user_id)
+        await run_in_threadpool(redis_cache.invalidate_user_files, user_id)
     except RedisError as e:
         logger.warning(f"Cache invalidation failed (non-critical): {e}", exc_info=True)
 

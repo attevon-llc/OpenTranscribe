@@ -351,10 +351,12 @@ async def _test_oidc_connection(config: dict[str, Any]) -> AuthMethodTestRespons
         # because an IdP on the LAN or the compose network is a legitimate
         # deployment; what this blocks is cloud instance metadata and friends.
         try:
-            assert_safe_outbound_url(
-                well_known_url,
-                purpose="OIDC discovery test-connection",
-                allow_private=True,
+            await run_in_threadpool(
+                lambda: assert_safe_outbound_url(
+                    well_known_url,
+                    purpose="OIDC discovery test-connection",
+                    allow_private=True,
+                )
             )
         except (HTTPException, DomainError):
             return AuthMethodTestResponse(

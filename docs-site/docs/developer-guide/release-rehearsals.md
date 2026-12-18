@@ -74,7 +74,7 @@ Further guarantees:
   uncommitted downloader or manifest is unverified.
 - **D runs before the live stack is stopped** (after the stop is approved), so its minutes
   are not downtime. Under `release.sh run` it starts earlier still, beside `scan` (see
-  [How `run` schedules the stages](./releasing.md#how-run-schedules-the-stages)). Its multi-GB cache is removed once Scenario A has seeded (and from the exit
+  [How `run` schedules the stages](./release-run-details.md#how-run-schedules-the-stages)). Its multi-GB cache is removed once Scenario A has seeded (and from the exit
   trap), using the image under test by image ID; `REPORT.md` and the TSVs are kept.
 - **CPU only.** The engine's GPU paths are not covered here.
 

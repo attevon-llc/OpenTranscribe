@@ -243,6 +243,9 @@ const sidebars: SidebarsConfig = {
             'developer-guide/code-quality',
             'developer-guide/full-test-matrix',
             'developer-guide/performance-testing',
+            'developer-guide/load-testing',
+            'developer-guide/load-profiles',
+            'developer-guide/pipeline-timing',
             'developer-guide/pki-testing',
             'developer-guide/rag-evaluation',
           ],
@@ -253,6 +256,8 @@ const sidebars: SidebarsConfig = {
           collapsed: true,
           items: [
             'developer-guide/releasing',
+            'developer-guide/release-run-details',
+            'developer-guide/release-images',
             'developer-guide/object-store-decision',
             'developer-guide/ffmpeg-wasm-build',
             'operations/public-demo',

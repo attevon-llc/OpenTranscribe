@@ -5,7 +5,7 @@
 # Usage: run_profile.sh FRESH_NAME OUT_ROOT NAME run.sh-args...
 # Environment: LOCUST (path to the locust binary, optional). The stack must be the one run.sh
 # asserts (`start dev --fresh NAME --no-bindmount --build` with the raised rate limits exported;
-# docs-site/docs/developer-guide/performance-testing.md). pg_stat_statements is prepared here
+# docs-site/docs/developer-guide/load-testing.md). pg_stat_statements is prepared here
 # on first use (fresh stacks only; scripts/lib/stack_target.py prepare).
 set -euo pipefail
 FRESH="${1:?fresh deployment name}"

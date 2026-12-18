@@ -79,7 +79,7 @@ done
 
 # ---------------------------------------------------------------- the matrix
 #
-# name|opentr.sh arguments
+# name|opentr.sh arguments, optionally led by VAR=value words for its environment
 #
 # Includes combinations that have historically broken, not just the single-flag
 # rows from the docs — a chain is only as valid as the way people actually
@@ -104,6 +104,12 @@ DEPLOYMENTS=(
     "prod|start prod"
     "prod-pki|start prod --with-pki"
     "prod-nginx-pki|start prod --with-pki --no-nas"
+    # Deployment footprints (plan 05): the home layout last in the chain, picked by OT_FOOTPRINT.
+    "dev-home-tiny|OT_FOOTPRINT=tiny start dev"
+    "dev-home-small-backup|OT_FOOTPRINT=small start dev --with-backup"
+    "prod-home-small|OT_FOOTPRINT=small start prod"
+    "prod-home-tiny-lite|OT_FOOTPRINT=tiny start prod --lite"
+    "prod-standard|OT_FOOTPRINT=standard start prod"
 )
 
 # Documented deployments that cannot be validated through `opentr.sh start`, with
@@ -193,9 +199,16 @@ trap cleanup EXIT
 #      - docker-compose.yml
 #      - deploy/compose/dev/docker-compose.dev.yml
 resolve_chain() {
-    local args="$1" out
-    # shellcheck disable=SC2086  # deliberate word-splitting of the argument string
-    if ! out="$(./opentr.sh $args --dry-run 2>&1)"; then
+    local args="$1" out word
+    local envs=() rest=()
+    for word in $args; do
+        if [[ ${#rest[@]} -eq 0 && "$word" =~ ^[A-Z_][A-Z0-9_]*= ]]; then
+            envs+=("$word")
+        else
+            rest+=("$word")
+        fi
+    done
+    if ! out="$(env ${envs[@]+"${envs[@]}"} ./opentr.sh "${rest[@]}" --dry-run 2>&1)"; then
         echo "DRY_RUN_FAILED"
         printf '%s\n' "$out" >&2
         return 1

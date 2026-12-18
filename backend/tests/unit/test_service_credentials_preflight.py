@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO = Path(__file__).resolve().parents[3]
 LIB = REPO / "scripts" / "lib" / "service-credentials.sh"
 STRONG = "FLOWER_PASSWORD=0123456789abcdef0123456789abcdef\n"
@@ -135,6 +137,6 @@ def test_rehearsal_envs_carry_both_settings() -> None:
         "MINIO_KMS_AUTO_ENCRYPTION=on",
     ):
         assert needle in tmpl
-    assert (
-        "$(et_service_credentials)" in (REPO / "scripts/release-tests/test-upgrade.sh").read_text()
+    assert "$(et_service_credentials)" in script_text(
+        REPO / "scripts/release-tests/test-upgrade.sh"
     )

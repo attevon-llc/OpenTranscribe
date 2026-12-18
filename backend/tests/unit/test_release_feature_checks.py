@@ -26,6 +26,8 @@ from types import ModuleType
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO = Path(__file__).resolve().parents[3]
 RT = REPO / "scripts" / "release-tests"
 LIB_SH = RT / "lib" / "feature-checks.sh"
@@ -66,7 +68,7 @@ def _array(name: str) -> list[str]:
 
 
 def _driver(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
+    return script_text(path)
 
 
 def _order(text: str, *needles: str) -> list[int]:
@@ -738,8 +740,12 @@ def test_the_summary_counts_failures_recorded_by_an_earlier_process(tmp_path: Pa
 
 @pytest.mark.parametrize("script", [FRESH, UPGRADE, LITE], ids=lambda p: p.name)
 def test_a_resumed_scenario_never_truncates_the_report_unguarded(script: Path) -> None:
-    lines = script.read_text(encoding="utf-8").splitlines()
-    truncations = [i for i, line in enumerate(lines) if line.strip() == ': > "$TEST_REPORT_FILE"']
+    lines = script_text(script).splitlines()
+    truncations = [
+        i
+        for i, line in enumerate(lines)
+        if line.strip() in (': > "$TEST_REPORT_FILE"', ': >"$TEST_REPORT_FILE"')
+    ]
     assert truncations, f"{script.name}: found no report truncation to guard"
     for index in truncations:
         guard = "\n".join(lines[max(0, index - 6) : index])
@@ -747,7 +753,7 @@ def test_a_resumed_scenario_never_truncates_the_report_unguarded(script: Path) -
             f"{script.name}:{index + 1} truncates REPORT.md without checking for an existing "
             "report, so a resumed run loses the earlier FAILs"
         )
-    assert "TEST_ASSERT_LEDGER" in script.read_text(encoding="utf-8")
+    assert "TEST_ASSERT_LEDGER" in script_text(script)
 
 
 def test_every_probe_command_the_shell_sends_exists_in_the_probe_script() -> None:

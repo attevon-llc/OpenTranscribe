@@ -34,6 +34,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_PATCH = REPO_ROOT / "scripts" / "release-tests" / "lib" / "compose-patch.sh"
 UPGRADE_SH = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
@@ -145,7 +147,7 @@ def test_both_upgrade_staging_sites_use_the_helper() -> None:
     `cp -r` blocks, so a fix applied to the one an author happened to be reading leaves the
     other copying 1.1 GB with a comment beside it claiming the problem is solved.
     """
-    text = UPGRADE_SH.read_text(encoding="utf-8")
+    text = script_text(UPGRADE_SH)
 
     calls = [
         line for line in text.splitlines() if line.strip().startswith("cp_stage_docs_context ")

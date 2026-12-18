@@ -37,6 +37,7 @@ from tests.unit._shell_extract import REPO_ROOT
 from tests.unit._shell_extract import extract_function
 from tests.unit._shell_extract import requires_install_scripts
 from tests.unit._shell_extract import run_shell
+from tests.unit._shell_extract import script_text
 
 pytestmark = requires_install_scripts
 
@@ -342,7 +343,7 @@ def test_every_prod_service_image_is_tag_pinnable():
 
 
 def test_generated_test_env_pins_the_image_tag():
-    assert "OT_IMAGE_TAG=${OT_TEST_IMAGE_TAG" in UPGRADE_SCENARIO.read_text(), (
+    assert "OT_IMAGE_TAG=${OT_TEST_IMAGE_TAG" in script_text(UPGRADE_SCENARIO), (
         "the release-test .env must pin OT_IMAGE_TAG or the stack mixes versions"
     )
 
@@ -370,7 +371,7 @@ def test_upgrade_repins_the_env_for_the_new_stack():
     move AND records the rollback bookkeeping test_upgrade_scenario_records_a_
     rollback_target and phase 12 depend on.
     """
-    source = UPGRADE_SCENARIO.read_text()
+    source = script_text(UPGRADE_SCENARIO)
     assert 'sed -i "s|^OT_IMAGE_TAG=' not in source, (
         "a hand-rolled OT_IMAGE_TAG sed is back — it does not record "
         "# OT_PREVIOUS_IMAGE_TAG, so a rollback rehearsed against it has no target"
@@ -390,7 +391,7 @@ def test_upgrade_scenario_records_a_rollback_target():
     precondition is actually recorded in the staged .env, not merely that the
     scenario invokes the right subcommand — this test is the cheap static half.
     """
-    source = UPGRADE_SCENARIO.read_text()
+    source = script_text(UPGRADE_SCENARIO)
     assert "update --version" in source
     assert "phase_12_assert_rollback_precondition" in source
     assert "OT_PREVIOUS_IMAGE_TAG" in source

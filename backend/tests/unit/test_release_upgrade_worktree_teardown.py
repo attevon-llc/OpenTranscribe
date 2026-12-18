@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _RELEASE_TESTS = _REPO_ROOT / "scripts" / "release-tests"
 _GUARDRAILS = _RELEASE_TESTS / "lib" / "guardrails.sh"
@@ -171,7 +173,7 @@ def test_the_exit_check_unregisters_when_the_run_is_signalled(tmp_path: Path, si
 
 @pytest.mark.unit
 def test_test_upgrade_registers_the_exit_check_and_can_recreate_the_worktree() -> None:
-    source = (_RELEASE_TESTS / "test-upgrade.sh").read_text(encoding="utf-8")
+    source = script_text(_RELEASE_TESTS / "test-upgrade.sh")
     assert re.search(r"^gr_register_exit_check _ut_drop_worktrees\b", source, re.M)
     assert re.search(
         r'^_ut_drop_worktrees\(\) \{ gr_remove_worktrees_under "\$TEST_ROOT"; \}$', source, re.M

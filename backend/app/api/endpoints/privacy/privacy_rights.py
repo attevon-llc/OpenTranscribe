@@ -90,7 +90,7 @@ def _after(cursor: str | None) -> int | None:
         return decode_id_cursor(cursor)
     except InvalidCursorError as error:
         raise coded_error(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_cursor", "Invalid cursor."
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_cursor", "Invalid cursor."
         ) from error
 
 

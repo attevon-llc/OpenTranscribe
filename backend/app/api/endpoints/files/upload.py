@@ -105,7 +105,7 @@ def validate_file_size_for_tenant(file_size: int, organization_id: int | None) -
         if ceiling.from_tier
         else f"File exceeds the maximum upload size of {gigabytes:.1f} GB."
     )
-    raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=detail)
+    raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=detail)
 
 
 def create_media_file_record(

@@ -245,7 +245,7 @@ def _prepare_tagger(db: Session, ctx: RequestContext, request: BulkActionRequest
     try:
         tagger.prepare(request.action, request.tag_name)
     except InvalidTagNameError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, TAG_NAME_REQUIRED) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, TAG_NAME_REQUIRED) from exc
     return tagger
 
 

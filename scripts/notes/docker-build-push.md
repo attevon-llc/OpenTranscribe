@@ -18,7 +18,8 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   version, `onnxruntime-gpu` has zero aarch64 wheels, and diar-native publishes no CUDA arm64
   sidecar. Do not transcribe this table anywhere else — ask the script:
   **`./scripts/build/docker-build-push.sh list-platforms`** prints `component<TAB>capability<TAB>platforms`
-  and is the single source of truth (`COMPONENT_PLATFORMS` / `COMPONENT_CAPABILITY`).
+  and reads `scripts/build/docker-bake.hcl` (`docker buildx bake --print`), the single home of the table.
+  `scripts/lib/component-platforms.sh` fills `COMPONENT_PLATFORMS` / `COMPONENT_CAPABILITY` from it and exits 3 without buildx.
   `scripts/release/80-publish.sh` and `40-build.sh` derive from it rather than hardcoding arches.
 - **`PLATFORMS` is now an explicit OVERRIDE, not a default.** It used to default to
   `linux/amd64,linux/arm64` for **every** component, which is the mechanism issue #680 names for

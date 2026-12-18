@@ -12,6 +12,7 @@ import logging
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.auth import session_cap_service
 from app.utils.task_lock import task_lock_manager
@@ -24,7 +25,7 @@ SESSION_CAP_SWEEP_LOCK_KEY = "session_cap_sweep"
 SESSION_CAP_SWEEP_LOCK_TIMEOUT = 1800
 
 
-@celery_app.task(name="session.cap_sweep", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(name="session.cap_sweep", base=OneShotTask, priority=UtilityPriority.BACKGROUND)
 def run_session_cap_sweep_task() -> dict:
     """Execute one AC-10 concurrent-session-ceiling pass and return its report."""
     with task_lock_manager.acquire_lock(

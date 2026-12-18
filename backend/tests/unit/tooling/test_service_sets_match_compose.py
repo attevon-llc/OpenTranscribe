@@ -246,8 +246,8 @@ def test_a_docker_exec_on_an_unknown_container_is_reported(tree: Path) -> None:
         ),
         (
             "scripts/lib/backup.sh",
-            "celery-embedding-worker celery-beat; then",
-            "celery-embedding-worker; then",
+            "celery-embedding-worker celery-beat internal-rpc; then",
+            "celery-embedding-worker internal-rpc; then",
             "omits:scripts/lib/backup.sh:celery-beat",
         ),
         (

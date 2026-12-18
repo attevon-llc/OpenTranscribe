@@ -216,6 +216,7 @@ const sidebars: SidebarsConfig = {
         'operations/fresh-deployments',
         'developer-guide/architecture',
         'developer-guide/contributing',
+        'developer-guide/writing-docs',
         'developer-guide/roadmap',
         {
           type: 'category',
@@ -240,8 +241,12 @@ const sidebars: SidebarsConfig = {
           collapsed: true,
           items: [
             'developer-guide/testing',
+            'developer-guide/testing-fixtures',
+            'developer-guide/testing-ci',
+            'developer-guide/styling-ab',
             'developer-guide/code-quality',
             'developer-guide/full-test-matrix',
+            'developer-guide/test-matrix-coverage',
             'developer-guide/performance-testing',
             'developer-guide/load-testing',
             'developer-guide/load-profiles',

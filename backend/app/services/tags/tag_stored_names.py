@@ -9,29 +9,15 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from sqlalchemy import Select
-from sqlalchemy import or_
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.tag import Tag
 from app.models.watch_source import WatchSource
 from app.services.tags.tag_service import normalize_tag_name
 from app.services.tags.tag_service import stored_normalized_name
+from app.services.tags.tag_stored_names_queries import sources_of
+from app.services.tags.tag_stored_names_queries import tenant_tags_named
 
 _Tenant = tuple[str | int, ...]
-
-
-def _sources_of(tenant: _Tenant) -> Select[tuple[WatchSource]]:
-    query = select(WatchSource).where(WatchSource.tag_names.is_not(None)).order_by(WatchSource.id)
-    kind = tenant[0]
-    if kind == "org":
-        return query.where(WatchSource.organization_id == int(tenant[1]))
-    if kind == "user":
-        return query.where(
-            WatchSource.user_id == int(tenant[1]), WatchSource.organization_id.is_(None)
-        )
-    return query
 
 
 def _shadowed_by_tenant_tags(
@@ -44,26 +30,15 @@ def _shadowed_by_tenant_tags(
     """
     org_ids = {s.organization_id for s in sources if s.organization_id is not None}
     user_ids = {s.user_id for s in sources if s.organization_id is None}
-    unfinished = or_(
-        Tag.normalized_name.in_(doomed), Tag.normalized_name.is_(None), Tag.normalized_name == ""
-    )
     held: dict[_Tenant, set[str]] = defaultdict(set)
-    queries = []
-    if org_ids:
-        queries.append(select(Tag).where(Tag.organization_id.in_(org_ids), unfinished))
-    if user_ids:
-        queries.append(
-            select(Tag).where(Tag.organization_id.is_(None), Tag.user_id.in_(user_ids), unfinished)
-        )
-    for query in queries:
-        for tag in db.scalars(query):
-            form = stored_normalized_name(tag)
-            if form not in doomed:
-                continue
-            if tag.organization_id is not None:
-                held[("org", int(tag.organization_id))].add(form)
-            elif tag.user_id is not None:
-                held[("user", int(tag.user_id))].add(form)
+    for tag in tenant_tags_named(db, org_ids, user_ids, doomed):
+        form = stored_normalized_name(tag)
+        if form not in doomed:
+            continue
+        if tag.organization_id is not None:
+            held[("org", int(tag.organization_id))].add(form)
+        elif tag.user_id is not None:
+            held[("user", int(tag.user_id))].add(form)
     return held
 
 
@@ -106,7 +81,7 @@ def rewrite_stored_tag_names(
     """
     if not doomed_normalized:
         return 0
-    sources = list(db.scalars(_sources_of(tenant)))
+    sources = sources_of(db, tenant)
     shadowed: dict[_Tenant, set[str]] = {}
     if tenant == ("system",) and sources:
         shadowed = _shadowed_by_tenant_tags(db, sources, doomed_normalized)

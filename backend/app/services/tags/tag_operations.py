@@ -8,38 +8,34 @@ answers with the wire model. Moving rows between tags is :mod:`app.services.tags
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
-from typing import cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult
-from sqlalchemy import and_
-from sqlalchemy import case
-from sqlalchemy import delete
-from sqlalchemy import distinct
-from sqlalchemy import func
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import OpenTranscribeError
-from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.schemas.tag import TagImpact
 from app.schemas.tag import TagImpactEntry
 from app.schemas.tag import TagMutationResult
 from app.services.holds.hold_guard import assert_content_mutable
-from app.services.tags.tag_fold import files_carrying
 from app.services.tags.tag_fold import fold
-from app.services.tags.tag_fold import lock_tags
 from app.services.tags.tag_fold import release_stored_names
+from app.services.tags.tag_fold_queries import files_by_tag
+from app.services.tags.tag_fold_queries import files_carrying
+from app.services.tags.tag_fold_queries import lock_tags
+from app.services.tags.tag_operations_queries import delete_associations
+from app.services.tags.tag_operations_queries import first_system_tag
+from app.services.tags.tag_operations_queries import impact_per_tag
+from app.services.tags.tag_operations_queries import impact_totals
+from app.services.tags.tag_operations_queries import sweep_unused_tags
+from app.services.tags.tag_operations_queries import tags_with_forms
 from app.services.tags.tag_scope import TagScope
 from app.services.tags.tag_scope import TagWriteRights
-from app.services.tags.tag_scope import in_tenant
 from app.services.tags.tag_scope import is_system_tag
-from app.services.tags.tag_scope import system_tag
 from app.services.tags.tag_scope import tenant_key
-from app.services.tags.tag_scope_queries import openable_file_ids
 from app.services.tags.tag_service import TagChange
 from app.services.tags.tag_service import TagName
 from app.services.tags.tag_service import TagResolver
@@ -59,6 +55,13 @@ class TagNotFoundError(OpenTranscribeError):
 
 class TagTenantMismatchError(OpenTranscribeError):
     """Tags of different tenants cannot be folded into one another."""
+
+
+def _same_tenant_namesake(tag: Tag, other: Tag) -> bool:
+    """Whether ``other`` lies in ``tag``'s own tenant: its organization, or its owner's personal tags."""
+    if tag.organization_id is not None:
+        return other.organization_id == tag.organization_id
+    return other.organization_id is None and other.user_id == tag.user_id
 
 
 def _vocabulary_wide(tags: Iterable[Tag]) -> bool:
@@ -108,29 +111,15 @@ class TagMutations:
         if not requested:
             return TagImpact()
         measured = sorted(set(requested))
-        openable = openable_file_ids(self.db, self.scope)
-        reachable = func.count(
-            distinct(case((FileTag.media_file_id.in_(openable), FileTag.media_file_id)))
-        )
-        overall = func.count(distinct(FileTag.media_file_id))
-        linked = FileTag.media_file_id.is_not(None)
-
-        per_tag = self.db.execute(
-            select(Tag.id, Tag.uuid, Tag.name, reachable, overall)
-            .select_from(Tag)
-            .outerjoin(FileTag, and_(FileTag.tag_id == Tag.id, linked))
-            .where(Tag.id.in_(measured))
-            .group_by(Tag.id)
-        )
         entries = {
             tag_id: TagImpactEntry(
                 uuid=tag_uuid, name=name, accessible_file_count=mine, total_file_count=everyone
             )
-            for tag_id, tag_uuid, name, mine, everyone in per_tag
+            for tag_id, tag_uuid, name, mine, everyone in impact_per_tag(
+                self.db, self.scope, measured
+            )
         }
-        mine_total, everyone_total = self.db.execute(
-            select(reachable, overall).where(FileTag.tag_id.in_(measured), linked)
-        ).one()
+        mine_total, everyone_total = impact_totals(self.db, self.scope, measured)
         return TagImpact(
             tags=[entries[tag_id] for tag_id in requested if tag_id in entries],
             accessible_file_count=mine_total,
@@ -180,7 +169,7 @@ class TagMutations:
     def _name_holder(self, tag: Tag, name: TagName) -> Tag | None:
         """Another tag of ``tag``'s own tenant that already answers to ``name``."""
         if is_system_tag(tag):
-            return self._first_system_tag(name.form, besides=tag.id)
+            return first_system_tag(self.db, name.form, besides=tag.id)
         owner = tag.user_id if tag.user_id is not None else self.scope.user_id
         return TagResolver(self.db, TagScope(owner, tag.organization_id)).find(name)
 
@@ -231,7 +220,7 @@ class TagMutations:
         gone = [tag.uuid for tag in doomed]
         wide = _vocabulary_wide(doomed)
         release_stored_names(self.db, doomed, None)
-        self.db.execute(delete(FileTag).where(FileTag.tag_id.in_(ids)))
+        delete_associations(self.db, ids)
         for tag in doomed:
             self.db.delete(tag)
         self._commit(TagChange(changed, self.scope.user_id, wide))
@@ -250,37 +239,13 @@ class TagMutations:
         Returns:
             How many tags were deleted.
         """
-        carried = select(FileTag.id).where(FileTag.tag_id == Tag.id).exists()
-        sweep = delete(Tag).where(~carried, ~system_tag())
-        if not all_users:
-            caller = self.scope
-            sweep = sweep.where(
-                Tag.user_id == caller.user_id, in_tenant(caller.user_id, caller.organization_id)
-            )
-        outcome = cast(
-            "CursorResult[Any]",
-            self.db.execute(sweep, execution_options={"synchronize_session": "fetch"}),
-        )
-        swept = int(outcome.rowcount or 0)
+        swept = sweep_unused_tags(self.db, self.scope, all_users=all_users)
         if swept:
             self._commit(TagChange((), self.scope.user_id, all_users))
             logger.info("Deleted %d unused tags (all_users=%s)", swept, all_users)
         return swept
 
     # --- promotion --------------------------------------------------------------------------
-
-    def _first_system_tag(self, form: str, *, besides: int) -> Tag | None:
-        query = select(Tag).where(system_tag(), Tag.normalized_name == form, Tag.id != besides)
-        return self.db.scalars(query.order_by(Tag.id).limit(1)).first()
-
-    def _namesakes(self, tag: Tag, form: str, *, across_tenants: bool) -> list[int]:
-        """Other tags with this folded name: everywhere, or only in ``tag``'s own tenant."""
-        query = select(Tag.id).where(Tag.normalized_name == form, Tag.id != tag.id)
-        if not across_tenants and tag.organization_id is not None:
-            query = query.where(Tag.organization_id == tag.organization_id)
-        elif not across_tenants:
-            query = query.where(Tag.organization_id.is_(None), Tag.user_id == tag.user_id)
-        return list(self.db.scalars(query.order_by(Tag.id)))
 
     def promote(self, tag_ids: Iterable[int], *, across_tenants: bool) -> TagMutationResult:
         """Publish tags to the shared vocabulary, folding same-named tags into the published one.
@@ -301,6 +266,16 @@ class TagMutations:
             return self._result(self.preview(ids))
 
         impact = self.preview([tag.id for tag in pending])
+        forms = {stored_normalized_name(tag) for tag in pending}
+        same_form: dict[str, list[Tag]] = defaultdict(list)
+        for row in tags_with_forms(self.db, forms):
+            same_form[row.normalized_name or ""].append(row)
+        carried = files_by_tag(self.db, [tag.id for tag in pending])
+        # Every row a fold below may touch is locked once, in id order.
+        locked = lock_tags(
+            self.db,
+            [tag.id for tag in pending] + [row.id for rows in same_form.values() for row in rows],
+        )
         published: dict[str, Tag] = {}
         absorbed_uuids: dict[int, UUID] = {}
         changed: list[int] = []
@@ -308,23 +283,27 @@ class TagMutations:
             if tag.id in absorbed_uuids:
                 continue
             form = stored_normalized_name(tag)
-            survivor = published.get(form) or self._first_system_tag(form, besides=tag.id)
+            others = [row for row in same_form.get(form, []) if row.id != tag.id]
+            survivor = published.get(form) or next(
+                (row for row in others if is_system_tag(row)), None
+            )
             if survivor is not None:
                 into = [tag.id]
             else:
-                into = self._namesakes(tag, form, across_tenants=across_tenants)
-                changed.extend(files_carrying(self.db, [tag.id]))
+                into = [
+                    row.id for row in others if across_tenants or _same_tenant_namesake(tag, row)
+                ]
+                changed.extend(carried.get(tag.id, []))
                 tag.user_id, tag.organization_id = None, None
                 survivor = tag
             published[form] = survivor
             if not into:
                 continue
-            group = lock_tags(self.db, [survivor.id, *into])
-            if survivor.id not in group:
+            if survivor.id not in locked:
                 raise TagNotFoundError(TAG_NOT_FOUND)
-            absorbed = [group[tag_id] for tag_id in into if tag_id in group]
+            absorbed = [locked[tag_id] for tag_id in into if tag_id in locked]
             absorbed_uuids.update({row.id: row.uuid for row in absorbed})
-            changed.extend(fold(self.db, group[survivor.id], absorbed))
+            changed.extend(fold(self.db, locked[survivor.id], absorbed))
 
         self.db.flush()
         self._commit(TagChange(changed, self.scope.user_id, True))

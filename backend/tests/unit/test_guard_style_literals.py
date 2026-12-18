@@ -148,6 +148,23 @@ def test_a_literal_inside_a_fallback_is_counted_once_by_fallback() -> None:
     assert found == {"fallback": 1}
 
 
+@pytest.mark.unit
+def test_the_reduced_motion_override_is_not_a_design_value() -> None:
+    """A near-zero time under ``prefers-reduced-motion: reduce`` switches motion off."""
+    override = (
+        "@media (prefers-reduced-motion: reduce) {"
+        " *, *::before { transition-duration: 0.001ms !important; } }"
+    )
+    assert counts(override).get("duration", 0) == 0
+    assert counts(override.replace("0.001ms", "0.01ms")).get("duration", 0) == 0
+    # A real duration in the same block, and the near-zero one outside it, still count.
+    assert counts(override.replace("0.001ms", "0.2s")) == {"duration": 1}
+    assert counts(".a { transition-duration: 0.001ms; }") == {"duration": 1}
+    assert counts("@media (max-width: 600px) { .a { transition-duration: 0.001ms; } }") == {
+        "duration": 1
+    }
+
+
 # --- constructs (R12) ---------------------------------------------------------------------------
 @pytest.mark.unit
 def test_nested_at_rules_and_global_selectors() -> None:

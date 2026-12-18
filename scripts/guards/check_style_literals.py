@@ -29,7 +29,9 @@ Categories (the baseline value is the number counted):
 * ``font-size``: a ``font-size`` declaration with a length. ``font-weight``: numeric or
   ``bold``/``bolder``/``lighter``. ``z-index``: an integer other than ``0``/``-1``.
 * ``duration``: each non-zero time in ``transition``/``transition-duration``/``transition-delay``
-  (loop animations are not counted).
+  (loop animations are not counted). Exempt: a time under 1ms inside
+  ``@media (prefers-reduced-motion: reduce)``. That is the standard override that switches
+  motion off (near zero, not 0, so ``transitionend`` still fires), not a design value.
 * ``physical``: ``margin/padding/border-left|right*``, ``left``/``right`` other than ``50%``,
   ``text-align``/``float`` ``left|right``.
 * ``alias``: each ``var()`` reference to a name in ``DEPRECATED_ALIASES`` (use the canonical token).
@@ -286,17 +288,25 @@ _MATH_FN = re.compile(r'\b(?:calc|min|max|clamp)\(')
 
 
 class Decl:
-    """One ``prop: value`` declaration with the selector it sat under."""
+    """One ``prop: value`` declaration with the selector it sat under.
 
-    __slots__ = ('prop', 'selector', 'value')
+    ``reduced_motion`` is true inside an ``@media (prefers-reduced-motion: reduce)`` block.
+    """
 
-    def __init__(self, prop: str, value: str, selector: str) -> None:
+    __slots__ = ('prop', 'reduced_motion', 'selector', 'value')
+
+    def __init__(self, prop: str, value: str, selector: str, reduced_motion: bool = False) -> None:
         self.prop, self.value, self.selector = prop, value, selector
+        self.reduced_motion = reduced_motion
 
 
 # --- text preparation ---------------------------------------------------------------------------
 
 _COMMENT = re.compile(r'/\*.*?\*/', re.DOTALL)
+_REDUCED_MOTION = re.compile(r'^@media\b.*prefers-reduced-motion\s*:\s*reduce')
+#: Below this a time is "off", not a design value. The reduced-motion override uses a near-zero
+#: time (0.001ms, 0.01ms) instead of 0 so transitionend and animationend still fire.
+_MOTION_OFF_BELOW_MS = 1.0
 _HTML_COMMENT = re.compile(r'<!--.*?-->', re.DOTALL)
 
 
@@ -366,7 +376,8 @@ def parse_declarations(css: str, rel: str) -> list[Decl]:
         prop, sep, value = chunk.partition(':')
         prop = prop.strip().lower()
         if sep and re.fullmatch(r'-{0,2}[a-z][\w-]*', prop):
-            decls.append(Decl(prop, value.strip(), stack[-1] if stack else ''))
+            reduced = any(_REDUCED_MOTION.search(outer) for outer in stack)
+            decls.append(Decl(prop, value.strip(), stack[-1] if stack else '', reduced))
 
     for i, ch in enumerate(text):
         if ch == '(':
@@ -526,6 +537,11 @@ def _sized_category(prop: str, value: str, low: str, literal: str) -> dict[str, 
     return {}
 
 
+def _is_motion_off(match: re.Match[str]) -> bool:
+    millis = float(match.group(1)) * (1.0 if match.group(2) == 'ms' else 1000.0)
+    return millis < _MOTION_OFF_BELOW_MS
+
+
 def count_decl(decl: Decl, rel: str) -> dict[str, int]:
     """Category counts for one declaration."""
     prop, raw = decl.prop, re.sub(r'\s*!important\s*$', '', decl.value, flags=re.IGNORECASE)
@@ -542,7 +558,10 @@ def count_decl(decl: Decl, rel: str) -> dict[str, int]:
         'alias': sum(1 for name in _ALIAS_REF.findall(value) if name in DEPRECATED_ALIASES),
     }
     if not is_custom:  # lengths in a custom property are token definitions elsewhere
-        counts.update(_sized_category(prop, value, low, _strip_vars(value)))
+        literal = _strip_vars(value)
+        if decl.reduced_motion:
+            literal = _TIME.sub(lambda m: '0s' if _is_motion_off(m) else m.group(0), literal)
+        counts.update(_sized_category(prop, value, low, literal))
         counts['physical'] = int(_is_physical(prop, low))
     return {cat: n for cat, n in counts.items() if n}
 

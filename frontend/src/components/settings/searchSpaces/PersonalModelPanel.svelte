@@ -7,7 +7,7 @@
 <script lang="ts">
   import './searchSpaces.css';
   import { createEventDispatcher } from 'svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import { SearchSpacesApi, type SearchSpacesOverview } from '$lib/api/searchSpaces';

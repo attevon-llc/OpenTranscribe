@@ -7,7 +7,7 @@
   import { getErrorMessage } from '$lib/utils/apiError';
   import { createPoller } from '$lib/utils/poller';
   import { toastStore } from '$stores/toast';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import SearchChunkingProvenance, { type ChunkingReport } from './SearchChunkingProvenance.svelte';
   import SearchChunkingSettings from './SearchChunkingSettings.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';

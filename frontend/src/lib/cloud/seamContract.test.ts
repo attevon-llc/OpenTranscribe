@@ -89,8 +89,8 @@ const EXPECTED_SEAM_EXPORTS = [
 ];
 
 const EXPECTED_STATIC_IMPORTERS: Record<string, string[]> = {
-  'components/FileUploader.svelte': ['$lib/cloud'],
-  'components/Navbar.svelte': [
+  'components/upload/FileUploader.svelte': ['$lib/cloud'],
+  'components/navbar/Navbar.svelte': [
     '$lib/cloud/components/UpgradeButton.svelte',
     '$lib/cloud/components/UsageBadge.svelte',
   ],

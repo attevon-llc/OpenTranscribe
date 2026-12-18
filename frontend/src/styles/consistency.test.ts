@@ -41,7 +41,7 @@ function scan(re: RegExp, files: string[], allow: Record<string, string>) {
 describe('text is never coloured with the button blue', () => {
   const TEXT_PRIMARY = /(?<![-\w])color:\s*var\(--primary-color(?![-\w])/g;
   const ALLOW: Record<string, string> = {
-    'components/UploadManager.svelte':
+    'components/upload/UploadManager.svelte':
       'blue text on a solid #fff pill inside the primary-coloured header: --primary-on-surface goes pale in dark mode and would vanish on the white pill (5.17:1 as written)',
   };
 
@@ -114,12 +114,12 @@ describe('button variants carry the base .btn class', () => {
 describe('panel section headings are sentence-case muted labels', () => {
   /** Selectors converted from uppercase micro-labels. Chips, badges and table headers stay uppercase. */
   const HEADINGS: [string, string][] = [
-    ['components/FilterSidebar.svelte', '.filter-section h3'],
-    ['components/SettingsModal.svelte', '.section-heading'],
+    ['components/gallery/FilterSidebar.svelte', '.filter-section h3'],
+    ['components/settings/SettingsModal.svelte', '.section-heading'],
     ['components/speakers/ClustersTab.svelte', '.section-heading-btn'],
-    ['components/SpeakerStats.svelte', '.card-label'],
-    ['components/SpeakerStats.svelte', '.stat-label'],
-    ['components/CollectionsPanel.svelte', '.current-label'],
+    ['components/fileDetail/SpeakerStats.svelte', '.card-label'],
+    ['components/fileDetail/SpeakerStats.svelte', '.stat-label'],
+    ['components/collections/CollectionsPanel.svelte', '.current-label'],
     ['components/gallery/BulkTagModal.svelte', '.field-label'],
     ['components/collections/CollectionsList.svelte', '.section-label'],
     ['components/collections/SharedCollectionsSection.svelte', '.section-label'],

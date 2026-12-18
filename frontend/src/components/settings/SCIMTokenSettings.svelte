@@ -10,7 +10,7 @@
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Badge from '$components/ui/Badge.svelte';
   import CopyButton from '$components/ui/CopyButton.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import BaseModal from '$components/ui/BaseModal.svelte';
 

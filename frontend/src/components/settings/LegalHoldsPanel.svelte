@@ -17,8 +17,8 @@
   import { formatDate } from '$lib/utils/formatting';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
-  import HoldExplainer from '$components/legal-hold/HoldExplainer.svelte';
-  import PlaceHoldDialog from '$components/legal-hold/PlaceHoldDialog.svelte';
+  import HoldExplainer from '$components/legalHold/HoldExplainer.svelte';
+  import PlaceHoldDialog from '$components/legalHold/PlaceHoldDialog.svelte';
   import CursorPager from '$components/ui/CursorPager.svelte';
   import {
     currentCursor,

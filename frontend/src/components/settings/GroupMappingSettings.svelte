@@ -10,7 +10,7 @@
   import { GroupMappingsApi, type GroupMapping, type GroupMappingSource } from '$lib/api/groupMappings';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Badge from '$components/ui/Badge.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import GroupMappingForm from './GroupMappingForm.svelte';
   import GroupMappingTester from './GroupMappingTester.svelte';

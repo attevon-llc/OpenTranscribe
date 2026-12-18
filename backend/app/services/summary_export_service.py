@@ -5,7 +5,7 @@ wrong: ``GET /api/files/{uuid}/summary`` already masks via ``_redacted_summary``
 ``mask_summary`` (``redaction/summary_redaction.py``, issue #465), and this module never
 re-implements that — it takes an already-masked ``dict`` and only formats it.
 
-The REAL defects, both in ``frontend/src/components/SummaryModal.svelte``:
+The REAL defects, both in ``frontend/src/components/summary/SummaryModal.svelte``:
 
 1. Its client-side ``formatSummaryAsMarkdown`` dropped the ``action_items`` and
    ``speakers_analysis`` sections entirely — ``SummaryDisplay.svelte`` renders both, the
@@ -39,7 +39,7 @@ from typing import Any
 
 VALID_SUMMARY_EXPORT_FORMATS = ("md",)
 
-#: Matches `frontend/src/components/SummaryModal.svelte`'s retired `removeEmojis` regex
+#: Matches `frontend/src/components/summary/SummaryModal.svelte`'s retired `removeEmojis` regex
 #: (`/[\u{1F600}-\u{1F64F}]|[\u{1F300}-\u{1F5FF}]|[\u{1F680}-\u{1F6FF}]|[\u{1F1E0}-\u{1F1FF}]|
 #: [\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/gu`), so removing that client-side function does not
 #: change what a copied/exported summary looks like.

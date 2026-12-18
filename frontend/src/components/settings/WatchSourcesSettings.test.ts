@@ -48,7 +48,7 @@ vi.mock('$components/settings/watchSources/WatchSourceFilesModal.svelte', async 
 vi.mock('$components/settings/watchSources/WatchSourceEmailLinksModal.svelte', async () => ({
   default: (await import('$testMocks/EmptyComponent.svelte')).default,
 }));
-vi.mock('$components/ConfirmationModal.svelte', async () => ({
+vi.mock('$components/ui/ConfirmationModal.svelte', async () => ({
   default: (await import('$testMocks/EmptyComponent.svelte')).default,
 }));
 

@@ -12,7 +12,7 @@ vi.mock('$stores/locale', async () =>
 const stub = vi.hoisted(() => async () => ({
   default: (await import('$testMocks/EmptyComponent.svelte')).default,
 }));
-vi.mock('$components/ConfirmationModal.svelte', stub);
+vi.mock('$components/ui/ConfirmationModal.svelte', stub);
 vi.mock('$components/ui/BaseModal.svelte', stub);
 vi.mock('$components/speakers/ClustersTab.svelte', stub);
 

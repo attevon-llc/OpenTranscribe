@@ -24,7 +24,7 @@ file. They render owned-collection management, shared-collection browsing, and t
 
 ## How it connects
 
-- Parent/coordinator: `$components/CollectionsPanel.svelte`. It binds the form modal twice (once
+- Parent/coordinator: `$components/collections/CollectionsPanel.svelte`. It binds the form modal twice (once
   for `createCollection`, once for `updateCollection`) with different props.
 
 ## Gotchas

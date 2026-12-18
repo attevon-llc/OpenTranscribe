@@ -353,7 +353,7 @@ Any dropdown, menu, popover or suggestion panel is placed with `use:anchoredPane
 `$lib/actions/anchoredPanel` — never `position: absolute; top: 100%`. It portals the panel to `<body>`
 (`position: fixed`, so no scrolling sidebar/modal body clips it and no transformed ancestor re-roots it),
 opens below, flips above when there is no room below, caps `max-height` so the panel scrolls internally,
-and clamps to the viewport in LTR and RTL. `components/floatingPanel.convention.test.ts` fails on a
+and clamps to the viewport in LTR and RTL. `conventions/floatingPanel.convention.test.ts` fails on a
 component that skips it; exceptions need a written reason in its `ALLOWED` map. Usage and the click-outside
 caveat: `src/components/ui/CLAUDE.md`.
 

@@ -774,7 +774,7 @@ the `word` and `segment` rows, with the equivalence test in WP4 as the gate.
 ### F1. Placement
 
 New sidebar row **"Processing pipeline"** (section id `processing-pipeline`) at the top of the
-Transcription group (`frontend/src/components/SettingsModal.svelte:352-359`), visible when
+Transcription group (`frontend/src/components/settings/SettingsModal.svelte:352-359`), visible when
 `transcription.prefs` is on. It is **read-only** (Q4): each step has a "Change" link that deep-
 links to the single place that edits it (`settingsModalStore.open('asr-provider')` ->
 Transcription > Provider tab; `'speaker-identification'` -> Speakers > Detection tab;
@@ -1232,9 +1232,9 @@ names -> `not_recorded`.
 the file responses, so it inherits the file read gate, sharing and quarantine
 (`takedown_service.exclude_quarantined`) unchanged. No URLs, keys or config ids (above).
 
-**UI.** New `frontend/src/components/ProcessingProvenance.svelte` (one row per step: step name,
+**UI.** New `frontend/src/components/fileDetail/ProcessingProvenance.svelte` (one row per step: step name,
 provider + model, This server / Cloud chip, "Not recorded" for historical gaps), used in:
-- file details: replace the models block in `frontend/src/components/MetadataDisplay.svelte:239-275`
+- file details: replace the models block in `frontend/src/components/fileDetail/MetadataDisplay.svelte:239-275`
   (delete it, including the hardcoded "Whisper:" label and the `native`-else-PyAnnote ternary,
   A11), rendered on `frontend/src/routes/files/[id]/+page.svelte`;
 - file status: `frontend/src/components/fileStatus/FileDetailModal.svelte` (data from

@@ -23,7 +23,7 @@
   import type { videoFeatures } from '@videojs/html/video';
   import type { audioFeatures } from '@videojs/html/audio';
   import '$components/player/miniPlayerElements';
-  import WaveformPlayer from '$components/WaveformPlayer.svelte';
+  import WaveformPlayer from '$components/player/WaveformPlayer.svelte';
   import { locale } from '$stores/locale';
   import { applyMediaSeek, waitForMediaMetadata, HAVE_METADATA } from '$lib/utils/mediaReady';
   import { createVideojsHandle } from '$lib/player/videojsHandle';

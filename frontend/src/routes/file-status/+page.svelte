@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { pageStore } from '$stores/pageStore';
-  import UserFileStatus from '$components/UserFileStatus.svelte';
+  import UserFileStatus from '$components/fileStatus/UserFileStatus.svelte';
   import { settingsReturnFromUrl } from '$lib/settings/returnToSettings';
   import { settingsModalStore } from '$stores/settingsModalStore';
   import { t } from '$stores/locale';

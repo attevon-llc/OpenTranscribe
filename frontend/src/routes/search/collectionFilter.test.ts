@@ -45,11 +45,11 @@ function noopComponent() {
 vi.mock('$components/search/SearchResultsBody.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/transcript/TranscriptViewModal.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/search/SearchPagination.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/SummaryModal.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/FilterSidebar.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/summary/SummaryModal.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/gallery/FilterSidebar.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/search/SearchAutocomplete.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/ui/SortDropdown.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/FloatingPreviewPlayer.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/player/FloatingPreviewPlayer.svelte', () => ({ default: noopComponent() }));
 vi.mock('../../components/ui/CardGridSkeleton.svelte', () => ({ default: noopComponent() }));
 
 import Page from './+page.svelte';

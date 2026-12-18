@@ -36,7 +36,7 @@ and domain formatting belong in the backend (thin-frontend rule).
 ## Conventions / patterns
 
 - **Display formatting lives ONLY in `formatting.ts`.** A convention test
-  (`components/formatters.convention.test.ts`) fails on a same-named copy, and on an inline
+  (`conventions/formatters.convention.test.ts`) fails on a same-named copy, and on an inline
   `new Date(x).toLocale*String()`, anywhere else. Use:
   - `formatDate(s, locale?)` / `formatDateTime(value, fallback, locale?)` → app-locale dates
     (never the browser's). Pass `$locale` from a component so a language switch re-renders.

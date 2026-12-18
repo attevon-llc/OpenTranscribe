@@ -18,7 +18,7 @@
   import ProfilesSection from '$components/speakers/ProfilesSection.svelte';
   import InboxTab from '$components/speakers/InboxTab.svelte';
   import SpeakerPreviewPlayer from '$components/speakers/SpeakerPreviewPlayer.svelte';
-  import RetrievalQualityNotice from '$components/RetrievalQualityNotice.svelte';
+  import RetrievalQualityNotice from '$components/search/RetrievalQualityNotice.svelte';
   import { audioPlaybackStore } from '$stores/audioPlaybackStore';
   import {
     getSpeakerMediaPreview,
@@ -61,7 +61,7 @@
   // Sticky floating player state
   let speakerPreviewData: SpeakerMediaPreviewData | null = null;
   let previewCurrentTime = 0;
-  let previewPlayerRef: ReturnType<typeof import('$components/FloatingPreviewPlayer.svelte').default> | null = null;
+  let previewPlayerRef: ReturnType<typeof import('$components/player/FloatingPreviewPlayer.svelte').default> | null = null;
   const previewCache = createPreviewCache(getSpeakerMediaPreview);
 
   // Rename-propagation progress. Every rename here — a cluster label edit, promoting a

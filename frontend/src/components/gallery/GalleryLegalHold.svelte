@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
-  import PlaceHoldDialog from '$components/legal-hold/PlaceHoldDialog.svelte';
+  import PlaceHoldDialog from '$components/legalHold/PlaceHoldDialog.svelte';
   import { holdAuthorityForCaller, type HoldPlacer } from '$lib/legalHold/authority';
   import { refreshHeldCount } from '$lib/legalHold/heldCount';
   import { isCloudEdition } from '$lib/edition';

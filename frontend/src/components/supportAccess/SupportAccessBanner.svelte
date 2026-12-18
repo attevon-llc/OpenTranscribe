@@ -5,7 +5,7 @@
   import { toastStore } from '$stores/toast';
   import { supportSession } from '$stores/supportSession';
   import StatusChip from './StatusChip.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import { SupportAccessApi } from '$lib/api/supportAccess';
   import { getErrorMessage } from '$lib/utils/apiError';

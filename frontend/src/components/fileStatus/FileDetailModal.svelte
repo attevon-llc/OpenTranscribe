@@ -9,7 +9,7 @@
   } from '$lib/utils/formatting';
   import { translateFileStatus } from '$lib/fileStatus/statusLabel';
   import { waitingText } from '$lib/fileStatus/waiting';
-  import ProcessingProvenance from '$components/ProcessingProvenance.svelte';
+  import ProcessingProvenance from '$components/fileDetail/ProcessingProvenance.svelte';
   import type { DetailedFileStatus } from '$lib/types/fileStatus';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import Badge from '$components/ui/Badge.svelte';

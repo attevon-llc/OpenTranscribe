@@ -85,8 +85,8 @@ vi.mock('$lib/passwordPolicy', async () =>
 function noopComponent() {
   return () => {};
 }
-vi.mock('$lib/components/ClassificationBanner.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/LoginBanner.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/auth/ClassificationBanner.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/auth/LoginBanner.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/mfa/MfaEnrollment.svelte', () => ({ default: noopComponent() }));
 
 import Page from './+page.svelte';

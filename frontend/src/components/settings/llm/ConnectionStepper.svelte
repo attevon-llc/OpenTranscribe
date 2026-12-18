@@ -17,7 +17,7 @@
   import Stepper from '$components/ui/Stepper.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';

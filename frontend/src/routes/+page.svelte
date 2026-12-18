@@ -21,10 +21,10 @@
   import { galleryStore, galleryState, hasMoreFiles, isLoadingMore } from '$stores/gallery';
   import { t } from '$stores/locale';
   import { getErrorCode } from '$lib/utils/apiError';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import { trashConfirmMessage, trashSelection } from '$lib/trash/galleryTrash';
-  import SelectiveReprocessModal from '$components/SelectiveReprocessModal.svelte';
+  import SelectiveReprocessModal from '$components/reprocess/SelectiveReprocessModal.svelte';
   import GalleryFilterPanel from '$components/gallery/GalleryFilterPanel.svelte';
   import GalleryHeader from '$components/gallery/GalleryHeader.svelte';
   import GalleryGrid from '$components/gallery/GalleryGrid.svelte';
@@ -77,9 +77,9 @@
   import { bindGalleryTriggers, listenForTrashEvents } from '$lib/gallery/galleryTriggers';
 
   // Import components
-  import FileUploader from '$components/FileUploader.svelte';
+  import FileUploader from '$components/upload/FileUploader.svelte';
   import { supportSessionGate } from '$stores/supportSession';
-  import CollectionsPanel from '$components/CollectionsPanel.svelte';
+  import CollectionsPanel from '$components/collections/CollectionsPanel.svelte';
   import TagManagerModal from '$components/tags/TagManagerModal.svelte';
 
   // Media files state

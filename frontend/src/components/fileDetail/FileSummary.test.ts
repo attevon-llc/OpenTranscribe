@@ -15,7 +15,7 @@ vi.mock('$stores/llmStatus', async () => {
 const mockToast = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 
-vi.mock('$components/SummaryModal.svelte', async () => ({
+vi.mock('$components/summary/SummaryModal.svelte', async () => ({
   default: (await import('./SummaryModalTestStub.svelte')).default,
 }));
 

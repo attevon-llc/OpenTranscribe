@@ -8,7 +8,7 @@
 import type { SettingsSection } from '$stores/settingsModalStore';
 
 /** The modal and its sections. Shared so the layout, the prefetchers and the first open make one request. */
-export const loadSettingsModal = () => import('$components/SettingsModal.svelte');
+export const loadSettingsModal = () => import('$components/settings/SettingsModal.svelte');
 
 /** The lightweight shell painted while `loadSettingsModal` is still in flight. */
 export const loadSettingsModalShell = () =>

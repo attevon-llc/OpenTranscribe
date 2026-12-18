@@ -115,7 +115,7 @@ frontend/
 Routes under `src/routes`: `/` (library gallery), `files/[id]` (file detail), `search`,
 `speakers`, `chat/[[conversationId]]`, `file-status`, and the auth pages `login`, `register`,
 `forgot-password`, `reset-password`, `accept-invite`, `verify-email`. Settings and admin screens
-are not routes; they are sections of `components/SettingsModal.svelte`, loaded lazily through
+are not routes; they are sections of `components/settings/SettingsModal.svelte`, loaded lazily through
 `lib/settings`. `routes/a11y-fixtures` is test-only.
 
 ### Path aliases

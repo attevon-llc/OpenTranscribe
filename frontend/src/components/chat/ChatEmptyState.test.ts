@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-vi.mock('$components/RetrievalQualityNotice.svelte', () => ({ default: () => {} }));
+vi.mock('$components/search/RetrievalQualityNotice.svelte', () => ({ default: () => {} }));
 
 import ChatEmptyState from './ChatEmptyState.svelte';
 import { capabilities } from '$stores/capabilities';

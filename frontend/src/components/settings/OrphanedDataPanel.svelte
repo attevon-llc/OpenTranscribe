@@ -12,7 +12,7 @@
     type StorageOrphanReport,
   } from '$lib/api/dataIntegrity';
   import { formatFileSize } from '$lib/utils/formatting';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import Spinner from '$components/ui/Spinner.svelte';
 

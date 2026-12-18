@@ -15,7 +15,7 @@
   import { toastStore } from '$stores/toast';
   import Banner from '$components/ui/Banner.svelte';
   import Button from '$components/ui/Button.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import LiveRecordingAssembling from '$components/live/LiveRecordingAssembling.svelte';
   import { describeLiveFailure, LiveApi, type LiveRecordingState } from '$lib/api/live';
   import { reportHoldRefusal } from '$lib/legalHold/refusal';

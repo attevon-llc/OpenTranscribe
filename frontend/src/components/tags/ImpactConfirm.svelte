@@ -11,7 +11,7 @@
   import './tag-panels.css';
   import { t } from '$stores/locale';
   import type { TagImpact } from '$lib/types/tag';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
 
   interface Props {

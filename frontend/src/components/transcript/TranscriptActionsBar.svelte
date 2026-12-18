@@ -8,7 +8,7 @@
   import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
-  import FrozenNote from '$components/legal-hold/FrozenNote.svelte';
+  import FrozenNote from '$components/legalHold/FrozenNote.svelte';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
 
   export let file: MediaFileDetail | null = null;

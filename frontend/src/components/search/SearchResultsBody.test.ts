@@ -13,7 +13,7 @@ import { render, fireEvent, within } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
 vi.mock('$lib/prefetch', () => ({ prefetchFileDetails: vi.fn(), cancelPrefetch: vi.fn() }));
-vi.mock('$components/RetrievalQualityNotice.svelte', () => ({ default: () => {} }));
+vi.mock('$components/search/RetrievalQualityNotice.svelte', () => ({ default: () => {} }));
 // jsdom's animate() stub never fires `finish`, so a collapsing section's slide outro would
 // keep the content mounted forever; a zero-length transition completes synchronously.
 vi.mock('svelte/transition', async (importOriginal) => ({

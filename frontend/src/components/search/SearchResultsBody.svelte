@@ -21,7 +21,7 @@
   import type { SearchHit, SummaryHit } from '$stores/search';
   import { t } from '$stores/locale';
   import ExpandableSection from '$components/ui/ExpandableSection.svelte';
-  import RetrievalQualityNotice from '$components/RetrievalQualityNotice.svelte';
+  import RetrievalQualityNotice from '$components/search/RetrievalQualityNotice.svelte';
   import SearchResultCard from './SearchResultCard.svelte';
   import SummaryResultCard from './SummaryResultCard.svelte';
   import SearchResultInfoCard from './SearchResultInfoCard.svelte';

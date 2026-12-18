@@ -21,7 +21,7 @@
   import { copyToClipboard } from '$lib/utils/clipboard';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import TxtExportOptionsModal from '$components/fileDetail/TxtExportOptionsModal.svelte';
 
   export let file: { uuid: string; filename: string } | null = null;

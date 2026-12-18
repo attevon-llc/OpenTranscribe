@@ -55,21 +55,23 @@ vi.mock('$lib/api/mediaUrl', () => ({
 function noopComponent() {
   return () => {};
 }
-vi.mock('$components/VideoPlayer.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/WaveformPlayer.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/MetadataDisplay.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/AnalyticsSection.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/TranscriptDisplay.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/FileHeader.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/TagsSection.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/player/VideoPlayer.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/player/WaveformPlayer.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/fileDetail/MetadataDisplay.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/fileDetail/AnalyticsSection.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/transcript/TranscriptDisplay.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/fileDetail/FileHeader.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/tags/TagsSection.svelte', () => ({ default: noopComponent() }));
 // A spy rather than a no-op: the comment-availability suite below asserts the page mounts it.
 // A Svelte 5 component is a function called with (anchor, props), so the calls are the mounts.
 const commentSectionStub = vi.hoisted(() => vi.fn());
-vi.mock('$components/CommentSection.svelte', () => ({ default: commentSectionStub }));
-vi.mock('$components/CollectionsSection.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/SelectiveReprocessModal.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/ConfirmationModal.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/SummaryModal.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/comments/CommentSection.svelte', () => ({ default: commentSectionStub }));
+vi.mock('$components/collections/CollectionsSection.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/reprocess/SelectiveReprocessModal.svelte', () => ({
+  default: noopComponent(),
+}));
+vi.mock('$components/ui/ConfirmationModal.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/summary/SummaryModal.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/transcript/TranscriptViewModal.svelte', () => ({ default: noopComponent() }));
 // Issue #748: these now render directly on the page (moved out of TranscriptDisplay).
 vi.mock('$components/transcript/TranscriptActionsBar.svelte', () => ({ default: noopComponent() }));

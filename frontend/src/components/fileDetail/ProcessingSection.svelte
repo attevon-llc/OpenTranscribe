@@ -6,7 +6,7 @@
   import { slide } from 'svelte/transition';
   import { t } from '$stores/locale';
   import type { ProcessingStep } from '$lib/types/media';
-  import ProcessingProvenance from '$components/ProcessingProvenance.svelte';
+  import ProcessingProvenance from '$components/fileDetail/ProcessingProvenance.svelte';
   import StageWaterfall from '$components/fileDetail/StageWaterfall.svelte';
 
   export let steps: ProcessingStep[] = [];

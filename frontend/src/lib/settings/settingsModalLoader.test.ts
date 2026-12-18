@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 const imported = vi.hoisted(() => ({ modal: 0, shell: 0, section: vi.fn() }));
 
-vi.mock('$components/SettingsModal.svelte', () => {
+vi.mock('$components/settings/SettingsModal.svelte', () => {
   imported.modal += 1;
   return { default: {} };
 });

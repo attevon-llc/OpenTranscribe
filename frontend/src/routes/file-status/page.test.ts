@@ -4,7 +4,7 @@ import { get } from 'svelte/store';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 // The full status dashboard has its own suite; this file is about the way back to Settings.
-vi.mock('$components/UserFileStatus.svelte', async () => ({
+vi.mock('$components/fileStatus/UserFileStatus.svelte', async () => ({
   default: (await import('$testMocks/SlotHost.svelte')).default,
 }));
 

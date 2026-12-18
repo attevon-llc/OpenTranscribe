@@ -63,7 +63,7 @@ const KNOWN_DEAD_DARK_SELECTOR_FILES: string[] = [
   //
   // `routes/+page.svelte` left this list when its hand-rolled modal chrome was
   // replaced by BaseModal (#739): the dead `:global(.dark)` rules went with it.
-  // `components/FileUploader.svelte` left in #751: its three `:global(.dark)`
+  // `components/upload/FileUploader.svelte` left in #751: its three `:global(.dark)`
   // rules were migrated to `:global([data-theme='dark'])`.
   // `components/search/SearchTranscriptModal.svelte` left in #755, which deleted
   // the file outright (consolidated into

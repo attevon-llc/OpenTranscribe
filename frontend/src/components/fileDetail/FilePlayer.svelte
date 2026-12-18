@@ -14,8 +14,8 @@
   import { afterUpdate, createEventDispatcher, onDestroy } from 'svelte';
   import SpeakerTimeline from '$components/fileDetail/SpeakerTimeline.svelte';
   import PlayerStatusOverlay from '$components/player/PlayerStatusOverlay.svelte';
-  import VideoPlayer from '$components/VideoPlayer.svelte';
-  import WaveformPlayer from '$components/WaveformPlayer.svelte';
+  import VideoPlayer from '$components/player/VideoPlayer.svelte';
+  import WaveformPlayer from '$components/player/WaveformPlayer.svelte';
   import type { PlaybackDelivery, PlaybackMode } from '$lib/api/mediaUrl';
   import type { DownloadMode } from '$lib/fileDetail/downloadStream';
   import type { TransportState } from '$lib/player/transport';

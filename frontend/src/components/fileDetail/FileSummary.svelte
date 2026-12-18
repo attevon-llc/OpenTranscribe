@@ -8,7 +8,7 @@
    * `summaryGenerating` the job running. `file` is bound so a restart can clear its summary.
    * The page calls `show()` / `generate()` through `bind:this`.
    */
-  import SummaryModal from '$components/SummaryModal.svelte';
+  import SummaryModal from '$components/summary/SummaryModal.svelte';
   import type { SummarizeOptions } from '$lib/api/summarize';
   import { opensSummaryView } from '$lib/fileDetail/deepLinks';
   import { fetchSummaryData, startSummary } from '$lib/fileDetail/summaryActions';

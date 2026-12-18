@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import LocalModelRow from './LocalModelRow.svelte';

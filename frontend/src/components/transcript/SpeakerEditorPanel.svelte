@@ -9,7 +9,7 @@
   import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
   import { ordinalsForSpeakers } from '$lib/transcriptCore/speakerPalette';
   import { formatClock } from '$lib/utils/formatting';
-  import SpeakerMerge from '$components/SpeakerMerge.svelte';
+  import SpeakerMerge from '$components/transcript/SpeakerMerge.svelte';
   import SpeakerPrivacyNotice from '$components/privacy/SpeakerPrivacyNotice.svelte';
   import SpeakerIdentityHistory from '$components/speakers/SpeakerIdentityHistory.svelte';
   import FileVoiceprintConsent from '$components/privacy/FileVoiceprintConsent.svelte';

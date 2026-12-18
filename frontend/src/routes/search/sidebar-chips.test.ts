@@ -43,11 +43,11 @@ vi.mock('$components/search/SearchResultCard.svelte', () => ({ default: noopComp
 vi.mock('$components/transcript/TranscriptViewModal.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/search/SearchPagination.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/search/SummaryResultCard.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/SummaryModal.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/summary/SummaryModal.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/search/SearchAutocomplete.svelte', () => ({ default: noopComponent() }));
 vi.mock('$components/ui/SortDropdown.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/FloatingPreviewPlayer.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/RetrievalQualityNotice.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/player/FloatingPreviewPlayer.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/search/RetrievalQualityNotice.svelte', () => ({ default: noopComponent() }));
 // Imported by relative path in the component, not the $components alias —
 // vi.mock keys on the specifier as written in the import statement.
 vi.mock('../../components/ui/CardGridSkeleton.svelte', () => ({ default: noopComponent() }));

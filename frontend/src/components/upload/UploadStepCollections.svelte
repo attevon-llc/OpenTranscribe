@@ -5,7 +5,7 @@
   import axiosInstance from '$lib/axios';
   import { PromptsApi } from '$lib/api/prompts';
   import { toastStore } from '$stores/toast';
-  import SearchableMultiSelect from '$components/SearchableMultiSelect.svelte';
+  import SearchableMultiSelect from '$components/ui/SearchableMultiSelect.svelte';
   import CollectionFormModal, { type PromptOption } from '$components/collections/CollectionFormModal.svelte';
   import './upload-shared.css';
 

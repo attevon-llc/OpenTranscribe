@@ -4,9 +4,9 @@
   import { slide } from 'svelte/transition';
   import { t, locale } from '$stores/locale';
   import { formatClock, formatDate } from '$lib/utils/formatting';
-  import TruncatedText from '$components/TruncatedText.svelte';
+  import TruncatedText from '$components/ui/TruncatedText.svelte';
   import CommentTimeField from './CommentTimeField.svelte';
-  import FrozenNote from '$components/legal-hold/FrozenNote.svelte';
+  import FrozenNote from '$components/legalHold/FrozenNote.svelte';
 
   export let comment: {
     uuid: string;

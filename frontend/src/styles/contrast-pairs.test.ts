@@ -305,7 +305,7 @@ describe('find marks and rings (WCAG 2.2 AA)', () => {
   const DARK_PREFIXES = ["[data-theme='dark'] ", ":global([data-theme='dark']) "];
   const HIGHLIGHT = /var\((--highlight-(?:search|current)(?:-ring)?)\)/;
   const PERCENT = /\)\s+([\d.]+)%\s*,\s*transparent/;
-  const SOURCES = ['styles/search.css', 'components/SegmentSpeakerDropdown.svelte'];
+  const SOURCES = ['styles/search.css', 'components/transcript/SegmentSpeakerDropdown.svelte'];
 
   interface MarkUse {
     file: string;

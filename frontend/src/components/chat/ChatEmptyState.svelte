@@ -21,7 +21,7 @@
   import { t } from '$stores/locale';
   import { settingsModalStore } from '$stores/settingsModalStore';
   import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
-  import RetrievalQualityNotice from '$components/RetrievalQualityNotice.svelte';
+  import RetrievalQualityNotice from '$components/search/RetrievalQualityNotice.svelte';
 
   /** LLM availability — false shows the setup CTA instead of suggestions. */
   export let llmAvailable = true;

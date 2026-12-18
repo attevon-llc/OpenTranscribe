@@ -5,7 +5,7 @@
   import type { GroupedSegmentView, TranscriptSegment, TranscriptSourceFile } from '$lib/types/media';
   import type { Speaker } from '$lib/types/speaker';
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
-  import SegmentSpeakerDropdown from '$components/SegmentSpeakerDropdown.svelte';
+  import SegmentSpeakerDropdown from '$components/transcript/SegmentSpeakerDropdown.svelte';
   import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
   import SegmentWordTimingNote from './SegmentWordTimingNote.svelte';
   import { ordinalsForSpeakers, segmentSpeakerKey } from '$lib/transcriptCore/speakerPalette';

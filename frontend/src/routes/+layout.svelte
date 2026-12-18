@@ -45,14 +45,14 @@
   } from '$lib/settings/settingsModalLoader';
 
   // Import components
-  import Navbar from "$components/Navbar.svelte";
+  import Navbar from "$components/navbar/Navbar.svelte";
   import { demoMode, loadDemoAttributions } from "$stores/demo";
-  import NotificationsPanel from "$components/NotificationsPanel.svelte";
-  import ToastContainer from "$components/ToastContainer.svelte";
-  import UploadManager from "$components/UploadManager.svelte";
-  import AppContent from "$components/AppContent.svelte";
+  import NotificationsPanel from "$components/notifications/NotificationsPanel.svelte";
+  import ToastContainer from "$components/ui/ToastContainer.svelte";
+  import UploadManager from "$components/upload/UploadManager.svelte";
+  import AppContent from "$components/app/AppContent.svelte";
   import ConnectionStatusBanner from "$components/ui/ConnectionStatusBanner.svelte";
-  import SessionCheckScreen from "$components/SessionCheckScreen.svelte";
+  import SessionCheckScreen from "$components/auth/SessionCheckScreen.svelte";
 
   // Heavy, conditionally shown components are loaded with a dynamic import so every visitor
   // (the login page included) doesn't download them before first paint. Each one is fetched
@@ -62,14 +62,14 @@
   // sidebar and content fill in afterwards. Small enough to be prefetched on idle (below).
   let SettingsModalShell: Awaited<ReturnType<typeof loadSettingsModalShell>>['default'] | null = null;
   let shellShown = false;
-  let FirstRunWizard: typeof import('../components/FirstRunWizard.svelte').default | null = null;
-  let UsageReportPrompt: typeof import('../components/UsageReportPrompt.svelte').default | null = null;
-  let ErasureRequestBanner: typeof import('../components/ErasureRequestBanner.svelte').default | null = null;
-  let VoiceprintUpgradeBanner: typeof import('../components/VoiceprintUpgradeBanner.svelte').default | null = null;
+  let FirstRunWizard: typeof import('$components/settings/FirstRunWizard.svelte').default | null = null;
+  let UsageReportPrompt: typeof import('$components/settings/UsageReportPrompt.svelte').default | null = null;
+  let ErasureRequestBanner: typeof import('$components/privacy/ErasureRequestBanner.svelte').default | null = null;
+  let VoiceprintUpgradeBanner: typeof import('$components/speakers/VoiceprintUpgradeBanner.svelte').default | null = null;
   let DemoBanner: Component | null = null;
   let QuotaExceededModal: typeof import('$lib/cloud/components/QuotaExceededModal.svelte').default | null = null;
   let LegalGateModal: typeof import('$lib/cloud/components/LegalGateModal.svelte').default | null = null;
-  let IdleTimeoutDialog: typeof import('../components/IdleTimeoutDialog.svelte').default | null = null;
+  let IdleTimeoutDialog: typeof import('$components/auth/IdleTimeoutDialog.svelte').default | null = null;
 
   // The modal renders itself only while the store says open, and mounts already open, so a
   // deep link or event that opens settings before the chunk lands is not lost.
@@ -119,13 +119,13 @@
   // Settings can only re-open it for that same role.
   function ensureFirstRunWizard(wanted: boolean) {
     if (!wanted || FirstRunWizard) return;
-    void import("../components/FirstRunWizard.svelte").then((m) => (FirstRunWizard = m.default));
+    void import("$components/settings/FirstRunWizard.svelte").then((m) => (FirstRunWizard = m.default));
   }
   $: ensureFirstRunWizard($isAuthenticated && !lifecycleHold && $user?.role === 'super_admin');
   // The first-login opt-in for the anonymous usage report (#1019) is for the super admin only.
   function ensureUsageReportPrompt(wanted: boolean) {
     if (!wanted || UsageReportPrompt) return;
-    void import("../components/UsageReportPrompt.svelte").then((m) => (UsageReportPrompt = m.default));
+    void import("$components/settings/UsageReportPrompt.svelte").then((m) => (UsageReportPrompt = m.default));
   }
   $: ensureUsageReportPrompt($isAuthenticated && !lifecycleHold && $user?.role === 'super_admin');
   // Lazy: only rendered during an active support-access session.
@@ -140,7 +140,7 @@
   // Lazy: the banner only matters while an erasure request is open (self-service erasure, #1354).
   function ensureErasureBanner(wanted: boolean) {
     if (!wanted || ErasureRequestBanner) return;
-    void import("../components/ErasureRequestBanner.svelte").then(
+    void import("$components/privacy/ErasureRequestBanner.svelte").then(
       (m) => (ErasureRequestBanner = m.default)
     );
   }
@@ -148,7 +148,7 @@
   // Lazy: the voiceprint upgrade notice reads one small endpoint and renders nothing outside an upgrade.
   function ensureVoiceprintBanner(wanted: boolean) {
     if (!wanted || VoiceprintUpgradeBanner) return;
-    void import("../components/VoiceprintUpgradeBanner.svelte").then(
+    void import("$components/speakers/VoiceprintUpgradeBanner.svelte").then(
       (m) => (VoiceprintUpgradeBanner = m.default)
     );
   }
@@ -170,7 +170,7 @@
       void import("$lib/cloud/components/LegalGateModal.svelte").then((m) => (LegalGateModal = m.default));
     }
     if (externalToken && !IdleTimeoutDialog) {
-      void import("../components/IdleTimeoutDialog.svelte").then((m) => (IdleTimeoutDialog = m.default));
+      void import("$components/auth/IdleTimeoutDialog.svelte").then((m) => (IdleTimeoutDialog = m.default));
     }
   }
   $: ensureCloudModals($isAuthenticated && !lifecycleHold, $token === 'external');
@@ -227,10 +227,10 @@
   let bannerClassification: 'UNCLASSIFIED' | 'CUI' | 'FOUO' | 'CONFIDENTIAL' | 'SECRET' | 'TOP SECRET' | 'TOP SECRET//SCI' = 'UNCLASSIFIED';
   // Needed only on deployments that enable the banner, so it is fetched when that is known
   // rather than shipped to every visitor with the layout.
-  let ClassificationBanner: typeof import('$lib/components/ClassificationBanner.svelte').default | null = null;
+  let ClassificationBanner: typeof import('$components/auth/ClassificationBanner.svelte').default | null = null;
   function ensureClassificationBanner(wanted: boolean) {
     if (!wanted || ClassificationBanner) return;
-    void import("$lib/components/ClassificationBanner.svelte").then((m) => (ClassificationBanner = m.default));
+    void import("$components/auth/ClassificationBanner.svelte").then((m) => (ClassificationBanner = m.default));
   }
   $: ensureClassificationBanner(bannerEnabled && $isAuthenticated);
 

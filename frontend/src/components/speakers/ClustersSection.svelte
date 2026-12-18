@@ -11,7 +11,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import ClustersTab from '$components/speakers/ClustersTab.svelte';
   import SpeakerPromoteModal from '$components/speakers/SpeakerPromoteModal.svelte';
   import {

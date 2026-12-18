@@ -3,7 +3,7 @@
   import Badge from '$components/ui/Badge.svelte';
   import type { BadgeVariant } from '$components/ui/Badge.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import ServiceTokenCreateModal from '$components/settings/ServiceTokenCreateModal.svelte';
   import ServiceTokenRotateModal from '$components/settings/ServiceTokenRotateModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';

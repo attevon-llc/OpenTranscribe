@@ -445,7 +445,7 @@
   --measure-prose: 72ch; /* readable line length for answers and long-form text */
 
   /* Inline SVG icon sizes, ui/MenuIcon `size="xs|sm|md|lg|xl"`. The app draws no emoji or
-     text glyphs as icons (components/noEmoji.convention.test.ts). */
+     text glyphs as icons (conventions/noEmoji.convention.test.ts). */
   --icon-size-xs: 12px;
   --icon-size-sm: 14px;
   --icon-size-md: 16px;

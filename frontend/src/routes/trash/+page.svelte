@@ -12,7 +12,7 @@
   import { t } from '$stores/locale';
   import { user } from '$stores/auth';
   import { toastStore } from '$stores/toast';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import ListRowSkeleton from '$components/ui/ListRowSkeleton.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';

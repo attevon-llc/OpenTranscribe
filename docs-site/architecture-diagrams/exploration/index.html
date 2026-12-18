@@ -140,7 +140,7 @@
     deps confirmed independently). But that only fixed part of it. Isolating <code>src/routes/files/[id]/+page.svelte</code>
     alone (<code>npx madge "src/routes/files/[id]/+page.svelte"</code>) shows madge parses it as having
     <b>zero</b> imports — provably wrong, since line 26 is
-    <code>import TranscriptDisplay from '$components/TranscriptDisplay.svelte'</code>, one of ~15 component
+    <code>import TranscriptDisplay from '$components/transcript/TranscriptDisplay.svelte'</code>, one of ~15 component
     imports in that file. That single 2,493-line file silently failing to parse is what cascades into most of
     the false orphans: TranscriptDisplay, VideoPlayer, WaveformPlayer, MetadataDisplay, AnalyticsSection,
     FileHeader, TagsSection, CommentSection, CollectionsSection, and more are <i>only</i> imported by this one

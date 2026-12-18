@@ -213,7 +213,7 @@ describe('slider look contract (owner review: rounded track, oval white-ringed t
     const dual = readFileSync(join(SRC, 'styles', 'range-slider-dual.css'), 'utf8');
     expect(dual).toContain('.slider-dual .rangeSlider .rangeNub');
     expect(dual).toContain('var(--slider-thumb-border)');
-    const src = readFileSync(join(SRC, 'components', 'FilterSidebar.svelte'), 'utf8');
+    const src = readFileSync(join(SRC, 'components', 'gallery', 'FilterSidebar.svelte'), 'utf8');
     expect(src).toContain('slider-dual');
     expect(src).toContain('styles/range-slider-dual.css');
     expect(src).not.toMatch(/\.rangeNub/);

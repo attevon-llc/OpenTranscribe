@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The logic behind `components/UserManagementTable.svelte` and `components/users/`, kept out of the
+The logic behind `components/users/UserManagementTable.svelte` and `components/users/`, kept out of the
 component so each rule is testable without rendering it.
 
 ## Key files

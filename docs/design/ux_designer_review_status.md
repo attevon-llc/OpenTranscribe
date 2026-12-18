@@ -106,7 +106,7 @@ the `frontend-check` hook.
 ### Package A: Filter sidebar (items 22 cleanup, 26, 29, 30)
 
 **Files**
-- `frontend/src/components/FilterSidebar.svelte`: delete the File Size section (`:1068-1106`) and all
+- `frontend/src/components/gallery/FilterSidebar.svelte`: delete the File Size section (`:1068-1106`) and all
   of its state: `fileSizeBounds` `:108`, `fileSizeSliderValues` `:114`, the `fileSizeRange` prop
   `:118`, bounds init `:588-590`, `handleFileSizeSliderChange` `:~665-680`, and the payload field
   `:729`. Also delete the reset lines `:749,:757`, the restore `:811-815`, and the
@@ -191,7 +191,7 @@ still has a caller (the API) and a test. **No OpenAPI regeneration is needed.**
 ### Package C: Upload wizard, tray, tag/collection pickers (items 4, 6, 9, 12)
 
 **Files**
-- `frontend/src/components/FileUploader.svelte:1069-1079`: when the next active step is `review`,
+- `frontend/src/components/upload/FileUploader.svelte:1069-1079`: when the next active step is `review`,
   the forward button reads `$t('uploader.stepReview')`.
 - `frontend/src/components/upload/UploadStepCollections.svelte:149-170`: "Create collection" opens
   `components/collections/CollectionFormModal.svelte`, the gallery's create modal, instead of the
@@ -202,7 +202,7 @@ still has a caller (the API) and a test. **No OpenAPI regeneration is needed.**
   remaining surfaces). Check `tags/TagManagerModal.svelte:453` and `CollectionsPanel.svelte:440`
   too. They are managers, not pickers, so style parity (already done in `8e62627d`) may be
   sufficient there. Decide explicitly and note the decision in the PR.
-- `frontend/src/components/UploadManager.svelte:342-345,370-380`: replace the hardcoded
+- `frontend/src/components/upload/UploadManager.svelte:342-345,370-380`: replace the hardcoded
   `#fbbf24/#d1d5db/#86efac` with theme tokens that pass ≥4.5:1 on `--primary-color` in both themes.
   The active count gets the boldest treatment (weight 600+).
 
@@ -220,7 +220,7 @@ still has a caller (the API) and a test. **No OpenAPI regeneration is needed.**
 ### Package D: Notifications (items 14, 15)
 
 **Files**
-- `frontend/src/components/NotificationsPanel.svelte:118-121,349-356`: add a `logo` `IconName`
+- `frontend/src/components/notifications/NotificationsPanel.svelte:118-121,349-356`: add a `logo` `IconName`
   and map `transcription_status` to it, rendered as `<img src={logoIcon}>` from
   `$lib/../assets/logo-icon.png`. Import it the way `navbar/NavbarBrand.svelte` imports
   `logoBanner`. Keep it 16px, `alt=""` (decorative; the title carries meaning). Check dark-mode
@@ -247,9 +247,9 @@ indicators go once the header is removed. Get that answer before coding. The lik
 **Files**
 - `frontend/src/routes/files/[id]/+page.svelte:2262-2290`: remove the `.file-header` wrapper and
   place the title (editable) plus `FileActionButtons` in the left column above the player.
-- `frontend/src/components/FileHeader.svelte` (742 lines): shrink it to an inline title-edit
+- `frontend/src/components/fileDetail/FileHeader.svelte` (742 lines): shrink it to an inline title-edit
   component, or split the title editor out and delete the rest. Do not leave two title editors.
-- `frontend/src/components/FileHeader.test.ts`: retarget it.
+- `frontend/src/components/fileDetail/FileHeader.test.ts`: retarget it.
 - E2E: grep `backend/tests/e2e` for `.file-header`/`FileHeader` selectors before renaming
   (`test_transcript_*`, `test_visual_regression.py`).
 

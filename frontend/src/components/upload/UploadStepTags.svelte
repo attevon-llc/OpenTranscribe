@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
-  import SearchableMultiSelect from '$components/SearchableMultiSelect.svelte';
+  import SearchableMultiSelect from '$components/ui/SearchableMultiSelect.svelte';
   import './upload-shared.css';
 
   export let selectedTags: string[] = [];

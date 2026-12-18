@@ -11,7 +11,7 @@ file. They render the task/processing-status dashboard (filters, task grid, deta
 - `TasksGrid.svelte` — paginated task table; dispatches `viewDetails` / `pageChange`.
 - `FileDetailModal.svelte` — per-file processing detail + retry; dispatches `close` / `retry`.
   Its "Processing" block renders `detailedStatus.file.processing_steps` (from the parent's
-  `GET /my-files/{uuid}/status`, #1229) through `$components/ProcessingProvenance.svelte`, the
+  `GET /my-files/{uuid}/status`, #1229) through `$components/fileDetail/ProcessingProvenance.svelte`, the
   same rows the file page shows.
 
 ## Conventions / patterns
@@ -22,7 +22,7 @@ file. They render the task/processing-status dashboard (filters, task grid, deta
 
 ## How it connects
 
-- Parent/coordinator: `$components/UserFileStatus.svelte` (rendered on `/file-status`). That route has no
+- Parent/coordinator: `$components/fileStatus/UserFileStatus.svelte` (rendered on `/file-status`). That route has no
   navbar entry (issue #1243): it is reached from **Settings → System → File status → Open full screen**
   (`settings/FileStatusSettings.svelte`), a deep link, or a notification link. It is no longer
   embedded in the gallery.

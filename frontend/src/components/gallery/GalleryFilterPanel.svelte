@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { fade } from 'svelte/transition';
-  import FilterSidebar from '$components/FilterSidebar.svelte';
+  import FilterSidebar from '$components/gallery/FilterSidebar.svelte';
   import FilterPanelToggle from '$components/ui/FilterPanelToggle.svelte';
   import GalleryHiddenFilter from './GalleryHiddenFilter.svelte';
   import GalleryHeldFilter from './GalleryHeldFilter.svelte';

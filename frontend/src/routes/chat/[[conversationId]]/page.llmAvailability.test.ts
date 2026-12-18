@@ -36,7 +36,7 @@ vi.mock('$components/chat/FilePickerModal.svelte', () => ({ default: noopCompone
 vi.mock('$components/chat/LargeSelectionWarningModal.svelte', () => ({
   default: noopComponent(),
 }));
-vi.mock('$components/RetrievalQualityNotice.svelte', () => ({ default: noopComponent() }));
+vi.mock('$components/search/RetrievalQualityNotice.svelte', () => ({ default: noopComponent() }));
 
 // Records the live props object so the test can read what the page passed.
 const tokenPanelProps = vi.hoisted(() => ({ current: null as null | { contextWindow: number } }));

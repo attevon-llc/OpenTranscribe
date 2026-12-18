@@ -76,7 +76,7 @@ describe('community build carries no cloud-only chunks', () => {
 
   it('resolves cloud settings sections to an empty component in the community build', async () => {
     const { sectionLoaders } = await import('$lib/settings/sectionLoaders');
-    const empty = await import('$lib/settings/EmptySection.svelte');
+    const empty = await import('$components/settings/EmptySection.svelte');
     for (const key of ['billing', 'usage', 'team'] as const) {
       expect((await sectionLoaders[key]()).default).toBe(empty.default);
     }

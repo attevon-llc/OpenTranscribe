@@ -16,7 +16,7 @@
    */
   import { createEventDispatcher, onDestroy } from 'svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Spinner from '$components/ui/Spinner.svelte';

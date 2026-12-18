@@ -7,7 +7,7 @@
   import { onMount } from 'svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import Banner from '$components/ui/Banner.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import { toastStore } from '$stores/toast';
   import { llmStatusStore } from '$stores/llmStatus';

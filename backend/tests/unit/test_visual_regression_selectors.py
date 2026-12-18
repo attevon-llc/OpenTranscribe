@@ -159,7 +159,7 @@ def test_the_conditional_notification_badge_is_never_masked_directly() -> None:
         "identical UI, and a single unread notification invalidates the capture."
     )
 
-    navbar = FRONTEND_SRC / "components" / "Navbar.svelte"
+    navbar = FRONTEND_SRC / "components" / "navbar" / "Navbar.svelte"
     assert navbar.exists(), f"{navbar} moved — re-verify the badge's render condition"
     source = navbar.read_text(encoding="utf-8")
     still_conditional = re.search(

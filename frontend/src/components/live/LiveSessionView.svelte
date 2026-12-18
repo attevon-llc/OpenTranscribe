@@ -14,7 +14,7 @@
   import { translateSpeakerLabel } from '$lib/i18n';
   import Banner from '$components/ui/Banner.svelte';
   import Button from '$components/ui/Button.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import LiveEndCard from '$components/live/LiveEndCard.svelte';
   import LiveNotice from '$components/live/LiveNotice.svelte';
   import LiveRecoverDialog from '$components/live/LiveRecoverDialog.svelte';

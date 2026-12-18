@@ -10,7 +10,7 @@
   import './searchSpaces.css';
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import Badge from '$components/ui/Badge.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import { SearchSpacesApi, type SpaceRun } from '$lib/api/searchSpaces';

@@ -13,7 +13,7 @@
   import { onDestroy, onMount } from 'svelte';
   import Badge from '$components/ui/Badge.svelte';
   import Banner from '$components/ui/Banner.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import Spinner from '$components/ui/Spinner.svelte';

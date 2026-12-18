@@ -6,8 +6,8 @@
   import LiveProgressCard from '$components/ui/LiveProgressCard.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import Banner from '$components/ui/Banner.svelte';
-  import Toast from '$components/Toast.svelte';
-  import ConfirmationModal from '$components/ConfirmationModal.svelte';
+  import Toast from '$components/ui/Toast.svelte';
+  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import PrivacySwitchCard from '$components/privacy/PrivacySwitchCard.svelte';
   import { t } from '$stores/locale';
 

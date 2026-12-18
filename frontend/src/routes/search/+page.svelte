@@ -11,8 +11,8 @@
   import SearchResultsBody from '$components/search/SearchResultsBody.svelte';
   import TranscriptViewModal from '$components/transcript/TranscriptViewModal.svelte';
   import SearchPagination from '$components/search/SearchPagination.svelte';
-  import SummaryModal from '$components/SummaryModal.svelte';
-  import FilterSidebar from '$components/FilterSidebar.svelte';
+  import SummaryModal from '$components/summary/SummaryModal.svelte';
+  import FilterSidebar from '$components/gallery/FilterSidebar.svelte';
   import SearchFacets from '$components/search/SearchFacets.svelte';
   import { buildFacetParams } from '$lib/mediaSearch/facets';
   import FilterPanelToggle from '$components/ui/FilterPanelToggle.svelte';
@@ -90,13 +90,13 @@
   // The player brings Video.js (about 56 KB gzip), so it is fetched with the first preview, in
   // parallel with that preview's stream URL, not with the page (issue #1327). The bundle gate
   // fails if it ever becomes a static import of this route again.
-  type PreviewPlayerComponent = typeof import('$components/FloatingPreviewPlayer.svelte').default;
+  type PreviewPlayerComponent = typeof import('$components/player/FloatingPreviewPlayer.svelte').default;
   let FloatingPreviewPlayer: PreviewPlayerComponent | null = null;
   let previewPlayerLoad: Promise<PreviewPlayerComponent | null> | null = null;
 
   /** The player component, loaded once; resolves null (and retries next time) if the fetch fails. */
   function loadPreviewPlayer(): Promise<PreviewPlayerComponent | null> {
-    previewPlayerLoad ??= import('$components/FloatingPreviewPlayer.svelte').then(
+    previewPlayerLoad ??= import('$components/player/FloatingPreviewPlayer.svelte').then(
       (m) => (FloatingPreviewPlayer = m.default),
       (err) => {
         console.error('Failed to load the preview player:', err);

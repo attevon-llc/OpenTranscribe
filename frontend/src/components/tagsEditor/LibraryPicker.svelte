@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '$stores/locale';
   import type { TagWithCount } from '$lib/types/tag';
-  import SearchableMultiSelect from '$components/SearchableMultiSelect.svelte';
+  import SearchableMultiSelect from '$components/ui/SearchableMultiSelect.svelte';
 
   interface Props {
     /** The few most-used tags worth one click. */

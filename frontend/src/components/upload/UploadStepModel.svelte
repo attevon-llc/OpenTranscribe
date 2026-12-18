@@ -3,7 +3,7 @@
   import Toggle from '$components/ui/Toggle.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
-  import PerFileModelSelect from '$components/PerFileModelSelect.svelte';
+  import PerFileModelSelect from '$components/reprocess/PerFileModelSelect.svelte';
 
   export let selectedWhisperModel: string | null = null;
   export let adminDefaultModel = 'large-v3-turbo';

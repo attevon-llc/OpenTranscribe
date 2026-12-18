@@ -13,8 +13,8 @@
   import { loadPasswordPolicy, buildPasswordRequirements, FALLBACK_PASSWORD_POLICY, type PasswordPolicy } from '$lib/passwordPolicy';
   import { browser } from '$app/env';
   import { isCloudEdition } from '$lib/edition';
-  import ClassificationBanner from '$lib/components/ClassificationBanner.svelte';
-  import LoginBanner from '$components/LoginBanner.svelte';
+  import ClassificationBanner from '$components/auth/ClassificationBanner.svelte';
+  import LoginBanner from '$components/auth/LoginBanner.svelte';
   import MfaEnrollment from '$components/mfa/MfaEnrollment.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import DemoSignIn from '$components/demo/DemoSignIn.svelte';

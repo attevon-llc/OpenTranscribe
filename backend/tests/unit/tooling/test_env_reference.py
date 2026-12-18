@@ -1,0 +1,57 @@
+"""The generated environment reference: current, complete, and the short ``.env.example``.
+
+``scripts/build/generate-env-reference.py`` writes the reference page's table block and the
+manager's admin list from the settings classes, the settings registry and the compose files
+(plan 04 ENV-3). These tests fail when a generated file is stale or a name a compose file or a
+settings class reads is missing from the page.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+from functools import lru_cache
+from pathlib import Path
+
+_REPO = Path(__file__).resolve().parents[4]
+_SPEC = importlib.util.spec_from_file_location(
+    "generate_env_reference", _REPO / "scripts" / "build" / "generate-env-reference.py"
+)
+assert _SPEC and _SPEC.loader
+gen = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(gen)
+
+_ROW = re.compile(r"^\| `([A-Z][A-Z0-9_]*)` \|", re.M)
+
+
+@lru_cache(maxsize=1)
+def _page_names() -> set[str]:
+    text = gen.PAGE.read_text(encoding="utf-8")
+    block = text.split(gen.BEGIN, 1)[1].split(gen.END, 1)[0]
+    return set(_ROW.findall(block))
+
+
+def test_generated_files_are_current() -> None:
+    assert gen.main(["--check"]) == 0, "run scripts/build/generate-env-reference.py"
+
+
+def test_marker_sits_in_the_first_four_lines() -> None:
+    head = gen.PAGE.read_text(encoding="utf-8").splitlines()[:4]
+    assert gen.MARKER in head
+
+
+def test_every_compose_name_is_in_the_reference() -> None:
+    missing = sorted(set(gen.compose_names()) - _page_names())
+    assert not missing, f"compose interpolates names the reference lacks: {missing}"
+
+
+def test_every_registry_name_is_in_the_admin_list() -> None:
+    from app.services.system.settings_registry import REGISTRY
+
+    listed = {
+        line.split("\t", 1)[0]
+        for line in gen.ADMIN_LIST.read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#")
+    }
+    assert listed == set(REGISTRY)
+    assert set(REGISTRY) <= _page_names()

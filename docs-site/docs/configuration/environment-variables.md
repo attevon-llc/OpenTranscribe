@@ -1,5 +1,6 @@
 ---
 ---
+{/*GENERATED*/}
 
 # Environment Variables
 
@@ -1211,6 +1212,711 @@ URL downloads (YouTube, TikTok, and the many other sites yt-dlp supports) suppor
 ```
 
 Quality options include video resolution selection (best, 4K, 1440p, 1080p, 720p, 480p, 360p), audio-only mode for podcasts, and audio bitrate selection. The yt-dlp format string builder uses a fallback chain: if the requested quality is unavailable, it automatically downloads the next best option. This is designed for bandwidth-conscious users and storage optimization.
+
+{/*BEGIN GENERATED: scripts/build/generate-env-reference.py; do not edit by hand*/}
+
+## Reference: every variable
+
+676 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
+
+### Basic: in `.env.example`
+
+Set these at install. The installer writes them.
+
+| Name | Default | Read by |
+| --- | --- | --- |
+| `ABUSE_CONTACT_EMAIL` |  | backend |
+| `ACCOUNT_EXPIRATION_ENABLED` | `False` | backend |
+| `ACCOUNT_INACTIVE_DAYS` | `90` | backend |
+| `ACCOUNT_LOCKOUT_DURATION_MINUTES` | `15` | backend |
+| `ACCOUNT_LOCKOUT_ENABLED` | `True` | backend |
+| `ACCOUNT_LOCKOUT_MAX_DURATION_MINUTES` | `1440` | backend |
+| `ACCOUNT_LOCKOUT_PROGRESSIVE` | `True` | backend |
+| `ACCOUNT_LOCKOUT_THRESHOLD` | `5` | backend |
+| `ALERTMANAGER_PORT` | `5188` | compose |
+| `ALERTMANAGER_WEBHOOK_TOKEN` |  | backend |
+| `ALLOW_INSECURE_COOKIES` | `False` | backend |
+| `ALLOW_OPEN_REGISTRATION` | `True` | backend |
+| `ALLOW_UNENCRYPTED_OBJECT_STORE` | `False` | backend |
+| `ANTHROPIC_API_KEY` |  | backend, scripts |
+| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | backend |
+| `ANTHROPIC_MODEL_NAME` | `claude-haiku-4-5` | backend, scripts |
+| `API_MEDIATED_UPLOAD_ENABLED` | `True` | backend |
+| `API_THREADPOOL_SIZE` | `0` | backend |
+| `ASR_ALLOW_PRIVATE_ENDPOINTS` | `False` | backend |
+| `ASR_PROVIDER` | `local` | backend |
+| `ASSEMBLYAI_API_KEY` |  | backend |
+| `ASSEMBLYAI_MODEL` | `universal` | backend |
+| `AUDIT_LOG_ASYNC_INDEXING` | `True` | backend |
+| `AUDIT_LOG_ENABLED` | `True` | backend |
+| `AUDIT_LOG_FALLBACK_ENABLED` | `True` | backend |
+| `AUDIT_LOG_FALLBACK_PATH` | `/var/log/opentranscribe/audit-fallback.jsonl` | backend |
+| `AUDIT_LOG_FORMAT` | `json` | backend |
+| `AUDIT_LOG_RETENTION_DAYS` | `0` | backend |
+| `AUDIT_LOG_TO_OPENSEARCH` | `True` | backend |
+| `AWS_ACCESS_KEY_ID` |  | backend |
+| `AWS_ASR_MODEL` | `standard` | backend |
+| `AWS_REGION` | `us-east-1` | backend |
+| `AWS_SECRET_ACCESS_KEY` |  | backend |
+| `AWS_TRANSCRIBE_BUCKET` |  | backend |
+| `AWS_TRANSCRIBE_BUCKET_OWNER` |  | backend |
+| `AZURE_ASR_MODEL` | `whisper` | backend |
+| `AZURE_SPEECH_KEY` |  | backend |
+| `AZURE_SPEECH_REGION` | `eastus` | backend |
+| `BACKEND_BIND_HOST` | `127.0.0.1` | compose |
+| `BACKEND_IMAGE` | `davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest` | compose |
+| `BACKEND_LITE_IMAGE` | `davidamacey/opentranscribe-backend-lite:${OT_IMAGE_TAG:-latest` | compose, scripts |
+| `BACKEND_PORT` | `5174` | compose, scripts |
+| `BACKUP_HOST_PATH` | `./backups` | compose, scripts |
+| `BACKUP_MIRROR_HOST_PATH` | `./media-mirror` | compose |
+| `BACKUP_OVERLAY_ENABLED` |  | scripts |
+| `BEDROCK_MAX_ATTEMPTS` | `8` | backend |
+| `BEDROCK_MODEL_NAME` | `anthropic.claude-haiku-4-5-20251001-v1:0` | backend |
+| `BEDROCK_REGION` |  | backend |
+| `BEDROCK_RETRY_MODE` | `adaptive` | backend |
+| `BROKER_ORPHAN_MAX_REQUEUES` | `5` | backend |
+| `BROKER_ORPHAN_STALE_SECONDS` | `120` | backend |
+| `BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS` | `60` | backend |
+| `BROKER_ORPHAN_UNTRACKED_STALE_SECONDS` | `600` | backend |
+| `CACHE_BUCKET_NAME` | `processed-videos` | backend |
+| `CELERY_HARD_TIME_LIMIT` | `11700` | backend |
+| `CELERY_PROC_ALIVE_TIMEOUT` | `30.0` | backend |
+| `CELERY_REDIS_CONNECT_TIMEOUT` | `10.0` | backend |
+| `CELERY_REDIS_SOCKET_TIMEOUT` | `30.0` | backend |
+| `CELERY_REDIS_SSL_CERT_REQS` | `required` | backend |
+| `CELERY_SOFT_TIME_LIMIT` | `10800` | backend |
+| `CELERY_VISIBILITY_TIMEOUT` | `21600` | backend |
+| `CELERY_WORKER_MAX_MEMORY_PER_CHILD_KB` | `0` | backend |
+| `CELERY_WORKER_MAX_TASKS_PER_CHILD` | `0` | backend |
+| `CELERY_WORKER_SOFT_SHUTDOWN_ON_IDLE` | `True` | backend |
+| `CELERY_WORKER_SOFT_SHUTDOWN_TIMEOUT` | `30.0` | backend |
+| `CHAT_MAX_CONCURRENT_STREAMS_GLOBAL` | `64` | backend |
+| `CHAT_THREADPOOL_SIZE` | `0` | backend |
+| `CLOUD_ASR_CONCURRENCY` | `16` | compose |
+| `COMPOSE_PROJECT_NAME` | `opentranscribe` | compose, scripts |
+| `CONCURRENT_SESSION_POLICY` | `terminate_oldest` | backend |
+| `CONTAINER_UID_GID` | `1000:999` | compose, scripts |
+| `CORS_ORIGINS` | `['http://localhost:5173', 'http://127.0.0.1:5173']` | backend, compose |
+| `CPU_WORKER_CONCURRENCY` | `8` | compose |
+| `DATABASE_URL` |  | backend |
+| `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | `300000` | backend |
+| `DB_MAX_OVERFLOW` | `40` | backend, compose |
+| `DB_OVERLOAD_RETRY_AFTER_SECONDS` | `2` | backend |
+| `DB_POOL_SIZE` | `20` | backend, compose |
+| `DB_POOL_TIMEOUT_SECONDS` | `5.0` | backend |
+| `DB_STATEMENT_TIMEOUT_MS` | `0` | backend, compose |
+| `DEEPGRAM_API_KEY` |  | backend |
+| `DEEPGRAM_MODEL` | `nova-3` | backend |
+| `DEMO_MODE` | `False` | backend, scripts |
+| `DEMO_RATE_LIMIT_PER_MINUTE` | `120` | backend, compose |
+| `DEMO_STATUS_FILE` |  | backend |
+| `DEMO_USER_EMAIL` |  | backend, compose |
+| `DEMO_USER_PASSWORD` |  | backend, compose |
+| `DENO_NO_UPDATE_CHECK` | `1` | compose |
+| `DEPLOYMENT_MODE` | `full` | backend, scripts |
+| `DERIVED_CACHE_RETENTION_DAYS` | `7` | backend |
+| `DOCS_BIND_HOST` | `127.0.0.1` | compose |
+| `DOCS_PORT` | `5183` | compose |
+| `DOWNLOAD_CONCURRENCY` | `5` | compose |
+| `DOWNLOAD_MAX_TASKS` | `10` | compose |
+| `DO_NOT_TRACK` | `True` | backend, compose |
+| `EMBEDDINGS_A_MODEL_ID` | `sentence-transformers/all-MiniLM-L6-v2` | compose |
+| `EMBEDDINGS_A_PORT` | `5191` | compose |
+| `EMBEDDINGS_A_REVISION` | `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` | compose |
+| `EMBEDDINGS_B_MODEL_ID` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | compose |
+| `EMBEDDINGS_B_PORT` | `5192` | compose |
+| `EMBEDDINGS_B_REVISION` | `e8f8c211226b894fcb81acc59f3b34ba3efd5f42` | compose |
+| `EMBEDDINGS_CACHE_MODE` | `rw` | compose |
+| `EMBEDDINGS_CPUS` | `2` | compose |
+| `EMBEDDINGS_C_PORT` | `5193` | compose |
+| `EMBEDDINGS_GPU_BUDGET_MB` |  | scripts |
+| `EMBEDDINGS_GPU_DEVICE_ID` | `1` | compose, scripts |
+| `EMBEDDINGS_HF_OFFLINE` | `0` | compose |
+| `EMBEDDINGS_RAM_BUDGET_MB` |  | scripts |
+| `EMBEDDINGS_TOKENIZATION_WORKERS` | `2` | compose |
+| `ENABLE_API_DOCS` | `False` | backend |
+| `ENABLE_OVERLAP_DETECTION` | `True` | backend |
+| `ENABLE_VRAM_PROFILING` |  | none found |
+| `ENCRYPTION_KEY` | `this_should_be_changed_in_production_for_api_key_encryption` | backend, scripts |
+| `ENGINE_BUILD_JOBS` |  | compose |
+| `ENGINE_GPU_B_OPERATOR_FILE` | `./engine/config/slots/ot-engine-b.toml` | compose |
+| `ENGINE_GPU_DEVICE_ID` | `${GPU_DEVICE_ID:-1` | backend, compose, scripts |
+| `ENGINE_GPU_DEVICE_IDS` |  | scripts |
+| `ENGINE_MODELS_DIR` | `${MODEL_CACHE_DIR:-./models` | compose, scripts |
+| `ENGINE_RESERVED_EXTERNAL_MB` |  | scripts |
+| `ENGINE_SHARED_MODELS_DIR` | `${MODEL_CACHE_DIR:-./models` | compose, scripts |
+| `ENGINE_SHARED_VOLUME_ENABLED` | `True` | backend |
+| `ENGINE_SHARED_VOLUME_PATH` | `/tmp` | backend |
+| `ENGINE_TARGET_CACHE_ID` | `engine-target-${PWD` | compose |
+| `ENVIRONMENT` | `production` | backend, scripts |
+| `EXTERNAL_SESSION_ABSOLUTE_TIMEOUT_ENFORCED` | `True` | backend |
+| `FIPS_MIGRATION_MODE` | `compatible` | backend |
+| `FIPS_MODE` | `False` | backend |
+| `FIPS_VALIDATE_ENTROPY` | `True` | backend |
+| `FIPS_VERSION` | `140-3` | backend |
+| `FLOWER_PASSWORD` |  | backend, compose, scripts |
+| `FLOWER_PORT` | `5175` | compose, scripts |
+| `FLOWER_URL_PREFIX` | `flower` | compose |
+| `FLOWER_USER` | `admin` | compose |
+| `FORCE_CPU_MODE` | `False` | backend, scripts |
+| `FRONTEND_BIND_HOST` | `0.0.0.0` | compose, scripts |
+| `FRONTEND_PORT` | `5173` | compose, scripts |
+| `FRONTEND_URL` | `http://localhost:5173` | backend |
+| `GEMINI_API_KEY` |  | backend |
+| `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` | backend |
+| `GEMINI_MODEL_NAME` | `gemini-3.8-flash` | backend |
+| `GLADIA_API_BASE_URL` |  | backend |
+| `GLADIA_API_KEY` |  | backend |
+| `GLADIA_MODEL` | `standard` | backend |
+| `GOOGLE_APPLICATION_CREDENTIALS` |  | backend |
+| `GOOGLE_ASR_MODEL` | `chirp-3` | backend |
+| `GOOGLE_CLOUD_CREDENTIALS` |  | backend |
+| `GOOGLE_CLOUD_PROJECT` |  | backend |
+| `GPU_CONCURRENT_REQUESTS` | `1` | compose |
+| `GPU_DEVICE_ID` | `0` | backend, scripts |
+| `GPU_MAX_TASKS` | `100000` | compose |
+| `GPU_SCALE_DEFAULT_WORKER` | `0` | compose, scripts |
+| `GPU_SCALE_DEVICE_ID` |  | scripts |
+| `GPU_SCALE_MAX_TASKS` | `500` | compose |
+| `GPU_SCALE_POOL` | `threads` | compose |
+| `GPU_SCALE_WORKERS` | `${OT_ENGINE_MAX_INFLIGHT:-2` | compose, scripts |
+| `GPU_WORKER_POOL` | `threads` | backend, compose |
+| `GRAFANA_PASSWORD` | `admin` | compose |
+| `GRAFANA_PORT` | `5185` | compose |
+| `GROQ_API_KEY` |  | backend |
+| `GROQ_BASE_URL` | `https://api.groq.com/openai/v1` | backend |
+| `GROQ_MODEL_NAME` | `openai/gpt-oss-120b` | backend |
+| `HF_HUB_DISABLE_TELEMETRY` | `1` | compose |
+| `HF_HUB_OFFLINE` | `True` | backend |
+| `HUGGINGFACE_TOKEN` |  | compose |
+| `INITIAL_ADMIN_EMAIL` | `admin@example.com` | backend |
+| `INITIAL_ADMIN_PASSWORD` |  | backend |
+| `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | backend |
+| `JWT_ALGORITHM` | `HS256` | backend |
+| `JWT_ALGORITHM_V3` | `HS512` | backend |
+| `JWT_REFRESH_TOKEN_EXPIRE_DAYS` | `7` | backend |
+| `JWT_SECRET_KEY` | `this_should_be_changed_in_production` | backend, scripts |
+| `LDAP_ADMIN_GROUPS` |  | backend |
+| `LDAP_ADMIN_USERS` |  | backend |
+| `LDAP_BIND_DN` |  | backend |
+| `LDAP_BIND_PASSWORD` |  | backend |
+| `LDAP_CA_CERT_FILE` |  | backend |
+| `LDAP_EMAIL_ATTR` | `mail` | backend |
+| `LDAP_ENABLED` | `False` | backend |
+| `LDAP_GROUP_ATTR` | `memberOf` | backend |
+| `LDAP_NAME_ATTR` | `cn` | backend |
+| `LDAP_PORT` | `636` | backend |
+| `LDAP_RECURSIVE_GROUPS` | `False` | backend |
+| `LDAP_SEARCH_BASE` |  | backend |
+| `LDAP_SERVER` |  | backend |
+| `LDAP_TIMEOUT` | `10` | backend |
+| `LDAP_TLS_SERVER_NAME` |  | backend |
+| `LDAP_TLS_SKIP_VERIFY` | `False` | backend |
+| `LDAP_USERNAME_ATTR` | `sAMAccountName` | backend |
+| `LDAP_USER_GROUPS` |  | backend |
+| `LDAP_USER_SEARCH_FILTER` | `({username_attr}={username})` | backend |
+| `LDAP_USE_SSL` | `True` | backend |
+| `LDAP_USE_TLS` | `False` | backend |
+| `LLM_ALLOW_PRIVATE_ENDPOINTS` | `False` | backend |
+| `LLM_PROVIDER` |  | backend, scripts |
+| `LOCAL_AUTH_ENABLED` | `True` | backend |
+| `LOGIN_BANNER_CLASSIFICATION` | `UNCLASSIFIED` | backend |
+| `LOGIN_BANNER_ENABLED` | `False` | backend |
+| `LOGIN_BANNER_TEXT` |  | backend |
+| `LOG_FORMAT` | `text` | backend |
+| `MAX_CONCURRENT_SESSIONS` | `5` | backend |
+| `MAX_REQUEST_BODY_BYTES` | `1048576` | backend |
+| `MAX_UPLOAD_BYTES` | `16106127360` | backend |
+| `MEDIA_BUCKET_NAME` | `opentranscribe` | backend, compose |
+| `MEDIA_URL_EXPIRE_SECONDS` | `21600` | backend |
+| `MFA_BACKUP_CODE_COUNT` | `10` | backend |
+| `MFA_ENABLED` | `False` | backend |
+| `MFA_ISSUER_NAME` | `OpenTranscribe` | backend |
+| `MFA_REQUIRED` | `False` | backend |
+| `MFA_REQUIRED_FOR_ADMINS` | `False` | backend |
+| `MFA_REQUIRE_REDIS` |  | backend |
+| `MFA_TOKEN_EXPIRE_MINUTES` | `5` | backend |
+| `MIGRATION_DATABASE_URL` |  | backend |
+| `MIGRATION_LOCK_TIMEOUT_S` |  | backend |
+| `MINIO_API_STALE_UPLOADS_EXPIRY` | `24h` | compose |
+| `MINIO_CALLHOME_ENABLE` | `off` | compose |
+| `MINIO_CONSOLE_PORT` | `5179` | compose, scripts |
+| `MINIO_HOST` | `localhost` | backend |
+| `MINIO_KMS_AUTO_ENCRYPTION` | `on` | backend, compose, scripts |
+| `MINIO_KMS_SECRET_KEY` |  | backend, compose |
+| `MINIO_NAS_PATH` | `/mnt/nas/opentranscribe-minio` | compose |
+| `MINIO_PORT` | `9000` | backend, compose |
+| `MINIO_PUBLIC_URL` |  | backend |
+| `MINIO_ROOT_PASSWORD` | `minioadmin` | backend, compose, scripts |
+| `MINIO_ROOT_USER` | `minioadmin` | backend, compose |
+| `MINIO_SECURE` | `False` | backend |
+| `MINIO_UPDATE` | `off` | compose |
+| `MODEL_CACHE_DIR` | `./models` | compose, scripts |
+| `MULTIPART_THRESHOLD_MB` | `512` | backend |
+| `NGINX_CERT_FILE` | `./nginx/ssl/server.crt` | compose, scripts |
+| `NGINX_CERT_KEY` | `./nginx/ssl/server.key` | compose, scripts |
+| `NGINX_HTTPS_PORT` | `443` | compose, scripts |
+| `NGINX_HTTP_PORT` | `80` | compose, scripts |
+| `NLP_CONCURRENCY` | `4` | compose |
+| `NLP_MAX_TASKS` | `50` | compose |
+| `OIDC_ADMIN_ROLE` | `admin` | backend |
+| `OIDC_ALLOWED_GROUPS` |  | backend |
+| `OIDC_AUDIENCE` |  | backend |
+| `OIDC_BLOCKED_GROUPS` |  | backend |
+| `OIDC_CALLBACK_URL` |  | backend |
+| `OIDC_CLIENT_ID` |  | backend |
+| `OIDC_CLIENT_SECRET` |  | backend |
+| `OIDC_DISCOVERY_URL` |  | backend |
+| `OIDC_ENABLED` | `False` | backend |
+| `OIDC_INTERNAL_URL` |  | backend |
+| `OIDC_ISSUER` |  | backend |
+| `OIDC_REALM` | `opentranscribe` | backend |
+| `OIDC_ROLES_CLAIM` | `realm_access.roles` | backend |
+| `OIDC_SCOPES` | `openid email profile` | backend |
+| `OIDC_SERVER_URL` |  | backend |
+| `OIDC_TIMEOUT` | `30` | backend |
+| `OIDC_USE_PKCE` | `True` | backend |
+| `OIDC_VERIFY_AUDIENCE` | `True` | backend |
+| `OIDC_VERIFY_ISSUER` | `True` | backend |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | backend, scripts |
+| `OLLAMA_MODEL_NAME` | `llama2:7b-chat` | backend, scripts |
+| `OPENAI_API_KEY` |  | backend, scripts |
+| `OPENAI_ASR_MODEL` | `gpt-4o-transcribe` | backend |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | backend |
+| `OPENAI_MODEL_NAME` | `gpt-4o-mini` | backend, scripts |
+| `OPENROUTER_API_KEY` |  | backend, scripts |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | backend |
+| `OPENROUTER_HTTP_REFERER` | `https://github.com/attevon-llc/OpenTranscribe` | backend |
+| `OPENROUTER_MODEL_NAME` | `anthropic/claude-haiku-4.5` | backend, scripts |
+| `OPENSEARCH_ADMIN_PASSWORD` |  | compose, scripts |
+| `OPENSEARCH_ADMIN_PORT` | `5181` | compose |
+| `OPENSEARCH_AUTH` | `basic` | backend |
+| `OPENSEARCH_AWS_REGION` |  | backend |
+| `OPENSEARCH_AWS_SERVICE` | `es` | backend |
+| `OPENSEARCH_CHUNKS_INDEX_REPLICAS` | `0` | backend |
+| `OPENSEARCH_CHUNKS_INDEX_SHARDS` | `1` | backend |
+| `OPENSEARCH_DATA_PATH` | `/mnt/nvm/opentranscribe/os` | compose |
+| `OPENSEARCH_DISABLE_SECURITY` | `true` | compose |
+| `OPENSEARCH_EMBEDDING_MODE` | `local` | backend |
+| `OPENSEARCH_ENABLED` | `True` | backend |
+| `OPENSEARCH_HOST` | `localhost` | backend, scripts |
+| `OPENSEARCH_INDEX_TIMEOUT_RETRIES` | `2` | backend |
+| `OPENSEARCH_INDEX_TIMEOUT_S` | `60.0` | backend |
+| `OPENSEARCH_JAVA_OPTS` | `-Xms4g -Xmx4g` | compose |
+| `OPENSEARCH_NEURAL_MODEL` | `huggingface/sentence-transformers/all-MiniLM-L6-v2` | backend |
+| `OPENSEARCH_NEURAL_MODEL_ID` |  | backend |
+| `OPENSEARCH_NEURAL_PIPELINE` | `transcript-neural-ingest` | backend |
+| `OPENSEARCH_NEURAL_SEARCH_ENABLED` | `True` | backend |
+| `OPENSEARCH_PASSWORD` |  | backend, scripts |
+| `OPENSEARCH_PORT` | `9200` | backend, compose, scripts |
+| `OPENSEARCH_USER` |  | backend |
+| `OPENSEARCH_USE_TLS` | `False` | backend, compose |
+| `OPENSEARCH_VERIFY_CERTS` | `False` | backend |
+| `OPENTRANSCRIBE_DEMO_MODE` | `True` | backend |
+| `OPENTRANSCRIBE_TELEMETRY` | `False` | backend |
+| `OPENTRANSCRIBE_TELEMETRY_ENDPOINT` |  | backend |
+| `OPENTRANSCRIBE_TELEMETRY_PROJECT_KEY` |  | backend |
+| `OT_ENGINE_CATALOG_PROFILE` | `self_hosted` | compose |
+| `OT_ENGINE_CPU_PROFILE` | `server` | compose |
+| `OT_ENGINE_GPU_PROFILE` | `cpu` | compose |
+| `OT_ENGINE_GRPC_PORT` |  | backend |
+| `OT_ENGINE_IMAGE` | `opentranscribe-engine:dev` | compose, scripts |
+| `OT_ENGINE_INT8_MODELS` |  | scripts |
+| `OT_ENGINE_LITE_IMAGE` | `davidamacey/opentranscribe-engine-lite:${OT_IMAGE_TAG:-latest` | compose, scripts |
+| `OT_ENGINE_MAX_INFLIGHT` |  | scripts |
+| `OT_ENGINE_OPTIONAL_SETS` |  | scripts |
+| `OT_ENGINE_READY_CACHE_TTL_S` | `8.0` | backend |
+| `OT_ENGINE_SECRET_FILE` | `./secrets/ot_engine_internal_secret` | compose, scripts |
+| `OT_ENGINE_URL` |  | backend, scripts |
+| `OT_FORBIDDEN_GPUS` |  | scripts |
+| `OT_IMAGE_TAG` | `latest` | compose, scripts |
+| `OT_KEEP_ONESHOT_CONTAINERS` |  | scripts |
+| `OT_LIVE_KEY_FILE` | `/dev/null` | compose, scripts |
+| `OT_LIVE_PUBLIC_KEYS_DIR` | `./secrets/live-keys` | compose |
+| `OT_STOP_GRACE_GPU` | `30` | compose, scripts |
+| `PASSWORD_BLOCKLIST_ENABLED` |  | backend |
+| `PASSWORD_BLOCKLIST_PATH` |  | backend |
+| `PASSWORD_CONTEXT_WORDS` |  | backend |
+| `PASSWORD_HIBP_ENABLED` | `False` | backend |
+| `PASSWORD_HIBP_TIMEOUT_SECONDS` | `3.0` | backend |
+| `PASSWORD_HIBP_URL` | `https://api.pwnedpasswords.com/range` | backend |
+| `PASSWORD_HISTORY_COUNT` | `24` | backend |
+| `PASSWORD_MAX_AGE_DAYS` | `60` | backend |
+| `PASSWORD_MAX_LENGTH` | `0` | backend |
+| `PASSWORD_MIN_LENGTH` | `12` | backend |
+| `PASSWORD_POLICY_ENABLED` | `True` | backend |
+| `PASSWORD_POLICY_PROFILE` | `hardened` | backend |
+| `PASSWORD_REQUIRE_DIGIT` | `True` | backend |
+| `PASSWORD_REQUIRE_LOWERCASE` | `True` | backend |
+| `PASSWORD_REQUIRE_SPECIAL` | `True` | backend |
+| `PASSWORD_REQUIRE_UPPERCASE` | `True` | backend |
+| `PBKDF2_ITERATIONS` | `210000` | backend |
+| `PBKDF2_ITERATIONS_V3` | `600000` | backend |
+| `PG_EFFECTIVE_CACHE_SIZE` | `1GB` | compose |
+| `PG_EFFECTIVE_IO_CONCURRENCY` | `200` | compose |
+| `PG_MAINTENANCE_WORK_MEM` | `128MB` | compose |
+| `PG_MAX_CONNECTIONS` | `200` | compose |
+| `PG_RANDOM_PAGE_COST` | `1.1` | compose |
+| `PG_SHARED_BUFFERS` | `256MB` | compose |
+| `PG_WORK_MEM` | `16MB` | compose |
+| `PIPELINE_SCRATCH_DIR` |  | backend |
+| `PIPELINE_SCRATCH_SHARED` | `True` | backend |
+| `PKI_ADMIN_DNS` |  | backend |
+| `PKI_CA_CERT_PATH` |  | backend |
+| `PKI_CERT_DN_HEADER` | `X-Client-Cert-DN` | backend |
+| `PKI_CERT_HEADER` | `X-Client-Cert` | backend |
+| `PKI_CRL_CACHE_MAX_SIZE` | `1000` | backend |
+| `PKI_CRL_CACHE_SECONDS` | `3600` | backend |
+| `PKI_ENABLED` | `False` | backend |
+| `PKI_HTTP_PORT` | `5187` | compose |
+| `PKI_OCSP_CACHE_MAX_SIZE` | `1000` | backend |
+| `PKI_OCSP_TIMEOUT_SECONDS` | `5` | backend |
+| `PKI_REVOCATION_SOFT_FAIL` |  | backend |
+| `PKI_TRUSTED_PROXIES` |  | backend |
+| `PKI_VERIFY_REVOCATION` | `False` | backend |
+| `POSTGRES_APP_PASSWORD` |  | backend, compose |
+| `POSTGRES_APP_ROLE_PROVISION` | `True` | backend |
+| `POSTGRES_APP_USER` |  | backend, compose, scripts |
+| `POSTGRES_DATA_PATH` | `/mnt/nvm/opentranscribe/pg` | compose |
+| `POSTGRES_DB` | `opentranscribe` | backend, compose, scripts |
+| `POSTGRES_HOST` | `localhost` | backend, scripts |
+| `POSTGRES_PASSWORD` | `postgres` | backend, compose, scripts |
+| `POSTGRES_PORT` | `5432` | backend, compose, scripts |
+| `POSTGRES_SSLMODE` | `prefer` | backend |
+| `POSTGRES_USER` | `postgres` | backend, compose, scripts |
+| `PRESIGNED_URL_MAX_SECONDS` | `21600` | backend |
+| `PROMETHEUS_PORT` | `5186` | compose |
+| `PROXY_ALLOWED_DOMAINS` |  | backend |
+| `PROXY_EMAIL_HEADER` | `X-Forwarded-Email` | backend |
+| `PROXY_ENABLED` | `False` | backend |
+| `PROXY_GROUPS_HEADER` |  | backend |
+| `PROXY_GROUPS_SEPARATOR` | `,` | backend |
+| `PROXY_JIT_PROVISIONING` | `True` | backend |
+| `PROXY_NAME_HEADER` | `X-Forwarded-User` | backend |
+| `PROXY_ROLE_HEADER` |  | backend |
+| `PROXY_SHARED_SECRET` |  | backend |
+| `PROXY_TRUSTED_PROXIES` |  | backend |
+| `PULL_POLICY` | `always` | compose |
+| `PYANNOTE_API_KEY` |  | backend |
+| `PYANNOTE_MODEL` | `parakeet` | backend |
+| `RATE_LIMIT_API_PER_MINUTE` | `100` | backend |
+| `RATE_LIMIT_AUTH_METHODS_PER_MINUTE` | `60` | backend |
+| `RATE_LIMIT_AUTH_PER_MINUTE` | `10` | backend |
+| `RATE_LIMIT_DIRECTORY_PER_MINUTE` | `60` | backend |
+| `RATE_LIMIT_ENABLED` | `True` | backend |
+| `RATE_LIMIT_LLM_OUTBOUND_PER_MINUTE` | `10` | backend |
+| `RATE_LIMIT_SEARCH_PER_MINUTE` | `30` | backend |
+| `RATE_LIMIT_TRUSTED_PROXIES` |  | backend, compose |
+| `READINESS_CACHE_SECONDS` | `2.0` | backend |
+| `READ_CACHE_ENABLED` | `True` | backend |
+| `REDACTION_CONCURRENCY` | `2` | compose |
+| `REDACTION_MAX_TASKS` | `200` | compose |
+| `REDACTION_NICE` | `10` | compose |
+| `REDACTION_PII_USE_GLINER` | `False` | backend, compose |
+| `REDACTION_WORKER_POOL` | `threads` | compose |
+| `REDIS_HOST` | `localhost` | backend |
+| `REDIS_PASSWORD` |  | backend, compose, scripts |
+| `REDIS_PORT` | `6379` | backend, compose, scripts |
+| `REDIS_REQUEST_CONNECT_TIMEOUT_SECONDS` | `2.0` | backend |
+| `REDIS_REQUEST_SOCKET_TIMEOUT_SECONDS` | `2.0` | backend |
+| `REDIS_URL` |  | backend |
+| `REDIS_USE_TLS` | `False` | backend |
+| `REINDEX_PARALLEL_WORKERS` | `4` | backend |
+| `REQUEST_DEADLINE_SECONDS` | `55.0` | backend |
+| `REQUIRE_ACCOUNT_APPROVAL` | `False` | backend |
+| `RUN_MIGRATIONS_ON_STARTUP` | `True` | backend |
+| `S3_CONFIGURE_BUCKET_CORS` | `False` | backend |
+| `S3_CORS_ALLOWED_ORIGINS` |  | backend |
+| `S3_ENDPOINT_URL` |  | backend |
+| `S3_REGION` |  | backend |
+| `S3_USE_IAM_ROLE` | `True` | backend |
+| `SAML_ADMIN_GROUP` |  | backend |
+| `SAML_ALLOWED_GROUPS` |  | backend |
+| `SAML_BLOCKED_GROUPS` |  | backend |
+| `SAML_EMAIL_ATTRIBUTE` | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress` | backend |
+| `SAML_ENABLED` | `False` | backend |
+| `SAML_GROUPS_ATTRIBUTE` | `groups` | backend |
+| `SAML_IDP_ENTITY_ID` |  | backend |
+| `SAML_IDP_SLO_URL` |  | backend |
+| `SAML_IDP_SSO_URL` |  | backend |
+| `SAML_IDP_X509_CERT` |  | backend |
+| `SAML_NAME_ATTRIBUTE` | `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name` | backend |
+| `SAML_SIGN_AUTHN_REQUESTS` | `False` | backend |
+| `SAML_SP_ACS_URL` |  | backend |
+| `SAML_SP_ENTITY_ID` |  | backend |
+| `SAML_SP_PRIVATE_KEY` |  | backend |
+| `SAML_SP_SLS_URL` |  | backend |
+| `SAML_SP_X509_CERT` |  | backend |
+| `SAML_WANT_ASSERTIONS_SIGNED` | `True` | backend |
+| `SAML_WANT_MESSAGES_SIGNED` | `True` | backend |
+| `SCRATCH_TMPFS_SIZE` | `2g` | compose |
+| `SEARCH_BULK_BATCH_SIZE` | `100` | backend |
+| `SEARCH_COLLAPSE_MAX_CONCURRENT` | `20` | backend |
+| `SEARCH_COMBINATION_TECHNIQUE` | `arithmetic_mean` | backend |
+| `SEARCH_COMBINATION_WEIGHTS` |  | backend |
+| `SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS` | `False` | backend |
+| `SEARCH_EMBEDDING_INFLIGHT` | `2` | backend |
+| `SEARCH_EMBEDDING_MAX_SPACES` | `3` | backend |
+| `SEARCH_EMBEDDING_PROVIDER` | `remote` | backend |
+| `SEARCH_EMBEDDING_REMOTE_API_KEY` |  | backend, compose |
+| `SEARCH_EMBEDDING_REMOTE_URLS` |  | backend, compose, scripts |
+| `SEARCH_FUSION_STRATEGY` | `rrf` | backend |
+| `SEARCH_HYBRID_MIN_SCORE` | `0.005` | backend |
+| `SEARCH_INDEX_RETRY_BASE_DELAY_S` | `30` | backend |
+| `SEARCH_INDEX_RETRY_HORIZON_S` | `21600` | backend |
+| `SEARCH_INDEX_RETRY_MAX_DELAY_S` | `600` | backend |
+| `SEARCH_INDEX_ROLLBACK_RETENTION_HOURS` | `168` | backend |
+| `SEARCH_INDEX_SWEEP_BATCH_SIZE` | `25` | backend |
+| `SEARCH_INDEX_SWEEP_COOLDOWN_S` | `1800` | backend |
+| `SEARCH_INDEX_SWEEP_LOOKBACK_HOURS` | `72` | backend |
+| `SEARCH_LARGE_TRANSCRIPT_CHUNKS` | `500` | backend |
+| `SEARCH_MAX_OVERFETCH` | `1000` | backend |
+| `SEARCH_NEURAL_BATCH_SIZE` | `5` | backend |
+| `SEARCH_NORMALIZATION_TECHNIQUE` | `min_max` | backend |
+| `SEARCH_RRF_RANK_CONSTANT` | `30` | backend |
+| `SEARCH_RRF_WINDOW_SIZE` | `500` | backend |
+| `SEARCH_SEMANTIC_HIGH_CONFIDENCE` | `0.01` | backend |
+| `SEARCH_SEMANTIC_SUPPRESS_RATIO` | `0.2` | backend |
+| `SEARCH_SYNONYMS_HOST_DIR` | `${MODEL_CACHE_DIR:-./models` | compose, scripts |
+| `SESSION_ABSOLUTE_TIMEOUT_MINUTES` | `480` | backend |
+| `SESSION_IDLE_TIMEOUT_MINUTES` | `15` | backend |
+| `SETTINGS_CACHE_TTL` | `30` | backend |
+| `SLOW_QUERY_MS` | `500` | backend |
+| `SMTP_FROM` | `noreply@example.com` | backend |
+| `SMTP_HOST` |  | backend |
+| `SMTP_PASSWORD` |  | backend |
+| `SMTP_PORT` | `587` | backend |
+| `SMTP_USER` |  | backend |
+| `SMTP_USE_TLS` | `True` | backend |
+| `SPEECHMATICS_API_KEY` |  | backend |
+| `SPEECHMATICS_MODEL` | `standard` | backend |
+| `STORAGE_BACKEND` | `minio` | backend, scripts |
+| `STORAGE_PRESIGN_IDENTITY_ENABLED` | `True` | backend |
+| `STORAGE_PUBLIC_URL` |  | backend |
+| `STORAGE_TAG_PROBE_ENABLED` | `True` | backend |
+| `TASK_LOCK_LEASE_SECONDS` | `60` | backend |
+| `TASK_MAX_DURATION_DEFAULT_SECONDS` | `1800` | backend |
+| `TASK_MAX_DURATION_TRANSCRIPTION_SECONDS` | `3600` | backend |
+| `TASK_RECOVERY_ORPHANED_HOURS` | `1` | backend |
+| `TASK_RECOVERY_STALENESS_SECONDS` | `300` | backend |
+| `TENANCY_MODE` | `auto` | backend, compose |
+| `THREADED_WORKER_DB_MAX_OVERFLOW` | `3` | compose |
+| `THUMBNAIL_URL_EXPIRE_SECONDS` | `900` | backend |
+| `TINFOIL_API_KEY` |  | backend |
+| `TINFOIL_BASE_URL` | `https://inference.tinfoil.sh/v1` | backend |
+| `TINFOIL_MODEL_NAME` | `gpt-oss-120b` | backend |
+| `TOKEN_REVOCATION_ENABLED` | `True` | backend |
+| `TOTP_ALGORITHM` | `SHA1` | backend |
+| `TOTP_VALID_WINDOW` | `1` | backend |
+| `TRANSCRIPTION_HEARTBEAT_INTERVAL_SECONDS` | `15` | backend |
+| `TRANSCRIPTION_HEARTBEAT_TTL_SECONDS` | `90` | backend |
+| `TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD` | `3` | backend |
+| `TRANSCRIPTION_MAX_INFRA_REQUEUES` | `5` | backend |
+| `TRANSCRIPTION_QUEUE_MAX_WAIT_SECONDS` | `604800` | backend |
+| `TRANSCRIPTION_RECLAIM_GRACE_SECONDS` | `120` | backend |
+| `TRANSCRIPT_IMPORT_MAX_BYTES` | `8388608` | backend |
+| `USE_NATIVE_SPEAKER_EMBEDDINGS` | `True` | backend |
+| `UVICORN_LIMIT_CONCURRENCY` | `512` | backend, compose |
+| `UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN` | `30` | compose |
+| `UVICORN_TIMEOUT_WORKER_HEALTHCHECK` | `30` | compose |
+| `UVICORN_WORKERS` | `2` | compose |
+| `VERTEX_MODEL_NAME` | `google/gemini-3.8-flash` | backend |
+| `VERTEX_PROJECT_ID` |  | backend |
+| `VERTEX_REGION` | `global` | backend |
+| `VITE_FLOWER_URL_PREFIX` |  | frontend |
+| `VLLM_API_KEY` |  | backend, scripts |
+| `VLLM_BASE_URL` | `http://localhost:8012/v1` | backend, scripts |
+| `VLLM_MODEL_NAME` | `gpt-oss` | backend, scripts |
+| `WATCH_ALLOW_PRIVATE_ENDPOINTS` | `True` | backend |
+| `WATCH_HOST_PATH` | `./watch` | compose |
+| `WATCH_TEMP_DIR` |  | backend |
+| `WHISPER_BEAM_SIZE` | `5` | backend |
+| `WHISPER_MODEL` | `large-v3-turbo` | backend, scripts |
+| `WORKER_DB_MAX_OVERFLOW` | `0` | compose |
+| `WORKER_DB_POOL_SIZE` | `2` | compose |
+| `WORKER_METRICS_PORT` |  | backend |
+| `WS_HANDSHAKES_PER_IP_PER_MINUTE` | `60` | backend |
+| `WS_MAX_SOCKETS_PER_PROCESS` | `2000` | backend |
+| `WS_MAX_SOCKETS_PER_USER` | `20` | backend |
+| `WS_SEND_QUEUE_SIZE` | `100` | backend |
+| `YOUTUBE_COOKIE_BROWSER` |  | backend |
+| `YOUTUBE_COOKIE_FILE` |  | backend |
+| `YOUTUBE_DOWNLOAD_RATE_LIMIT` | `30/h` | backend |
+| `YOUTUBE_PLAYLIST_STAGGER_ENABLED` | `True` | backend |
+| `YOUTUBE_PLAYLIST_STAGGER_INCREMENT` | `5` | backend |
+| `YOUTUBE_PLAYLIST_STAGGER_MAX_SECONDS` | `30` | backend |
+| `YOUTUBE_PLAYLIST_STAGGER_MIN_SECONDS` | `5` | backend |
+| `YOUTUBE_PRE_DOWNLOAD_JITTER_ENABLED` | `True` | backend |
+| `YOUTUBE_PRE_DOWNLOAD_JITTER_MAX_SECONDS` | `15` | backend |
+| `YOUTUBE_PRE_DOWNLOAD_JITTER_MIN_SECONDS` | `2` | backend |
+
+### Admin: edited in the UI
+
+Settings > the page named. A value in `.env` is still honoured until an admin saves one (the database, then `.env`, then the default).
+
+| Name | Default | Read by | Admin page |
+| --- | --- | --- | --- |
+
+### Advanced: `.env` only
+
+Read when a container starts or before the database is up. Add a line to `.env` only to change the default.
+
+| Name | Default | Read by |
+| --- | --- | --- |
+| `API_PREFIX` | `/api` | backend |
+| `APP_VERSION` |  | backend, compose, scripts |
+| `AUTHENTIK_BOOTSTRAP_EMAIL` | `admin@example.com` | compose |
+| `AUTHENTIK_BOOTSTRAP_PASSWORD` | `admin_password` | compose |
+| `AUTHENTIK_DB_PASSWORD` | `authentik-test-only` | compose |
+| `AUTHENTIK_PORT` | `9022` | compose |
+| `AUTHENTIK_SECRET_KEY` | `dev-test-secret-key-not-for-production` | compose |
+| `AWS_DEFAULT_REGION` |  | backend |
+| `AWS_TRANSCRIBE_VOCABULARY_NAME` |  | backend |
+| `BUILD_TIME` |  | backend, scripts |
+| `CELERY_BROKER_URL` |  | backend |
+| `CELERY_RESULT_BACKEND` |  | backend |
+| `CORE_SHA` |  | backend |
+| `DATA_DIR` |  | backend, scripts |
+| `DB_APPLICATION_NAME` |  | backend |
+| `DB_STARTUP_WAIT_S` | `120` | backend |
+| `DEBUG` |  | backend |
+| `DEMO_WORKER_REPLICAS` | `0` | compose |
+| `DEPLOYMENT_EDITION` | `community` | backend |
+| `DETECTED_DEVICE` |  | scripts |
+| `DEV_ACCOUNT_LOCKOUT_DURATION_MINUTES` | `1` | compose |
+| `DEV_ACCOUNT_LOCKOUT_THRESHOLD` | `100` | compose |
+| `DEV_MAX_CONCURRENT_SESSIONS` | `1000` | compose |
+| `DEV_PASSWORD_MAX_AGE_DAYS` | `0` | compose |
+| `DEV_RATE_LIMIT_AUTH_METHODS_PER_MINUTE` | `600` | compose |
+| `DEV_RATE_LIMIT_AUTH_PER_MINUTE` | `120` | compose |
+| `DEV_RATE_LIMIT_DIRECTORY_PER_MINUTE` | `600` | compose |
+| `DEV_RATE_LIMIT_SEARCH_PER_MINUTE` | `300` | compose |
+| `DEV_WS_HANDSHAKES_PER_IP_PER_MINUTE` | `1200` | compose |
+| `DOCKER_RUNTIME` |  | scripts |
+| `EMBEDDINGS_A_DTYPE` | `float32` | compose |
+| `EMBEDDINGS_A_MEM_LIMIT` | `1536m` | compose |
+| `EMBEDDINGS_B_DTYPE` | `float32` | compose |
+| `EMBEDDINGS_B_MEM_LIMIT` | `1536m` | compose |
+| `EMBEDDINGS_CPU_IMAGE` | `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1@sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f` | compose |
+| `EMBEDDINGS_C_DTYPE` | `float32` | compose |
+| `EMBEDDINGS_C_MEM_LIMIT` | `1536m` | compose |
+| `EMBEDDINGS_C_MODEL_ID` |  | compose |
+| `EMBEDDINGS_C_REVISION` |  | compose |
+| `EMBEDDINGS_GPU_IMAGE` | `ghcr.io/huggingface/text-embeddings-inference:86-1.10.1@sha256:097109eeac801e1ddc330d555261715a504517b2b8a9f3c7e30c0a5262d0c0c6` | compose |
+| `ENABLE_BENCHMARK_TIMING` | `False` | backend |
+| `ENABLE_SEGMENT_DEDUP` | `True` | backend |
+| `ENCRYPTION_ALGORITHM_V3` | `AES-256-GCM` | backend |
+| `ENGINE_GPU_B_DECLARED` |  | compose |
+| `ENGINE_GPU_B_DEVICE_ID` |  | compose |
+| `ENGINE_GPU_CARDS` |  | backend, compose |
+| `ENGINE_GPU_C_DECLARED` |  | compose |
+| `ENGINE_GPU_C_DEVICE_ID` |  | compose |
+| `ENGINE_GPU_C_OPERATOR_FILE` | `./engine/config/slots/ot-engine-c.toml` | compose |
+| `ENGINE_GPU_D_DECLARED` |  | compose |
+| `ENGINE_GPU_D_DEVICE_ID` |  | compose |
+| `ENGINE_GPU_D_OPERATOR_FILE` | `./engine/config/slots/ot-engine-d.toml` | compose |
+| `ERASURE_JOURNAL_BACKEND` | `file` | backend |
+| `ERASURE_JOURNAL_OBJECT_PREFIX` | `gdpr/erasure-journal/` | backend |
+| `GIT_SHA` |  | backend, compose, scripts |
+| `KEY` |  | scripts |
+| `KEYCLOAK_ADMIN` | `admin` | compose |
+| `KEYCLOAK_ADMIN_PASSWORD` | `admin` | compose |
+| `KEYCLOAK_PORT` | `8180` | compose |
+| `LDAP_TEST_LDAPS_PORT` | `6360` | compose |
+| `LDAP_TEST_PORT` | `3890` | compose |
+| `LDAP_TEST_UI_PORT` | `17170` | compose |
+| `LLM_TEST_GPU_DEVICE_ID` | `2` | compose |
+| `LLM_TEST_HF_CACHE_PATH` | `/mnt/nas/models/hf_vllm_models` | compose |
+| `LLM_TEST_MODEL` | `Chunity/gemma-4-E4B-it-AWQ-4bit` | compose |
+| `LLM_TEST_OLLAMA_CONTAINER_NAME` | `opentranscribe-llm-test-ollama` | compose |
+| `LLM_TEST_OLLAMA_CTX` | `32768` | compose |
+| `LLM_TEST_OLLAMA_KEEP_ALIVE` | `60m` | compose |
+| `LLM_TEST_OLLAMA_MAX_QUEUE` | `512` | compose |
+| `LLM_TEST_OLLAMA_PARALLEL` | `8` | compose |
+| `LLM_TEST_OLLAMA_PORT` | `5196` | compose |
+| `LLM_TEST_OLLAMA_TAG` | `0.40.13@sha256:b2f0122c476bc9fe7ce679d8bb4bd555351e25e2554eefb156f61cb0a89cf429` | compose |
+| `LLM_TEST_PORT` | `5195` | compose |
+| `LLM_TEST_SERVED_NAME` | `gemma-4-e4b` | compose |
+| `LLM_TEST_VLLM_BATCHED_TOKENS` | `20000` | compose |
+| `LLM_TEST_VLLM_CONTAINER_NAME` | `opentranscribe-llm-test-vllm` | compose |
+| `LLM_TEST_VLLM_EXTRA_ARGS` |  | compose |
+| `LLM_TEST_VLLM_GPU_UTIL` | `0.85` | compose |
+| `LLM_TEST_VLLM_MAX_LEN` | `60000` | compose |
+| `LLM_TEST_VLLM_MAX_SEQS` | `16` | compose |
+| `LLM_TEST_VLLM_TAG` | `gemma4-cu130@sha256:0d152595cd940ea1e0890fa190a37b7a86e3f7f0f5048ac3e2e4c14529fea833` | compose |
+| `LOADTEST_RESULTS_DIR` |  | backend |
+| `MEDIACMS_ALLOWED_HOSTS` |  | backend |
+| `MEDIACMS_VERIFY_SSL` | `true` | backend |
+| `MOCK_ASR_CONTAINER_NAME` | `opentranscribe-mock-asr` | compose |
+| `MOCK_ASR_PORT` | `5198` | compose |
+| `MOCK_ASR_SCENARIO` | `ok` | compose |
+| `MOCK_LLM_CONTAINER_NAME` | `opentranscribe-mock-llm` | compose, scripts |
+| `MOCK_LLM_PORT` | `5199` | compose |
+| `MODELS_DIR` | `/app/models` | backend |
+| `MODEL_BASE_DIR` |  | backend |
+| `NGINX_SERVER_NAME` |  | scripts |
+| `OPENSEARCH_CHUNKS_INDEX` | `transcript_chunks` | backend |
+| `OPENSEARCH_SEARCH_PIPELINE` | `transcript-hybrid-search` | backend |
+| `OPENSEARCH_SPEAKER_INDEX` | `speakers` | backend, scripts |
+| `OPENSEARCH_SUMMARY_INDEX` | `transcript_summaries` | backend |
+| `OPENSEARCH_TRANSCRIPT_INDEX` | `transcripts` | backend |
+| `OPENTRANSCRIBE_TELEMETRY_DEBUG` | `False` | backend |
+| `OTLOAD_BOT_PASSWORD` |  | backend |
+| `OTLOAD_SEED_OWNER_PASSWORD` |  | backend |
+| `OT_DEV_IMAGE_TAG` | `latest` | compose, scripts |
+| `OT_ENGINE_FLEET` |  | backend |
+| `OT_ENGINE_INTERNAL_SECRET_FILE` |  | backend, scripts |
+| `OT_ENGINE_PLAYBACK_MAX_SESSIONS` | `3` | compose |
+| `OT_ENGINE__GPU__DECLARED` |  | scripts |
+| `OT_FOOTPRINT` |  | scripts |
+| `OT_HOME_CPU_CONCURRENCY` | `4` | compose |
+| `OT_HOME_DOCS_REPLICAS` | `1` | compose |
+| `OT_HOME_FLOWER_REPLICAS` | `1` | compose |
+| `OT_HOME_IO_CONCURRENCY` | `8` | compose |
+| `OT_LIVE_TOKEN_KEY_FILE` |  | backend |
+| `OT_VITE_DEBUG` |  | compose |
+| `OVERLAP_MIN_DURATION` | `0.25` | backend |
+| `PASSWORD_MIN_AGE_HOURS` | `24` | backend |
+| `PKI_HTTPS_PORT` | `5182` | compose |
+| `PRELOAD_REDACTION_MODELS` | `False` | backend |
+| `PROJECT_NAME` | `Transcription App` | backend |
+| `PROMETHEUS_MULTIPROC_DIR` |  | backend |
+| `RESTART_PROJECT` |  | scripts |
+| `SEARCH_BOOST_SPEAKER` | `3.0` | backend |
+| `SEARCH_BOOST_TITLE` | `2.0` | backend |
+| `SEARCH_EAGER_GLOBAL_ORDINALS` |  | backend |
+| `SEARCH_FILE_SCORE_BETA` | `0.0` | backend |
+| `SEARCH_HYBRID_BM25_EXACT_ONLY` | `False` | backend |
+| `SEARCH_HYBRID_DISTINCT_GROUPS` |  | backend |
+| `SEARCH_HYBRID_PAGINATION_DEPTH` | `0` | backend |
+| `SEARCH_PROFILE` | `False` | backend |
+| `SEARCH_RECENCY_DECAY` | `0.5` | backend |
+| `SEARCH_RECENCY_ENABLED` | `False` | backend |
+| `SEARCH_RECENCY_SCALE_DAYS` | `180` | backend |
+| `SEARCH_REQUEST_CACHE` | `True` | backend |
+| `SEARCH_SUMMARY_RRF_WEIGHT` | `0.0` | backend |
+| `SKIP_CELERY` |  | backend |
+| `SKIP_S3` |  | backend |
+| `SMB_TEST_PORT` | `4450` | compose |
+| `SPEAKER_ATTRIBUTE_DETECTION_ENABLED` | `True` | backend |
+| `SSL_CERT_FILE` |  | backend |
+| `STEP_CA_PORT` | `9000` | compose |
+| `TASK_HEARTBEAT_INTERVAL_SECONDS` | `30` | backend |
+| `TASK_HEARTBEAT_TTL_SECONDS` | `120` | backend |
+| `TASK_REPLAY_MAX_AGE_SECONDS` | `86400` | backend |
+| `TASK_REPLAY_MAX_ATTEMPTS` | `2` | backend |
+| `TEMP_DIR` |  | backend |
+| `TESTING` |  | backend |
+| `TEST_BCRYPT_ROUNDS` |  | backend |
+| `TRACING_ENABLED` | `False` | backend |
+| `USE_GPU` |  | scripts |
+| `USE_NVIDIA_RUNTIME` |  | scripts |
+| `VITE_SENTRY_DSN` |  | frontend |
+| `VITE_SENTRY_ENVIRONMENT` |  | frontend |
+| `VITE_SENTRY_TRACES_SAMPLE_RATE` |  | frontend |
+| `WATCH_FOLDER_PATH` |  | backend, scripts |
+
+{/*END GENERATED*/}
 
 ## Next Steps
 

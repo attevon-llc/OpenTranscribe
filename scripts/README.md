@@ -99,6 +99,7 @@ fails when it is stale.
 | `scripts/build/generate-acknowledgements.py` | Generate the acknowledgements page and the NOTICE block from ``credits.json``, and check them. |
 | `scripts/build/generate-architecture-diagrams.sh` | Regenerate the interactive architecture diagrams shown at /architecture on the docs site from their checked-in specs. |
 | `scripts/build/generate-engine-model-catalog.py` | Generate or verify ``engine/config/models.gen.json``, the engine's model descriptors. |
+| `scripts/build/generate-env-reference.py` | Generate the environment variable reference from the code (plan 04 ENV-3). |
 | `scripts/build/generate-openapi.py` | Generate or verify the committed OpenAPI schema snapshot (issue #798, step 1). |
 | `scripts/build/generate-pipeline-docs.py` | Generate or verify the docs-site tables that describe the processing pipeline (#1230). |
 | `scripts/build/generate-platform-access-matrix.py` | Regenerate or verify docs/security/platform-access-matrix.tsv (issue #1281). |
@@ -169,6 +170,7 @@ fails when it is stale.
 | `scripts/guards/check_buf_lint.py` | Ratchet guard: ``buf lint`` findings over ``engine/proto`` may not grow. |
 | `scripts/guards/check_cited_paths.py` | A comment that cites a repo file cites one that exists (ratchet, baselined). |
 | `scripts/guards/check_doc_references.py` | Fail when a living doc names a repo path, module, root file or CLI command that does not exist. |
+| `scripts/guards/check_docs_pages.py` | Docs pages ratchet: published routes keep answering, pages stay short, screen pages show a screen. |
 | `scripts/guards/check_docs_vs_code.py` | Docs name only links, settings and routes that exist (ratchet, baselined). |
 | `scripts/guards/check_docstring_ratchet.py` | Ratchet guard: pydocstyle (``D``) findings per file and rule may not grow. |
 | `scripts/guards/check_duplicates.py` | Ratchet for duplicated code (jscpd), keyed by file. |

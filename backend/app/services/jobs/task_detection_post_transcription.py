@@ -99,8 +99,8 @@ class TaskDetectionPostTranscriptionMixin:
         # Batch-fetch existence: files with LLM speaker identifications.
         # ``suggestion_source`` is a LEGACY / best-effort existence proxy for "has LLM
         # speaker ID already run on this file" -- it survives accept/reject (accept/reject
-        # in `api/endpoints/speakers.py`, `_apply_verification_on_display_name` /
-        # `_reject_speaker_suggestion`, deliberately leave this column set for exactly this
+        # in `api/endpoints/speakers/speakers.py`, `_apply_verification_on_display_name`,
+        # deliberately leave this column set for exactly this
         # reader; only `suggested_name`/`confidence` are cleared), but it does NOT survive
         # every write path: a later voice-match or clustering "skip" write can silently
         # overwrite it with a different provenance string, and until issue #620 there was no

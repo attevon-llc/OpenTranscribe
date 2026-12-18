@@ -13,12 +13,7 @@ The bundled object store is Silo, a maintained MinIO fork that keeps the `minio`
 
 ### Credentials
 
-Set strong root credentials in `.env`:
-
-```bash
-MINIO_ROOT_USER=opentranscribe-admin
-MINIO_ROOT_PASSWORD=<generate-a-strong-random-password>
-```
+Set strong `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` in `.env`.
 
 ### Bucket Policy
 
@@ -35,21 +30,7 @@ $DC exec minio sh -c 'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER
 
 ### Encryption at Rest
 
-Server-side encryption (AES-256-GCM) is **on by default**. A production install refuses to start
-until `MINIO_KMS_SECRET_KEY` is set, and the object store itself will not start without it. The
-installer generates one on a fresh install. That key is a MinIO static key, the evaluation default:
-MinIO documents it as for testing only and it cannot be rotated. For production, use MinIO KMS, KES
-or S3 SSE-KMS as described in [Object storage](./object-storage.md#encryption-at-rest). To set the
-static key by hand in `.env`:
-
-```bash
-# Generate a key
-echo "opentranscribe-key:$(openssl rand -base64 32)"
-
-# Add to .env
-MINIO_KMS_SECRET_KEY=opentranscribe-key:<base64-encoded-key>
-MINIO_KMS_AUTO_ENCRYPTION=on
-```
+Server-side encryption (AES-256-GCM) is **on by default**. A production install refuses to start until `MINIO_KMS_SECRET_KEY` is set, and the object store will not start without it; the installer generates one on a fresh install. That is a MinIO static key, the evaluation default (MinIO documents it as for testing only; it cannot be rotated). For production use MinIO KMS, KES or S3 SSE-KMS ([Object storage](./object-storage.md#encryption-at-rest)). To set the static key by hand, generate a value with `echo "opentranscribe-key:$(openssl rand -base64 32)"` and set `MINIO_KMS_SECRET_KEY=<that value>` and `MINIO_KMS_AUTO_ENCRYPTION=on` in `.env`.
 
 **Back the key up with your other secrets**: objects written from then on cannot be read without it.
 Objects stored before encryption was turned on stay readable. To keep storing objects unencrypted on
@@ -66,20 +47,16 @@ data-protection picture, including encrypted backups (`./opentranscribe.sh backu
 
 ### Access Key Rotation
 
-Rotating the root credentials (or any other secret) means recreating the stack, because every service
-reads `.env` once when its container is created. The steps, and which services hold which credential,
-are in [Runbooks: Credential Rotation](./credential-rotation.md#runbook-credential-rotation).
+Rotating a secret means recreating the stack, because every service reads `.env` once at container creation. The steps are in [Runbooks: Credential Rotation](./credential-rotation.md#runbook-credential-rotation).
 
 ### Native AWS S3 Backend (alternative to MinIO)
 
-Object storage is not hardwired to the bundled MinIO container. Setting `STORAGE_BACKEND=s3`
-targets a real regional AWS S3 endpoint (or any S3-compatible provider via `S3_ENDPOINT_URL`)
-instead:
+`STORAGE_BACKEND=s3` targets a regional AWS S3 endpoint (or any S3-compatible provider via `S3_ENDPOINT_URL`) instead of the bundled store:
 
 ```bash
 STORAGE_BACKEND=s3
 S3_REGION=us-east-1
-S3_USE_IAM_ROLE=true   # default: AWS credential chain (env / EKS-IRSA / ECS task role / EC2 instance metadata) -- no static keys, automatic rotation
+S3_USE_IAM_ROLE=true   # default: AWS credential chain (env, IRSA, task role, instance metadata); no static keys
 ```
 
 Set `S3_USE_IAM_ROLE=false` and provide `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` only if the
@@ -150,33 +127,7 @@ needs for media:
 `s3:DeleteObjectTagging` is not needed: releasing a file writes the remaining tag set with
 `s3:PutObjectTagging`.
 
-The Deny counts as enforcing only when it is unconditional apart from the one tag condition:
-`Deny` of `s3:GetObject` (or `s3:Get*`, `s3:*`), to `"*"` or `{"AWS": "*"}`, on `<bucket>/*`,
-with exactly `StringEquals s3:ExistingObjectTag/ot-quarantine = "true"`. Anything narrower (an
-extra condition, a `Not*` element, a named principal, a prefix resource) is reported as
-`enforcement_unverified`, never as enforced.
-
-As statements to add to the identity's policy:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "OpenTranscribeQuarantineTags",
-      "Effect": "Allow",
-      "Action": ["s3:GetObjectTagging", "s3:PutObjectTagging"],
-      "Resource": "arn:aws:s3:::<your-media-bucket>/*"
-    },
-    {
-      "Sid": "OpenTranscribeQuarantinePolicyCheck",
-      "Effect": "Allow",
-      "Action": "s3:GetBucketPolicy",
-      "Resource": "arn:aws:s3:::<your-media-bucket>"
-    }
-  ]
-}
-```
+The Deny counts as enforcing only when it is unconditional apart from the one tag condition: `Deny` of `s3:GetObject` (or `s3:Get*`, `s3:*`) to `"*"` or `{"AWS": "*"}` on `<bucket>/*`, with exactly `StringEquals s3:ExistingObjectTag/ot-quarantine = "true"`. Anything narrower (an extra condition, a `Not*` element, a named principal, a prefix resource) is reported as `enforcement_unverified`, never as enforced.
 
 At startup on `STORAGE_BACKEND=s3` the backend checks both halves and never refuses to start:
 
@@ -193,32 +144,16 @@ At startup on `STORAGE_BACKEND=s3` the backend checks both halves and never refu
 
 #### What a quarantine reports
 
-A quarantine always takes the file down in the database, so every list, page, search and new
-URL hides it straight away, even when storage refuses the tag. Whether links that were **already
-issued** stop working is reported, never assumed:
+A quarantine always takes the file down in the database, so every list, page, search and new URL hides it at once, even when storage refuses the tag. Whether already-issued links stop working is reported, never assumed:
 
-- The API response (`POST /api/admin/files/{uuid}/quarantine` and the release route) carries
-  `presign_revoked` (or `presign_tag_cleared` on release) and a `media_revocation` object:
-  `complete`, a `reason` (`tag_write_failed`, `enforcement_missing`, `enforcement_unverified`,
-  `tag_clear_failed`, `copy_removal_failed`), `enforcement` (`presign_identity` on the bundled store, `bucket_policy`, `none`, `unknown`),
-  `missing_permissions`, `exposure_seconds` and one entry per object, including each download
-  render or export deleted from the cache bucket.
-- The organization-admin routes return only `action`, `complete`, `exposure_seconds` and a
-  generic `reason` (`revocation_incomplete` or `restore_incomplete`), still with status 200.
-- The audit event has outcome `partial` instead of `success`. On a personal file it records the
-  same fields; on an organization's file, whose audit log that organization's admins can read
-  and export, it records only `complete` and the generic reason, and the storage detail is in
-  the backend log.
-- The backend logs an ERROR naming the missing actions, and the admin UI shows a warning instead
-  of a plain success.
+- The API response (`POST /api/admin/files/{uuid}/quarantine`, and release) carries `presign_revoked` (`presign_tag_cleared` on release) and a `media_revocation` object: `complete`, a `reason` (`tag_write_failed`, `enforcement_missing`, `enforcement_unverified`, `tag_clear_failed`, `copy_removal_failed`), `enforcement` (`presign_identity`, `bucket_policy`, `none`, `unknown`), `missing_permissions`, `exposure_seconds` and one entry per object.
+- Organization-admin routes return only `action`, `complete`, `exposure_seconds` and a generic `reason` (`revocation_incomplete` or `restore_incomplete`), still with status 200.
+- The audit event has outcome `partial` instead of `success`. A personal file records the same fields; an organization's file, whose log its admins can read, records only `complete` and the generic reason (detail is in the backend log).
+- The backend logs an ERROR naming the missing actions, and the admin UI shows a warning.
 
 #### Verify that an issued URL stops working
 
-With a test file you are allowed to take down, signed in as an administrator (`$COOKIES` holds
-the session cookie, `$CSRF` the CSRF token sent as `X-CSRF-Token`, `$HOST` your site, `$FILE` the
-file's UUID). A quarantine takes the request body fields `reason` and exactly one of
-`notice_uuid` or `operator_action_reason`, and places a legal hold unless you pass
-`"legal_hold": false`; the release body's `clear_legal_hold` defaults to `true`:
+With a test file you may take down, signed in as an administrator (`$COOKIES` the session cookie, `$CSRF` the token sent as `X-CSRF-Token`, `$HOST` your site, `$FILE` the file UUID). A quarantine body takes `reason` and exactly one of `notice_uuid` or `operator_action_reason`, and places a legal hold unless `"legal_hold": false`; the release body's `clear_legal_hold` defaults to `true`:
 
 ```bash
 # 1. Issue a media URL and fetch it the way the player does
@@ -240,15 +175,10 @@ curl -s -b "$COOKIES" -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/jso
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Range: bytes=0-1' "$URL"     # 206
 ```
 
-If step 2 prints `false`, `media_revocation.reason` and `missing_permissions` say what to fix,
-and step 3 will still return 206 until you do. The quarantine is audited like any other, so use a
-file and a reason you are happy to keep in the history. On the bundled store the same steps work
-without any bucket policy, because the restricted signing identity enforces the tag.
+If step 2 prints `false`, `media_revocation.reason` and `missing_permissions` say what to fix, and step 3 still returns 206 until you do. The quarantine is audited, so use a file and reason you are happy to keep in the history. On the bundled store the steps work without a bucket policy.
 
 :::note[AWS S3's 5 GiB single-PUT ceiling]
 MinIO accepts a single-PUT object up to 5 TiB; AWS S3 rejects one above 5 GiB. On
 `STORAGE_BACKEND=s3`, uploads above that size are always routed through the multipart path, so
 this only affects very large source files, not typical media uploads.
 :::
-
----

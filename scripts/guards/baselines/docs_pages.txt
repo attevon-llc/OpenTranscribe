@@ -88,11 +88,9 @@ image::user-guide/managing-files	1	Page created by an AUD-10 split or block move
 long::developer-guide/privacy-purge-and-retention	214	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::developer-guide/ratchet-guards	224	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::developer-guide/release-rehearsals	366	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::operations/hardening-data-stores	229	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/restore	213	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/runbooks-data-stores	395	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/runbooks-processing	280	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::operations/s3-quarantine	254	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/scheduled-backups	276	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/upgrading-to-0-7-0-api	228	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/upgrading-to-0-7-0-compose	211	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot

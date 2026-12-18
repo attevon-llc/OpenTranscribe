@@ -15,11 +15,15 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from typing import Any
 
+from sqlalchemy import any_
+from sqlalchemy import bindparam
 from sqlalchemy import func
 from sqlalchemy import literal
 from sqlalchemy import select
 from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import UUID
 
 from app.models.live_session import LiveSession
 from app.models.media import MediaFile
@@ -168,7 +172,8 @@ def pending_assemblies(db: Session, file_uuids: Sequence[uuid_pkg.UUID]) -> list
         select(LiveSession.id, LiveSession.uuid, LiveSession.ended_at, LiveSession.archive)
         .join(MediaFile, MediaFile.id == LiveSession.media_file_id)
         .where(
-            MediaFile.uuid.in_(list(file_uuids)),
+            MediaFile.uuid
+            == any_(bindparam("keys", list(file_uuids), type_=ARRAY(UUID(as_uuid=True)))),
             LiveSession.state.in_(("ended", "abandoned")),
             func.coalesce(LiveSession.end_reason, "") != "revoked",
             func.coalesce(MediaFile.storage_path, "") == "",

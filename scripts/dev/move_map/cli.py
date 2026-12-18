@@ -159,17 +159,22 @@ def rewritten(
     return changed, lost, review
 
 
-def select(rows: list[Row], work_item: str | None, under: str | None) -> list[Row]:
-    """The rows of one work item (all when None), narrowed to the old paths under a prefix."""
+def select(
+    rows: list[Row], work_item: str | None, under: str | None, into: str | None = None
+) -> list[Row]:
+    """The rows of one work item (all when None), narrowed by an old and a new path prefix."""
     return [
         row
         for row in rows
         if (work_item is None or row.work_item == work_item)
         and (under is None or row.old.startswith(under))
+        and (into is None or row.new.startswith(into))
     ]
 
 
-def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
+def apply(
+    tree: Tree, work_item: str, under: str | None, dry_run: bool, into: str | None = None
+) -> int:
     """``--rows``: move what is not moved yet, then rewrite every reference to the rows' old paths.
 
     Rows that are already applied are not moved again, and references to their old paths are
@@ -177,7 +182,7 @@ def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
     the job instead of failing.
     """
     files = tree.tracked()
-    selected = select(tree.rows, work_item, under)
+    selected = select(tree.rows, work_item, under, into)
     pending, applied, problems = split_by_state(selected, set(files))
     problems += destination_problems(tree, pending)
     if problems:
@@ -299,6 +304,9 @@ def main(argv: list[str] | None, usage: str) -> int:
     parser.add_argument(
         '--under', metavar='PREFIX', help='with --rows: only rows whose OLD path starts so'
     )
+    parser.add_argument(
+        '--into', metavar='PREFIX', help='with --rows: only rows whose NEW path starts so'
+    )
     parser.add_argument('--dry-run', action='store_true', help='with --rows: print, change nothing')
     parser.add_argument(
         '--repo', type=Path, default=Path.cwd(), help='checkout to work in (default: here)'
@@ -331,4 +339,4 @@ def main(argv: list[str] | None, usage: str) -> int:
         return rehearse.run(
             options.repo, items, lambda copy, arguments: main(['--repo', str(copy), *arguments], '')
         )
-    return apply(tree, options.rows, options.under, options.dry_run)
+    return apply(tree, options.rows, options.under, options.dry_run, options.into)

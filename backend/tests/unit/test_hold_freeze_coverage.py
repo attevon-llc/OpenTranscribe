@@ -180,8 +180,8 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
         "tasks/redaction/redaction_task.py::_dispatch_reindex",
     ),
     # W46-W49, W51: guarded before the freeze, now through the shared helper.
-    _r("summaries/summarization.py::delete_summary"): (
-        _r("summaries/summarization.py::delete_summary"),
+    _r("summaries/summary_access.py::delete_summary"): (
+        _r("summaries/summary_access.py::delete_summary"),
     ),
     _r("files/__init__.py::reprocess_media_file"): (
         _r("files/reprocess.py::process_file_reprocess"),
@@ -546,7 +546,7 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "chat/messages.py::regenerate",
             "chat/messages.py::edit_message",
             "chat/messages.py::cancel_message",
-            "chat/messages.py::estimate_context",
+            "chat/budget.py::estimate_context",
             "chat/projects.py::create_project",
             "chat/projects.py::update_project",
             "chat/projects.py::delete_project",

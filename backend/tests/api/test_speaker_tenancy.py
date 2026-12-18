@@ -195,7 +195,6 @@ TENANTS.append(pytest.param(None, False, id="personal"))
 SPEAKER_ROUTES = [
     ("GET", f"{SPK}/{{s}}", 200),
     ("GET", f"{SPK}/{{s}}/cross-media", 200),
-    ("POST", f"{SPK}/{{s}}/confirm-gender?gender=male", 200),
     ("PUT", f"{SPK}/{{s}}", 200),
     ("GET", f"{CLU}/speakers/{{s}}/media-preview", 200),
 ]

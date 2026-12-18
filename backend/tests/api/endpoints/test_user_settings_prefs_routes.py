@@ -11,10 +11,6 @@ Split out of ``test_user_settings_routes.py`` to keep both files inside the repo
 * **``*/system-defaults``** — these read coded constants in ``app/core/constants.py``
   and DB-backed ``SystemSettings``, never ``.env`` and never the caller's own rows.
   Each is asserted to be unmoved by a per-user PUT.
-
-``/speaker-attributes/system-defaults`` is the one that layers DB over env, so it gets
-a matched pair: env decides when the DB is silent, and the DB wins when it is not —
-same code path, opposite outcome, driven only by the stubbed settings map.
 """
 
 from __future__ import annotations

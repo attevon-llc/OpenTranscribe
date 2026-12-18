@@ -49,7 +49,7 @@ def _reembed_degraded_files(self: Any, triggered_by: int, limit: int = 500) -> d
     Args:
         triggered_by: The admin user id who requested this run (recorded on the Task row;
             this is a corpus-wide operation with no single owning file, hence the
-            ``media_file_id=None`` widening in ``task_utils.create_task_record``).
+            ``media_file_id=None`` widening in ``task_status.create_task_record``).
         limit: Maximum number of distinct files to survey/dispatch in one call — a
             maintenance knob bounding queue impact, not a target to hit.
 

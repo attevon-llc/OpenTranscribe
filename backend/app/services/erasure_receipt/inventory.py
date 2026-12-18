@@ -17,11 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func
-from sqlalchemy import select
-from sqlalchemy import table
-from sqlalchemy import text
-
+from app.services.erasure_receipt.store_queries import count_rows
 from app.services.erasure_receipt.stores_external import EXTERNAL_STORES
 from app.services.erasure_receipt.stores_pg import PG_STORES
 from app.services.erasure_receipt.stores_pg import Disposition
@@ -54,7 +50,6 @@ def _pg_counter(store: PgStore) -> Counter:
         clause = store.where[scope.kind]
         if store.exclude_held:
             clause = f"({clause}) AND id <> ALL(CAST(:held AS integer[]))"
-        statement = select(func.count()).select_from(table(store.table)).where(text(clause))
         binds = {
             "uid": scope.user_id,
             "org": scope.organization_id,
@@ -62,7 +57,7 @@ def _pg_counter(store: PgStore) -> Counter:
             "sids": captured.speaker_ids,
             "held": captured.held_file_ids,
         }
-        return int(db.execute(statement, binds).scalar_one() or 0)
+        return count_rows(db, store.table, clause, binds)
 
     return count
 

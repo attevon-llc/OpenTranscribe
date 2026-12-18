@@ -30,12 +30,9 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 from typing import Any
 
-from sqlalchemy import delete
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models.privacy_purge_pending import PrivacyPurgePending
+from app.services.privacy import purge_pending_queries as q
 from app.services.privacy import purge_report
 from app.services.privacy import purge_scope
 
@@ -64,20 +61,16 @@ def record(db: Session, task_id: str, scope: PurgeScope, cluster_uuids: Iterable
     not ended), or merges the ids into it.
     """
     ids = list(dict.fromkeys(str(u) for u in cluster_uuids))
-    existing = db.get(PrivacyPurgePending, task_id, with_for_update=True)
+    existing = q.get_row(db, task_id, for_update=True)
     if existing is not None:
         existing.cluster_uuids = list(dict.fromkeys([*existing.cluster_uuids, *ids]))
         return
-    db.execute(
-        insert(PrivacyPurgePending)
-        .values(task_id=task_id, scope=scope.to_payload(), cluster_uuids=ids)
-        .on_conflict_do_nothing(index_elements=["task_id"])
-    )
+    q.insert_row(db, task_id, scope.to_payload(), ids)
 
 
 def cluster_uuids(db: Session, task_id: str) -> list[str]:
     """The ids the purge's row still lists ([] when there is no row)."""
-    row = db.get(PrivacyPurgePending, task_id)
+    row = q.get_row(db, task_id)
     return list(row.cluster_uuids) if row is not None else []
 
 
@@ -93,9 +86,9 @@ def settle(
     db = session_factory()
     try:
         if final and not remaining:
-            db.execute(delete(PrivacyPurgePending).where(PrivacyPurgePending.task_id == task_id))
+            q.delete_rows(db, [task_id])
         else:
-            row = db.get(PrivacyPurgePending, task_id, with_for_update=True)
+            row = q.get_row(db, task_id, for_update=True)
             if row is not None:
                 row.cluster_uuids = remaining
         db.commit()
@@ -115,20 +108,7 @@ class _Due:
 
 
 def _due_rows(db: Session, now: datetime, grace_seconds: float) -> list[_Due]:
-    from app.models.media import Task
-
     cutoff = now - timedelta(seconds=grace_seconds)
-    rows = db.execute(
-        select(PrivacyPurgePending, Task.status)
-        .outerjoin(Task, Task.id == PrivacyPurgePending.task_id)
-        .where(PrivacyPurgePending.created_at <= cutoff)
-        .where(
-            (PrivacyPurgePending.last_reverify_at.is_(None))
-            | (PrivacyPurgePending.last_reverify_at <= cutoff)
-        )
-        .order_by(PrivacyPurgePending.created_at, PrivacyPurgePending.task_id)
-        .limit(REVERIFY_BATCH)
-    ).all()
     return [
         _Due(
             task_id=row.task_id,
@@ -136,7 +116,7 @@ def _due_rows(db: Session, now: datetime, grace_seconds: float) -> list[_Due]:
             cluster_uuids=list(row.cluster_uuids),
             task_active=status in _ACTIVE_TASK_STATUSES,
         )
-        for row, status in rows
+        for row, status in q.due_rows(db, cutoff, REVERIFY_BATCH)
     ]
 
 
@@ -170,62 +150,67 @@ def reverify(
         db.close()
 
     summary = {"rows": len(due), "finished": 0, "remaining": 0, "interrupted": 0}
-    for item in due:
-        errors: list[dict[str, Any]] = []
-        doc_ids = [f"cluster_{u}" for u in item.cluster_uuids]
-        deleted = (
-            delete_speaker_docs_by_ids(doc_ids, errors=errors, label="purge re-verify")
-            if doc_ids
-            else 0
-        )
-        left = count_speaker_docs_by_ids(doc_ids, errors=errors) if doc_ids else 0
+    finished: list[str] = []
+    owing: list[str] = []
+    try:
+        for item in due:
+            errors: list[dict[str, Any]] = []
+            doc_ids = [f"cluster_{u}" for u in item.cluster_uuids]
+            deleted = (
+                delete_speaker_docs_by_ids(doc_ids, errors=errors, label="purge re-verify")
+                if doc_ids
+                else 0
+            )
+            left = count_speaker_docs_by_ids(doc_ids, errors=errors) if doc_ids else 0
 
-        db = session_factory()
-        try:
-            if left == 0:
-                db.execute(
-                    delete(PrivacyPurgePending).where(PrivacyPurgePending.task_id == item.task_id)
-                )
+            (finished if left == 0 else owing).append(item.task_id)
+
+            summary["finished" if left == 0 else "remaining"] += 1
+            if item.task_active:
+                summary["interrupted"] += 1
+                _report_interrupted(item.task_id, session_factory)
+
+            residual = Residual()
+            if left is None:
+                residual.unverified.append("cluster_docs")
             else:
-                row = db.get(PrivacyPurgePending, item.task_id, with_for_update=True)
-                if row is not None:
-                    row.reverify_attempts = int(row.reverify_attempts or 0) + 1
-                    row.last_reverify_at = now
-            db.commit()
-        except Exception:
-            db.rollback()
-            logger.exception("privacy purge re-verify %s: could not update its row", item.task_id)
-        finally:
-            db.close()
-
-        summary["finished" if left == 0 else "remaining"] += 1
-        if item.task_active:
-            summary["interrupted"] += 1
-            _report_interrupted(item.task_id, session_factory)
-
-        residual = Residual()
-        if left is None:
-            residual.unverified.append("cluster_docs")
-        else:
-            residual.counts["cluster_docs"] = left
-        outcome = purge_scope.TargetOutcome(residual=residual)
-        outcome.counts[purge_scope.OPENSEARCH]["cluster_docs_deleted"] = deleted
-        if item.task_active:
-            reason: str | None = INTERRUPTED
-        else:
-            reason = None if residual.ok else "residual"
-        purge_report.audit_purge(
-            scope=purge_scope.PurgeScope.from_payload(item.scope),
-            targets=[purge_scope.VOICEPRINTS],
-            phase="reverify",
-            actor_user_id=None,
-            actor_username=None,
-            outcome=AuditOutcome.FAILURE if reason else AuditOutcome.SUCCESS,
-            task_id=item.task_id,
-            outcomes={purge_scope.VOICEPRINTS: outcome},
-            reason=reason,
-        )
+                residual.counts["cluster_docs"] = left
+            outcome = purge_scope.TargetOutcome(residual=residual)
+            outcome.counts[purge_scope.OPENSEARCH]["cluster_docs_deleted"] = deleted
+            if item.task_active:
+                reason: str | None = INTERRUPTED
+            else:
+                reason = None if residual.ok else "residual"
+            purge_report.audit_purge(
+                scope=purge_scope.PurgeScope.from_payload(item.scope),
+                targets=[purge_scope.VOICEPRINTS],
+                phase="reverify",
+                actor_user_id=None,
+                actor_username=None,
+                outcome=AuditOutcome.FAILURE if reason else AuditOutcome.SUCCESS,
+                task_id=item.task_id,
+                outcomes={purge_scope.VOICEPRINTS: outcome},
+                reason=reason,
+            )
+    finally:
+        _settle_rows(session_factory, finished, owing, now)
     return summary
+
+
+def _settle_rows(
+    session_factory: Callable[[], Session], finished: list[str], owing: list[str], now: datetime
+) -> None:
+    """One statement each: drop the rows whose documents are gone, count an attempt on the rest."""
+    db = session_factory()
+    try:
+        q.delete_rows(db, finished)
+        q.bump_reverify(db, owing, now)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("privacy purge re-verify: could not update its rows")
+    finally:
+        db.close()
 
 
 def _report_interrupted(task_id: str, session_factory: Callable[[], Session]) -> None:

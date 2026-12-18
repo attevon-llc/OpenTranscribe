@@ -124,7 +124,6 @@ def list_asr_settings(
         "shared_configs": [
             _config_to_dict(c, owner=owners.get(c.user_id), is_own=False) for c in shared_configs
         ],
-        "active_config_id": active_config_id,
         "active_config_uuid": active_uuid,
     }
 

@@ -287,7 +287,6 @@ class UserASRSettingsUpdate(BaseModel):
 
 
 class UserASRSettingsResponse(UserASRSettingsBase):
-    id: int
     uuid: UUID
     has_api_key: bool
     has_access_key_id: bool = False
@@ -308,7 +307,6 @@ class UserASRSettingsResponse(UserASRSettingsBase):
 class ASRSettingsList(BaseModel):
     configs: list[UserASRSettingsResponse]
     shared_configs: list[UserASRSettingsResponse] = []
-    active_config_id: int | None = None
     active_config_uuid: UUID | None = None
 
 

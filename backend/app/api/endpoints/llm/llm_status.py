@@ -49,7 +49,6 @@ async def get_llm_status(
             logger.error("LLM settings could not be read for status check", exc_info=True)
             return {
                 "available": False,
-                "user_id": user_id,
                 "provider": None,
                 "model": None,
                 "context_window": None,
@@ -61,7 +60,6 @@ async def get_llm_status(
         # depend on /api/llm-settings/status, which is unmounted without llm.user_settings.
         status_info: dict[str, Any] = {
             "available": is_available,
-            "user_id": user_id,
             "context_window": None,
         }
 
@@ -114,7 +112,6 @@ async def get_llm_status(
         logger.exception(f"Error checking LLM status: {e}")
         return {
             "available": False,
-            "user_id": user_id,
             "provider": None,
             "model": None,
             "context_window": None,

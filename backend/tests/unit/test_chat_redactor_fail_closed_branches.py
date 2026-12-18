@@ -17,7 +17,7 @@ under-masked text towards the provider and every existing test stayed green.
   cached spans instead of falling through to the inline masker.
 * A chunk whose gather raised: passed through, or returned raw, instead of withheld.
 
-Masking itself is the REAL ``RedactionService.mask_segment``; only the session, the
+Masking itself is the REAL ``read_mask.mask_segment``; only the session, the
 policy resolve and (where named) the detector are stand-ins.
 """
 
@@ -242,7 +242,7 @@ def test_a_digest_sentence_whose_masking_raises_contributes_nothing():
         return text, []
 
     with patch(
-        "app.services.redaction.service.RedactionService.mask_segment",
+        "app.services.redaction.read_mask.mask_segment",
         side_effect=_mask_segment,
     ):
         masked, _detector = _mask_digest(db, f"{CLEAN} {LEAKY}")

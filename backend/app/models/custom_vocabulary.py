@@ -9,6 +9,7 @@ all supported ASR providers:
 Supported domains: medical, legal, corporate, government, technical, general
 """
 
+import uuid as uuid_pkg
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -19,6 +20,7 @@ from sqlalchemy import Index
 from sqlalchemy import Integer
 from sqlalchemy import String
 from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
@@ -26,6 +28,7 @@ from sqlalchemy.sql import func
 
 from app.db.base import Base
 from app.models.ownership import OwnerSinceMixin
+from app.utils.uuid7 import uuid7
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -39,6 +42,13 @@ class CustomVocabulary(OwnerSinceMixin, Base):
     __tablename__ = "custom_vocabulary"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    # The public id (v504): the API names a term by it, never by ``id``.
+    uuid: Mapped[uuid_pkg.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=uuid7,
+        server_default=text("gen_random_uuid()"),
+    )
     user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
     )
@@ -79,6 +89,7 @@ class CustomVocabulary(OwnerSinceMixin, Base):
         # Composite index for the hot query in _run_cloud_asr_pipeline:
         #   WHERE (user_id = :uid OR user_id IS NULL) AND is_active = TRUE
         Index("ix_custom_vocabulary_user_active", "user_id", "is_active"),
+        Index("uq_custom_vocabulary_uuid", "uuid", unique=True),
     )
 
     @property

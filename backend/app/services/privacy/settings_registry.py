@@ -26,13 +26,11 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 
-from sqlalchemy import select
-
 import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.core.env import parse_bool
-from app.models.system_settings import SystemSettings
 from app.models.voiceprint_consent_record import LAWFUL_BASES
+from app.services.privacy import settings_queries
 from app.services.privacy.settings_bounds import PrivacySettingsBounds
 from app.services.privacy.settings_bounds import SettingValue
 from app.services.privacy.settings_bounds import resolve_bounds
@@ -302,10 +300,7 @@ def _clamp(setting: PrivacySetting, value: SettingValue, bounds: PrivacySettings
 
 def read_privacy_settings(db: Session, organization_id: int | None = None) -> PrivacySettings:
     """Every privacy setting, one query, parsed with the coded defaults and clamped to bounds."""
-    rows = db.execute(
-        select(SystemSettings.key, SystemSettings.value).where(SystemSettings.key.in_(list(BY_KEY)))
-    ).all()
-    stored = {str(k): (None if v is None else str(v)) for k, v in rows}
+    stored = settings_queries.stored_values(db, BY_KEY)
     bounds = resolve_bounds(db, organization_id, restricting_keys=RESTRICTING_KEYS)
     values = {s.key: _clamp(s, parse_value(s, stored.get(s.key)), bounds) for s in PRIVACY_SETTINGS}
     return PrivacySettings(values=values, bounds=bounds)

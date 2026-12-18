@@ -43,6 +43,12 @@ class _NoRows:
     def first(self):
         return None
 
+    def execute(self, *_args, **_kwargs):
+        return self
+
+    def all(self):
+        return []
+
 
 def _caller(role: str):
     return SimpleNamespace(

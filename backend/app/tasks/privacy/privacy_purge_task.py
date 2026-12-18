@@ -41,7 +41,7 @@ from app.core.queues import UtilityPriority
 from app.core.task_policy import OneShotTask
 from app.db.base import SessionLocal
 from app.db.session_utils import session_scope
-from app.models.user import User
+from app.services.accounts.user_queries import get_user_by_id
 from app.services.jobs.task_status import update_task_status
 from app.services.privacy import purge
 from app.services.privacy import purge_pending
@@ -144,7 +144,7 @@ def privacy_purge_task(
         blocked = purge.targets_still_enabled(db, purge_scope, wanted, purge_reason=purge_reason)
         # Re-checked here, not only at request time: a hold can be placed while the task waits.
         guarded_scope = guard_files_scope(db, purge_scope)
-        actor = db.get(User, actor_user_id) if actor_user_id is not None else None
+        actor = get_user_by_id(db, actor_user_id) if actor_user_id is not None else None
         username = str(actor.email) if actor is not None else None
 
     def audit(

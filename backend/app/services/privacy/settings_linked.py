@@ -19,8 +19,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from sqlalchemy import text
-
 from app.core.capabilities import capability_enabled
 from app.core.config import settings
 from app.core.constants.accounts import LEGAL_ACCEPTANCE_RETENTION_DAYS_KEY
@@ -36,6 +34,7 @@ from app.services.audit.content_audit import CONTENT_ACCESS_CAPABILITY
 from app.services.organizations import removed_member_service
 from app.services.privacy import scheduled_erasure_service
 from app.services.privacy import self_erasure_service
+from app.services.privacy import settings_queries
 from app.services.system.system_settings_service import get_retention_config
 from app.services.system.system_settings_service import get_setting_bool
 from app.services.system.system_settings_service import set_setting
@@ -101,8 +100,7 @@ LINKED_BY_KEY: dict[str, LinkedSetting] = {s.key: s for s in LINKED_SETTINGS}
 
 
 def _legal_acceptance_retention_days(db: Session) -> int:
-    # The database function v451 created is the one place the default and the floor apply.
-    return int(db.execute(text("SELECT legal_acceptance_retention_days()")).scalar_one())
+    return settings_queries.legal_acceptance_retention_days(db)
 
 
 def _chat_retention_days(db: Session) -> int:

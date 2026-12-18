@@ -505,7 +505,7 @@ def test_list_email_configs_non_admin_403(client, user_token_headers):
 def test_list_email_configs_admin_200(client, super_admin_token_headers):
     response = client.get("/api/watch-sources/email-configs", headers=super_admin_token_headers)
     assert response.status_code == status.HTTP_200_OK
-    assert "configs" in response.json()
+    assert "items" in response.json()
 
 
 # ---------------------------------------------------------------------------

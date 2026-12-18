@@ -1,16 +1,17 @@
+---
 name: Deploy Documentation
 
-on:
+"on":
   push:
     branches:
       - master
       - main
     paths:
-      - 'docs-site/**'
-      - '.github/workflows/deploy-docs.yml'
+      - "docs-site/**"
+      - ".github/workflows/deploy-docs.yml"
       # The homepage version badge is read from VERSION at build time, so a release
       # bump has to redeploy the site or the badge stays on the previous version.
-      - 'VERSION'
+      - "VERSION"
   # No pull_request trigger. Issue #793 added one because a broken Docusaurus build was only
   # caught by a failed deploy after merge; that hole is now closed by the `docs-build` pre-push
   # hook, which CI's pre-commit.yml runs in its pre-push leg on every PR that touches docs-site
@@ -25,7 +26,7 @@ on:
   # the org forbids Actions from creating pull requests, so four consecutive scheduled
   # runs failed at `gh pr create` after successfully regenerating and pushing.
   schedule:
-    - cron: '17 6 * * *'
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 # Granted per job: `build` only reads, `deploy` is the only job that may publish.
@@ -56,7 +57,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The homepage badge (docusaurus.config.ts's isUnpublishedVersion, issue #686)
           # derives "is VERSION ahead of the newest release tag" from local git tag
@@ -69,7 +70,7 @@ jobs:
         uses: ./.github/actions/setup-frontend-node
         with:
           directory: docs-site
-          install: 'true'
+          install: "true"
 
       # Regenerate, never commit. src/pages/roadmap.tsx imports the JSON at build time,
       # so generating it here means the PUBLISHED page is derived from the tracker at
@@ -97,7 +98,7 @@ jobs:
         run: npm run build
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: docs-site/build
 
@@ -119,4 +120,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -58,10 +58,10 @@ usage() {
     sed -n '2,/^set -uo pipefail/p' "$SCRIPT_PATH" | sed -e '/^set -uo/d' -e 's/^# \{0,1\}//'
 }
 
-die() {
-    echo "cleanup-test-leftovers: $1" >&2
-    exit "${2:-2}"
-}
+# shellcheck source=scripts/lib/log.sh
+source "$REPO_ROOT/scripts/lib/log.sh"
+OT_LOG_TAG=cleanup-test-leftovers
+OT_DIE_EXIT=2
 
 is_count() {
     case "${1:-}" in
@@ -229,7 +229,7 @@ resolve_stack() {
 
 # ------------------------------------------------------------------------------------ a pass
 
-log() {
+append_log() {
     mkdir -p "$STATE_DIR"
     printf '%s\n' "$1" >>"$LOG_FILE"
 }
@@ -289,7 +289,7 @@ run_pass() {
     rc=$?
     exec {pass_lock_fd}>&-
     summary="$(printf '%s\n' "$output" | summarize "$py")"
-    log "[$started] $PROJECT (planes $SWEEP_PLANES, age floor ${MIN_AGE_MINUTES}m, exit $rc): $verb: $summary"
+    append_log "[$started] $PROJECT (planes $SWEEP_PLANES, age floor ${MIN_AGE_MINUTES}m, exit $rc): $verb: $summary"
     printf '%s\n' "$output" | sed -n '/--- JSON report ---/q;p' >>"$LOG_FILE"
     echo "[$started] $PROJECT: $verb: $summary (exit $rc; details in $LOG_FILE)"
     [ "$rc" -eq 0 ] || return 1
@@ -327,7 +327,7 @@ loop() {
     printf '%s\n' "$$" >"$PID_FILE"
     trap 'stopping=true; if [ -n "$sleeper" ]; then kill -TERM "$sleeper" 2>/dev/null; fi' TERM INT
     trap 'if [ "$(read_pid)" = "$$" ]; then rm -f "$PID_FILE"; fi' EXIT
-    log "[$(date '+%Y-%m-%d %H:%M:%S')] loop started (pid $$, every ${INTERVAL_MINUTES}m)"
+    append_log "[$(date '+%Y-%m-%d %H:%M:%S')] loop started (pid $$, every ${INTERVAL_MINUTES}m)"
     while ! $stopping; do
         run_pass || true
         $stopping && break
@@ -336,7 +336,7 @@ loop() {
         wait "$sleeper" 2>/dev/null || true
         sleeper=""
     done
-    log "[$(date '+%Y-%m-%d %H:%M:%S')] loop stopped (pid $$)"
+    append_log "[$(date '+%Y-%m-%d %H:%M:%S')] loop stopped (pid $$)"
 }
 
 case "$MODE" in

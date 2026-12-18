@@ -171,3 +171,27 @@ def user_uuid(db: Session, user_id: int) -> str | None:
     """The account's uuid (the key of its access-token revocation epoch), or ``None``."""
     row = db.query(User.uuid).filter(User.id == user_id).first()
     return str(row[0]) if row else None
+
+
+def any_session_of_user_uuid(db: Session, user_uuid: str) -> RefreshToken | None:
+    """One session row of the account with this uuid, spent or live; ``None`` when it has none."""
+    return (
+        db.query(RefreshToken)
+        .join(User, User.id == RefreshToken.user_id)
+        .filter(User.uuid == user_uuid)
+        .first()
+    )
+
+
+def live_session_of_user_uuid(db: Session, user_uuid: str, now: datetime) -> RefreshToken | None:
+    """One unrevoked, unexpired session of the account with this uuid, or ``None``."""
+    return (
+        db.query(RefreshToken)
+        .join(User, User.id == RefreshToken.user_id)
+        .filter(
+            User.uuid == user_uuid,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
+        )
+        .first()
+    )

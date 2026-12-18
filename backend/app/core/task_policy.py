@@ -137,7 +137,6 @@ TASK_POLICY_EXCEPTIONS: Final[dict[str, PolicyException]] = {
         "soft_time_limit",
         "time_limit",
     ),
-    "media.generate_waveform": _exception(_MANUAL, "max_retries", "default_retry_delay"),
     "media.pre_render_playback": _exception(_POLL, "max_retries"),
     "media.purge_playback_cache": _exception(
         "a short, bounded wait for the playback service: 5 s up to 300 s, 10 retries; also retries "

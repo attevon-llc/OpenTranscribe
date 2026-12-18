@@ -64,10 +64,10 @@ usage() {
     sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
 }
 
-die() {
-    echo "ERROR: $*" >&2
-    exit "${2:-2}"
-}
+# shellcheck source=scripts/lib/log.sh
+source "$PROJECT_ROOT/scripts/lib/log.sh"
+OT_LOG_TAG=ERROR
+OT_DIE_EXIT=2
 
 # Prints one command, shell-quoted, as a dry run shows it.
 show() {

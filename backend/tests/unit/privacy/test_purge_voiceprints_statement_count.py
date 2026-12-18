@@ -3,7 +3,7 @@
 The relational half used to delete each emptied promoted cluster with its own statement, and ran
 its cluster steps once per 5,000-id chunk: statements grew with the data. They are set-based now
 (``id = ANY(array)``), so the count is a constant of the code path. Needs Postgres: run with
-``scripts/run-backend-tests.sh --throwaway-db``.
+``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations

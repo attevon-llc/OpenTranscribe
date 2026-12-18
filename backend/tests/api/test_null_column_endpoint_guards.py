@@ -469,7 +469,7 @@ def test_list_speaker_profiles_survives_null_timestamps(
     response = client.get("/api/speaker-profiles/profiles", headers=user_token_headers)
 
     assert response.status_code == status.HTTP_200_OK
-    entry = next((p for p in response.json() if p["uuid"] == str(profile.uuid)), None)
+    entry = next((p for p in response.json()["items"] if p["uuid"] == str(profile.uuid)), None)
     assert entry is not None, "the NULL-timestamp profile was dropped from the list"
     assert entry["created_at"] is None
     assert entry["updated_at"] is None

@@ -33,7 +33,6 @@ const hits = [
 const summaryHits: SummaryHit[] = [
   {
     file_uuid: 's1',
-    file_id: 9,
     title: 'Summary file',
     matches: [{ key_path: 'bluf', snippet: 'Ship it.' }],
   },

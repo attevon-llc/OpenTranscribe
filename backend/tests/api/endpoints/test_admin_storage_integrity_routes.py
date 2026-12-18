@@ -68,7 +68,8 @@ def test_counts_returns_the_dry_run_report(client, admin_token_headers, seams):
     body = response.json()
     assert body["orphan_files"] == 1
     assert body["orphan_bytes"] == 50
-    assert body["orphans"] == [{"file_id": 9, "user_id": 2, "objects": 5, "bytes": 50}]
+    # BE-10 (ruling K13): the opaque key prefix, not the two integer keys the sweep parsed.
+    assert body["orphans"] == [{"key_prefix": "user_2/file_9/", "objects": 5, "bytes": 50}]
     assert seams.sweep.dispatches == []
 
 

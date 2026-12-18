@@ -171,7 +171,7 @@ def test_stuck_files_name_an_available_stuck_file(
 def _profile_counts(client, headers, profile) -> tuple[int, int]:
     response = client.get("/api/speaker-profiles/profiles", headers=headers)
     assert response.status_code == status.HTTP_200_OK, response.text
-    entry = next(p for p in response.json() if str(p["uuid"]) == str(profile.uuid))
+    entry = next(p for p in response.json()["items"] if str(p["uuid"]) == str(profile.uuid))
     return entry["media_count"], entry["instance_count"]
 
 

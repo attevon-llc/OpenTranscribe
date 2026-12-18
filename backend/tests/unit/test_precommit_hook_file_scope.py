@@ -48,8 +48,10 @@ _READ_EXEMPTIONS = {
         "backend/",
         "scripts/lib",
         "scripts/release/",
+        "scripts/lib/selftest.sh",
     },
-    "scripts/test/selftests/test-scan-not-a-pass.sh": set(),
+    # selftest.sh is the suites' own ok/bad counter library, not a file they assert about.
+    "scripts/test/selftests/test-scan-not-a-pass.sh": {"scripts/lib/selftest.sh"},
 }
 
 

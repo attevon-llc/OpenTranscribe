@@ -17,6 +17,7 @@
 #                          short-lived probe file that verifies events actually
 #                          arrive on this mount before trusting inotify.
 
+---
 services:
   backend:
     volumes:

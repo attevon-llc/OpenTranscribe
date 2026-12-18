@@ -18,6 +18,7 @@
 # For production with Let's Encrypt:
 #   See docs-site/docs/configuration/nginx-setup.md for Certbot instructions
 
+---
 services:
   backend:
     environment:
@@ -86,7 +87,15 @@ services:
     networks:
       - default
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/health"]
+      test:
+        [
+          "CMD",
+          "wget",
+          "--no-verbose",
+          "--tries=1",
+          "--spider",
+          "http://localhost:80/health",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3

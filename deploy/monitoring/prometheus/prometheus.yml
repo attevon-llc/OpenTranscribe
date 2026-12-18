@@ -7,6 +7,7 @@
 # The backend exposes /metrics unauthenticated at its root (next to /health),
 # never proxied by nginx — it is reachable only from inside the Docker network.
 
+---
 global:
   scrape_interval: 15s
   scrape_timeout: 10s

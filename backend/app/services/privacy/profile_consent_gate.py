@@ -29,22 +29,15 @@ import logging
 from collections.abc import Collection
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
-from typing import Any
 
 from sqlalchemy import ColumnElement
-from sqlalchemy import Integer
-from sqlalchemy import Row
 from sqlalchemy import and_
-from sqlalchemy import any_
-from sqlalchemy import literal
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import aliased
 
 from app.core import privacy_defaults as d
 from app.db.savepoint import isolated
 from app.models.speaker import SpeakerProfile
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
+from app.services.privacy import profile_consent_queries
 from app.services.privacy.settings_registry import read_privacy_settings
 
 if TYPE_CHECKING:
@@ -110,21 +103,10 @@ def consented_ids(
     if not ids:
         return []
     required = profile_consent_required(db, organization_id)
+    clause = profile_consent_clause(required)
     try:
         passing = set(
-            isolated(
-                db,
-                lambda: (
-                    db.execute(
-                        select(_P.id).where(
-                            _P.id == any_(literal(ids, ARRAY(Integer))),
-                            profile_consent_clause(required),
-                        )
-                    )
-                    .scalars()
-                    .all()
-                ),
-            )
+            isolated(db, lambda: profile_consent_queries.passing_profile_ids(db, ids, clause))
         )
     # Fails closed: an unreadable consent matches none of the profiles.
     except Exception:
@@ -133,20 +115,13 @@ def consented_ids(
     return [i for i in ids if i in passing]
 
 
-def profile_state(db: Session, profile_id: int) -> Row[Any] | None:
-    """``(consent_state, restricted_at, organization_id)`` of one profile (primary key), or None."""
-    return db.execute(
-        select(_P.consent_state, _P.restricted_at, _P.organization_id).where(_P.id == profile_id)
-    ).first()
-
-
 def profile_allowed(db: Session, profile_id: int) -> bool:
     """May this profile be matched and its averaged embedding written? Never raises.
 
     A profile that no longer exists, or whose row cannot be read, is not allowed.
     """
     try:
-        row = isolated(db, lambda: profile_state(db, profile_id))
+        row = isolated(db, lambda: profile_consent_queries.profile_state(db, profile_id))
     # Fails closed: an unreadable consent denies the profile.
     except Exception:
         logger.exception("privacy: could not read the consent of profile %s; denying", profile_id)
@@ -168,25 +143,8 @@ def sharing_granted_ids(db: Session, profile_ids: Collection[int]) -> set[int]:
     ids = list(dict.fromkeys(profile_ids))
     if not ids:
         return set()
-    later = aliased(_R)
-    latest_relevant = (
-        select(later.id)
-        .where(
-            later.speaker_profile_id == _R.speaker_profile_id,
-            (later.purpose == "profile_sharing") | (later.action == "withdraw"),
-        )
-        .order_by(later.id.desc())
-        .limit(1)
-        .scalar_subquery()
-    )
-    stmt = select(_R.speaker_profile_id).where(
-        _R.speaker_profile_id == any_(literal(ids, ARRAY(Integer))),
-        _R.action == "grant",
-        _R.purpose == "profile_sharing",
-        _R.id == latest_relevant,
-    )
     try:
-        found = isolated(db, lambda: db.execute(stmt).scalars().all())
+        found = isolated(db, lambda: profile_consent_queries.sharing_granted_profile_ids(db, ids))
         return {int(i) for i in found if i is not None}
     # Fails closed: an unreadable sharing consent shares none of the profiles.
     except Exception:

@@ -197,12 +197,12 @@ class TestSpeakerMatchingOrgGate:
         }
         for target, fake in fakes.items():
             monkeypatch.setattr(f"app.services.speaker_matching.{target}", fake)
-        from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
+        from app.services.speakers import profile_similarity
 
         monkeypatch.setattr(
-            ProfileEmbeddingService,
+            profile_similarity,
             "calculate_profile_similarity",
-            staticmethod(fake_calculate_profile_similarity),
+            fake_calculate_profile_similarity,
         )
         return calls
 

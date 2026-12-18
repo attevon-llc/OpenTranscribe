@@ -24,7 +24,6 @@ export function occurrence(overrides: Partial<SearchOccurrence> = {}): SearchOcc
 export function searchHit(overrides: Partial<SearchHit> = {}): SearchHit {
   return {
     file_uuid: 'file-1',
-    file_id: 1,
     title: 'Roadmap review',
     speakers: ['Alice', 'Bob'],
     tags: ['planning'],

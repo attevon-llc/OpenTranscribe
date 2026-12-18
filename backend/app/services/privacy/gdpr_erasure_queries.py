@@ -40,7 +40,7 @@ from app.models.speaker import SpeakerProfile
 from app.models.tag import Tag
 from app.models.user import User
 from app.models.watch_source import WatchSource
-from app.services.erasure_receipt.capture import profile_keeps_held_voice
+from app.services.erasure_receipt.capture_queries import profile_keeps_held_voice
 from app.services.privacy.erasure_org_member_queries import owned_since
 
 

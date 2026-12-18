@@ -82,7 +82,7 @@ def test_profiles_have_sharing_fields(logged_in_page: Page):
     """Profile objects contain is_shared and owner_name."""
     result = logged_in_page.evaluate("""async () => {
         const r = await fetch('/api/speaker-profiles/profiles', {credentials:'include'});
-        const profiles = await r.json();
+        const profiles = (await r.json()).items;
         if (!Array.isArray(profiles) || profiles.length === 0) return {empty: true};
         const p = profiles[0];
         return {
@@ -111,7 +111,7 @@ def test_own_profiles_not_shared(logged_in_page: Page, owned_profile: str):
     result = logged_in_page.evaluate(
         """async (uuid) => {
         const r = await fetch('/api/speaker-profiles/profiles', {credentials:'include'});
-        const profiles = await r.json();
+        const profiles = (await r.json()).items;
         const own = Array.isArray(profiles) ? profiles.find(p => p.uuid === uuid) : undefined;
         return {listed: own !== undefined, is_shared: own ? own.is_shared : null};
     }""",

@@ -16,7 +16,7 @@ the separate, explicit, audited deletion, and it is irreversible by design. Thre
 * ``profile``: one speaker profile's voiceprints (issue #1132: a consent withdrawal, a profile
   delete, a profile expiry). It deletes the profile's embedding document and the voiceprint
   documents of the speakers linked to it, never the profile row (the lifecycle service deletes
-  that); see :mod:`app.services.privacy.purge_profile_scope`. Like ``files`` it is never
+  that); see :mod:`app.services.privacy.purge_profile_scope_queries`. Like ``files`` it is never
   authorised by a privacy switch, only by an explicit ``purge_reason``.
 
 Interface of the ``files`` scope (stable; the voiceprint retention sweep codes against it)::
@@ -73,16 +73,9 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import cast
-
-from sqlalchemy import Text
-from sqlalchemy import cast as sql_cast
-from sqlalchemy import literal
-from sqlalchemy import or_
-from sqlalchemy import update
-from sqlalchemy.orm import selectinload
 
 from app.services.privacy import purge_pending
+from app.services.privacy import purge_queries as q
 from app.services.privacy.measure import GroupedCounts
 from app.services.privacy.measure import Residual
 from app.services.privacy.purge_residual import measure_gender_residual
@@ -103,12 +96,9 @@ from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
 from app.services.privacy.purge_voiceprints import rebuild_trimmed_clusters
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import CursorResult
     from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
-
-_SPEAKER_BATCH = 500
 
 
 # --- Is the purge allowed? ---------------------------------------------------------------
@@ -161,39 +151,9 @@ def targets_still_enabled(
 # --- Postgres ----------------------------------------------------------------------------
 
 
-def _rowcount(db: Session, statement: Any) -> int:
-    """Execute a DML statement and return how many rows it touched."""
-    return int(cast("CursorResult[Any]", db.execute(statement)).rowcount or 0)
-
-
 def purge_inferred_gender_postgres(db: Session, scope: PurgeScope) -> dict[str, int]:
     """The relational half of an inferred-gender purge. Commits."""
-    from app.models.speaker import Speaker
-
-    def drop(key: str) -> Any:
-        return sql_cast(literal(key), Text)
-
-    inferred = (
-        or_(
-            Speaker.gender_confirmed_by_user.is_(None), Speaker.gender_confirmed_by_user.is_(False)
-        ),
-        or_(
-            Speaker.predicted_gender.isnot(None),
-            Speaker.attribute_confidence.has_key("gender"),
-            Speaker.attribute_confidence.has_key("alignment"),
-            Speaker.attribute_confidence.has_key("alignment_hint"),
-        ),
-    )
-    bag = Speaker.attribute_confidence.op("-")(drop("gender"))
-    bag = bag.op("-")(drop("alignment"))
-    bag = bag.op("-")(drop("alignment_hint"))
-    cleared = _rowcount(
-        db,
-        update(Speaker)
-        .where(*scope.speaker_filters(), *inferred)
-        .values(predicted_gender=None, attribute_confidence=bag, attributes_predicted_at=None)
-        .execution_options(synchronize_session=False),
-    )
+    cleared = q.clear_inferred_gender(db, scope)
     db.commit()
     return {"gender_speakers_cleared": cleared}
 
@@ -220,49 +180,29 @@ def refresh_cleared_speakers(
     Returns:
         ``{"statuses_refreshed", "reindex_queue_failed"}``.
     """
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
     from app.services.speakers.speaker_status_service import SpeakerStatusService
 
-    refreshed = 0
     file_ids: set[int] = set()
-    for start in range(0, len(speaker_ids), _SPEAKER_BATCH):
-        batch = speaker_ids[start : start + _SPEAKER_BATCH]
-        # selectinload: the status reads speaker.profile, a lazy load per row otherwise.
-        speakers = (
-            db.query(Speaker)
-            .options(selectinload(Speaker.profile))
-            .filter(Speaker.id.in_(batch))
-            .all()
+    updates: list[dict[str, Any]] = []
+    for speaker in q.speakers_with_profile(db, speaker_ids):
+        # Persisted status describes the data; hiding is decided per read (#1280 D5).
+        status = SpeakerStatusService.compute_speaker_status(speaker, voiceprint_names=True)
+        updates.append(
+            {
+                "id": speaker.id,
+                "computed_status": status["computed_status"],
+                "status_text": status["status_text"],
+                "status_color": status["status_color"],
+                "resolved_display_name": status["resolved_display_name"],
+            }
         )
-        updates: list[dict[str, Any]] = []
-        for speaker in speakers:
-            # Persisted status describes the data; hiding is decided per read (#1280 D5).
-            status = SpeakerStatusService.compute_speaker_status(speaker, voiceprint_names=True)
-            updates.append(
-                {
-                    "id": speaker.id,
-                    "computed_status": status["computed_status"],
-                    "status_text": status["status_text"],
-                    "status_color": status["status_color"],
-                    "resolved_display_name": status["resolved_display_name"],
-                }
-            )
-            file_ids.add(int(speaker.media_file_id))
-            refreshed += 1
-        # One executemany by primary key per batch, not a flush of dirty ORM rows.
-        if updates:
-            db.execute(update(Speaker), updates)
-        db.commit()
+        file_ids.add(int(speaker.media_file_id))
+    q.update_speaker_statuses(db, updates)
+    db.commit()
 
-    files = [
-        (int(row[0]), str(row[1]), int(row[2]))
-        for row in db.query(MediaFile.id, MediaFile.uuid, MediaFile.user_id)
-        .filter(MediaFile.id.in_(sorted(file_ids)))
-        .all()
-    ]
+    files = q.file_triples(db, file_ids) if file_ids else []
     failed = (reindex or _queue_reindexes)(files) if files else 0
-    return {"statuses_refreshed": refreshed, "reindex_queue_failed": failed}
+    return {"statuses_refreshed": len(updates), "reindex_queue_failed": failed}
 
 
 def _queue_reindexes(files: list[tuple[int, str, int]]) -> int:
@@ -439,7 +379,6 @@ def recompute_profiles(
         How many profiles were recomputed (0 when they had to be erased); failures land in
         ``errors``.
     """
-    from app.models.speaker import SpeakerProfile
     from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
     from app.services.speakers.speaker_cleanup import SpeakerImpact
     from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
@@ -453,13 +392,8 @@ def recompute_profiles(
         if remaining == 0:
             impact = SpeakerImpact(profile_ids=set(ids))
         else:
-            uuids = {
-                str(r[0])
-                for r in db.query(SpeakerProfile.uuid).filter(SpeakerProfile.id.in_(ids)).all()
-            }
-            db.query(SpeakerProfile).filter(SpeakerProfile.id.in_(ids)).update(
-                {SpeakerProfile.embedding_count: 0}, synchronize_session=False
-            )
+            uuids = q.profile_uuids(db, ids)
+            q.zero_profile_embedding_counts(db, ids)
             db.commit()
             impact = SpeakerImpact(erase_profile_uuids=uuids)
         for residue in reconcile_speaker_impact(db, impact):

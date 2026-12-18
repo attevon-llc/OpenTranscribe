@@ -9,13 +9,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.account_queries import auth_type_of
 from app.core.auth_types import AUTH_TYPE_SERVICE
 from app.core.exceptions import AuthenticationError
 from app.core.exceptions import ConflictError
-from app.models.user import User
 
 ERROR_CODE_NOT_EDITABLE = "service_account_not_editable"
 
@@ -34,7 +33,7 @@ def is_service_account(user: Any) -> bool:
 
 def is_service_account_id(db: Session, user_id: int) -> bool:
     """Whether the account with this id is a service account (one primary-key read)."""
-    auth_type = db.execute(select(User.auth_type).where(User.id == user_id)).scalar()
+    auth_type = auth_type_of(db, user_id)
     return auth_type == AUTH_TYPE_SERVICE
 
 

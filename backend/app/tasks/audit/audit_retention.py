@@ -17,40 +17,20 @@ import logging
 from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
-from sqlalchemy import text
-from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 from app.core.queues import UtilityPriority
 from app.core.task_policy import OneShotTask
-from app.db.audit_protection import prunable_tables
 from app.services.audit.audit_index_retention import IndexPruneResult
 from app.services.audit.audit_index_retention import build_client
 from app.services.audit.audit_index_retention import prune_audit_indices
+from app.services.audit.audit_retention_queries import prune_audit_tables
 
 logger = logging.getLogger(__name__)
 
 TASK_NAME = "audit.retention_sweep"
-
-
-def prune_audit_tables(db: Session, keep_days: int) -> dict[str, int]:
-    """Prune every prunable table older than ``keep_days`` in the caller's transaction.
-
-    Returns the number of rows removed per table. ``keep_days`` below the floor is clamped by
-    the SQL function, not trusted here.
-    """
-    removed: dict[str, int] = {}
-    for table in prunable_tables():
-        removed[table.name] = int(
-            db.execute(
-                text("SELECT audit_prune(CAST(:t AS regclass), :d)"),
-                {"t": f"public.{table.name}", "d": int(keep_days)},
-            ).scalar()
-            or 0
-        )
-    return removed
 
 
 @celery_app.task(bind=True, name=TASK_NAME, base=OneShotTask, priority=UtilityPriority.BACKGROUND)

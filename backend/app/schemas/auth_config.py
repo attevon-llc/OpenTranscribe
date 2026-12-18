@@ -37,7 +37,6 @@ class AuthConfigBase(BaseModel):
 class AuthConfigResponse(AuthConfigBase):
     """Schema for authentication configuration response."""
 
-    id: int
     uuid: str
     #: Whether a value is stored. For a sensitive key ``config_value`` is always
     #: ``None`` on the wire, so this is how the admin UI renders "a secret is
@@ -52,7 +51,6 @@ class AuthConfigResponse(AuthConfigBase):
 class AuthConfigAuditResponse(BaseModel):
     """Schema for authentication configuration audit log response."""
 
-    id: int
     uuid: str
     config_key: str
     old_value: str | None = None  # Will be masked for sensitive

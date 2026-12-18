@@ -18,8 +18,8 @@ from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.opensearch_service.client import _safe_index_exists
-from app.services.opensearch_service.client import _speaker_org_filter_clauses
 from app.services.opensearch_service.indices import ensure_indices_exist
+from app.services.opensearch_service.speaker_tenancy import _speaker_org_filter_clauses
 from app.services.privacy.policy import assert_profile_embedding_allowed
 from app.services.privacy.policy import assert_voiceprint_write_allowed
 from app.services.search.availability_field import exclude_unavailable_clause

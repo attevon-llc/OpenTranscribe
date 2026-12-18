@@ -145,16 +145,9 @@ for tool in curl openssl; do
     }
 done
 
-PASS=0
-FAIL=0
-ok() {
-    PASS=$((PASS + 1))
-    printf '  PASS  %s\n' "$1"
-}
-bad() {
-    FAIL=$((FAIL + 1))
-    printf '  FAIL  %s\n        %s\n' "$1" "${2:-}"
-}
+# shellcheck source=scripts/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/selftest.sh"
+ST_STYLE=plain
 
 BASE="https://${HOST}:${HTTPS_PORT}"
 [ "$HTTPS_PORT" = 443 ] && BASE="https://${HOST}"
@@ -215,7 +208,7 @@ if [ "$EXPECT_UNTRUSTED" -eq 1 ]; then
 fi
 
 echo
-echo "Result: ${PASS} passed, ${FAIL} failed"
+echo "Result: ${ST_PASS} passed, ${ST_FAIL} failed"
 cat <<EOF
 
 By hand on each device (the script cannot see a phone's trust store):
@@ -227,4 +220,4 @@ By hand on each device (the script cannot see a phone's trust store):
   [ ] Open https://<server-ip> as well as the hostname if both are meant to work.
 EOF
 
-[ "$FAIL" -eq 0 ]
+[ "$ST_FAIL" -eq 0 ]

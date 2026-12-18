@@ -25,7 +25,6 @@ from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import create_engine
-from sqlalchemy import insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -44,8 +43,8 @@ from app.core.constants.audit import AUDIT_SPOOL_TIMEOUT_SECONDS
 from app.db.base import connect_args
 from app.db.migration_connection import install_idle_in_transaction_timeout
 from app.db.migration_connection import install_statement_timeout
-from app.models.audit_outbox import AuditOutbox
 from app.services.audit import audit_outbox
+from app.services.audit.audit_outbox_queries import insert_event
 from app.utils.uuid7 import uuid7
 
 logger = logging.getLogger(__name__)
@@ -130,7 +129,7 @@ def spool_event(event: dict[str, Any]) -> bool:
         return False
     try:
         with spool_engine().begin() as connection:
-            connection.execute(insert(AuditOutbox).values(**spool_values(event)))
+            insert_event(connection, spool_values(event))
     except (SQLAlchemyError, OSError):
         _unavailable_until = time.monotonic() + AUDIT_SPOOL_BACKOFF_SECONDS
         logger.warning(

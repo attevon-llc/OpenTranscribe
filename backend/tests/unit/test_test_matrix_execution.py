@@ -590,7 +590,8 @@ def _scratch_repo(tmp_path: Path, *, drop_doc_text: str | None = None) -> Path:
     (root / DOC.relative_to(REPO_ROOT)).parent.mkdir(parents=True)
     script = MATRIX.read_text(encoding="utf-8").replace(_PASSING_LEG_CMD, "true")
     (root / "scripts" / "test" / "test-matrix.sh").write_text(script, encoding="utf-8")
-    shutil.copy(REPO_ROOT / "scripts" / "lib" / "stack-target.sh", root / "scripts" / "lib")
+    for lib in ("stack-target.sh", "log.sh"):
+        shutil.copy(REPO_ROOT / "scripts" / "lib" / lib, root / "scripts" / "lib")
     workflow = root / ".github" / "workflows" / "pre-commit.yml"
     workflow.parent.mkdir(parents=True)
     shutil.copy(REPO_ROOT / ".github" / "workflows" / "pre-commit.yml", workflow)

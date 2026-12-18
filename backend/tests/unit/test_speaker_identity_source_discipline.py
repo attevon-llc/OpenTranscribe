@@ -420,7 +420,6 @@ def test_the_scan_sees_the_known_writers():
         "services/speaker_matching/match_handling.py::_apply_auto_accept",
         "services/speakers/speaker_identity_moves.py::join_cluster_identity",
         "services/speakers/speaker_identity_moves.py::unlink_from_profile",
-        "api/endpoints/speakers/speakers_suggestions.py::_accept_speaker_profile_match",
         "services/speakers/speaker_update.py::_apply_high_confidence_match",
         # the writers of a recommendation
         "services/speakers/speaker_update.py::_persist_match_results",

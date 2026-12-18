@@ -18,15 +18,17 @@ from fastapi import Response
 from app.utils.content_disposition import attachment_header
 from app.utils.csv_safe import render_csv
 
-#: The stored fields an export carries, in column order. ``details`` is serialised to one cell.
+#: The fields an export carries, in column order. ``details`` is serialised to one cell. People
+#: and the organization are named by uuid (``services/audit/audit_public_ids``), never by the
+#: integer keys the index stores.
 EXPORT_COLUMNS: tuple[str, ...] = (
     "timestamp",
     "event_type",
     "outcome",
-    "user_id",
+    "user_uuid",
     "username",
-    "target_user_id",
-    "organization_id",
+    "target_user_uuid",
+    "organization_uuid",
     "tenant_scope",
     "resource_type",
     "resource_uuid",

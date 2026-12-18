@@ -1,6 +1,7 @@
 # Local override to use locally-built images instead of pulling from Docker Hub
 # Use with: docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml -f deploy/compose/docker-compose.local.yml up -d
 
+---
 services:
   migrate:
     pull_policy: never

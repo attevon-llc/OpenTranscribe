@@ -250,6 +250,22 @@ class ErasureLedgerEntry(Base):
             "status",
             postgresql_where=text("status <> 'complete'"),
         ),
+        # The sweep's reads of FINISHED rows (``ledger_queries.completed_entries`` and
+        # ``index_check_entries``), in their own order so a LIMIT reads that many entries (v523).
+        Index(
+            "ix_erasure_ledger_completed",
+            text("completed_at DESC NULLS LAST"),
+            text("id DESC"),
+            postgresql_where=text("status = 'complete'"),
+        ),
+        Index(
+            "ix_erasure_ledger_index_check",
+            text("index_checked_at ASC NULLS FIRST"),
+            "id",
+            postgresql_where=text(
+                "status = 'complete' AND subject_type IN ('user', 'organization', 'org_member')"
+            ),
+        ),
         {"extend_existing": True},
     )
 

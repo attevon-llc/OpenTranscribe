@@ -91,8 +91,8 @@ def _run_precondition(
 set -uo pipefail
 EXIT_PRECONDITION=3
 RED=''; YELLOW=''; NC=''
-err()  {{ echo "ERR: $*" >&2; }}
-info() {{ echo "INFO: $*" >&2; }}
+log_error()  {{ echo "ERR: $*" >&2; }}
+log_note() {{ echo "INFO: $*" >&2; }}
 AUTO_STOP_STACK={str(auto_stop).lower()}
 ASSUME_YES={str(assume_yes).lower()}
 STACK_WAS_STOPPED_BY_US=false

@@ -11,7 +11,6 @@ from collections.abc import Iterable
 from typing import Any
 
 from sqlalchemy.orm import Session
-from sqlalchemy.orm import joinedload
 
 from app.core.enums import LLMTask
 from app.db.session_utils import session_scope
@@ -77,35 +76,19 @@ def _get_organization_context(db: Session, user_id: int) -> str:
     2. If user has their own context text, use that
     3. Return empty string
     """
-    from app import models
-    from app.services.access.tenant_sharing import owner_shares_tenant_with
+    from app.services.accounts.user_setting_queries import find_user_setting
     from app.services.summaries.prompt_manager import get_user_active_prompt_info
+    from app.services.summaries.summary_task_queries import shared_context_still_shared
 
     # Check if user is using someone else's shared context
-    use_shared_setting = (
-        db.query(models.UserSetting)
-        .filter(
-            models.UserSetting.user_id == user_id,
-            models.UserSetting.setting_key == "org_context_use_shared_from",
-        )
-        .first()
-    )
+    use_shared_setting = find_user_setting(db, user_id, "org_context_use_shared_from")
 
     context_owner_id = user_id
     if use_shared_setting and use_shared_setting.setting_value:
         shared_from_id = int(use_shared_setting.setting_value)
         # Verify the shared context is still shared, within a tenant both users are
         # in: the stored pointer outlives membership changes.
-        is_still_shared = (
-            db.query(models.UserSetting)
-            .filter(
-                models.UserSetting.user_id == shared_from_id,
-                models.UserSetting.setting_key == "org_context_is_shared",
-                models.UserSetting.setting_value == "true",
-                owner_shares_tenant_with(models.UserSetting.user_id, user_id),
-            )
-            .first()
-        )
+        is_still_shared = shared_context_still_shared(db, shared_from_id, user_id)
         if is_still_shared:
             context_owner_id = shared_from_id
             logger.info(f"Using shared org context from user {shared_from_id}")
@@ -113,14 +96,7 @@ def _get_organization_context(db: Session, user_id: int) -> str:
             logger.info("Shared org context no longer available, falling back to own")
 
     # Get the context text from the resolved owner
-    context_setting = (
-        db.query(models.UserSetting)
-        .filter(
-            models.UserSetting.user_id == context_owner_id,
-            models.UserSetting.setting_key == "org_context_text",
-        )
-        .first()
-    )
+    context_setting = find_user_setting(db, context_owner_id, "org_context_text")
 
     if not context_setting or not context_setting.setting_value:
         return ""
@@ -139,14 +115,7 @@ def _get_organization_context(db: Session, user_id: int) -> str:
         toggle_key = "org_context_include_custom_prompts"
         default_value = "false"
 
-    toggle_setting = (
-        db.query(models.UserSetting)
-        .filter(
-            models.UserSetting.user_id == user_id,
-            models.UserSetting.setting_key == toggle_key,
-        )
-        .first()
-    )
+    toggle_setting = find_user_setting(db, user_id, toggle_key)
 
     toggle_value = str(toggle_setting.setting_value).lower() if toggle_setting else default_value
 
@@ -181,6 +150,7 @@ def _load_summarization_inputs(
     from app.services.access.uuid_helpers import get_file_by_uuid
     from app.services.jobs.task_status import create_task_record
     from app.services.jobs.task_status import update_task_status
+    from app.services.summaries.summary_task_queries import segments_with_speakers
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -230,19 +200,8 @@ def _load_summarization_inputs(
 
             index_file_summary.delay(file_id)
 
-        # ``joinedload`` rather than letting ``segment.speaker`` lazy-load per
-        # row: the builders below read it for every segment.
-        transcript_segments = (
-            db.query(TranscriptSegment)
-            .options(joinedload(TranscriptSegment.speaker))
-            .filter(TranscriptSegment.media_file_id == file_id)
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
-        )
+        # The speakers come joined: the builders below read ``segment.speaker`` for every segment.
+        transcript_segments = segments_with_speakers(db, file_id)
         if not transcript_segments:
             raise ValueError(f"No transcript segments found for file {file_id}")
 

@@ -16,7 +16,7 @@ def local_password_allowed(
 
     **The single definition of that rule.** It previously existed twice, in
     ``direct_auth._validate_user_can_authenticate`` and
-    ``core.security.authenticate_user``, and the two disagreed: only the former
+    ``auth.local_login.authenticate_user``, and the two disagreed: only the former
     hard-blocked LDAP, so an LDAP account with ``allow_local_fallback`` set fell
     through the direct path and authenticated against a local bcrypt hash via the
     ORM path — breaking the "LDAP users never have a local password" invariant.

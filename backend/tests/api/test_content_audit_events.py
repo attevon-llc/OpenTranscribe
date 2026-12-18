@@ -547,7 +547,7 @@ def test_content_events_never_carry_filename_title_or_text(
             json={"media_file_ids": [str(media_file.uuid)]},
         )
 
-    assert len(events) >= 7, "the control: every surface above must have written an event"
+    assert len(events) >= 6, "the control: every surface above must have written an event"
     blob = json.dumps(events, default=str)
     for forbidden in (SECRET_TITLE, SECRET_TEXT, media_file.filename, "Confidential matter"):
         assert forbidden not in blob

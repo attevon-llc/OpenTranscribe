@@ -12,6 +12,10 @@ from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db.keyset import PAGE_LIMIT_DEFAULT
+from app.db.keyset import Keyset
+from app.db.keyset import after
+from app.db.keyset import split_page
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
@@ -30,21 +34,37 @@ def users_with_ids(db: Session, user_ids: Collection[int]) -> list[User]:
     return db.query(User).filter(User.id.in_(user_ids)).all()
 
 
+#: Newest first by id (the primary key); a tenant's page is a backward range of
+#: ``ix_speaker_profile_org_id_id``.
+PROFILE_KEYSET = Keyset([SpeakerProfile.id], ["desc"])
+
+
 def list_profiles(
     db: Session,
     criterion: ColumnExpressionArgument[bool] | None,
     *,
     collection_id: int | None = None,
-) -> list[SpeakerProfile]:
-    """Profiles satisfying ``criterion`` (``None`` = all), optionally only a collection's members."""
-    query = db.query(SpeakerProfile)
+    limit: int = PAGE_LIMIT_DEFAULT,
+    cursor: str | None = None,
+) -> tuple[list[SpeakerProfile], str | None]:
+    """A keyset page of the profiles satisfying ``criterion`` (``None`` = all), newest first.
+
+    Optionally only a collection's members. Returns the page and the cursor after it
+    (``None``: the last page).
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a profile-list cursor (the API answers 422).
+    """
+    stmt = select(SpeakerProfile)
     if criterion is not None:
-        query = query.filter(criterion)
+        stmt = stmt.where(criterion)
     if collection_id is not None:
-        query = query.join(SpeakerCollectionMember).filter(
+        stmt = stmt.join(SpeakerCollectionMember).where(
             SpeakerCollectionMember.collection_id == collection_id
         )
-    return query.all()
+    stmt = after(stmt, PROFILE_KEYSET, PROFILE_KEYSET.parse(cursor))
+    rows = db.execute(stmt.order_by(*PROFILE_KEYSET.order_by()).limit(limit + 1)).scalars().all()
+    return split_page(rows, limit, PROFILE_KEYSET)
 
 
 def profile_ids_owned_by(db: Session, user_id: int) -> set[int]:

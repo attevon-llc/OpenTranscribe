@@ -5,8 +5,8 @@ that the canonical label promotes to the speaker's name. The speaker endpoints a
 withhold such a suggestion while the owner's scope has voiceprints off; this suite holds the
 OTHER places the same name travels to the same rule: the file detail and segment pages
 (``resolved_display_name``, ``status_text``, ``resolved_speaker_name``) and every download
-that prints a speaker label (txt, json, csv, md, srt, vtt, the player captions, the subtitle
-download).
+that prints a speaker label (txt, json, csv, md, srt, vtt through ``/export``, and the player
+captions).
 
 Every case has an "on" control that shows the name, and a human-typed name stays visible
 while the switch is off, so "always hide" cannot pass.
@@ -144,23 +144,6 @@ def test_player_captions_print_the_matched_name_only_while_voiceprints_are_on(
 ):
     url = f"/api/files/{world['file'].uuid}/captions"
     assert MATCHED in client.get(url, headers=user_token_headers).text
-
-    _off(db_session)
-    off = client.get(url, headers=user_token_headers)
-
-    assert off.status_code == status.HTTP_200_OK, off.text
-    assert MATCHED not in off.text
-    assert TYPED in off.text
-
-
-@pytest.mark.parametrize("fmt", ["srt", "webvtt", "txt"])
-def test_subtitle_download_prints_the_matched_name_only_while_voiceprints_are_on(
-    client, user_token_headers, world, db_session, fmt
-):
-    url = f"/api/files/{world['file'].uuid}/subtitles?subtitle_format={fmt}"
-    on = client.get(url, headers=user_token_headers)
-    assert on.status_code == status.HTTP_200_OK, on.text
-    assert MATCHED in on.text
 
     _off(db_session)
     off = client.get(url, headers=user_token_headers)

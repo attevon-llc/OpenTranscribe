@@ -51,7 +51,7 @@ business logic belongs in `app/services`, pipeline work in `app/tasks`.
   `services/file_route_queries.py` and `services/upload_prepare_queries.py`, the gallery filters in
   `services/file_list_filters.py`, which `listing` imports directly.
   The helpers never commit; each route keeps its own commit. Comments use `services/comment_queries.py`,
-  speaker-segment lookups `services/transcript_segment_queries.py`, tag lookups `tag_scope.visible_tag_id` / `tag_sharing.get_tag`.
+  speaker-segment lookups `services/transcript_segment_queries.py`, tag lookups `tag_scope_queries.visible_tag_id` / `tag_sharing_queries.get_tag`.
 
 ## Conventions / patterns
 

@@ -36,8 +36,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models.erasure import ErasureLedgerEntry
-from app.models.organization import Organization
-from app.models.user import User
+from app.services.privacy import erasure_index_queries as queries
 from app.services.privacy import ledger
 from app.services.privacy import ledger_queries
 from app.services.privacy.erasure_org_member_rerun import AcquiredAfter
@@ -242,8 +241,27 @@ def select_subjects(
     """
     subjects: list[IndexSubject] = []
     ambiguous: list[int] = []
-    for entry in ledger_queries.index_check_entries(db, limit=limit):
-        if _row_alive(db, entry):
+    entries = ledger_queries.index_check_entries(db, limit=limit)
+    alive_users = queries.existing_user_ids(
+        db,
+        {
+            int(e.subject_user_id)
+            for e in entries
+            if e.subject_user_id is not None and _names_user(e)
+        },
+    )
+    alive_orgs = queries.existing_organization_ids(
+        db,
+        {
+            int(e.subject_organization_id)
+            for e in entries
+            if e.subject_organization_id is not None and _names_organization(e)
+        },
+    )
+    for entry in entries:
+        if (_names_user(entry) and entry.subject_user_id in alive_users) or (
+            _names_organization(entry) and entry.subject_organization_id in alive_orgs
+        ):
             ambiguous.append(int(entry.id))
             continue
         handed_over = AcquiredAfter()
@@ -269,17 +287,12 @@ def select_subjects(
     return subjects, ambiguous
 
 
-def _row_alive(db: Session, entry: ErasureLedgerEntry) -> bool:
-    if entry.subject_type == "user" and entry.subject_user_id is not None:
-        return db.query(User.id).filter(User.id == entry.subject_user_id).first() is not None
-    if entry.subject_type == "organization" and entry.subject_organization_id is not None:
-        return (
-            db.query(Organization.id)
-            .filter(Organization.id == entry.subject_organization_id)
-            .first()
-            is not None
-        )
-    return False
+def _names_user(entry: ErasureLedgerEntry) -> bool:
+    return entry.subject_type == "user" and entry.subject_user_id is not None
+
+
+def _names_organization(entry: ErasureLedgerEntry) -> bool:
+    return entry.subject_type == "organization" and entry.subject_organization_id is not None
 
 
 def run_index_phase() -> dict[str, Any]:
@@ -290,14 +303,16 @@ def run_index_phase() -> dict[str, Any]:
         subjects, ambiguous = select_subjects(db)
     result = check_subjects(subjects)
     now = datetime.now(UTC)
+    stamped = [*result.checked_entry_ids, *ambiguous]
     with session_scope() as db:
+        entries = queries.entries_by_id(db, {*(i for i, _ in result.resurrections), *stamped})
         for entry_id, store_key in result.resurrections:
-            entry = db.get(ErasureLedgerEntry, entry_id)
+            entry = entries.get(entry_id)
             if entry is not None:
                 ledger.record_resurrection(db, entry, store_key=store_key)
         # Ambiguous entries are stamped too, or they would sit at the head of the queue forever.
-        for entry_id in [*result.checked_entry_ids, *ambiguous]:
-            entry = db.get(ErasureLedgerEntry, entry_id)
+        for entry_id in stamped:
+            entry = entries.get(entry_id)
             if entry is not None:
                 entry.index_checked_at = now
         db.commit()

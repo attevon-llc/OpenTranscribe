@@ -25,7 +25,7 @@ def echoed_mask_fragments(
         stored_text: The segment's stored (unmasked) text.
         new_text: The text the editor submitted.
         applied_spans: The spans the editor's policy masked in ``stored_text``, as
-            ``RedactionService.mask_segment`` returns them.
+            ``read_mask.mask_segment`` returns them.
         style: The editor's mask style.
 
     Returns:

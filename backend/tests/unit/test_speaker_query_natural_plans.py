@@ -508,7 +508,7 @@ def _matcher(db, monkeypatch, org: int) -> Any:
 def test_an_individual_voice_match_is_one_primary_key_read(seed_session, seed_handle, monkeypatch):
     import numpy as np
 
-    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
+    from app.services.speakers import profile_similarity
 
     db, h = seed_session, seed_handle
     named = sql_one(
@@ -517,9 +517,7 @@ def test_an_individual_voice_match_is_one_primary_key_read(seed_session, seed_ha
         o=h["big_a"],
     )
     service = _matcher(db, monkeypatch, h["org_a"])
-    monkeypatch.setattr(
-        ProfileEmbeddingService, "calculate_profile_similarity", staticmethod(lambda *a, **k: [])
-    )
+    monkeypatch.setattr(profile_similarity, "calculate_profile_similarity", lambda *a, **k: [])
     monkeypatch.setattr(
         mq, "find_matching_speaker", lambda *a, **k: {"speaker_id": named, "confidence": 0.8}
     )
@@ -542,7 +540,7 @@ def test_a_profile_voice_match_reads_the_profile_and_one_linked_speaker(
 ):
     import numpy as np
 
-    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
+    from app.services.speakers import profile_similarity
 
     db, h = seed_session, seed_handle
     profile = sql_one(
@@ -553,9 +551,9 @@ def test_a_profile_voice_match_reads_the_profile_and_one_linked_speaker(
     service = _matcher(db, monkeypatch, h["org_a"])
     best = {"profile_id": profile, "similarity": 0.9, "profile_name": "P", "embedding_count": 3}
     monkeypatch.setattr(
-        ProfileEmbeddingService,
+        profile_similarity,
         "calculate_profile_similarity",
-        staticmethod(lambda *a, **k: [best]),
+        lambda *a, **k: [best],
     )
     embedding = np.zeros(4)
 

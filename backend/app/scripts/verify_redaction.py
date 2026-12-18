@@ -33,6 +33,7 @@ def main() -> int:
     from app.scripts.verify_redaction_queries import find_media_file
     from app.scripts.verify_redaction_queries import first_user
     from app.scripts.verify_redaction_queries import ordered_segments
+    from app.services.redaction import read_mask
     from app.services.redaction.config import resolve_effective_config
     from app.services.redaction.service import RedactionService
 
@@ -103,8 +104,8 @@ def main() -> int:
                 "toxicity": False,
             }
             for i, s in enumerate(segs):
-                masked, _ = RedactionService.mask_segment(s.text, s.redactions, s.words, cfg)
-                tox = RedactionService.is_segment_toxic(s.toxicity, cfg)
+                masked, _ = read_mask.mask_segment(s.text, s.redactions, s.words, cfg)
+                tox = read_mask.is_segment_toxic(s.toxicity, cfg)
                 print(f"  [{i}] {masked}" + ("   <toxic>" if tox else ""))
                 if i == 0:
                     checks["profanity"] = "[PROFANITY]" in masked

@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.auth.audit import audit_logger
@@ -30,7 +29,8 @@ from app.auth.session_ceiling import enforce_session_ceiling
 from app.core.auth_settings import get_auth_settings
 from app.core.constants.auth import SESSION_CAP_SWEEP_MAX_PER_USER
 from app.core.db_overload import OVERLOAD_EXCEPTION_CLASSES
-from app.models.user import User
+from app.services.accounts.user_queries import get_email_by_user_id
+from app.services.auth.session_cap_queries import users_over_session_limit
 
 logger = logging.getLogger(__name__)
 
@@ -59,23 +59,13 @@ def run_session_cap_sweep(db: Session) -> dict:
     if limit <= 0:
         return {"status": "disabled", "reason": "unlimited"}
 
-    offenders = db.execute(
-        text(
-            """
-            SELECT user_id, count(*) AS active_count
-              FROM refresh_token
-             WHERE revoked_at IS NULL
-               AND expires_at > now()
-             GROUP BY user_id
-            HAVING count(*) > :limit
-            """
-        ),
-        {"limit": limit},
-    ).fetchall()
+    offenders = users_over_session_limit(db, limit)
 
     if not offenders:
         return {"status": "ok", "users_over_limit": 0, "sessions_revoked": 0, "limit": limit}
 
+    # One read for every offender's address; the loop commits per user and holds no instance.
+    emails = get_email_by_user_id(db, [int(row.user_id) for row in offenders])
     total_revoked = 0
     users_touched = 0
     for row in offenders:
@@ -110,7 +100,6 @@ def run_session_cap_sweep(db: Session) -> dict:
         users_touched += 1
         total_revoked += len(revoked_jtis)
 
-        user_row = db.query(User.email).filter(User.id == user_id).first()
         audit_logger.log(
             event_type=AuditEventType.AUTH_SESSION_LIMIT_EXCEEDED,
             outcome=AuditOutcome.SUCCESS,
@@ -118,7 +107,7 @@ def run_session_cap_sweep(db: Session) -> dict:
             # (issue #443's actor/target convention — user_id is the ACTOR).
             user_id=None,
             target_user_id=user_id,
-            target_username=str(user_row[0]) if user_row else None,
+            target_username=emails.get(user_id),
             details={
                 "reason": "periodic_sweep",
                 "policy": "ceiling",

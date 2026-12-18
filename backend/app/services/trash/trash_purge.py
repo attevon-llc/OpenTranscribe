@@ -171,7 +171,7 @@ def purge_due(
     trigger = "due" if file_ids is None else "requested"
     candidates = select_due(limit, file_ids)
     summary.selected = len(candidates)
-    from app.services.files.file_cleanup_service import scrub_deferred_citations
+    from app.services.chat.citation_scrub import scrub_deferred_citations
 
     destroyed: list[str] = []
     try:

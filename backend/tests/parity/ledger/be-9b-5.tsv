@@ -1,0 +1,2 @@
+# BE-9b.5: a test written in this lane for code the base then deleted
+backend/tests/unit/watch_sources/test_watch_source_query_plans.py::test_the_idle_timeout_exemption_is_one_statement_scoped_to_the_transaction	deleted with suspend_idle_transaction_timeout: hardening/phase-2 removed the idle-in-transaction exemption from the import path, so the function had no caller

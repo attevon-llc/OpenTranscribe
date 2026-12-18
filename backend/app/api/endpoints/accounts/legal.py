@@ -25,6 +25,7 @@ from app.core.role_names import ROLE_ADMIN
 from app.core.role_names import ROLE_SUPER_ADMIN
 from app.db.base import get_db
 from app.legal import acceptance
+from app.legal import acceptance_queries
 from app.legal import registry
 from app.models.legal_acceptance import LegalAcceptance
 from app.models.user import User
@@ -82,12 +83,13 @@ def list_legal_documents(
 ) -> list[LegalDocumentSummary]:
     """Every served document with the caller's (and the caller's org's) acknowledgment state."""
     out: list[LegalDocumentSummary] = []
-    org_uuid = acceptance.organization_uuid(db, ctx.org_id)
-    for doc in registry.list_documents():
-        row = acceptance.find_acceptance(db, current_user.id, doc)
-        org_row = (
-            acceptance.find_org_acceptance(db, org_uuid, doc) if org_uuid is not None else None
-        )
+    org_uuid = acceptance_queries.organization_uuid(db, ctx.org_id)
+    docs = registry.list_documents()
+    mine = acceptance_queries.user_acceptances(db, current_user.id, docs)
+    ours = acceptance_queries.org_acceptances(db, org_uuid, docs) if org_uuid is not None else {}
+    for doc in docs:
+        row = mine.get(doc.key)
+        org_row = ours.get(doc.key)
         out.append(
             LegalDocumentSummary(
                 key=doc.key,
@@ -177,7 +179,7 @@ def acknowledge_legal_document(
         user_agent=None if user_agent == "unknown" else user_agent,
         locale=locale,
         organization_id=ctx.org_id,
-        organization_uuid=acceptance.organization_uuid(db, ctx.org_id),
+        organization_uuid=acceptance_queries.organization_uuid(db, ctx.org_id),
         scope=body.scope,
     )
     if created:
@@ -227,7 +229,7 @@ def list_legal_acknowledgments(
         scope_org_id = ctx.org_id
     elif current_user.role not in (ROLE_ADMIN, ROLE_SUPER_ADMIN):
         raise HTTPException(status_code=403, detail="Not enough permissions")
-    rows, next_cursor = acceptance.list_acceptances_with_email(
+    rows, next_cursor = acceptance_queries.list_acceptances_with_email(
         db, scope_org_id, cursor=cursor, limit=limit
     )
     items = [

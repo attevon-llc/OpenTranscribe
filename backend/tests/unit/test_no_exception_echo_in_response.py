@@ -973,7 +973,7 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "a logger.warning; FanOutResult.as_metadata (:159-176) emits leg NAMES and "
         "timings, never a leg's error text",
     ),
-    "services/opensearch_service/client.py::probe_knn_health": (
+    "services/opensearch_service/knn_health.py::probe_knn_health": (
         4,
         "internal-only: KnnHealthProbe.detail is read only by logger calls in "
         "repair.py:565,571 and index_health.py:245,249; repair.py:44 reads only "

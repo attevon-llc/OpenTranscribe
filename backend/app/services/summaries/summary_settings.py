@@ -43,16 +43,9 @@ def is_summary_enabled_for_user(db: Session, user_id: int) -> bool:
     Returns:
         True if the user has auto-summary enabled (default: True).
     """
-    from app.models.prompt import UserSetting
+    from app.services.accounts.user_setting_queries import find_user_setting
 
-    setting = (
-        db.query(UserSetting)
-        .filter(
-            UserSetting.user_id == user_id,
-            UserSetting.setting_key == "ai_summary_enabled",
-        )
-        .first()
-    )
+    setting = find_user_setting(db, user_id, "ai_summary_enabled")
     if not setting:
         return DEFAULT_AI_SUMMARY_ENABLED
     return str(setting.setting_value).lower() != "false"

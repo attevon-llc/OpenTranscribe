@@ -3,26 +3,13 @@
 import logging
 from typing import Any
 
-from sqlalchemy import exists
 from sqlalchemy.orm import Session
 
 from app.auth.token_service import token_service
 from app.core.exceptions import ConflictError
-from app.models.collection import Collection
-from app.models.collection import CollectionMember
-from app.models.media import Analytics
-from app.models.media import Comment
-from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
-from app.models.media import TranscriptSegment
-from app.models.prompt import SummaryPrompt
-from app.models.speaker import Speaker
-from app.models.speaker import SpeakerCollection
-from app.models.speaker import SpeakerCollectionMember
-from app.models.speaker import SpeakerProfile
-from app.models.tag import FileTag
 from app.models.user import User
 from app.services.accounts import account_purge
+from app.services.accounts import user_deletion_queries as queries
 from app.services.tags.tag_queries import delete_personal_tags
 
 # No basicConfig here — this module is imported via the API router before
@@ -61,7 +48,7 @@ def _delete_user_speakers(db: Session, user_id: int) -> None:
         db: Database session
         user_id: ID of the user whose speakers to delete
     """
-    speaker_rows = db.query(Speaker.id, Speaker.uuid).filter(Speaker.user_id == user_id).all()
+    speaker_rows = queries.speaker_ids_and_uuids(db, user_id)
     if not speaker_rows:
         return
 
@@ -69,15 +56,11 @@ def _delete_user_speakers(db: Session, user_id: int) -> None:
     speaker_uuids = [str(row[1]) for row in speaker_rows]
     logger.info(f"Deleting {len(speaker_uuids)} speakers for user {user_id}")
 
-    detached = (
-        db.query(TranscriptSegment)
-        .filter(TranscriptSegment.speaker_id.in_(speaker_ids))
-        .update({TranscriptSegment.speaker_id: None}, synchronize_session=False)
-    )
+    detached = queries.detach_segments_from_speakers(db, speaker_ids)
     if detached:
         logger.info(f"Detached {detached} transcript segments from these speakers")
 
-    db.query(Speaker).filter(Speaker.user_id == user_id).delete(synchronize_session=False)
+    queries.delete_speakers_of_user(db, user_id)
     logger.info("Speakers deleted from DB")
 
 
@@ -121,63 +104,40 @@ def _delete_user_owned_records(db: Session, user_id: int) -> None:
     commits.
     """
     # Speaker collections and their members
-    sc_ids = [
-        sc.id
-        for sc in db.query(SpeakerCollection.id).filter(SpeakerCollection.user_id == user_id).all()
-    ]
+    sc_ids = queries.speaker_collection_ids(db, user_id)
     if sc_ids:
-        db.query(SpeakerCollectionMember).filter(
-            SpeakerCollectionMember.collection_id.in_(sc_ids)
-        ).delete(synchronize_session=False)
-        db.query(SpeakerCollection).filter(SpeakerCollection.user_id == user_id).delete(
-            synchronize_session=False
-        )
+        queries.delete_speaker_collection_members(db, sc_ids)
+        queries.delete_speaker_collections_of_user(db, user_id)
         logger.info(f"Deleted {len(sc_ids)} speaker collections for user {user_id}")
 
     # Collections. ORGANIZATION collections belong to the tenant (v422) and hold
     # colleagues' files: they survive, de-attributed (user_id -> NULL). The user's
     # PERSONAL collections and their members go.
-    db.query(Collection).filter(
-        Collection.user_id == user_id, Collection.organization_id.is_not(None)
-    ).update({Collection.user_id: None}, synchronize_session=False)
-    col_ids = [c.id for c in db.query(Collection.id).filter(Collection.user_id == user_id).all()]
+    queries.deattribute_org_collections(db, user_id)
+    col_ids = queries.personal_collection_ids(db, user_id)
     if col_ids:
-        db.query(CollectionMember).filter(CollectionMember.collection_id.in_(col_ids)).delete(
-            synchronize_session=False
-        )
-        db.query(Collection).filter(Collection.user_id == user_id).delete(synchronize_session=False)
+        queries.delete_collection_members(db, col_ids)
+        queries.delete_collections_of_user(db, user_id)
         logger.info(f"Deleted {len(col_ids)} collections for user {user_id}")
 
     # Speaker profiles. OpenSearch embeddings are NOT removed here — see the
     # docstring; the caller's purge plan already has every UUID.
-    profiles_deleted = (
-        db.query(SpeakerProfile)
-        .filter(SpeakerProfile.user_id == user_id)
-        .delete(synchronize_session=False)
-    )
+    profiles_deleted = queries.delete_speaker_profiles_of_user(db, user_id)
     if profiles_deleted:
         logger.info(f"Deleted {profiles_deleted} speaker profiles for user {user_id}")
 
     # Comments
-    comments_deleted = (
-        db.query(Comment).filter(Comment.user_id == user_id).delete(synchronize_session=False)
-    )
+    comments_deleted = queries.delete_comments_of_user(db, user_id)
     if comments_deleted:
         logger.info(f"Deleted {comments_deleted} comments for user {user_id}")
 
     # Background tasks
-    tasks_deleted = (
-        db.query(TaskModel).filter(TaskModel.user_id == user_id).delete(synchronize_session=False)
-    )
+    tasks_deleted = queries.delete_tasks_of_user(db, user_id)
     if tasks_deleted:
         logger.info(f"Deleted {tasks_deleted} task records for user {user_id}")
 
     # Summary prompts
-    prompts_deleted = (
-        db.query(SummaryPrompt)
-        .filter(SummaryPrompt.user_id == user_id)
-        .delete(synchronize_session=False)
-    )
+    prompts_deleted = queries.delete_summary_prompts_of_user(db, user_id)
     if prompts_deleted:
         logger.info(f"Deleted {prompts_deleted} summary prompts for user {user_id}")
 
@@ -235,28 +195,15 @@ def assert_no_held_files(db: Session, user_id: int) -> None:
             when the account owns at least one or commented on one.
     """
     from app.services.holds.hold_guard import HoldRefusedError
-    from app.services.holds.hold_guard import held_pred
     from app.services.holds.hold_guard import hold_states
     from app.services.holds.hold_guard import refusal_detail
 
-    held_ids = [
-        int(row[0])
-        for row in db.query(MediaFile.id).filter(MediaFile.user_id == user_id, held_pred())
-    ]
+    held_ids = queries.held_file_ids(db, user_id)
     held_count = len(held_ids)
     # A comment this account wrote on SOMEBODY ELSE's held file is part of that file's
     # preserved record (legal-hold freeze), and ``comment.user_id`` is NOT NULL, so the
     # account cannot go while it exists.
-    commented_held_ids = [
-        int(row[0])
-        for row in db.query(MediaFile.id)
-        .filter(
-            MediaFile.user_id != user_id,
-            held_pred(),
-            exists().where(Comment.media_file_id == MediaFile.id, Comment.user_id == user_id),
-        )
-        .distinct()
-    ]
+    commented_held_ids = queries.commented_held_file_ids(db, user_id)
     if not held_count and not commented_held_ids:
         return
 
@@ -342,72 +289,47 @@ def _delete_user_media_files(db: Session, user_id: int) -> None:
     """
     assert_no_held_files(db, user_id)
 
-    media_ids = [
-        row[0] for row in db.query(MediaFile.id).filter(MediaFile.user_id == user_id).all()
-    ]
+    media_ids = queries.media_file_ids_of_user(db, user_id)
     media_count = len(media_ids)
 
     if media_count > 0:
         logger.info(f"Found {media_count} media files for user {user_id}")
 
         # Delete transcript segments for these media files
-        segments_deleted = (
-            db.query(TranscriptSegment)
-            .filter(TranscriptSegment.media_file_id.in_(media_ids))
-            .delete(synchronize_session=False)
-        )
+        segments_deleted = queries.delete_segments_of_files(db, media_ids)
         if segments_deleted:
             logger.info(f"Deleted {segments_deleted} transcript segments")
 
         # Delete file_tag records
-        file_tags_deleted = (
-            db.query(FileTag)
-            .filter(FileTag.media_file_id.in_(media_ids))
-            .delete(synchronize_session=False)
-        )
+        file_tags_deleted = queries.delete_file_tags_of_files(db, media_ids)
         if file_tags_deleted:
             logger.info(f"Deleted {file_tags_deleted} file tags")
 
         # Delete analytics records
-        analytics_deleted = (
-            db.query(Analytics)
-            .filter(Analytics.media_file_id.in_(media_ids))
-            .delete(synchronize_session=False)
-        )
+        analytics_deleted = queries.delete_analytics_of_files(db, media_ids)
         if analytics_deleted:
             logger.info(f"Deleted {analytics_deleted} analytics records")
 
         # Comments on these files, whoever wrote them. `comment.media_file_id` is
         # NO ACTION and commenting is collaborative, so a viewer's comment on a
         # shared file is another account's row that still has to go with the file.
-        comments_deleted = (
-            db.query(Comment)
-            .filter(Comment.media_file_id.in_(media_ids))
-            .delete(synchronize_session=False)
-        )
+        comments_deleted = queries.delete_comments_on_files(db, media_ids)
         if comments_deleted:
             logger.info(f"Deleted {comments_deleted} comments on these media files")
 
         # Tasks against these files, whoever owns them. `task.media_file_id` is
         # NO ACTION too; scoping only by `task.user_id` (as the owner-scoped sweep
         # does) leaves any task another account queued against this file behind.
-        tasks_deleted = (
-            db.query(TaskModel)
-            .filter(TaskModel.media_file_id.in_(media_ids))
-            .delete(synchronize_session=False)
-        )
+        tasks_deleted = queries.delete_tasks_on_files(db, media_ids)
         if tasks_deleted:
             logger.info(f"Deleted {tasks_deleted} tasks against these media files")
 
         # Quotes of these recordings in ANY account's chat history (a shared file is
         # cited in other users' conversations). No FK reaches them, so the bulk delete
         # below cannot either.
-        from app.services.files.file_cleanup_service import scrub_chat_citations
+        from app.services.chat.citation_scrub import scrub_chat_citations
 
-        file_uuids = [
-            str(row[0])
-            for row in db.query(MediaFile.uuid).filter(MediaFile.id.in_(media_ids)).all()
-        ]
+        file_uuids = queries.file_uuids_of_ids(db, media_ids)
         scrub_chat_citations(db, file_uuids)
         # Answers derived from these recordings, in any account's chat, are kept and marked
         # (an account removal is an ordinary delete; erasure goes through purge_media_file).
@@ -418,7 +340,7 @@ def _delete_user_media_files(db: Session, user_id: int) -> None:
         apply_on_destroy(db, list(media_ids), trigger=DestroyTrigger.ORDINARY)
 
         # Now delete the media files
-        db.query(MediaFile).filter(MediaFile.user_id == user_id).delete(synchronize_session=False)
+        queries.delete_media_files_of_user(db, user_id)
         logger.info(f"Deleted {media_count} media files for user {user_id}")
 
 
@@ -434,16 +356,9 @@ def hand_over_org_content(db: Session, user_id: int) -> None:
         ConflictError: 409 ``no_transfer_target`` when an organization holds the account's
             content and has no other active administrator to take it.
     """
-    from app.models.organization import OrganizationMembership
     from app.services.organizations import org_content_transfer
 
-    org_ids = [
-        int(r[0])
-        for r in db.query(OrganizationMembership.organization_id).filter(
-            OrganizationMembership.user_id == user_id
-        )
-    ]
-    for org_id in org_ids:
+    for org_id in queries.organization_ids_of_user(db, user_id):
         if not org_content_transfer.has_org_content(db, org_id, user_id):
             continue
         try:

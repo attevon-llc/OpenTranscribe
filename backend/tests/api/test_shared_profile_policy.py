@@ -170,8 +170,8 @@ def test_the_suggestions_endpoint_hands_the_knn_only_matchable_profiles(
         return []
 
     monkeypatch.setattr(
-        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
-        staticmethod(similarity),
+        "app.services.speakers.profile_similarity.calculate_profile_similarity",
+        similarity,
     )
     url = f"{PROFILES}/speakers/{shared['b_speaker'].uuid}/suggestions"
 

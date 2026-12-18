@@ -33,17 +33,11 @@ from app.services.opensearch_service.aliases import get_speaker_embedding_dimens
 from app.services.opensearch_service.aliases import invalidate_active_speaker_index_cache
 from app.services.opensearch_service.aliases import migrate_to_alias_based_indices
 from app.services.opensearch_service.aliases import swap_speaker_alias
-from app.services.opensearch_service.client import KnnProbeResult
 from app.services.opensearch_service.client import _get_alias_target
 from app.services.opensearch_service.client import _get_index_embedding_dimension
 from app.services.opensearch_service.client import _is_alias
-from app.services.opensearch_service.client import _is_index_corruption_error
 from app.services.opensearch_service.client import _safe_index_exists
-from app.services.opensearch_service.client import _speaker_org_filter_clauses
 from app.services.opensearch_service.client import get_opensearch_client
-from app.services.opensearch_service.client import probe_knn_health
-from app.services.opensearch_service.client import probe_knn_health_cached
-from app.services.opensearch_service.client import reset_knn_health_cache
 from app.services.opensearch_service.clusters import find_matching_clusters
 from app.services.opensearch_service.clusters import store_cluster_embedding
 from app.services.opensearch_service.clusters import update_cluster_embedding
@@ -52,6 +46,11 @@ from app.services.opensearch_service.indices import create_speaker_index_v4
 from app.services.opensearch_service.indices import ensure_alias_on_v5
 from app.services.opensearch_service.indices import ensure_indices_exist
 from app.services.opensearch_service.indices import ensure_speaker_index_v5
+from app.services.opensearch_service.knn_health import KnnProbeResult
+from app.services.opensearch_service.knn_health import _is_index_corruption_error
+from app.services.opensearch_service.knn_health import probe_knn_health
+from app.services.opensearch_service.knn_health import probe_knn_health_cached
+from app.services.opensearch_service.knn_health import reset_knn_health_cache
 from app.services.opensearch_service.matching import _extract_speaker_match
 from app.services.opensearch_service.matching import find_matching_speaker
 from app.services.opensearch_service.matching import msearch_speaker_similarities
@@ -81,6 +80,7 @@ from app.services.opensearch_service.speaker_read import get_speaker_document
 from app.services.opensearch_service.speaker_read import get_speaker_embedding
 from app.services.opensearch_service.speaker_read import get_speaker_embeddings_batch
 from app.services.opensearch_service.speaker_read import iter_speaker_embeddings
+from app.services.opensearch_service.speaker_tenancy import _speaker_org_filter_clauses
 from app.services.opensearch_service.speaker_write import add_speaker_embedding
 from app.services.opensearch_service.speaker_write import add_speaker_embedding_v4
 from app.services.opensearch_service.speaker_write import bulk_add_speaker_embeddings_v4

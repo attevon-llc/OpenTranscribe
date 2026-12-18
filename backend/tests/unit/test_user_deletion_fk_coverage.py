@@ -220,7 +220,7 @@ _OWNER_SCOPED: dict[str, Disposition] = {
         NO_ACTION,
         "SpeakerCollection",
         _ADMIN_OWNED,
-        _GDPR_ROWS,
+        "app.services.privacy.gdpr_erasure_queries.user_owned_rows",
         "Owner-scoped shell, like Collection: purge_media_file never touches it, because "
         "a speaker collection groups PROFILES rather than files.",
     ),
@@ -693,11 +693,24 @@ def _live_non_cascade_fks(db_session, parents: tuple[str, ...] = _PARENT_TABLES)
     return {row.child.strip('"') + "." + row.col: row.rule for row in rows}
 
 
-def _handler_source(dotted: str) -> str:
-    """Source text of a registered handler, resolved from its dotted path."""
+def _own_source(dotted: str) -> str:
     module_name, _, func_name = dotted.rpartition(".")
     module = importlib.import_module(module_name)
     return inspect.getsource(getattr(module, func_name))
+
+
+def _called_helpers(dotted: str) -> list[str]:
+    """The shared statement helpers a function calls, by bare or attribute name."""
+    tree = ast.parse(textwrap.dedent(_own_source(dotted)))
+    called = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {
+        n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)
+    }
+    return [helper for helper in _SHARED_DELETE_HELPERS if helper.rpartition(".")[2] in called]
+
+
+def _handler_source(dotted: str) -> str:
+    """Source text of a registered handler and of the statement helpers it calls."""
+    return "\n".join([_own_source(dotted), *map(_own_source, _called_helpers(dotted))])
 
 
 def _referenced_model_names(dotted: str) -> set[str]:
@@ -719,29 +732,62 @@ def _referenced_model_names(dotted: str) -> set[str]:
     In these two functions every model mentioned is a model being deleted, so a
     mention is the right signal.
     """
-    found, called = _models_and_names_in(dotted)
-    for helper in _SHARED_DELETE_HELPERS:
-        if helper.rpartition(".")[2] in called:
-            found |= _models_and_names_in(helper)[0]
+    found = _models_and_names_in(dotted)[0]
+    for helper in _called_helpers(dotted):
+        found |= _models_and_names_in(helper)[0]
     return found
 
 
-#: Statement sets both owner-scoped paths call instead of each repeating them. A model they
-#: touch counts as mentioned by every path that calls them, so extracting a block into one of
-#: these does not read as the path no longer deleting that model. Both paths stay separate
-#: lists: only the statements are shared.
-_SHARED_DELETE_HELPERS = ("app.services.tags.tag_queries.delete_personal_tags",)
+#: Statement helpers the owner-scoped paths call instead of holding the statement inline. A model
+#: a helper touches counts as mentioned by every path that calls it, so moving a statement into
+#: the repository layer does not read as the path no longer deleting that model. Both paths stay
+#: separate lists: only the statements are shared.
+_QUERIES = "app.services.accounts.user_deletion_queries"
+_SHARED_DELETE_HELPERS = (
+    "app.services.tags.tag_queries.delete_personal_tags",
+    *(
+        f"{_QUERIES}.{name}"
+        for name in (
+            "detach_segments_from_speakers",
+            "delete_speakers_of_user",
+            "delete_speaker_collection_members",
+            "delete_speaker_collections_of_user",
+            "deattribute_org_collections",
+            "delete_collection_members",
+            "delete_collections_of_user",
+            "delete_speaker_profiles_of_user",
+            "delete_comments_of_user",
+            "delete_tasks_of_user",
+            "delete_summary_prompts_of_user",
+            "delete_segments_of_files",
+            "delete_file_tags_of_files",
+            "delete_analytics_of_files",
+            "delete_comments_on_files",
+            "delete_tasks_on_files",
+            "delete_media_files_of_user",
+        )
+    ),
+    "app.services.privacy.gdpr_erasure_queries.profiles_scope",
+    "app.services.privacy.gdpr_erasure_queries.deattribute_user_org_collections",
+    "app.services.privacy.gdpr_erasure_queries.user_owned_rows",
+    "app.services.privacy.gdpr_erasure_queries.comments_scope",
+    "app.services.privacy.gdpr_erasure_queries.delete_user_tasks",
+    "app.services.privacy.gdpr_erasure_queries.delete_user_hidden_media",
+)
 
 
 def _models_and_names_in(dotted: str) -> tuple[set[str], set[str]]:
     """Mapped model names a function mentions, and every bare name it uses."""
     module_name, _, _ = dotted.rpartition(".")
     module = importlib.import_module(module_name)
-    tree = ast.parse(textwrap.dedent(_handler_source(dotted)))
+    tree = ast.parse(textwrap.dedent(_own_source(dotted)))
 
     models: set[str] = set()
     names: set[str] = set()
     for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            # ``queries.user_owned_rows(...)``: a helper called through its repository module.
+            names.add(node.attr)
         if not isinstance(node, ast.Name):
             continue
         names.add(node.id)

@@ -10,6 +10,7 @@ import pytest
 from app.core.constants.accounts import LEGAL_PROCESSING_ACCEPTANCE_SCOPE_KEY
 from app.core.constants.accounts import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.legal import processing_gate
+from app.legal import processing_gate_queries
 from app.legal import registry
 from app.legal.acceptance import record_acceptance
 from app.legal.processing_gate import REASON_ACCEPTANCE_REQUIRED
@@ -130,7 +131,7 @@ def test_an_acceptance_read_that_raises_refuses(db_session, normal_user, monkeyp
     def boom(*a, **kw):
         raise RuntimeError("acceptance query failed")
 
-    monkeypatch.setattr(processing_gate, "_user_accepted", boom)
+    monkeypatch.setattr(processing_gate_queries, "user_accepted_keys", boom)
     refusal = _check(db_session, normal_user)
     assert refusal is not None
     assert refusal.code == REASON_GATE_UNAVAILABLE

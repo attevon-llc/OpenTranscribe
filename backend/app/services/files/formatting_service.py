@@ -345,10 +345,10 @@ class FormattingService:
             segment_dict["toxicity"] = None
             return
         try:
-            from app.services.redaction.service import RedactionService
+            from app.services.redaction import read_mask
 
             cached = segment.redactions if segment.redactions is not None else []
-            masked, applied = RedactionService.mask_segment(
+            masked, applied = read_mask.mask_segment(
                 str(segment_dict.get("text") or ""),
                 cached,
                 segment.words,
@@ -358,7 +358,7 @@ class FormattingService:
             segment_dict["text"] = masked
             segment_dict["redactions"] = applied or None
             # Keep toxicity scores only when the segment is flagged (for the badge).
-            if RedactionService.is_segment_toxic(segment.toxicity, redaction_cfg):
+            if read_mask.is_segment_toxic(segment.toxicity, redaction_cfg):
                 segment_dict["toxicity"] = segment.toxicity
             else:
                 segment_dict["toxicity"] = None

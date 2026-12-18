@@ -7,9 +7,6 @@ backend/app/api/endpoints/llm/llm_model_discovery.py::PERF401	1	ruff families PE
 backend/app/api/endpoints/search/search_index_health.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 backend/app/api/endpoints/speakers/speaker_profiles_collections.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 backend/app/api/endpoints/jobs/tasks_system_health.py::PERF401	2	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-backend/app/auth/audit.py::PTH103	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-backend/app/auth/audit.py::PTH120	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-backend/app/auth/audit.py::PTH123	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 backend/app/auth/pki_revocation.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 backend/app/auth/pki_revocation.py::PTH123	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 backend/app/core/celery.py::ERA001	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file

@@ -41,7 +41,7 @@ import pytest
 from fixtures.compliance_audit_routes import AUDITED_ROUTES
 from fixtures.redaction_export_world import make_redactable_file
 
-from app.auth.audit import AuditEventType
+from app.auth.audit_events import AuditEventType
 from app.models.organization import OrganizationMembership
 from tests.fixtures.support_world import PASSWORD
 from tests.fixtures.support_world import make_user
@@ -87,7 +87,7 @@ def audit_index() -> Iterator[str]:
     client = OpenSearch(**opensearch_connection_kwargs(timeout=OPENSEARCH_CALL_SECONDS))
     name = f"test_compliance_audit_{uuid_pkg.uuid4().hex[:12]}"
     # The production creation path (mapping, settings, typed fields), not a copy of it.
-    AuditLogger()._ensure_index(client, name)
+    AuditLogger().sink._ensure_index(client, name)
     try:
         yield name
     finally:
@@ -113,6 +113,7 @@ def audited(audit_index, monkeypatch, db_session):
     from sqlalchemy import insert
 
     from app.auth import audit
+    from app.auth import audit_sink
     from app.core.capabilities import COMMUNITY_CAPABILITIES
     from app.core.capabilities import reset_capability_resolver
     from app.core.capabilities import set_capability_resolver
@@ -130,9 +131,9 @@ def audited(audit_index, monkeypatch, db_session):
     monkeypatch.setattr(settings, "AUDIT_LOG_FALLBACK_ENABLED", False)
     # Takes the event time like the real one: the outbox relay names the index by the event's
     # own month, and a zero-argument stand-in raised there, read as "sink unavailable".
-    monkeypatch.setattr(audit, "_audit_index_name", lambda at=None: audit_index)
+    monkeypatch.setattr(audit_sink, "audit_index_name", lambda at=None: audit_index)
     # The fixture already ran the production ``_ensure_index``; the writer need not repeat it.
-    monkeypatch.setattr(audit.audit_logger, "_known_indices", {audit_index})
+    monkeypatch.setattr(audit.audit_logger.sink, "_known_indices", {audit_index})
     monkeypatch.setattr(content_audit, "capability_enabled", lambda key, request=None: True)
 
     def in_test_transaction():

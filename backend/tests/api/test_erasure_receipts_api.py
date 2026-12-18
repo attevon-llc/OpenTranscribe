@@ -14,8 +14,8 @@ from unittest.mock import patch
 
 import pytest
 
-from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
+from app.auth.audit_events import AuditEventType
 from app.models.erasure import ErasureLedgerEntry
 from app.models.erasure import ErasureReceipt
 from app.models.organization import Organization

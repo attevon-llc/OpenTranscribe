@@ -14,8 +14,8 @@ import pytest
 from sqlalchemy import func
 
 import app.core.constants.privacy as privacy_constants
-from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
+from app.auth.audit_events import AuditEventType
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.prompt import UserSetting

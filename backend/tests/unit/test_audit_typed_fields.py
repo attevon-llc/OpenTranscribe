@@ -31,7 +31,7 @@ def logger_and_events(monkeypatch):
     monkeypatch.setattr(audit_module.settings, "AUDIT_LOG_TO_OPENSEARCH", True)
     logger = AuditLogger()
     events: list[dict] = []
-    monkeypatch.setattr(logger, "_index_to_opensearch", events.append)
+    monkeypatch.setattr(logger.sink, "_index_to_opensearch", events.append)
     return logger, events
 
 
@@ -80,7 +80,7 @@ class _Indices:
 def test_a_new_index_is_created_with_the_typed_keyword_fields():
     indices = _Indices(exists=False)
 
-    AuditLogger()._ensure_index(SimpleNamespace(indices=indices), "audit-logs-2099.01")
+    AuditLogger().sink._ensure_index(SimpleNamespace(indices=indices), "audit-logs-2099.01")
 
     props = indices.created[0]["mappings"]["properties"]
     assert {props[f]["type"] for f in ("resource_type", "resource_uuid", "tenant_scope")} == {
@@ -94,8 +94,8 @@ def test_an_existing_index_gains_the_fields_once_per_process():
     logger = AuditLogger()
     client = SimpleNamespace(indices=indices)
 
-    logger._ensure_index(client, "audit-logs-2099.02")
-    logger._ensure_index(client, "audit-logs-2099.02")
+    logger.sink._ensure_index(client, "audit-logs-2099.02")
+    logger.sink._ensure_index(client, "audit-logs-2099.02")
 
     assert len(indices.put) == 1
     assert set(indices.put[0]["properties"]) == {"resource_type", "resource_uuid", "tenant_scope"}
@@ -109,10 +109,10 @@ def test_a_mapping_conflict_is_logged_and_does_not_stop_indexing(caplog):
     logger = AuditLogger()
 
     with caplog.at_level(logging.WARNING):
-        logger._ensure_index(SimpleNamespace(indices=indices), "audit-logs-2099.03")
+        logger.sink._ensure_index(SimpleNamespace(indices=indices), "audit-logs-2099.03")
 
     assert "Could not add typed content-audit fields" in caplog.text
-    assert "audit-logs-2099.03" in logger._known_indices
+    assert "audit-logs-2099.03" in logger.sink._known_indices
 
 
 def test_the_legacy_branch_refuses_an_event_that_names_its_own_tenant():

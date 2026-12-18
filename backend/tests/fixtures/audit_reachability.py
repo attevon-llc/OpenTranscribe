@@ -31,7 +31,7 @@ _DISPATCH_ATTRS = {"delay", "apply_async", "s", "si"}
 
 
 def _members() -> frozenset[str]:
-    from app.auth.audit import AuditEventType
+    from app.auth.audit_events import AuditEventType
 
     return frozenset(AuditEventType.__members__)
 

@@ -25,10 +25,10 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.auth.audit import AuditOutcome
 from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import TENANT_SCOPE_PERSONAL
 from app.auth.audit_events import AuditEventType
+from app.auth.audit_events import AuditOutcome
 from app.core.constants.privacy import DEFAULT_GDPR_ORG_ERASURE_DELAY_HOURS
 from app.core.constants.privacy import GDPR_ORG_ERASURE_DELAY_HOURS_KEY
 from app.core.constants.privacy import GDPR_ORG_MEMBER_ERASURE_DELAY_HOURS_KEY

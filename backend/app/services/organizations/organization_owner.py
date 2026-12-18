@@ -14,9 +14,9 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.auth.audit import AuditOutcome
 from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import AuditEventType
+from app.auth.audit_events import AuditOutcome
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.user import User

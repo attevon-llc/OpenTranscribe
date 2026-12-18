@@ -14,8 +14,8 @@ from unittest.mock import patch
 
 import pytest
 
-from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
+from app.auth.audit_events import AuditEventType
 from app.models.erasure import ErasureLedgerEntry
 from app.models.erasure import ErasureReceipt
 from app.models.organization import Organization
@@ -213,7 +213,7 @@ def test_erase_file_goes_through_the_ledger_and_returns_a_receipt(
         patch("app.services.privacy.gdpr_erasure_service.receipt_flow", flow),
         patch("app.services.privacy.gdpr_erasure_service.erase_extras"),
         patch("app.services.privacy.gdpr_erasure_service.audit_logger"),
-        patch("app.services.privacy.erasure_ledger_service.audit_logger"),
+        patch("app.services.privacy.ledger.audit_logger"),
     ):
         response = client.post(
             f"/api/admin/gdpr/erase-file/{file_uuid}", headers=super_admin_token_headers

@@ -9,6 +9,7 @@
     type AuthMailReadiness,
     type AuthMethodTestResponse,
   } from '$lib/api/authConfig';
+  import { listRegistrySettings, type RegistrySetting } from '$lib/api/registrySettings';
   import { getEmailConfigs, type EmailConfig } from '$lib/api/watchSourcesApi';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
@@ -73,6 +74,7 @@
       'password_min_age_hours',
       'password_blocklist_enabled',
       'password_hibp_enabled',
+      'password_policy_enabled',
     ],
     mfa: [
       'mfa_enabled',
@@ -88,6 +90,8 @@
       'account_lockout_duration_minutes',
       'account_lockout_progressive',
       'account_lockout_max_duration_minutes',
+      'rate_limit_enabled',
+      'rate_limit_auth_per_minute',
     ],
     // FedRAMP AC-8 — enforced at login (`get_current_active_user` refuses until
     // acknowledged), not just displayed, so it belongs beside the other controls
@@ -174,7 +178,23 @@
     emailConfigsLoaded = true;
   }
 
+  // Which settings `.env` supplies (nothing stored yet), so a tab can say so. A hint: failure is silent.
+  let registry: RegistrySetting[] = [];
+
+  // The Local tab renders four registry pages.
+  const LOCAL_PAGES = ['local', 'password-policy', 'mfa', 'lockout', 'login-banner'];
+  $: envSupplied = registry
+    .filter((r) => r.area === 'authentication' && r.source === 'env')
+    .filter((r) => {
+      const page = r.page.split('/')[1] ?? '';
+      return activeTab === 'local' ? LOCAL_PAGES.includes(page) : page === activeTab;
+    })
+    .map((r) => r.env_name);
+
   onMount(async () => {
+    listRegistrySettings()
+      .then((items) => (registry = items))
+      .catch(() => (registry = []));
     // Not awaited: the dot is a hint and must not delay the panel it decorates.
     AuthConfigApi.getAuthMailReadiness()
       .then((r) => (mailReadiness = r))
@@ -359,6 +379,16 @@
     bind:activeId={activeTab}
     ariaLabel={$t('settings.authentication.title')}
   />
+
+  {#if envSupplied.length > 0}
+    <div class="auth-panel">
+      <span class="help-text" data-testid="env-supplied-note">
+        {$t('settings.authentication.envSuppliedNote', {
+          names: envSupplied.join(', '),
+        })}
+      </span>
+    </div>
+  {/if}
 
   <div class="tab-content">
     <!-- The panel chunk and the configuration load in parallel; a panel that takes config

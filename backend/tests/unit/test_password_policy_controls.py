@@ -58,9 +58,10 @@ from typing import cast
 
 import pytest
 
+from app.auth import password_aging as aging_module
+from app.auth import password_history as history_module
 from app.auth import password_history as history_service
 from app.auth import password_policy as policy_module
-from app.auth.password_policy import password_policy
 
 #: A password that satisfies every default requirement and trips no weak-pattern rule.
 #: Exactly 12 characters — the default ``password_min_length`` — so it doubles as the
@@ -115,12 +116,11 @@ def _fake_hash(plain: str) -> str:
 
 
 def _check(plain: str, history: list[str], verifier: _Verifier) -> bool:
-    """Call the policy's reuse check the way ``password_history.py`` does."""
-    return password_policy.check_password_history(
-        new_password_hash="",
+    """Call the reuse check the way ``password_history.py`` does (by keyword)."""
+    return history_module.check_password_history(
+        plain_password=plain,
         password_history=history,
         verify_func=verifier,
-        plain_password=plain,
     )
 
 
@@ -213,10 +213,10 @@ class TestPasswordReuseIsRefused:
         assert verifier.calls == [("Brand-New-Pass-9", _fake_hash("Older-1"))]
 
     def test_the_module_level_wrapper_refuses_reuse_too(self, reuse_enforced):
-        """Callers use the wrapper, whose argument ORDER differs from the method's."""
+        """A positional call refuses reuse too: plain password, history, verifier."""
         verifier = _Verifier()
 
-        allowed = policy_module.check_password_history(
+        allowed = history_module.check_password_history(
             "Reused-Pass-9", [_fake_hash("Reused-Pass-9")], verifier
         )
 
@@ -268,7 +268,7 @@ class TestAnUnverifiableEntryDoesNotBlockTheChange:
     def test_a_completely_blind_check_is_reported_as_critical(self, reuse_enforced, caplog):
         """``checked == 0`` is "the reuse control is NOT being enforced" — alertable."""
         verifier = _Verifier(raises=True)
-        with caplog.at_level(logging.CRITICAL, logger="app.auth.password_policy"):
+        with caplog.at_level(logging.CRITICAL, logger="app.auth.password_history"):
             _check("Brand-New-Pass-9", [_fake_hash("Older-1")], verifier)
 
         critical = [r for r in caplog.records if r.levelno == logging.CRITICAL]
@@ -289,7 +289,7 @@ class TestAnUnverifiableEntryDoesNotBlockTheChange:
         verifier = _Verifier()
         history = [_fake_hash("Older-1"), _fake_hash("Older-2")]
 
-        with caplog.at_level(logging.ERROR, logger="app.auth.password_policy"):
+        with caplog.at_level(logging.ERROR, logger="app.auth.password_history"):
             assert _check("Brand-New-Pass-9", history, verifier) is True
 
         noisy = [r for r in caplog.records if r.levelno >= logging.ERROR]
@@ -522,39 +522,39 @@ class TestMaxAgeZeroNeverExpires:
     def test_zero_disables_the_cutoff_entirely(self):
         _publish(password_policy_enabled=True, password_max_age_days=0)
 
-        assert policy_module.password_expiry_cutoff() is None
+        assert aging_module.password_expiry_cutoff() is None
 
     def test_zero_expires_nothing_however_old(self):
         _publish(password_policy_enabled=True, password_max_age_days=0)
         ancient = datetime.now(UTC) - timedelta(days=5000)
 
-        assert policy_module.is_password_expired(ancient) is False
+        assert aging_module.is_password_expired(ancient) is False
 
     def test_zero_reports_no_days_until_expiration(self):
         _publish(password_policy_enabled=True, password_max_age_days=0)
         ancient = datetime.now(UTC) - timedelta(days=5000)
 
-        assert policy_module.get_days_until_expiration(ancient) is None
+        assert aging_module.get_days_until_expiration(ancient) is None
 
     def test_zero_does_not_expire_an_unknown_change_date(self):
         """``None`` is "treat as expired" only while expiry is actually enforced."""
         _publish(password_policy_enabled=True, password_max_age_days=0)
 
-        assert policy_module.is_password_expired(None) is False
+        assert aging_module.is_password_expired(None) is False
 
     def test_a_positive_max_age_still_expires(self):
         """The control: with expiry configured, the same inputs expire."""
         _publish(password_policy_enabled=True, password_max_age_days=60)
         old = datetime.now(UTC) - timedelta(days=61)
 
-        assert policy_module.password_expiry_cutoff() is not None
-        assert policy_module.is_password_expired(old) is True
+        assert aging_module.password_expiry_cutoff() is not None
+        assert aging_module.is_password_expired(old) is True
 
     def test_a_positive_max_age_leaves_a_fresh_password_alone(self):
         _publish(password_policy_enabled=True, password_max_age_days=60)
         fresh = datetime.now(UTC) - timedelta(days=1)
 
-        assert policy_module.is_password_expired(fresh) is False
+        assert aging_module.is_password_expired(fresh) is False
 
 
 # ── CONTROL 6: a minimum password age, so the bounded history cannot be flushed ──
@@ -579,7 +579,7 @@ class TestMinimumPasswordAge:
         _publish(password_policy_enabled=True, password_min_age_hours=24)
         just_now = datetime.now(UTC) - timedelta(hours=1)
 
-        remaining = policy_module.password_min_age_remaining(just_now)
+        remaining = aging_module.password_min_age_remaining(just_now)
 
         assert remaining is not None
         assert timedelta(hours=22) < remaining <= timedelta(hours=23)
@@ -588,7 +588,7 @@ class TestMinimumPasswordAge:
         _publish(password_policy_enabled=True, password_min_age_hours=24)
         yesterday = datetime.now(UTC) - timedelta(hours=25)
 
-        assert policy_module.password_min_age_remaining(yesterday) is None
+        assert aging_module.password_min_age_remaining(yesterday) is None
 
     def test_the_boundary_itself_is_permitted(self):
         """Exactly ``min_age_hours`` old is old enough — ``>`` not ``>=``.
@@ -600,11 +600,11 @@ class TestMinimumPasswordAge:
         now = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 
         assert (
-            policy_module.password_min_age_remaining(now - timedelta(hours=24), current_time=now)
+            aging_module.password_min_age_remaining(now - timedelta(hours=24), current_time=now)
             is None
         )
         assert (
-            policy_module.password_min_age_remaining(
+            aging_module.password_min_age_remaining(
                 now - timedelta(hours=24) + timedelta(seconds=1), current_time=now
             )
             is not None
@@ -614,7 +614,7 @@ class TestMinimumPasswordAge:
         """The documented off switch, matching ``max_age_days`` == 0."""
         _publish(password_policy_enabled=True, password_min_age_hours=0)
 
-        assert policy_module.password_min_age_remaining(datetime.now(UTC)) is None
+        assert aging_module.password_min_age_remaining(datetime.now(UTC)) is None
 
     def test_zero_short_circuits_rather_than_falling_through_to_the_arithmetic(self):
         """``<= 0`` is the guard, not ``< 0`` — and the difference is observable.
@@ -630,7 +630,7 @@ class TestMinimumPasswordAge:
         now = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 
         assert (
-            policy_module.password_min_age_remaining(now + timedelta(minutes=5), current_time=now)
+            aging_module.password_min_age_remaining(now + timedelta(minutes=5), current_time=now)
             is None
         )
 
@@ -646,14 +646,14 @@ class TestMinimumPasswordAge:
         _publish(password_policy_enabled=True, password_min_age_hours=1)
         now = datetime(2026, 8, 13, 12, 0, tzinfo=UTC)
 
-        assert policy_module.password_min_age_remaining(
+        assert aging_module.password_min_age_remaining(
             now - timedelta(minutes=30), current_time=now
         ) == timedelta(minutes=30)
 
     def test_a_disabled_policy_disables_the_control(self):
         _publish(password_policy_enabled=False, password_min_age_hours=24)
 
-        assert policy_module.password_min_age_remaining(datetime.now(UTC)) is None
+        assert aging_module.password_min_age_remaining(datetime.now(UTC)) is None
 
     def test_an_unknown_change_date_is_permitted_not_refused(self):
         """NULL is "no recorded change", and it is the ONLY state that can populate it.
@@ -663,14 +663,14 @@ class TestMinimumPasswordAge:
         """
         _publish(password_policy_enabled=True, password_min_age_hours=24)
 
-        assert policy_module.password_min_age_remaining(None) is None
+        assert aging_module.password_min_age_remaining(None) is None
 
     def test_a_naive_timestamp_is_treated_as_utc(self):
         """The column is tz-aware, but a naive value must not crash the compare."""
         _publish(password_policy_enabled=True, password_min_age_hours=24)
         naive = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=1)
 
-        remaining = policy_module.password_min_age_remaining(naive)
+        remaining = aging_module.password_min_age_remaining(naive)
 
         # The value, not just "not None": a naive value silently read as a
         # different offset would still be truthy but off by hours.
@@ -691,7 +691,7 @@ class TestMinimumPasswordAge:
         naive_now = datetime(2026, 8, 13, 12, 0)  # deliberately no tzinfo
         changed_at = datetime(2026, 8, 13, 11, 0, tzinfo=UTC)
 
-        assert policy_module.password_min_age_remaining(
+        assert aging_module.password_min_age_remaining(
             changed_at, current_time=naive_now
         ) == timedelta(hours=23)
 
@@ -702,7 +702,7 @@ class TestMinimumPasswordAge:
 
         # 48 h old against a 72 h floor leaves exactly 24 h — a hardcoded 24 would
         # report None here, and any other multiplier would report a different span.
-        assert policy_module.password_min_age_remaining(
+        assert aging_module.password_min_age_remaining(
             now - timedelta(hours=48), current_time=now
         ) == timedelta(hours=24)
 
@@ -798,7 +798,7 @@ class TestTheDegradationReportTellsTheOperatorWhatToDo:
     that keeps the meaning must not break these, a blanked or case-mangled fragment must.
     """
 
-    LOGGER = "app.auth.password_policy"
+    LOGGER = "app.auth.password_history"
 
     @staticmethod
     def _flaky(fail_for: str):
@@ -901,12 +901,12 @@ class TestAReuseAttemptIsLogged:
     this WARNING. Pinned by level, logger name and the start and end of the line."""
 
     def test_a_refused_reuse_logs_a_warning_by_name(self, reuse_enforced, caplog):
-        caplog.set_level(logging.DEBUG, logger="app.auth.password_policy")
+        caplog.set_level(logging.DEBUG, logger="app.auth.password_history")
 
         assert _check("Reused-Pass-9", [_fake_hash("Reused-Pass-9")], _Verifier()) is False
 
         (rec,) = [r for r in caplog.records if r.levelno == logging.WARNING]
-        assert rec.name == "app.auth.password_policy"
+        assert rec.name == "app.auth.password_history"
         assert rec.getMessage().startswith("Password reuse detected")
         assert rec.getMessage().endswith("in history check")
         assert "Reused-Pass-9" not in rec.getMessage()

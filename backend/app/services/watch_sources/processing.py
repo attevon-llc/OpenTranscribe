@@ -42,7 +42,6 @@ from app.services.watch_sources.watch_source_queries import find_source_by_id
 from app.services.watch_sources.watch_source_queries import find_tracked_file_by_id
 from app.services.watch_sources.watch_source_queries import find_tracked_file_by_path
 from app.services.watch_sources.watch_source_queries import owner_is_org_member
-from app.services.watch_sources.watch_source_queries import suspend_idle_transaction_timeout
 from app.utils.bounded_transfer import TransferBudget
 from app.utils.bounded_transfer import TransferLimitError
 from app.utils.file_validation import validate_uploaded_file
@@ -157,14 +156,8 @@ def ingest_prepared_file(
     the caller can roll back and record the error. ``row`` is the tracking row
     to finalize (status ``importing``/``downloading``).
 
-    ⚠️ **Known residual session hold** (``app/tasks/CLAUDE.md``, the
-    session-lifetime rule): step 5 below runs a MinIO upload while the caller's
-    session is open, because the object key is derived from the ``MediaFile``
-    primary key and therefore cannot be computed before the row exists. Callers
-    keep that window to ONE file (see :func:`import_single_file`), never a whole
-    scan. Closing it properly means giving this function the phased
-    plain-data signature the rule asks for, which changes its public contract —
-    tracked as a follow-up, not fixed here.
+    The MinIO upload (step 5) runs after the new ``MediaFile`` row is committed and takes plain
+    data only, so no transaction is open across it; a failed upload deletes the row again.
     """
     # The bytes on disk, never the listing's number: a share can list less than it delivers.
     file_size = os.path.getsize(local_path)
@@ -303,34 +296,23 @@ def _finalize_media_ingest(
     db.add(db_file)
     db.flush()
     db.refresh(db_file)
+    media_id = int(db_file.id)
+    storage_path = get_safe_storage_filename(filename, owner_id, media_id)
+    # The object key comes from the primary key, so the row exists before the upload. Commit it
+    # first: the upload gets plain data and no transaction is open across a transfer that can
+    # take minutes (a 15 GB import over a slow link), so nothing needs the idle-in-transaction
+    # exemption this step used to take.
+    db.commit()
 
     # 5. Upload to MinIO under the standard path.
-    #
-    # Suspend the server-side idle-in-transaction backstop
-    # (DB_IDLE_IN_TRANSACTION_TIMEOUT_MS, default 5 min) for THIS transaction
-    # only. The upload below is the known residual session hold documented in
-    # the docstring, and it is the one place where holding the transaction idle
-    # for minutes is expected rather than a bug: a 15 GB import over a slow link
-    # exceeds the default, and having Postgres terminate the connection would
-    # abort a legitimate ingest. SET LOCAL reverts at commit/rollback, so the
-    # exemption cannot leak to the next transaction on this pooled connection.
-    #
-    # This is scoped narrowly ON PURPOSE. Do not widen it, and delete it when
-    # the phased plain-data signature closes the residual — at that point the
-    # transaction is no longer open across the upload and the exemption is a
-    # silent hole rather than a documented one.
-    suspend_idle_transaction_timeout(db)
-
-    storage_path = get_safe_storage_filename(filename, owner_id, int(db_file.id))
-    from app.services.storage.minio_service import upload_file_tuned
-
-    with open(local_path, "rb") as fp:
-        upload_file_tuned(
-            file_content=fp,
-            file_size=file_size,
-            object_name=storage_path,
-            content_type=content_type,
-        )
+    try:
+        _store_ingest_object(local_path, storage_path, file_size, content_type)
+    except Exception:
+        # No object, so no row: the caller's rollback can no longer remove what is committed.
+        db.rollback()
+        db.delete(db_file)
+        db.commit()
+        raise
     db_file.storage_path = storage_path
 
     # 6. Collections + tags (owned by / shared with the source user).
@@ -365,6 +347,21 @@ def _finalize_media_ingest(
             db.commit()
 
     return row
+
+
+def _store_ingest_object(
+    local_path: str, storage_path: str, file_size: int, content_type: str
+) -> None:
+    """Upload the imported file to object storage. Plain data only: it may run for minutes."""
+    from app.services.storage.minio_service import upload_file_tuned
+
+    with open(local_path, "rb") as fp:
+        upload_file_tuned(
+            file_content=fp,
+            file_size=file_size,
+            object_name=storage_path,
+            content_type=content_type,
+        )
 
 
 def _claim_import(

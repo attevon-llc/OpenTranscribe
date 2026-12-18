@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from sqlalchemy.engine import CursorResult
     from sqlalchemy.orm import Session
 
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope
 
 #: The origin records of the history rows a purge appends (#1336): no values, only what happened.
 _PURGE_DETAIL_REVERTED = {"origin": ORIGIN_PURGE, "reverted": "identity"}

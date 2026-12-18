@@ -17,7 +17,7 @@ from app.models.media import Task
 from app.models.privacy_purge_pending import PrivacyPurgePending
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
-from app.services.privacy import purge
+from app.services.privacy import purge_residual
 from tests.fixtures.privacy_purge import ME_PURGE
 from tests.fixtures.privacy_purge import ORG_PURGE
 from tests.fixtures.privacy_purge import auto_accept_through_the_matcher
@@ -51,7 +51,7 @@ def test_a_clean_purge_reports_an_all_zero_residual(
         for e in completed
         if e["event_type"] == AuditEventType.PRIVACY_VOICEPRINT_PURGE
     )
-    assert set(voiceprints["residual"]) == set(purge.VOICEPRINT_RESIDUAL_KEYS)
+    assert set(voiceprints["residual"]) == set(purge_residual.VOICEPRINT_RESIDUAL_KEYS)
     assert task_id
 
 

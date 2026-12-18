@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from sqlalchemy import func
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
 
@@ -193,11 +192,3 @@ def list_local_fs_event_sources(db: Session) -> list[WatchSource]:
         .order_by(WatchSource.id)
         .all()
     )
-
-
-def suspend_idle_transaction_timeout(db: Session) -> None:
-    """Exempt THIS transaction from the server's idle-in-transaction backstop (``SET LOCAL``).
-
-    Reverts at commit or rollback, so it cannot leak to the next use of the pooled connection.
-    """
-    db.execute(text("SET LOCAL idle_in_transaction_session_timeout = 0"))

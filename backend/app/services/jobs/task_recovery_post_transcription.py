@@ -86,7 +86,9 @@ class TaskRecoveryPostTranscriptionMixin:
             # 2. Speaker identification (before summary so names are available)
             if incomplete.missing_speaker_id:
                 try:
-                    from app.tasks.speaker_tasks import identify_speakers_llm_task
+                    from app.tasks.speakers.speaker_identification_task import (
+                        identify_speakers_llm_task,
+                    )
 
                     result = identify_speakers_llm_task.delay(file_uuid=file_uuid)
                     stats["speaker_id_dispatched"] += 1

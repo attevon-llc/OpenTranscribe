@@ -1,4 +1,4 @@
-"""``core.security.verify_token`` — the claim checks joserfc does NOT do for you.
+"""``core.token_verify.verify_token`` — the claim checks joserfc does NOT do for you.
 
 Written from surviving mutants (issue #431). ``app/core/security.py`` had 133 survivors and
 `_verify_token` the largest share; these are the ones a caller can observe.
@@ -27,7 +27,7 @@ import pytest
 from joserfc import jwt
 from joserfc.jwk import OctKey
 
-from app.core import security
+from app.auth import token_verify
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.auth_types import TOKEN_TYPE_REFRESH
 from app.core.config import settings
@@ -56,7 +56,7 @@ def test_a_token_with_no_exp_claim_is_rejected():
     token = _mint({"sub": "1", "type": TOKEN_TYPE_ACCESS})
 
     with pytest.raises(AuthenticationError) as exc:
-        security.verify_token(token)
+        token_verify.verify_token(token)
 
     assert exc.value.status_code == 401
 
@@ -66,7 +66,7 @@ def test_a_token_with_a_future_exp_is_accepted():
 
     Without this, deleting the claims validation entirely — or hard-failing — reads as a pass.
     """
-    payload = security.verify_token(
+    payload = token_verify.verify_token(
         _mint({"sub": "1", "type": TOKEN_TYPE_ACCESS, "exp": int(time.time()) + 600})
     )
 
@@ -80,7 +80,7 @@ def test_an_expired_token_is_rejected():
     "the claim is merely required to be present".
     """
     with pytest.raises(AuthenticationError) as exc:
-        security.verify_token(
+        token_verify.verify_token(
             _mint({"sub": "1", "type": TOKEN_TYPE_ACCESS, "exp": int(time.time()) - 60})
         )
 
@@ -97,7 +97,7 @@ def test_a_wrong_type_rejection_carries_the_www_authenticate_header():
     refresh_like = _mint({"sub": "1", "type": TOKEN_TYPE_REFRESH, "exp": int(time.time()) + 600})
 
     with pytest.raises(AuthenticationError) as exc:
-        security.verify_token(refresh_like, expected_type=TOKEN_TYPE_ACCESS)
+        token_verify.verify_token(refresh_like, expected_type=TOKEN_TYPE_ACCESS)
 
     assert exc.value.status_code == 401
     assert exc.value.headers == {"WWW-Authenticate": "Bearer"}
@@ -113,7 +113,7 @@ def test_expected_type_none_accepts_any_type_deliberately():
     """
     token = _mint({"sub": "1", "type": TOKEN_TYPE_REFRESH, "exp": int(time.time()) + 600})
 
-    payload = security.verify_token(token, expected_type=None)
+    payload = token_verify.verify_token(token, expected_type=None)
 
     assert payload["type"] == TOKEN_TYPE_REFRESH
 
@@ -127,7 +127,7 @@ def test_the_default_expected_type_is_access():
     """
     import inspect
 
-    default = inspect.signature(security.verify_token).parameters["expected_type"].default
+    default = inspect.signature(token_verify.verify_token).parameters["expected_type"].default
     assert default == TOKEN_TYPE_ACCESS
 
 
@@ -139,7 +139,7 @@ def test_an_unparseable_token_is_a_401_not_a_crash():
     header — trivially sent by anyone — into a 500.
     """
     with pytest.raises(AuthenticationError) as exc:
-        security.verify_token("not-a-jwt")
+        token_verify.verify_token("not-a-jwt")
 
     assert exc.value.status_code == 401
 
@@ -153,6 +153,6 @@ def test_a_token_signed_with_the_wrong_key_is_rejected():
     )
 
     with pytest.raises(AuthenticationError) as exc:
-        security.verify_token(foreign)
+        token_verify.verify_token(foreign)
 
     assert exc.value.status_code == 401

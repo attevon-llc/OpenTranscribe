@@ -44,7 +44,7 @@ class TestTheLoginAuditEventsGoThroughTheOutbox:
         monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
         monkeypatch.setattr(settings, "AUDIT_LOG_TO_OPENSEARCH", True)
         monkeypatch.setattr(
-            audit_logger, "_index_to_opensearch", lambda event: seen["indexed"].append(event)
+            audit_logger.sink, "_index_to_opensearch", lambda event: seen["indexed"].append(event)
         )
         monkeypatch.setattr(
             audit_outbox, "relay", lambda only=None, **kw: seen["delivered"].append(list(only))

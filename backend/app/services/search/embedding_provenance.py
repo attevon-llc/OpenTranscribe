@@ -385,8 +385,7 @@ def survey_degraded_files(
     self-heal — nothing re-embeds them until they are reindexed.
 
     Uses a ``composite`` aggregation over ``(user_id, file_uuid)``, paginated by
-    ``after_key`` rather than a bounded ``terms`` aggregation — the same pattern
-    ``backfill_speaker_id_fields_task`` uses (``tasks/search_indexing_task.py``) to scale
+    ``after_key`` rather than a bounded ``terms`` aggregation, to scale
     past the 50,000-bucket ``terms`` ceiling a large-corpus degraded window could hit.
 
     Args:

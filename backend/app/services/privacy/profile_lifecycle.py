@@ -37,7 +37,7 @@ from app.services.holds.hold_guard import hold_states
 from app.services.live import voiceprint_events
 from app.services.privacy import consent_record_queries
 from app.services.privacy import profile_privacy_queries
-from app.services.privacy import purge
+from app.services.privacy import purge_scope
 from app.services.privacy.policy_admin import start_purge
 from app.services.privacy.settings_registry import read_privacy_settings
 
@@ -70,7 +70,7 @@ class WithdrawOutcome:
 
 def profile_purge_scope(
     db: Session, profile: SpeakerProfile, *, speaker_ids: list[int] | None = None
-) -> purge.PurgeScope:
+) -> purge_scope.PurgeScope:
     """The ``profile`` purge scope for ``profile``, with its speakers as they are now.
 
     Pass ``speaker_ids`` when the caller captured them before unlinking (a delete): the purge
@@ -81,7 +81,7 @@ def profile_purge_scope(
         if speaker_ids is None
         else speaker_ids
     )
-    return purge.PurgeScope(
+    return purge_scope.PurgeScope(
         kind="profile",
         organization_id=profile.organization_id,
         user_id=int(profile.user_id),
@@ -162,12 +162,12 @@ def withdraw(
     task_id = start_purge(
         db,
         profile_purge_scope(db, profile),
-        [purge.VOICEPRINTS],
+        [purge_scope.VOICEPRINTS],
         actor_user_id=int(actor.id),
         actor_username=str(actor.email),
         source_ip=source_ip,
         user_agent=user_agent,
-        purge_reason=purge.WITHDRAWAL,
+        purge_reason=purge_scope.WITHDRAWAL,
     )
     return WithdrawOutcome(consent_record_uuid=record_uuid, purge_task_id=task_id)
 
@@ -309,12 +309,12 @@ def delete_profile(
     return start_purge(
         db,
         scope,
-        [purge.VOICEPRINTS],
+        [purge_scope.VOICEPRINTS],
         actor_user_id=int(actor.id) if actor else None,
         actor_username=str(actor.email) if actor else None,
         source_ip=source_ip,
         user_agent=user_agent,
-        purge_reason=purge.PROFILE_DELETE if actor else purge.RETENTION,
+        purge_reason=purge_scope.PROFILE_DELETE if actor else purge_scope.RETENTION,
     )
 
 
@@ -333,15 +333,15 @@ def expire_profile_voiceprints(db: Session, profile: SpeakerProfile) -> str:
     return start_purge(
         db,
         profile_purge_scope(db, profile),
-        [purge.VOICEPRINTS],
+        [purge_scope.VOICEPRINTS],
         actor_user_id=None,
         actor_username=None,
-        purge_reason=purge.RETENTION,
+        purge_reason=purge_scope.RETENTION,
     )
 
 
 def _log_system_delete(
-    scope: purge.PurgeScope, reason: str, organization_id: int | None, owner_id: int
+    scope: purge_scope.PurgeScope, reason: str, organization_id: int | None, owner_id: int
 ) -> None:
     audit_logger.log(
         event_type=AuditEventType.SPEAKER_PROFILE_DELETE,

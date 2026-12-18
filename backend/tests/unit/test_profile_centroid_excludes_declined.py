@@ -17,6 +17,7 @@ import pytest
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.services.privacy import purge
+from app.services.privacy import purge_scope
 from app.services.privacy.policy import clear_write_backstop_cache
 from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
@@ -142,17 +143,17 @@ def test_opt_out_purge_of_a_file_leaves_the_profile_as_the_other_file_only(
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", index)
     world["file_a"].voiceprint_consent = "declined"
     db_session.commit()
-    scope = purge.PurgeScope(kind="files", file_ids=(world["file_a"].id,))
+    scope = purge_scope.PurgeScope(kind="files", file_ids=(world["file_a"].id,))
 
     assert (
         purge.targets_still_enabled(
-            db_session, scope, [purge.VOICEPRINTS], purge_reason=purge.OPT_OUT
+            db_session, scope, [purge_scope.VOICEPRINTS], purge_reason=purge_scope.OPT_OUT
         )
         == []
     )
     result = purge.run_purge_pass(
         scope,
-        [purge.VOICEPRINTS],
+        [purge_scope.VOICEPRINTS],
         session_factory=lambda: cast("Session", _KeepOpen(db_session)),
         reindex=lambda files: 0,
     )
@@ -165,8 +166,10 @@ def test_opt_out_purge_of_a_file_leaves_the_profile_as_the_other_file_only(
 
 
 def test_opt_out_is_a_known_reason_and_an_unknown_one_still_raises(db_session):
-    scope = purge.PurgeScope(kind="files", file_ids=(1,))
+    scope = purge_scope.PurgeScope(kind="files", file_ids=(1,))
 
-    assert purge.OPT_OUT in purge.PURGE_REASONS
+    assert purge_scope.OPT_OUT in purge_scope.PURGE_REASONS
     with pytest.raises(ValueError, match="unknown purge reason"):
-        purge.targets_still_enabled(db_session, scope, [purge.VOICEPRINTS], purge_reason="bogus")
+        purge.targets_still_enabled(
+            db_session, scope, [purge_scope.VOICEPRINTS], purge_reason="bogus"
+        )

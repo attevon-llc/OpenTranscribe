@@ -6,7 +6,7 @@ Every token this app mints is signed with the same ``JWT_SECRET_KEY``, so the
 made the **MFA half-token a full access token**: it is handed to a client in the
 login response body *before* the second factor is verified, so presenting it as
 ``Authorization: Bearer ...`` bypassed MFA outright. Refresh tokens were saved
-only by an algorithm accident (HS512 vs HS256), and ``core.security.verify_token``
+only by an algorithm accident (HS512 vs HS256), and ``auth.token_verify.verify_token``
 accepts both in non-FIPS mode — so a refresh token already opened a WebSocket.
 
 These tests pin the rejection at every consumer.
@@ -29,11 +29,11 @@ from app.api.endpoints.auth.dependencies import get_current_user
 from app.api.endpoints.auth.dependencies import get_optional_current_user
 from app.api.endpoints.auth.mfa_tokens import _create_mfa_token
 from app.auth.direct_auth import create_access_token
+from app.auth.token_verify import verify_token
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.auth_types import TOKEN_TYPE_MFA
 from app.core.auth_types import TOKEN_TYPE_REFRESH
 from app.core.exceptions import AuthenticationError
-from app.core.security import verify_token
 
 USER_UUID = "019ec90a-1b2c-7def-8000-0000000000ff"
 
@@ -153,7 +153,7 @@ class TestOptionalAuthRejectsForeignTypes:
 
 
 class TestVerifyTokenRejectsForeignTypes:
-    """``core.security.verify_token`` is the WebSocket handshake's verifier."""
+    """``auth.token_verify.verify_token`` is the WebSocket handshake's verifier."""
 
     def test_mfa_token_rejected(self, mfa_token):
         with pytest.raises(AuthenticationError) as exc:

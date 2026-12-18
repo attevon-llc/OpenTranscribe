@@ -56,9 +56,9 @@ def prune_audit_tables(db: Session, keep_days: int) -> dict[str, int]:
 @celery_app.task(bind=True, name=TASK_NAME, base=OneShotTask, priority=UtilityPriority.BACKGROUND)
 def audit_retention_sweep(self: Any) -> dict:  # bind=True signature
     """Delete audit rows older than ``AUDIT_LOG_RETENTION_DAYS`` (no-op when it is 0)."""
-    from app.auth.audit import AuditEventType
-    from app.auth.audit import AuditOutcome
     from app.auth.audit import audit_logger
+    from app.auth.audit_events import AuditEventType
+    from app.auth.audit_events import AuditOutcome
     from app.db.session_utils import session_scope
 
     days = settings.AUDIT_LOG_RETENTION_DAYS

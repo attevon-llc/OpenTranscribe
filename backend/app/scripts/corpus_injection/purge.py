@@ -28,11 +28,11 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
 from app.scripts.corpus_injection.eval_rows import RAG_EVAL_KEY
+from app.scripts.corpus_injection.purge_queries import injected_files
 from app.services.transcript_import import ids
 
 logger = logging.getLogger(__name__)
@@ -53,18 +53,7 @@ class PurgeReport:
 
 def find_injected_files(db: Session, user_id: int, corpus: str, seed: str = "") -> list[MediaFile]:
     """Files the injector wrote for ``(corpus, seed)`` under ``user_id``, uuid-verified."""
-    rows = (
-        db.execute(
-            select(MediaFile)
-            .where(MediaFile.user_id == user_id)
-            .where(MediaFile.metadata_important[RAG_EVAL_KEY]["injected"].as_boolean().is_(True))
-            .where(MediaFile.metadata_important[RAG_EVAL_KEY]["corpus"].as_string() == corpus)
-            .where(MediaFile.metadata_important[RAG_EVAL_KEY]["seed"].as_string() == seed)
-            .order_by(MediaFile.id)
-        )
-        .scalars()
-        .all()
-    )
+    rows = injected_files(db, user_id, corpus, seed)
     verified: list[MediaFile] = []
     for media_file in rows:
         block = (media_file.metadata_important or {}).get(RAG_EVAL_KEY, {})

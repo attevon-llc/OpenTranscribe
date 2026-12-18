@@ -9,7 +9,6 @@ from opensearchpy.exceptions import OpenSearchException
 
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
-from app.models.speaker import SpeakerClusterMember
 from app.services.clustering.recluster_groups import Groups
 from app.services.clustering.recluster_groups import create_similarity_clusters
 from app.services.clustering.recluster_groups import evict_cannot_linked
@@ -22,6 +21,8 @@ from app.services.clustering.recluster_profiles import match_singletons_to_profi
 from app.services.clustering.similarity import Report
 from app.services.clustering.similarity import ahc_groups_per_tenant
 from app.services.clustering.similarity import load_unlabeled_embeddings
+from app.services.clustering.speaker_cluster_queries import member_speaker_ids_by_cluster
+from app.services.clustering.speaker_cluster_queries import unlink_speakers_from_clusters
 from app.services.clustering.thresholds import CLUSTER_ASSIGNMENT_THRESHOLD
 from app.services.speakers.speaker_cleanup import SpeakerImpact
 
@@ -64,9 +65,9 @@ def _clear_old_clusters(
             self._scope_not_in(SpeakerCluster.organization_id, off_scopes)
         )
     old_clusters = old_clusters_query.all()
+    unlink_speakers_from_clusters(self.db, [int(oc.id) for oc in old_clusters])
     for oc in old_clusters:
         self._assigned.erase_cluster_uuids.add(str(oc.uuid))
-        self.db.query(Speaker).filter(Speaker.cluster_id == oc.id).update({"cluster_id": None})
         self.db.delete(oc)
     self.db.flush()
 
@@ -122,13 +123,10 @@ def _apply_separation_scores(
         separation_query = separation_query.filter(
             self._scope_not_in(SpeakerCluster.organization_id, off_scopes)
         )
-    for cluster_record in separation_query.all():
-        member_ids_q = [
-            int(m.speaker_id)
-            for m in self.db.query(SpeakerClusterMember)
-            .filter(SpeakerClusterMember.cluster_id == cluster_record.id)
-            .all()
-        ]
+    separation_clusters = separation_query.all()
+    members_of = member_speaker_ids_by_cluster(self.db, [int(c.id) for c in separation_clusters])
+    for cluster_record in separation_clusters:
+        member_ids_q = members_of[int(cluster_record.id)]
         member_embs_sep = [emb_cache[sid] for sid in member_ids_q if sid in emb_cache]
         if member_embs_sep:
             c = np.mean(np.array(member_embs_sep, dtype=np.float32), axis=0)

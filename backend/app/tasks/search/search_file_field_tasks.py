@@ -127,20 +127,15 @@ def _rewrite_access(client: Any, file_ids: list[int]) -> _AccessPass:
     reported in ``missing_file_ids`` rather than skipped as a successful no-op.
     """
     from app.db.session_utils import session_scope
-    from app.models.collection import CollectionMember
     from app.services.access.permission_service import PermissionService
+    from app.services.search.search_task_queries import collection_ids_of_file
 
     outcome = _AccessPass(files=len(file_ids))
     for file_id in file_ids:
         try:
             with session_scope() as db:
                 accessible_ids = PermissionService.get_users_with_file_access(db, file_id)
-                collection_ids = [
-                    int(cid)
-                    for (cid,) in db.query(CollectionMember.collection_id).filter(
-                        CollectionMember.media_file_id == file_id
-                    )
-                ]
+                collection_ids = collection_ids_of_file(db, file_id)
 
             if not accessible_ids:
                 outcome.errors += 1
@@ -342,9 +337,8 @@ def update_file_tags_index(self: Any, file_ids: list[int]) -> dict[str, Any]:
             (or immediately when called outside a worker).
     """
     from app.db.session_utils import session_scope
-    from app.models.tag import FileTag
-    from app.models.tag import Tag
     from app.services.opensearch_service import get_opensearch_client
+    from app.services.search.search_task_queries import tag_name_rows
 
     if not file_ids:
         return {"status": "skipped", "reason": "no_file_ids"}
@@ -357,12 +351,7 @@ def update_file_tags_index(self: Any, file_ids: list[int]) -> dict[str, Any]:
     names_by_file: dict[int, list[str]] = {}
     try:
         with session_scope() as db:
-            rows = (
-                db.query(FileTag.media_file_id, Tag.name)
-                .join(Tag, Tag.id == FileTag.tag_id)
-                .filter(FileTag.media_file_id.in_(file_ids))
-                .all()
-            )
+            rows = tag_name_rows(db, file_ids)
             for media_file_id, name in rows:
                 if media_file_id is not None:
                     names_by_file.setdefault(int(media_file_id), []).append(name)
@@ -443,11 +432,11 @@ def index_file_summary(file_id: int) -> dict[str, Any]:
         Dict with ``status`` and ``summary_leaves`` (the count that landed).
     """
     from app.db.session_utils import session_scope
-    from app.models.media import MediaFile
+    from app.services.files.file_route_queries import get_file_by_id
     from app.services.search.indexing_service import TranscriptIndexingService
 
     with session_scope() as db:
-        media_file = db.query(MediaFile).filter(MediaFile.id == file_id).one_or_none()
+        media_file = get_file_by_id(db, file_id)
         if media_file is None:
             logger.warning(f"index_file_summary: file {file_id} not found")
             return {"status": "not_found", "summary_leaves": 0}

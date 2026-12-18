@@ -84,14 +84,6 @@ def test_the_org_membership_probe_uses_the_membership_index(db_session):
     )
 
 
-def test_the_idle_timeout_exemption_is_one_statement_scoped_to_the_transaction(db_session):
-    captured = capture(db_session, lambda: q.suspend_idle_transaction_timeout(db_session))
-
-    assert [c.statement.strip() for c in captured] == [
-        "SET LOCAL idle_in_transaction_session_timeout = 0"
-    ]
-
-
 def test_a_duplicate_is_found_across_sources_of_the_owner_only(db_session):
     owner = make_user(db_session, "wsdup")
     stranger = make_user(db_session, "wsdup2")

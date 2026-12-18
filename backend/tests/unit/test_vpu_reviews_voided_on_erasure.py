@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import text
 
-from app.services.privacy.purge import PurgeScope
+from app.services.privacy.purge_scope import PurgeScope
 from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade.repository.reviews import NewReview

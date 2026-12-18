@@ -185,7 +185,7 @@ def ensure_field_mapping(
 def ensure_transcript_tenant_mapping(client: Any, index_name: str) -> str:
     """Add ``organization_id`` to an existing ``transcripts`` index that predates it (#1115).
 
-    Documents written before the tenant stamp still need ``app.tasks.tenant_backfill_task``.
+    Documents written before the tenant stamp get it when their file is next reindexed.
     An ``organization_id`` created by dynamic mapping (``long``) is left alone: ``term`` and
     ``exists`` still work on it. Returns what :func:`ensure_field_mapping` returns.
     """

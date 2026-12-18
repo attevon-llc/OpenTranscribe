@@ -27,13 +27,13 @@ use crate::options::VadOptions;
 use crate::types::WindowSpec;
 
 /// faster-whisper's `chunk_length`: the longest window, seconds.
-pub const CHUNK_LENGTH_S: u32 = 30;
+pub(crate) const CHUNK_LENGTH_S: u32 = 30;
 
 /// Samples per millisecond at 16 kHz.
 const SAMPLES_PER_MS: i64 = 16;
 
 /// The longest window, samples.
-pub const WINDOW_SAMPLES: u64 = CHUNK_LENGTH_S as u64 * 16_000;
+pub(crate) const WINDOW_SAMPLES: u64 = CHUNK_LENGTH_S as u64 * 16_000;
 
 /// A pause this long (98 ms) is a place to split a run that reached the maximum.
 const MIN_SILENCE_AT_MAX_SPEECH: i64 = 98 * SAMPLES_PER_MS;
@@ -58,7 +58,7 @@ pub struct SpeechRules {
 impl SpeechRules {
     /// The rules the batched pipeline applies to a request's VAD options.
     #[must_use]
-    pub fn whisper(vad: &VadOptions) -> Self {
+    pub(crate) fn whisper(vad: &VadOptions) -> Self {
         Self {
             threshold: vad.threshold,
             neg_threshold: None,
@@ -288,7 +288,7 @@ pub fn speech_offsets(windows: &[WindowSpec]) -> Vec<(f64, f64)> {
     clippy::cast_precision_loss,
     reason = "sample counts of one recording are far below 2^52"
 )]
-pub fn speech_place(before: u64, samples: u64) -> (f64, f64) {
+pub(crate) fn speech_place(before: u64, samples: u64) -> (f64, f64) {
     (before as f64 / 16_000.0, samples as f64 / 16_000.0)
 }
 

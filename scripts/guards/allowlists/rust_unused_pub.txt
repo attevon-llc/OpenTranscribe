@@ -25,6 +25,12 @@ ot-encoder::program::Region	1	public-signature: named by the signature of `progr
 ot-encoder::span::SpanBatch::is_empty	1	lint-required: clippy::len_without_is_empty requires a pub is_empty beside the pub len other crates call
 ot-engine-align::ctc::CtcError	1	public-signature: named by the signature of `ctc::Emissions::new` and `ctc::forced_align` (+2 more); rustc private_interfaces rejects pub(crate)
 ot-engine-align::ctc::TokenSpan	1	public-signature: named by the signature of `ctc::token_spans` and `token_spans`; rustc private_interfaces rejects pub(crate)
+ot-engine-asr::backend::OpenJob	1	public-signature: named by the signature of `AsrBackend::open` and `<FakeBackend as AsrBackend>::open` (+1 more); rustc private_interfaces rejects pub(crate)
+ot-engine-asr::backend::SinkClosed	1	public-signature: named by the signature of `WindowSink::send` and `WindowSink::blocking_send`; rustc private_interfaces rejects pub(crate)
+ot-engine-asr::descriptors::Licence	1	public-signature: named by the signature of `ModelDescriptor::licence`; rustc private_interfaces rejects pub(crate)
+ot-engine-asr::parakeet::config::ConfigError	1	public-signature: named by the signature of `ParakeetConfig::validate`; rustc private_interfaces rejects pub(crate)
+ot-engine-asr::whisper::native::device::SlotLease	1	public-signature: named by the signature of `slot_lease`; rustc private_interfaces rejects pub(crate)
+ot-engine-asr::whisper::native::engine::Covered	1	public-signature: named by the signature of `<CoveredLeases as Leases>::lease`; rustc private_interfaces rejects pub(crate)
 ot-engine-assemble::assemble::Assigned	1	public-signature: named by the signature of `assemble::assemble` and `finish_transcript` (+1 more); rustc private_interfaces rejects pub(crate)
 ot-engine-assemble::error::AssembleError	1	public-signature: named by the signature of `assemble::assemble` and `assign_transcript` (+1 more); rustc private_interfaces rejects pub(crate)
 ot-engine-audio::child::Spawned	1	public-signature: named by the signature of `spawn_child` and `reap`; rustc private_interfaces rejects pub(crate)

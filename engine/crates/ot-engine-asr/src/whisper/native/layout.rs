@@ -11,7 +11,7 @@ use crate::whisper::plan::speech_place;
 
 /// What a job's windows share about the timeline.
 #[derive(Debug, Default)]
-pub struct Layout {
+pub(crate) struct Layout {
     /// Each window's `(offset, duration)` on the speech timeline, seconds.
     windows: Vec<(f64, f64)>,
     /// Every speech chunk of the windows so far, `[start, end)` samples, in order.
@@ -25,7 +25,7 @@ pub struct Layout {
 impl Layout {
     /// The layout of a job whose windows are all known, in a file of `audio_len_s` seconds.
     #[must_use]
-    pub fn whole(windows: &[WindowSpec], audio_len_s: f64) -> Self {
+    pub(crate) fn whole(windows: &[WindowSpec], audio_len_s: f64) -> Self {
         let mut layout = Self::default();
         layout.extend(windows);
         layout.seal(audio_len_s);
@@ -35,7 +35,7 @@ impl Layout {
     /// Appends `windows`, the next ones in index order. Each offset is the speech before the
     /// window, counted in samples, so a layout grown window by window equals the whole one bit
     /// for bit ([`speech_place`]).
-    pub fn extend(&mut self, windows: &[WindowSpec]) {
+    pub(crate) fn extend(&mut self, windows: &[WindowSpec]) {
         for w in windows {
             let samples = w.samples();
             self.windows
@@ -46,25 +46,19 @@ impl Layout {
     }
 
     /// The file is complete and `audio_len_s` seconds long; no window follows.
-    pub fn seal(&mut self, audio_len_s: f64) {
+    pub(crate) fn seal(&mut self, audio_len_s: f64) {
         self.audio_len_s = Some(audio_len_s);
     }
 
     /// Windows laid out so far.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.windows.len()
-    }
-
-    /// Whether no window is laid out yet.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.windows.is_empty()
     }
 
     /// Window `index`'s `(offset, duration)`, or zeros for a window it does not hold.
     #[must_use]
-    pub fn window(&self, index: u32) -> (f64, f64) {
+    pub(crate) fn window(&self, index: u32) -> (f64, f64) {
         self.windows
             .get(index as usize)
             .copied()
@@ -73,13 +67,13 @@ impl Layout {
 
     /// Every speech chunk and the file's length, once sealed.
     #[must_use]
-    pub fn sealed(&self) -> Option<(&[[u64; 2]], f64)> {
+    pub(crate) fn sealed(&self) -> Option<(&[[u64; 2]], f64)> {
         self.audio_len_s.map(|len| (self.chunks.as_slice(), len))
     }
 
     /// The index of the job's last window once sealed; `u32::MAX` (no window) while open.
     #[must_use]
-    pub fn last_index(&self) -> u32 {
+    pub(crate) fn last_index(&self) -> u32 {
         if self.audio_len_s.is_none() {
             return u32::MAX;
         }

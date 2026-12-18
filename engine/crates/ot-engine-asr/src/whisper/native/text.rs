@@ -35,7 +35,7 @@ impl std::fmt::Debug for WhisperText {
 /// A window's decoder input: the prompt it decodes with and the start sequence its alignment
 /// replays (`sot_sequence`).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Prompt {
+pub(crate) struct Prompt {
     /// `[<|startofprev|> hotwords previous]` then the start sequence and `<|notimestamps|>`.
     pub tokens: Vec<u32>,
     /// `<|startoftranscript|>`, the language and the task.
@@ -102,13 +102,13 @@ impl WhisperText {
 
     /// Whether the model is multilingual (its manifest names languages).
     #[must_use]
-    pub fn multilingual(&self) -> bool {
+    pub(crate) fn multilingual(&self) -> bool {
         !self.manifest.languages.is_empty()
     }
 
     /// The id of a language token, `None` for a code the model does not know.
     #[must_use]
-    pub fn language_token(&self, code: &str) -> Option<u32> {
+    pub(crate) fn language_token(&self, code: &str) -> Option<u32> {
         self.manifest.languages.get(code).copied()
     }
 
@@ -141,7 +141,7 @@ impl WhisperText {
     ///
     /// [`AsrError::Unsupported`] for an unknown language, [`AsrError::Backend`] when the
     /// tokenizer fails.
-    pub fn prompt(
+    pub(crate) fn prompt(
         &self,
         language: &str,
         task: Task,
@@ -178,7 +178,7 @@ impl WhisperText {
     /// `get_suppressed_tokens(tokenizer, [-1])`: the model's non-speech tokens (the manifest's
     /// `suppress_tokens`, from `generation_config.json`) and the task and start tokens, sorted.
     #[must_use]
-    pub fn suppress_tokens(&self) -> Vec<u32> {
+    pub(crate) fn suppress_tokens(&self) -> Vec<u32> {
         let t = self.manifest.tokens;
         let mut ids = self.manifest.suppress_tokens.clone();
         ids.extend([

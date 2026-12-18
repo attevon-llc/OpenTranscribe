@@ -80,7 +80,7 @@ impl WindowSpec {
 
     /// From the first span's start to the last span's end; `None` for no spans.
     #[must_use]
-    pub fn bounds(&self) -> Option<Range<u64>> {
+    pub(crate) fn bounds(&self) -> Option<Range<u64>> {
         Some(self.spans.first()?.start..self.spans.last()?.end)
     }
 }

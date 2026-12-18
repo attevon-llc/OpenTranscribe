@@ -44,7 +44,7 @@ use crate::{PcmError, PcmRead};
 
 /// The batch key: transcription windows and language detections never share a batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Kind {
+pub(crate) enum Kind {
     /// A window to transcribe.
     Transcribe,
     /// A language detection.
@@ -52,7 +52,7 @@ pub enum Kind {
 }
 
 /// What a job's windows share.
-pub struct JobPlan {
+pub(crate) struct JobPlan {
     /// Unique per submission.
     pub id: u64,
     /// The windows on the speech timeline and the file they cut: all of it for a job submitted
@@ -89,7 +89,7 @@ pub struct JobPlan {
     /// Counts the job as work of the model in the card's registry for as long as any of its
     /// windows is queued or in flight, so the model is not evicted under it; `None` outside the
     /// registry.
-    pub work: Option<WorkGuard>,
+    pub _work: Option<WorkGuard>,
 }
 
 impl std::fmt::Debug for JobPlan {
@@ -104,7 +104,7 @@ impl std::fmt::Debug for JobPlan {
 
 impl JobPlan {
     /// The job's layout, locked.
-    pub fn layout(&self) -> MutexGuard<'_, Layout> {
+    pub(crate) fn layout(&self) -> MutexGuard<'_, Layout> {
         self.layout.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -116,7 +116,7 @@ impl JobPlan {
 
 /// One unit of work on the runner.
 #[derive(Debug)]
-pub enum Work {
+pub(crate) enum Work {
     /// A transcription window.
     Window {
         /// Its job.
@@ -135,15 +135,15 @@ pub enum Work {
         /// The job's cancellation: a detection cancelled while it waited is not run.
         cancel: CancellationToken,
         /// Counts the detection as work of the model in the card's registry (as
-        /// [`JobPlan::work`]).
-        work: Option<WorkGuard>,
+        /// [`JobPlan::_work`]).
+        _work: Option<WorkGuard>,
     },
 }
 
 /// A window's audio: read at submission, or read from the job's spool when the lane admits it,
 /// so a queued window holds only its spans and a long file never sits in host memory whole.
 #[derive(Debug)]
-pub enum WindowAudio {
+pub(crate) enum WindowAudio {
     /// s16 at 16 kHz, its spans laid end to end.
     Read(Vec<i16>),
     /// `[start, end)` sample spans of [`JobPlan::source`].
@@ -155,7 +155,7 @@ pub enum WindowAudio {
 /// # Errors
 ///
 /// The read's error.
-pub fn read_spans(pcm: &dyn PcmRead, spans: &[Range<u64>]) -> Result<Vec<i16>, PcmError> {
+pub(crate) fn read_spans(pcm: &dyn PcmRead, spans: &[Range<u64>]) -> Result<Vec<i16>, PcmError> {
     let total: u64 = spans.iter().map(|s| s.end.saturating_sub(s.start)).sum();
     let mut out = vec![0; usize::try_from(total).unwrap_or(usize::MAX)];
     let mut at = 0;
@@ -168,7 +168,7 @@ pub fn read_spans(pcm: &dyn PcmRead, spans: &[Range<u64>]) -> Result<Vec<i16>, P
 }
 
 /// Log-mel features of windows of s16 audio: `[n_mels][3000]` each, faster-whisper's padding.
-pub trait Featurize {
+pub(crate) trait Featurize {
     /// Mel bins.
     fn n_mels(&self) -> usize;
     /// The features of `pcm`, padded as `mode` says.
@@ -196,7 +196,7 @@ pub trait Featurize {
 
 /// What travels with a window through the lane.
 #[derive(Debug)]
-pub struct Tag {
+pub(crate) struct Tag {
     pub(super) job: Arc<JobPlan>,
     pub(super) index: u32,
     pub(super) admitted: Instant,
@@ -209,13 +209,13 @@ pub struct Tag {
 pub type OnFault = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// The decode lane (windows tagged with their job) and the detection lane.
-pub type Lanes<D, L> = (WhisperLane<D, Tag>, WhisperLane<L, ()>);
+pub(crate) type Lanes<D, L> = (WhisperLane<D, Tag>, WhisperLane<L, ()>);
 
 /// A window featurised on the host: its job, index, PCM and time queued.
 type HostWindow = (Arc<JobPlan>, u32, Vec<i16>, Duration);
 
 /// The decode lane, the detection lane and the jobs in flight.
-pub struct Exec<D: LaneDevice, L: LaneDevice, F: Featurize> {
+pub(crate) struct Exec<D: LaneDevice, L: LaneDevice, F: Featurize> {
     lane: WhisperLane<D, Tag>,
     lid: WhisperLane<L, ()>,
     lid_search: WindowSearch,
@@ -251,7 +251,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
     /// # Errors
     ///
     /// The OS refused the delivery thread.
-    pub fn new(
+    pub(crate) fn new(
         (lane, lid): Lanes<D, L>,
         lid_search: WindowSearch,
         features: F,
@@ -521,7 +521,11 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
 /// one frame of -1.5 after the last when they do not fill the window, zeros after that
 /// (`np.concatenate(features + [np.full((n_mels, 1), -1.5)])`, then `pad_or_trim`).
 #[must_use]
-pub fn detection_features(windows: &[Vec<f32>], frames: &[usize], n_mels: usize) -> Vec<f32> {
+pub(crate) fn detection_features(
+    windows: &[Vec<f32>],
+    frames: &[usize],
+    n_mels: usize,
+) -> Vec<f32> {
     let mut out = vec![0.0_f32; n_mels * FRAMES];
     let mut t = 0;
     'windows: for (features, &valid) in windows.iter().zip(frames) {

@@ -35,7 +35,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// What every slice of one job shares.
-pub struct SliceJob {
+pub(crate) struct SliceJob {
     /// The job.
     pub id: JobId,
     /// The spool; read one slice at a time as each is dispatched.
@@ -68,7 +68,7 @@ impl std::fmt::Debug for SliceJob {
 impl SliceJob {
     /// A job with no slices yet.
     #[must_use]
-    pub fn new(
+    pub(crate) fn new(
         id: JobId,
         pcm: Arc<dyn PcmRead>,
         sink: WindowSink,
@@ -91,13 +91,13 @@ impl SliceJob {
 
     /// Slices of this job in the runner's queue or on the device.
     #[must_use]
-    pub fn outstanding(&self) -> u32 {
+    pub(crate) fn outstanding(&self) -> u32 {
         self.outstanding.load(Ordering::Acquire)
     }
 }
 
 /// One slice, queued or running. Dropping it frees its place under the job's cap.
-pub struct Slice {
+pub(crate) struct Slice {
     /// Its job.
     pub job: Arc<SliceJob>,
     /// The slice: one span of the job's audio.
@@ -109,7 +109,7 @@ pub struct Slice {
 impl Slice {
     /// The slice's audio range.
     #[must_use]
-    pub fn span(&self) -> Option<Range<u64>> {
+    pub(crate) fn span(&self) -> Option<Range<u64>> {
         self.spec.spans.first().cloned()
     }
 }
@@ -130,7 +130,7 @@ impl std::fmt::Debug for Slice {
 }
 
 /// Moves jobs' slices from their backlogs into the runner's queue (module docs).
-pub struct Feed {
+pub(crate) struct Feed {
     registry: ModelRegistry,
     model: ModelId,
     per_job: u32,
@@ -150,7 +150,7 @@ impl std::fmt::Debug for Feed {
 impl Feed {
     /// A feed of `model`'s runner, allowing `per_job` slices per job in flight.
     #[must_use]
-    pub fn new(registry: ModelRegistry, model: ModelId, per_job: u32) -> Self {
+    pub(crate) fn new(registry: ModelRegistry, model: ModelId, per_job: u32) -> Self {
         Self {
             registry,
             model,
@@ -162,7 +162,7 @@ impl Feed {
     }
 
     /// Connects the feed to the runner it fills; later calls are ignored.
-    pub fn attach(&self, handle: RunnerHandle<Slice, ()>) {
+    pub(crate) fn attach(&self, handle: RunnerHandle<Slice, ()>) {
         let _ = self.handle.set(handle);
     }
 
@@ -174,7 +174,7 @@ impl Feed {
     /// state of its own. Reusing the old one handed the retry's windows to a cancelled backlog
     /// and dropped its sink unanswered: "the recogniser stopped before every window was
     /// answered", UNAVAILABLE, 30 times in RR13 step 5d, and 24 batch files failed.
-    pub fn job(&self, id: JobId, make: impl FnOnce() -> SliceJob) -> Arc<SliceJob> {
+    pub(crate) fn job(&self, id: JobId, make: impl FnOnce() -> SliceJob) -> Arc<SliceJob> {
         let mut jobs = lock(&self.jobs);
         jobs.retain(|_, w| w.strong_count() > 0);
         if let Some(job) = jobs.get(&id).and_then(Weak::upgrade)
@@ -189,7 +189,7 @@ impl Feed {
 
     /// Queues `windows` (slices, in order) behind the job's earlier ones and moves what fits
     /// into the runner.
-    pub fn submit(&self, job: &Arc<SliceJob>, windows: Vec<WindowSpec>) {
+    pub(crate) fn submit(&self, job: &Arc<SliceJob>, windows: Vec<WindowSpec>) {
         lock(&job.backlog).extend(windows);
         let mut waiting = lock(&self.waiting);
         if !waiting.iter().any(|j| Arc::ptr_eq(j, job)) {
@@ -202,7 +202,7 @@ impl Feed {
     /// Moves slices into the runner, one job at a time in arrival order, until each job is at
     /// its cap, out of slices, or the runner's queue refuses one. A cancelled job's backlog is
     /// dropped; when the runner has stopped every backlog is.
-    pub fn pump(&self) {
+    pub(crate) fn pump(&self) {
         let Some(handle) = self.handle.get() else {
             return;
         };

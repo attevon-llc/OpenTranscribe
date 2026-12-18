@@ -44,7 +44,7 @@ const SAMPLES_PER_FRAME: usize = 320;
 
 /// What a job decoded under AlignAtt carries to its result.
 #[derive(Debug, Clone)]
-pub struct AlignAttJob {
+pub(crate) struct AlignAttJob {
     /// The request.
     pub request: AlignAttRequest,
     /// The context the decode was conditioned on, after the retired text was added and trimmed.

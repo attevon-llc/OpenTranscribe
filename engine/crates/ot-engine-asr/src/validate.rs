@@ -5,7 +5,7 @@ use crate::types::Segment;
 
 /// How far past the end of the audio a word may end, seconds: a model's last timestamp can
 /// round past the final sample.
-pub const END_SLACK_S: f64 = 0.5;
+pub(crate) const END_SLACK_S: f64 = 0.5;
 
 /// Checks the words of `segments` (words are mandatory for every engine):
 ///

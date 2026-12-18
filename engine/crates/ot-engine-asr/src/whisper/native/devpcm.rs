@@ -8,7 +8,7 @@
 //! - Each page takes a permit of the engine's [`PcmArena`] (`gpu.pcm_arena_mb`). A window whose
 //!   pages cannot all be held (the arena is full, or the spool has not reached the page's end)
 //!   is featurised on the host instead, as before; nothing waits on the runner thread.
-//! - A job's pages stay until the job's last window has left the lane (its [`JobPages`] is
+//! - A job's pages stay until the job's last window has left the lane (its `JobPages` is
 //!   dropped with the job), so a page two windows share is uploaded once.
 
 use std::ops::Range;
@@ -25,7 +25,7 @@ use crate::PcmRead;
 
 /// The pages a window of `ranges` reads: the first to the last page any sample falls in.
 #[must_use]
-pub fn pages_of(ranges: &[Range<u64>]) -> Range<usize> {
+pub(crate) fn pages_of(ranges: &[Range<u64>]) -> Range<usize> {
     let page = |s: u64| usize::try_from(s / PAGE_SAMPLES as u64).unwrap_or(usize::MAX);
     let mut first = usize::MAX;
     let mut end = 0;
@@ -47,7 +47,7 @@ struct Page {
 }
 
 /// One job's pages on the device (module docs).
-pub struct JobPages {
+pub(crate) struct JobPages {
     pages: Mutex<Vec<Option<Page>>>,
 }
 
@@ -66,7 +66,7 @@ impl std::fmt::Debug for JobPages {
 
 /// Why a window's pages could not be put on the device; the window falls back to host features.
 #[derive(Debug)]
-pub enum Unplaced {
+pub(crate) enum Unplaced {
     /// The arena has no page free, or the spool does not hold the page's samples yet.
     NoRoom,
     /// A read or a copy failed.
@@ -76,7 +76,7 @@ pub enum Unplaced {
 impl JobPages {
     /// No page uploaded yet.
     #[must_use]
-    pub fn new() -> Arc<Self> {
+    pub(crate) fn new() -> Arc<Self> {
         Arc::new(Self {
             pages: Mutex::new(Vec::new()),
         })
@@ -90,7 +90,7 @@ impl JobPages {
     ///
     /// [`Unplaced::NoRoom`] when the arena is full or the spool has not reached a page's end;
     /// [`Unplaced::Failed`] for a failed read or copy. Pages uploaded before the error stay.
-    pub fn ensure(
+    pub(crate) fn ensure(
         &self,
         pages: Range<usize>,
         (runtime, observer): (&WhisperRuntime, &dyn ModelObserver),

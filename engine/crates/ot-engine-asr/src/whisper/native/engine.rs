@@ -225,7 +225,7 @@ impl Leases for CoveredLeases {
 /// A model outside the card's registry (`NativeResidence::Fixed`: the host lane, or an engine
 /// without a card budget): every lease is granted.
 #[derive(Debug)]
-pub struct Unbudgeted;
+pub(crate) struct Unbudgeted;
 
 impl Leases for Unbudgeted {
     type Lease = ();

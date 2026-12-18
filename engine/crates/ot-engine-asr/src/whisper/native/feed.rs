@@ -38,7 +38,7 @@ enum Turn {
 
 /// Jobs whose windows have not all entered the batcher, per class, in turn order.
 #[derive(Default)]
-pub struct Feed {
+pub(crate) struct Feed {
     handle: OnceLock<RunnerHandle<Work, Kind>>,
     waiting: Mutex<[VecDeque<Arc<JobPlan>>; Class::ALL.len()]>,
 }
@@ -54,14 +54,14 @@ impl std::fmt::Debug for Feed {
 
 impl Feed {
     /// Connects the feed to the runner it fills; later calls are ignored.
-    pub fn attach(&self, handle: RunnerHandle<Work, Kind>) {
+    pub(crate) fn attach(&self, handle: RunnerHandle<Work, Kind>) {
         let _ = self.handle.set(handle);
     }
 
     /// Queues `windows` (the job's next ones, in index order) in its class, and moves what fits
     /// into the batcher. An open job submits again as its plan grows; a job already waiting
     /// keeps its one place in the turn.
-    pub fn submit(&self, job: &Arc<JobPlan>, windows: Vec<Work>) {
+    pub(crate) fn submit(&self, job: &Arc<JobPlan>, windows: Vec<Work>) {
         lock(&job.backlog).extend(windows);
         {
             let mut waiting = lock(&self.waiting);
@@ -77,7 +77,7 @@ impl Feed {
     /// one of it, the jobs of a class one window at a time in turn. A cancelled job's windows
     /// are dropped; when the runner has stopped, every waiting window is dropped, and each
     /// job's stream ends short (its caller reports the missing windows).
-    pub fn pump(&self) {
+    pub(crate) fn pump(&self) {
         let Some(handle) = self.handle.get() else {
             return;
         };
@@ -230,7 +230,7 @@ pub(super) mod tests {
             fairness: FairnessKey::default(),
             backlog: Mutex::new(VecDeque::new()),
             source: None,
-            work: None,
+            _work: None,
         });
         let work = (0..windows)
             .map(|index| Work::Window {

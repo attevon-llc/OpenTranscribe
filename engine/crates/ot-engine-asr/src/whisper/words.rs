@@ -26,9 +26,9 @@ pub const APPEND_PUNCTUATIONS: &str = "\"'.。,，!！?？:：”)]}、";
 /// Marks after which a word may be clipped to twice the median duration.
 const SENTENCE_END_MARKS: &str = ".。!！?？";
 /// Mel frames per second; a segment's `seek` counts them.
-pub const FRAMES_PER_SECOND: f64 = 100.0;
+pub(crate) const FRAMES_PER_SECOND: f64 = 100.0;
 /// Encoder frames per second (`tokens_per_second`): one DTW frame is 20 ms.
-pub const TOKENS_PER_SECOND: f64 = 50.0;
+pub(crate) const TOKENS_PER_SECOND: f64 = 50.0;
 
 /// One window's alignment, CTranslate2's `WhisperAlignmentResult`: the DTW path as
 /// `(row, frame)` pairs (row 0 is `<|notimestamps|>`, row `k` text token `k - 1`) and the
@@ -100,7 +100,7 @@ pub fn np_round2(x: f64) -> f64 {
 
 /// `find_alignment`'s jump times: the frame, in seconds, at which each row of the path starts.
 #[must_use]
-pub fn jump_times(alignment: &Alignment) -> Vec<f64> {
+pub(crate) fn jump_times(alignment: &Alignment) -> Vec<f64> {
     let mut out = Vec::new();
     let mut previous = None;
     for &(row, frame) in &alignment.pairs {

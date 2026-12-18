@@ -12,7 +12,11 @@ the kit's. Over every tracked ``*.md`` and ``*.mdx`` file outside fenced code bl
   (a settings class, a compose file, a script, engine code);
 * a backticked route that starts with a ``route_prefixes`` entry, such as ``GET /api/files/{id}``,
   must be a path of the OpenAPI snapshot (``openapi`` in ``guards.toml``) or the start of one
-  (``/api/admin`` names a group of routes).
+  (``/api/admin`` names a group of routes);
+* a ``localhost:N`` or ``127.0.0.1:N`` within 40 characters of a compose service name must be a
+  host port that service publishes (``port``, from the ``ports:`` of ``docker-compose.yml`` and
+  the overlays of ``deploy/compose/overlays.tsv``). A ``service:port`` pair, a path segment and
+  the word ``docs`` outside backticks are not service names.
 
 Plans and history (``design/``, ``plans/``, ``research/``, ``releases/``, ``CHANGELOG.md``) may
 name settings and routes they will add; their links are still checked.
@@ -50,6 +54,14 @@ NAME = re.compile(r'\b[A-Z][A-Z0-9_]*[A-Z0-9]\b')
 DOC_SUFFIXES = ('.md', '.mdx')
 # A docs-site link names a page without its extension (Docusaurus resolves it).
 PAGE_SUFFIXES = ('.md', '.mdx', '/index.md', '/index.mdx', '/README.md')
+PORT_REF = re.compile(r'(?:localhost|127\.0\.0\.1):(\d{2,5})\b')
+_PORT_WINDOW = 40
+_SERVICE_HEADER = re.compile(r'^  ([a-z][a-z0-9-]*):\s*$')
+_PORT_ENTRY = re.compile(
+    r'^\s+-\s+["\']?(?:\$\{[A-Z_]+:-[0-9.]+\}:|[0-9.]+:)?(?:\$\{[A-Z0-9_]+:-(\d+)\}|(\d+)):\d+["\']?\s*(?:#.*)?$'
+)
+# Words that are also ordinary prose count as a service only inside backticks.
+_AMBIGUOUS_SERVICES = frozenset({'docs'})
 # Inline code spans that are not prose claims: a link is parsed outside them only.
 _CODE_SPAN = re.compile(r'`[^`]*`')
 
@@ -151,6 +163,43 @@ def _code_names(root: Path, files: list[str], templates: tuple[str, ...]) -> set
     return names
 
 
+def service_ports(root: Path, files: set[str]) -> dict[str, set[int]]:
+    """``{service: host ports it publishes}`` from the compose files named in ``overlays.tsv``."""
+    names = ['docker-compose.yml']
+    if (table := _read(root, 'deploy/compose/overlays.tsv')) is not None:
+        names += [ln.split('\t')[1] for ln in table.splitlines()[1:] if ln.count('\t') >= 1]
+    found: dict[str, set[int]] = {}
+    for rel in (n for n in names if n in files):
+        in_services, service = False, ''
+        for line in (_read(root, rel) or '').splitlines():
+            if line and not line[0].isspace() and not line.startswith('#'):
+                in_services = line.startswith('services:')
+            elif in_services and (header := _SERVICE_HEADER.match(line)):
+                service = header[1]
+            elif in_services and service and (entry := _PORT_ENTRY.match(line)):
+                found.setdefault(service, set()).add(int(entry[1] or entry[2]))
+    return found
+
+
+def _wrong_ports(line: str, ports: dict[str, set[int]]) -> Iterator[tuple[int, str]]:
+    """``(port, services)`` for each address in ``line`` that no named service publishes."""
+    for ref in PORT_REF.finditer(line):
+        window = line[max(0, ref.start() - _PORT_WINDOW) : ref.end() + _PORT_WINDOW]
+        named = [
+            svc
+            for svc in ports
+            if re.search(
+                (r'`' + re.escape(svc) + r'`')
+                if svc in _AMBIGUOUS_SERVICES
+                else r'(?<![\w/.-])' + re.escape(svc) + r'(?![\w/.:-])',
+                window,
+            )
+        ]
+        port = int(ref[1])
+        if named and not any(port in ports[svc] for svc in named):
+            yield port, '+'.join(sorted(named))
+
+
 def scan(root: Path, config_path: Path) -> dict[str, int]:
     """Findings keyed ``<doc>::<kind>::<name>`` (value 1) for every tracked doc."""
     cfg = load_config(config_path)
@@ -162,6 +211,7 @@ def scan(root: Path, config_path: Path) -> dict[str, int]:
     dirs = {p for f in files for p in map(str, Path(f).parents)}
     known_routes = openapi_paths(root / cfg.openapi) | {_norm(r) for r in cfg.route_extra}
     code = _code_names(root, files, cfg.env_template_globs)
+    ports = service_ports(root, tracked_set)
     found: dict[str, int] = {}
     for rel in (f for f in files if f.endswith(DOC_SUFFIXES)):
         text = _read(root, rel)
@@ -187,6 +237,8 @@ def scan(root: Path, config_path: Path) -> dict[str, int]:
             for span in re.findall(r'`([^`]*)`', line):
                 if span.startswith(cfg.env_prefixes) and NAME.fullmatch(span) and span not in code:
                     found[f'{rel}::setting::{span}'] = 1
+            for port, services in _wrong_ports(line, ports):
+                found[f'{rel}::port::{port}@{services}'] = 1
             for route in ROUTE.findall(line):
                 if (
                     route.startswith(cfg.route_prefixes)

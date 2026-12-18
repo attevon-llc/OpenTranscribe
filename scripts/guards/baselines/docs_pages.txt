@@ -48,7 +48,6 @@ long::developer-guide/roadmap	415	Debt when the guard landed: pages over 200 lin
 long::developer-guide/testing	529	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::developer-guide/watch-sources	285	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::faq	508	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::features/bring-your-own-model	233	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::features/content-redaction	209	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::features/speaker-diarization	404	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::getting-started/first-transcription	269	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots

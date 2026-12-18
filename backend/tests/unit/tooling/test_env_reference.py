@@ -79,3 +79,19 @@ def test_deleted_names_stay_deleted() -> None:
     template = gen.ENV_EXAMPLE.read_text(encoding="utf-8")
     assert not {n for n in dead if re.search(rf"\b{n}=", template)}
     assert not dead & _page_names()
+
+
+def test_update_full_lists_admin_editable_env_lines_and_never_edits(tmp_path: Path) -> None:
+    from tests.unit._shell_extract import MANAGER
+    from tests.unit._shell_extract import extract_function
+    from tests.unit._shell_extract import run_shell
+
+    (tmp_path / "scripts/lib").mkdir(parents=True)
+    (tmp_path / "scripts/lib/admin-editable-env.txt").write_bytes(gen.ADMIN_LIST.read_bytes())
+    env = "LDAP_BIND_DN=cn=x\nPOSTGRES_PASSWORD=y\n"
+    (tmp_path / ".env").write_text(env)
+    func = extract_function(MANAGER, "update_report_admin_editable_env")
+    out = run_shell(f"BLUE= NC=\n{func}\nupdate_report_admin_editable_env", cwd=tmp_path)
+    assert "LDAP_BIND_DN (Settings: authentication/ldap)" in out
+    assert "POSTGRES_PASSWORD" not in out
+    assert (tmp_path / ".env").read_text() == env

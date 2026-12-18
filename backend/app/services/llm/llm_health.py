@@ -256,6 +256,7 @@ class LLMHealthMixin(LLMCompletionProbeMixin):
                 logger.info(f"Models endpoint returned status {response.status_code}")
                 return False
 
+        # A health probe: any failure is reported as unhealthy, which is the fail-closed direction.
         except Exception as e:
             logger.error(f"Health check failed for {self.config.provider}: {e}", exc_info=True)
             return False

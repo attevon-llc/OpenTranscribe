@@ -69,9 +69,6 @@ class OpenAIASRProvider(ASRProvider):
         # speaker labels; whisper-1 and plain gpt-4o-transcribe never do.
         return self._model_name == "gpt-4o-transcribe-diarize"
 
-    def supports_vocabulary(self) -> bool:
-        return False
-
     def supports_translation(self) -> bool:
         return self._model_name == "whisper-1"
 

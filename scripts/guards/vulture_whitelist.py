@@ -20,7 +20,6 @@ _: Any = SimpleNamespace()
 WHITELIST = (
     # [test-observation] Stage 4's citation builder is the documented caller (document digests have no timestamp,
     # so None selects a file-level citation); the provenance tests pin both arms of the contract.
-    _.provenance_timespan,
     # [test-observation] The embedding-window tests assert real digest sizing through it (integration and digest
     # unit tests); removing it would remove those assertions, not just the helper.
     # [test-observation] Its test pins that failure text is sanitised before it is stored and notified, through
@@ -35,17 +34,14 @@ WHITELIST = (
     # against the real singleton.
     # [framework-dispatch] Used only inside a quoted cast("CursorResult[Any]", ...) annotation on the same module,
     # which vulture does not read as a use; ruff would flag removing the import.
-    _.CursorResult,
     # [test-observation] Re-export kept for the PKI suite, which imports this name from app.auth.pki_auth
     # (tests/pki_auth/ and test_proxy_header_auth.py assert it is header_trust.ip_in_networks).
-    _._is_pki_trusted_proxy,
     # [framework-dispatch] http.server.BaseHTTPRequestHandler dispatches do_GET, do_POST and log_message by name
     # (the mock LLM and mock ASR servers); nothing calls them directly.
     _.do_GET,
     _.do_POST,
     _.log_message,
     # [framework-dispatch] torch.nn.Module.__call__ dispatches forward by name (the ONNX export spike module).
-    _.forward,
     # [framework-dispatch] PEP 562 module-level __getattr__: the interpreter calls it on a missing attribute of
     # app.services.opensearch_service, never a visible call site.
     _.__getattr__,
@@ -56,7 +52,6 @@ WHITELIST = (
     # LoadTestShape subclass in the locustfile's namespace, instantiates them by class, and
     # calls on_start/on_stop around each simulated user; nothing calls them by name.
     _.ProfileShape,
-    _.on_start,
     _.on_stop,
     # [extension-seam] Plug-in registration points: the cloud edition (a separate repository that pins this core) calls them at startup, so no call site exists in this tree. Each is exercised by tests.
     _.set_capability_resolver,
@@ -79,15 +74,7 @@ WHITELIST = (
     _.clear_hooks,
     _.clear_voiceprint_consent_hooks,
     # [extension-seam] Backends are loaded from dotted-path strings in _TRANSCRIBER_REGISTRY / the diarizer registry (importlib), so the class names never appear at a call site; warmup is the backend Protocol method the engine contract defines (issue #366 adds a fourth transcriber here).
-    _.get_transcriber_backend,
-    _.CloudBackend,
-    _.FasterWhisperBackend,
-    _.WhisperxBackend,
-    _.NativeBackend,
-    _.PyAnnoteBackend,
-    _.warmup,
     # [extension-seam] Abstract provider capability flags (ASR and diarization ABCs). Every provider and every test stub must implement them, and the provider catalog mirrors the same facts; nothing calls them yet.
-    _.supports_vocabulary,
     # [extension-seam] Documented builder API in api/README.md and the unit tests, and test_no_exception_echo_in_response.py enumerates the ErrorHandler builder names, so removing one changes what that guard checks.
     _.handle_not_found,
     _.database_error,
@@ -101,26 +88,11 @@ WHITELIST = (
     _.reset_privacy_ceiling_resolver,
     # [test-observation] Retained pending a decision, not because they are right as they are: a test asserts the invariant through each, and no production path was found that does the same job differently (reviewed in L04b).
     _.assert_real_timings,
-    _.needs_rehash_for_fips_v3,
     _.generic_guard_tables,
     _.trigger_arguments,
     _.find_missing_pieces,
     _.ChatWarningCode,
     # [extension-seam] Vector-space layer of #978 phase 2: built, unit-tested and (for the SQL) query-plan-tested here, but the callers are later steps of the same plan (the search phase 2 design notes): SM-B routing calls resolve_tenant_space, space_by_key, pick_url and mismatched_spaces; SM-C tenant moves call insert_space, update_space, tenant_count, ensure_organization_row, assign_pending and flip; SM-E admin UI and API call language_mix, set_allowed_models, effective_allow_list and select_model. Delete each entry as its caller lands.
-    _.resolve_tenant_space,
-    _.space_by_key,
-    _.pick_url,
-    _.mismatched_spaces,
-    _.insert_space,
-    _.update_space,
-    _.tenant_count,
-    _.ensure_organization_row,
-    _.assign_pending,
-    _.flip,
-    _.language_mix,
-    _.set_allowed_models,
-    _.effective_allow_list,
-    _.select_model,
     # [extension-seam] Restore-default and register halves of the privacy settings bounds seam (#1132, CLOUD_SEAM_VERSION 15); both are listed in tests/fixtures/extension_surface.txt, so an out-of-tree extension calls them and they are not test-only.
     _.set_privacy_settings_bounds_resolver,
     _.reset_privacy_settings_bounds_resolver,
@@ -129,14 +101,11 @@ WHITELIST = (
     _.export_word_reference,
     _.survey_speaker_id_coverage,
     # [operator-entrypoint] Offline benchmark/maintenance script helpers whose logic is pinned by a unit test but whose only caller is a script entry point that vulture does not follow.
-    _.pick_cap,
     _.declared_component_license,
     _.UserRow,
     # [extension-seam] The read side of the persisted stage records (issue #1171, the v0.8.0 engine foundation design notes): a file's stages in start order, keyset-paged, with the realtime factor computed in SQL. Its query-plan test pins the index; the admin waterfall route and view that call it are the part of #1171 the plan lets slip. Delete this entry when the route lands.
-    _.stage_waterfall_page,
     # [framework-dispatch] The fake GLiNER model of scripts/pii_oracle/gliner_fake.py: Presidio's
     # GLiNERRecognizer calls self.gliner.predict_entities by name, never this module.
-    _.predict_entities,
     # [framework-dispatch] The scripted stand-ins of scripts/live_goldens/: the reference code under test
     # calls ts_words and segments_end_ts (whisper_streaming's ASRBase) and reset_states (silero's model
     # contract) by name, so no caller of ours exists to find.
@@ -156,7 +125,6 @@ WHITELIST = (
     # attribute (including the constructor's); nothing of ours calls it by name.
     _._stamp_text_digest,
     # [extension-seam] The Python half of the segmented-archive key contract: the engine writes the keys (Rust twin), the API only parses and lists them, but the cross-language golden test pins this builder.
-    _.segment_key,
     # [test-observation] backend/tests/docker_ops.py loads scripts/lib/compose_labels.py with importlib and
     # calls ``module.blank_label_args`` (no static import for vulture to see); its other caller,
     # the image-parity script of the release gate, was retired when the release gate began running the built legs.

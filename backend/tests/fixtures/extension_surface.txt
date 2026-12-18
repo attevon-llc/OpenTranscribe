@@ -79,7 +79,11 @@ app.tasks.transcription.hooks:register_transcription_complete
 app.tasks.transcription.hooks:fire_before_dispatch
 app.services.chat.hooks:register_before_message
 app.services.chat.hooks:register_message_complete
+app.services.chat.hooks:clear_hooks
 app.services.llm.usage_service:record_event
+
+# Audit-log protection
+app.db.audit_protection:register_protected_table
 
 # Task routing and recovery
 app.core.queues:CeleryQueues
@@ -91,6 +95,7 @@ app.legal.registry:set_document_provider
 # Privacy, visibility and erasure
 app.services.privacy.consent:VoiceprintConsentRequest
 app.services.privacy.consent:register_voiceprint_consent_hook
+app.services.privacy.consent:clear_voiceprint_consent_hooks
 app.services.privacy.policy:PrivacyCeiling
 app.services.privacy.policy:set_privacy_ceiling_resolver
 app.services.privacy.policy:reset_privacy_ceiling_resolver

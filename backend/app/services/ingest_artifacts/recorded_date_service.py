@@ -197,16 +197,6 @@ def provenance_from_columns(
     }
 
 
-def provenance_payload(media_file: MediaFile) -> dict[str, Any] | None:
-    """:func:`provenance_from_columns` for a row. Convenience for model-side callers."""
-    return provenance_from_columns(
-        source=media_file.recorded_date_source,
-        confidence=media_file.recorded_date_confidence,
-        locked=media_file.recorded_date_locked,
-        candidates=media_file.recorded_date_candidates,
-    )
-
-
 def _stored_resolution(media_file: MediaFile) -> Resolution:
     """Rebuild a :class:`Resolution` from the row, for the locked short-circuit."""
     from .recorded_date import DateCandidate

@@ -309,11 +309,12 @@ def test_test_connection_failures_are_fixed_sentences_without_raw_text(client, u
 def test_the_first_run_failures_are_told_apart(code, message, expected):
     from botocore.exceptions import ClientError
 
-    from app.services.llm.bedrock_settings import describe_failure
+    from app.services.llm.bedrock_settings import FAILURE_MESSAGES
+    from app.services.llm.bedrock_settings import classify_failure
 
     exc = ClientError({"Error": {"Code": code, "Message": message}}, "ConverseStream")
 
-    assert expected in describe_failure(exc)
+    assert expected in FAILURE_MESSAGES[classify_failure(exc)]
 
 
 def test_provider_switch_drops_the_stored_value_instead_of_misreading_it(

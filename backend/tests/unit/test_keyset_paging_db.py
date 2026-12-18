@@ -75,13 +75,15 @@ def _walk(conn, table: Table, keyset: Keyset, limit: int) -> list[int]:
     cursor = None
     for _ in range(_MAX_PAGES):
         stmt = ks.after(
-            select(table.c.id, table.c.grp, table.c.at).order_by(*keyset.order_by()).limit(limit),
+            select(table.c.id, table.c.grp, table.c.at)
+            .order_by(*keyset.order_by())
+            .limit(limit + 1),
             keyset,
             cursor,
         )
         rows = conn.execute(stmt).all()
-        seen.extend(int(r.id) for r in rows)
-        token = ks.next_cursor(rows, limit, keyset)
+        page, token = ks.split_page(rows, limit, keyset)
+        seen.extend(int(r.id) for r in page)
         if token is None:
             return seen
         cursor = keyset.parse(token)

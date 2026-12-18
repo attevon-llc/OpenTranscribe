@@ -43,9 +43,6 @@ class AssemblyAIProvider(ASRProvider):
     def supports_diarization(self) -> bool:
         return True
 
-    def supports_vocabulary(self) -> bool:
-        return True  # word_boost
-
     def supports_translation(self) -> bool:
         return False
 

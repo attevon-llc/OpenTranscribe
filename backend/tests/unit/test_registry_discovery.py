@@ -80,16 +80,13 @@ def test_a_multi_model_server_and_a_tei_server_build_fingerprint_to_urls():
     assert probe.dimension_calls == []
 
 
-def test_two_urls_with_one_fingerprint_are_replicas_used_round_robin():
+def test_two_urls_with_one_fingerprint_are_replicas_of_one_served_model():
     probe = FakeProbe(
         {("http://a:80", "/info"): _tei(MINILM), ("http://b:80", "/info"): _tei(MINILM)}
     )
     reg = registry.discover(["http://a:80", "http://b:80"], probe=probe, tokenizer_sha=_sha)
     [served] = reg.spaces
     assert served.urls == ("http://a:80", "http://b:80")
-    fp = served.space_identity.fingerprint()
-    assert [reg.pick_url(fp) for _ in range(4)] == ["http://a:80", "http://b:80"] * 2
-    assert reg.pick_url("unknown") is None
 
 
 def test_same_model_at_a_different_revision_is_a_different_fingerprint():

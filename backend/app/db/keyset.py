@@ -10,9 +10,8 @@ One :class:`Keyset` describes a sort once and derives both halves from it, so th
 the predicate cannot disagree::
 
     ks = Keyset([Row.created_at, Row.id], ["desc", "desc"])
-    stmt = after(select(Row).order_by(*ks.order_by()).limit(n), ks, ks.parse(token))
-    rows = db.execute(stmt).scalars().all()
-    more = next_cursor(rows, n, ks)
+    stmt = after(select(Row).order_by(*ks.order_by()).limit(n + 1), ks, ks.parse(token))
+    page, more = split_page(db.execute(stmt).scalars().all(), n, ks)
 
 Predicate rules:
 
@@ -292,13 +291,6 @@ def _leading_bound(
 def after(stmt: Select[Any], keyset: Keyset, cursor: Sequence[Any] | None) -> Select[Any]:
     """``stmt`` restricted to the rows after ``cursor`` (typed values from :meth:`Keyset.parse`)."""
     return stmt if cursor is None else stmt.where(keyset.predicate(cursor))
-
-
-def next_cursor(rows: Sequence[Any], limit: int, keyset: Keyset) -> str | None:
-    """The cursor after a page, or ``None`` when the page was short (the last one)."""
-    if limit < 1:
-        raise ValueError("limit must be at least 1")
-    return encode_cursor(keyset.values_of(rows[-1])) if len(rows) >= limit else None
 
 
 def split_page(

@@ -78,11 +78,6 @@ def space_by_id(space_id: int) -> SpaceRow | None:
         return _row(found) if found is not None else None
 
 
-def live_space_keys() -> list[str]:
-    with session_scope() as db:
-        return [s.space_key for s in spaces.spaces_live(db)]
-
-
 def open_space(space_key: str, spec: dict[str, Any]) -> SpaceRow:
     """The row of a space about to receive a tenant: created ``building``, or taken back from
     ``retired`` (its indices were deleted; the key is the same model fingerprint again)."""

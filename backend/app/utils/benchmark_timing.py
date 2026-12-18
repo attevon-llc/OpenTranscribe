@@ -121,29 +121,6 @@ def mark_many(task_id: str | None, markers: dict[str, float | str]) -> None:
         logger.debug(f"benchmark mark_many for {task_id} failed: {e}", exc_info=True)
 
 
-def pipeline_task_id(file_id: int) -> str | None:
-    """The task_id of the pipeline run this file belongs to, for enrichment tasks.
-
-    Enrichment (indexing, clustering, summary, redaction) runs in its own Celery tasks with
-    their own ids, but their timings belong to the pipeline's hash — otherwise the work that
-    happens after the user sees the transcript is invisible, which is exactly what left the
-    tail columns dead. MediaFile.active_task_id is the single source of truth for the run
-    currently driving a file.
-    """
-    if not benchmark_enabled():
-        return None
-    try:
-        from app.db.session_utils import session_scope
-        from app.models.media import MediaFile
-
-        with session_scope() as db:
-            mf = db.query(MediaFile).filter(MediaFile.id == file_id).first()
-            return str(mf.active_task_id) if mf and mf.active_task_id else None
-    except SQLAlchemyError as e:  # telemetry must never break the task it measures
-        logger.warning(f"pipeline_task_id lookup failed for file {file_id}: {e}", exc_info=True)
-        return None
-
-
 @contextmanager
 def stage(task_id: str | None, name: str) -> Iterator[None]:
     """Context manager that emits ``<name>_start`` and ``<name>_end`` markers.

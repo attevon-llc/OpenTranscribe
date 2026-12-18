@@ -67,6 +67,18 @@ def test_a_second_run_moves_nothing_and_still_rewrites_a_leftover_reference(tree
     assert tree.read(CALLER) == f"bash {NEW}\n", "what the first run wrote is not rewritten twice"
 
 
+@pytest.mark.parametrize("settings", [".claude/settings.json", ".claude/settings.local.json"])
+def test_the_owners_claude_settings_are_never_rewritten(tree: Tree, settings: str) -> None:
+    """The owner's permission files name script paths in allow/deny rules; only the owner edits them."""
+    text = f'{{"permissions": {{"allow": ["Bash({OLD}:*)"]}}}}\n'
+    tree.write({settings: text})
+
+    tree.run("--rows", ITEM)
+
+    assert tree.read(settings) == text
+    assert tree.read(CALLER) == f"bash {NEW}\n", "the other callers are still rewritten"
+
+
 def test_a_file_added_after_the_ledger_was_written_is_rewritten(tree: Tree) -> None:
     """Requirement (c): the tool reads ``git ls-files`` at run time; the ledger lists moves only."""
     tree.write({"backend/tests/unit/test_new.py": f'SCRIPT = "{OLD}"\n'})

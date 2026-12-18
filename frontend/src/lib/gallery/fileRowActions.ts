@@ -71,3 +71,36 @@ export function handleCheckboxLabelClick(fileId: string, e: MouseEvent): void {
     galleryStore.handleMultiSelect(fileId, e.shiftKey);
   }
 }
+
+/**
+ * Svelte action for a row's or card's link box (the positioned parent of the stretched link).
+ * Elements inside it that sit above the link to keep their own tooltip (speaker names, badges,
+ * the status icon) swallow the pointer, so a click on one is forwarded to the row's anchor,
+ * modifiers included: the row still opens, selects or multi-selects exactly as when the whole
+ * row was one anchor. Real controls (a button, a link) keep their own action.
+ */
+export function forwardRowClicks(node: HTMLElement) {
+  function onClick(e: MouseEvent) {
+    const target = e.target as Element | null;
+    const anchor = node.querySelector<HTMLAnchorElement>('a.file-row-link');
+    if (
+      !target ||
+      !anchor ||
+      anchor.contains(target) ||
+      target.closest('button, a, [role="button"]')
+    )
+      return;
+    anchor.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        ctrlKey: e.ctrlKey,
+        shiftKey: e.shiftKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+      })
+    );
+  }
+  node.addEventListener('click', onClick);
+  return { destroy: () => node.removeEventListener('click', onClick) };
+}

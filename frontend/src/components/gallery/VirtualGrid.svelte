@@ -2,7 +2,12 @@
   import { onMount, onDestroy, tick } from 'svelte';
   import { cachedThumbnail } from '$lib/gallery/thumbnailCache';
   import { locale, t } from '$stores/locale';
-  import { NO_SELECTION, uploadDate, type RowSelection } from '$lib/gallery/fileRowActions';
+  import {
+    forwardRowClicks,
+    NO_SELECTION,
+    uploadDate,
+    type RowSelection,
+  } from '$lib/gallery/fileRowActions';
   import FileRowLink from './FileRowLink.svelte';
   import FileSelectCheckbox from './FileSelectCheckbox.svelte';
   import FileRowStatus from './FileRowStatus.svelte';
@@ -190,7 +195,11 @@
               <!-- Stretched link: the card's one anchor is the title; its ::after covers the card
                    so a click anywhere opens the file, and the error-state status button sits
                    above it instead of nested inside a link. -->
-              <div class="file-card-link" aria-busy={navigatingTo === file.uuid}>
+              <div
+                class="file-card-link"
+                use:forwardRowClicks
+                aria-busy={navigatingTo === file.uuid}
+              >
                 <!-- Thumbnail area — edge-to-edge -->
                 <div class="thumbnail-container">
                   {#if file.thumbnail_url && file.content_type && file.content_type.startsWith('video/')}
@@ -608,6 +617,12 @@
   .meta-line :global(.badge) {
     flex-shrink: 0;
     margin-inline-start: var(--space-1);
+  }
+
+  /* Badges carry their own tooltip: above the stretched link, clicks forwarded to its anchor. */
+  .file-card-link :global(.badge) {
+    position: relative;
+    z-index: var(--z-base);
   }
 
   .status-slot {

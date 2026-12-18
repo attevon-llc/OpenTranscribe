@@ -6,7 +6,12 @@
   import type { MediaFile } from '$lib/types/media';
   import { onMount, onDestroy } from 'svelte';
   import { locale, t } from '$stores/locale';
-  import { NO_SELECTION, uploadDate, type RowSelection } from '$lib/gallery/fileRowActions';
+  import {
+    forwardRowClicks,
+    NO_SELECTION,
+    uploadDate,
+    type RowSelection,
+  } from '$lib/gallery/fileRowActions';
   import FileRowLink from './FileRowLink.svelte';
   import FileSelectCheckbox from './FileSelectCheckbox.svelte';
   import FileRowStatus from './FileRowStatus.svelte';
@@ -179,7 +184,7 @@
         <!-- Stretched link: the row's one anchor is the title; its ::after covers the row so a
              click anywhere opens the file, and the error-state status button sits above it
              instead of nested inside a link. -->
-        <div class="file-list-link">
+        <div class="file-list-link" use:forwardRowClicks>
           <!-- Type Icon -->
           <div class="list-cell list-cell-type">
             {#if file.content_type && file.content_type.startsWith('video/')}
@@ -449,6 +454,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Everything with its own tooltip sits above the stretched link, so the tooltip shows;
+     a click on it is forwarded to the row's anchor (forwardRowClicks). */
+  .monologue-label,
+  .speaker-names,
+  .file-list-link :global(.badge) {
+    position: relative;
+    z-index: var(--z-base);
+    cursor: pointer;
   }
 
   .list-cell-speakers {

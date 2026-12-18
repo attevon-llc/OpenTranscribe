@@ -31,6 +31,7 @@ vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import TranscriptExportDialogsTestHost from './TranscriptExportDialogsTestHost.svelte';
+import { defined } from '$testMocks/defined';
 
 const FILE = { uuid: 'file-1', filename: 'meeting.mp4' };
 
@@ -71,7 +72,7 @@ describe('TranscriptExportDialogs — formats', () => {
     await dialogs.openExport('json', false);
 
     await waitFor(() => expect(mockRequestTranscriptExport).toHaveBeenCalledTimes(1));
-    expect(mockRequestTranscriptExport.mock.calls[0][0]).toMatchObject({
+    expect(defined(mockRequestTranscriptExport.mock.calls[0])[0]).toMatchObject({
       fileUuid: 'file-1',
       format: 'json',
       includeComments: false,
@@ -92,7 +93,7 @@ describe('TranscriptExportDialogs — formats', () => {
     await fireEvent.click(getByText('exportConfirm.includeComments'));
 
     await waitFor(() => expect(mockRequestTranscriptExport).toHaveBeenCalledTimes(1));
-    expect(mockRequestTranscriptExport.mock.calls[0][0]).toMatchObject({
+    expect(defined(mockRequestTranscriptExport.mock.calls[0])[0]).toMatchObject({
       format: 'csv',
       includeComments: true,
     });
@@ -107,8 +108,9 @@ describe('TranscriptExportDialogs — formats', () => {
 
     expect(mockRequestTranscriptExport).not.toHaveBeenCalled();
     getByText('exportOptions.title');
-    const speakers =
-      container.ownerDocument.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1];
+    const speakers = defined(
+      container.ownerDocument.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1]
+    );
     expect(speakers.checked).toBe(false);
   });
 
@@ -133,12 +135,12 @@ describe('TranscriptExportDialogs — copy', () => {
     await dialogs.copyTranscript();
     await waitFor(() => expect(copyStatus()).toBe('copied'));
 
-    expect(mockRequestTranscriptExport.mock.calls[0][0]).toMatchObject({
+    expect(defined(mockRequestTranscriptExport.mock.calls[0])[0]).toMatchObject({
       format: 'txt',
       includeSpeakers: false,
       responseType: 'text',
     });
-    expect(mockCopyToClipboard.mock.calls[0][0]).toBe('hello');
+    expect(defined(mockCopyToClipboard.mock.calls[0])[0]).toBe('hello');
     expect(schedule).toHaveBeenCalledWith(expect.any(Function), 2000);
   });
 

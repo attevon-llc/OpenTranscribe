@@ -24,6 +24,7 @@ import {
   loadThemeTokens,
   resolveToken,
 } from './themeTokens';
+import { defined } from '$testMocks/defined';
 
 // One parser for theme.css, shared with contrast-pairs.test.ts and token-parity.test.ts.
 const sets = loadThemeTokens();
@@ -218,8 +219,10 @@ describe('upload tray header counts clear AA on the primary-blue header (UX revi
   function rule(selector: string): string {
     const re = /([^{}]+)\{([^}]*)\}/g;
     for (const m of tray.matchAll(re)) {
-      const names = m[1].split(',').map((s) => s.trim().split('\n').pop()!.trim());
-      if (names.includes(selector)) return m[2];
+      const names = defined(m[1])
+        .split(',')
+        .map((s) => s.trim().split('\n').pop()!.trim());
+      if (names.includes(selector)) return defined(m[2]);
     }
     throw new Error(`${selector} rule not found in UploadManager.svelte`);
   }
@@ -228,11 +231,12 @@ describe('upload tray header counts clear AA on the primary-blue header (UX revi
   function resolveColour(value: string, selector: string): [number, number, number] {
     const v = value.trim();
     const viaVar = v.match(/^var\((--[\w-]+)/);
-    if (viaVar) return hexToRgb(token(selector, viaVar[1]));
+    if (viaVar) return hexToRgb(token(selector, defined(viaVar[1])));
     if (v === 'white') return WHITE;
     const hex = v.match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
     if (!hex) throw new Error(`cannot resolve colour: ${value}`);
-    const h = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join('') : hex[1];
+    const h =
+      defined(hex[1]).length === 3 ? [...defined(hex[1])].map((c) => c + c).join('') : hex[1];
     return hexToRgb('#' + h);
   }
 
@@ -246,8 +250,8 @@ describe('upload tray header counts clear AA on the primary-blue header (UX revi
     for (const cls of ['.stat-active', '.stat-queued', '.stat-completed']) {
       it(`${label}: ${cls} text clears ${AA_NORMAL_TEXT}:1 on its background`, () => {
         const body = rule(cls);
-        const fg = body.match(/\bcolor:\s*([^;]+);/)?.[1] ?? headerFg;
-        const bg = body.match(/background:\s*([^;]+);/)?.[1] ?? headerBg;
+        const fg = defined(body.match(/\bcolor:\s*([^;]+);/)?.[1] ?? headerFg);
+        const bg = defined(body.match(/background:\s*([^;]+);/)?.[1] ?? headerBg);
         const ratio = contrast(resolveColour(fg, selector), resolveColour(bg, selector));
         expect(ratio).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
       });

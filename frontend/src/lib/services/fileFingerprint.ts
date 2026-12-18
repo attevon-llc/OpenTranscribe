@@ -91,7 +91,6 @@ async function readWindow(source: Blob, start: number, end: number): Promise<Uin
 
 /**
  * Compute the imohash fingerprint of a file, reading at most 48 KiB of it.
- *
  * @param source - The file or blob to fingerprint.
  * @returns 32-char lowercase hex digest, identical to the backend's.
  * @throws {FingerprintError} If the underlying bytes cannot be read.

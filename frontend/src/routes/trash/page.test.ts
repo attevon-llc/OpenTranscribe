@@ -21,6 +21,7 @@ const axiosMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn
 vi.mock('$lib/axios', () => ({ default: axiosMock }));
 
 import Page from './+page.svelte';
+import { defined } from '$testMocks/defined';
 
 const DAY = 24 * 60 * 60 * 1000;
 const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
@@ -74,7 +75,7 @@ describe('/trash page states', () => {
     axiosMock.get.mockResolvedValue(pageOf([row({ can_purge: false })]));
     render(Page);
     await waitFor(() => expect(rows()).toHaveLength(1));
-    const r = rows()[0];
+    const r = defined(rows()[0]);
     expect(within(r).getByTestId('trash-restore')).toBeTruthy();
     expect(within(r).queryByTestId('trash-purge')).toBeNull();
     expect(screen.queryByTestId('trash-empty')).toBeNull();
@@ -102,7 +103,7 @@ describe('/trash page states', () => {
     render(Page);
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(header()).toContain('Owner');
-    const theirs = rows()[1];
+    const theirs = defined(rows()[1]);
     expect(within(theirs).getByText('interview.mp3')).toBeTruthy();
     expect(within(theirs).getAllByText('Member One')).toHaveLength(2);
     expect(within(theirs).getByTestId('trash-purge')).toBeTruthy();
@@ -116,7 +117,7 @@ describe('/trash page states', () => {
     );
     render(Page);
     await waitFor(() => expect(rows()).toHaveLength(1));
-    const r = rows()[0];
+    const r = defined(rows()[0]);
     expect(r.getAttribute('data-state')).toBe('held');
     expect(within(r).getByText('Legal hold')).toBeTruthy();
     expect(within(r).getByText('Kept while on hold')).toBeTruthy();
@@ -128,7 +129,7 @@ describe('/trash page states', () => {
     axiosMock.get.mockResolvedValue(pageOf([row({ purge_after: iso(-60_000) })]));
     render(Page);
     await waitFor(() => expect(rows()).toHaveLength(1));
-    const r = rows()[0];
+    const r = defined(rows()[0]);
     expect(r.getAttribute('data-state')).toBe('due');
     expect(within(r).getByText('Being deleted now')).toBeTruthy();
     expect(within(r).queryByTestId('trash-restore')).toBeNull();

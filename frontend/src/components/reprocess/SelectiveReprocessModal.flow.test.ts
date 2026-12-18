@@ -48,6 +48,7 @@ import SelectiveReprocessModal from './SelectiveReprocessModal.svelte';
 import { mockAxios, mockGetDefaults, mockGetSettings } from '$testMocks/reprocessModalMocks';
 import { DEFAULT_TRANSCRIPTION_SETTINGS } from '$lib/api/transcriptionSettings';
 import { toastStore } from '$stores/toast';
+import { defined } from '$testMocks/defined';
 
 const toast = vi.mocked(toastStore);
 
@@ -99,7 +100,7 @@ describe('which stages are offered', () => {
   it('enables the AI stages once an LLM is available', async () => {
     llm.available.current = true;
     await open({ file: DONE });
-    await waitFor(() => expect(boxes()[BOX.summary].disabled).toBe(false));
+    await waitFor(() => expect(defined(boxes()[BOX.summary]).disabled).toBe(false));
   });
 
   it('leaves only full transcription for a file with no transcript', async () => {
@@ -113,26 +114,26 @@ describe('which stages are offered', () => {
 
   it('in bulk mode offers the stages when ANY selected file is completed', async () => {
     await open({ bulkMode: true, bulkFiles: [FAILED, { uuid: 'f3', status: 'completed' }] });
-    expect(boxes()[BOX.rediarize].disabled).toBe(false);
-    expect(boxes()[BOX.search].disabled).toBe(false);
+    expect(defined(boxes()[BOX.rediarize]).disabled).toBe(false);
+    expect(defined(boxes()[BOX.search]).disabled).toBe(false);
   });
 });
 
 describe('selecting', () => {
   it('treats full transcription and re-diarize as mutually exclusive', async () => {
     await open({ file: DONE });
-    await fireEvent.click(boxes()[BOX.transcription]);
-    await fireEvent.click(boxes()[BOX.rediarize]);
-    expect(boxes()[BOX.rediarize].checked).toBe(true);
-    expect(boxes()[BOX.transcription].checked).toBe(false);
-    await fireEvent.click(boxes()[BOX.transcription]);
-    expect(boxes()[BOX.rediarize].checked).toBe(false);
+    await fireEvent.click(defined(boxes()[BOX.transcription]));
+    await fireEvent.click(defined(boxes()[BOX.rediarize]));
+    expect(defined(boxes()[BOX.rediarize]).checked).toBe(true);
+    expect(defined(boxes()[BOX.transcription]).checked).toBe(false);
+    await fireEvent.click(defined(boxes()[BOX.transcription]));
+    expect(defined(boxes()[BOX.rediarize]).checked).toBe(false);
   });
 
   it('Select all picks every enabled stage except re-diarize, and toggles back', async () => {
     llm.available.current = true;
     await open({ file: DONE });
-    await waitFor(() => expect(boxes()[BOX.summary].disabled).toBe(false));
+    await waitFor(() => expect(defined(boxes()[BOX.summary]).disabled).toBe(false));
     const toggleAll = document.querySelector('.select-all-btn') as HTMLElement;
     expect(toggleAll.textContent?.trim()).toBe('reprocess.selectAll');
     await fireEvent.click(toggleAll);
@@ -145,7 +146,7 @@ describe('selecting', () => {
   it('cannot go on without a stage', async () => {
     await open({ file: DONE });
     expect(primary().disabled).toBe(true);
-    await fireEvent.click(boxes()[BOX.search]);
+    await fireEvent.click(defined(boxes()[BOX.search]));
     expect(primary().disabled).toBe(false);
   });
 });
@@ -153,7 +154,7 @@ describe('selecting', () => {
 describe('steps', () => {
   it('goes straight to review for stages that need no settings', async () => {
     await open({ file: DONE });
-    await fireEvent.click(boxes()[BOX.analytics]);
+    await fireEvent.click(defined(boxes()[BOX.analytics]));
     expect(document.querySelectorAll('.step-dot')).toHaveLength(2);
     await fireEvent.click(primary());
     await waitFor(() => expect(pills()).toEqual(['reprocess.stageAnalytics']));
@@ -161,7 +162,7 @@ describe('steps', () => {
 
   it('inserts a settings step for transcription, and the review warns it replaces the transcript', async () => {
     await open({ file: DONE });
-    await fireEvent.click(boxes()[BOX.transcription]);
+    await fireEvent.click(defined(boxes()[BOX.transcription]));
     expect(document.querySelectorAll('.step-dot')).toHaveLength(3);
     await fireEvent.click(primary());
     await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
@@ -172,7 +173,7 @@ describe('steps', () => {
 
   it('warns re-diarize rewrites the speakers instead', async () => {
     await open({ file: DONE });
-    await fireEvent.click(boxes()[BOX.rediarize]);
+    await fireEvent.click(defined(boxes()[BOX.rediarize]));
     await fireEvent.click(primary());
     await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
     await fireEvent.click(primary());
@@ -182,7 +183,7 @@ describe('steps', () => {
 
   it('shows no speaker-count input on the settings step', async () => {
     await open({ file: DONE });
-    await fireEvent.click(boxes()[BOX.rediarize]);
+    await fireEvent.click(defined(boxes()[BOX.rediarize]));
     await fireEvent.click(primary());
     await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
     expect(document.querySelectorAll('input[type="number"]')).toHaveLength(0);
@@ -200,8 +201,8 @@ describe('submitting', () => {
   it('posts the chosen stages for one file, tells the caller and closes', async () => {
     const onReprocess = vi.fn();
     await open({ file: DONE }, onReprocess);
-    await fireEvent.click(boxes()[BOX.search]);
-    await fireEvent.click(boxes()[BOX.analytics]);
+    await fireEvent.click(defined(boxes()[BOX.search]));
+    await fireEvent.click(defined(boxes()[BOX.analytics]));
     await run();
     await waitFor(() =>
       expect(mockAxios.post).toHaveBeenCalledWith('/files/f1/reprocess', {
@@ -221,7 +222,7 @@ describe('submitting', () => {
       data: [{ success: true }, { success: true }, { success: false }],
     });
     await open({ bulkMode: true, bulkFiles: [DONE, { ...DONE, uuid: 'f3' }, FAILED] }, onReprocess);
-    await fireEvent.click(boxes()[BOX.search]);
+    await fireEvent.click(defined(boxes()[BOX.search]));
     await run();
     await waitFor(() =>
       expect(mockAxios.post).toHaveBeenCalledWith('/files/management/bulk-action', {
@@ -237,12 +238,12 @@ describe('submitting', () => {
 
   it('sends no Whisper model unless the user chose one', async () => {
     await open({ file: DONE });
-    await fireEvent.click(boxes()[BOX.transcription]);
+    await fireEvent.click(defined(boxes()[BOX.transcription]));
     await fireEvent.click(primary());
     await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
     await run();
     await waitFor(() => expect(mockAxios.post).toHaveBeenCalled());
-    expect(mockAxios.post.mock.calls[0][1]).not.toHaveProperty('whisper_model');
+    expect(defined(mockAxios.post.mock.calls[0])[1]).not.toHaveProperty('whisper_model');
   });
 
   describe('forcing the transcription language (#1263)', () => {
@@ -254,7 +255,7 @@ describe('submitting', () => {
         available_source_languages: LANGS,
       });
       await open({ file });
-      await fireEvent.click(boxes()[BOX.transcription]);
+      await fireEvent.click(defined(boxes()[BOX.transcription]));
       await fireEvent.click(primary());
       await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
     }
@@ -278,7 +279,7 @@ describe('submitting', () => {
       await fireEvent.change(select()!, { target: { value: 'fr' } });
       await run();
       await waitFor(() => expect(mockAxios.post).toHaveBeenCalled());
-      expect(mockAxios.post.mock.calls[0][1]).toMatchObject({
+      expect(defined(mockAxios.post.mock.calls[0])[1]).toMatchObject({
         stages: ['transcription'],
         language: 'fr',
       });
@@ -288,7 +289,7 @@ describe('submitting', () => {
       await toSettings(DONE);
       await run();
       await waitFor(() => expect(mockAxios.post).toHaveBeenCalled());
-      expect(mockAxios.post.mock.calls[0][1]).not.toHaveProperty('language');
+      expect(defined(mockAxios.post.mock.calls[0])[1]).not.toHaveProperty('language');
     });
 
     it('highlights the field when the server flagged a language mismatch', async () => {
@@ -304,7 +305,7 @@ describe('submitting', () => {
         available_source_languages: LANGS,
       });
       await open({ bulkMode: true, bulkFiles: [DONE] });
-      await fireEvent.click(boxes()[BOX.transcription]);
+      await fireEvent.click(defined(boxes()[BOX.transcription]));
       await fireEvent.click(primary());
       await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
       expect(select()).toBeNull();
@@ -316,7 +317,7 @@ describe('submitting', () => {
       response: { status: 409, data: { detail: 'media missing' } },
     });
     await open({ file: DONE });
-    await fireEvent.click(boxes()[BOX.search]);
+    await fireEvent.click(defined(boxes()[BOX.search]));
     await run();
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('media missing'));
     expect(document.querySelector('.stage-checkbox, .review-section')).not.toBeNull();

@@ -9,6 +9,7 @@ vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import { fetchSummaryData, startSummary } from './summaryActions';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -21,8 +22,11 @@ describe('startSummary', () => {
 
     await startSummary('f1', { forceRegenerate: true, promptUuid: 'p1' });
 
-    expect(mockAxios.post.mock.calls[0][0]).toBe('/files/f1/summarize');
-    expect(mockAxios.post.mock.calls[0][1]).toEqual({ force_regenerate: true, prompt_uuid: 'p1' });
+    expect(defined(mockAxios.post.mock.calls[0])[0]).toBe('/files/f1/summarize');
+    expect(defined(mockAxios.post.mock.calls[0])[1]).toEqual({
+      force_regenerate: true,
+      prompt_uuid: 'p1',
+    });
     expect(mockToast.info).toHaveBeenCalledWith('fileDetail.topicSuggestionsQueued', 6000);
   });
 

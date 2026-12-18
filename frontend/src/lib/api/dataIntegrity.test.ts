@@ -15,6 +15,7 @@ import {
   removeSearchOrphans,
   removeStorageOrphans,
 } from './dataIntegrity';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -34,7 +35,7 @@ describe('getSearchOrphanCounts', () => {
 
     expect(mockInstance.get).toHaveBeenCalledWith('/admin/data-integrity/counts');
     expect(report.indices.map((i) => i.name)).toEqual(['transcripts', 'speakers']);
-    expect(report.indices[0].orphaned_docs).toBe(2);
+    expect(defined(report.indices[0]).orphaned_docs).toBe(2);
     expect(report.summary?.total_orphans_found).toBe(2);
     expect(report.unavailable).toBe(false);
   });

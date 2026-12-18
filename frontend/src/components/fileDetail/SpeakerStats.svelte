@@ -7,31 +7,31 @@
 
   // Type definitions matching FileDetail.svelte
   /**
-   * @typedef {Object} SpeakerTime
+   * @typedef {object} SpeakerTime
    * @property {Record<string, number>} [by_speaker] - Speaker time mapped by speaker name
    * @property {number} [total] - Total talk time in seconds
    */
 
   /**
-   * @typedef {Object} Interruptions
+   * @typedef {object} Interruptions
    * @property {Record<string, number>} [by_speaker] - Interruptions count by speaker name
    * @property {number} [total] - Total interruptions
    */
 
   /**
-   * @typedef {Object} TurnTaking
+   * @typedef {object} TurnTaking
    * @property {Record<string, number>} [by_speaker] - Turn count by speaker name
    * @property {number} [total_turns] - Total turns
    */
 
   /**
-   * @typedef {Object} Questions
+   * @typedef {object} Questions
    * @property {Record<string, number>} [by_speaker] - Questions count by speaker name
    * @property {number} [total] - Total questions
    */
 
   /**
-   * @typedef {Object} OverallFileMetrics
+   * @typedef {object} OverallFileMetrics
    * @property {number} [word_count] - Total words in the transcript
    * @property {number} [duration_seconds] - Duration of the audio/video file in seconds
    * @property {string} [clarity_score] - Clarity score (e.g., "Good", "Fair", "Poor")
@@ -133,8 +133,8 @@
 
   /**
    * Safely calculate percentage, handling division by zero
-   * @param {number} [part=0] - The part of the total
-   * @param {number} [total=0] - The total value
+   * @param {number} [part] - The part of the total
+   * @param {number} [total] - The total value
    * @returns {number} The calculated percentage or 0 if total is 0
    */
   function safeCalculatePercentage(part = 0, total = 0) {

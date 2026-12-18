@@ -1,7 +1,7 @@
 # src/lib/live — live transcription client
 
 The browser side of `/v1/live` (the v0.8.0 live transcription design notes). Presentation lives in
-`$components/live`; nothing here touches the DOM except `capture.ts`, `micPreview.ts` and `backupDownload.ts`.
+`$components/live`; nothing here touches the DOM except `capture.ts` and `micPreview.ts`.
 
 - `generated/protocol.d.ts` — GENERATED from `engine/proto/ot_engine/live/v1/live.schema.json` by
   `npm run generate:live-types` (`check:live-types` and the pre-push hook `live-types-current` catch drift). Never edit it.

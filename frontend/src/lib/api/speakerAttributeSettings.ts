@@ -27,16 +27,6 @@ export interface SpeakerAttributeSettings {
 }
 
 /**
- * System-level defaults for speaker attribute detection
- */
-export interface SpeakerAttributeSystemDefaults {
-  detection_enabled: boolean;
-  gender_detection_enabled: boolean;
-  show_attributes_on_cards: boolean;
-  auto_llm_speaker_identification: boolean;
-}
-
-/**
  * Get user's speaker attribute detection settings
  */
 export async function getSpeakerAttributeSettings(): Promise<SpeakerAttributeSettings> {
@@ -59,12 +49,4 @@ export async function updateSpeakerAttributeSettings(
  */
 export async function resetSpeakerAttributeSettings(): Promise<void> {
   await axiosInstance.delete('/user-settings/speaker-attributes');
-}
-
-/**
- * Get system default values for speaker attribute settings
- */
-export async function getSpeakerAttributeSystemDefaults(): Promise<SpeakerAttributeSystemDefaults> {
-  const response = await axiosInstance.get('/user-settings/speaker-attributes/system-defaults');
-  return response.data;
 }

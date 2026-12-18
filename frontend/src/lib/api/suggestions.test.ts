@@ -10,7 +10,8 @@ const mockInstance = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('$lib/axios', async () =>
   (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
 );
-import { getAISuggestions, extractAISuggestions } from './suggestions';
+import { getAISuggestions } from './suggestions';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -36,8 +37,8 @@ describe('getAISuggestions', () => {
       },
     });
     const result = await getAISuggestions('file-uuid');
-    expect(result?.tags[0].confidence).toBe(0);
-    expect(result?.collections[0].confidence).toBe(0);
+    expect(defined(result?.tags[0]).confidence).toBe(0);
+    expect(defined(result?.collections[0]).confidence).toBe(0);
   });
 
   it('defaults confidence to 0.5 when the backend omits it entirely', async () => {
@@ -50,8 +51,8 @@ describe('getAISuggestions', () => {
       },
     });
     const result = await getAISuggestions('file-uuid');
-    expect(result?.tags[0].confidence).toBe(0.5);
-    expect(result?.collections[0].confidence).toBe(0.5);
+    expect(defined(result?.tags[0]).confidence).toBe(0.5);
+    expect(defined(result?.collections[0]).confidence).toBe(0.5);
   });
 
   it('defaults suggested_tags/suggested_collections to empty arrays when missing', async () => {
@@ -101,23 +102,5 @@ describe('getAISuggestions', () => {
     const serverError = { response: { status: 500 } };
     mockInstance.get.mockRejectedValue(serverError);
     await expect(getAISuggestions('file-uuid')).rejects.toBe(serverError);
-  });
-});
-
-describe('extractAISuggestions', () => {
-  it('posts to the extract endpoint with force_regenerate defaulted to false', async () => {
-    mockInstance.post.mockResolvedValue({ data: undefined });
-    await expect(extractAISuggestions('file-uuid')).resolves.toBeUndefined();
-    expect(mockInstance.post).toHaveBeenCalledWith('/files/file-uuid/extract', {
-      force_regenerate: false,
-    });
-  });
-
-  it('passes force_regenerate through when the caller requests it', async () => {
-    mockInstance.post.mockResolvedValue({ data: undefined });
-    await expect(extractAISuggestions('file-uuid', true)).resolves.toBeUndefined();
-    expect(mockInstance.post).toHaveBeenCalledWith('/files/file-uuid/extract', {
-      force_regenerate: true,
-    });
   });
 });

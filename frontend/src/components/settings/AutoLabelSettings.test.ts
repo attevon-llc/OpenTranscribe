@@ -24,7 +24,7 @@ vi.mock('$stores/app/llmStatus', () => ({
 
 const { setDirty } = vi.hoisted(() => ({ setDirty: vi.fn() }));
 vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { setDirty } }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import axiosInstance from '$lib/axios';

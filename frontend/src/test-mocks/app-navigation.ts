@@ -4,7 +4,7 @@
  * `$app/*` modules are injected by the SvelteKit Vite plugin, which
  * `vitest.config.ts` deliberately does not load — it runs components straight
  * through Vite + jsdom. A component importing `goto` therefore fails to
- * *resolve* rather than failing an assertion, which reads as a broken test file
+ * resolve* rather than failing an assertion, which reads as a broken test file
  * instead of a missing stub. Aliased in `vitest.config.ts`.
  *
  * `goto` records its calls so a test can assert navigation without a router.

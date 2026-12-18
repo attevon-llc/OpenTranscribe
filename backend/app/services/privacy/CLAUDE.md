@@ -15,7 +15,9 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
   `read_instance_policy` is a thin caller of `settings_registry` (the instance write path is
   `settings_registry.write_privacy_settings`, through `settings_admin`).
 - `purge.py` (one pass), `purge_scope.py` (targets, reasons, `PurgeScope`, per-store outcome; a
-  leaf), `purge_report.py` (audit events and the status record), `purge_voiceprints.py`,
+  leaf), `purge_report.py` (audit events and the status record), `purge_voiceprints.py` (its SQL is
+  `purge_voiceprints_queries.py`: session first, never commits, id lists bound as one
+  `ANY(array)`; plan tests `tests/unit/privacy/test_purge_voiceprints_plans.py`),
   `purge_residual.py`, `purge_pending.py`, `purge_file_guard.py`, `measure.py`, `label_reindex.py`,
   `identity_reverify.py`, `migration_scope.py`.
 - The GDPR erasure ledger: `ledger.py` (the only writer of `erasure_ledger` rows),

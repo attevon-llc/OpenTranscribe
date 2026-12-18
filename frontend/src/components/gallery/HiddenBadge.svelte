@@ -17,8 +17,10 @@
   import type { MediaFile } from '$lib/types/media';
 
   export let file: MediaFile;
-  /** False inside a list row, which is one link: a button may not sit inside it. The bulk
-   * bar's "Show in my view" unhides from there. */
+  /**
+   * False inside a list row, which is one link: a button may not sit inside it. The bulk
+   * bar's "Show in my view" unhides from there.
+   */
   export let showUnhide = true;
 
   let busy = false;

@@ -62,12 +62,10 @@
 
 <!--
   Portaled to <body> deliberately. This component renders inside a transcript
-  segment's `<button class="segment-content">`, so an in-place dialog is both
-  invalid HTML (interactive content inside a button) and visually broken: the
-  backdrop's `position: fixed` resolved `width/height: 100%` against the 548px
+  segment row (`div.segment-content`), where an in-place dialog is visually broken:
+  the backdrop's `position: fixed` resolved `width/height: 100%` against the 548px
   segment row, not the viewport, so the dialog rendered as a strip wedged into
   the transcript row with no backdrop and no way to use it (#740).
-
   `closeOnBackdropClick={false}` because the dialog holds a half-typed name.
 -->
 <div use:portal>

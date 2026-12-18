@@ -10,6 +10,7 @@
 import { readdirSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, it, expect } from 'vitest';
+import { defined } from '$testMocks/defined';
 
 const DIR = resolve(__dirname, 'locales');
 const load = (locale: string): Record<string, string> =>
@@ -40,7 +41,7 @@ describe('authentication email copy is translated, not just present', () => {
 
   it.each(OTHERS)('%s keeps the {{name}} placeholder where English has it', (locale) => {
     const messages = load(locale);
-    const withName = KEYS.filter((k) => en[k].includes('{{name}}'));
+    const withName = KEYS.filter((k) => defined(en[k]).includes('{{name}}'));
     expect(withName.length).toBeGreaterThan(0);
     expect(withName.filter((k) => !messages[k]?.includes('{{name}}'))).toEqual([]);
   });

@@ -6,12 +6,24 @@
     "!src/**/*.{test,spec}.{ts,js}!",
     "!src/test-mocks/**!",
     "!src/test-setup.ts!",
-    "!src/test-mocks/test-network-guard.ts!"
+    "!src/test-mocks/test-network-guard.ts!",
+    "!src/**/*Host.svelte!",
+    "!src/**/*TestStub.svelte!",
+    "!src/**/*Fixture.svelte!",
+    "!src/**/*Probe.svelte!",
+    "!src/**/*.testHelpers.ts!",
+    "!src/**/*Fixtures.ts!",
+    "!src/**/fake*.ts!",
+    "!src/conventions/technicalInputs.ts!",
+    "!src/lib/i18n/untranslatedCheck.ts!",
+    "!src/styles/sourceTree.ts!",
+    "!src/styles/themeTokens.ts!"
   ],
   "svelte": {
     "config": ["kit.config.js"]
   },
   "vite": {
     "config": ["vite.config.ts", "vitest.config.ts"]
-  }
+  },
+  "ignoreExportsUsedInFile": true
 }

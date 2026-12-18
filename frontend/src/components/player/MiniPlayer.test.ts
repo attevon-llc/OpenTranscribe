@@ -32,10 +32,13 @@ vi.mock('$lib/player/videojsHandle', async () => {
 
 import MiniPlayer from './MiniPlayer.svelte';
 import { fakePlayers } from '$lib/player/fakePlayer';
+import { defined } from '$testMocks/defined';
 
-/** A couple of microtask turns — enough for the synchronous portion of an
+/**
+ * A couple of microtask turns — enough for the synchronous portion of an
  * async function (everything before its first `await`) to have run, without
- * needing real timers or a metadata event that this suite never fires. */
+ * needing real timers or a metadata event that this suite never fires.
+ */
 async function flushMicrotasks() {
   await Promise.resolve();
   await Promise.resolve();
@@ -97,7 +100,7 @@ async function mountMini(props: Record<string, unknown>) {
   } as never);
   await flushMicrotasks();
   const media = container.querySelector('audio, video') as HTMLMediaElement;
-  return { media, events, player: fakePlayers[0], component, container, rerender };
+  return { media, events, player: defined(fakePlayers[0]), component, container, rerender };
 }
 
 describe('the mini player over the player seam (#1327)', () => {

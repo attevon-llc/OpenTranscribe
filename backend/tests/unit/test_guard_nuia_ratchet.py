@@ -70,15 +70,13 @@ def test_unused_symbol_errors_are_not_counted_as_nuia() -> None:
     assert guard.parse(text) == {}
 
 
-def test_shared_tsconfig_is_the_union_of_the_three_flags() -> None:
+def test_shared_tsconfig_adds_the_unused_flags_to_a_main_config_that_checks_index_access() -> None:
     root = Path(__file__).resolve().parents[3] / "frontend"
     config = json.loads((root / guard.sc.TSCONFIG).read_text(encoding="utf-8"))
     assert config["extends"] == "./tsconfig.json"
-    assert config["compilerOptions"] == {
-        "noUnusedLocals": True,
-        "noUnusedParameters": True,
-        "noUncheckedIndexedAccess": True,
-    }
+    assert config["compilerOptions"] == {"noUnusedLocals": True, "noUnusedParameters": True}
+    main = json.loads((root / "tsconfig.json").read_text(encoding="utf-8"))
+    assert main["compilerOptions"]["noUncheckedIndexedAccess"] is True
     assert not (root / "tsconfig.unused.json").exists()
     assert not (root / "tsconfig.nuia.json").exists()
 

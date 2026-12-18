@@ -5,7 +5,7 @@ import { get } from 'svelte/store';
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$lib/api/asrSettings', () => ({
   ASRSettingsApi: {
     getProviders: vi.fn().mockResolvedValue({ providers: [] }),

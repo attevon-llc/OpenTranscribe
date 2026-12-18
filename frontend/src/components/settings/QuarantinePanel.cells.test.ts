@@ -12,6 +12,7 @@ vi.mock('$stores/locale', async () =>
 
 import axiosInstance from '$lib/axios';
 import QuarantinePanel from './QuarantinePanel.svelte';
+import { defined } from '$testMocks/defined';
 
 const row = {
   uuid: 'f1',
@@ -27,7 +28,9 @@ const row = {
   quarantine_reason: 'r',
   quarantined_by_display: 'Ada',
 };
-const css = readFileSync(resolve(__dirname, 'QuarantinePanel.svelte'), 'utf8').split('<style>')[1];
+const css = defined(
+  readFileSync(resolve(__dirname, 'QuarantinePanel.svelte'), 'utf8').split('<style>')[1]
+);
 
 describe('QuarantinePanel cells', () => {
   const rows = async () => {

@@ -20,7 +20,7 @@ from app.services.privacy import purge
 from app.services.privacy import purge_scope
 from app.services.privacy.purge_file_guard import scope_protection
 from app.services.privacy.purge_scope import PurgeScope
-from app.services.privacy.purge_voiceprints import not_in_scope
+from app.services.privacy.purge_voiceprints_queries import not_in_scope
 
 DB: Any = None
 PROFILE_UUID = "11111111-1111-4111-8111-111111111111"

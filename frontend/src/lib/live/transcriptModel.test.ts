@@ -4,9 +4,9 @@ import {
   emptyTranscript,
   markOutOfSync,
   reduceTranscript,
-  transcriptLines,
   type TranscriptState,
 } from '$lib/live/transcriptModel';
+import { transcriptLines } from '$testMocks/transcriptLines';
 import { frame, word } from '$testMocks/liveFrames';
 
 function run(frames: ServerFrame[], from: TranscriptState = emptyTranscript()): TranscriptState {

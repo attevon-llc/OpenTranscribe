@@ -14,6 +14,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import SessionSettings from './SessionSettings.svelte';
+import { defined } from '$testMocks/defined';
 
 /** The two literals `auth_settings.concurrent_session_policy` compares against. */
 const BACKEND_POLICIES = ['terminate_oldest', 'reject'];
@@ -27,7 +28,7 @@ async function saveAndCapture(props: Record<string, unknown>) {
   const onSave = renderPanel(props);
   await fireEvent.click(screen.getByRole('button', { name: 'settings.session.saveConfiguration' }));
   expect(onSave).toHaveBeenCalledTimes(1);
-  return (onSave.mock.calls[0][0] as CustomEvent).detail as Record<string, unknown>;
+  return (defined(onSave.mock.calls[0])[0] as CustomEvent).detail as Record<string, unknown>;
 }
 
 function policyRadios(): HTMLInputElement[] {
@@ -67,7 +68,7 @@ describe('SessionSettings — concurrent session policy', () => {
       screen.getByRole('button', { name: 'settings.session.saveConfiguration' })
     );
 
-    expect((onSave.mock.calls[0][0] as CustomEvent).detail.concurrent_session_policy).toBe(
+    expect((defined(onSave.mock.calls[0])[0] as CustomEvent).detail.concurrent_session_policy).toBe(
       'reject'
     );
   });

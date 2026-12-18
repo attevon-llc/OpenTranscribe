@@ -26,6 +26,7 @@ import pytest
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.media import MediaFile
+from app.services.chat import citation_scrub
 from app.services.files import file_cleanup_service as fcs
 
 
@@ -99,7 +100,7 @@ def test_the_scrub_rides_the_row_deletes_transaction(
     media_file = _file(db_session, normal_user)
     events: list[str] = []
     real_scrub, real_delete, real_commit = (
-        fcs.scrub_chat_citations,
+        citation_scrub.scrub_chat_citations,
         db_session.delete,
         db_session.commit,
     )
@@ -116,7 +117,7 @@ def test_the_scrub_rides_the_row_deletes_transaction(
         events.append("commit")
         return real_commit()
 
-    monkeypatch.setattr(fcs, "scrub_chat_citations", scrub)
+    monkeypatch.setattr(citation_scrub, "scrub_chat_citations", scrub)
     monkeypatch.setattr(db_session, "delete", delete)
     monkeypatch.setattr(db_session, "commit", commit)
 

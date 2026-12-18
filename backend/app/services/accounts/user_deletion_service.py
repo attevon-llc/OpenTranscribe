@@ -402,7 +402,7 @@ def _delete_user_media_files(db: Session, user_id: int) -> None:
         # Quotes of these recordings in ANY account's chat history (a shared file is
         # cited in other users' conversations). No FK reaches them, so the bulk delete
         # below cannot either.
-        from app.services.files.file_cleanup_service import scrub_chat_citations
+        from app.services.chat.citation_scrub import scrub_chat_citations
 
         file_uuids = [
             str(row[0])

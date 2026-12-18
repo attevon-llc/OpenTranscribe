@@ -559,8 +559,8 @@ def _purge_expired_files(expired: list[tuple[int, str]]) -> tuple[int, int]:
     previous shape held a single transaction across the whole pass, i.e. across
     every one of those round trips for every expired file at once.
     """
+    from app.services.chat.citation_scrub import scrub_deferred_citations
     from app.services.files.file_cleanup_service import auto_delete_media_file
-    from app.services.files.file_cleanup_service import scrub_deferred_citations
 
     destroyed: list[str] = []
     try:

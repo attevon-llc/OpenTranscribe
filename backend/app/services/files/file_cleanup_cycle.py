@@ -24,9 +24,9 @@ from sqlalchemy.orm import Session
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.services.chat.citation_scrub import scrub_chat_citations
 from app.services.files.file_cleanup_service import forget_engine_state
 from app.services.files.file_cleanup_service import purge_media_file
-from app.services.files.file_cleanup_service import scrub_chat_citations
 from app.services.jobs.stuck_file_recovery import check_for_stuck_files
 from app.services.jobs.stuck_file_recovery import recover_stuck_file
 

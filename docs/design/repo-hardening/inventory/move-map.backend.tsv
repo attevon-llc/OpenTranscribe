@@ -1763,3 +1763,4 @@ backend/app/services/redaction/read_mask.py	keep	keep	-	-	-	keep	added after the
 backend/app/services/opensearch_service/knn_health.py	keep	keep	-	-	-	keep	added after the move map was written: BE-5b split it out of opensearch_service/client.py	BE-5b: split plan 12 of inventory/backend.md
 backend/app/services/opensearch_service/speaker_tenancy.py	keep	keep	-	-	-	keep	added after the move map was written: BE-5b split it out of opensearch_service/client.py	BE-5b: split plan 12 of inventory/backend.md
 backend/app/services/speakers/profile_similarity.py	keep	keep	-	-	-	keep	added after the move map was written: BE-5b split it out of speakers/profile_embedding_service.py	BE-5b: split plan 7 of inventory/backend.md
+backend/app/services/chat/citation_scrub.py	keep	keep	-	-	-	keep	added after the move map was written: BE-5b split it out of files/file_cleanup_service.py	BE-5b: split plan 11 of inventory/backend.md

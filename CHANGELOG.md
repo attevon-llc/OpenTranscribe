@@ -393,6 +393,7 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - Speaker-count inputs (`min_speakers`, `max_speakers`, `num_speakers`, the matching variables and the speaker prompt setting); diarization detects any number of speakers (`v483`).
 - The stored `.playback.m4a` renditions, `media_file.translated_text` (`v484`), the manual v3 to v4 speaker-embedding migration, and `database/init_db.sql`.
 - The per-file Fast model choice.
+- The root `README-OFFLINE.md` and `TELEMETRY.md`: the offline guide is now [Offline installation](https://docs.opentranscribe.app/docs/installation/offline-installation) (the package carries it as its README) and the telemetry page is [Telemetry](https://docs.opentranscribe.app/docs/operations/telemetry).
 - The `age_detection_enabled` speaker-attribute setting, which nothing read.
 - Environment variables nothing reads: `TORCH_DEVICE`, `COMPUTE_TYPE`, `WHISPER_COMPUTE_TYPE`, `BATCH_SIZE`, `GPU_DEFAULT_BATCH_SIZE`, `DIARIZATION_MODEL`, `WHISPER_HYBRID_MODE`, `WHISPER_HYBRID_CPU_MODEL`, the `GPU_VRAM_*` admission settings, `DIAR_NATIVE_*`, `NLTK_OFFLINE`, `PYANNOTE_METRICS_ENABLED`, `VAD_*`, `WHISPER_HALLUCINATION_*`, `SOURCE_LANGUAGE`, `MODELS_DIRECTORY`, and the `--with-engine` and `--no-engine` flags.
 - The openssl-format release signing key and its second signature asset (one cosign key pair signs images and updates).

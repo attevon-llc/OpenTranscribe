@@ -78,6 +78,8 @@ tag), which handles media, text, search embeddings and voiceprints and carries n
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash -s -- --lite
+# unattended: set the variable on bash, not on curl
+curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | OPENTRANSCRIBE_LITE=1 bash
 ```
 
 `--lite` implies `--cpu` and writes `DEPLOYMENT_MODE=lite`. It needs a provider account and the

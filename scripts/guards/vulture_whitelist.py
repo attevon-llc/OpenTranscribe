@@ -125,4 +125,7 @@ WHITELIST = (
     # [framework-dispatch] LibCST calls ``CSTTransformer.on_leave`` for every node of a visited tree
     # (scripts/dev/move_map/tree.py); nothing of ours calls it by name.
     _.on_leave,
+    # [framework-dispatch] The OpenTelemetry SDK calls ``SpanProcessor.on_end`` for every finished span
+    # (app/core/tracing_scrub.py); nothing of ours calls it by name.
+    _.on_end,
 )

@@ -147,6 +147,7 @@ pip,backend-python,annotated-types,0.8.0,MIT,license_expression,OK,no
 pip,backend-python,anyio,4.16.0,MIT,license_expression,OK,no
 pip,backend-python,argon2-cffi,25.1.0,MIT,license_expression,OK,no
 pip,backend-python,argon2-cffi-bindings,26.2.0,MIT,license_expression,OK,no
+pip,backend-python,asgiref,3.14.0,BSD-3-Clause,license,OK,no
 pip,backend-python,assemblyai,1.10.11,MIT License,license,OK,no
 pip,backend-python,attrs,26.1.0,MIT,license_expression,OK,no
 pip,backend-python,azure-cognitiveservices-speech,1.53.1,Other/Proprietary License,classifier,PROPRIETARY-REVIEW,no
@@ -216,6 +217,20 @@ pip,backend-python,openai,3.55.1,Apache-2.0,license_expression,OK,no
 pip,backend-python,opensearch-protobufs,1.2.0,Apache-2.0,license,OK,no
 pip,backend-python,opensearch-py,3.2.0,Apache-2.0,license,OK,no
 pip,backend-python,opentelemetry-api,1.45.2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-exporter-http-transport,0.66b2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-exporter-otlp-common,0.66b2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-exporter-otlp-proto-common,1.45.2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-exporter-otlp-proto-http,1.45.2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation,0.66b2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation-asgi,0.66b2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation-celery,0.66b2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation-fastapi,0.66b2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation-httpx,0.66b2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation-sqlalchemy,0.66b2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-proto,1.45.2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-sdk,1.45.2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-semantic-conventions,0.66b2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-util-http,0.66b2,Apache-2.0,license_expression,OK,no
 pip,backend-python,packaging,26.4,Apache-2.0 OR BSD-2-Clause,license_expression,OK,no
 pip,backend-python,passlib,1.7.4,BSD,license,OK,no
 pip,backend-python,pillow,13.0.0,MIT-CMU,license_expression,OK,no

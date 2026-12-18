@@ -43,10 +43,6 @@ Measured smoother effect, same clip, same reference:
 | `native` (speakrs) | 0.011525 | 0.002660 | **−76.9%** | 13 → 3 |
 | `pyannote` | 0.009317 | 0.006211 | −33.3% | 7 → 1 |
 
-speakrs' raw boundaries are **noisier** but smooth to a **better** result. The smoother is
-therefore more load-bearing under the default than the original 32% figure suggested — the
-opposite of the "it may no longer be needed" concern #520 was opened with.
-
 ## Regenerate (after an intentional algorithm change)
 
 The committed trios were captured by a builder script (removed in v0.8.0) that ran the

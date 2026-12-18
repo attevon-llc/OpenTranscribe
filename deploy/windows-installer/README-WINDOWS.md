@@ -1,141 +1,55 @@
 # OpenTranscribe Windows Installer
 
-## Overview
+This package installs OpenTranscribe on Windows with Docker Desktop. It works fully offline: the
+Docker images and the AI models are inside it.
 
-This package contains everything needed to install OpenTranscribe on a Windows system with Docker Desktop.
+## Before you install
 
-## Prerequisites
+- Windows 10 or 11 Pro, Enterprise or Education, with Docker Desktop (Linux containers) and WSL 2.
+- 16 GB RAM (32 GB recommended), 100 GB free disk, 4 CPU cores (8 recommended).
+- Optional NVIDIA GPU with driver 527.41 or newer and CUDA support enabled in Docker Desktop.
 
-Before installation, ensure you have:
+Open PowerShell as Administrator and run `.\check-prerequisites.ps1` to check all of this.
 
-1. **Windows 10/11 Pro, Enterprise, or Education** (Home edition requires extra WSL2 setup)
-2. **Docker Desktop for Windows** - Installed and running
-3. **WSL 2** - Enabled (required by Docker Desktop)
-4. **NVIDIA GPU** (Optional but recommended)
-   - NVIDIA drivers installed (version 527.41 or higher; the Windows counterpart of Linux 525.60.13 for CUDA 12)
-   - CUDA support enabled in Docker Desktop settings
-5. **Minimum System Requirements:**
-   - 16GB RAM (32GB recommended)
-   - 100GB free disk space
-   - 4 CPU cores (8 cores recommended)
+## Install
 
-## Installation Instructions
+1. Double-click the generated `.exe` and follow the wizard.
+2. The installer checks Docker Desktop, WSL 2, memory, disk and GPU first, and stops with fix
+   instructions if something is missing.
+3. It then loads the Docker images, writes the configuration, starts the services and opens the
+   application in your browser.
 
-### Step 1: Extract Package on Linux
+The full build steps (Inno Setup) are in `INSTALL-WINDOWS.md` and the
+[Offline installation guide](https://docs.opentranscribe.app/docs/installation/offline-installation).
 
-On your Linux build system, run:
-```bash
-./scripts/build/build-windows-installer.sh
-```
+## After installation
 
-This creates: `windows-installer-build/opentranscribe-windows-v[VERSION]/`
+| What | Address |
+|---|---|
+| Web interface | <http://localhost:5173> |
+| API documentation | <http://localhost:5174/api/docs> |
+| Task monitor (Flower) | <http://localhost:5175> |
+| MinIO console | <http://localhost:5179> |
 
-### Step 2: Transfer to Windows
-
-Transfer the entire folder to your Windows machine using:
-- USB drive (formatted as exFAT or NTFS, NOT FAT32)
-- Network share
-- Cloud storage
-
-### Step 3: Verify Prerequisites on Windows
-
-Open PowerShell as Administrator and run:
-```powershell
-.\check-prerequisites.ps1
-```
-
-This script checks:
-- Docker Desktop installation and status
-- WSL 2 configuration
-- NVIDIA driver availability
-- Disk space
-- Memory
-
-If any prerequisites are missing, follow the on-screen instructions to install them.
-
-### Step 4: Run Inno Setup Compiler
-
-1. Install Inno Setup if not already installed: https://jrsoftware.org/isdl.php
-2. Open `installer.iss` in Inno Setup Compiler
-3. Click **Build** → **Compile**
-4. The installer executable will be created in the output directory
-
-### Step 5: Run the Installer
-
-1. Double-click the generated `.exe` file
-2. Follow the installation wizard
-3. **Automatic prerequisite check** runs before installation:
-   - Verifies Docker Desktop is running
-   - Checks WSL 2 configuration
-   - Confirms system resources (RAM, disk, CPU)
-   - Detects GPU availability
-   - **Installation STOPS if prerequisites fail** (with detailed fix instructions)
-4. If prerequisites pass, the installer will:
-   - Load Docker images
-   - Configure environment variables
-   - Start OpenTranscribe services
-   - Open the application in your browser
-
-## Post-Installation
-
-After installation, access OpenTranscribe at:
-- **Frontend:** http://localhost:5173
-- **Backend API:** http://localhost:5174
-- **API Documentation:** http://localhost:5174/api/docs
-- **MinIO Console:** http://localhost:5179
-- **Flower (Task Monitor):** http://localhost:5175
-
-## Model Cache
-
-AI models are stored in the installation directory under `models/`:
-- `models/huggingface/` - faster-whisper weights for the CPU Whisper path
-- `models/engine/` - the engine's verified model sets (transcription, speaker detection,
-  embeddings, redaction); ungated, no Hugging Face account or token needed
-- `models/nltk_data/` - Natural language processing data
-
-Total size: several GB (dominated by the engine's model sets).
+Models live under `models/` in the installation directory; the engine's sets are in
+`models/engine/` (several GB, no account or token needed).
 
 ## Troubleshooting
 
-### Docker Images Not Loading
-- Ensure Docker Desktop is running
-- Check available disk space (need 40GB+ free)
-- Verify files were not corrupted during transfer (check checksums)
+- **Images do not load:** Docker Desktop must be running, with 40 GB or more free, and the
+  files must not have been corrupted in transfer (check the checksums).
+- **Services do not start:** Docker Desktop must be in Linux containers mode and `wsl --list --verbose`
+  must show WSL 2. Logs: `docker compose -f config\docker-compose.yml -f config\docker-compose.offline.yml logs`.
+- **GPU not detected:** run `nvidia-smi` in PowerShell, enable CUDA in Docker Desktop (Settings,
+  Resources, WSL Integration) and restart it.
+- **Port in use:** change the port in the `.env` file before running the installer.
 
-### Services Not Starting
-- Check Docker Desktop is in Linux containers mode (not Windows containers)
-- Verify WSL 2 is properly configured: `wsl --list --verbose`
-- Check logs: `docker compose -f config\docker-compose.yml -f config\docker-compose.offline.yml logs`
+## Uninstall
 
-### GPU Not Detected
-- Verify NVIDIA drivers are installed: run `nvidia-smi` in PowerShell
-- Enable CUDA support in Docker Desktop: Settings → Resources → WSL Integration
-- Restart Docker Desktop after enabling GPU support
-
-### Port Conflicts
-If default ports are in use, you can change them in the `.env` file before running the installer.
-
-## Uninstallation
-
-To uninstall OpenTranscribe:
-1. Run `uninstall_opentranscribe.bat` from the installation directory
-2. Or use Windows "Add or Remove Programs"
-
-This will:
-- Stop all Docker containers
-- Remove Docker images and volumes
-- Delete configuration files
-- Optionally remove data directories (you will be prompted)
-
-## Offline Operation
-
-This installer is designed for **completely offline operation**:
-- All Docker images are included (no internet required)
-- All AI models are pre-downloaded
-- No external API calls during installation or operation
+Run `uninstall_opentranscribe.bat` from the installation directory, or use "Add or Remove
+Programs". It stops the containers, removes the images, volumes and configuration, and asks before
+removing your data.
 
 ## Support
 
-For issues, questions, or contributions:
-- GitHub: https://github.com/yourusername/opentranscribe
-- Documentation: See main README.md
+Issues and questions: <https://github.com/attevon-llc/OpenTranscribe/issues>.

@@ -49,18 +49,10 @@ source "$SCRIPT_DIR/patch-lib.sh"
 # shellcheck source=scripts/release/live-stack-lib.sh
 source "$SCRIPT_DIR/live-stack-lib.sh"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-BOLD='\033[1m'
-NC='\033[0m'
-
-# Logs to stderr so --json output on stdout stays machine-parseable.
-log() { echo -e "${BLUE}[release]${NC} $*" >&2; }
-ok() { echo -e "${GREEN}[release] ✓${NC} $*" >&2; }
-warn() { echo -e "${YELLOW}[release] ⚠${NC} $*" >&2; }
-err() { echo -e "${RED}${BOLD}[release] ✗${NC} $*" >&2; }
+# tag_* log to stderr so --json output on stdout stays machine-parseable.
+# shellcheck source=scripts/lib/log.sh
+source "$SCRIPT_DIR/../lib/log.sh"
+OT_LOG_TAG=release
 
 EXIT_GATE=1
 EXIT_MISUSE=2
@@ -130,26 +122,26 @@ cmd_reset() {
     dir="$(ledger_dir "$version")"
 
     if [[ ! -d "$dir" ]]; then
-        ok "no ledger for $version — nothing to reset"
+        tag_ok "no ledger for $version — nothing to reset"
         return 0
     fi
 
-    log "this clears the release ledger for $version:"
+    tag_log "this clears the release ledger for $version:"
     local s
     for s in "${STAGES[@]}"; do
         printf '    %-10s %s\n' "$s" "$(ledger_status "$version" "$s")" >&2
     done
-    warn "artifacts, images and tags are NOT touched — only the record"
+    tag_warn "artifacts, images and tags are NOT touched — only the record"
 
     if [[ "${ASSUME_YES:-false}" != "true" ]]; then
         read -r -p "Clear the ledger for $version? [y/N] " reply
         [[ "$reply" == "y" || "$reply" == "Y" ]] || {
-            err "aborted"; return $EXIT_ABORT
+            tag_err "aborted"; return $EXIT_ABORT
         }
     fi
 
     rm -rf "${dir:?}/steps"
-    ok "ledger cleared for $version"
+    tag_ok "ledger cleared for $version"
 }
 
 cmd_status() {
@@ -192,12 +184,12 @@ cmd_status() {
 cmd_explain() {
     local stage="${1:-}"
     [[ -n "$stage" ]] || {
-        err "explain needs a stage name"; return $EXIT_MISUSE
+        tag_err "explain needs a stage name"; return $EXIT_MISUSE
     }
     local script
     script="$SCRIPT_DIR/$(stage_script "$stage")"
     if [[ ! -f "$script" ]]; then
-        err "no script for stage '$stage'"
+        tag_err "no script for stage '$stage'"
         return $EXIT_MISUSE
     fi
     echo -e "${BOLD}Stage: $stage${NC}"
@@ -233,30 +225,30 @@ run_stage() {
     script_name="$(stage_script "$stage")"
 
     if [[ -z "$script_name" ]]; then
-        warn "stage '$stage' is not implemented yet — skipping"
+        tag_warn "stage '$stage' is not implemented yet — skipping"
         ledger_record "$version" "$stage" "skipped" "not implemented"
         return 0
     fi
 
     local script="$SCRIPT_DIR/$script_name"
     [[ -x "$script" ]] || {
-        err "missing or non-executable: $script"; return $EXIT_MISUSE
+        tag_err "missing or non-executable: $script"; return $EXIT_MISUSE
     }
 
     if [[ " $EXTERNAL_STAGES " == *" $stage "* ]]; then
-        warn "stage '$stage' publishes outside this repository"
+        tag_warn "stage '$stage' publishes outside this repository"
         if [[ "${ASSUME_YES:-false}" != "true" ]]; then
-            err "refusing without --yes (and its .claude/settings.json ask rule)"
+            tag_err "refusing without --yes (and its .claude/settings.json ask rule)"
             return $EXIT_ABORT
         fi
     fi
 
     if [[ "${DRY_RUN:-false}" == "true" ]]; then
-        log "DRY RUN would execute: $script $version"
+        tag_log "DRY RUN would execute: $script $version"
         return 0
     fi
 
-    log "── $stage ──"
+    tag_log "── $stage ──"
     local rc=0
     # Read by ledger_record below (dynamic scope); local so parallel stages never share them.
     local LEDGER_STARTED LEDGER_DURATION_S
@@ -279,15 +271,15 @@ run_stage() {
                 done_detail="patch-rehearsal-waived: ${OT_PATCH_SKIP_REASON}"
             fi
             ledger_record "$version" "$stage" "done" "$done_detail"
-            ok "$stage"
+            tag_ok "$stage"
             ;;
         "$EXIT_MISUSE")
             ledger_record "$version" "$stage" "failed" "misuse"
-            err "$stage: bad invocation"
+            tag_err "$stage: bad invocation"
             ;;
         "$EXIT_PRECONDITION")
             ledger_record "$version" "$stage" "failed" "precondition"
-            err "$stage: a precondition is unmet (see above) — this is not a gate failure"
+            tag_err "$stage: a precondition is unmet (see above) — this is not a gate failure"
             ;;
         "$EXIT_ABORT")
             # An abort means the operator declined the stage's own confirmation
@@ -305,12 +297,12 @@ run_stage() {
             # correct recovery for an abort is simply to run the stage again and
             # answer the prompt (or pass --yes upstream) — never to force it.
             if [[ -n "${FORCE_REASON[$stage]:-}" ]]; then
-                warn "$stage was ABORTED (operator declined a confirmation prompt), not failed"
-                warn "  --force-$stage does not apply to an abort — only to a real failure"
-                warn "  re-run '$stage' and answer the prompt (or pass --yes) instead of forcing"
+                tag_warn "$stage was ABORTED (operator declined a confirmation prompt), not failed"
+                tag_warn "  --force-$stage does not apply to an abort — only to a real failure"
+                tag_warn "  re-run '$stage' and answer the prompt (or pass --yes) instead of forcing"
             fi
             ledger_record "$version" "$stage" "aborted" "exit=$rc; operator=${USER:-unknown}"
-            err "$stage aborted by operator (exit $rc) — nothing ran"
+            tag_err "$stage aborted by operator (exit $rc) — nothing ran"
             ;;
         *)
             # An overridden gate still FAILED. The distinction the ledger records
@@ -321,13 +313,13 @@ run_stage() {
             if [[ -n "${FORCE_REASON[$stage]:-}" ]]; then
                 ledger_record "$version" "$stage" "overridden" \
                     "exit=$rc; operator=${USER:-unknown}; reason=${FORCE_REASON[$stage]}"
-                warn "$stage FAILED (exit $rc) and was overridden by ${USER:-unknown}"
-                warn "  reason: ${FORCE_REASON[$stage]}"
-                warn "  this is recorded in the ledger and the release readiness report"
+                tag_warn "$stage FAILED (exit $rc) and was overridden by ${USER:-unknown}"
+                tag_warn "  reason: ${FORCE_REASON[$stage]}"
+                tag_warn "  this is recorded in the ledger and the release readiness report"
                 rc=0
             else
                 ledger_record "$version" "$stage" "failed" "exit=$rc"
-                err "$stage failed (exit $rc)"
+                tag_err "$stage failed (exit $rc)"
                 rc=$EXIT_GATE
             fi
             ;;
@@ -355,16 +347,16 @@ patch_prepare() {
     base="$(patch_base_tag "$version")" || base=""
     kind="$(patch_release_kind "$version" "$base")"
     if [[ "$kind" != "patch" ]]; then
-        err "--patch: $version is a '$kind' release relative to ${base:-<no base tag found>} — not a patch"
+        tag_err "--patch: $version is a '$kind' release relative to ${base:-<no base tag found>} — not a patch"
         exit $EXIT_MISUSE
     fi
 
     local reason
     if reason="$(patch_rehearsal_waivable "$version")"; then
-        log "--patch: rehearsal waivable — $reason"
+        tag_log "--patch: rehearsal waivable — $reason"
         export OT_PATCH_SKIP_REASON="$reason"
     else
-        warn "--patch: rehearsal NOT waivable for $version vs $base — it will run in full"
+        tag_warn "--patch: rehearsal NOT waivable for $version vs $base — it will run in full"
     fi
 }
 
@@ -379,7 +371,7 @@ cmd_run() {
         [[ -n "$FROM_STAGE" && "$started" == false && "$stage" != "$FROM_STAGE" ]] && continue
         started=true
         [[ ",$SKIP_STAGES," == *",$stage,"* ]] && {
-            log "skipping $stage (--skip)"
+            tag_log "skipping $stage (--skip)"
             ledger_record "$version" "$stage" "skipped" "--skip"
             continue
         }
@@ -388,10 +380,10 @@ cmd_run() {
     done
 
     [[ ${#to_run[@]} -gt 0 ]] || {
-        err "no stages selected"; return $EXIT_MISUSE
+        tag_err "no stages selected"; return $EXIT_MISUSE
     }
 
-    log "stages: ${to_run[*]}"
+    tag_log "stages: ${to_run[*]}"
 
     # R6: when `rehearse` and `smoke` both run, the dev stack is stopped once for rehearse and
     # restarted once after smoke, not bounced in between. Opt out: RELEASE_DEFER_STACK_RESTORE=0.
@@ -418,7 +410,7 @@ cmd_run() {
         done
     fi
     [[ $rc -eq 0 ]] || return $rc
-    ok "all selected stages complete"
+    tag_ok "all selected stages complete"
 }
 
 # R2: `test` (fresh stack, GPU 1) runs beside `scan` (scanners). Both only READ the images `build`
@@ -457,7 +449,7 @@ run_stages_overlapped() {
         if [[ "$stage" == "build" ]]; then start_cold_cache_early "$version" "$logdir"; fi
     done
 
-    log "overlap: test (log: $logdir/test.log) beside ${chain[*]}"
+    tag_log "overlap: test (log: $logdir/test.log) beside ${chain[*]}"
 
     local test_rc=0 chain_rc=0 test_pid
     if [[ "${JSON_OUT:-false}" == "true" ]]; then
@@ -473,18 +465,18 @@ run_stages_overlapped() {
         }
     done
     # Advisory: rehearse reuses the evidence only if valid, else runs D itself.
-    if [[ -n "$COLD_EARLY_PID" ]]; then wait "$COLD_EARLY_PID" || warn "early scenario D exited non-zero (see $logdir/cold-cache.log); rehearse will re-run it"; fi
+    if [[ -n "$COLD_EARLY_PID" ]]; then wait "$COLD_EARLY_PID" || tag_warn "early scenario D exited non-zero (see $logdir/cold-cache.log); rehearse will re-run it"; fi
 
     wait "$test_pid" || test_rc=$?
-    log "test finished (exit $test_rc); its output is in $logdir/test.log"
+    tag_log "test finished (exit $test_rc); its output is in $logdir/test.log"
     tail -n 15 "$logdir/test.log" >&2 || true
 
     if ((test_rc != 0)); then
-        err "test failed (exit $test_rc)"
+        tag_err "test failed (exit $test_rc)"
         rc=$test_rc
     fi
     if ((chain_rc != 0)); then
-        err "${chain[*]} failed (exit $chain_rc)"
+        tag_err "${chain[*]} failed (exit $chain_rc)"
         ((rc != 0)) || rc=$chain_rc
     fi
     ((rc == 0)) || return $rc
@@ -503,7 +495,7 @@ start_cold_cache_early() {
     local version="$1" logdir="$2"
     [[ -z "${OT_PATCH_SKIP_REASON:-}" ]] || return 0
     [[ " ${to_run[*]} " == *" rehearse "* ]] || return 0
-    log "scenario D starts now, beside scan (log: $logdir/cold-cache.log)"
+    tag_log "scenario D starts now, beside scan (log: $logdir/cold-cache.log)"
     RELEASE_VERSION="$version" "$SCRIPT_DIR/65-rehearse.sh" --cold-cache-only "$version" \
         >"$logdir/cold-cache.log" 2>&1 &
     COLD_EARLY_PID=$!
@@ -564,11 +556,11 @@ while (($# > 0)); do
         --force-*)
             _fstage="${1#--force-}"
             if [[ -z "$(stage_script "$_fstage")" ]]; then
-                err "--force-${_fstage}: '${_fstage}' is not a stage"
+                tag_err "--force-${_fstage}: '${_fstage}' is not a stage"
                 exit $EXIT_MISUSE
             fi
             if [[ $# -lt 2 || -z "${2:-}" || "${2:0:1}" == "-" ]]; then
-                err "--force-${_fstage} requires a reason: --force-${_fstage} \"why this is acceptable\""
+                tag_err "--force-${_fstage} requires a reason: --force-${_fstage} \"why this is acceptable\""
                 exit $EXIT_MISUSE
             fi
             FORCE_REASON["$_fstage"]="$2"; shift 2
@@ -577,7 +569,7 @@ while (($# > 0)); do
             usage; exit 0
             ;;
         -*)
-            err "unknown option: $1"; exit $EXIT_MISUSE
+            tag_err "unknown option: $1"; exit $EXIT_MISUSE
             ;;
         *)
             POSITIONAL+=("$1"); shift
@@ -595,7 +587,7 @@ case "$COMMAND" in
     explain) cmd_explain "${POSITIONAL[0]:-}" ;;
     run)
         [[ ${#POSITIONAL[@]} -ge 1 ]] || {
-            err "run needs a version, e.g. run 0.5.0"; exit $EXIT_MISUSE
+            tag_err "run needs a version, e.g. run 0.5.0"; exit $EXIT_MISUSE
         }
         cmd_run "$(ver_normalize "${POSITIONAL[0]}")"
         ;;
@@ -606,7 +598,7 @@ case "$COMMAND" in
         run_stage "$version" "$COMMAND"
         ;;
     *)
-        err "unknown command: $COMMAND"
+        tag_err "unknown command: $COMMAND"
         usage
         exit $EXIT_MISUSE
         ;;

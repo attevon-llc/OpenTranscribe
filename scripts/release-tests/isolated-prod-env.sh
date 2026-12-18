@@ -42,7 +42,8 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-err() { echo "error: $*" >&2; }
+# shellcheck source=scripts/lib/log.sh
+source "$SCRIPT_DIR/../lib/log.sh"
 
 # shellcheck source=scripts/release-tests/lib/env-template.sh
 source "$SCRIPT_DIR/lib/env-template.sh"
@@ -57,10 +58,10 @@ source "$REPO_ROOT/scripts/release/fresh-stack-lib.sh"
 ACTION="$1"
 MODE="$2"; shift 2
 [[ "$ACTION" == prepare || "$ACTION" == run ]] || {
-    err "unknown action: $ACTION"; exit 2
+    log_error "unknown action: $ACTION"; exit 2
 }
 [[ "$MODE" == pki || "$MODE" == demo ]] || {
-    err "mode must be pki or demo"; exit 2
+    log_error "mode must be pki or demo"; exit 2
 }
 
 NAME="prodenv-$MODE"
@@ -91,7 +92,7 @@ while [[ $# -gt 0 ]]; do
             EXTRA=("$@"); break
             ;;
         *)
-            err "unknown option: $1"; exit 2
+            log_error "unknown option: $1"; exit 2
             ;;
     esac
 done
@@ -149,7 +150,7 @@ prepare_tree() {
     git clone -q --shared --no-checkout "$REPO_ROOT" "$tree" &&
         git -C "$tree" checkout -q --detach "$SOURCE_SHA" ||
         {
-            err "could not clone $SOURCE_SHA into $tree"; return 1
+            log_error "could not clone $SOURCE_SHA into $tree"; return 1
         }
     # frontend/static/fonts is gitignored, so the clone has none and stack_target's
     # asset:frontend-fonts (and the PKI e2e preflight) refuse. Same provisioning as
@@ -159,12 +160,12 @@ prepare_tree() {
         mkdir -p "$tree/frontend/static" &&
             cp -a "$REPO_ROOT/frontend/static/fonts" "$tree/frontend/static/fonts" ||
             {
-                err "could not copy frontend fonts"; return 1
+                log_error "could not copy frontend fonts"; return 1
             }
     else
         (cd "$tree/frontend" && npm ci --ignore-scripts --silent >/dev/null 2>&1 && npm run --silent setup-fonts >/dev/null 2>&1) ||
             {
-                err "no fonts in $REPO_ROOT and npm run setup-fonts failed"; return 1
+                log_error "no fonts in $REPO_ROOT and npm run setup-fonts failed"; return 1
             }
     fi
     local env="$tree/.env"
@@ -190,12 +191,12 @@ prepare_tree() {
     [[ "$MODE" != demo ]] || demo_install_env "$env"
     (cd "$tree" && ./scripts/ops/generate-ssl-cert.sh localhost >/dev/null 2>&1) ||
         {
-            err "generate-ssl-cert.sh failed"; return 1
+            log_error "generate-ssl-cert.sh failed"; return 1
         }
     if [[ "$MODE" == pki ]]; then
         (cd "$tree" && ./scripts/ops/pki/setup-test-pki.sh >/dev/null 2>&1) ||
             {
-                err "setup-test-pki.sh failed"; return 1
+                log_error "setup-test-pki.sh failed"; return 1
             }
     fi
     echo "$tree"
@@ -203,11 +204,11 @@ prepare_tree() {
 
 # The build is attributed to a commit, so uncommitted tracked edits would be silently left out.
 if [[ -n "$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no)" ]]; then
-    err "$REPO_ROOT has uncommitted tracked changes: commit them first (the build is attributed to HEAD)"
+    log_error "$REPO_ROOT has uncommitted tracked changes: commit them first (the build is attributed to HEAD)"
     exit 3
 fi
 SOURCE_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD)" || {
-    err "$REPO_ROOT has no commit"; exit 3
+    log_error "$REPO_ROOT has no commit"; exit 3
 }
 
 # Every run generates fresh secrets, but a project's named volumes keep the old ones: Postgres then
@@ -218,9 +219,9 @@ SLUG="${SLUG:-default}"
 if [[ "$ACTION" == run ]]; then
     OLD_VOLS="$(docker volume ls -q --filter "label=com.docker.compose.project=otfresh-${SLUG}" 2>/dev/null)" || OLD_VOLS=""
     if [[ -n "$OLD_VOLS" ]]; then
-        err "project otfresh-${SLUG} already has volumes, holding secrets this run would not know:"
+        log_error "project otfresh-${SLUG} already has volumes, holding secrets this run would not know:"
         echo "$OLD_VOLS" | sed 's/^/  /' >&2
-        err "use a new --name, or have the owner destroy the old volumes (./opentr.sh fresh-destroy ${NAME})"
+        log_error "use a new --name, or have the owner destroy the old volumes (./opentr.sh fresh-destroy ${NAME})"
         exit 3
     fi
 fi
@@ -258,13 +259,13 @@ trap 'exit 143' TERM
 
 STARTED=true
 "${START[@]}" || {
-    err "start failed: ${START[*]}"; exit 1
+    log_error "start failed: ${START[*]}"; exit 1
 }
 st_target --fresh "$NAME" || {
-    err "fresh target $NAME did not resolve"; exit 3
+    log_error "fresh target $NAME did not resolve"; exit 3
 }
 st_require code=image healthy isolated || {
-    err "the $NAME stack is not this tree's healthy build"; exit 3
+    log_error "the $NAME stack is not this tree's healthy build"; exit 3
 }
 
 # A --with-pki start generates PKI_TRUSTED_PROXIES from the project's docker network
@@ -276,16 +277,16 @@ settle_pki_trust() {
     local want have
     want="$(COMPOSE_PROJECT_NAME="otfresh-${SLUG}" ./scripts/ops/pki/generate-test-env.sh \
         --print-trusted-proxies 2>/dev/null)" || {
-            err "could not derive PKI trusted proxies"; return 1
+            log_error "could not derive PKI trusted proxies"; return 1
         }
     have="$(sed -n 's/^PKI_TRUSTED_PROXIES=//p' scripts/ops/pki/test-certs/pki-test.env 2>/dev/null | tail -1)" || have=""
     [[ -n "$want" ]] || {
-        err "empty derived PKI trusted proxies"; return 1
+        log_error "empty derived PKI trusted proxies"; return 1
     }
     [[ "$want" == "$have" ]] && return 0
     echo "PKI trusted proxies were '$have', the project network gives '$want': starting once more"
     "${START[@]}" || {
-        err "restart failed: ${START[*]}"; return 1
+        log_error "restart failed: ${START[*]}"; return 1
     }
 }
 
@@ -295,7 +296,7 @@ if [[ "$MODE" == pki ]]; then
     # `opentr.sh start` returned from `up --wait`, which waits for the frontend container's
     # HEALTHCHECK, and that nginx serves the mTLS listener too: one probe, no poll.
     curl -sk --max-time 10 "https://localhost:${PORT}/" >/dev/null 2>&1 || {
-        err "mTLS listener :${PORT} does not answer although the stack reported healthy"; exit 1
+        log_error "mTLS listener :${PORT} does not answer although the stack reported healthy"; exit 1
     }
     PKI_HTTPS_PORT="$PORT" RUN_PKI_E2E=true "$REPO_ROOT/backend/venv/bin/python" -m pytest \
         "$TREE/backend/tests/e2e/test_pki.py" -v || exit 1

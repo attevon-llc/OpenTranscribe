@@ -50,16 +50,9 @@ source "$SCRIPT_DIR/lib/guardrails.sh"
 # directly here and do not want it firing on our behalf.
 trap - EXIT
 
-PASS=0
-FAIL=0
-ok() {
-    echo -e "  \033[0;32mPASS\033[0m  $*"
-    PASS=$((PASS + 1))
-}
-bad() {
-    echo -e "  \033[0;31mFAIL\033[0m  $*"
-    FAIL=$((FAIL + 1))
-}
+# shellcheck source=scripts/lib/selftest.sh
+source "$SCRIPT_DIR/../../scripts/lib/selftest.sh"
+ST_STYLE=colour
 
 vol_exists() { docker volume inspect "$1" >/dev/null 2>&1; }
 
@@ -386,5 +379,5 @@ gr_run_in_probe_image "${GR_STOCK_PROJECT}_reaped_live:/probe" \
 docker volume rm "${GR_STOCK_PROJECT}_reaped_live" >/dev/null 2>&1 || true
 
 echo
-echo "── $PASS passed, $FAIL failed ──"
-[[ $FAIL -eq 0 ]]
+echo "── $ST_PASS passed, $ST_FAIL failed ──"
+[[ $ST_FAIL -eq 0 ]]

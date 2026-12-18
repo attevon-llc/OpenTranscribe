@@ -32,16 +32,9 @@ source "$SCRIPT_DIR/lib/db-snapshot.sh"
 # shellcheck source=lib/assertions.sh
 source "$SCRIPT_DIR/lib/assertions.sh"
 
-PASS=0
-FAIL=0
-ok() {
-    echo -e "  \033[0;32mPASS\033[0m  $*"
-    PASS=$((PASS + 1))
-}
-bad() {
-    echo -e "  \033[0;31mFAIL\033[0m  $*"
-    FAIL=$((FAIL + 1))
-}
+# shellcheck source=scripts/lib/selftest.sh
+source "$SCRIPT_DIR/../../scripts/lib/selftest.sh"
+ST_STYLE=colour
 
 cleanup() {
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -256,5 +249,5 @@ else
 fi
 
 echo
-echo "── $PASS passed, $FAIL failed ──"
-[[ $FAIL -eq 0 ]]
+echo "── $ST_PASS passed, $ST_FAIL failed ──"
+[[ $ST_FAIL -eq 0 ]]

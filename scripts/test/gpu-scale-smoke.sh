@@ -58,14 +58,8 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-fail() {
-    if [[ $JSON -eq 1 ]]; then
-        printf '{"status":"fail","reason":%s}\n' "$(printf '%s' "$1" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')"
-    else
-        echo "❌ $1" >&2
-    fi
-    exit "${2:-1}"
-}
+# shellcheck source=scripts/lib/smoke-verdict.sh
+source "$REPO_ROOT/scripts/lib/smoke-verdict.sh"
 
 # Real dotenv parsing (issue #590) via python-dotenv, not a hand-rolled grep/cut/tr
 # pipeline — this is the exact bug class that corrupted FLOWER_PORT here originally
@@ -83,14 +77,14 @@ read_env() {
 source "$REPO_ROOT/scripts/lib/stack-target.sh"
 st_rc=0
 st_target "${TARGET_ARGS[@]}" || st_rc=$?
-[[ "$st_rc" -eq 0 ]] || fail "no stack resolved (stack-target exit $st_rc): ./opentr.sh start dev --gpu-scale, or pass --fresh NAME / --project P" 4
+[[ "$st_rc" -eq 0 ]] || smoke_die "no stack resolved (stack-target exit $st_rc): ./opentr.sh start dev --gpu-scale, or pass --fresh NAME / --project P" 4
 
 GPU_SCALE_WORKERS="${GPU_SCALE_WORKERS:-$(read_env GPU_SCALE_WORKERS)}"
 [[ -n "$GPU_SCALE_WORKERS" ]] || GPU_SCALE_WORKERS=4
 GPU_SCALE_DEFAULT_WORKER="${GPU_SCALE_DEFAULT_WORKER:-$(read_env GPU_SCALE_DEFAULT_WORKER)}"
 [[ -n "$GPU_SCALE_DEFAULT_WORKER" ]] || GPU_SCALE_DEFAULT_WORKER=0
 
-[[ -n "${FLOWER_PORT:-}" ]] || fail "project $ST_PROJECT publishes no Flower port" 4
+[[ -n "${FLOWER_PORT:-}" ]] || smoke_die "project $ST_PROJECT publishes no Flower port" 4
 FLOWER_URL_PREFIX="${FLOWER_URL_PREFIX:-$(read_env FLOWER_URL_PREFIX)}"
 [[ -n "$FLOWER_URL_PREFIX" ]] || FLOWER_URL_PREFIX=flower
 FLOWER_USER="${FLOWER_USER:-$(read_env FLOWER_USER)}"
@@ -100,8 +94,8 @@ FLOWER_PASSWORD="${FLOWER_PASSWORD:-$(read_env FLOWER_PASSWORD)}"
 
 FLOWER_BASE="http://127.0.0.1:${FLOWER_PORT}/${FLOWER_URL_PREFIX}"
 
-command -v curl >/dev/null 2>&1 || fail "curl not available" 4
-command -v python3 >/dev/null 2>&1 || fail "python3 not available" 4
+command -v curl >/dev/null 2>&1 || smoke_die "curl not available" 4
+command -v python3 >/dev/null 2>&1 || smoke_die "python3 not available" 4
 
 # flower's /api/workers is a boot-time snapshot cache (see header). Ask it to
 # actually broadcast with ?refresh=1 (Flower's own documented parameter,
@@ -123,7 +117,7 @@ for _attempt in $(seq 1 "$FLOWER_REFRESH_ATTEMPTS"); do
     fi
     sleep "$FLOWER_REFRESH_INTERVAL"
 done
-[[ -n "$WORKERS_JSON" ]] || fail "Flower not reachable at $FLOWER_BASE — start the stack with ./opentr.sh start dev --gpu-scale" 4
+[[ -n "$WORKERS_JSON" ]] || smoke_die "Flower not reachable at $FLOWER_BASE — start the stack with ./opentr.sh start dev --gpu-scale" 4
 
 # WORKERS_JSON can exceed ARG_MAX with a full worker roster's stats blob
 # (observed with 8 registered workers) — pipe via stdin, never sys.argv.
@@ -164,17 +158,17 @@ if [[ -z "$GPU_WORKER_CONCURRENCY" && -z "$GPU_WORKER_FRESH" ]]; then
     KNOWN_WORKERS="$(python3 -c 'import json, sys
 data = json.loads(sys.stdin.read())
 print(", ".join(sorted(data)) or "(none)")' <<<"$WORKERS_JSON" 2>/dev/null || echo "(unparseable response)")"
-    fail "no gpu-scaled@* worker registered in Flower after $FLOWER_REFRESH_ATTEMPTS refresh attempt(s).
+    smoke_die "no gpu-scaled@* worker registered in Flower after $FLOWER_REFRESH_ATTEMPTS refresh attempt(s).
 Flower returned: $KNOWN_WORKERS
 Cross-check with: ./opentr.sh shell celery-worker -> celery -A app.core.celery inspect ping
 If inspect ping lists gpu-scaled@ but Flower does not, re-read issue #609."
 fi
 if [[ -n "$GPU_WORKER_FRESH" && -z "$GPU_WORKER_CONCURRENCY" ]]; then
-    fail "gpu-scaled@* is registered but reported no stats — its inspect broadcast timed out (issue #609), which is not the same as a stale entry."
+    smoke_die "gpu-scaled@* is registered but reported no stats — its inspect broadcast timed out (issue #609), which is not the same as a stale entry."
 fi
-[[ "$GPU_WORKER_FRESH" == "fresh" ]] || fail \
+[[ "$GPU_WORKER_FRESH" == "fresh" ]] || smoke_die \
     "gpu-scaled@* worker's Flower entry is stale (older than ${FLOWER_MAX_ENTRY_AGE}s) — Inspector.workers is never pruned, so this is a leftover cached entry, not proof the worker is alive now (issue #609)."
-[[ "$GPU_WORKER_CONCURRENCY" == "$GPU_SCALE_WORKERS" ]] || fail \
+[[ "$GPU_WORKER_CONCURRENCY" == "$GPU_SCALE_WORKERS" ]] || smoke_die \
     "gpu-scaled worker pool concurrency is $GPU_WORKER_CONCURRENCY, expected GPU_SCALE_WORKERS=$GPU_SCALE_WORKERS"
 
 if [[ "$GPU_SCALE_DEFAULT_WORKER" == "1" ]]; then
@@ -200,8 +194,8 @@ for name, info in data.items():
 else:
     print("|".join(["no", ""]))
 ' <<<"$WORKERS_JSON")"
-    [[ "$DEFAULT_PRESENT" == "yes" ]] || fail "GPU_SCALE_DEFAULT_WORKER=1 (dual-GPU mode) but no gpu-transcription@* default worker is registered"
-    [[ "$DEFAULT_FRESH" == "fresh" ]] || fail \
+    [[ "$DEFAULT_PRESENT" == "yes" ]] || smoke_die "GPU_SCALE_DEFAULT_WORKER=1 (dual-GPU mode) but no gpu-transcription@* default worker is registered"
+    [[ "$DEFAULT_FRESH" == "fresh" ]] || smoke_die \
         "GPU_SCALE_DEFAULT_WORKER=1 (dual-GPU mode) but the gpu-transcription@* entry in Flower is stale (older than ${FLOWER_MAX_ENTRY_AGE}s) — Inspector.workers is never pruned, so this could be a leftover entry from before the worker was scaled to 0 (issue #609)."
 fi
 
@@ -219,25 +213,25 @@ fi
 # helper so "a file reaches completed" is the SAME definition the rest of the
 # suite uses, rather than a second one invented for this script.
 UPLOAD_HELPER="$REPO_ROOT/backend/tests/fixtures/search_corpus_stack.py"
-[[ -f "$UPLOAD_HELPER" ]] || fail "no upload fixture found to drive concurrent uploads" 4
+[[ -f "$UPLOAD_HELPER" ]] || smoke_die "no upload fixture found to drive concurrent uploads" 4
 
 # Label-scoped to the resolved project (an exact match): the old unanchored `name=` substring
 # filter also matched another stack's scaled worker.
 GPU_CONTAINER="$(st_container celery-worker-gpu-scaled)" || GPU_CONTAINER=""
-[[ -n "$GPU_CONTAINER" ]] || fail "no running celery-worker-gpu-scaled container in project $ST_PROJECT" 4
+[[ -n "$GPU_CONTAINER" ]] || smoke_die "no running celery-worker-gpu-scaled container in project $ST_PROJECT" 4
 
 N_UPLOADS=$((GPU_SCALE_WORKERS >= 3 ? GPU_SCALE_WORKERS : 3))
 START_TIME="$(date -u +%Y-%m-%dT%H:%M:%S)"
 
 echo "Dispatching $N_UPLOADS concurrent uploads against the live stack (see backend/tests/CLAUDE.md for the upload contract this reuses)..." >&2
-[[ -n "${BACKEND_PORT:-}" ]] || fail "project $ST_PROJECT publishes no backend port" 4
+[[ -n "${BACKEND_PORT:-}" ]] || smoke_die "project $ST_PROJECT publishes no backend port" 4
 BASE_URL="http://localhost:${BACKEND_PORT}/api"
 
 TOKEN="$(curl -fsS -X POST "$BASE_URL/auth/login" \
     --data-urlencode "username=admin@example.com" \
     --data-urlencode "password=password" |
     python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])' 2>/dev/null || true)"
-[[ -n "$TOKEN" ]] || fail "could not authenticate against $BASE_URL — is the dev stack up?" 4
+[[ -n "$TOKEN" ]] || smoke_die "could not authenticate against $BASE_URL — is the dev stack up?" 4
 
 # NOT e2e/fixtures/sample_audio.wav — that fixture is a deliberately silent
 # 440 Hz sine tone ("passes magic-byte validation", per its own docstring in
@@ -246,11 +240,11 @@ TOKEN="$(curl -fsS -X POST "$BASE_URL/auth/login" \
 # and every file lands in status=error, not completed — this script needs
 # real speech content to prove the GPU pipeline actually completes work.
 SAMPLE_AUDIO="$REPO_ROOT/backend/tests/fixtures/media/sample_short.wav"
-[[ -f "$SAMPLE_AUDIO" ]] || fail "no sample audio fixture at $SAMPLE_AUDIO — see backend/tests/fixtures/media/README.md" 4
+[[ -f "$SAMPLE_AUDIO" ]] || smoke_die "no sample audio fixture at $SAMPLE_AUDIO — see backend/tests/fixtures/media/README.md" 4
 
 FILE_UUIDS=()
 
-# Cleanup must fire on ANY exit (success, fail(), or an unhandled error under
+# Cleanup must fire on ANY exit (success, smoke_die, or an unhandled error under
 # set -e) — this script must never leave test files behind in dev data, same
 # rule as backend/tests/CLAUDE.md's E2E hygiene requirement. A prior manual
 # run left 8 orphaned files that had to be found and deleted by hand; this
@@ -286,7 +280,7 @@ for i in $(seq 1 "$N_UPLOADS"); do
     UUID="$(echo "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("uuid",""))' 2>/dev/null || true)"
     [[ -n "$UUID" ]] && FILE_UUIDS+=("$UUID")
 done
-[[ ${#FILE_UUIDS[@]} -eq $N_UPLOADS ]] || fail "only ${#FILE_UUIDS[@]} of $N_UPLOADS uploads were accepted"
+[[ ${#FILE_UUIDS[@]} -eq $N_UPLOADS ]] || smoke_die "only ${#FILE_UUIDS[@]} of $N_UPLOADS uploads were accepted"
 
 DEADLINE=$((SECONDS + 900))
 COMPLETED=0
@@ -300,10 +294,10 @@ while [[ $SECONDS -lt $DEADLINE && $COMPLETED -lt ${#FILE_UUIDS[@]} ]]; do
     [[ $COMPLETED -eq ${#FILE_UUIDS[@]} ]] || sleep 10
 done
 
-[[ $COMPLETED -eq ${#FILE_UUIDS[@]} ]] || fail "$COMPLETED of ${#FILE_UUIDS[@]} concurrent uploads reached completed within 15 min"
+[[ $COMPLETED -eq ${#FILE_UUIDS[@]} ]] || smoke_die "$COMPLETED of ${#FILE_UUIDS[@]} concurrent uploads reached completed within 15 min"
 
 OOM_HITS="$(docker logs "$GPU_CONTAINER" --since "$START_TIME" 2>&1 | grep -ci "CUDA out of memory\|CUDA error: out of memory" || true)"
-[[ "$OOM_HITS" -eq 0 ]] || fail "$OOM_HITS CUDA OOM occurrence(s) in $GPU_CONTAINER logs during the concurrent-upload run"
+[[ "$OOM_HITS" -eq 0 ]] || smoke_die "$OOM_HITS CUDA OOM occurrence(s) in $GPU_CONTAINER logs during the concurrent-upload run"
 
 if [[ $JSON -eq 1 ]]; then
     printf '{"status":"pass","gpu_scale_workers":%s,"uploads_completed":%s,"oom_hits":0}\n' "$GPU_SCALE_WORKERS" "$COMPLETED"

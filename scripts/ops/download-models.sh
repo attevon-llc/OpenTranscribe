@@ -46,13 +46,11 @@
 # Search embeddings come from the engine (SEARCH_EMBEDDING_PROVIDER=remote); no OpenSearch
 # neural model is downloaded.
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-CYAN='\033[0;36m'
-NC='\033[0m' # No Color
+# print_*, die and the colours: scripts/lib/log.sh and host.sh are release-manifest.txt rows too.
+# shellcheck source=scripts/lib/log.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
+# shellcheck source=scripts/lib/host.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/host.sh"
 
 # Usage text: the header comment from "Usage:" to the end of its block.
 usage() { sed -n '/^# Usage:/,/^# neural model is downloaded\./p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
@@ -122,29 +120,6 @@ resolve_downloader_image() {
     echo "${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-backend:${tag:-latest}"
 }
 DOWNLOADER_IMAGE="${DOWNLOADER_IMAGE:-$(resolve_downloader_image)}"
-
-print_header() {
-    echo -e "\n${CYAN}================================================================${NC}"
-    echo -e "${CYAN}  $1${NC}"
-    echo -e "${CYAN}================================================================${NC}\n"
-}
-
-print_info() {
-    echo -e "${BLUE}[INFO]${NC} $1"
-}
-
-print_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
-}
-
-print_warning() {
-    echo -e "${YELLOW}[WARNING]${NC} $1"
-}
-
-# Calculate directory size
-get_dir_size() {
-    du -sh "$1" 2>/dev/null | cut -f1 || echo "0"
-}
 
 # Whether the NLTK corpora are actually present, not merely that the directory is.
 #

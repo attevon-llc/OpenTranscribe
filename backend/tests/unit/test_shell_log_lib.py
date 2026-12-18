@@ -63,10 +63,18 @@ def test_print_error_writes_to_stderr_and_leaves_stdout_clean() -> None:
 def test_print_header_frames_the_title() -> None:
     result = _bash("print_header 'My Title'")
     lines = result.stdout.splitlines()
-    assert len(lines) == 3
-    assert "My Title" in lines[1]
-    assert lines[0] == lines[2]
-    assert "=" * 40 in lines[0]
+    assert len(lines) == 5
+    assert lines[0] == lines[4] == ""
+    assert "My Title" in lines[2]
+    assert lines[1] == lines[3]
+    assert "=" * 64 in lines[1]
+
+
+def test_log_tag_relabels_print_helpers_and_die() -> None:
+    result = _bash("OT_LOG_TAG=mytool; print_info hi; print_error bad; OT_DIE_EXIT=2 die 'boom'")
+    assert result.returncode == 2
+    assert result.stdout == "\033[0;34m[mytool]\033[0m hi\n"
+    assert result.stderr == "\033[0;31m[mytool]\033[0m bad\nmytool: boom\n"
 
 
 def test_die_prints_error_and_exits_with_given_code() -> None:

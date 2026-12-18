@@ -385,6 +385,23 @@ stages:
           frontend crash-looping on a Flower upstream scaled to 0).
         severity: blocking
 
+      # ─── Scenario H: the Helm chart on throwaway k3d clusters ────────────
+      # deploy/helm/tests/install-{cpu,gpu}.sh (plan 14 "Test leg", steps 2 and 3), CPU then GPU.
+      # Both blocking: a release that ships the chart and has no green GPU install fails the stage.
+      - id: helm-cpu-install
+        description: >-
+          The chart installs on a throwaway single-node k3d cluster with ci/cpu-values.yaml and this
+          release's own images (helm install --wait), transcribes the test clip with segments and a
+          speaker, finds it by search, passes `helm test`, and uninstalls leaving no resource.
+        severity: blocking
+
+      - id: helm-gpu-install
+        description: >-
+          The same on a k3d node with the NVIDIA runtime and device plugin, exactly one GPU chosen by
+          OT_HELM_GPU_UUID and asserted inside the node, the engine ready on it and a process on that
+          UUID during the job. OT_HELM_GPU_UUID unset is not-measured, which blocks like a failure.
+        severity: blocking
+
       # ─── Scenario D: model provisioning from an EMPTY cache ──────────────
       # v0.6.0 shipped a scripts/ops/download-models.py whose `pyannote` group
       # exits 1 from a cold cache on EVERY host, CPU and GPU alike. A, B and C

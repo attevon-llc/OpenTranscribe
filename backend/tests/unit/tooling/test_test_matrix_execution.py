@@ -659,6 +659,7 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
         ),
         pytest.param("| 9 | `python3 scripts/security/dependency-audit.py`", id="1.9"),
         pytest.param("| 10 | `scripts/test/run-backend-tests.sh --throwaway-db", id="1.10"),
+        pytest.param("| 11 | `deploy/helm/tests/static.sh`", id="1.11"),
     ],
 )
 def test_a_leg_with_no_doc_row_still_fails_the_run(tmp_path: Path, missing_row: str):
@@ -714,7 +715,7 @@ def test_status_tsv_has_one_line_per_leg_and_a_red_leg_is_not_retried(tmp_path: 
     done = _matrix(root, "1", "--expect-head", head)
     assert done.returncode == 1, done.stderr
     rows = _status_rows(root)
-    stage1 = ["1.1", "1.1b", "1.2", "1.6", "1.8", "1.9", "1.10"]
+    stage1 = ["1.1", "1.1b", "1.2", "1.6", "1.8", "1.9", "1.10", "1.11"]
     assert [r[0] for r in rows] == stage1
     assert all(len(r) == 4 and r[2] == head and r[3].isdigit() for r in rows), rows
     assert {r[0]: r[1] for r in rows}["1.8"] == "PASS"

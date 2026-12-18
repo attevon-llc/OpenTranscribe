@@ -72,7 +72,6 @@ detect_and_configure_hardware() {
     ARCH=$(uname -m)
 
     # Initialize default values
-    export USE_GPU="auto"
     export DOCKER_RUNTIME=""
     export BACKEND_DOCKERFILE="Dockerfile.prod"
     export BUILD_ENV="development"
@@ -84,7 +83,6 @@ detect_and_configure_hardware() {
     # DOCKER_RUNTIME themselves; this only covers the .env-only opt-out those flags don't set.
     if [ "$(printf '%s' "${FORCE_CPU_MODE:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" = "true" ]; then
         echo "🧮 CPU-only mode (FORCE_CPU_MODE=true in .env) — skipping GPU detection"
-        export USE_GPU="false"
         export DOCKER_RUNTIME=""
         export BACKEND_DOCKERFILE="Dockerfile.prod"
         export BUILD_ENV="development"
@@ -101,7 +99,6 @@ detect_and_configure_hardware() {
     if command -v nvidia-smi &>/dev/null && nvidia-smi &>/dev/null; then
         echo "✅ NVIDIA GPU detected"
         export DOCKER_RUNTIME="nvidia"
-        export USE_GPU="true"
 
         # Check for NVIDIA Container Toolkit. See docker_runtime_has_nvidia's header for
         # why this is a function call and not `docker info | grep -q nvidia`.
@@ -124,14 +121,11 @@ detect_and_configure_hardware() {
             echo "   and the engine will run on CPU (much slower)."
             echo "   On a GPU host, re-run this command once \`docker info\` reports the nvidia runtime."
             export DOCKER_RUNTIME=""
-            export USE_GPU="false"
         fi
     elif [[ "$PLATFORM" == "darwin" && "$ARCH" == "arm64" ]]; then
         echo "✅ Apple Silicon detected"
-        export USE_GPU="false"
     else
         echo "ℹ️  Using CPU processing"
-        export USE_GPU="false"
     fi
 
     # Set additional environment variables
@@ -163,7 +157,6 @@ apply_compute_mode() {
 
     echo "ℹ️  Skipping GPU detection ($reason)"
     export DOCKER_RUNTIME=""
-    export USE_GPU="false"
 }
 
 # Add the GPU compose overlay to COMPOSE_FILES. Must be called after detect_environment().

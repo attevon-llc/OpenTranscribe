@@ -26,8 +26,8 @@ import pytest
 from fastapi import status
 from fixtures.cursor_pages import api_rows
 
-from app.services.auth import auth_config_keys
-from app.services.auth.auth_config_service import MAX_AUDIT_LOG_LIMIT
+from app.auth import auth_config_keys
+from app.auth.auth_config_service import MAX_AUDIT_LOG_LIMIT
 
 BASE = "/api/admin/auth-config"
 

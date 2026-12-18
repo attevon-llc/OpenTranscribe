@@ -15,12 +15,12 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import lifecycle_gates
+from app.auth import auth_settings
+from app.auth import process_auth_settings
 from app.auth import session_ceiling
-from app.core import auth_settings as auth_settings_module
+from app.auth.auth_config_service import AuthConfigService
 from app.core import metrics as metrics_module
-from app.core import process_auth_settings
 from app.core.config import settings
-from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.unit
 
@@ -64,7 +64,7 @@ def test_request_scoped_read_falls_back_loudly(monkeypatch, caplog, counter):
         raise RuntimeError("database unavailable")
 
     monkeypatch.setattr(AuthConfigService, "get_effective_config", staticmethod(_boom))
-    loader = auth_settings_module.DynamicAuthSettings(db=_BrokenSession())
+    loader = auth_settings.DynamicAuthSettings(db=_BrokenSession())
 
     with caplog.at_level(logging.WARNING):
         minimum = loader.password_min_length
@@ -79,7 +79,7 @@ def test_request_scoped_read_falls_back_loudly(monkeypatch, caplog, counter):
 
 def test_a_successful_read_is_not_counted(monkeypatch, counter):
     monkeypatch.setattr(AuthConfigService, "get_effective_config", staticmethod(lambda db, key: 99))
-    loader = auth_settings_module.DynamicAuthSettings(db=_BrokenSession())
+    loader = auth_settings.DynamicAuthSettings(db=_BrokenSession())
 
     assert loader.password_min_length == 99
     assert counter.calls == []
@@ -105,7 +105,7 @@ def test_session_lifetime_falls_back_loudly(monkeypatch, caplog, counter):
     def _boom(db):
         raise RuntimeError("database unavailable")
 
-    monkeypatch.setattr("app.core.auth_settings.get_auth_settings", _boom)
+    monkeypatch.setattr("app.auth.auth_settings.get_auth_settings", _boom)
 
     with caplog.at_level(logging.WARNING):
         lifetimes = session_ceiling._session_lifetime_minutes(_BrokenSession())

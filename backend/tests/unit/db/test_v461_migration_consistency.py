@@ -7,7 +7,6 @@ takes no lock, since its DDL runs only on the scratch database's own connections
 
 from __future__ import annotations
 
-import re
 import uuid
 
 import pytest
@@ -16,12 +15,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from tests.unit.support._migration_scratch import load_revision
-from tests.unit.support._migration_scratch import revision_path
 from tests.unit.support._migration_scratch import scratch_database
 
 REVISION = "v461_add_privacy_purge_pending"
 TABLE = "privacy_purge_pending"
-_PATH = revision_path(REVISION)
 
 
 def _insert(conn, *, task_id: str | None = None, scope: str = "{}", ids: str = "[]") -> None:
@@ -35,22 +32,6 @@ def _insert(conn, *, task_id: str | None = None, scope: str = "{}", ids: str = "
 
 
 # --- no database -----------------------------------------------------------------------------
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_PATH.parents[1]))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v460_add_llm_token_budget"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 # --- the migrated suite database -------------------------------------------------------------

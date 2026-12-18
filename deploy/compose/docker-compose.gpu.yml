@@ -18,7 +18,7 @@
 #
 # Configuration:
 #   ENGINE_GPU_DEVICE_ID    - the engine's card, which the admin panel reports (default: GPU_DEVICE_ID, the
-#                             card the installer wrote, else 1; as in deploy/compose/docker-compose.engine-gpu.yml). With --gpu-scale the panel reports
+#                             card the installer wrote, else 0; as in deploy/compose/docker-compose.engine-gpu.yml). With --gpu-scale the panel reports
 #                             every engine's card instead (deploy/compose/docker-compose.engine-scale.yml).
 
 ---
@@ -30,7 +30,7 @@ services:
     # cards by host index, one per engine with --gpu-scale. This worker runs on the cpu queue,
     # so a long GPU-queue job never delays the periodic read.
     environment:
-      - ENGINE_GPU_CARDS=${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}
+      - ENGINE_GPU_CARDS=${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}
     deploy:
       resources:
         reservations:

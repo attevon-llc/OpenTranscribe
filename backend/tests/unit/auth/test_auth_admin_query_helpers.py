@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from sqlalchemy import event
 
+from app.auth import auth_config_queries
 from app.auth import refresh_token_queries as session_queries
 from app.models.auth_config import AuthConfig
 from app.models.group import GroupMapping
@@ -17,7 +18,6 @@ from app.models.group import UserGroupMember
 from app.models.invitation import UserInvitation
 from app.models.refresh_token import RefreshToken
 from app.models.user_mfa import UserMFA
-from app.services.auth import auth_config_queries
 from app.services.auth import group_mapping_queries
 from app.services.auth import invitation_queries
 from app.services.auth import mfa_queries

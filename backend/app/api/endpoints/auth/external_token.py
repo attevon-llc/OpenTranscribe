@@ -82,7 +82,7 @@ def _enforce_proxy_identity_consistency(
     if str(account_type) != AUTH_TYPE_PROXY:
         return
 
-    from app.core.process_auth_settings import get_process_auth_settings
+    from app.auth.process_auth_settings import get_process_auth_settings
 
     # Process-level, not a per-request DB read: this runs on every authenticated
     # request, and the layered cache is the same one the password policy and the

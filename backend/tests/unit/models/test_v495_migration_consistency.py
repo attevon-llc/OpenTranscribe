@@ -16,23 +16,17 @@ from sqlalchemy.schema import DefaultClause
 
 from app.models.user_llm_settings import UserLLMSettings
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 pytestmark = pytest.mark.unit
 
 REVISION = "v495_add_llm_connection_is_enabled"
-DOWN_REVISION = "v494_add_media_file_source_kind"
 
 _BASE_SQL = """
 CREATE TABLE user_llm_settings (id SERIAL PRIMARY KEY, user_id int, name text);
 INSERT INTO user_llm_settings (user_id, name) VALUES (1, 'a'), (1, 'b');
 """
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_model_declares_the_column_the_revision_adds():

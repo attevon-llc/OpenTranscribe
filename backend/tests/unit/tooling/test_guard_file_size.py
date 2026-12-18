@@ -68,8 +68,8 @@ def _baseline(tmp_path: Path, *rows: tuple[str, int]) -> Path:
         ("backend/tests/unit/test_a.py", 1501),
         ("backend/tests/conftest.py", 1501),
         ("frontend/src/lib/a.test.ts", 1501),
-        ("scripts/sub/CLAUDE.md", 401),
-        ("CLAUDE.md", 401),
+        ("scripts/sub/CLAUDE.md", 201),
+        ("CLAUDE.md", 201),
     ],
 )
 def test_over_cap_file_fails(tmp_path: Path, rel: str, over: int) -> None:
@@ -85,13 +85,14 @@ def test_over_cap_file_fails(tmp_path: Path, rel: str, over: int) -> None:
         ("frontend/src/lib/a.svelte", 2000),
         ("backend/tests/unit/test_a.py", 1500),
         ("frontend/src/lib/a.test.ts", 1500),
-        ("scripts/sub/CLAUDE.md", 400),
+        ("scripts/sub/CLAUDE.md", 200),
         ("backend/app/long.svelte", 2000),
     ],
 )
 def test_file_at_cap_passes(tmp_path: Path, rel: str, at_cap: int) -> None:
     root = _make_repo(tmp_path, {rel: at_cap})
-    assert _run(root, _baseline(tmp_path)) == 0
+    rows = [(guard.CLAUDE_MD_TOTAL_KEY, at_cap)] if rel.endswith("CLAUDE.md") else []
+    assert _run(root, _baseline(tmp_path, *rows)) == 0
 
 
 @pytest.mark.unit
@@ -128,12 +129,47 @@ def test_svelte_script_at_cap_with_long_markup_passes(tmp_path: Path) -> None:
 def test_soft_target_is_reported_and_never_fails(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _make_repo(tmp_path, {"backend/app/a.py": 650, "scripts/CLAUDE.md": 370})
-    assert _run(root, _baseline(tmp_path)) == 0
+    root = _make_repo(tmp_path, {"backend/app/a.py": 650, "scripts/CLAUDE.md": 170})
+    assert _run(root, _baseline(tmp_path, (guard.CLAUDE_MD_TOTAL_KEY, 170))) == 0
     err = capsys.readouterr().err
     assert "above the soft size target" in err
     assert "backend/app/a.py: 650" in err
-    assert "scripts/CLAUDE.md: 370" in err
+    assert "scripts/CLAUDE.md: 170" in err
+
+
+def _claude_md_tree(tmp_path: Path, total: int) -> Path:
+    per_file = 100
+    rows = {f"backend/app/m{i}/CLAUDE.md": per_file for i in range(total // per_file)}
+    return _make_repo(tmp_path, rows)
+
+
+@pytest.mark.unit
+def test_total_claude_md_lines_over_cap_fails_and_at_cap_passes(
+    tmp_path: Path,
+) -> None:
+    root = _claude_md_tree(tmp_path, 800)
+    key = guard.CLAUDE_MD_TOTAL_KEY
+    assert _run(root, _baseline(tmp_path, (key, 800))) == 0
+    assert _run(root, _baseline(tmp_path, (key, 799))) == 1
+    assert _run(root, _baseline(tmp_path)) == 1
+
+
+@pytest.mark.unit
+def test_tighten_lowers_the_claude_md_total_baseline(tmp_path: Path) -> None:
+    root = _claude_md_tree(tmp_path, 800)
+    baseline = _baseline(tmp_path, (guard.CLAUDE_MD_TOTAL_KEY, 900))
+    assert _run(root, baseline, "--tighten") == 0
+    assert baseline.read_text(encoding="utf-8").split("\t")[:2] == [
+        guard.CLAUDE_MD_TOTAL_KEY,
+        "800",
+    ]
+
+
+@pytest.mark.unit
+def test_claude_md_total_over_the_hard_ceiling_fails_even_when_baselined(tmp_path: Path) -> None:
+    total = guard.CLAUDE_MD_TOTAL_MAX + 100
+    root = _claude_md_tree(tmp_path, total)
+    assert _run(root, _baseline(tmp_path, (guard.CLAUDE_MD_TOTAL_KEY, total))) == 1
 
 
 @pytest.mark.unit

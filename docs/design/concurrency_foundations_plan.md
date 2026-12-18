@@ -307,7 +307,7 @@ which emulates priorities with one list per priority step and offers no per-prod
 Searched for process-wide locks, advisory locks and row locks on shared rows.
 
 - Process-wide `threading.Lock`s in request paths (`core/settings_cache.py:51`,
-  `legal/processing_gate.py:78`, `core/process_auth_settings.py:39`, `services/privacy/policy.py:508`,
+  `legal/processing_gate.py:78`, `auth/process_auth_settings.py:39`, `services/privacy/policy.py:508`,
   `auth/session.py:171`, `auth/lockout_store.py:96` and others) guard in-memory dict reads and
   writes only; none is held across a database or network call. On a cache miss many threads may
   each read the same row once (a small stampede, bounded by the TTL). No finding.

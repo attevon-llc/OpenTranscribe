@@ -203,7 +203,7 @@ class TestLoginBannerAcknowledgmentAC8:
 
     def test_get_login_banner_when_disabled(self, client, db_session, admin_user):
         """Test banner endpoint returns disabled state when banner is off."""
-        from app.services.auth.auth_config_service import AuthConfigService
+        from app.auth.auth_config_service import AuthConfigService
 
         AuthConfigService.set_config(
             db=db_session,
@@ -222,7 +222,7 @@ class TestLoginBannerAcknowledgmentAC8:
 
     def test_get_login_banner_when_enabled(self, client, db_session, admin_user):
         """Test banner endpoint returns banner content when enabled."""
-        from app.services.auth.auth_config_service import AuthConfigService
+        from app.auth.auth_config_service import AuthConfigService
 
         test_banner_text = "This is a US Government system. Unauthorized access prohibited."
         test_classification = "UNCLASSIFIED"

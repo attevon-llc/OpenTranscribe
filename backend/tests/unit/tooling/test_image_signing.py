@@ -844,7 +844,13 @@ def test_smoke_probe_refuses_to_run_without_a_verified_digest(tmp_path: Path):
 
 # --- docker-build-push.sh (push mode) --------------------------------------------------------
 
+# The component table comes from `docker buildx bake --print`, which evaluates the Bake file
+# without a daemon; the fake lets exactly that read-only call (and the plugin probe) through to the
+# real client and fakes everything else.
 _BUILD_PUSH_FAKE_DOCKER = """#!/bin/bash
+case "$1 $2" in
+  "buildx version" | "buildx bake") exec /usr/bin/docker "$@" ;;
+esac
 echo "$*" >> "${FAKE_DOCKER_LOG:?}"
 case "$1" in
   info) echo "Username: tester"; exit 0 ;;

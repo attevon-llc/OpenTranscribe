@@ -31,9 +31,13 @@ spec:
               value: production
           {{- include "opentranscribe.probes" (dict "start" 15 "period" 30 "timeout" 5 "retries" 3 "handler" (dict "httpGet" (dict "path" "/docs/" "port" "http"))) | nindent 10 }}
           securityContext:
-            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "docs" }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          volumeMounts:
+            {{- include "opentranscribe.scratchMounts" (list "tmp" "nginxcache" "run") | nindent 12 }}
+      volumes:
+        {{- include "opentranscribe.scratchVolumes" (list "tmp" "nginxcache" "run") | nindent 8 }}
 {{- end }}

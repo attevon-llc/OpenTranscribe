@@ -87,17 +87,16 @@ def test_fresh_env_only_changes_the_keys_the_installer_sets(tmp_path):
         "MINIO_KMS_SECRET_KEY",
         "MODEL_CACHE_DIR",
         "OT_IMAGE_TAG",
-        "USE_GPU",
         "GPU_DEVICE_ID",
         "DETECTED_DEVICE",
-        "USE_NVIDIA_RUNTIME",
         "FORCE_CPU_MODE",
     }
     changed = {k for k in set(before) | set(after) if before.get(k) != after.get(k)}
     assert changed <= intended, f"installer rewrote unrelated keys: {sorted(changed - intended)}"
     assert after["GPU_DEVICE_ID"] == "2"
     assert after["ENGINE_GPU_DEVICE_ID"] == before["ENGINE_GPU_DEVICE_ID"] == "1"
-    assert after["SEARCH_BULK_BATCH_SIZE"] == before["SEARCH_BULK_BATCH_SIZE"]
+    assert after["FRONTEND_PORT"] == before["FRONTEND_PORT"]
+    assert "USE_GPU" not in after and "USE_NVIDIA_RUNTIME" not in after
 
 
 def test_upsert_terminates_an_unterminated_last_line(tmp_path):

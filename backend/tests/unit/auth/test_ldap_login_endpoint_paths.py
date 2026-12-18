@@ -20,7 +20,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import authenticators
-from app.core import auth_settings as auth_settings_module
+from app.auth import auth_settings
 from app.core.exceptions import AuthenticationError
 from app.models.user import User
 
@@ -56,7 +56,7 @@ def _row(**overrides: Any) -> Any:
 def _ldap_enabled(monkeypatch: pytest.MonkeyPatch, enabled: bool) -> None:
     # The function imports get_auth_settings inside its body, so patch the source module.
     monkeypatch.setattr(
-        auth_settings_module,
+        auth_settings,
         "get_auth_settings",
         lambda db: SimpleNamespace(ldap_enabled=enabled),
     )

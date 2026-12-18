@@ -6,7 +6,6 @@ partial output when it stamps an untracked database) rather than grepping its so
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import pytest
@@ -14,17 +13,10 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v460_add_llm_token_budget"
 TABLE = "llm_token_budget"
-_REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module():
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_v460_revision_chain():
@@ -96,7 +88,7 @@ def test_one_counter_per_scope_subject_and_period(db_session):
 
 
 def test_downgrade_and_upgrade_are_idempotent(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))

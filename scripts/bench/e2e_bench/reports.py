@@ -220,7 +220,7 @@ def print_detailed_report(
     if valid_vram:
         _print_vram_profile(valid_vram[-1], gpu_mean, audio_duration)
     else:
-        print('\n  (No VRAM profile data — set ENABLE_VRAM_PROFILING=true in .env)')
+        print('\n  (No VRAM profile data in this run)')
 
     # Realtime factor
     rt_factor = audio_duration / gpu_mean if gpu_mean > 0 else 0
@@ -250,7 +250,7 @@ def print_vram_summary(all_vram: list[dict]) -> None:
     """Print VRAM profiler summary (compact mode)."""
     valid = [v for v in all_vram if v is not None]
     if not valid:
-        print('\n  (No VRAM profile data — set ENABLE_VRAM_PROFILING=true in .env)')
+        print('\n  (No VRAM profile data in this run)')
         return
 
     print('\n' + '=' * 70)

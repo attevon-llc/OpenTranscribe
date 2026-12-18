@@ -26,6 +26,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth import account_linking
+from app.auth import auth_settings
 from app.auth.account_linking import emails_agree
 from app.auth.account_queries import find_user_by_column
 from app.auth.approval import initial_approval_status
@@ -43,7 +44,6 @@ from app.auth.ldap_directory import _parse_group_list
 from app.auth.ldap_directory import _search_ldap_user
 from app.auth.ldap_directory import _search_recursive_group_membership
 from app.auth.roles import role_implies_superuser
-from app.core import auth_settings as auth_settings_module
 from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.config import resolve_ldap_search_filter
@@ -52,9 +52,7 @@ from app.core.db_overload import reraise_db_overload
 from app.core.env import is_truthy
 from app.core.role_names import ROLE_ADMIN
 from app.core.role_names import ROLE_USER
-from app.models.group import MAPPING_SOURCE_LDAP
 from app.models.user import User
-from app.services.auth import idp_group_mapping_service
 from app.utils.identity_email import normalize_identity_email
 
 logger = logging.getLogger(__name__)
@@ -143,7 +141,7 @@ class LdapConfig:
         (``None``) takes the environment value here. Stored values are coerced to the field's
         type, and a stored integer that does not parse falls back to the environment.
         """
-        stored = auth_settings_module.get_auth_settings(db)
+        stored = auth_settings.get_auth_settings(db)
         env = cls.from_env()
 
         def read(key: str) -> Any:
@@ -466,19 +464,20 @@ def _convert_local_user_to_ldap(
     return user
 
 
-def sync_ldap_user_to_db(db: Session, ldap_data: LdapUserData) -> User:
-    """Turn a verified directory identity into its ``User`` row, creating or refreshing it.
+def find_ldap_account(db: Session, ldap_data: LdapUserData) -> User | None:
+    """The existing account a verified directory identity names, after the linking guards.
 
-    An existing account is matched by ``ldap_uid`` first, then by email; both matches go
-    through the account-linking guards, and since a directory never asserts a verified
-    address, an email-only match is refused. Group mappings are applied last.
+    Matched by ``ldap_uid`` first, then by email; both matches go through the
+    account-linking guards, and since a directory never asserts a verified address, an
+    email-only match is refused. ``None`` means no account exists yet. The login flow
+    (group resolution, the write, then reconciliation) is
+    ``services/auth/idp_login_sync.sync_ldap_user_to_db``.
 
     Raises:
         AuthenticationError: the account-linking guard refused the match.
     """
     username = ldap_data["username"]
     email = ldap_data["email"]
-    groups = ldap_data["groups"] or []
 
     account = _account_by_ldap_uid(db, username)
     if account is not None:
@@ -490,39 +489,43 @@ def sync_ldap_user_to_db(db: Session, ldap_data: LdapUserData) -> User:
             failure_detail=_LOGIN_REFUSAL,
             failure_headers=_LOGIN_REFUSAL_HEADERS,
         )
-    else:
-        account = _account_by_email(db, email)
-        if account is not None:
-            account_linking.assert_email_link_permitted(
-                account,
-                provider=AUTH_TYPE_LDAP,
-                source_identifier=username,
-                email_verified=LDAP_ASSERTS_EMAIL_VERIFIED,
-                failure_detail=_LOGIN_REFUSAL,
-                failure_headers=_LOGIN_REFUSAL_HEADERS,
-            )
+        return account
+    account = _account_by_email(db, email)
+    if account is not None:
+        account_linking.assert_email_link_permitted(
+            account,
+            provider=AUTH_TYPE_LDAP,
+            source_identifier=username,
+            email_verified=LDAP_ASSERTS_EMAIL_VERIFIED,
+            failure_detail=_LOGIN_REFUSAL,
+            failure_headers=_LOGIN_REFUSAL_HEADERS,
+        )
+    return account
 
-    grants = idp_group_mapping_service.resolve_grants(db, MAPPING_SOURCE_LDAP, groups)
-    effective_admin = bool(ldap_data["is_admin"]) or bool(grants.grants_admin)
 
+def write_ldap_account(
+    db: Session, account: User | None, ldap_data: LdapUserData, *, is_admin: bool
+) -> User:
+    """Create, convert or refresh the account for a directory identity.
+
+    Args:
+        db: Database session.
+        account: What :func:`find_ldap_account` returned.
+        ldap_data: The verified directory identity.
+        is_admin: The effective admin signal (directory flag or a mapped grant), used only
+            when the account is created.
+
+    Returns:
+        The written ``User`` row; group mappings are applied after this by the caller.
+    """
+    username = ldap_data["username"]
+    email = ldap_data["email"]
     if account is None:
-        account = _create_ldap_user(db, username, email, ldap_data, is_admin=effective_admin)
-    elif account.auth_type == AUTH_TYPE_LOCAL:
+        return _create_ldap_user(db, username, email, ldap_data, is_admin=is_admin)
+    if account.auth_type == AUTH_TYPE_LOCAL:
         logger.warning(
             "SECURITY: converting local account %s to LDAP sign-in; its local password is cleared",
             account.email,
         )
-        account = _convert_local_user_to_ldap(db, account, username, email, ldap_data)
-    else:
-        account = _update_ldap_user(db, account, username, email, ldap_data)
-
-    idp_group_mapping_service.reconcile_user(
-        db,
-        account,
-        MAPPING_SOURCE_LDAP,
-        groups,
-        legacy_admin=bool(ldap_data["is_admin"]),
-        reason="idp_login",
-    )
-    db.refresh(account)
-    return account
+        return _convert_local_user_to_ldap(db, account, username, email, ldap_data)
+    return _update_ldap_user(db, account, username, email, ldap_data)

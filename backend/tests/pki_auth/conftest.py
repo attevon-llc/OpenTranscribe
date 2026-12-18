@@ -10,7 +10,7 @@ from tests.fixtures.pki_auth import generate_test_certificate
 @pytest.fixture(autouse=True)
 def _isolate_process_auth_settings():
     """Keep one test's published PKI settings out of the next one's."""
-    from app.core.process_auth_settings import clear_process_auth_settings_cache
+    from app.auth.process_auth_settings import clear_process_auth_settings_cache
 
     clear_process_auth_settings_cache()
     yield

@@ -441,7 +441,7 @@ class TestAuthMethodsDiscovery:
         # deterministic for THIS test without touching real state any other test
         # (e.g. the e2e OIDC-configuration flow, which intentionally leaves OIDC
         # enabled in the live DB for its own follow-on tests) depends on.
-        from app.services.auth.auth_config_service import AuthConfigService
+        from app.auth.auth_config_service import AuthConfigService
 
         AuthConfigService.set_config(
             db=db_session,

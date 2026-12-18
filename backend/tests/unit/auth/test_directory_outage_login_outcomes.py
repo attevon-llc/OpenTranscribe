@@ -24,8 +24,8 @@ from app.api.endpoints.auth import authenticators
 from app.api.endpoints.auth import login as login_module
 from app.api.overload_response import SIGN_IN_UNAVAILABLE_DETAIL
 from app.api.overload_response import retry_after_headers
+from app.auth import auth_settings
 from app.auth.ldap_directory import LdapDirectoryUnavailableError
-from app.core import auth_settings as auth_settings_module
 from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.exceptions import DirectoryUnavailableError
@@ -44,7 +44,9 @@ def _account(auth_type: str, allow_local_fallback: bool = False) -> Any:
 def directory(monkeypatch):
     """The login path with LDAP on; ``answer`` is what ``ldap_authenticate`` does."""
     monkeypatch.setattr(
-        auth_settings_module, "get_auth_settings", lambda db: SimpleNamespace(ldap_enabled=True)
+        auth_settings,
+        "get_auth_settings",
+        lambda db: SimpleNamespace(ldap_enabled=True),
     )
     state: dict[str, Any] = {"answer": LdapDirectoryUnavailableError("down")}
 

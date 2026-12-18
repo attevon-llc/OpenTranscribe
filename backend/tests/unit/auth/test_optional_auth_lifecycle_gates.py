@@ -33,12 +33,12 @@ from app.api.endpoints.auth.lifecycle_gates import ERROR_CODE_ACCOUNT_REJECTED
 from app.api.endpoints.auth.profile import session_status
 from app.auth.approval import APPROVAL_PENDING
 from app.auth.approval import APPROVAL_REJECTED
+from app.auth.auth_config_service import AuthConfigService
 from app.auth.direct_auth import create_access_token
 from app.core.config import settings
 from app.core.security import get_password_hash
 from app.models.auth_config import AuthConfig
 from app.models.user import User
-from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("account_approval")
 

@@ -26,8 +26,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.x509 import ocsp
 from cryptography.x509.oid import AuthorityInformationAccessOID
 
+from app.auth.process_auth_settings import get_process_auth_settings
 from app.core.config import settings
-from app.core.process_auth_settings import get_process_auth_settings
 
 if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.types import PublicKeyTypes

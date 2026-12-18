@@ -12,9 +12,9 @@ from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.db.session_utils import get_refreshed_object
 from app.models.media import MediaFile
+from app.services.files.file_status import update_media_file_status
 from app.services.jobs import task_row_queries
 from app.utils.task_utils import TASK_STATUS_FAILED
-from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
 

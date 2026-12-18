@@ -99,7 +99,9 @@ def test_every_scenarys_result_reaches_the_stage_exit_code():
     abort, 3 = precondition, 1 = failed), or that scenario's verdict is silently discarded.
     """
     text = REHEARSE.read_text()
-    rc_vars = sorted(set(re.findall(r"\b(\w+_rc)=0\b", text)))
+    # `fp_rc` is the per-footprint loop's scratch; each iteration's value is copied into
+    # fp_<name>_rc, and those are the variables the aggregation reads.
+    rc_vars = sorted(set(re.findall(r"\b(\w+_rc)=0\b", text)) - {"fp_rc"})
     assert len(rc_vars) >= 3, f"expected one rc variable per scenario, found {rc_vars}"
 
     for branch_marker in ("-eq 4", "-eq 3", "-ne 0"):

@@ -39,6 +39,14 @@ REPO_ENGINE="${DOCKERHUB_USERNAME}/opentranscribe-engine"
 COMMIT_SHA=$(git rev-parse --short HEAD)
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
+# Usage text needs no Docker, and loading the component table runs `docker buildx bake --print`.
+case "${1:-}" in
+    help | --help | -h)
+        show_usage
+        exit 0
+        ;;
+esac
+
 # shellcheck source=scripts/lib/component-platforms.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/component-platforms.sh"
 # shellcheck source=scripts/lib/component-builds.sh

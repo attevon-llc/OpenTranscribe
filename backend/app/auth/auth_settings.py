@@ -13,7 +13,7 @@ Two ways in, one resolution rule
 already holds a request session, so the value it returns is the one committed a
 moment ago.
 
-``get_process_auth_settings()`` (``core/process_auth_settings.py``) exists for the
+``get_process_auth_settings()`` (``auth/process_auth_settings.py``) exists for the
 enforcement points that cannot be handed a session — ``auth/password_policy.py`` is
 reached from a Pydantic validator, ``auth/lockout.py`` from module-level functions
 whose callers pass only an identifier. Rewriting either signature would mean changing every call
@@ -96,7 +96,7 @@ class DynamicAuthSettings:
         # Try database
         if self._db:
             try:
-                from app.services.auth.auth_config_service import AuthConfigService
+                from app.auth.auth_config_service import AuthConfigService
 
                 db_value = AuthConfigService.get_effective_config(self._db, key)
                 if db_value is not None:

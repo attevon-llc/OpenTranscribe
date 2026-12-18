@@ -48,18 +48,18 @@ from typing import Any
 
 import pytest
 
-from app.core.auth_settings import DynamicAuthSettings
-from app.services.auth import auth_config_keys
+from app.auth import auth_config_keys
+from app.auth.auth_settings import DynamicAuthSettings
 
 _APP_ROOT = Path(__file__).resolve().parents[3] / "app"
 
 #: Modules that *are* the configuration plane. A key referenced only here is
 #: stored, validated, audited and served back — and changes nothing.
 _CONFIG_PLANE = {
-    _APP_ROOT / "core" / "auth_settings.py",
-    _APP_ROOT / "core" / "process_auth_settings.py",
-    _APP_ROOT / "services" / "auth" / "auth_config_service.py",
-    _APP_ROOT / "services" / "auth" / "auth_config_keys.py",
+    _APP_ROOT / "auth" / "auth_settings.py",
+    _APP_ROOT / "auth" / "process_auth_settings.py",
+    _APP_ROOT / "auth" / "auth_config_service.py",
+    _APP_ROOT / "auth" / "auth_config_keys.py",
     _APP_ROOT / "schemas" / "auth_config.py",
     _APP_ROOT / "schemas" / "auth_config_validation.py",
     _APP_ROOT / "models" / "auth_config.py",

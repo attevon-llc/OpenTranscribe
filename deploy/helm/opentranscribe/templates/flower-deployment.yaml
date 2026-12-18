@@ -58,7 +58,7 @@ spec:
               value: {{ .Values.env.FLOWER_USER | default "admin" | quote }}
           {{- include "opentranscribe.probes" (dict "start" 30 "period" 30 "timeout" 10 "retries" 3 "handler" (dict "httpGet" (dict "path" (printf "/%s/healthcheck" $prefix) "port" "http"))) | nindent 10 }}
           securityContext:
-            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "flower" }}
           resources:
             {{- toYaml . | nindent 12 }}
@@ -66,7 +66,9 @@ spec:
           volumeMounts:
             - name: flower-data
               mountPath: /app/temp
+            {{- include "opentranscribe.scratchMounts" (list "tmp" "usercache") | nindent 12 }}
       volumes:
+        {{- include "opentranscribe.scratchVolumes" (list "tmp" "usercache") | nindent 8 }}
         - name: flower-data
           persistentVolumeClaim:
             claimName: {{ include "opentranscribe.fullname" . }}-flower-data

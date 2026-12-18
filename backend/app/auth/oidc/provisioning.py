@@ -94,7 +94,7 @@ def _create_oidc_user(db: Session, oidc_data: OIDCUserData, *, is_admin: bool) -
         oidc_data: Claims from the verified ID token.
         is_admin: The *effective* admin signal — the legacy ``oidc_admin_role`` (or
             PKI admin DN) rule OR-ed with any ``group_mapping`` that grants ``admin``.
-            Computed by :func:`sync_oidc_user_to_db`.
+            Computed by ``services/auth/idp_login_sync.sync_oidc_user_to_db``.
     """
     from sqlalchemy.exc import IntegrityError
 
@@ -152,8 +152,8 @@ def _update_oidc_user(db: Session, user: User, oidc_data: OIDCUserData) -> User:
 
     Privilege is deliberately NOT decided here — see the same note on
     ``ldap_auth._update_ldap_user``. It is applied by
-    ``services/idp_group_mapping_service.reconcile_user``, which
-    :func:`sync_oidc_user_to_db` calls for every login.
+    ``services/auth/idp_group_mapping_service.reconcile_user``, which
+    ``services/auth/idp_login_sync.sync_oidc_user_to_db`` calls for every login.
     """
     subject = oidc_data["oidc_subject"]
     email = oidc_data["email"]
@@ -202,21 +202,12 @@ def _convert_local_user_to_oidc(db: Session, user: User, oidc_data: OIDCUserData
     return user
 
 
-def sync_oidc_user_to_db(
-    db: Session, oidc_data: OIDCUserData, cfg: OIDCConfig | None = None
-) -> User:
-    """Create or update a user in the database from verified OIDC claims.
-
-    Handles creating new users, updating existing OIDC users, converting local users
-    to OIDC, and race conditions — and then reconciles group membership and privilege
-    against the configured ``group_mapping`` rows (``v378``).
-    ``oidc_data["roles"]`` is the full list read from the configurable roles claim
-    (``realm_access.roles`` by default, or the provider's ``groups`` claim); until
-    v378 only ``is_admin`` survived it.
+def find_oidc_account(db: Session, oidc_data: OIDCUserData, cfg: OIDCConfig) -> User | None:
+    """Admit a verified OIDC identity, then find its existing account through the linking rule.
 
     **Admission is decided first**, against ``oidc_allowed_groups`` /
     ``oidc_blocked_groups`` (:mod:`app.auth.oidc.admission`). Before that check
-    existed, completing the OIDC flow was sufficient to get an account here — so a
+    existed, completing the OIDC flow was sufficient to get an account — so a
     deployment pointed at a corporate tenant provisioned every identity in it. The
     check runs ahead of both the create and the link branches on purpose: creating
     first would leave a row behind for a refused identity, and linking first would
@@ -226,19 +217,11 @@ def sync_oidc_user_to_db(
     identity to a **pre-existing** account, so it goes through
     ``account_linking.assert_email_link_permitted`` — the same single rule LDAP and
     PKI use. See that module for why a refusal fails the login rather than creating a
-    second account, and for the operator remedy.
+    second account, and for the operator remedy. The login flow (group resolution, the
+    write, then reconciliation) is ``services/auth/idp_login_sync.sync_oidc_user_to_db``.
 
-    With no mappings and no group lists configured this behaves exactly as before:
-    everyone is admitted, no membership changes, and ``oidc_admin_role`` alone
-    decides ``admin``.
-
-    Args:
-        db: Database session.
-        oidc_data: Claims from the verified ID token.
-        cfg: Resolved :class:`~app.auth.oidc.config.OIDCConfig`. Optional so the
-            signature stays additive for the cloud seam; resolved from the database
-            when omitted, which costs one extra read on a path that already does
-            several.
+    Returns:
+        The matched account, or ``None`` when the identity has none yet.
 
     Raises:
         AuthenticationError: 401, when admission is refused or an email-matched link is.
@@ -248,19 +231,11 @@ def sync_oidc_user_to_db(
     from app.auth.account_linking import assert_email_link_permitted
     from app.auth.account_linking import assert_provider_id_link_permitted
     from app.auth.oidc.admission import assert_oidc_admission_permitted
-    from app.auth.oidc.config import OIDCConfig
-    from app.core.auth_types import AUTH_TYPE_LOCAL
-    from app.models.group import MAPPING_SOURCE_OIDC
-    from app.services.auth.idp_group_mapping_service import reconcile_user
-    from app.services.auth.idp_group_mapping_service import resolve_grants
 
-    if cfg is None:
-        cfg = OIDCConfig.from_db(db)
     assert_oidc_admission_permitted(oidc_data, cfg, failure_detail=LINK_REFUSED_DETAIL)
 
     subject = oidc_data["oidc_subject"]
     email = oidc_data["email"]
-    roles = oidc_data.get("roles") or []
 
     user = find_user_by_column(db, "oidc_subject", subject)
     if user:
@@ -284,32 +259,34 @@ def sync_oidc_user_to_db(
                 email_verified=bool(oidc_data.get("email_verified")),
                 failure_detail=LINK_REFUSED_DETAIL,
             )
+    return user
 
-    # Resolved before the row is written so a brand-new account is created at the
-    # right role instead of being created and then immediately promoted.
-    grants = resolve_grants(db, MAPPING_SOURCE_OIDC, roles)
-    is_admin = bool(oidc_data["is_admin"]) or grants.grants_admin
+
+def write_oidc_account(
+    db: Session, user: User | None, oidc_data: OIDCUserData, *, is_admin: bool
+) -> User:
+    """Create, convert or refresh the account for an admitted OIDC identity.
+
+    Args:
+        db: Database session.
+        user: What :func:`find_oidc_account` returned.
+        oidc_data: Claims from the verified ID token.
+        is_admin: The effective admin signal (``oidc_admin_role`` or a mapped grant),
+            used only when the account is created.
+
+    Returns:
+        The written ``User`` row; group mappings are applied after this by the caller.
+    """
+    from app.core.auth_types import AUTH_TYPE_LOCAL
 
     if not user:
-        user = _create_oidc_user(db, oidc_data, is_admin=is_admin)
-    elif user.auth_type == AUTH_TYPE_LOCAL:
+        return _create_oidc_user(db, oidc_data, is_admin=is_admin)
+    if user.auth_type == AUTH_TYPE_LOCAL:
+        email = oidc_data["email"]
         logger.warning(
             f"SECURITY: Converting local user {email} to OIDC auth. "
             "User will now authenticate exclusively via the identity provider. "
             "Local password will be cleared."
         )
-        user = _convert_local_user_to_oidc(db, user, oidc_data)
-    else:
-        user = _update_oidc_user(db, user, oidc_data)
-
-    reconcile_user(
-        db,
-        user,
-        MAPPING_SOURCE_OIDC,
-        roles,
-        legacy_admin=bool(oidc_data["is_admin"]),
-        reason="idp_login",
-    )
-
-    db.refresh(user)
-    return user
+        return _convert_local_user_to_oidc(db, user, oidc_data)
+    return _update_oidc_user(db, user, oidc_data)

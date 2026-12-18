@@ -214,7 +214,7 @@ def update_media_file_transcription_status(
     # a file quarantined or placed under legal hold while still transcribing must
     # not have its status/completed_at clobbered by this unrelated pipeline write.
     # The original fix here just skipped both writes outright, which left a file
-    # stranded once a SECOND, unguarded writer (task_utils.update_media_file_status)
+    # stranded once a SECOND, unguarded writer (file_status.update_media_file_status)
     # clobbered QUARANTINED with PROCESSING/COMPLETED moments later -- release_file
     # only restores from pre_quarantine_status when status == QUARANTINED, so that
     # file was never releasable again. apply_processing_status records the real

@@ -20,7 +20,7 @@ def user_is_mfa_protected(db: Any, user: Any) -> bool:
     The second case counts because login refuses to issue a session until they enrol, so
     the password is never the sole factor in practice. Drives the NIST 8-character floor.
     """
-    from app.core.auth_settings import get_auth_settings
+    from app.auth.auth_settings import get_auth_settings
     from app.models.user_mfa import UserMFA
 
     enrolled = (

@@ -11,7 +11,6 @@ never against a live stack's database.
 from __future__ import annotations
 
 import ast
-import importlib.util
 import inspect
 import re
 import textwrap
@@ -19,16 +18,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v436_lite_local_speaker_detection_to_automatic"
 _PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_v436_revision_chain():
@@ -60,7 +53,7 @@ def _sql_list(sql: str, column_clause: str) -> set[str]:
 
 
 def test_the_frozen_table_is_what_the_sql_applies():
-    module = _module()
+    module = load_revision(REVISION)
     sql = module.LITE_LOCAL_WITH_SPEAKERS_WHERE
 
     assert _sql_list(sql, "c.provider") == set(module.PROVIDERS_WITH_SPEAKERS)
@@ -78,7 +71,7 @@ def test_the_frozen_table_matched_the_catalog_when_written():
     from app.services.asr.catalog import ASR_PROVIDER_CATALOG
     from app.services.asr.factory import ASRProviderFactory
 
-    module = _module()
+    module = load_revision(REVISION)
     returns_speakers = {
         (provider, model["id"])
         for provider, entry in ASR_PROVIDER_CATALOG.items()
@@ -98,7 +91,7 @@ def test_the_frozen_table_matched_the_catalog_when_written():
 
 @pytest.mark.parametrize(("mode", "runs"), [("lite", True), ("LITE ", True), ("full", False)])
 def test_the_rewrite_runs_on_lite_only(monkeypatch, mode, runs):
-    module = _module()
+    module = load_revision(REVISION)
     monkeypatch.setenv("DEPLOYMENT_MODE", mode)
 
     assert module.statements() == ([module.RESET_SQL] if runs else [])
@@ -106,7 +99,7 @@ def test_the_rewrite_runs_on_lite_only(monkeypatch, mode, runs):
 
 def test_upgrade_runs_exactly_the_planned_statements():
     """``upgrade`` is a loop over :func:`statements`, so the lite gate above is its gate."""
-    tree = ast.parse(textwrap.dedent(inspect.getsource(_module().upgrade)))
+    tree = ast.parse(textwrap.dedent(inspect.getsource(load_revision(REVISION).upgrade)))
     func = tree.body[0]
     assert isinstance(func, ast.FunctionDef)
     # A leading docstring is not a statement (BE-8a gave every revision function one).
@@ -119,12 +112,12 @@ def test_upgrade_runs_exactly_the_planned_statements():
 
 def test_an_unset_deployment_mode_is_the_full_image(monkeypatch):
     monkeypatch.delenv("DEPLOYMENT_MODE", raising=False)
-    assert _module().deployment_is_lite() is False
+    assert load_revision(REVISION).deployment_is_lite() is False
 
 
 def test_the_downgrade_is_a_no_op():
     """Nothing records which rows were rewritten, so there is nothing to restore."""
-    tree = ast.parse(textwrap.dedent(inspect.getsource(_module().downgrade)))
+    tree = ast.parse(textwrap.dedent(inspect.getsource(load_revision(REVISION).downgrade)))
     func = tree.body[0]
     assert isinstance(func, ast.FunctionDef)
     assert len(func.body) == 1

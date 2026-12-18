@@ -6,8 +6,9 @@
 # One process per card: the engine opens the card it can see as ordinal 0, so the container
 # sees exactly one GPU, the one named by ENGINE_GPU_DEVICE_ID. `--gpu-device N` moves it with
 # the rest of the stack. The default is GPU_DEVICE_ID (the card setup-opentranscribe.sh wrote to
-# .env), else GPU 1; there is no `:-0` anywhere in this file, because
-# GPU 0 of this workstation runs unrelated work and an overlay must never fall back onto it.
+# .env), else GPU 0, the first card, as on any single-GPU host. A host that must keep the engine
+# off a card sets ENGINE_GPU_DEVICE_ID; the dev launcher (scripts/lib/engine-overlay.sh) exports
+# its own non-zero default before compose runs.
 # opentr.sh also refuses a stack whose engine would land on a card in OT_FORBIDDEN_GPUS.
 #
 # The engine samples NVML and takes what other processes hold on the card off its VRAM budget
@@ -49,4 +50,4 @@ services:
           devices:
             - driver: nvidia
               capabilities: [gpu]
-              device_ids: ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}"]
+              device_ids: ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}"]

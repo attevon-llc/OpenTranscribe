@@ -130,8 +130,8 @@ def _env_or_default(spec: SettingSpec, env_names: frozenset[str]) -> tuple[Any, 
 
 
 def _auth_config_value(db: Session, spec: SettingSpec) -> Any:
-    from app.services.auth.auth_config_keys import DATA_TYPE_MAPPING
-    from app.services.auth.auth_config_service import AuthConfigService
+    from app.auth.auth_config_keys import DATA_TYPE_MAPPING
+    from app.auth.auth_config_service import AuthConfigService
 
     assert spec.key is not None
     raw = AuthConfigService.get_config(db, spec.key)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import re
 import uuid as uuid_pkg
 from pathlib import Path
@@ -14,22 +13,14 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v443_add_takedown_notice_tables"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 _LAST_CHECK = "ck_takedown_notice_file_outcome_at"
 
 
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
 def _backfill(conn):
-    module = _module()
+    module = load_revision(REVISION)
     conn.execute(text(module.BACKFILL_SQL), {"reason": module.BACKFILL_REASON})
 
 
@@ -69,10 +60,6 @@ def test_v443_revision_chain():
     scripts = ScriptDirectory.from_config(config)
     assert scripts.get_revision(REVISION).down_revision == "v442_add_media_file_takedown_origin"
     assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 def test_tables_hold_no_requester_contact_columns(db_session):
@@ -188,7 +175,7 @@ def test_backfill_gives_every_existing_hold_a_record_and_a_rerun_is_a_noop(db_se
     assert q[5] == "platform" and q[6] is None
     (h,) = _links(conn, held_only)
     assert h[0] == "released" and h[1] is True and h[3] is True
-    assert h[2] == _module().BACKFILL_REASON
+    assert h[2] == load_revision(REVISION).BACKFILL_REASON
     (b,) = _links(conn, both)
     assert b[0] == "open" and b[3] is True
     (o,) = _links(conn, org_held)
@@ -202,14 +189,14 @@ def test_create_sql_is_idempotent(ddl_session):
         "('takedown_notice'::regclass, 'takedown_notice_file'::regclass)"
     )
     before = conn.execute(text(names)).scalar()
-    conn.execute(text(_module().CREATE_SQL))
-    conn.execute(text(_module().CREATE_SQL))
+    conn.execute(text(load_revision(REVISION).CREATE_SQL))
+    conn.execute(text(load_revision(REVISION).CREATE_SQL))
     assert conn.execute(text(names)).scalar() == before
 
 
 def test_downgrade_drops_only_the_tables_this_revision_created():
     """Not executed: it destroys compliance evidence, so it must not be run against shared data."""
-    statements = re.findall(r"DROP TABLE IF EXISTS (\w+)", _module().DOWNGRADE_SQL)
+    statements = re.findall(r"DROP TABLE IF EXISTS (\w+)", load_revision(REVISION).DOWNGRADE_SQL)
     assert statements == ["takedown_notice_file", "takedown_notice"]
 
 

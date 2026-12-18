@@ -296,17 +296,13 @@ copy_configuration() {
     # Configure for offline/air-gapped deployment
     print_info "Configuring offline mode settings..."
 
-    # Enable offline mode for HuggingFace. .env.example ships the key ACTIVE (HF_HUB_OFFLINE=0), so
-    # the pattern must match it with or without a leading `#`.
-    sed -i "s|^#\?[[:space:]]*HF_HUB_OFFLINE=.*|HF_HUB_OFFLINE=1|g" "${PACKAGE_DIR}/.env"
-
     # Note: Windows paths use forward slashes in Docker volume mounts even on Windows
     # Docker Desktop on Windows handles the path translation automatically
     # The installer will be at C:\Program Files\OpenTranscribe, but Docker sees it as /host_mnt/c/...
     # We keep relative paths which work correctly with Docker Desktop's automatic path mounting
 
     print_success "Offline mode configured for Windows installer"
-    print_info "✓ Offline mode enabled (HF_HUB_OFFLINE=1) - AI models pre-installed"
+    print_info "✓ Offline mode (HF_HUB_OFFLINE=1, set by docker-compose.offline.yml) - AI models pre-installed"
     print_info "✓ HUGGINGFACE_TOKEN not required for offline operation"
     print_info "✓ Unique credentials will be generated per-install at first run"
 

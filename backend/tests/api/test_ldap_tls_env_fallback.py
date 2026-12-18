@@ -13,10 +13,10 @@ from __future__ import annotations
 import pytest
 from sqlalchemy.orm import Session
 
+from app.auth.auth_config_service import AuthConfigService
 from app.auth.ldap_auth import LdapConfig
 from app.core.config import settings
 from app.models.auth_config import AuthConfig
-from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("auth_config")
 

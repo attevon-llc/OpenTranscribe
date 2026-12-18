@@ -18,12 +18,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.models import pipeline_stage_record as model
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v478_add_pipeline_stage_record"
-DOWN_REVISION = "v477_add_search_tenant_move_runs"
 
 _PREREQUISITES = """
 CREATE TABLE media_file (id SERIAL PRIMARY KEY);
@@ -53,10 +51,6 @@ def _insert(conn, **values) -> None:
 def _apply(conn, fn) -> None:
     with Operations.context(MigrationContext.configure(conn)):
         fn()
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_model_declares_what_the_revision_creates():

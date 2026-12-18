@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[4]
 BASE = ROOT / "docker-compose.yml"
 ENGINE_GPU = ROOT / "deploy/compose/docker-compose.engine-gpu.yml"
 SWEEP = ROOT / "deploy/compose/dev/docker-compose.engine-operator.yml"
+LAUNCHER = ROOT / "scripts/lib/engine-overlay.sh"
 DEFAULTS = ROOT / "engine" / "config" / "defaults.toml"
 
 
@@ -98,16 +99,40 @@ def test_the_cpu_safety_check_would_notice_a_published_port_or_a_device() -> Non
     assert _cpu_safety_violation(planted_device) == "ot-engine reserves a device"
 
 
+def _launcher_gpu_defaults() -> list[str]:
+    """What each ``export ENGINE_GPU_DEVICE_ID=...`` line of the launcher yields with nothing set."""
+    text = LAUNCHER.read_text(encoding="utf-8")
+    rhs = re.findall(r'^\s*export ENGINE_GPU_DEVICE_ID=("[^"\n]*")\s*$', text, re.M)
+    values = []
+    for expr in rhs:
+        out = subprocess.run(
+            ["bash", "-c", f"printf %s {expr}"],
+            env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+        values.append(out.stdout)
+    return values
+
+
 def test_engine_gpu_overlay_never_names_gpu_zero() -> None:
+    """ "Never GPU 0" is this host's policy, so the dev launcher holds it, not the shipped file.
+
+    The shipped overlay defaults to card 0, the first card, as on any single-GPU host (plan 04
+    ENV-3 step 7); ``scripts/lib/engine-overlay.sh`` exports its own default before compose runs.
+    """
+    defaults = _launcher_gpu_defaults()
+    assert defaults, "the launcher exports no ENGINE_GPU_DEVICE_ID default"
+    assert "0" not in defaults, f"the launcher would put the engine on GPU 0: {defaults}"
     text = ENGINE_GPU.read_text(encoding="utf-8")
     code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
     device = _load(ENGINE_GPU)["services"]["ot-engine"]["deploy"]["resources"]["reservations"][
         "devices"
     ][0]
     assert device["driver"] == "nvidia"
-    (ids,) = device["device_ids"]
-    assert ids.startswith("${ENGINE_GPU_DEVICE_ID"), ids
-    assert not re.search(r":-\s*0\s*[}:]", code), "a `:-0` default would put the engine on GPU 0"
+    assert device["device_ids"] == ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}"]
     assert "CUDA_VISIBLE_DEVICES" not in code, "placement is the reservation, not an env remap"
     assert _load(ENGINE_GPU)["services"].keys() == {"ot-engine"}
 

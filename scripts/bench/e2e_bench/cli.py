@@ -154,7 +154,7 @@ def _print_iteration_feedback(stages: dict, vram_data: dict) -> None:
     if vram_data:
         print(f'  VRAM profile: {len(vram_data.get("steps", []))} steps captured')
     else:
-        print('  VRAM profile: None (enable ENABLE_VRAM_PROFILING=true)')
+        print('  VRAM profile: none captured')
 
 
 def _run_iteration(args, r, token: str, verify: bool, i: int) -> tuple[dict, dict] | None:

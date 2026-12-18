@@ -542,7 +542,7 @@ for file in files:
 db.commit()
 
 # Good - cache invalidated
-from app.utils.task_utils import update_media_file_status
+from app.services.files.file_status import update_media_file_status
 for file in files:
     update_media_file_status(db, file.id, FileStatus.ERROR)
 ```

@@ -63,7 +63,7 @@ def registration_email(api_helper) -> Iterator[str]:
     Teardown runs whichever way the test exits, and is a no-op when nothing was created.
     That matters for the many tests here that *expect* a rejection: whether a given
     payload is rejected depends on the password policy, which is DB-backed and
-    admin-editable (``core/auth_settings.py``), so it is not a property this file can
+    admin-editable (``auth/auth_settings.py``), so it is not a property this file can
     guarantee — which is precisely the assumption that produced the leak.
     """
     email = f"reg-e2e-{uuid.uuid4().hex[:8]}@example.com"

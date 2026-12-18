@@ -18,7 +18,6 @@ permissive looks identical to a correct one from the schema.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -27,6 +26,8 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from tests.unit.support._migration_scratch import load_revision
+
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
 #: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
@@ -34,15 +35,6 @@ from sqlalchemy.exc import IntegrityError
 
 REVISION = "v389_add_erasure_ledger"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module():
-    """Load the revision by path — ``alembic/`` is not an importable package (see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _insert(conn, **overrides):
@@ -280,7 +272,7 @@ def test_detection_stamps_lower_without_the_counters_check(ddl_session):
 
 def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The invariant the startup runner depends on, executed rather than asserted about."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))
@@ -323,7 +315,7 @@ def test_the_downgrade_drops_the_table_and_the_upgrade_restores_it(ddl_session):
     Before issue #431 no downgrade in this chain had ever been run by a test, so
     "``downgrade()`` mirrors ``upgrade()``" was a claim about source text.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         # Downgrading v389 presupposes the later revisions whose tables reference the ledger are

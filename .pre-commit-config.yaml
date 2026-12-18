@@ -318,6 +318,16 @@ repos:
         entry: quay.io/helmpack/chart-testing:v3.15.0@sha256:54317f2d93730ea9ca1236e3d79cd95d74110b8d733b6ab124e5829209b5f4e4 helm lint --strict deploy/helm/opentranscribe -f deploy/helm/opentranscribe/ci/cpu-values.yaml
         pass_filenames: false
         files: ^deploy/helm/
+      # The whole chart gate, push stage: the same deploy/helm/tests/static.sh the helm.yml workflow runs
+      # (helm lint, kubeconform, schema, ct lint, trivy config, compose parity). CI skips this hook
+      # in pre-commit.yml (CHART_GATE_HOOKS) because helm.yml already runs it.
+      - id: helm-static
+        name: Chart static checks (lint, kubeconform, schema, ct, trivy, compose parity)
+        language: system
+        entry: deploy/helm/tests/static.sh
+        pass_filenames: false
+        files: ^(deploy/helm/|docker-compose\.yml$|deploy/compose/docker-compose\.prod\.yml$|VERSION$)
+        stages: [pre-push]
       # The chart README is generated from values.yaml by helm-docs; the hook regenerates it and
       # pre-commit fails the commit when that changed the file (stage the regenerated README).
       # https://github.com/norwoodj/helm-docs/tree/v1.16.1
@@ -837,6 +847,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
+      - id: env-reference-current
+        name: environment variable reference matches the code
+        entry: backend/venv/bin/python scripts/build/generate-env-reference.py --check
+        language: system
+        pass_filenames: false
+        files: ^(backend/app/.*\.py|docker-compose\.yml|deploy/compose/.*\.yml|opentranscribe\.sh|setup-opentranscribe\.sh|opentr\.sh|scripts/(lib|ops)/[^/]+\.sh|scripts/lib/admin-editable-env\.txt|frontend/src/.*\.(ts|svelte)|\.env\.example|docs-site/docs/configuration/environment-variables\.md|scripts/build/generate-env-reference\.py)$
       - id: guard-yaml-lint
         name: YAML lint ratchet (yamllint, baselined)
         entry: python scripts/guards/check_yaml_lint.py
@@ -1277,7 +1293,7 @@ repos:
         entry: scripts/test/selftests/test-publish-platforms.sh
         language: system
         pass_filenames: false
-        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(build/(docker-build-push\.sh|docker-bake\.hcl)|engine/engine-image-build\.sh|security/security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh|component-platforms\.sh|docker-build-push/(platforms|build-args)\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|test/selftests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
+        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.prod|app/services/asr/factory\.py)|scripts/(build/(docker-build-push\.sh|docker-bake\.hcl)|engine/engine-image-build\.sh|security/security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh|component-platforms\.sh|docker-build-push/(platforms|build-args)\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|test/selftests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
 
   # Rust gates of the native Whisper spike crate (fmt, clippy -D warnings, test --locked, doc,
   # deny). Scoped to that crate only: workspace-wide hooks for `tools/engine-spikes/` replace

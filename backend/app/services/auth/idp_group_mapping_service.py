@@ -6,8 +6,8 @@ until now discarded everything but ``is_admin``. This module is what consumes th
 a :class:`~app.models.group.GroupMapping` row binds one claim value to a
 ``UserGroup`` and/or a granted role, and :func:`reconcile_user` applies the result.
 
-Three callers share this one implementation — login (``auth/ldap_auth.py``,
-``auth/oidc/provisioning.py``, ``auth/proxy/provisioning.py``) and the periodic sweep
+Two callers share this one implementation — login (``services/auth/idp_login_sync.py``,
+for LDAP, OIDC and proxy) and the periodic sweep
 (``services/directory_sync_service.py``). There is deliberately no second copy: a
 login-only version would never revoke, and a sweep-only version would leave a
 freshly-promoted user waiting a day for their groups.

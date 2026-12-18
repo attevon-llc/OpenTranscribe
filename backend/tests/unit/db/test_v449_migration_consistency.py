@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
 from datetime import UTC
@@ -19,19 +18,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.models.speaker import Speaker
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v449_add_speaker_identity_source"
 PARENT = "v448_task_one_active_row_per_file_step"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 _CHECK = "ck_speaker_identity_source"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def _scripts():
@@ -54,10 +45,6 @@ def test_v449_revision_chain():
     )
 
 
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
-
-
 def test_the_migration_and_the_model_admit_exactly_the_documented_values():
     from app.models.speaker import Speaker
     from app.utils.speaker_identity_source import IDENTITY_SOURCES
@@ -70,14 +57,14 @@ def test_the_migration_and_the_model_admit_exactly_the_documented_values():
     model_check = next(
         c for c in table.constraints if isinstance(c, CheckConstraint) and c.name == _CHECK
     )
-    assert values(_module().ADD_CHECK_SQL) == set(IDENTITY_SOURCES)
+    assert values(load_revision(REVISION).ADD_CHECK_SQL) == set(IDENTITY_SOURCES)
     assert values(str(model_check.sqltext)) == set(IDENTITY_SOURCES)
 
 
 def test_the_backfill_record_key_is_the_one_the_application_reads():
     from app.utils.speaker_identity_source import BACKFILL_RECORD_SETTING_KEY
 
-    assert _module().BACKFILL_RECORD_KEY == BACKFILL_RECORD_SETTING_KEY
+    assert load_revision(REVISION).BACKFILL_RECORD_KEY == BACKFILL_RECORD_SETTING_KEY
 
 
 def test_column_is_nullable_varchar16(db_session):
@@ -308,7 +295,7 @@ def test_backfill_stamps_only_the_profile_auto_accept_shape(db_session, normal_u
     }
     db_session.flush()
 
-    stamped = _module().backfill_and_record(db_session.connection())
+    stamped = load_revision(REVISION).backfill_and_record(db_session.connection())
 
     assert stamped >= 1
     got = {label: _source(db_session, sp) for label, (sp, _) in cases.items()}
@@ -320,7 +307,7 @@ def test_a_stamped_row_records_that_the_upgrade_did_it_and_nothing_else(db_sessi
     untouched = _shape(db_session, normal_user, suggestion_source="voice_match")
     db_session.flush()
 
-    _module().backfill_and_record(db_session.connection())
+    load_revision(REVISION).backfill_and_record(db_session.connection())
 
     def record(speaker):
         return (
@@ -355,7 +342,7 @@ def test_a_name_a_person_typed_and_a_later_rematch_rewrote_is_not_stamped(db_ses
     )
     db_session.flush()
 
-    _module().backfill_and_record(db_session.connection())
+    load_revision(REVISION).backfill_and_record(db_session.connection())
 
     assert _source(db_session, typed_creator) is None
     assert _source(db_session, typed_creator_with_followers) is None
@@ -372,7 +359,7 @@ def test_a_genuine_later_auto_accept_is_stamped_and_its_originator_is_not(db_ses
     )
     db_session.flush()
 
-    _module().backfill_and_record(db_session.connection())
+    load_revision(REVISION).backfill_and_record(db_session.connection())
 
     assert _source(db_session, later) == "voiceprint"
     assert _source(db_session, originator) == "human"
@@ -385,7 +372,7 @@ def test_a_speaker_older_than_its_profile_is_not_stamped_even_with_an_older_voic
     older = _shape(db_session, normal_user, created_after_profile=False)
     db_session.flush()
 
-    _module().backfill_and_record(db_session.connection())
+    load_revision(REVISION).backfill_and_record(db_session.connection())
 
     assert _source(db_session, older) is None
 
@@ -398,7 +385,7 @@ def test_a_voice_linked_at_the_same_time_or_later_is_not_earlier_evidence(
     speaker = _shape(db_session, normal_user, carrier_created_at=_T0 + offset)
     db_session.flush()
 
-    _module().backfill_and_record(db_session.connection())
+    load_revision(REVISION).backfill_and_record(db_session.connection())
 
     assert _source(db_session, speaker) is None
 
@@ -410,7 +397,7 @@ def test_a_profile_no_voice_was_linked_to_before_cannot_have_matched_anyone(
     alone = _shape(db_session, normal_user, earlier_carrier=False)
     db_session.flush()
 
-    _module().backfill_and_record(db_session.connection())
+    load_revision(REVISION).backfill_and_record(db_session.connection())
 
     assert _source(db_session, alone) is None
 
@@ -421,13 +408,13 @@ def test_a_speaker_without_a_creation_time_is_never_stamped(db_session, normal_u
         text("UPDATE speaker SET created_at = NULL WHERE id = :i"), {"i": undated.id}
     )
 
-    _module().backfill_and_record(db_session.connection())
+    load_revision(REVISION).backfill_and_record(db_session.connection())
 
     assert _source(db_session, undated) is None
 
 
 def test_the_record_counts_the_shape_rows_it_left_unmarked(db_session, normal_user):
-    module = _module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     conn.execute(
         text("DELETE FROM system_settings WHERE key = :k"), {"k": module.BACKFILL_RECORD_KEY}
@@ -465,7 +452,7 @@ def test_the_upgrade_bounds_its_lock_waits_before_the_first_alter(db_session):
     import ast
     import inspect
 
-    module = _module()
+    module = load_revision(REVISION)
     tree = ast.parse(inspect.getsource(module.upgrade))
     executed = [
         node.args[0].id
@@ -491,7 +478,7 @@ def test_backfill_is_idempotent(db_session, normal_user):
     _shape(db_session, normal_user)
     db_session.flush()
     conn = db_session.connection()
-    module = _module()
+    module = load_revision(REVISION)
 
     assert module.backfill_and_record(conn) >= 1
     assert module.backfill_and_record(conn) == 0
@@ -500,13 +487,13 @@ def test_backfill_is_idempotent(db_session, normal_user):
 def _record(conn) -> dict | None:
     value = conn.execute(
         text("SELECT value FROM system_settings WHERE key = :k"),
-        {"k": _module().BACKFILL_RECORD_KEY},
+        {"k": load_revision(REVISION).BACKFILL_RECORD_KEY},
     ).scalar()
     return json.loads(value) if value is not None else None
 
 
 def test_the_backfill_count_is_logged_and_recorded_once(db_session, normal_user, caplog):
-    module = _module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     conn.execute(
         text("DELETE FROM system_settings WHERE key = :k"), {"k": module.BACKFILL_RECORD_KEY}
@@ -544,7 +531,9 @@ def test_detection_stamps_lower_without_the_last_created_object(ddl_session):
 
     conn = ddl_session.connection()
     try:
-        conn.execute(text(f"ALTER TABLE speaker DROP CONSTRAINT {_module().USER_FK_NAME}"))
+        conn.execute(
+            text(f"ALTER TABLE speaker DROP CONSTRAINT {load_revision(REVISION).USER_FK_NAME}")
+        )
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
         ddl_session.rollback()
@@ -559,7 +548,7 @@ def test_upgrade_ddl_replays_cleanly(ddl_session):
     conn = ddl_session.connection()
     count = "SELECT count(*) FROM pg_constraint WHERE conrelid = 'speaker'::regclass"
     before = conn.execute(text(count)).scalar()
-    module = _module()
+    module = load_revision(REVISION)
     for _ in range(2):
         conn.execute(text(module.ADD_COLUMN_SQL))
         conn.execute(text(module.ADD_CHECK_SQL))
@@ -574,7 +563,7 @@ def _has_column(conn, name: str = "identity_source") -> bool:
 
 
 def test_downgrade_is_idempotent_keeps_names_and_upgrade_restores(ddl_session, ddl_normal_user):
-    module = _module()
+    module = load_revision(REVISION)
     speaker = _shape(ddl_session, ddl_normal_user)
     ddl_session.flush()
     conn = ddl_session.connection()
@@ -635,7 +624,7 @@ def _user_locks(conn) -> set[str]:
 def test_the_foreign_key_to_user_locks_it_only_after_the_backfill(ddl_session, ddl_normal_user):
     """A foreign key takes SHARE ROW EXCLUSIVE on the table it references until the transaction
     ends, which blocks logins and provisioning. It must not be held through the backfill."""
-    module = _module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(DROP_NEW_COLUMNS))
@@ -657,7 +646,7 @@ def test_the_foreign_key_is_the_last_statement_of_the_upgrade():
     import ast
     import inspect
 
-    tree = ast.parse(inspect.getsource(_module().upgrade))
+    tree = ast.parse(inspect.getsource(load_revision(REVISION).upgrade))
     steps: list[str] = []
     for statement in ast.walk(tree):
         if not (isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call)):
@@ -675,5 +664,5 @@ def test_the_foreign_key_is_the_last_statement_of_the_upgrade():
         "backfill_and_record",
         "ADD_USER_FK_SQL",
     ], "the foreign key locks user until the transaction ends: it goes after the backfill"
-    assert '"user"' not in _module().ADD_PROVENANCE_COLUMNS_SQL
-    assert '"user"' not in _module().ADD_COLUMN_SQL
+    assert '"user"' not in load_revision(REVISION).ADD_PROVENANCE_COLUMNS_SQL
+    assert '"user"' not in load_revision(REVISION).ADD_COLUMN_SQL

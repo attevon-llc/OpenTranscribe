@@ -243,6 +243,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/auth-config/password-policy/tiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Password Tier Presets
+         * @description The rules each password tier enforces with the stored settings.
+         *
+         *     The password-policy panel previews a tier from this before the admin saves it.
+         */
+        get: operations["get_password_tier_presets_api_admin_auth_config_password_policy_tiers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/auth-config/{category}": {
         parameters: {
             query?: never;
@@ -582,6 +604,9 @@ export interface paths {
         /**
          * Get Data Integrity Counts
          * @description Quick dry-run scan to count orphaned documents without deleting.
+         *
+         *     Besides the per-index stats it carries ``removable_docs`` and ``held_docs``, the
+         *     totals the admin panel shows and confirms, so the panel does not re-derive them.
          */
         get: operations["get_data_integrity_counts_api_admin_data_integrity_counts_get"];
         put?: never;
@@ -2821,7 +2846,8 @@ export interface paths {
          * Get Admin Users
          * @description Get users for the admin panel, by name, one keyset page at a time.
          *
-         *     Pass ``next_cursor`` back as ``cursor`` until it is ``null``.
+         *     Pass ``next_cursor`` back as ``cursor`` until it is ``null``. ``q`` searches the whole
+         *     directory on the server, so a search is never limited to the pages already loaded.
          */
         get: operations["get_admin_users_api_admin_users_get"];
         put?: never;
@@ -6284,38 +6310,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/files/{file_uuid}/extract": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Extract Topics
-         * @description Extract AI suggestions from a transcript (or regenerate existing)
-         *
-         *     This endpoint triggers the Celery task for extraction.
-         *     Results will be delivered via WebSocket notification.
-         *
-         *     Args:
-         *         file_uuid: Media file UUID
-         *         request_data: Extraction request parameters
-         *         db: Database session
-         *         current_user: Authenticated user
-         *
-         *     Returns:
-         *         Acknowledgment that extraction has been triggered
-         */
-        post: operations["extract_topics_api_files__file_uuid__extract_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/files/{file_uuid}/force": {
         parameters: {
             query?: never;
@@ -6776,19 +6770,7 @@ export interface paths {
         get: operations["get_topic_suggestions_api_files__file_uuid__suggestions_get"];
         put?: never;
         post?: never;
-        /**
-         * Dismiss Topic Suggestions
-         * @description Dismiss/reject AI suggestions
-         *
-         *     Updates suggestion status to 'rejected' but keeps the data for
-         *     future analysis and improvement.
-         *
-         *     Args:
-         *         file_uuid: Media file UUID
-         *         db: Database session
-         *         current_user: Authenticated user
-         */
-        delete: operations["dismiss_topic_suggestions_api_files__file_uuid__suggestions_delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10578,46 +10560,6 @@ export interface paths {
          */
         put: operations["update_speaker_api_speakers__speaker_uuid__put"];
         post?: never;
-        /**
-         * Delete Speaker
-         * @description Delete one speaker row from a media file's diarization result.
-         *
-         *     Consumed by the file-detail speaker panel. Authorization is broader than
-         *     ownership: the owner or an admin always passes, and a non-owner needs
-         *     ``editor`` on the underlying media file via ``PermissionService`` — a ``viewer``
-         *     on a shared file gets 403, since deleting a speaker rewrites the transcript's
-         *     attribution for everyone the file is shared with.
-         *
-         *     This removes the per-file speaker, not the cross-media ``SpeakerProfile`` it may
-         *     be assigned to; the profile and its other occurrences survive. After the row
-         *     delete commits, ``speaker_cleanup`` removes every copy of the voice (issue #1214):
-         *     the speaker's voiceprint from every speaker index (verified), its clusters'
-         *     centroids rebuilt from the remaining members (an emptied cluster is deleted with
-         *     its centroid), its profile's embedding rebuilt from the remaining members, and the
-         *     file re-indexed so no index plane still names the speaker. An aggregate that can be
-         *     neither rebuilt nor erased answers 503 with a fixed message — the delete itself has
-         *     committed — and is logged at ERROR for repair.
-         */
-        delete: operations["delete_speaker_api_speakers__speaker_uuid__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/speakers/{speaker_uuid}/confirm-gender": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm Speaker Gender
-         * @description Confirm or set the predicted gender for a speaker.
-         */
-        post: operations["confirm_speaker_gender_api_speakers__speaker_uuid__confirm_gender_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11743,11 +11685,7 @@ export interface paths {
          */
         put: operations["update_chat_user_settings_api_user_settings_chat_put"];
         post?: never;
-        /**
-         * Reset Chat User Settings
-         * @description Reset the caller's chat preferences to defaults.
-         */
-        delete: operations["reset_chat_user_settings_api_user_settings_chat_delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -12136,26 +12074,6 @@ export interface paths {
          * @description Reset speaker attribute settings to defaults.
          */
         delete: operations["reset_speaker_attribute_settings_api_user_settings_speaker_attributes_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/user-settings/speaker-attributes/system-defaults": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Speaker Attribute System Defaults
-         * @description Get system-level speaker attribute defaults.
-         */
-        get: operations["get_speaker_attribute_system_defaults_api_user_settings_speaker_attributes_system_defaults_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -13884,6 +13802,77 @@ export interface components {
             scope: "personal" | "all";
             /** Targets */
             targets: ("voiceprints" | "inferred_gender")[];
+        };
+        /**
+         * AdminUser
+         * @description An account as the admin user list shows it, with what the caller may do to it.
+         */
+        AdminUser: {
+            /** Account Expires At */
+            account_expires_at?: string | null;
+            /**
+             * Allow Local Fallback
+             * @default false
+             */
+            allow_local_fallback: boolean;
+            /** Allowed Actions */
+            allowed_actions?: ("change_role" | "toggle_local_fallback" | "reset_password" | "lock" | "force_logout" | "reset_mfa" | "link_identity" | "edit_expiration" | "delete")[];
+            /**
+             * Approval Status
+             * @default approved
+             */
+            approval_status: string;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Auth Type */
+            auth_type: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /**
+             * Email Verified
+             * @default false
+             */
+            email_verified: boolean;
+            /** Email Verified At */
+            email_verified_at?: string | null;
+            /** Full Name */
+            full_name?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Superuser */
+            is_superuser: boolean;
+            /** Last Login At */
+            last_login_at?: string | null;
+            /** Ldap Uid */
+            ldap_uid?: string | null;
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
+            /** Oidc Subject */
+            oidc_subject?: string | null;
+            /** Password Changed At */
+            password_changed_at?: string | null;
+            /** Pki Subject Dn */
+            pki_subject_dn?: string | null;
+            /** Role */
+            role: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
         };
         /**
          * AiSummaryPreference
@@ -17242,21 +17231,6 @@ export interface components {
             next_cursor?: string | null;
         };
         /**
-         * ExtractTopicsRequest
-         * @description Request to extract AI suggestions from transcript
-         *
-         *     Attributes:
-         *         force_regenerate: Force re-extraction even if suggestions exist
-         */
-        ExtractTopicsRequest: {
-            /**
-             * Force Regenerate
-             * @description Force re-extraction
-             * @default false
-             */
-            force_regenerate: boolean;
-        };
-        /**
          * FacetBucket
          * @description One facet value and the number of distinct FILES (not chunks) that carry it.
          */
@@ -20220,7 +20194,7 @@ export interface components {
             is_shared: boolean;
             /**
              * Using Shared From
-             * @description User ID whose shared context this user is using (null = own)
+             * @description UUID of the user whose shared context this user is using (null = own)
              */
             using_shared_from?: string | null;
         };
@@ -20285,7 +20259,7 @@ export interface components {
             speaking_pace?: number | null;
             /**
              * @default {
-             *       "by_speaker": {},
+             *       "by_speaker": [],
              *       "total": 0
              *     }
              */
@@ -20449,6 +20423,48 @@ export interface components {
              * @default
              */
             email: string;
+        };
+        /**
+         * PasswordTierPresetsResponse
+         * @description The rules of every tier, so the admin panel previews a tier without a copy of them.
+         */
+        PasswordTierPresetsResponse: {
+            /** Tier Presets */
+            tier_presets: {
+                [key: string]: components["schemas"]["PasswordTierRules"];
+            };
+        };
+        /**
+         * PasswordTierRules
+         * @description What one password tier enforces with the stored settings (``auth.password_policy``).
+         */
+        PasswordTierRules: {
+            /** Blocklist Default */
+            blocklist_default: boolean;
+            /** Blocklist Enabled */
+            blocklist_enabled: boolean;
+            /** History Count */
+            history_count: number;
+            /** Is Preset */
+            is_preset: boolean;
+            /** Max Age Days */
+            max_age_days: number;
+            /** Max Length */
+            max_length: number;
+            /** Min Age Hours */
+            min_age_hours: number;
+            /** Min Length */
+            min_length: number;
+            /** Min Length With Mfa */
+            min_length_with_mfa: number;
+            /** Require Digit */
+            require_digit: boolean;
+            /** Require Lowercase */
+            require_lowercase: boolean;
+            /** Require Special */
+            require_special: boolean;
+            /** Require Uppercase */
+            require_uppercase: boolean;
         };
         /**
          * PendingAccount
@@ -23669,8 +23685,8 @@ export interface components {
             owner_name: string;
             /** Owner Role */
             owner_role: string;
-            /** User Id */
-            user_id: string;
+            /** User Uuid */
+            user_uuid: string;
         };
         /**
          * SharedOrganizationContextList
@@ -23930,20 +23946,6 @@ export interface components {
             show_attributes_on_cards?: boolean | null;
         };
         /**
-         * SpeakerAttributeSystemDefaults
-         * @description System-level defaults for speaker attribute settings.
-         */
-        SpeakerAttributeSystemDefaults: {
-            /** Auto Llm Speaker Identification */
-            auto_llm_speaker_identification: boolean;
-            /** Detection Enabled */
-            detection_enabled: boolean;
-            /** Gender Detection Enabled */
-            gender_detection_enabled: boolean;
-            /** Show Attributes On Cards */
-            show_attributes_on_cards: boolean;
-        };
-        /**
          * SpeakerClusterUpdate
          * @description Schema for updating a speaker cluster.
          */
@@ -24116,15 +24118,31 @@ export interface components {
             /** Source */
             source?: string | null;
         };
-        /** SpeakerTimeStats */
+        /**
+         * SpeakerTalkTime
+         * @description One speaker's talk time and its share of the total, in percent.
+         */
+        SpeakerTalkTime: {
+            /** Percent */
+            percent: number;
+            /** Seconds */
+            seconds: number;
+            /** Speaker */
+            speaker: string;
+        };
+        /**
+         * SpeakerTimeStats
+         * @description Talk time per speaker, most talk time first (ties by speaker key), and the total.
+         *
+         *     Rows stored before this shape hold ``by_speaker`` as a ``{speaker: seconds}`` map; it is
+         *     ranked on read, so every row answers in the one shape.
+         */
         SpeakerTimeStats: {
             /**
              * By Speaker
-             * @default {}
+             * @default []
              */
-            by_speaker: {
-                [key: string]: number;
-            };
+            by_speaker: components["schemas"]["SpeakerTalkTime"][];
             /**
              * Total
              * @default 0
@@ -26374,6 +26392,17 @@ export interface components {
              */
             server_time: string;
         };
+        /**
+         * UseSharedOrganizationContext
+         * @description Request to adopt another user's shared context, or to stop using one.
+         */
+        UseSharedOrganizationContext: {
+            /**
+             * User Uuid
+             * @description UUID of the user whose shared context to use; null reverts to your own
+             */
+            user_uuid?: string | null;
+        };
         /** User */
         User: {
             /** Account Expires At */
@@ -26950,7 +26979,7 @@ export interface components {
          */
         UserPage: {
             /** Items */
-            items: components["schemas"]["User"][];
+            items: components["schemas"]["AdminUser"][];
             /** Limit */
             limit: number;
             /** Next Cursor */
@@ -28134,6 +28163,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_password_tier_presets_api_admin_auth_config_password_policy_tiers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordTierPresetsResponse"];
                 };
             };
         };
@@ -32174,6 +32223,8 @@ export interface operations {
                 limit?: number;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;
+                /** @description Keep the accounts whose name or email contains this, ignoring case */
+                q?: string | null;
             };
             header?: never;
             path?: never;
@@ -34898,6 +34949,8 @@ export interface operations {
             query?: {
                 /** @description Filter: 'mine' (owned), 'shared' (shared with me), 'all' (both) */
                 ownership?: string;
+                /** @description 'id' (creation order, default) or 'usage' (most visible files first) */
+                sort?: string;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;
                 limit?: number;
@@ -36827,43 +36880,6 @@ export interface operations {
             };
         };
     };
-    extract_topics_api_files__file_uuid__extract_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ExtractTopicsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     force_delete_file_api_files__file_uuid__force_delete: {
         parameters: {
             query?: never;
@@ -37558,35 +37574,6 @@ export interface operations {
                 };
             };
             /** @description The file exists but has no AI suggestions yet. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    dismiss_topic_suggestions_api_files__file_uuid__suggestions_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -43487,71 +43474,6 @@ export interface operations {
             };
         };
     };
-    delete_speaker_api_speakers__speaker_uuid__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                speaker_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    confirm_speaker_gender_api_speakers__speaker_uuid__confirm_gender_post: {
-        parameters: {
-            query: {
-                /** @description Gender value: 'male' or 'female' */
-                gender: string;
-            };
-            header?: never;
-            path: {
-                speaker_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_speaker_cross_media_occurrences_api_speakers__speaker_uuid__cross_media_get: {
         parameters: {
             query?: never;
@@ -45147,28 +45069,6 @@ export interface operations {
             };
         };
     };
-    reset_chat_user_settings_api_user_settings_chat_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
     get_pyannote_credential_status_api_user_settings_diarization_pyannote_get: {
         parameters: {
             query?: never;
@@ -45591,9 +45491,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["UseSharedOrganizationContext"];
             };
         };
         responses: {
@@ -45880,26 +45778,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-        };
-    };
-    get_speaker_attribute_system_defaults_api_user_settings_speaker_attributes_system_defaults_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SpeakerAttributeSystemDefaults"];
                 };
             };
         };

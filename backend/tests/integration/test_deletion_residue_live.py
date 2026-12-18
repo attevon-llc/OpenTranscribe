@@ -716,10 +716,7 @@ def _link_to_profile(engine, sf: SeededFile, speaker_ids: list[int], voices: lis
 
 
 def _remove_speaker_through(api: Api, engine, route: str, victim: str, keeper: str) -> None:
-    if route == "speaker-delete":
-        resp = api.delete(f"/api/speakers/{victim}")
-        assert resp.status_code == 204, resp.text
-    elif route == "segment-reassign":
+    if route == "segment-reassign":
         # Reassigning a speaker's last segment deletes the now-empty speaker.
         with engine.connect() as conn:
             segments = conn.execute(
@@ -741,7 +738,7 @@ def _remove_speaker_through(api: Api, engine, route: str, victim: str, keeper: s
         assert resp.status_code == 200, resp.text
 
 
-@pytest.mark.parametrize("route", ["speaker-delete", "segment-reassign", "speaker-merge"])
+@pytest.mark.parametrize("route", ["segment-reassign", "speaker-merge"])
 def test_a_removed_speaker_leaves_no_copy_of_its_voice(api, engine, admin_id, created, route):
     """Deleting one speaker rebuilds every centroid and profile that averaged it in (#1214).
 

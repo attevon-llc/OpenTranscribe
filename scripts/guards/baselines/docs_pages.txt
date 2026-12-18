@@ -31,7 +31,6 @@ image::user-guide/playing-media	1	Debt when the guard landed: pages over 200 lin
 image::user-guide/watch-sources	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 image::user-guide/without-an-ai-model	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::authentication/ldap	230	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::authentication/oidc	433	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::authentication/overview	427	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::configuration/environment-variables	1222	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::configuration/neural-search-setup	459	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
@@ -98,4 +97,3 @@ long::operations/scheduled-backups	276	Page created by an AUD-10 split or block 
 long::operations/upgrading-to-0-7-0-api	228	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/upgrading-to-0-7-0-compose	211	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::features/transcription	790	Carry-over block placed verbatim by AUD-10; the density pass AUD-4 to AUD-7 shortens it
-long::operations/fips-mode	748	Carry-over block placed verbatim by AUD-10; the density pass AUD-4 to AUD-7 shortens it

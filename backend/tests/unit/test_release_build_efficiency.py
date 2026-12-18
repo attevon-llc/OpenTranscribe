@@ -8,6 +8,7 @@ named ones), a fixed ``sleep 5`` in the auth e2e runner, ``cache-to mode=max`` i
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess  # runs the repo's own shell functions against a fake docker  # nosec B404
 from pathlib import Path
 
@@ -80,8 +81,14 @@ def _prod_build_driver(failing: str, stub_dir: Path) -> str:
     cannot see the function (and must never reach the real daemon from a unit test)."""
     stub_dir.mkdir(exist_ok=True)
     stub = stub_dir / "docker"
+    real = shutil.which("docker")
+    # `buildx version` and `bake --print` read the component table from the Bake file: real docker,
+    # no daemon, not counted as a build.
     stub.write_text(
-        '#!/bin/bash\necho "BUILD $*" >> "$CALLS"\n'
+        "#!/bin/bash\n"
+        f'case "$*" in "buildx version"|"buildx bake -f "*" --print") exec "{real}" "$@" ;; esac\n'
+        'case "$*" in version*) echo linux/amd64; exit 0 ;; esac\n'
+        'echo "BUILD $*" >> "$CALLS"\n'
         f'case "$*" in *{failing}*) exit 1 ;; esac\nexit 0\n'
     )
     stub.chmod(0o755)
@@ -101,19 +108,14 @@ echo "RC=$?"
 @pytest.mark.unit
 @pytest.mark.parametrize(
     "failing",
-    [
-        "frontend/Dockerfile.prod",
-        "docs-site",
-        "backend/Dockerfile.prod",
-        "engine/Dockerfile.prod",
-    ],
+    ["--load", "engine/Dockerfile.prod"],
 )
-def test_prod_builds_run_all_four_and_any_failure_fails_the_function(failing, tmp_path):
+def test_prod_builds_run_bake_and_engine_and_any_failure_fails_the_function(failing, tmp_path):
     calls = tmp_path / "calls"
     proc = _bash(f'CALLS="{calls}"\n' + _prod_build_driver(failing, tmp_path / "bin"))
     assert "RC=1" in proc.stdout, proc.stdout + proc.stderr
-    # one failure must not stop the other three builds
-    assert len(calls.read_text().splitlines()) == 4
+    # one failure must not stop the other build: one bake call (backend, frontend, docs) + the engine
+    assert len(calls.read_text().splitlines()) == 2
 
 
 @pytest.mark.unit
@@ -122,15 +124,18 @@ def test_prod_builds_all_succeed(tmp_path):
     proc = _bash(f'CALLS="{calls}"\n' + _prod_build_driver("NOPE_NEVER", tmp_path / "bin"))
     assert "RC=0" in proc.stdout, proc.stdout + proc.stderr
     built = calls.read_text().splitlines()
-    assert len(built) == 4
+    assert len(built) == 2
+    bake = next(b for b in built if "buildx bake" in b)
+    for image in ("backend", "frontend", "docs"):
+        assert f"{image}.tags=davidamacey/opentranscribe-{image}:" in bake
     assert any("engine/Dockerfile.prod" in b and "opentranscribe-engine:" in b for b in built)
 
 
 @pytest.mark.unit
 def test_prod_builds_are_concurrent():
     body = _fn(PROD_IMAGES, "build_prod_images")
-    assert body.count('&\n  pids+=("$!")') == 4
-    assert 'wait "${pids[$i]}"' in body
+    assert body.count('&\n  pids+=("$!")') == 2
+    assert 'wait "${pids[0]}"' in body and 'wait "${pids[1]}"' in body
 
 
 @pytest.mark.unit

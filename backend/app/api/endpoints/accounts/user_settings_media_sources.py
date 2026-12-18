@@ -18,6 +18,7 @@ from app.schemas.media_source import UserMediaSourcesList
 from app.schemas.media_source import UserMediaSourceUpdate
 from app.services.access.request_context import RequestContext
 from app.services.accounts.user_setting_queries import users_by_id
+from app.services.media_sources.media_private_hosts import assert_source_address_reachable
 from app.services.media_sources.media_source_access import own_source_with_origin
 from app.services.media_sources.user_media_source_queries import count_media_sources
 from app.services.media_sources.user_media_source_queries import find_own_media_source
@@ -110,6 +111,7 @@ def create_media_source(
     from app.utils.encryption import encrypt_api_key
     from app.utils.encryption import test_encryption
 
+    assert_source_address_reachable(db, data.hostname)
     # Per-user rows (unlike admin's system-wide JSON list); enforce the per-user limit
     existing_count = count_media_sources(db, current_user.id)
     if existing_count >= 50:
@@ -173,6 +175,7 @@ def update_media_source(
         raise HTTPException(status_code=404, detail="Media source not found")
 
     if data.hostname and data.hostname != source.hostname:
+        assert_source_address_reachable(db, data.hostname)
         _reject_duplicate_origin(db, current_user.id, data.hostname, exclude_id=source.id)
         source.hostname = data.hostname
     if data.provider_type is not None:

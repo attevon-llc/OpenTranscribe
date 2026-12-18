@@ -41,7 +41,7 @@ _single_until = 0.0
 
 
 def _testing() -> bool:
-    """True under pytest; read at call time, like ``core.settings_cache``."""
+    """True under pytest; read at call time, like ``services.system.settings_cache``."""
     return testing_mode()
 
 

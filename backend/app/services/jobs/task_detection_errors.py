@@ -12,13 +12,25 @@ from datetime import timedelta
 from sqlalchemy.orm import Session
 
 import app.services.jobs.file_job_queries as file_job_queries
+from app.core.task_config import RECOVERY_SWEEP_BATCH_SIZE
 from app.core.task_config import TaskRecoveryConfig
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.models.media import MediaFile
+from app.services.system import system_settings_service
 from app.utils.error_classification import ErrorCategory
 
 logger = logging.getLogger(__name__)
+
+#: Known unrecoverable download errors (matched case-insensitively anywhere in the message).
+UNRECOVERABLE_DOWNLOAD_ERRORS = (
+    "sign-in",
+    "private video",
+    "not available",
+    "members-only",
+    "removed",
+    "deleted",
+)
 
 
 class TaskDetectionErrorsMixin:
@@ -49,7 +61,7 @@ class TaskDetectionErrorsMixin:
         from app.core.task_liveness import download_run_id
         from app.core.task_liveness import probe_runs
 
-        downloading_files = file_job_queries.downloading_files(db)
+        downloading_files = file_job_queries.downloading_files(db, limit=RECOVERY_SWEEP_BATCH_SIZE)
         if not downloading_files:
             return []
 
@@ -119,7 +131,12 @@ class TaskDetectionErrorsMixin:
         now = datetime.now(UTC)
 
         # Query ERROR files the failure site classified as GPU OOM
-        oom_files = file_job_queries.error_files_with_category(db, ErrorCategory.GPU_OOM.value)
+        oom_files = file_job_queries.error_files_with_category(
+            db,
+            ErrorCategory.GPU_OOM.value,
+            below_retry_count=system_settings_service.retry_count_ceiling(db),
+            limit=RECOVERY_SWEEP_BATCH_SIZE,
+        )
 
         eligible_files = []
         for media_file in oom_files:
@@ -167,6 +184,7 @@ class TaskDetectionErrorsMixin:
         Returns:
             Tuple of (youtube_files, transcription_files).
         """
+        from app.utils.error_classification import MAX_CATEGORY_RETRIES
         from app.utils.error_classification import ErrorCategory
         from app.utils.error_classification import get_retry_delay
         from app.utils.error_classification import should_retry
@@ -183,7 +201,12 @@ class TaskDetectionErrorsMixin:
             ErrorCategory.UNKNOWN.value,
         ]
 
-        error_files = file_job_queries.error_files_with_categories(db, retriable_categories)
+        error_files = file_job_queries.error_files_with_categories(
+            db,
+            retriable_categories,
+            below_retry_count=MAX_CATEGORY_RETRIES,
+            limit=RECOVERY_SWEEP_BATCH_SIZE,
+        )
 
         youtube_files: list[MediaFile] = []
         transcription_files: list[MediaFile] = []
@@ -245,7 +268,9 @@ class TaskDetectionErrorsMixin:
         Returns:
             List of files that may need recovery
         """
-        problem_files = file_job_queries.processing_or_pending_files(db, user_id, organization_id)
+        problem_files = file_job_queries.processing_or_pending_files(
+            db, user_id, organization_id, limit=RECOVERY_SWEEP_BATCH_SIZE
+        )
 
         # Filter by age
         aged_files = []
@@ -284,24 +309,9 @@ class TaskDetectionErrorsMixin:
         # Files stuck in PENDING for > 1 hour with download error messages
         stale_time = datetime.now(UTC) - timedelta(hours=1)
 
-        stuck_pending = file_job_queries.pending_download_error_files(db, stale_time)
-
-        # Filter for known unrecoverable error patterns
-        unrecoverable_patterns = [
-            "sign-in",
-            "private video",
-            "not available",
-            "members-only",
-            "removed",
-            "deleted",
-        ]
-
-        stuck_files = []
-        for media_file in stuck_pending:
-            if media_file.last_error_message:
-                error_lower = media_file.last_error_message.lower()
-                if any(pattern in error_lower for pattern in unrecoverable_patterns):
-                    stuck_files.append(media_file)
+        stuck_files = file_job_queries.pending_download_error_files(
+            db, stale_time, UNRECOVERABLE_DOWNLOAD_ERRORS, limit=RECOVERY_SWEEP_BATCH_SIZE
+        )
 
         if stuck_files:
             logger.info(

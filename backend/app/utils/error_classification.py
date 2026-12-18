@@ -191,7 +191,13 @@ def stored_category(value: str | None) -> ErrorCategory:
         return ErrorCategory.UNKNOWN
 
 
-def should_retry(error_category: ErrorCategory, retry_count: int, max_retries: int = 3) -> bool:
+#: Retries a retriable error category gets (``should_retry``); no category gets more.
+MAX_CATEGORY_RETRIES = 3
+
+
+def should_retry(
+    error_category: ErrorCategory, retry_count: int, max_retries: int = MAX_CATEGORY_RETRIES
+) -> bool:
     """Determine if file should be retried based on error category and retry count.
 
     Args:

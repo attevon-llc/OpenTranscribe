@@ -45,7 +45,7 @@ def _provider_serving(monkeypatch, response):
     )
     monkeypatch.setattr(provider, "_get_verify_ssl_for_host", lambda *a, **k: True)
     monkeypatch.setattr(
-        mediacms, "_pin_media_url", lambda url, purpose: types.SimpleNamespace(url=url, headers={})
+        mediacms, "pin_media_url", lambda url, purpose: types.SimpleNamespace(url=url, headers={})
     )
 
     @contextlib.contextmanager

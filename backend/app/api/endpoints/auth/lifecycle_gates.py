@@ -326,7 +326,7 @@ def _enforce_password_change(user: User, request: Request | None) -> None:
 
 
 #: The last successful :func:`_banner_requirement` read in this process, for its
-#: failed-read path. Per process, like ``core/settings_cache.py``.
+#: failed-read path. Per process, like ``services/system/settings_cache.py``.
 _last_banner_read: tuple[bool, datetime | None] | None = None
 
 

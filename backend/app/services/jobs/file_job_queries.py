@@ -13,6 +13,7 @@ from sqlalchemy import BigInteger
 from sqlalchemy import case
 from sqlalchemy import func
 from sqlalchemy import or_
+from sqlalchemy import true
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import load_only
 from sqlalchemy.orm import selectinload
@@ -122,9 +123,22 @@ def stuck_file_candidates(
 # --- detection ---------------------------------------------------------------------------
 
 
-def downloading_files(db: Session) -> list[MediaFile]:
-    """Every file in DOWNLOADING."""
-    return db.query(MediaFile).filter(MediaFile.status == FileStatus.DOWNLOADING).all()
+def _below_retry_count(ceiling: int | None) -> Any:
+    """Rows whose retry count is below ``ceiling`` (every row when it is None)."""
+    if ceiling is None:
+        return true()
+    return func.coalesce(MediaFile.retry_count, 0) < ceiling
+
+
+def downloading_files(db: Session, *, limit: int) -> list[MediaFile]:
+    """Files in DOWNLOADING, oldest first, at most ``limit``."""
+    return (
+        db.query(MediaFile)
+        .filter(MediaFile.status == FileStatus.DOWNLOADING)
+        .order_by(MediaFile.id)
+        .limit(limit)
+        .all()
+    )
 
 
 def stranded_playlist_claims(
@@ -150,43 +164,80 @@ def stranded_playlist_claims(
     )
 
 
-def error_files_with_category(db: Session, category: str) -> list[MediaFile]:
-    """Files in ERROR whose stored retry category is ``category``."""
+def error_files_with_category(
+    db: Session, category: str, *, below_retry_count: int | None, limit: int
+) -> list[MediaFile]:
+    """Files in ERROR with retry category ``category`` and retries left, oldest first.
+
+    Files out of retries stay in ERROR for good, so they are filtered here: left in, they
+    would fill every bounded batch and the files behind them would never be reached.
+    """
     return (
         db.query(MediaFile)
-        .filter(MediaFile.status == FileStatus.ERROR, MediaFile.error_category == category)
+        .filter(
+            MediaFile.status == FileStatus.ERROR,
+            MediaFile.error_category == category,
+            _below_retry_count(below_retry_count),
+        )
+        .order_by(MediaFile.id)
+        .limit(limit)
         .all()
     )
 
 
-def error_files_with_categories(db: Session, categories: Collection[str]) -> list[MediaFile]:
-    """Files in ERROR with one of these retry categories, oldest failure first."""
+def error_files_with_categories(
+    db: Session, categories: Collection[str], *, below_retry_count: int | None, limit: int
+) -> list[MediaFile]:
+    """Files in ERROR with one of these retry categories and retries left, oldest failure first.
+
+    Out-of-retries files are filtered for the reason ``error_files_with_category`` gives.
+    """
     return (
         db.query(MediaFile)
-        .filter(MediaFile.status == FileStatus.ERROR, MediaFile.error_category.in_(categories))
-        .order_by(MediaFile.completed_at.asc())
+        .filter(
+            MediaFile.status == FileStatus.ERROR,
+            MediaFile.error_category.in_(categories),
+            _below_retry_count(below_retry_count),
+        )
+        .order_by(MediaFile.completed_at.asc(), MediaFile.id)
+        .limit(limit)
         .all()
     )
 
 
 def processing_or_pending_files(
-    db: Session, user_id: int | None, organization_id: OrgScope
+    db: Session, user_id: int | None, organization_id: OrgScope, *, limit: int
 ) -> list[MediaFile]:
-    """PROCESSING / PENDING files (of one user in a tenant, when ``user_id`` is given)."""
+    """PROCESSING / PENDING files (of one user in a tenant, when ``user_id`` is given).
+
+    Oldest first, at most ``limit``.
+    """
     query = db.query(MediaFile)
     if user_id:
         query = query.filter(
             owned_in_tenant(MediaFile, user_id=user_id, organization_id=organization_id)
         )
-    return query.filter(
-        MediaFile.status.in_([FileStatus.PROCESSING, FileStatus.PENDING]),
-        # A live recording belongs to the live sweeper until its session has ended.
-        exclude_open_live_files(),
-    ).all()
+    return (
+        query.filter(
+            MediaFile.status.in_([FileStatus.PROCESSING, FileStatus.PENDING]),
+            # A live recording belongs to the live sweeper until its session has ended.
+            exclude_open_live_files(),
+        )
+        .order_by(MediaFile.id)
+        .limit(limit)
+        .all()
+    )
 
 
-def pending_download_error_files(db: Session, stale_time: datetime) -> list[MediaFile]:
-    """PENDING, empty files with no storage object and a recorded error, older than a cutoff."""
+def pending_download_error_files(
+    db: Session, stale_time: datetime, error_patterns: Collection[str], *, limit: int
+) -> list[MediaFile]:
+    """PENDING, empty files with no storage object whose error names one of ``error_patterns``.
+
+    Uploaded before ``stale_time``; oldest first, at most ``limit``. The patterns match
+    case-insensitively anywhere in the stored error, in SQL, so files whose error is not one
+    of them cannot fill the bounded batch.
+    """
     return (
         db.query(MediaFile)
         .filter(
@@ -194,14 +245,26 @@ def pending_download_error_files(db: Session, stale_time: datetime) -> list[Medi
             MediaFile.upload_time < stale_time,
             MediaFile.file_size == 0,
             or_(MediaFile.storage_path.is_(None), MediaFile.storage_path == ""),
-            MediaFile.last_error_message.isnot(None),
+            or_(
+                *(
+                    MediaFile.last_error_message.icontains(p, autoescape=True)
+                    for p in error_patterns
+                )
+            ),
         )
+        .order_by(MediaFile.id)
+        .limit(limit)
         .all()
     )
 
 
-def processing_files_with_stale_update(db: Session, threshold: datetime) -> list[MediaFile]:
-    """PROCESSING files with bytes whose ``task_last_update`` is older than ``threshold``."""
+def processing_files_with_stale_update(
+    db: Session, threshold: datetime, *, limit: int
+) -> list[MediaFile]:
+    """PROCESSING files with bytes whose ``task_last_update`` is older than ``threshold``.
+
+    Quietest first, at most ``limit``.
+    """
     return (
         db.query(MediaFile)
         .filter(
@@ -210,29 +273,39 @@ def processing_files_with_stale_update(db: Session, threshold: datetime) -> list
             MediaFile.task_last_update < threshold,
             exclude_open_live_files(),
         )
+        .order_by(MediaFile.task_last_update, MediaFile.id)
+        .limit(limit)
         .all()
     )
 
 
 def abandoned_file_candidates(
-    db: Session, threshold: datetime, *, load_user: bool = False
+    db: Session, threshold: datetime, *, limit: int, load_user: bool = False
 ) -> list[MediaFile]:
-    """PROCESSING files with bytes or a URL, never updated or quiet since ``threshold``."""
+    """PROCESSING files with bytes or a URL, never updated or quiet since ``threshold``.
+
+    Oldest first, at most ``limit``.
+    """
     query = db.query(MediaFile)
     if load_user:
         query = query.options(selectinload(MediaFile.user))
-    return query.filter(
-        MediaFile.status == FileStatus.PROCESSING,
-        or_(
-            MediaFile.file_size > 0,  # Downloaded files
-            MediaFile.source_url.isnot(None),  # YouTube download-in-progress files
-        ),
-        or_(
-            MediaFile.task_last_update.is_(None),  # never had a task update
-            MediaFile.task_last_update < threshold,  # haven't been touched in 5+ min
-        ),
-        exclude_open_live_files(),
-    ).all()
+    return (
+        query.filter(
+            MediaFile.status == FileStatus.PROCESSING,
+            or_(
+                MediaFile.file_size > 0,  # Downloaded files
+                MediaFile.source_url.isnot(None),  # YouTube download-in-progress files
+            ),
+            or_(
+                MediaFile.task_last_update.is_(None),  # never had a task update
+                MediaFile.task_last_update < threshold,  # haven't been touched in 5+ min
+            ),
+            exclude_open_live_files(),
+        )
+        .order_by(MediaFile.id)
+        .limit(limit)
+        .all()
+    )
 
 
 def stale_pending_files(db: Session, stale_time: datetime) -> list[MediaFile]:

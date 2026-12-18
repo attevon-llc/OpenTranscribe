@@ -54,6 +54,7 @@ def test_pre_release_runs_the_overlay_auth_and_hardware_legs():
     assert _pre_release_ids() == [
         "1.1b",
         "1.10",
+        "1.11",
         "2a-overlays",
         "2a-auth",
         "2b",

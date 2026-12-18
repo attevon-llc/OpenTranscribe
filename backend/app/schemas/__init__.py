@@ -103,13 +103,13 @@ from .transcription_settings import TranscriptionSettingsUpdate
 from .transcription_settings import TranscriptionSystemDefaults
 from .user import User as UserSchema
 from .user import UserBrief
-from .user import UserCreate
+from .user import UserCreateBase
 from .user import UserSearchResult
 from .user import UserUpdate
 
 __all__ = [
     "UserBrief",
-    "UserCreate",
+    "UserCreateBase",
     "UserSearchResult",
     "UserUpdate",
     "UserSchema",

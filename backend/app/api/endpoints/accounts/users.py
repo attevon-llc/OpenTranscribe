@@ -23,6 +23,7 @@ from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
 from app.auth.roles import role_implies_superuser
+from app.auth.user_create import UserCreate
 from app.auth.utils import local_password_allowed
 from app.auth.utils import mask_email_for_display
 from app.core.auth_types import AUTH_TYPE_LOCAL
@@ -33,7 +34,6 @@ from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
-from app.schemas.user import UserCreate
 from app.schemas.user import UserPage
 from app.schemas.user import UserSearchResult
 from app.services.access.request_context import RequestContext

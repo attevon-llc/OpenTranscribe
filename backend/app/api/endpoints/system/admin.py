@@ -18,6 +18,7 @@ from app.api.endpoints.system.admin_system_metrics import get_gpu_usage
 from app.api.endpoints.system.admin_system_metrics import get_memory_usage
 from app.api.endpoints.system.admin_system_metrics import get_system_uptime
 from app.auth.roles import ELEVATED_ROLES
+from app.auth.user_create import UserCreate
 from app.core.exceptions import DomainError
 from app.core.role_names import ROLE_SUPER_ADMIN
 from app.core.role_names import ROLE_USER
@@ -25,7 +26,6 @@ from app.core.version import APP_VERSION
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
-from app.schemas.user import UserCreate
 from app.schemas.user import UserPage
 from app.services.accounts.account_security_service import DeletedUser
 from app.services.accounts.account_security_service import assert_not_last_super_admin

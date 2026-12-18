@@ -46,14 +46,15 @@ class UserBase(BaseModel):
     full_name: str | None = None
 
 
-class UserCreate(UserBase):
-    """Schema for creating a new user with password policy validation.
+class UserCreateBase(UserBase):
+    """The fields of a new user and the rules that need no policy lookup.
 
-    Password validation is performed against the configured password policy
-    when PASSWORD_POLICY_ENABLED is true. The policy enforces:
-    - Minimum length (default: 12 characters)
-    - Character complexity (uppercase, lowercase, digits, special chars)
-    - No user information in password (email username, name parts)
+    The password policy itself (length, composition, blocklist, breach count) is
+    applied by ``app.auth.user_create.UserCreate``, the body model the create
+    routes take. It lives in the auth layer because the policy does: a schema
+    module must not import ``app.auth`` (the layers contract in
+    ``backend/pyproject.toml``). Take a body as ``UserCreate``, never as this
+    class, or the policy is not checked.
 
     ``auth_type`` is settable so an admin can pre-provision an LDAP/OIDC/PKI
     account that the external provider matches at first login. Without it every
@@ -79,18 +80,13 @@ class UserCreate(UserBase):
         return normalize_identity_email(v)
 
     @model_validator(mode="after")
-    def validate_password_policy(self) -> "UserCreate":
-        """Validate the password/auth_type combination against policy.
-
-        This validator runs after all field validators, so we have access
-        to both email and full_name for comprehensive validation.
+    def validate_auth_type_password(self) -> "UserCreateBase":
+        """Check the password/auth_type combination.
 
         Raises:
-            ValueError: If auth_type is unknown, if a local account has no
-                password, or if the password doesn't meet policy requirements.
+            ValueError: If auth_type is unknown, if an external account carries a
+                password, or if a local account has none.
         """
-        from app.auth.password_policy import validate_password
-
         auth_type = self.auth_type or AUTH_TYPE_LOCAL
         if auth_type not in VALID_AUTH_TYPES:
             raise ValueError(f"Invalid auth_type: {auth_type}")
@@ -104,18 +100,6 @@ class UserCreate(UserBase):
 
         if not self.password:
             raise ValueError("Password is required for local accounts")
-
-        result = validate_password(
-            password=self.password,
-            email=self.email,
-            full_name=self.full_name,
-        )
-
-        if not result.is_valid:
-            # Combine all errors into a single message
-            error_msg = "; ".join(result.errors)
-            raise ValueError(f"Password does not meet policy requirements: {error_msg}")
-
         return self
 
 

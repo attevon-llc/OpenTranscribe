@@ -18,6 +18,8 @@ path from the file's folder ``../axios``, ``./Icon.svelte``, ``sub/page.md``: re
                             only in the kinds of file listed in ``FILE_RELATIVE``
 ==========================  ===================================================================
 
+The text pass itself (which reader gets which stretch of a file) is ``move_map/text.py``.
+
 A path that follows a plain folder name (``backend/scripts/x.py`` when ``scripts/x.py`` moves)
 is a different file and is never touched. A dotted name needs three parts outside an import
 statement: ``app.state`` is also an attribute of a FastAPI application.
@@ -28,8 +30,6 @@ from __future__ import annotations
 import posixpath
 import re
 from dataclasses import dataclass, field
-
-from move_map import spans
 
 TOKEN = re.compile(r'[A-Za-z0-9_.$@~+/-]+')
 IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
@@ -111,9 +111,12 @@ class Moves:
         self.parents = frozenset(name.rpartition('.')[0] for name in self.dotted) - {''}
         self.modules = frozenset(name.rpartition('.')[2] for name in self.dotted)
         self.leaves: dict[str, set[str]] = {}
+        #: File name -> the moved paths that end in it.
+        self.by_leaf: dict[str, list[str]] = {}
         for old in self.paths:
             folder, _, leaf = old.rpartition('/')
             self.leaves.setdefault(leaf, set()).add(folder.rpartition('/')[2])
+            self.by_leaf.setdefault(leaf, []).append(old)
         self.folders = frozenset(
             path[:cut] for path in self.known for cut in range(len(path)) if path[cut] == '/'
         )
@@ -199,6 +202,34 @@ def _relative(token: str, holder: str, moves: Moves) -> str | None:
     return None
 
 
+#: Where the dev containers see the checkout: ``./backend:/app``, ``./frontend:/app`` and, in
+#: one overlay, ``./scripts:/app/scripts`` (the compose files' ``volumes:``).
+CONTAINER = '/app/'
+CONTAINER_ROOTS = ('backend/', 'frontend/', '')
+
+
+def container(token: str, moves: Moves) -> tuple[str | None, str | None]:
+    """A path inside a container, ``/app/scripts/foo.py``: (its rewrite, or why it needs review).
+
+    Both None for any other token and for a path that names no moved file. Rewritten when one
+    host file can be meant and it stays under its mount; else given back for review.
+    """
+    core = token.rstrip('.')
+    if not core.startswith(CONTAINER):
+        return None, None
+    rest = core[len(CONTAINER) :]
+    hosts = [root + rest for root in CONTAINER_ROOTS if root + rest in moves.known]
+    old = next((host for host in hosts if host in moves.paths), None)
+    if old is None:
+        return None, None
+    new, root = moves.paths[old], old[: len(old) - len(rest)]
+    if len(hosts) == 1 and new.startswith(root):
+        return CONTAINER + new[len(root) :] + token[len(core) :], None
+    others = ', '.join(host for host in hosts if host != old)
+    why = f'{others} is mounted there too' if others else f'it left {root}, which is the mount'
+    return None, f'{core} may name {old}, now {new} ({why})'
+
+
 def rewrite_token(token: str, holder: str, moves: Moves, from_folder: bool = True) -> str:
     """One token of the file ``holder`` (its path before this run), after the moves.
 
@@ -226,44 +257,3 @@ def rewrite_token(token: str, holder: str, moves: Moves, from_folder: bool = Tru
         if new is None and holder.startswith(FRONTEND):
             new = moves.frontend.get(rest)
     return token if new is None else lead + new + tail
-
-
-def _changed(tokens: set[str], holder: str, moves: Moves, from_folder: bool) -> dict[str, str]:
-    changed = {}
-    for token in tokens:
-        new = rewrite_token(token, holder, moves, from_folder)
-        if new != token:
-            changed[token] = new
-    return changed
-
-
-def rewrite_text(text: str, holder: str, moves: Moves, skip_imports: bool = False) -> str:
-    """Every token of a file's text, after the moves. ``holder`` is the file's old path.
-
-    ``skip_imports``: the syntax-tree pass has rewritten this Python file's import statements,
-    so the tokens inside them are left as that pass wrote them. A line marked
-    ``move-map: keep`` is left as well. In a Markdown page only a link target is read from the
-    page's folder; a path anywhere else on the page is read from the repository root.
-    """
-    if not moves.paths:
-        return text
-    tokens = {token for token in TOKEN.findall(text) if '/' in token or '.' in token}
-    page = holder.endswith(BARE_RELATIVE)
-    changed = _changed(tokens, holder, moves, from_folder=not page)
-    in_links = _changed(tokens, holder, moves, from_folder=True) if page else {}
-    if not changed and not in_links:
-        return text
-    skip = spans.merged(
-        (spans.python_imports(text) if skip_imports else []) + spans.kept_lines(text)
-    )
-    links = spans.markdown_links(text) if page else []
-
-    def after(match: re.Match[str]) -> str:
-        token = match.group(0)
-        table = in_links if links and spans.inside(links, match.start()) else changed
-        new = table.get(token)
-        if new is None or (skip and spans.inside(skip, match.start())):
-            return token
-        return new
-
-    return TOKEN.sub(after, text)

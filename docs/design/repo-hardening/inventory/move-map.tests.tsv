@@ -3639,6 +3639,7 @@ backend/tests/unit/tooling/_tests_move_rule.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/compose_config_golden.json	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map_forms.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_apply_move_map_gaps.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map_review.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_bandit_exclude_dirs.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_catalog_text_canonical.py	keep	keep	-	-	-	keep	-

@@ -9,7 +9,8 @@ from pathlib import Path
 
 from move_map import globs, ledger, python_refs, self_paths
 from move_map.ledger import Row
-from move_map.refs import MIN_DOTTED_PARTS, Moves, dotted_names, rewrite_text
+from move_map.refs import MIN_DOTTED_PARTS, Moves, dotted_names
+from move_map.text import rewrite_text
 
 #: Never rewritten and never checked: the plan and the ledger name old paths on purpose, and
 #: the changelog is history.
@@ -108,12 +109,19 @@ def move_all(tree: Tree, pending: list[Row]) -> str | None:
     return None
 
 
-def rewritten(tree: Tree, moves: Moves, files: list[str]) -> tuple[dict[str, str], list[str]]:
-    """New text of every tracked file a move changes, and the glob patterns that lose files."""
+def rewritten(
+    tree: Tree, moves: Moves, files: list[str]
+) -> tuple[dict[str, str], list[str], list[str]]:
+    """What a set of moves does to the tracked files.
+
+    (new text of every file a move changes, the glob patterns that lose files, the references
+    the tool saw and would not settle, as ``path:line: what it saw``).
+    """
     changed: dict[str, str] = {}
     lost: list[str] = []
+    review: list[str] = []
     if not moves.paths:
-        return changed, lost
+        return changed, lost, review
     for path in files:
         if path.startswith(EXCLUDED):
             continue
@@ -126,11 +134,13 @@ def rewritten(tree: Tree, moves: Moves, files: list[str]) -> tuple[dict[str, str
         from_tree = None
         if path.endswith('.py') and python_refs.needs_tree(new, path, moves):
             from_tree = python_refs.rewrite_python(new, path, moves)
-        new = rewrite_text(from_tree or new, path, moves, skip_imports=from_tree is not None)
+        seen: list[str] = []
+        new = rewrite_text(from_tree or new, path, moves, from_tree is not None, seen)
         if new != text:
             changed[path] = new
         lost += globs.losses(text, path, moves)
-    return changed, lost
+        review += [f'{moves.target(path)}:{line}' for line in seen]
+    return changed, lost, review
 
 
 def select(rows: list[Row], work_item: str | None, under: str | None) -> list[Row]:
@@ -159,7 +169,7 @@ def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
         return EXIT_LEDGER
     moving = {row.old: row.new for row in pending}
     paths = moving | {row.old: row.new for row in applied}
-    changed, lost = rewritten(tree, Moves.of(paths, moving, files), files)
+    changed, lost, review = rewritten(tree, Moves.of(paths, moving, files), files)
     # Move first, then write: a file is never left rewritten for a place it did not reach,
     # which a second run would shift again. A failed move undoes the ones before it.
     failure = None if dry_run else move_all(tree, pending)
@@ -174,6 +184,8 @@ def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
             (tree.repo / moving.get(path, path)).write_bytes(changed[path].encode('utf-8'))
     for line in lost:
         print(f'GLOB {line}')
+    for line in review:
+        print(f'REVIEW {line}')
     for row in selected:
         if row.action == 'DELETE' and row.old in files:
             print(f"NOT DELETED {row.old}: a DELETE row is the work item's to remove (git rm)")
@@ -203,7 +215,8 @@ def check(tree: Tree) -> int:
         for row in tree.rows
         if row.action == 'DELETE' and row.old not in files
     }
-    changed, _lost = rewritten(tree, Moves.of(paths, {}, files), files)
+    changed, _lost, review = rewritten(tree, Moves.of(paths, {}, files), files)
+    problems += review
     for path, new in sorted(changed.items()):
         old_lines, new_lines = (tree.read(path) or '').splitlines(), new.splitlines()
         if len(old_lines) != len(new_lines):

@@ -1,16 +1,18 @@
 """Lines that find other files from the file's own location (layout standard L5, item 3).
 
-When a file moves, such a line points somewhere else. Two Python forms say exactly which folder
-they mean, so the tool rewrites them at the moment it moves the file (and only then, which is
-what keeps a second run from shifting them twice):
+When a file moves, such a line points somewhere else. These Python forms say exactly which
+folder they mean, so the tool rewrites them at the moment it moves the file (and only then,
+which is what keeps a second run from shifting them twice):
 
 - ``Path(__file__).resolve().parents[N]``
 - ``Path(__file__).resolve().parent.parent`` (a chain of two or more; the same as ``parents[N]``)
+- either of them on a name that holds the file or its folder, ``HERE.parent.parent`` after
+  ``HERE = Path(__file__).resolve().parent``, and mixed, ``parents[0].parent``
 
 The folder named is kept when the file is still below it after the move. ``.parent`` alone and
 ``parents[0]`` are the file's own folder: whether the neighbours it reaches moved with it is not
-knowable from the line, so those, every other ``__file__`` form, and the shell and TypeScript
-forms are listed by ``--self-paths`` for the work item to read.
+knowable from the line, so those, every other ``__file__`` form, and the TypeScript forms are
+listed by ``--self-paths`` for the work item to read. Shell: ``move_map/shell_refs.py``.
 """
 
 from __future__ import annotations
@@ -129,45 +131,70 @@ def _parents_index(node: cst.CSTNode) -> int | None:
     return int(element.value.value)
 
 
-def _is_form(node: cst.CSTNode) -> bool:
-    """One of the two forms, on ``__file__``. The walk does not look inside one."""
-    found = _parents_index(node) is not None or _parent_chain(node) is not None
-    return found and _mentions_file(node)
+def _form_depth(node: cst.CSTNode, names: Names) -> int | None:
+    """How far above the file a ``.parent`` chain or ``.parents[N]`` is; None for any other node.
+
+    A name in it counts only when it holds the file or the file's own folder: a name that
+    holds a folder further up is shifted where it is assigned, and means the same folder after.
+    """
+    if _parents_index(node) is None and _parent_chain(node) is None:
+        return None
+    return depth(node, names, through=1)
 
 
-def _shifted(node: cst.CSTNode, old: str, new: str) -> cst.CSTNode | None:
+def _shifted(node: cst.CSTNode, old: str, new: str, levels: int) -> cst.CSTNode | None:
     """The form pointing at the same folder from the file's new place, or None to leave it."""
+    moved = new_index(old, new, levels - 1)
+    change = 0 if moved is None else moved - (levels - 1)
+    if not change:
+        return None
     index = _parents_index(node)
     if isinstance(node, cst.Subscript) and index is not None:
-        moved = new_index(old, new, index)
-        if moved is None or moved == index:
+        if index + change < 0:
             return None
         element = cst.ensure_type(node.slice[0].slice, cst.Index)
-        number = element.with_changes(value=cst.Integer(str(moved)))
+        number = element.with_changes(value=cst.Integer(str(index + change)))
         return node.with_changes(slice=[node.slice[0].with_changes(slice=number)])
     chain = _parent_chain(node)
-    if chain is None:
+    if chain is None or chain[0] + change < 0:
         return None
-    length, base = chain
-    moved = new_index(old, new, length - 1)
-    if moved is None or moved == length - 1:
-        return None
-    for _ in range(moved + 1):
+    base = chain[1]
+    for _ in range(chain[0] + change):
         base = cst.Attribute(value=base, attr=cst.Name('parent'))
     return base
 
 
 def shift(source: str, old: str, new: str) -> str:
-    """Python source of a file moving from ``old`` to ``new``, the two exact forms rewritten."""
+    """Python source of a file moving from ``old`` to ``new``, the exact forms rewritten."""
     if '__file__' not in source or not old.endswith('.py'):
         return source
     try:
         module = cst.parse_module(source)
     except cst.ParserSyntaxError:
         return source
-    forms = [node for node in walk(module, stop_below=_is_form) if _is_form(node)]
-    moved = {node: new_node for node in forms if (new_node := _shifted(node, old, new)) is not None}
+    names = Names(module)
+    moved: dict[cst.CSTNode, cst.CSTNode] = {}
+
+    def stop(node: cst.CSTNode) -> bool:
+        levels = _form_depth(node, names)
+        after = None if levels is None else _shifted(node, old, new, levels)
+        if after is not None:
+            moved[node] = after
+        return levels is not None
+
+    for _node in walk(module, stop_below=stop):
+        pass
     return replace_all(module, moved).code if moved else source
+
+
+_BOUND = re.compile(r'^[ \t]*(\w+)[ \t]*(?::[^=\n]+)?=[^=\n]*__file__', re.M)
+
+
+def _python_form(text: str) -> re.Pattern[str]:
+    """Lines on ``__file__``, and lines that go up from a name assigned on such a line."""
+    names = '|'.join(sorted(set(_BOUND.findall(text))))
+    up = rf'|\b(?:{names})\b.*\.parents?\b|\bdirname\(.*\b(?:{names})\b' if names else ''
+    return re.compile(rf'__file__{up}')
 
 
 def listing(path: str, text: str) -> list[str]:
@@ -175,6 +202,8 @@ def listing(path: str, text: str) -> list[str]:
     form = next((form for suffix, form in LINE_FORMS.items() if path.endswith(suffix)), None)
     if form is None:
         return []
+    if path.endswith('.py'):
+        form = _python_form(text)
     return [
         f'{path}:{number}: {line.strip()}'
         for number, line in enumerate(text.splitlines(), start=1)

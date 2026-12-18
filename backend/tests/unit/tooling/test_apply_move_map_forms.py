@@ -148,8 +148,8 @@ TEXT_FORMS = [
         SCRIPT,
         ".pre-commit-config.yaml",
         "  entry: scripts/foo.sh\n  files: ^scripts/foo\\.sh$\n",
-        "  entry: scripts/dev/foo.sh\n  files: ^scripts/foo\\.sh$\n",
-        id="yaml entry is rewritten; a regular expression is not a path and is left (--check cannot see it)",
+        "  entry: scripts/dev/foo.sh\n  files: ^scripts/dev/foo\\.sh$\n",
+        id="yaml entry, and the same path written as a regular expression",
     ),
     pytest.param(
         SCRIPT,

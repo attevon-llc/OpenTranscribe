@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.auth.auth_settings import CONFIG_FALLBACK_LOG
 from app.auth.auth_settings import DynamicAuthSettings
 from app.auth.auth_settings import count_config_fallback
+from app.core.db_overload import reraise_db_overload
 from app.core.env import testing_mode
 
 logger = logging.getLogger(__name__)
@@ -174,7 +175,8 @@ def _read_effective_from_own_session(key: str) -> Any:
             return AuthConfigService.get_effective_config(db, key)
         finally:
             db.close()
-    except Exception:
+    except Exception as exc:
+        reraise_db_overload(exc)
         logger.warning(CONFIG_FALLBACK_LOG, key, "the .env value", exc_info=True)
         count_config_fallback()
         return None
@@ -211,7 +213,8 @@ def prime_process_auth_settings(db: Session, key: str) -> None:
         from app.auth.auth_config_service import AuthConfigService
 
         value = AuthConfigService.get_effective_config(db, key)
-    except Exception:
+    except Exception as exc:
+        reraise_db_overload(exc)
         logger.warning("Could not prime auth config '%s'; dropping the cache.", key, exc_info=True)
         clear_process_auth_settings_cache()
         return

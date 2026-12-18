@@ -70,7 +70,12 @@ def _run_reclaim(tmp_path: Path, *, rm_succeeds: bool, docker_available: bool) -
         "run_reclaim\n"
     )
     # bin_dir FIRST so the fake docker/rm are found ahead of the real ones.
-    env = {"HOME": str(tmp_path), "PATH": f"{bin_dir}:/usr/bin:/bin"}
+    # OT_HELPER_IMAGE comes from scripts/lib/common.sh, which opentr.sh sources first.
+    env = {
+        "HOME": str(tmp_path),
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "OT_HELPER_IMAGE": "helper:test",
+    }
     result = subprocess.run(
         ["bash", "-c", script],
         cwd=tmp_path,
@@ -120,5 +125,5 @@ def test_the_reclaim_snippet_extractor_finds_the_real_block():
     snippet = _extract_reclaim_snippet(source)
 
     assert "docker run --rm" in snippet
-    assert "$OT_HELPER_IMAGE" in snippet
+    assert "${OT_HELPER_IMAGE:?" in snippet
     assert 'rm -rf "$engine_dir"' in snippet

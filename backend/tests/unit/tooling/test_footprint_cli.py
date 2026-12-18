@@ -337,3 +337,158 @@ def test_footprint_set_refuses_an_unknown_name(tmp_path: Path) -> None:
     assert proc.returncode == 2, proc.stdout + proc.stderr
     assert "unknown footprint 'huge'" in proc.stderr
     assert "OT_FOOTPRINT" not in (root / ".env").read_text()
+
+
+# --- the installer: --footprint and auto ---------------------------------------------------------
+
+INSTALLER = REPO_ROOT / "setup-opentranscribe.sh"
+TEMPLATE = "REDIS_PASSWORD=x\nOPENSEARCH_JAVA_OPTS=-Xms4g -Xmx4g\n"
+MEASURED = (
+    "footprint\tlayout\tcpu_worker_concurrency\tio_worker_concurrency\tsearch_heap\t"
+    "engine_gpu_profile\tengine_cpu_profile\tflower\tdocs\tmin_ram_gb\tmin_vram_gb\tevidence\n"
+    "tiny\thome\t2\t4\t1g\t-\t-\t0\t0\t1\t0\trun\n"
+    "small\thome\t4\t8\t2g\t-\t-\t1\t1\t2\t12\trun\n"
+    "standard\tsplit\t-\t-\t-\t-\t-\t1\t1\t999999\t12\trun\n"
+)
+
+
+def install(
+    tmp_path: Path,
+    *,
+    fresh: bool,
+    footprint: str = "",
+    table: str | None = None,
+    vram_mib: int = 24576,
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    """Run the installer's own ``_write_footprint_setting`` over a downloaded tree."""
+    from tests.unit._shell_extract import extract_functions
+
+    root, env = tree(tmp_path)
+    (root / ".env").write_text(TEMPLATE, encoding="utf-8")
+    smi = tmp_path / "bin" / "nvidia-smi"
+    smi.write_text(f"#!/bin/bash\necho {vram_mib}\n", encoding="utf-8")
+    if table is not None:
+        (root / "deploy" / "footprints.tsv").write_text(table, encoding="utf-8")
+    snippet = (
+        "set -euo pipefail\nRED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''\n"
+        'print_success() { echo "OK $*"; }\nprint_error() { echo "ERR $*" >&2; }\n'
+        f'_FRESH_INSTALL="{"true" if fresh else "false"}"\nFOOTPRINT="{footprint}"\n'
+        'FORCE_CPU="false"\n'
+        + extract_functions(
+            INSTALLER,
+            [
+                "cpu_forced",
+                "_sed_env_inplace",
+                "_replace_env_value",
+                "_append_env_line",
+                "_upsert_env",
+                "_write_footprint_setting",
+            ],
+        )
+        + "\n_write_footprint_setting\n"
+    )
+    proc = subprocess.run(
+        ["bash", "-c", snippet],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    return proc, root / ".env"
+
+
+def test_auto_on_an_upgrade_writes_nothing(tmp_path: Path) -> None:
+    proc, env_file = install(tmp_path, fresh=False, table=MEASURED)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert env_file.read_text() == TEMPLATE
+
+
+def test_an_explicit_footprint_on_an_upgrade_writes_nothing_and_says_how(tmp_path: Path) -> None:
+    proc, env_file = install(tmp_path, fresh=False, footprint="small")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert env_file.read_text() == TEMPLATE
+    assert "footprint set small" in proc.stdout
+
+
+def test_auto_never_picks_on_an_unmeasured_need(tmp_path: Path) -> None:
+    """The shipped table says `unmeasured` for min_ram_gb: auto falls back to standard and says so."""
+    proc, env_file = install(tmp_path, fresh=True)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "OT_FOOTPRINT=standard\n" in env_file.read_text()
+    assert "not measured yet: standard small tiny" in proc.stderr, proc.stderr
+    assert "OPENSEARCH_JAVA_OPTS=-Xms4g" in env_file.read_text(), "standard keeps the template heap"
+
+
+def test_auto_picks_the_largest_measured_footprint_the_host_meets(tmp_path: Path) -> None:
+    proc, env_file = install(tmp_path, fresh=True, table=MEASURED, vram_mib=24576)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    text = env_file.read_text()
+    assert "OT_FOOTPRINT=small\n" in text
+    assert "\nOPENSEARCH_JAVA_OPTS=" not in "\n" + text, "the row's heap must apply"
+    assert "footprint auto: small" in proc.stderr
+
+
+def test_auto_without_gpu_memory_picks_tiny(tmp_path: Path) -> None:
+    proc, env_file = install(tmp_path, fresh=True, table=MEASURED, vram_mib=0)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "OT_FOOTPRINT=tiny\n" in env_file.read_text()
+
+
+def test_an_explicit_footprint_on_a_fresh_install_is_written(tmp_path: Path) -> None:
+    proc, env_file = install(tmp_path, fresh=True, footprint="tiny")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "OT_FOOTPRINT=tiny\n" in env_file.read_text()
+
+
+def test_an_unknown_footprint_stops_the_install(tmp_path: Path) -> None:
+    proc, env_file = install(tmp_path, fresh=True, footprint="huge")
+
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert "unknown footprint 'huge'" in proc.stderr
+    assert "OT_FOOTPRINT" not in env_file.read_text()
+
+
+def test_the_installer_embeds_no_copy_of_the_table() -> None:
+    text = INSTALLER.read_text(encoding="utf-8")
+    assert "min_ram_gb\tmin_vram_gb" not in text
+    assert "\ntiny\thome" not in text
+
+
+@pytest.mark.parametrize(("args", "rc"), [("--footprint ../x", 2), ("--footprint", 2)])
+def test_the_flag_parser_rejects_a_bad_value(args: str, rc: int) -> None:
+    from tests.unit._shell_extract import extract_functions
+
+    snippet = (
+        "RED=''; NC=''\n"
+        + extract_functions(INSTALLER, ["require_flag_value", "parse_installer_args"])
+        + f'\nparse_installer_args {args}\necho "FOOTPRINT=$FOOTPRINT"\n'
+    )
+    proc = subprocess.run(
+        ["bash", "-c", snippet], capture_output=True, text=True, timeout=60, check=False
+    )
+
+    assert proc.returncode == rc, proc.stdout + proc.stderr
+    assert "FOOTPRINT=" not in proc.stdout
+
+
+def test_the_flag_parser_takes_a_name() -> None:
+    from tests.unit._shell_extract import extract_functions
+
+    snippet = (
+        "RED=''; NC=''\n"
+        + extract_functions(INSTALLER, ["require_flag_value", "parse_installer_args"])
+        + '\nparse_installer_args --footprint tiny --cpu\necho "FOOTPRINT=$FOOTPRINT"\n'
+    )
+    proc = subprocess.run(
+        ["bash", "-c", snippet], capture_output=True, text=True, timeout=60, check=False
+    )
+
+    assert proc.stdout.strip() == "FOOTPRINT=tiny", proc.stdout + proc.stderr

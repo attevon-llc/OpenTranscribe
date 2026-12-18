@@ -14,6 +14,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Rule:
+    """A category of risky call, with the names that trigger it and the paths it applies to."""
+
     category: str
     names: frozenset[str]
     paths: tuple[str, ...]

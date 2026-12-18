@@ -7,14 +7,17 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 import requests
+from bench_common import sql_fill
 
 from bench_parallel.config import BACKEND_URL, DB_CONTAINER, DB_NAME, DB_USER
 
 
 def get_auth_token() -> str:
+    """Log in to the backend and return a bearer token, retrying transient failures."""
     email = os.environ.get('BENCHMARK_EMAIL', 'admin@example.com')
     password = os.environ.get('BENCHMARK_PASSWORD', 'password')
     last_exc: Exception | None = None
@@ -26,7 +29,7 @@ def get_auth_token() -> str:
                 timeout=30,
             )
             resp.raise_for_status()
-            return resp.json()['access_token']
+            return cast(str, resp.json()['access_token'])
         except requests.RequestException as e:
             last_exc = e
             if attempt < 4:
@@ -41,7 +44,7 @@ TOKEN_LIFETIME = 1200  # refresh every 20 min (tokens typically last 30 min)
 
 def get_valid_token() -> str:
     """Return a valid token, refreshing if needed."""
-    if time.time() < _token_cache['expires_at']:
+    if time.time() < float(_token_cache['expires_at']):
         return str(_token_cache['token'])
     token = get_auth_token()
     _token_cache['token'] = token
@@ -107,32 +110,33 @@ def get_benchmark_files(
     max_duration: int = 0,
 ) -> list[dict]:
     """Get the N longest completed files with actual data in storage."""
-    duration_filter = f'duration >= {min_duration}'
-    if max_duration > 0:
-        duration_filter += f' AND duration <= {max_duration}'
     rows = db_query(
-        f'SELECT uuid, filename, duration, file_size '
-        f'FROM media_file '
-        f"WHERE {duration_filter} AND file_size > 0 AND status = 'completed' "
-        f'ORDER BY duration DESC '
-        f'LIMIT {count}'
-    )
-    files = []
-    for row in rows:
-        files.append(
-            {
-                'uuid': row[0].strip(),
-                'filename': row[1].strip(),
-                'duration': float(row[2].strip()),
-                'file_size': int(row[3].strip()),
-            }
+        sql_fill(
+            'SELECT uuid, filename, duration, file_size FROM media_file '
+            'WHERE duration >= ${lo} AND (${hi} = 0 OR duration <= ${hi}) '
+            "AND file_size > 0 AND status = 'completed' "
+            'ORDER BY duration DESC LIMIT ${count}',
+            lo=min_duration,
+            hi=max(max_duration, 0),
+            count=count,
         )
-    return files
+    )
+    return [
+        {
+            'uuid': row[0].strip(),
+            'filename': row[1].strip(),
+            'duration': float(row[2].strip()),
+            'file_size': int(row[3].strip()),
+        }
+        for row in rows
+    ]
 
 
 def get_active_task_id(file_uuid: str) -> str:
     """Get the active_task_id for a file from the database."""
-    rows = db_query(f"SELECT active_task_id FROM media_file WHERE uuid = '{file_uuid}'")
+    rows = db_query(
+        sql_fill('SELECT active_task_id FROM media_file WHERE uuid = ${uuid}', uuid=file_uuid)
+    )
     if rows and rows[0][0].strip():
         return rows[0][0].strip()
     return ''
@@ -171,7 +175,7 @@ def get_file_status(token: str, file_uuid: str) -> str:
             timeout=10,
         )
         if resp.status_code == 200:
-            return resp.json().get('status', 'unknown')
+            return cast(str, resp.json().get('status', 'unknown'))
     except requests.RequestException:
         pass
     return 'unknown'
@@ -232,12 +236,12 @@ def upload_file(token: str, path: str, model: str = '') -> str:
         print(f'  UPLOAD FAILED: file not found {path}', file=sys.stderr)
         return ''
     h = hashlib.sha256()
-    with open(p, 'rb') as fh:
+    with Path(p).open('rb') as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b''):
             h.update(chunk)
     content_type = mimetypes.guess_type(p.name)[0] or 'application/octet-stream'
     try:
-        with open(p, 'rb') as fh:
+        with Path(p).open('rb') as fh:
             resp = requests.post(
                 f'{BACKEND_URL}/api/files',
                 headers={'Authorization': f'Bearer {token}', 'X-File-Hash': h.hexdigest()},

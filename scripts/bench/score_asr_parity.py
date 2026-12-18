@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Score an engine's words against a reference: WER, cpWER, WSER and word timing (issue #880).
+r"""Score an engine's words against a reference: WER, cpWER, WSER and word timing (issue #880).
 
 CPU only, no model, no network: it reads ``ot-parity-hyp/v1`` hypotheses and ``ot-parity-ref/v1``
 references and writes one ``ot-parity-score/v1`` file (see ``scripts/bench/parity/report.py`` for the
 metric names and units). Same inputs give byte-identical output.
 
-    python3 scripts/bench/score_asr_parity.py --hyp HYP_DIR --ref REF_DIR --out scores_asr.json \\
+    python3 scripts/bench/score_asr_parity.py --hyp HYP_DIR --ref REF_DIR --out scores_asr.json \
         [--recordings ES2004a,ES2004b]
 
 ``--normalizer whisper`` adds ``wer_whisper``: the WER after the Whisper English text normaliser
@@ -27,7 +27,7 @@ import sys
 from argparse import Namespace
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -44,12 +44,16 @@ def whisper_normalizer(spelling_path: Path) -> Callable[[str], str]:
     """``EnglishTextNormalizer`` (transformers) built on the spelling map in ``spelling_path``."""
     from transformers.models.whisper.english_normalizer import EnglishTextNormalizer
 
-    return EnglishTextNormalizer(json.loads(spelling_path.read_text(encoding='utf-8')))
+    normalizer: Callable[[str], str] = EnglishTextNormalizer(
+        json.loads(spelling_path.read_text(encoding='utf-8'))
+    )
+    return normalizer
 
 
 def score(
     system: str, pairs: dict[str, tuple[Reference, Hypothesis]], args: Namespace
 ) -> dict[str, Any]:
+    """Score the hypotheses against the references and return the report document."""
     normalise = None
     options: dict[str, Any] = {}
     if args.normalizer == 'whisper':
@@ -65,13 +69,16 @@ def score(
         rid: asr_metrics.count_recording(ref, hyp, normalise, args.tcpwer_collar)
         for rid, (ref, hyp) in pairs.items()
     }
-    return report.score_document(
-        'asr',
-        system,
-        aggregate=asr_metrics.summarize(list(counts.values())),
-        recordings={rid: asr_metrics.summarize([c]) for rid, c in counts.items()},
-        regions={rid: c.region for rid, c in counts.items()},
-        options=options or None,
+    return cast(
+        dict[str, Any],
+        report.score_document(
+            'asr',
+            system,
+            aggregate=asr_metrics.summarize(list(counts.values())),
+            recordings={rid: asr_metrics.summarize([c]) for rid, c in counts.items()},
+            regions={rid: c.region for rid, c in counts.items()},
+            options=options or None,
+        ),
     )
 
 
@@ -96,7 +103,8 @@ def add_args(ap: Any) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    return run(__doc__ or '', argv, score, extra_args=add_args)
+    """Run the ASR parity scorer and return its exit code."""
+    return cast(int, run(__doc__ or '', argv, score, extra_args=add_args))
 
 
 if __name__ == '__main__':

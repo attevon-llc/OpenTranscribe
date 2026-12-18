@@ -16,8 +16,10 @@ replacement landed.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from typing import cast
 
 import libcst as cst
+from libcst import CSTNodeT
 from libcst.metadata import Assignment, MetadataWrapper, Scope, ScopeProvider
 
 #: (the node as parsed, the same node with its children rewritten) -> the node to put there.
@@ -44,8 +46,8 @@ class _Swap(cst.CSTTransformer):
         super().__init__()
         self.new_for = new_for
 
-    def on_leave(self, original_node: cst.CSTNode, updated_node: cst.CSTNode) -> cst.CSTNode:
-        return self.new_for(original_node, updated_node)
+    def on_leave(self, original_node: CSTNodeT, updated_node: CSTNodeT) -> CSTNodeT:
+        return cast(CSTNodeT, self.new_for(original_node, updated_node))
 
 
 def swap(module: cst.Module, new_for: NewFor) -> cst.Module:

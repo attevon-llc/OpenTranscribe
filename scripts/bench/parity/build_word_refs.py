@@ -57,6 +57,7 @@ _BUILDERS: dict[str, tuple[Callable[..., dict[str, Any]], Path]] = {
 
 
 def manifest_rows(manifest: Path, corpora: list[str]) -> list[dict[str, str]]:
+    """Return manifest rows for the chosen corpora, sorted by dataset and meeting id."""
     with manifest.open(encoding='utf-8', newline='') as fh:
         rows = [r for r in csv.DictReader(fh, delimiter='\t') if r['dataset'] in corpora]
     return sorted(rows, key=lambda r: (r['dataset'], r['meeting_id']))
@@ -154,6 +155,7 @@ def _finish(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Build the word reference files for the requested corpora and return an exit code."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument('--corpus', choices=['ami', 'icsi', 'karpathy', 'all'], default='all')
     ap.add_argument('--karpathy-dir', type=Path, default=KARPATHY_DIR)

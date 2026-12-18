@@ -34,6 +34,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from types import ModuleType
+from typing import cast
 
 # scripts/ is sys.path[0] when this file runs as a script (and the tests put it there).
 from bench_parallel.checkout import main_checkout
@@ -91,7 +92,8 @@ PIPELINE_ARGS: list[str] = []
 
 
 def log(msg: str) -> None:
-    print(f'[{datetime.now():%H:%M:%S}] {msg}', flush=True)
+    """Print a timestamped progress line."""
+    print(f'[{datetime.now().astimezone():%H:%M:%S}] {msg}', flush=True)
 
 
 # ---------------------------------------------------------------------------
@@ -102,6 +104,8 @@ FORBIDDEN_GPUS = forbidden_gpus_from_env(os.environ)
 
 @dataclass
 class Phase:
+    """One benchmark phase: its mode, profile, GPU and concurrency sweep."""
+
     name: str
     mode: str  # solo | gpu-scale
     profile: str
@@ -143,6 +147,15 @@ def run(
     capture: bool = False,
     timeout: int | None = None,
 ) -> subprocess.CompletedProcess:
+    """Run a command and return the completed process.
+
+    Args:
+        cmd: Argument vector.
+        env: Extra environment variables layered over the current one.
+        check: Raise on a non-zero exit.
+        capture: Capture stdout and stderr as text.
+        timeout: Seconds before the command is abandoned.
+    """
     full_env = {**os.environ, **(env or {})}
     return subprocess.run(
         cmd,
@@ -163,6 +176,7 @@ def compose(
     check: bool = True,
     capture: bool = False,
 ) -> subprocess.CompletedProcess:
+    """Run a ``docker compose`` action against the given overlay files and profile."""
     cmd = ['docker', 'compose', '-p', PROJECT]
     for f in files:
         cmd += ['-f', f]
@@ -304,9 +318,7 @@ def build_subset(tier: str, dest: Path) -> tuple[Path, int, float]:
     mixed: list[int] = []
     order = sorted(tiers)
     while any(tiers[t] for t in order):
-        for t in order:
-            if tiers[t]:
-                mixed.append(tiers[t].pop(0))
+        mixed.extend(tiers[t].pop(0) for t in order if tiers[t])
 
     subset = {
         'version': corpus.get('version'),
@@ -327,6 +339,7 @@ def build_subset(tier: str, dest: Path) -> tuple[Path, int, float]:
 # Pre-flight
 # ---------------------------------------------------------------------------
 def preflight(skip_build: bool, devices: set[int]) -> None:
+    """Refuse to start unless the corpus exists and the target GPUs are idle."""
     log('===== PRE-FLIGHT =====')
     if not CORPUS.exists():
         sys.exit(f'FATAL: corpus not found: {CORPUS}')
@@ -480,24 +493,29 @@ def wait_auth(timeout: int = 240) -> None:
 # All-GPU sampler (captures both cards for the whole level)
 # ---------------------------------------------------------------------------
 class AllGpuSampler:
+    """Background sampler that logs per-GPU memory, utilisation, temperature and power to CSV."""
+
     def __init__(self, out_csv: Path, interval: float = 2.0):
+        """Set the output CSV path and sampling interval."""
         self.out_csv = out_csv
         self.interval = interval
         self._stop = threading.Event()
         self._t: threading.Thread | None = None
 
     def start(self) -> None:
+        """Start the sampling thread."""
         self._stop.clear()
         self._t = threading.Thread(target=self._run, daemon=True)
         self._t.start()
 
     def stop(self) -> None:
+        """Stop the sampling thread and wait for it to finish."""
         self._stop.set()
         if self._t:
             self._t.join(timeout=5)
 
     def _run(self) -> None:
-        with open(self.out_csv, 'w') as f:
+        with Path(self.out_csv).open('w') as f:
             f.write('elapsed_s,gpu,mem_used_mb,util_pct,temp_c,power_w\n')
             t0 = time.time()
             while not self._stop.is_set():
@@ -604,23 +622,27 @@ def check_forbidden(selected: list[Phase]) -> None:
 
 
 def files_and_profile(mode: str) -> tuple[list[str], str]:
+    """Return the compose overlay files and profile for a benchmark mode."""
     if mode == 'gpu-scale':
         return GPU_SCALE_FILES, 'gpu-scale'
     return BASE_FILES, ''
 
 
 def gpu_workers_for(mode: str) -> list[str]:
+    """Return the GPU worker container names for a benchmark mode."""
     if mode == 'gpu-scale':
         return [f'{PROJECT}-celery-worker-gpu-scaled', f'{PROJECT}-celery-worker']
     return [f'{PROJECT}-celery-worker']
 
 
 def stats_containers_for(mode: str) -> list[str]:
+    """Return the containers whose resource use is sampled for a mode."""
     base = [f'{PROJECT}-celery-cpu-worker']
     return gpu_workers_for(mode) + base
 
 
 def oom_detected(gpu_workers: list[str]) -> bool:
+    """Return whether any GPU worker logged an out-of-memory or CUDA error."""
     for w in gpu_workers:
         logs = run(['docker', 'logs', '--tail', '500', w], check=False, capture=True)
         blob = (logs.stdout + logs.stderr).lower()
@@ -658,13 +680,17 @@ def fetch_provenance() -> list[list[str]]:
         from bench_parallel import backend_api
     finally:
         sys.path.remove(str(REPO / 'scripts'))
-    return backend_api.db_query(
-        "SELECT COALESCE(diarization_provider, '') FROM media_file "
-        "WHERE status = 'completed' AND NOT diarization_disabled"
+    return cast(
+        list[list[str]],
+        backend_api.db_query(
+            "SELECT COALESCE(diarization_provider, '') FROM media_file "
+            "WHERE status = 'completed' AND NOT diarization_disabled"
+        ),
     )
 
 
 def exit_on_fallback() -> None:
+    """Abort the run if any level fell back to PyAnnote."""
     if FALLBACK_LEVELS:
         log(
             f'FATAL: {len(FALLBACK_LEVELS)} level(s) fell back to PyAnnote and are recorded '
@@ -676,6 +702,7 @@ def exit_on_fallback() -> None:
 def run_level(
     phase: Phase, conc: int, corpus_path: Path, n_files: int, dual_a6000: int, dual_ti: int
 ) -> dict | None:
+    """Run one concurrency level of a phase and return its metrics, or ``None`` when skipped."""
     label = phase.name if (phase.sequential or phase.mode != 'solo') else f'{phase.name}_conc{conc}'
     outdir = OUTROOT / label
     if (outdir / 'metrics.json').exists():
@@ -774,9 +801,10 @@ def run_level(
 # Results bookkeeping
 # ---------------------------------------------------------------------------
 def record_result(phase: str, label: str, conc: int, gpu: int, batch: dict, stable: str) -> None:
+    """Append one result row to the results TSV."""
     OUTROOT.mkdir(parents=True, exist_ok=True)
     new = not RESULTS_TSV.exists()
-    with open(RESULTS_TSV, 'a') as f:
+    with Path(RESULTS_TSV).open('a') as f:
         if new:
             f.write(
                 'phase\tlabel\tconc\tgpu\trtf\tvram_peak_mb\tcpu_pct_avg\tram_mb_avg\t'
@@ -846,6 +874,7 @@ def best_conc(phase: str, ceiling: int, fallback: int) -> int:
 # Main
 # ---------------------------------------------------------------------------
 def main() -> None:
+    """Parse the tier and phase options and run the selected benchmark phases."""
     ap = argparse.ArgumentParser(description='End-to-end engine benchmark orchestrator')
     tier = ap.add_mutually_exclusive_group()
     tier.add_argument(

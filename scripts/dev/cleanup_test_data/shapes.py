@@ -11,6 +11,8 @@ from typing import NamedTuple
 
 
 class MediaFilenameSpec(NamedTuple):
+    """A registered test filename shape: a coarse SQL prefix plus the precise regex."""
+
     label: str
     sql_prefix: str  # coarse LIKE pre-filter, escaped for `ESCAPE '\'`
     shape: re.Pattern[str]  # precise shape check applied in Python
@@ -82,7 +84,7 @@ INJECTED_TEST_SEED_SHAPE = re.compile(r'(pytest(-synth|-searchqual)?|e2e-owned)-
 
 #: name/title-prefix + <8hex> shape, one entry per non-media resource type.
 NAME_PREFIX_SPECS: dict[str, tuple[str, str]] = {
-    # label: (table, column)
+    # keyed by label; each value names the table and the column
     'collection': ('collection', 'name'),
     'tag': ('tag', 'name'),
     'watch_source': ('watch_source', 'name'),
@@ -144,7 +146,9 @@ def organization_matches_shape(name: str | None, external_org_id: str | None) ->
 
 
 def _name_matches_shape(name: str, prefixes: list[str], resource: str | None = None) -> bool:
-    """A registered prefix followed somewhere by an 8-hex-char uniquifier — never a
+    """Return True when a name is a registered prefix plus an 8-hex-char uniquifier.
+
+    Never a
     bare prefix match, so a human-created ``e2e-tag-notes`` (no hex suffix) survives.
     ``resource`` additionally admits that resource's FULL-match legacy shapes.
     """

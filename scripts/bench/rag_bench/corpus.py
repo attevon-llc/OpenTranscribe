@@ -18,6 +18,7 @@ PASSAGE_LOADERS = {
 
 
 def resolve_user_id(email: str) -> int:
+    """Return the database id of the user with ``email``."""
     from sqlalchemy import select
     from sqlalchemy.orm import Session
 

@@ -86,9 +86,10 @@ def estimate_offset(vendor: Sequence[Span], ours: Sequence[Span]) -> dict[str, f
     n = int(math.ceil(end / GRID_S))
     v, o = _raster(vendor, n), _raster(ours, n)
     lags = range(-int(MAX_SHIFT_S / GRID_S), int(MAX_SHIFT_S / GRID_S) + 1)
-    scores = []
-    for lag in lags:
-        scores.append(float(v[: n - lag] @ o[lag:]) if lag >= 0 else float(v[-lag:] @ o[: n + lag]))
+    scores = [
+        float(v[: n - lag] @ o[lag:]) if lag >= 0 else float(v[-lag:] @ o[: n + lag])
+        for lag in lags
+    ]
     best = int(np.argmax(scores))
     shift = list(lags)[best] * GRID_S
     return {

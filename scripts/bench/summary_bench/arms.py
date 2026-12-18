@@ -36,6 +36,7 @@ class Arm:
     merge_rules: str = field(repr=False)
 
     def __post_init__(self) -> None:
+        """Reject arms with empty names or rules that do not start with a space."""
         if not self.name or not self.name.strip():
             raise HarnessError('an arm needs a non-empty name')
         for label, text in (('scope_rules', self.scope_rules), ('merge_rules', self.merge_rules)):

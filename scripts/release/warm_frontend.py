@@ -20,6 +20,12 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from http_only import HttpRequest, http_opener
+
+_HTTP_OPENER = http_opener()
+
+
 DEFAULT_ROUTES_DIR = Path(__file__).resolve().parents[2] / 'frontend' / 'src' / 'routes'
 
 
@@ -44,10 +50,7 @@ def discover_routes(routes_dir: Path) -> list[str]:
 
 def _get_json(url: str, *, data: bytes | None = None, headers: dict[str, str] | None = None) -> Any:
     """Fetch *url* and decode its JSON body; refuses anything but an http(s) URL."""
-    if urllib.parse.urlsplit(url).scheme not in ('http', 'https'):
-        raise ValueError(f'refusing a non-HTTP URL: {url}')
-    req = urllib.request.Request(url, data=data, headers=headers or {})  # scheme checked above
-    with urllib.request.urlopen(req, timeout=30) as resp:  # scheme checked above
+    with _HTTP_OPENER.open(HttpRequest(url, data=data, headers=headers), timeout=30) as resp:
         return json.load(resp)
 
 
@@ -66,6 +69,7 @@ def _first_file_id(api: str, token: str) -> str | None:
 
 
 def main() -> int:
+    """Warm the frontend build cache so later stages start fast."""
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', required=True, help='frontend URL')
     ap.add_argument('--api', required=True, help='backend URL')

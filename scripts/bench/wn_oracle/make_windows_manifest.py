@@ -8,11 +8,11 @@
 #   "onnxruntime==1.32.0",
 # ]
 # ///
-"""Build ``docs/results/benchmark-corpus/wn_oracle_windows.json``: the O20 and O200 window sets (WN 3.1).
+r"""Build ``docs/results/benchmark-corpus/wn_oracle_windows.json``: the O20 and O200 window sets (WN 3.1).
 
-    uv run scripts/bench/wn_oracle/make_windows_manifest.py \\
-        --datasets /mnt/nas/datasets/speech \\
-        --karpathy <main checkout>/backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU \\
+    uv run scripts/bench/wn_oracle/make_windows_manifest.py \
+        --datasets /mnt/nas/datasets/speech \
+        --karpathy <main checkout>/backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU \
         --out docs/results/benchmark-corpus/wn_oracle_windows.json [--lid-clips DIR]
 
 CPU only (Silero VAD through onnxruntime). The datasets and the Karpathy files are read, never
@@ -44,6 +44,7 @@ CLIP30_SAMPLES = 30 * SR
 
 
 def entry(source: str, index: int | None, ranges: list[list[int]]) -> dict:
+    """Return one manifest entry for a window (or a whole source) with its sample ranges."""
     return {
         'source': source,
         'window': index,
@@ -53,6 +54,7 @@ def entry(source: str, index: int | None, ranges: list[list[int]]) -> dict:
 
 
 def ami_sources(datasets: Path) -> dict[str, Path]:
+    """Return the audio path of each AMI dev meeting, checking they are in the dev split."""
     with (datasets / 'MANIFEST.tsv').open(encoding='utf-8', newline='') as fh:
         rows = {
             r['meeting_id']: r for r in csv.DictReader(fh, delimiter='\t') if r['dataset'] == 'ami'
@@ -64,6 +66,7 @@ def ami_sources(datasets: Path) -> dict[str, Path]:
 
 
 def source_record(path: Path, root: str, base: Path, windowed: dict | None) -> dict:
+    """Return the manifest record of a source audio file, with its hash and decoded size."""
     return {
         'root': root,
         'audio': path.relative_to(base).as_posix(),
@@ -74,6 +77,7 @@ def source_record(path: Path, root: str, base: Path, windowed: dict | None) -> d
 
 
 def main() -> None:
+    """Write the windows manifest for the oracle sources."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

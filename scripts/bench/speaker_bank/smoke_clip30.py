@@ -45,6 +45,7 @@ def _clipped_rttm(path: Path, out: Path) -> None:
 
 
 def main() -> int:
+    """Run the bank end to end on the 30 second clip in a throw-away bank."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument('--keep', action='store_true', help='keep the throw-away bank')
     args = ap.parse_args()

@@ -38,10 +38,12 @@ def spec_name(spec: Path) -> str:
 
 
 def spec_hash(spec: Path) -> str:
+    """Return the SHA-256 of a diagram spec file."""
     return hashlib.sha256(spec.read_bytes()).hexdigest()
 
 
 def stamp_of(html: Path) -> str | None:
+    """Return the spec hash stamped into a generated HTML diagram, or None when absent."""
     found = STAMP.findall(html.read_text(encoding='utf-8', errors='replace'))
     return found[-1] if found else None
 
@@ -64,9 +66,11 @@ def find_drift(spec_dir: Path = SPEC_DIR, html_dir: Path = HTML_DIR) -> list[str
             problems.append(
                 f'{name}: {spec.name} changed since {html.name} was rendered; {REGENERATE}'
             )
-    for html in sorted(html_dir.glob('*.html')):
-        if html.stem not in specs:
-            problems.append(f'{html.stem}: {html.name} has no spec in {spec_dir} (orphan render)')
+    problems.extend(
+        f'{html.stem}: {html.name} has no spec in {spec_dir} (orphan render)'
+        for html in sorted(html_dir.glob('*.html'))
+        if html.stem not in specs
+    )
     return problems
 
 
@@ -107,6 +111,7 @@ def selftest() -> list[str]:
 
 
 def main() -> int:
+    """Report diagrams whose spec changed after the HTML was generated."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--selftest', action='store_true', help='run the must-fire cases')
     args = parser.parse_args()

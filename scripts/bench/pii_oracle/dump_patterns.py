@@ -57,7 +57,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -89,7 +89,7 @@ def _bootstrap() -> None:
     import tldextract
 
     snapshot_only = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
-    tldextract.extract = snapshot_only  # the email recognizer calls tldextract.extract
+    vars(tldextract)['extract'] = snapshot_only  # the email recognizer calls tldextract.extract
 
 
 def _v070_turns() -> list[dict[str, str]]:
@@ -120,7 +120,7 @@ def set_units(name: str) -> list[dict[str, str]]:
     import adversarial
 
     if name == 'adv':
-        return adversarial.texts()
+        return cast(list[dict[str, str]], adversarial.texts())
     if name == 'b3v070':
         return _v070_turns()
     import oracle_pii_units as units
@@ -128,16 +128,16 @@ def set_units(name: str) -> list[dict[str, str]]:
     if name == 'gliner':
         import gliner_fake
 
-        return gliner_fake.texts(units.set_units('pii300')[1])
+        return cast(list[dict[str, str]], gliner_fake.texts(units.set_units('pii300')[1]))
 
-    return units.set_units(name)[1]
+    return cast(list[dict[str, str]], units.set_units(name)[1])
 
 
 def chunks(units: list[dict[str, str]], size: int) -> list[dict[str, Any]]:
     """Cut ``units`` into chunks of ``size`` characters."""
     import oracle_common as oc
 
-    return oc.chunked(units, size)
+    return cast(list[dict[str, Any]], oc.chunked(units, size))
 
 
 def _row(result: Any) -> list[Any]:
@@ -280,8 +280,7 @@ def analyse_gliner() -> tuple[list[dict[str, Any]], dict[str, Any]]:
 def analyse_real(names: list[str]) -> dict[str, Any]:
     """Every set in ``names`` through the app's analyzer with the real GLiNER (module docs)."""
     import gliner_real
-
-    from app.services.redaction.detectors import pii_presidio
+    import v070_analyzer
 
     model = gliner_real.load()
     out: dict[str, Any] = {'sets': {}, 'timing': {}}
@@ -292,7 +291,7 @@ def analyse_real(names: list[str]) -> dict[str, Any]:
         for name in names:
             rows = []
             app_seconds = 0.0
-            for chunk in chunks(set_units(name), pii_presidio._MAX_CHARS):
+            for chunk in chunks(set_units(name), v070_analyzer.MAX_CHARS):
                 first = len(model.calls)
                 started = time.perf_counter()
                 full.analyze(text=chunk['text'], language='en')
@@ -357,21 +356,19 @@ def phones() -> list[dict[str, Any]]:
     import phonenumbers
 
     regions = ('US', 'GB', 'DE', 'FR', 'IL', 'IN', 'CA', 'BR')
-    out = []
-    for text in adversarial.phone_inputs():
-        out.append(
-            {
-                'text': text,
-                'matches': {
-                    region: [
-                        [m.start, m.end]
-                        for m in phonenumbers.PhoneNumberMatcher(text, region, leniency=1)
-                    ]
-                    for region in regions
-                },
-            }
-        )
-    return out
+    return [
+        {
+            'text': text,
+            'matches': {
+                region: [
+                    [m.start, m.end]
+                    for m in phonenumbers.PhoneNumberMatcher(text, region, leniency=1)
+                ]
+                for region in regions
+            },
+        }
+        for text in adversarial.phone_inputs()
+    ]
 
 
 def _write(path: Path, data: Any) -> str:

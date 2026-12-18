@@ -112,7 +112,7 @@ def _chunk_vectors(
         raw = pooling.vbx_weighted(
             tensors['embeddings'], tensors['train_chunk_idx'], tensors['train_speaker_idx'],
             tensors['vbx_gamma'], tensors['vbx_pi'],
-        )  # fmt: skip
+        )  # fmt: skip # hand-wrapped call kept readable
         raw = _unit(raw, where)
         valid = np.linalg.norm(raw, axis=1) > 0
     else:
@@ -153,7 +153,7 @@ def _load_chunk(layout: Layout, key_id: str, pool: str, recs: list[Recording]) -
                     rec.key, row['sys_speaker'], info.get('participant_id'),
                     float(info.get('speech_s', 0.0)), float(info.get('purity', 0.0)), vectors[i],
                 )
-            )  # fmt: skip
+            )  # fmt: skip # hand-wrapped call kept readable
     return out
 
 
@@ -177,7 +177,7 @@ def _load_speaker(layout: Layout, key_id: str, recs: list[Recording]) -> list[Sp
                     rec.key, label, row.get('participant_id'), float(row.get('speech_s') or 0.0),
                     float(row.get('map_purity', 1.0)), vectors[row['row']],
                 )
-            )  # fmt: skip
+            )  # fmt: skip # hand-wrapped call kept readable
     return out
 
 

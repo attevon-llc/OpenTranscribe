@@ -39,8 +39,8 @@ DETERMINISM_BEAMS = '1,5'
 def _cold_models_dir(where: Where) -> Path:
     """What a cold start evicts: the engine's models directory, or the main checkout's model cache."""
     if where.spec.is_v070:
-        return main_checkout() / 'models'
-    return where.worktree / '.fresh' / where.spec.fresh_name / 'engine' / 'models'
+        return Path(main_checkout()) / 'models'
+    return Path(where.worktree) / '.fresh' / str(where.spec.fresh_name) / 'engine' / 'models'
 
 
 def _first_transcript_steps(where: Where, number: int) -> tuple[list[Step], Path]:
@@ -263,4 +263,4 @@ def programme_session(
     out: Callable[[str], None] = print,
 ) -> int:
     """One cold-start, component or determinism leg."""
-    return run_tool_session(window, session, opts, out, BUILDERS)
+    return int(run_tool_session(window, session, opts, out, BUILDERS))

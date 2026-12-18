@@ -23,6 +23,7 @@ from __future__ import annotations
 import sys
 import time
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gender_sets
@@ -40,7 +41,7 @@ def _set_inputs(names: str) -> list[Path]:
     }
     bank = data.BankPaths(store.Layout(store.default_root().resolve()))
     out = oc.inputs_dir() / 'gender' / names.replace(',', '+')
-    return gender_sets.build_inputs(list(recordings.values()), bank, out)
+    return cast(list[Path], gender_sets.build_inputs(list(recordings.values()), bank, out))
 
 
 def extract_audio_segment_np(source: str, start: float, duration: float):
@@ -86,6 +87,7 @@ def extract_audio_segment_np(source: str, start: float, duration: float):
 
 
 def main() -> int:
+    """Compute the gender classifier oracle outputs and return the exit status."""
     parser = oc.base_parser(__doc__ or '')
     parser.add_argument('--set', help='comma list of speaker bank recording sets (default: B3)')
     args = parser.parse_args()
@@ -204,7 +206,7 @@ def main() -> int:
     oc.run_cached(
         oracle='gender', model_id='gender', inputs=paths, script=__file__, args=args,
         compute=compute,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     return 0
 
 

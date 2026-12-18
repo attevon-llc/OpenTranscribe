@@ -37,12 +37,12 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserUpdate
-from app.services.account_security_service import assert_password_auth_possible
-from app.services.account_security_service import audit_password_change
-from app.services.account_security_service import enforce_password_policy
-from app.services.account_security_service import notify_email_changed
-from app.services.account_security_service import reissue_current_session
-from app.services.account_security_service import revoke_all_sessions
+from app.services.accounts.account_security_service import assert_password_auth_possible
+from app.services.accounts.account_security_service import audit_password_change
+from app.services.accounts.account_security_service import enforce_password_policy
+from app.services.accounts.account_security_service import notify_email_changed
+from app.services.accounts.account_security_service import reissue_current_session
+from app.services.accounts.account_security_service import revoke_all_sessions
 
 logger = logging.getLogger(__name__)
 

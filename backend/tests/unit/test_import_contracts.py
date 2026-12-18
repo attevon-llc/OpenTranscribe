@@ -112,8 +112,8 @@ PLANTS = [
     ),
     pytest.param(
         "app/models/_probe.py",
-        "def f():\n    from app.services.minio_service import upload_file\n    return upload_file\n",
-        "app/services/minio_service.py",
+        "def f():\n    from app.services.storage.minio_service import upload_file\n    return upload_file\n",
+        "app/services/storage/minio_service.py",
         {C_MODELS, C_LAYERS},
         id="models-to-services",
     ),
@@ -191,13 +191,13 @@ def test_schemas_sit_above_models_in_the_layer_order() -> None:
 
 
 def test_stale_ignore_fails_the_contract() -> None:
-    # app.models.user_llm_settings -> app.services.bedrock_settings is an ignored edge.
+    # app.models.user_llm_settings -> app.services.llm.bedrock_settings is an ignored edge.
     # Removing the import in the copy makes the ignore stale, which must be an error,
     # not a silent pass.
     with _backend_copy() as root:
         target = root / "app/models/user_llm_settings.py"
         source = target.read_text()
-        import_line = "from app.services.bedrock_settings import public_view"
+        import_line = "from app.services.llm.bedrock_settings import public_view"
         assert import_line in source
         target.write_text(source.replace(import_line, "public_view = str"))
         result = _run(root)
@@ -205,4 +205,4 @@ def test_stale_ignore_fails_the_contract() -> None:
     assert result.returncode != 0, output
     flat = " ".join(output.split())  # the CLI wraps long lines
     assert "No matches for ignored import" in flat, output
-    assert "app.models.user_llm_settings -> app.services.bedrock_settings" in flat, output
+    assert "app.models.user_llm_settings -> app.services.llm.bedrock_settings" in flat, output

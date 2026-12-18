@@ -25,7 +25,7 @@ from fixtures.engine_served import serve
 
 from app.models import UserSetting
 from app.models.user_asr_settings import UserASRSettings
-from app.services.pipeline_plan import ISSUE_MESSAGES
+from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 from tests.helpers import detail_dict
 
 _ASR = "/api/asr-settings"

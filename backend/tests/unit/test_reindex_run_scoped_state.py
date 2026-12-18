@@ -174,9 +174,9 @@ def redis(monkeypatch) -> _FakeRedis:
     monkeypatch.setattr(reindex_run_state, "get_redis", lambda: fake)
     monkeypatch.setattr(reindex_run_state, "send_ws_event", lambda *a, **k: None)
     monkeypatch.setattr(reindex_completion, "send_ws_event", lambda *a, **k: None)
-    monkeypatch.setattr("app.services.progress_tracker.ProgressTracker", _FakeTracker)
+    monkeypatch.setattr("app.services.jobs.progress_tracker.ProgressTracker", _FakeTracker)
     monkeypatch.setattr(
-        "app.services.progress_tracker.emit_progress_notification", lambda *a, **k: None
+        "app.services.jobs.progress_tracker.emit_progress_notification", lambda *a, **k: None
     )
     return fake
 

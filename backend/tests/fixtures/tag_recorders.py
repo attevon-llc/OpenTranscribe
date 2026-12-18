@@ -14,11 +14,11 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
-from app.services.tag_catalog import TagCatalog
-from app.services.tag_operations import TagMutations
-from app.services.tag_scope import TagScope
-from app.services.tag_scope import TagWriteRights
-from app.services.tag_service import TagChange
+from app.services.tags.tag_catalog import TagCatalog
+from app.services.tags.tag_operations import TagMutations
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_scope import TagWriteRights
+from app.services.tags.tag_service import TagChange
 from fixtures.auth_read_commit import is_auth_read_commit
 from fixtures.media_rows import add_collection_share
 

@@ -23,8 +23,8 @@ from app.services.chat.trace import QueryStage
 from app.services.chat.trace import TraceRecorder
 from app.services.chat.trace import emit as emit_trace
 from app.services.chat.turn import _check_cancelled
-from app.services.llm_budget import LLMBudgetExceededError
-from app.services.llm_service import LLMEndpointBlockedError
+from app.services.llm.llm_budget import LLMBudgetExceededError
+from app.services.llm.llm_service import LLMEndpointBlockedError
 from app.services.search.space_routing import resolve
 
 if TYPE_CHECKING:
@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from app.services.chat.recurrence import RecurrenceResult
     from app.services.chat.retrieval import RetrievalResult
     from app.services.chat.router import Route
-    from app.services.llm_types import ChatPrepLLM
+    from app.services.llm.llm_types import ChatPrepLLM
 
 logger = logging.getLogger(__name__)
 

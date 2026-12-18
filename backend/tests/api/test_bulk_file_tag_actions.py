@@ -22,19 +22,19 @@ from sqlalchemy import text
 
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services.platform_access import TenancyMode
-from app.services.platform_bypass import PlatformBypass
-from app.services.tag_bulk import ADD_TAG_ACTION
-from app.services.tag_bulk import CHANGED_OUTCOMES
-from app.services.tag_bulk import REMOVE_TAG_ACTION
-from app.services.tag_bulk import REQUIRED_PERMISSION
-from app.services.tag_bulk import TAG_ACTIONS
-from app.services.tag_bulk import BulkTagger
-from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_bulk import BulkTagResult
-from app.services.tag_scope import TagScope
-from app.services.tag_service import InvalidTagNameError
-from app.services.tag_service import TagResolver
+from app.services.access.platform_access import TenancyMode
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.tags.tag_bulk import ADD_TAG_ACTION
+from app.services.tags.tag_bulk import CHANGED_OUTCOMES
+from app.services.tags.tag_bulk import REMOVE_TAG_ACTION
+from app.services.tags.tag_bulk import REQUIRED_PERMISSION
+from app.services.tags.tag_bulk import TAG_ACTIONS
+from app.services.tags.tag_bulk import BulkTagger
+from app.services.tags.tag_bulk import BulkTagOutcome
+from app.services.tags.tag_bulk import BulkTagResult
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_service import InvalidTagNameError
+from app.services.tags.tag_service import TagResolver
 
 BULK = "/api/files/management/bulk-action"
 ROUTE_MODULE = "app.api.endpoints.files.bulk_actions"

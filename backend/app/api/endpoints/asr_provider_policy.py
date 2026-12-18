@@ -34,9 +34,9 @@ from app.schemas.asr_provider_policy import ProviderPolicyEntry
 from app.schemas.asr_provider_policy import ProviderPolicyResponse
 from app.schemas.asr_provider_policy import ProviderPolicyUpdate
 from app.schemas.asr_provider_policy import SharedCredential
-from app.services import asr_provider_policy as policy_service
-from app.services.asr_config_queries import list_admin_shared_asr_configs
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.asr import asr_provider_policy as policy_service
+from app.services.asr.asr_config_queries import list_admin_shared_asr_configs
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

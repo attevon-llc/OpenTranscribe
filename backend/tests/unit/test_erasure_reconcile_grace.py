@@ -9,11 +9,11 @@ from datetime import timedelta
 import pytest
 
 from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
-from app.services import erasure_ledger_service as ledger
-from app.services import gdpr_erasure_service
-from app.services import scheduled_erasure_service as executor
-from app.services import self_erasure_service as service
-from app.services.system_settings_service import set_setting
+from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import gdpr_erasure_service
+from app.services.privacy import scheduled_erasure_service as executor
+from app.services.privacy import self_erasure_service as service
+from app.services.system.system_settings_service import set_setting
 from tests.audit_maintenance import audit_maintenance
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)

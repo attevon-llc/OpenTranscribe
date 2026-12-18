@@ -16,8 +16,8 @@ from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.db.base import get_db
 from app.models.user import User
+from app.services.access.request_context import RequestContext
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
-from app.services.request_context import RequestContext
 
 logger = logging.getLogger(__name__)
 

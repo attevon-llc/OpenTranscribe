@@ -568,7 +568,7 @@ class TestRetroactiveAutoApply:
         heterogeneous after-values across many matched speakers in one pass.
         """
         from app.api.endpoints.speaker_update import _apply_high_confidence_match
-        from app.services.speaker_rename_tracker import SpeakerRenameTracker
+        from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
         from app.utils.speaker_labels import canonical_speaker_label_for_row
 
         source_file = _make_media_file(db_session, normal_user, "auto-source")

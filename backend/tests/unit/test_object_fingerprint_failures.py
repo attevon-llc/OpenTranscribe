@@ -8,8 +8,8 @@ import pytest
 import urllib3.exceptions
 
 from app.models.media import MediaFile
-from app.services import imohash_service
-from app.services import storage_recovery_service
+from app.services.files import imohash_service
+from app.services.storage import storage_recovery_service
 
 
 @pytest.mark.parametrize("error", [OSError("reset"), urllib3.exceptions.HTTPError("pool")])

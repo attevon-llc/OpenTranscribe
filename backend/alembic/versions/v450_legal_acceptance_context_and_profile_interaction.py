@@ -14,7 +14,7 @@ organizations unable to accept the same text for both, so it becomes a partial U
 and already satisfies it, so this is safe on a populated table.
 
 ``speaker_profile.last_interaction_at`` is when a person last linked, unlinked, edited or decided
-on this voiceprint (``app/services/speaker_profile_activity.py`` defines the term). It is
+on this voiceprint (``app/services/speakers/speaker_profile_activity.py`` defines the term). It is
 backfilled from the existing timestamps. ``updated_at`` cannot serve: maintenance bumps it.
 
 Affects every deployment; purely additive (nullable columns or a column with a default).

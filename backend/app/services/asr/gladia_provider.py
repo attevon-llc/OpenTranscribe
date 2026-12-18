@@ -64,7 +64,7 @@ class GladiaProvider(ASRProvider):
 
         Anything that overrides :data:`DEFAULT_BASE_URL` is, by construction, either a
         user-supplied config value or operator-set deployment config — exactly the kind
-        of live outbound target ``app/services/llm_service.py`` guards behind
+        of live outbound target ``app/services/llm/llm_service.py`` guards behind
         ``LLM_ALLOW_PRIVATE_ENDPOINTS``. This mirrors that pattern with its own
         ``ASR_ALLOW_PRIVATE_ENDPOINTS`` flag (a deliberately separate setting — see
         ``core/config.py``) so a private/loopback/RFC1918/link-local target — including
@@ -140,7 +140,7 @@ class GladiaProvider(ASRProvider):
 
         Every outbound Gladia call goes through here — the same
         ``resolve_pinned_target`` + ``pinned_requests_session`` + ``allow_redirects=False``
-        pattern ``app/services/llm_service.py`` uses for the identical class of bug
+        pattern ``app/services/llm/llm_service.py`` uses for the identical class of bug
         (issue #444). ``_resolve_base_url`` only validates ``base_url`` once, at
         construction; that leaves a DNS-rebinding window between validation and connect,
         and does nothing at all for ``result_url`` (see the poll loop below, which

@@ -39,7 +39,7 @@ from app.services.engine_roles.backoff import DEFAULT_POLICY
 from app.services.engine_roles.waiting import WaitingState
 from app.services.engine_roles.waiting import mark_waiting
 from app.services.engine_roles.waiting import waiting_message
-from app.services.post_processing_status import tracks_post_processing
+from app.services.files.post_processing_status import tracks_post_processing
 from app.services.redaction.engine_waiting import RedactionEngineWaitingError
 from app.utils import benchmark_timing
 from app.utils.redis_lease import LeaseHeartbeat
@@ -180,7 +180,7 @@ def redaction_detect_task(
     from app.legal.processing_gate import check_processing_allowed_for_file
     from app.legal.processing_gate import skipped_result
     from app.models.media import MediaFile
-    from app.services.hold_guard import is_frozen
+    from app.services.holds.hold_guard import is_frozen
     from app.services.redaction.service import RedactionService
     from app.utils.task_utils import create_task_record
     from app.utils.task_utils import update_task_status
@@ -358,7 +358,7 @@ def _dispatch_reindex(only_stale: bool, limit: int | None) -> dict:
     from app.core.enums import FileStatus
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
-    from app.services.hold_guard import not_held_pred
+    from app.services.holds.hold_guard import not_held_pred
 
     dispatched = 0
     with session_scope() as db:
@@ -384,7 +384,7 @@ def _dispatch_reindex(only_stale: bool, limit: int | None) -> dict:
 
 def _notify(user_id: int, file_id: int, result: dict) -> None:
     try:
-        from app.services.notification_service import send_task_notification
+        from app.services.notifications.notification_service import send_task_notification
 
         send_task_notification(
             user_id,

@@ -30,7 +30,7 @@ from app.core.version import APP_VERSION
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.protected_media import ProtectedMediaAuthConfig
-from app.services.protected_media_providers import registry
+from app.services.media_sources.protected_media_providers import registry
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ def get_system_capabilities(
     from app.core.capabilities import CAPABILITY_AUDIENCE
     from app.core.capabilities import edition
     from app.core.capabilities import get_capabilities_for_viewer
-    from app.services.platform_access import tenancy_mode
+    from app.services.access.platform_access import tenancy_mode
 
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Vary"] = "Cookie, Authorization"

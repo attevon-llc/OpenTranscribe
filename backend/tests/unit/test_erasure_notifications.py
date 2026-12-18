@@ -23,11 +23,11 @@ from app.core.config import settings
 from app.models.erasure import ErasureLedgerEntry
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
-from app.services import audit_outbox
-from app.services import erasure_notifications as notices
-from app.services import gdpr_erasure_service
-from app.services import scheduled_erasure_service as scheduled
-from app.services.erasure_notifications import ErasureNoticeKind
+from app.services.audit import audit_outbox
+from app.services.privacy import erasure_notifications as notices
+from app.services.privacy import gdpr_erasure_service
+from app.services.privacy import scheduled_erasure_service as scheduled
+from app.services.privacy.erasure_notifications import ErasureNoticeKind
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 
@@ -63,7 +63,7 @@ def sent(monkeypatch, tmp_path) -> dict[str, list[Any]]:
         "app.core.auth_mail.dispatch_auth_mail",
         lambda task, email, subject, message: _record(mails, (email, subject, message)),
     )
-    monkeypatch.setattr("app.services.email_service.email_service.has_transport", lambda: True)
+    monkeypatch.setattr("app.services.auth.email_service.email_service.has_transport", lambda: True)
     fake = _FakeRedis()
     monkeypatch.setattr(notices, "get_request_redis", lambda: fake)
     monkeypatch.setattr(
@@ -207,7 +207,9 @@ def test_a_notice_that_fails_never_breaks_scheduling(
 def test_no_mail_is_queued_without_a_transport(
     db_session, monkeypatch, sent, admin_user, normal_user, org
 ):
-    monkeypatch.setattr("app.services.email_service.email_service.has_transport", lambda: False)
+    monkeypatch.setattr(
+        "app.services.auth.email_service.email_service.has_transport", lambda: False
+    )
 
     _schedule(db_session, admin_user, normal_user, org)
 

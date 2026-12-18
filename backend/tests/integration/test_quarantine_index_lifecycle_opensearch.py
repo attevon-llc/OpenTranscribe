@@ -29,10 +29,10 @@ from sqlalchemy import insert
 
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import trash_service
-from app.services.takedown_service import TakedownActor
-from app.services.takedown_service import quarantine_file
-from app.services.takedown_service import release_file
+from app.services.takedown.takedown_service import TakedownActor
+from app.services.takedown.takedown_service import quarantine_file
+from app.services.takedown.takedown_service import release_file
+from app.services.trash import trash_service
 from tests.fixtures.availability_index_world import PHRASE
 from tests.fixtures.availability_index_world import SPEAKER
 from tests.fixtures.availability_index_world import docs_of

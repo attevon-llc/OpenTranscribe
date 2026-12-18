@@ -26,8 +26,8 @@ from app.api.rate_limit import user_or_ip_key
 from app.core.constants import TAKEDOWN_OWNER_READ_RATE_LIMIT
 from app.db.base import get_db
 from app.schemas.takedown_notice import OwnerTakedownList
-from app.services.request_context import RequestContext
-from app.services.takedown_notice_queries import owner_takedowns
+from app.services.access.request_context import RequestContext
+from app.services.takedown.takedown_notice_queries import owner_takedowns
 
 router = APIRouter()
 

@@ -15,9 +15,9 @@ from app.core.constants import DEFAULT_RECORDING_QUALITY
 from app.core.constants import VALID_RECORDING_DURATIONS
 from app.core.constants import VALID_RECORDING_QUALITIES
 from app.db.base import get_db
-from app.services.user_setting_queries import delete_user_settings
-from app.services.user_setting_queries import list_user_settings
-from app.services.user_setting_queries import upsert_user_settings
+from app.services.accounts.user_setting_queries import delete_user_settings
+from app.services.accounts.user_setting_queries import list_user_settings
+from app.services.accounts.user_setting_queries import upsert_user_settings
 
 router = APIRouter()
 

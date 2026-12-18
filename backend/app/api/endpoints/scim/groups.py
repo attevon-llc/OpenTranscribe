@@ -45,13 +45,13 @@ from app.schemas.scim import SCIMGroupRequest
 from app.schemas.scim import SCIMPatchRequest
 from app.schemas.scim import group_resource
 from app.schemas.scim import list_response
-from app.services import scim_group_service
-from app.services import scim_service
-from app.services.scim_queries import get_group_by_uuid
-from app.services.scim_queries import get_group_members
-from app.services.scim_queries import list_groups_page
-from app.services.user_queries import get_first_super_admin
-from app.services.user_queries import get_users_by_uuids
+from app.services.accounts.user_queries import get_first_super_admin
+from app.services.accounts.user_queries import get_users_by_uuids
+from app.services.scim import scim_group_service
+from app.services.scim import scim_service
+from app.services.scim.scim_queries import get_group_by_uuid
+from app.services.scim.scim_queries import get_group_members
+from app.services.scim.scim_queries import list_groups_page
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

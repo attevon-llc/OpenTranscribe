@@ -47,7 +47,7 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.media import TranscriptSegment
-from app.services.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_recovery_service import TaskRecoveryService
 
 NOW = datetime.now(UTC)
 
@@ -371,7 +371,7 @@ def test_oom_exhaustion_log_reports_the_configured_ceiling_not_the_orm_default(
     """
     import logging
 
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=9)
 
@@ -442,7 +442,7 @@ class _InMemoryLocks:
 def test_a_long_pending_file_is_requeued_only_when_no_task_is_active(
     service, monkeypatch, active_tasks, expected
 ):
-    from app.services import task_recovery_retry
+    from app.services.jobs import task_recovery_retry
 
     dispatched: list[int] = []
 

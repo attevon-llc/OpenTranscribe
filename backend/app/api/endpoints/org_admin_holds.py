@@ -48,18 +48,18 @@ from app.schemas.content_hold import HoldCreate
 from app.schemas.content_hold import HoldList
 from app.schemas.content_hold import HoldOut
 from app.schemas.content_hold import HoldRelease
-from app.services import content_hold_service as holds
-from app.services.admin_file_search import ADMIN_FILE_SEARCH_MAX
-from app.services.admin_file_search import admin_file_search_result
-from app.services.admin_file_search import search_files_for_admin
-from app.services.collection_visibility import visible_collections_by_uuid
-from app.services.content_hold_queries import find_org_hold
-from app.services.content_hold_queries import list_holds
-from app.services.content_hold_queries import org_files_by_uuid
-from app.services.content_hold_records import hold_records
-from app.services.content_hold_records import people_of
-from app.services.org_audit_queries import member_labels
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.audit.org_audit_queries import member_labels
+from app.services.files.admin_file_search import ADMIN_FILE_SEARCH_MAX
+from app.services.files.admin_file_search import admin_file_search_result
+from app.services.files.admin_file_search import search_files_for_admin
+from app.services.holds import content_hold_service as holds
+from app.services.holds.content_hold_queries import find_org_hold
+from app.services.holds.content_hold_queries import list_holds
+from app.services.holds.content_hold_queries import org_files_by_uuid
+from app.services.holds.content_hold_records import hold_records
+from app.services.holds.content_hold_records import people_of
+from app.services.media_collections.collection_visibility import visible_collections_by_uuid
 
 logger = logging.getLogger(__name__)
 

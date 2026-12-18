@@ -251,7 +251,7 @@ def empty_stopword_cache():
 def test_stopwords_come_from_the_engine_with_the_transcript_filler(
     fake_text_engine, empty_stopword_cache
 ):
-    from app.services.text_preprocessing import TRANSCRIPT_FILLER
+    from app.services.summaries.text_preprocessing import TRANSCRIPT_FILLER
 
     words = textrank.stopwords_for("en")
 

@@ -21,9 +21,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
 
 
 def _service(provider: LLMProvider, **overrides) -> LLMService:

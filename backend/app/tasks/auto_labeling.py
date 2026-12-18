@@ -4,7 +4,7 @@ Celery tasks for auto-labeling: batch grouping and retroactive apply.
 Progress has two planes, on purpose. The RUN is one batch-scoped ``auto_label_status``
 row (``file_id="retroactive_apply"``): "N of M files", a single unit for the bell badge
 and retention. Each FILE reports the ``auto_label`` post-processing task
-(``app/services/post_processing_status.py``): queued when the coordinator plans it,
+(``app/services/files/post_processing_status.py``): queued when the coordinator plans it,
 started/done/failed as a batch worker applies it, so the file's own card shows the step
 instead of a second, stand-alone notification for that file.
 """
@@ -23,8 +23,8 @@ from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.core.queues import NLPPriority
 from app.db.session_utils import session_scope
-from app.services import post_processing_status
-from app.services.notification_service import send_file_cache_invalidation
+from app.services.files import post_processing_status
+from app.services.notifications.notification_service import send_file_cache_invalidation
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -40,7 +40,7 @@ def send_auto_label_notification(
     file_id: str = "auto_label_batch",
 ) -> bool:
     """Send auto-label status notification via WebSocket."""
-    from app.services.notification_service import send_task_notification
+    from app.services.notifications.notification_service import send_task_notification
 
     return send_task_notification(
         user_id,
@@ -59,8 +59,8 @@ def group_batch_files_task(batch_id: int, user_id: int) -> dict[str, Any]:
     """
     with session_scope() as db:
         try:
-            from app.services.auto_label_service import AutoLabelService
-            from app.services.auto_label_settings import get_user_auto_label_settings
+            from app.services.tags.auto_label_service import AutoLabelService
+            from app.services.tags.auto_label_settings import get_user_auto_label_settings
 
             service = AutoLabelService(db)
 
@@ -125,7 +125,7 @@ def pending_suggestion_ids(
 
     from app.models.media import MediaFile
     from app.models.topic import TopicSuggestion
-    from app.services.hold_guard import unheld_file_ids
+    from app.services.holds.hold_guard import unheld_file_ids
     from app.utils.db_helpers import org_stamp_is
 
     query = db.query(TopicSuggestion.id).filter(
@@ -195,7 +195,7 @@ def retroactive_auto_label_task(
 
     try:
         with session_scope() as db:
-            from app.services.auto_label_settings import get_user_auto_label_settings
+            from app.services.tags.auto_label_settings import get_user_auto_label_settings
 
             user_settings = get_user_auto_label_settings(db, user_id)
             threshold = user_settings.get("confidence_threshold", 0.75)
@@ -310,8 +310,8 @@ def auto_label_batch_task(
     with session_scope() as db:
         from app.models.media import MediaFile
         from app.models.topic import TopicSuggestion
-        from app.services.auto_label_service import AutoLabelService
-        from app.services.auto_label_settings import get_user_auto_label_settings
+        from app.services.tags.auto_label_service import AutoLabelService
+        from app.services.tags.auto_label_settings import get_user_auto_label_settings
 
         service = AutoLabelService(db)
         user_settings = get_user_auto_label_settings(db, user_id)

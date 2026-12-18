@@ -29,7 +29,7 @@ from app.models.user import User
 from app.schemas.auth_config import LDAP_TIMEOUT_MAX_SECONDS
 from app.schemas.auth_config import LDAP_TIMEOUT_MIN_SECONDS
 from app.schemas.auth_config import AuthMethodTestResponse
-from app.services.auth_config_service import SENSITIVE_NO_CHANGE_VALUES
+from app.services.auth.auth_config_service import SENSITIVE_NO_CHANGE_VALUES
 
 if TYPE_CHECKING:
     from app.auth.ldap_auth import LdapConfig

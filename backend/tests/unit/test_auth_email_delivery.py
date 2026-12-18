@@ -30,9 +30,9 @@ import pytest
 
 from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.core.constants import DEFAULT_FRONTEND_URL
-from app.services import email_service as mod
-from app.services.email_service import EmailDeliveryError
-from app.services.email_service import EmailService
+from app.services.auth import email_service as mod
+from app.services.auth.email_service import EmailDeliveryError
+from app.services.auth.email_service import EmailService
 from tests.helpers import does_not_raise
 
 RESET_URL = "https://transcribe.example.org/reset-password?token=SUPERSECRETTOKEN"
@@ -145,7 +145,7 @@ class RecordingWatchMailer:
 
 @pytest.fixture
 def watch_mailer(monkeypatch):
-    from app.services import watch_email_service
+    from app.services.watch_sources import watch_email_service
 
     recorder = RecordingWatchMailer()
     monkeypatch.setattr(watch_email_service, "send_email", recorder.send_email)
@@ -333,7 +333,7 @@ class TestSensitiveBodiesAreNeverLogged:
 
     def test_db_config_failure(self, env_smtp, caplog, monkeypatch):
         caplog.set_level(logging.DEBUG)
-        from app.services import watch_email_service
+        from app.services.watch_sources import watch_email_service
 
         monkeypatch.setattr(
             watch_email_service,
@@ -371,7 +371,7 @@ class TestFailureIsVisibleWithoutDisclosingTheAddress:
         assert RECIPIENT not in str(exc.value)
 
     def test_provider_error_is_scrubbed_of_the_recipient(self, env_smtp, monkeypatch):
-        from app.services import watch_email_service
+        from app.services.watch_sources import watch_email_service
 
         monkeypatch.setattr(
             watch_email_service,

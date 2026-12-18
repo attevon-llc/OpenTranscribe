@@ -105,11 +105,11 @@ class TestBulkExportQuarantineRace:
         monkeypatch.setattr(mdl, "session_scope", _scope)
         monkeypatch.setattr(mdl, "VideoProcessingService", _FakeService)
         monkeypatch.setattr(
-            "app.services.download_events.publish_bulk_event",
+            "app.services.files.download_events.publish_bulk_event",
             lambda job_id, **kw: events.append(kw),
         )
         monkeypatch.setattr(
-            "app.services.minio_service.get_presigned_download_url",
+            "app.services.storage.minio_service.get_presigned_download_url",
             lambda *a, **kw: "http://minio.invalid/x.zip",
         )
         monkeypatch.setattr("app.core.redis.get_redis", lambda: _NoopRedis())

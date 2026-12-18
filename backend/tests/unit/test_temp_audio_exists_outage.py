@@ -15,7 +15,7 @@ from minio.error import S3Error
 from urllib3.exceptions import MaxRetryError
 from urllib3.response import HTTPResponse
 
-from app.services import temp_audio_probe
+from app.services.media import temp_audio_probe
 from app.tasks import rediarize_task
 from app.utils import scratch_volume
 
@@ -98,7 +98,7 @@ def test_rediarize_logs_that_storage_was_unreachable_and_still_falls_back(
     def _decode_original(_url, _path, **_kwargs):
         raise _FallbackReachedError
 
-    from app.services import minio_service
+    from app.services.storage import minio_service
     from app.tasks.transcription import audio_processor
 
     monkeypatch.setattr(minio_service, "get_internal_presigned_url", lambda *_a, **_k: "url")

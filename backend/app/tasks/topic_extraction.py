@@ -39,17 +39,17 @@ from app.core.exceptions import ResourceNotFoundError
 from app.core.queues import NLPPriority
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.db.session_utils import session_scope
-from app.services.llm_budget import notification_extra
-from app.services.llm_budget import refusal_of
-from app.services.llm_usage import llm_usage_run
-from app.services.post_processing_status import announce_started
-from app.services.post_processing_status import tracks_post_processing
+from app.services.files.post_processing_status import announce_started
+from app.services.files.post_processing_status import tracks_post_processing
+from app.services.llm.llm_budget import notification_extra
+from app.services.llm.llm_budget import refusal_of
+from app.services.llm.llm_usage import llm_usage_run
 from app.services.redaction.llm_guard import LLMEgress
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import defer_for_redaction
 from app.services.redaction.llm_guard import planned_llm_egress
 from app.services.redaction.llm_guard import resolve_llm_masking
-from app.services.topic_extraction_service import TopicExtractionService
+from app.services.summaries.topic_extraction_service import TopicExtractionService
 from app.tasks.hold_skip import SKIPPED_LEGAL_HOLD
 from app.utils.task_utils import task_error_text
 
@@ -73,7 +73,7 @@ def send_topic_extraction_notification(
     db: Session | None = None,
 ) -> bool:
     """Send AI suggestion extraction status notification via WebSocket."""
-    from app.services.notification_service import send_task_notification
+    from app.services.notifications.notification_service import send_task_notification
 
     extra = dict(extra or {})
     if status == "completed" and suggestion_id:
@@ -98,7 +98,7 @@ def _load_file_context(file_uuid: str) -> dict[str, Any]:
     Returns **plain data only**; no ORM instance escapes. An escaping instance
     would lazy-load during the provider call and silently reopen a transaction.
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -150,7 +150,7 @@ def _resolve_masking(file_uuid: str) -> tuple[EffectiveRedactionConfig | None, L
             ``defer_for_redaction`` dispatches a Celery task and must not run
             inside a transaction.
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -248,7 +248,7 @@ def _handle_task_error(e: Exception, file_uuid: str) -> dict[str, Any]:
     The caller is mid-provider-call and holds no session by design. The notification is
     a fixed sentence: the exception text never reaches the client.
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     logger.error(f"Error extracting topics for file {file_uuid}: {task_error_text(e)}")
     # A token-limit refusal keeps its own code and sentence: it is not an extraction fault.

@@ -26,9 +26,9 @@ from sqlalchemy.orm import Session
 from app.core.enums import LLMTask
 from app.db.llm_usage_indexes import LLM_CONFIG_TIME
 from app.models.user_llm_settings import UserLLMSettings
-from app.services import llm_config_queries as config_queries
-from app.services import llm_connection_usage_queries as usage_queries
-from app.services import llm_task_queries as task_queries
+from app.services.llm import llm_config_queries as config_queries
+from app.services.llm import llm_connection_usage_queries as usage_queries
+from app.services.llm import llm_task_queries as task_queries
 from tests.fixtures.seed_cache import Seed
 from tests.fixtures.tag_world import make_user
 

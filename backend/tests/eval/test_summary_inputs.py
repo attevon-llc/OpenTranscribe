@@ -154,7 +154,7 @@ class TestPlanSlices:
     def test_chunking_leaves_the_app_loggers_levels_alone(self, bench: SimpleNamespace) -> None:
         # This module runs inside the backend test session: a level set here outlives the test
         # and hid llm_service's DEBUG records from a later caplog test on the same worker.
-        names = ("app.services.llm_service", "app.services.llm_chunking")
+        names = ("app.services.llm.llm_service", "app.services.llm.llm_chunking")
         before = {name: logging.getLogger(name).level for name in names}
         chunks, _ = bench.inputs.chunk_transcript(_transcript(turns=50), 12_000)
         assert chunks

@@ -17,8 +17,8 @@ from app.api.endpoints.auth_config_connection_tests import _test_ldap_connection
 from app.auth import ldap_directory
 from app.core.config import settings
 from app.models.auth_config import AuthConfig
-from app.services.auth_config_service import SENSITIVE_SET_SENTINEL
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth.auth_config_service import SENSITIVE_SET_SENTINEL
+from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("auth_config")
 

@@ -9,8 +9,8 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app.core.exceptions import ServiceUnavailableError
-from app.services.llm_service import LLMService
-from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 
 pytestmark = pytest.mark.unit
 

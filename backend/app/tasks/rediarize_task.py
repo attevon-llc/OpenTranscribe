@@ -45,12 +45,12 @@ from app.models.media import TranscriptSegment
 from app.models.user import User
 from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.types import EngineJobRef
-from app.services.file_provenance import record_diarization
-from app.services.minio_service import cleanup_temp_audio
-from app.services.minio_service import download_temp_audio
+from app.services.files.file_provenance import record_diarization
+from app.services.media.temp_audio_probe import temp_audio_available
 from app.services.privacy.gates import gender_allowed
 from app.services.privacy.gates import voiceprints_allowed
-from app.services.temp_audio_probe import temp_audio_available
+from app.services.storage.minio_service import cleanup_temp_audio
+from app.services.storage.minio_service import download_temp_audio
 from app.utils import benchmark_timing
 from app.utils.task_utils import create_task_record
 from app.utils.task_utils import update_media_file_status
@@ -158,7 +158,7 @@ def _prepare_audio(
     directly; (2) the preprocessed MinIO-temp WAV; (3) a WAV the engine decodes from the
     original in MinIO.
     """
-    from app.services.minio_service import get_internal_presigned_url
+    from app.services.storage.minio_service import get_internal_presigned_url
     from app.tasks.transcription.audio_processor import write_wav
     from app.utils import scratch_volume
 
@@ -213,11 +213,11 @@ def _start(file_uuid: str, task_id: str, engine: str) -> dict:
         PipelinePlanRefusedError: ``engine == "local"`` on a lite deployment, which has no
             local speaker detection (defence in depth behind the plan and the API).
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     if engine == "local" and str(settings.DEPLOYMENT_MODE).lower() == "lite":
         from app.core.exceptions import PipelinePlanRefusedError
-        from app.services.pipeline_plan import ISSUE_MESSAGES
+        from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 
         code = "local_diarization_unavailable"
         raise PipelinePlanRefusedError(code, ISSUE_MESSAGES[code])
@@ -534,9 +534,9 @@ def _after_speakers_changed(meta: dict, file_uuid: str, downstream_tasks: list[s
 
 def _record_failure(file_uuid: str, task_id: str, error: Exception) -> str:
     """Fail the file with the classified fixed sentence (raw text to the log only, #959)."""
-    from app.services.error_categorization_service import ErrorCategorizationService
+    from app.services.access.uuid_helpers import get_file_by_uuid
     from app.services.search.reindex_dispatch import dispatch_transcript_reindex
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.transcription.error_categorization_service import ErrorCategorizationService
 
     failure = ErrorCategorizationService.classify_failure(str(error))
     error_msg = failure.user_message

@@ -16,7 +16,7 @@ import pytest
 from fastapi import status
 from starlette.requests import Request
 
-from app.services.pipeline_plan_inputs import load_plan_inputs
+from app.services.transcription.pipeline_plan_inputs import load_plan_inputs
 from tests.fixtures.privacy_switches import file_in
 from tests.fixtures.privacy_switches import make_org
 
@@ -88,7 +88,7 @@ def test_a_user_outside_any_organization_is_not_bound_by_one(
 
 def test_the_asr_switch_previews_use_the_same_scope(acting_in, normal_user, db_session):
     """The ASR switches call ``plan_for_user`` with the request, as the settings route does."""
-    from app.services.pipeline_plan_inputs import plan_for_user
+    from app.services.transcription.pipeline_plan_inputs import plan_for_user
 
     acting_in(voiceprints=False)
 

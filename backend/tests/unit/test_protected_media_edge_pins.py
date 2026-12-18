@@ -23,14 +23,14 @@ from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
 from app.schemas.protected_media import AuthField
 from app.schemas.protected_media import ProtectedMediaAuthConfig
-from app.services import protected_media_providers as pmp
-from app.services.protected_media_plugins import mediacms
-from app.services.protected_media_plugins.mediacms import MediacmsProvider
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources import protected_media_providers as pmp
+from app.services.media_sources.protected_media_plugins import mediacms
+from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.media_sources.protected_media_types import MediaRequest
 
 BASE = "https://m.example.com"
 URL = f"{BASE}/view?m=vid1"
-PKG_NAME = "app.services.protected_media_plugins"
+PKG_NAME = "app.services.media_sources.protected_media_plugins"
 _INFO = {"title": "Talk", "original_media_url": "/media/original/v.mp4"}
 
 

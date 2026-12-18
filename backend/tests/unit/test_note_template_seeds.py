@@ -22,12 +22,12 @@ from app.core.prompt_seeds import SYSTEM_PROMPT_SEEDS
 from app.core.prompt_seeds import PromptSeed
 from app.initial_data import _ensure_system_prompts
 from app.models.prompt import SummaryPrompt
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.services.llm_types import LLMResponse
-from app.services.summary_envelope import ENVELOPE_KEYS
-from app.services.summary_envelope import ensure_envelope
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.llm.llm_types import LLMResponse
+from app.services.summaries.summary_envelope import ENVELOPE_KEYS
+from app.services.summaries.summary_envelope import ensure_envelope
 
 pytestmark = pytest.mark.unit
 

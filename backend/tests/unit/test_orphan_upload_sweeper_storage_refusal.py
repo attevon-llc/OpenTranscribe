@@ -15,7 +15,7 @@ from datetime import timedelta
 from app.core.enums import FileStatus
 from app.core.exceptions import StorageUnavailableError
 from app.models.media import MediaFile
-from app.services import minio_service
+from app.services.storage import minio_service
 from app.tasks import cleanup
 
 

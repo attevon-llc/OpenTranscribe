@@ -91,7 +91,7 @@ org audit stamp is a one-line change in `legal.py`.
 - `backend/app/api/endpoints/first_run_wizard.py`: reads `operator_acknowledgment_status`, and
   around line 590 runs a **raw** `DELETE FROM "user" WHERE id = :u`. That is a deletion path that
   bypasses every service, so a DB-level rule is the only one that covers it.
-- `backend/app/services/gdpr_erasure_service.py`: `erase_user`, `erase_org_member_data`,
+- `backend/app/services/privacy/gdpr_erasure_service.py`: `erase_user`, `erase_org_member_data`,
   `erase_organization`. `legal_acceptance` currently disappears through the cascade. Ledger
   precedent: `backend/app/models/erasure.py` names erased subjects by **surrogate keys only**
   (`id` + `uuid`) and rejects free text and email hashes (Recital 26).
@@ -104,7 +104,7 @@ org audit stamp is a one-line change in `legal.py`.
 - Dispatch: `backend/app/tasks/transcription/dispatch.py::_run_pre_dispatch_gate` is shared by
   `dispatch_transcription_pipeline` and `dispatch_batch_transcription` (#1169). Hooks in
   `tasks/transcription/hooks.py`: `DispatchBlockedError(HTTPException)`, default 403, `detail: str`.
-- Settings: `backend/app/services/system_settings_service.py` (`get_setting`, `get_setting_bool`,
+- Settings: `backend/app/services/system/system_settings_service.py` (`get_setting`, `get_setting_bool`,
   `get_settings_map`). Coded defaults live in `backend/app/core/constants.py` (see the
   `PRIVACY_*` block around line 1850).
 - Refusal convention: `HTTPException(detail={"code": "<snake_case>", ...})`. See
@@ -291,7 +291,7 @@ the voiceprint and a person, or a person's edit of the profile**:
 | Embedding recompute, cluster rebuild, re-embed or migration tasks, privacy purge, tenant backfill | Maintenance is not use. Today `updated_at` moves on all of these, which is why it cannot be reused |
 | A suggestion merely computed (`smart_speaker_suggestion_service`) | No human or link outcome |
 
-Implementation: a new module, `backend/app/services/speaker_profile_activity.py`:
+Implementation: a new module, `backend/app/services/speakers/speaker_profile_activity.py`:
 ```python
 INTERACTION_KINDS = ("human_link", "human_unlink", "human_edit", "suggestion_decision", "auto_link")
 def touch_profile_interaction(db: Session, profile_id: int | Sequence[int], kind: str) -> None:

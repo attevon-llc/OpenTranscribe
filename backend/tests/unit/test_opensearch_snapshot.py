@@ -18,10 +18,10 @@ from unittest import mock
 from opensearchpy.exceptions import NotFoundError
 from opensearchpy.exceptions import RequestError
 
-from app.services import backup_config
-from app.services import backup_retention
-from app.services import backup_service as bs
-from app.services import opensearch_snapshot as oss
+from app.services.backup import backup_config
+from app.services.backup import backup_retention
+from app.services.backup import backup_service as bs
+from app.services.backup import opensearch_snapshot as oss
 
 
 def _fake_client(*, snapshots=None, repo_exists=False, ping=True):
@@ -142,7 +142,7 @@ def test_perform_snapshot_unsupported_when_repo_register_fails(caplog):
     )
     with (
         mock.patch.object(oss, "_client", return_value=client),
-        caplog.at_level("ERROR", logger="app.services.opensearch_snapshot"),
+        caplog.at_level("ERROR", logger="app.services.backup.opensearch_snapshot"),
     ):
         res = oss.perform_snapshot(
             {"retention_daily": 7, "retention_weekly": 4, "retention_monthly": 12}
@@ -165,7 +165,7 @@ def test_perform_snapshot_error_when_create_fails(caplog):
     client.snapshot.create.side_effect = Exception("snapshot create boom")
     with (
         mock.patch.object(oss, "_client", return_value=client),
-        caplog.at_level("ERROR", logger="app.services.opensearch_snapshot"),
+        caplog.at_level("ERROR", logger="app.services.backup.opensearch_snapshot"),
     ):
         res = oss.perform_snapshot(
             {"retention_daily": 7, "retention_weekly": 4, "retention_monthly": 12}
@@ -206,8 +206,8 @@ def _fake_pg_dump(cmd, **kwargs):
 def test_perform_backup_no_opensearch_calls_when_disabled(db_session, tmp_path):
     backup_config.update_settings(db_session, destination=str(tmp_path), include_opensearch=False)
     with (
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=_fake_pg_dump),
-        mock.patch("app.services.opensearch_snapshot.perform_snapshot") as snap,
+        mock.patch("app.services.backup.backup_service.subprocess.run", side_effect=_fake_pg_dump),
+        mock.patch("app.services.backup.opensearch_snapshot.perform_snapshot") as snap,
     ):
         result = bs.perform_backup(db_session)
     assert result["ok"] is True
@@ -218,9 +218,9 @@ def test_perform_backup_no_opensearch_calls_when_disabled(db_session, tmp_path):
 def test_perform_backup_records_opensearch_subresult_when_enabled(db_session, tmp_path):
     backup_config.update_settings(db_session, destination=str(tmp_path), include_opensearch=True)
     with (
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=_fake_pg_dump),
+        mock.patch("app.services.backup.backup_service.subprocess.run", side_effect=_fake_pg_dump),
         mock.patch(
-            "app.services.opensearch_snapshot.perform_snapshot",
+            "app.services.backup.opensearch_snapshot.perform_snapshot",
             return_value={"status": "ok", "snapshot": "opentranscribe-20260607-030000"},
         ) as snap,
     ):
@@ -235,9 +235,9 @@ def test_perform_backup_records_opensearch_subresult_when_enabled(db_session, tm
 def test_perform_backup_pg_ok_even_when_opensearch_errors(db_session, tmp_path):
     backup_config.update_settings(db_session, destination=str(tmp_path), include_opensearch=True)
     with (
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=_fake_pg_dump),
+        mock.patch("app.services.backup.backup_service.subprocess.run", side_effect=_fake_pg_dump),
         mock.patch(
-            "app.services.opensearch_snapshot.perform_snapshot",
+            "app.services.backup.opensearch_snapshot.perform_snapshot",
             return_value={"status": "unsupported", "error": "path.repo not allow-listed"},
         ),
     ):

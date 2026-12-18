@@ -61,9 +61,9 @@ flowchart TB
   - `app/core/enums.py` — centralized FileStatus enum (single source of truth)
   - `app/core/exceptions.py` — custom exception hierarchy (`OpenTranscribeError` base)
   - `app/core/redis.py` — shared Redis singleton via `get_redis()` (process-wide, lazily created)
-  - `app/services/notification_service.py` — unified `send_task_notification()` wrapper
+  - `app/services/notifications/notification_service.py` — unified `send_task_notification()` wrapper
   - `app/utils/transcript_builders.py` — shared transcript formatting functions
-  - `app/services/progress_tracker.py` — EWMA-based ETA for all long-running tasks
+  - `app/services/jobs/progress_tracker.py` — EWMA-based ETA for all long-running tasks
 
 ### Workers (Celery)
 - **GPU Queue**: Local Whisper transcription and this server's speaker detection (concurrency=1)

@@ -35,8 +35,8 @@ from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services import transcription_retry
-from app.services.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_recovery_service import TaskRecoveryService
+from app.services.transcription import transcription_retry
 from app.utils.task_utils import create_task_record
 from app.utils.task_utils import update_task_status
 from tests.unit._fake_liveness_redis import FakeRedis
@@ -57,7 +57,8 @@ def _bridged_scope(db_session):
 @pytest.fixture
 def policy_db(db_session, monkeypatch):
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     return db_session
 

@@ -637,7 +637,7 @@ class TestAuditLogging:
         access_token = tokens["access_token"]
         return {"Authorization": f"Bearer {access_token}"}
 
-    @patch("app.services.account_security_service.audit_logger")
+    @patch("app.services.accounts.account_security_service.audit_logger")
     def test_password_reset_is_audited(
         self, mock_audit, client, db_session, super_admin_token_headers
     ):

@@ -158,7 +158,7 @@ def cluster(monkeypatch):
 
 def _erase() -> list[tuple[str, str]]:
     """Run the erasure step under test, collecting whatever it could not prove gone."""
-    from app.services.opensearch_erasure import _erase_transcript_chunks
+    from app.services.privacy.opensearch_erasure import _erase_transcript_chunks
 
     residual: list[tuple[str, str]] = []
     _erase_transcript_chunks(FILE_UUID, lambda stage, err: residual.append((stage, str(err))))

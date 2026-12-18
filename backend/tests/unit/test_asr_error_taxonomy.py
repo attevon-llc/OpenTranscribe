@@ -204,7 +204,7 @@ def _run_gpu_task_with_cloud_pipeline_raising(preprocess_context, error: Excepti
     with (
         # download_temp_audio is imported LOCALLY inside transcribe_gpu_task, so it is
         # never a `core_module` attribute — patch it at its source module instead.
-        patch("app.services.minio_service.download_temp_audio", lambda *a, **kw: None),
+        patch("app.services.storage.minio_service.download_temp_audio", lambda *a, **kw: None),
         patch.object(core_module, "session_scope") as mock_scope,
         patch.object(core_module, "get_refreshed_object", return_value=None),
         patch.object(core_module, "send_progress_notification"),

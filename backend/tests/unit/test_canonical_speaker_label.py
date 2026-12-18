@@ -19,7 +19,7 @@ import pytest
 
 from app.services.ingest_artifacts.digest import build_digest
 from app.services.ingest_artifacts.facts import build_facts
-from app.services.speaker_status_service import SpeakerStatusService
+from app.services.speakers.speaker_status_service import SpeakerStatusService
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
 from app.utils.speaker_labels import canonical_speaker_label
@@ -295,7 +295,7 @@ def test_the_chunk_index_writers_agree_with_get_speaker_name():
 
 def test_files_crud_and_formatting_service_agree_with_get_speaker_name():
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
-    from app.services.formatting_service import FormattingService
+    from app.services.files.formatting_service import FormattingService
 
     # `_speaker()` (defined above), not `_StatsSpeaker`: the functions under
     # test here are typed against the real ORM `Speaker`, and `_speaker()`'s

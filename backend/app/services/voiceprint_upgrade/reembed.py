@@ -29,9 +29,9 @@ from enum import StrEnum
 
 from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineError
-from app.services import minio_service
-from app.services.speaker_cleanup import SpeakerImpact
-from app.services.speaker_cleanup import reconcile_speaker_impact
+from app.services.speakers.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+from app.services.storage import minio_service
 from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import fingerprint as fp_check
 from app.services.voiceprint_upgrade import repository as repo

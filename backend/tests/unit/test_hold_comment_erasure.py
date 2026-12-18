@@ -25,9 +25,9 @@ from app.core.security import get_password_hash
 from app.models.media import Comment
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.gdpr_erasure_service import erase_user
-from app.services.hold_guard import LEGAL_HOLD_ERROR_CODE
-from app.services.user_deletion_service import delete_user_account
+from app.services.accounts.user_deletion_service import delete_user_account
+from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
+from app.services.privacy.gdpr_erasure_service import erase_user
 
 pytestmark = pytest.mark.usefixtures("no_receipt_measurement", "no_erasure_extras")
 
@@ -95,7 +95,7 @@ def test_erasing_a_commenter_with_nothing_held_completes(db_session):
 
 def test_an_org_member_erasure_defers_the_same_way(db_session):
     """The helper both erasure paths share, against a query scoped like the member path's."""
-    from app.services.gdpr_erasure_steps import _delete_comments_deferring_held
+    from app.services.privacy.gdpr_erasure_steps import _delete_comments_deferring_held
 
     owner = _user(db_session, "owner")
     commenter = _user(db_session, "commenter")

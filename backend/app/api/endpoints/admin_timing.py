@@ -25,9 +25,9 @@ from app.api.endpoints.auth import get_current_admin_user
 from app.db.base import get_db
 from app.models.pipeline_timing import FilePipelineTiming
 from app.models.user import User
-from app.services.pipeline_timing_queries import get_timing_by_task_id
-from app.services.pipeline_timing_queries import list_recent_timing_rows
-from app.services.pipeline_timing_service import build_row_payload
+from app.services.transcription.pipeline_timing_queries import get_timing_by_task_id
+from app.services.transcription.pipeline_timing_queries import list_recent_timing_rows
+from app.services.transcription.pipeline_timing_service import build_row_payload
 from app.utils import benchmark_timing
 
 logger = logging.getLogger(__name__)

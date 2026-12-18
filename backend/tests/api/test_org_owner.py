@@ -179,7 +179,7 @@ def test_the_hand_over_is_audited(
     def _capture(_db, **kw):
         staged.append(kw)
 
-    monkeypatch.setattr("app.services.audit_outbox.stage", _capture)
+    monkeypatch.setattr("app.services.audit.audit_outbox.stage", _capture)
     _join(db_session, org, other_user, "org:admin")
     _own(db_session, org, normal_user)
 
@@ -255,7 +255,7 @@ def test_a_transfer_to_the_current_owner_is_refused(client, db_session, org, as_
 
 
 def test_the_operator_can_name_an_owner_where_there_is_none(db_session, org, normal_user):
-    from app.services import organization_owner
+    from app.services.organizations import organization_owner
 
     _join(db_session, org, normal_user, "org:admin")
 

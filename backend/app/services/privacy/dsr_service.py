@@ -428,8 +428,8 @@ def receive_self_service(
             :func:`create`, or the self-erasure refusal under its own code (409, 503
             ``ledger_unavailable``).
     """
-    from app.services import self_erasure_service
     from app.services.privacy import export_collect_queries
+    from app.services.privacy import self_erasure_service
     from app.services.privacy.export import service as export_service
 
     profile: SpeakerProfile | None = None

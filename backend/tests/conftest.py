@@ -864,10 +864,10 @@ def no_receipt_measurement():
 
     with (
         patch(
-            "app.services.gdpr_erasure_service.receipt_flow.begin",
+            "app.services.privacy.gdpr_erasure_service.receipt_flow.begin",
             return_value=(MagicMock(), {}),
         ),
-        patch("app.services.gdpr_erasure_service.receipt_flow.finish"),
+        patch("app.services.privacy.gdpr_erasure_service.receipt_flow.finish"),
     ):
         yield
 
@@ -883,7 +883,7 @@ def no_erasure_extras():
     """
     from unittest.mock import patch
 
-    with patch("app.services.gdpr_erasure_service.erase_extras"):
+    with patch("app.services.privacy.gdpr_erasure_service.erase_extras"):
         yield
 
 

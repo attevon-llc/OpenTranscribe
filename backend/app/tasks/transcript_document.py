@@ -27,11 +27,11 @@ from app.core.constants import DOCUMENT_EXPORT_SOFT_TIME_LIMIT_S
 from app.core.queues import DownloadPriority
 from app.db.session_utils import session_scope
 from app.schemas.transcript_export import TranscriptDocumentExportRequest
-from app.services.download_events import DOCUMENT_EXPORT_ERRORS
-from app.services.download_events import publish_bulk_event
-from app.services.download_events import release_document_export_guard
-from app.services.minio_bucket_admin import MinIOService
-from app.services.video_processing_service import VideoProcessingService
+from app.services.files.download_events import DOCUMENT_EXPORT_ERRORS
+from app.services.files.download_events import publish_bulk_event
+from app.services.files.download_events import release_document_export_guard
+from app.services.media.video_processing_service import VideoProcessingService
+from app.services.storage.minio_bucket_admin import MinIOService
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ def _record_export(file_id: int, user_id: int | None, fmt: str) -> None:
     from app.auth.audit_events import AuditEventType
     from app.models.media import MediaFile
     from app.models.user import User
-    from app.services.content_audit import record_file_event
+    from app.services.audit.content_audit import record_file_event
 
     try:
         with session_scope() as db:
@@ -115,7 +115,7 @@ def prepare_transcript_document_task(
         guard_key: The dispatcher's Redis dedupe key, released when the job ends.
     """
     from app.core.redis import get_redis
-    from app.services.minio_service import get_presigned_download_url
+    from app.services.storage.minio_service import get_presigned_download_url
     from app.services.transcript_document.build import DocumentExportRefusedError
     from app.services.transcript_document.build import prepare_document
     from app.services.transcript_document.model import DocumentTooLongError
@@ -144,8 +144,8 @@ def prepare_transcript_document_task(
         service = VideoProcessingService(MinIOService())
         content_type = CONTENT_TYPES[parsed.format]
         # Marker first, re-check after the upload: see ``media_revocation_cache``.
-        from app.services.media_revocation_cache import record_bulk_export
-        from app.services.media_revocation_cache import remove_if_quarantined
+        from app.services.takedown.media_revocation_cache import record_bulk_export
+        from app.services.takedown.media_revocation_cache import remove_if_quarantined
 
         record_bulk_export(service.minio_service, service.cache_bucket, [file_id], key)
         service.minio_service.upload_bytes(service.cache_bucket, key, data, content_type)

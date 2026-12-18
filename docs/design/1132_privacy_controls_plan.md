@@ -907,7 +907,7 @@ Edits: `backend/app/services/privacy/purge.py`, `purge_voiceprints.py`, `purge_r
 `backend/app/tasks/privacy_purge_task.py` (only if scope serialization needs it),
 `backend/app/api/endpoints/speaker_profiles.py` (delete route -> lifecycle service, 202; view
 events), the other `speaker_profiles_*.py` read routes (view events only),
-`backend/app/services/content_audit.py` (`GATED_EVENTS`), `backend/app/tasks/audit_retention.py`,
+`backend/app/services/audit/content_audit.py` (`GATED_EVENTS`), `backend/app/tasks/audit_retention.py`,
 `backend/app/core/celery_beat.py`, `backend/app/core/celery.py`, `backend/app/core/celery_routing.py`,
 `backend/app/services/erasure_receipt/stores_external.py`, `destroy_extras.py`,
 `backend/app/api/router.py`, `backend/app/tasks/CLAUDE.md`,
@@ -930,10 +930,10 @@ tests: `tests/unit/test_privacy_notices.py`, `tests/unit/test_profile_consent_ga
 `tests/api/test_profile_consent_grant.py`, `tests/integration/test_consent_gate_no_embedding.py`.
 
 Edits: `backend/app/services/privacy/policy.py`, `consent.py` (docstring), `file_consent.py`,
-`backend/app/services/permission_service.py` (`get_matchable_profile_ids`),
+`backend/app/services/access/permission_service.py` (`get_matchable_profile_ids`),
 `backend/app/services/live/profile_scope_queries.py`,
 `backend/app/services/opensearch_service/profiles.py`,
-`backend/app/services/profile_embedding_service.py`,
+`backend/app/services/speakers/profile_embedding_service.py`,
 `backend/app/api/endpoints/files/prepare_upload.py`, `complete_upload.py`, `voiceprint_consent.py`, `backend/app/schemas/file_consent.py`,
 `backend/app/schemas/privacy.py` **only** for `UserLockLayer`/`locked_by` gaining `"profile"`
 (coordinate: L1 owns this file in Wave A, so L3 is its only Wave-B editor),

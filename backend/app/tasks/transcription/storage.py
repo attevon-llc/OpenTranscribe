@@ -11,7 +11,7 @@ from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.services.file_provenance import record_transcription_run
+from app.services.files.file_provenance import record_transcription_run
 from app.utils.language import normalize_language
 
 logger = logging.getLogger(__name__)
@@ -109,7 +109,7 @@ def save_transcript_segments(db: Session, file_id: int, segments: list[dict[str,
     # A re-run replaced the speakers the user had corrected; their corrections go to the
     # new speakers of the same audio before anything matches them (issue #1233). In the
     # same transaction, so the voiceprint stage never sees the segments without them.
-    from app.services.speaker_correction_carryover import reapply_file_corrections
+    from app.services.speakers.speaker_correction_carryover import reapply_file_corrections
 
     reapply_file_corrections(db, file_id)
     if live_draft is not None:
@@ -222,8 +222,8 @@ def update_media_file_transcription_status(
     # the retention clock #664's sweep predicate is keyed on). Function-local
     # import: takedown_service pulls in app.auth.audit, and this module is
     # imported broadly across the pipeline.
-    from app.services.takedown_service import apply_processing_status
-    from app.services.takedown_service import stamp_completion_time
+    from app.services.takedown.takedown_service import apply_processing_status
+    from app.services.takedown.takedown_service import stamp_completion_time
 
     apply_processing_status(media_file, FileStatus.COMPLETED)
     stamp_completion_time(media_file, datetime.datetime.now(datetime.UTC))

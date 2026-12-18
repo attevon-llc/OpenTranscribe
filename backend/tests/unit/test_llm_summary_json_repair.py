@@ -50,10 +50,10 @@ from pathlib import Path
 
 import pytest
 
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.services.llm_types import LLMResponse
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.llm.llm_types import LLMResponse
 
 # The exact malformation class found live: a JSON string value containing a
 # literal, unescaped double quote from a feet/inches measurement mentioned in
@@ -133,7 +133,7 @@ class TestMidDocumentUnescapedQuote:
             archive_dir = Path(archive_dir_str)
 
             tar_proc = subprocess.run(
-                ["git", "archive", "HEAD", "--", "backend/app/services/llm_service.py"],
+                ["git", "archive", "HEAD", "--", "backend/app/services/llm/llm_service.py"],
                 cwd=repo_root,
                 capture_output=True,
                 check=True,
@@ -144,11 +144,13 @@ class TestMidDocumentUnescapedQuote:
                 check=True,
             )
 
-            pre_fix_module_path = archive_dir / "backend" / "app" / "services" / "llm_service.py"
+            pre_fix_module_path = (
+                archive_dir / "backend" / "app" / "services" / "llm" / "llm_service.py"
+            )
             assert pre_fix_module_path.exists()
 
             # Load the pre-fix module under a private name so it never shadows the
-            # real `app.services.llm_service` import used by the rest of this file.
+            # real `app.services.llm.llm_service` import used by the rest of this file.
             import importlib.util
 
             spec = importlib.util.spec_from_file_location(

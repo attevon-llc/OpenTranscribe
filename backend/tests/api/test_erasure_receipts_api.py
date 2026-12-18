@@ -207,13 +207,13 @@ def test_erase_file_goes_through_the_ledger_and_returns_a_receipt(
     flow = Mock(begin=Mock(return_value=(object(), {})), finish=Mock(side_effect=_finish))
     with (
         patch(
-            "app.services.gdpr_erasure_steps.purge_media_file",
+            "app.services.privacy.gdpr_erasure_steps.purge_media_file",
             return_value={"deleted": True, "residual_errors": []},
         ) as purge,
-        patch("app.services.gdpr_erasure_service.receipt_flow", flow),
-        patch("app.services.gdpr_erasure_service.erase_extras"),
-        patch("app.services.gdpr_erasure_service.audit_logger"),
-        patch("app.services.erasure_ledger_service.audit_logger"),
+        patch("app.services.privacy.gdpr_erasure_service.receipt_flow", flow),
+        patch("app.services.privacy.gdpr_erasure_service.erase_extras"),
+        patch("app.services.privacy.gdpr_erasure_service.audit_logger"),
+        patch("app.services.privacy.erasure_ledger_service.audit_logger"),
     ):
         response = client.post(
             f"/api/admin/gdpr/erase-file/{file_uuid}", headers=super_admin_token_headers
@@ -249,11 +249,11 @@ def _erase_file_audit_events(client, url, headers, monkeypatch) -> list[dict]:
     flow = Mock(begin=Mock(return_value=(object(), {})), finish=Mock(side_effect=_finish))
     with (
         patch(
-            "app.services.gdpr_erasure_steps.purge_media_file",
+            "app.services.privacy.gdpr_erasure_steps.purge_media_file",
             return_value={"deleted": True, "residual_errors": []},
         ),
-        patch("app.services.gdpr_erasure_service.receipt_flow", flow),
-        patch("app.services.gdpr_erasure_service.erase_extras"),
+        patch("app.services.privacy.gdpr_erasure_service.receipt_flow", flow),
+        patch("app.services.privacy.gdpr_erasure_service.erase_extras"),
     ):
         response = client.post(url, headers=headers)
     assert response.status_code == 200, response.text

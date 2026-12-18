@@ -15,9 +15,9 @@ from unittest.mock import patch
 
 import pytest
 
-from app.services.llm_service import LLMConfigFailure
-from app.services.llm_service import LLMConfigurationError
-from app.services.llm_service import LLMService
+from app.services.llm.llm_service import LLMConfigFailure
+from app.services.llm.llm_service import LLMConfigurationError
+from app.services.llm.llm_service import LLMService
 from app.utils.encryption import encrypt_api_key
 
 CLOUD_URL = "https://api.openai.com/v1"
@@ -91,8 +91,8 @@ def _case(name):
 @pytest.mark.parametrize("name", list(BROKEN))
 class TestUnusableActiveConfig:
     def _patched(self, name, monkeypatch):
-        monkeypatch.setattr("app.services.bedrock_settings.resolve_region", lambda _b: None)
-        monkeypatch.setattr("app.services.llm_factory.resolve_region", lambda _b: None)
+        monkeypatch.setattr("app.services.llm.bedrock_settings.resolve_region", lambda _b: None)
+        monkeypatch.setattr("app.services.llm.llm_factory.resolve_region", lambda _b: None)
         rows, reason = _case(name)
         return rows, reason
 
@@ -137,7 +137,7 @@ def test_unexpected_failure_after_resolving_does_not_fall_back(cloud_system_prov
     db = _db(_pointer("7"), _config())
     with (
         patch("app.db.base.SessionLocal", return_value=db),
-        patch("app.services.llm_service.LLMService.__init__", side_effect=TypeError("boom")),
+        patch("app.services.llm.llm_service.LLMService.__init__", side_effect=TypeError("boom")),
         pytest.raises(LLMConfigurationError),
     ):
         LLMService.create_from_user_settings(user_id=1)
@@ -255,7 +255,7 @@ class TestDescribeAgreesWithFactory:
 
 class TestConfigIdBedrockRegion:
     def test_no_region_refused(self, cloud_system_provider, monkeypatch):
-        monkeypatch.setattr("app.services.llm_factory.resolve_region", lambda _b: None)
+        monkeypatch.setattr("app.services.llm.llm_factory.resolve_region", lambda _b: None)
         row = _config(provider="bedrock", base_url=None, api_key=None)
         with patch("app.db.base.SessionLocal", return_value=_db(row)):
             with pytest.raises(LLMConfigurationError) as caught:
@@ -263,7 +263,7 @@ class TestConfigIdBedrockRegion:
         assert caught.value.reason == LLMConfigFailure.BEDROCK_REGION
 
     def test_control_with_region_not_refused_for_region(self, cloud_system_provider, monkeypatch):
-        monkeypatch.setattr("app.services.llm_factory.resolve_region", lambda _b: "us-east-1")
+        monkeypatch.setattr("app.services.llm.llm_factory.resolve_region", lambda _b: "us-east-1")
         row = _config(provider="bedrock", base_url=None, api_key=None)
         with patch("app.db.base.SessionLocal", return_value=_db(row)):
             try:

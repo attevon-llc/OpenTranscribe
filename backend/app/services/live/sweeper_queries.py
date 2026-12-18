@@ -26,7 +26,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.models.live_session import CONTROL_STATES
 from app.models.live_session import LiveSession
 from app.models.media import MediaFile
-from app.services.hold_guard import held_pred
+from app.services.holds.hold_guard import held_pred
 from app.services.live.archive_keys import ARCHIVE_ROOT
 
 if TYPE_CHECKING:

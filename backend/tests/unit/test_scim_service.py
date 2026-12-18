@@ -1,5 +1,5 @@
-"""Real behavioral tests for the SCIM write layer (app/services/scim_service.py,
-app/services/scim_group_service.py).
+"""Real behavioral tests for the SCIM write layer (app/services/scim/scim_service.py,
+app/services/scim/scim_group_service.py).
 
 Issue #474: both modules had zero test coverage by the audit's string-level check,
 even though ``tests/api/test_scim.py`` already exercises them thoroughly through the
@@ -37,8 +37,8 @@ from app.models.group import UserGroup
 from app.models.group import UserGroupMember
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
-from app.services import scim_group_service
-from app.services import scim_service
+from app.services.scim import scim_group_service
+from app.services.scim import scim_service
 
 
 def _unique_email(prefix: str = "svc") -> str:

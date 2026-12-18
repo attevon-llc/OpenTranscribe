@@ -16,10 +16,10 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.speaker import SpeakerCollection
 from app.models.user import User
-from app.services.request_context import RequestContext
-from app.services.speaker_profile_queries import collection_by_exact_name
-from app.services.speaker_profile_queries import collection_member_counts
-from app.services.speaker_profile_queries import user_collections
+from app.services.access.request_context import RequestContext
+from app.services.speakers.speaker_profile_queries import collection_by_exact_name
+from app.services.speakers.speaker_profile_queries import collection_member_counts
+from app.services.speakers.speaker_profile_queries import user_collections
 
 logger = logging.getLogger(__name__)
 

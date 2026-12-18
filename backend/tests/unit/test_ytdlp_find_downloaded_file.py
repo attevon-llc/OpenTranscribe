@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.media_download_ytdlp import _find_downloaded_file
+from app.services.media_sources.media_download_ytdlp import _find_downloaded_file
 
 
 def _write(directory: Path, name: str, size: int) -> None:

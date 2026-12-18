@@ -13,10 +13,10 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.services.collection_queries import ids_named_among
-from app.services.collection_visibility import NO_VISIBLE_COLLECTION
-from app.services.collection_visibility import resolve_collection_filter
-from app.services.collection_visibility import visible_collection_ids
+from app.services.media_collections.collection_queries import ids_named_among
+from app.services.media_collections.collection_visibility import NO_VISIBLE_COLLECTION
+from app.services.media_collections.collection_visibility import resolve_collection_filter
+from app.services.media_collections.collection_visibility import visible_collection_ids
 from app.services.search.query_syntax import ParsedQuery
 from app.services.search.query_syntax import SyntaxQuery
 from app.services.search.query_syntax import parse_query

@@ -272,7 +272,7 @@ def test_speaker_attributes_system_defaults_follow_env_when_db_is_unset(
 ):
     """With no ``SystemSettings`` override, the env var decides ``detection_enabled``."""
     monkeypatch.setattr(
-        "app.services.system_settings_service.get_settings_map", lambda _db, _keys: {}
+        "app.services.system.system_settings_service.get_settings_map", lambda _db, _keys: {}
     )
     monkeypatch.setenv("SPEAKER_ATTRIBUTE_DETECTION_ENABLED", "false")
     resp = client.get(f"{_BASE}/speaker-attributes/system-defaults", headers=user_token_headers)
@@ -287,7 +287,7 @@ def test_speaker_attributes_system_defaults_prefer_db_over_env(
     """Control for the test above: same code path, opposite outcome, and it is the DB
     value that wins — the env var says ``false`` and the answer is still ``True``."""
     monkeypatch.setattr(
-        "app.services.system_settings_service.get_settings_map",
+        "app.services.system.system_settings_service.get_settings_map",
         lambda _db, _keys: {
             "speaker_attribute.detection_enabled": "true",
             "speaker_attribute.show_on_cards": "false",
@@ -327,7 +327,7 @@ def test_transcription_settings_show_the_admin_garbage_default_until_the_user_sa
 ):
     """The form must show the value the pipeline will apply: an unset user inherits the
     admin default (#1199), and system-defaults reports it too."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.set_setting(db_session, "transcription.max_word_length", 120)
     system_settings_service.set_setting(db_session, "transcription.garbage_cleanup_enabled", False)

@@ -30,7 +30,7 @@ class _InjectedCascadeError(Exception):
 @pytest.fixture
 def external_purges(monkeypatch) -> list[object]:
     """Record any object-storage/OpenSearch purge, which must never run here."""
-    import app.services.account_purge as ap
+    import app.services.accounts.account_purge as ap
 
     calls: list[object] = []
     monkeypatch.setattr(ap, "purge_account_external_copies", lambda plan: calls.append(plan))
@@ -40,7 +40,7 @@ def external_purges(monkeypatch) -> list[object]:
 @pytest.fixture
 def failing_media_pass(monkeypatch) -> list[int]:
     """Make the third cascade pass raise, after the first two have run."""
-    import app.services.user_deletion_service as user_deletion_service
+    import app.services.accounts.user_deletion_service as user_deletion_service
 
     calls: list[int] = []
 

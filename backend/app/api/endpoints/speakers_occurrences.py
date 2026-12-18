@@ -18,15 +18,15 @@ from app.db.base import get_db
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.services.file_availability import unavailable_list_exempt
-from app.services.permission_service import org_scope_pred
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.permission_service import org_scope_pred
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import require_speaker_access
+from app.services.files.file_availability import unavailable_list_exempt
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import hide_machine_identities
-from app.services.request_context import RequestContext
-from app.services.speaker_list_queries import speakers_linked_to_profile
-from app.services.speaker_list_queries import speakers_named
-from app.services.uuid_helpers import require_speaker_access
+from app.services.speakers.speaker_list_queries import speakers_linked_to_profile
+from app.services.speakers.speaker_list_queries import speakers_named
 
 logger = logging.getLogger(__name__)
 

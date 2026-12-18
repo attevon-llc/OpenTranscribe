@@ -74,7 +74,7 @@ def enrichment(monkeypatch):
         lambda *args, **kwargs: calls.append({"args": args, **kwargs}),
     )
     monkeypatch.setattr(
-        "app.services.file_created_event.send_ws_event_for_file", lambda *a, **k: True
+        "app.services.notifications.file_created_event.send_ws_event_for_file", lambda *a, **k: True
     )
     return calls
 

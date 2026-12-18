@@ -26,15 +26,15 @@ from app.models.custom_vocabulary import SUPPORTED_DOMAINS
 from app.models.custom_vocabulary import CustomVocabulary
 from app.schemas.custom_vocabulary import CustomVocabularyCreate
 from app.schemas.custom_vocabulary import CustomVocabularyUpdate
-from app.services.custom_vocabulary_queries import delete_own_vocabulary
-from app.services.custom_vocabulary_queries import find_own_term
-from app.services.custom_vocabulary_queries import find_vocabulary_term
-from app.services.custom_vocabulary_queries import list_own_vocabulary
-from app.services.custom_vocabulary_queries import list_shared_vocabulary
-from app.services.custom_vocabulary_queries import own_term_clashes
-from app.services.custom_vocabulary_queries import own_term_pairs
-from app.services.request_context import RequestContext
-from app.services.uuid_helpers import require_resource_owner
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import require_resource_owner
+from app.services.asr.custom_vocabulary_queries import delete_own_vocabulary
+from app.services.asr.custom_vocabulary_queries import find_own_term
+from app.services.asr.custom_vocabulary_queries import find_vocabulary_term
+from app.services.asr.custom_vocabulary_queries import list_own_vocabulary
+from app.services.asr.custom_vocabulary_queries import list_shared_vocabulary
+from app.services.asr.custom_vocabulary_queries import own_term_clashes
+from app.services.asr.custom_vocabulary_queries import own_term_pairs
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

@@ -17,9 +17,9 @@ import numpy as np
 import pytest
 
 from app.models.speaker import SpeakerProfile
-from app.services.profile_embedding_service import ProfileEmbeddingRecomputeError
-from app.services.profile_embedding_service import ProfileEmbeddingService
-from app.services.speaker_matching_service import SpeakerMatchingService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+from app.services.speakers.profile_embedding_service import ProfileEmbeddingRecomputeError
+from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 from tests.fixtures.privacy_switches import file_in
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.privacy_switches import set_instance_switch
@@ -57,7 +57,7 @@ def knn(monkeypatch) -> dict[str, int]:
             f"app.services.speaker_matching.{module}.find_matching_speaker", find_matching_speaker
         )
     monkeypatch.setattr(
-        "app.services.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
+        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
         staticmethod(calculate_profile_similarity),
     )
     return calls
@@ -167,7 +167,7 @@ def test_profile_assignment_is_propagated_to_look_alike_speakers_only_when_allow
         lambda self, speaker_id: ([0.1] * 4, "stub"),
     )
     monkeypatch.setattr(
-        "app.services.similarity_service.SimilarityService.opensearch_similarity_search",
+        "app.services.speakers.similarity_service.SimilarityService.opensearch_similarity_search",
         staticmethod(lambda **kwargs: _note(searches, 1, [])),
     )
 
@@ -204,14 +204,15 @@ def profile_world(db_session, normal_user, monkeypatch):
 
     writes: list[int] = []
     monkeypatch.setattr(
-        "app.services.profile_embedding_service.get_speaker_embedding", lambda u: [1.0, 0.0]
+        "app.services.speakers.profile_embedding_service.get_speaker_embedding",
+        lambda u: [1.0, 0.0],
     )
     monkeypatch.setattr(
         "app.services.opensearch_service.get_speaker_embeddings_batch",
         lambda uuids, **_kw: {u: [1.0, 0.0] for u in uuids},
     )
     monkeypatch.setattr(
-        "app.services.profile_embedding_service._process_profile_with_embeddings",
+        "app.services.speakers.profile_embedding_service._process_profile_with_embeddings",
         lambda profile, profile_id, embeddings: _note(writes, profile_id, True),
     )
     return build, writes

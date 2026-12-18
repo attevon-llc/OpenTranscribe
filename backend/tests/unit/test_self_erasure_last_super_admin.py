@@ -19,10 +19,10 @@ from app.core.constants import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
 from app.core.security import get_password_hash
 from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User
-from app.services import erasure_ledger_service as ledger
-from app.services import scheduled_erasure_service as executor
-from app.services import self_erasure_service as service
-from app.services.system_settings_service import set_setting
+from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import scheduled_erasure_service as executor
+from app.services.privacy import self_erasure_service as service
+from app.services.system.system_settings_service import set_setting
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 DUE = NOW + timedelta(days=30)
@@ -67,7 +67,7 @@ def erased(monkeypatch) -> list[int]:
         calls.append(int(user_id))
         return {}
 
-    monkeypatch.setattr("app.services.gdpr_erasure_service.erase_user", fake_erase_user)
+    monkeypatch.setattr("app.services.privacy.gdpr_erasure_service.erase_user", fake_erase_user)
     return calls
 
 
@@ -75,7 +75,7 @@ def erased(monkeypatch) -> list[int]:
 def audit_actions(monkeypatch) -> list[str]:
     actions: list[str] = []
     monkeypatch.setattr(
-        "app.services.erasure_ledger_service.audit_logger.log",
+        "app.services.privacy.erasure_ledger_service.audit_logger.log",
         lambda **kw: (
             actions.append(kw["details"]["action"])
             if kw["details"]["action"] == "gdpr_self_erasure_blocked"

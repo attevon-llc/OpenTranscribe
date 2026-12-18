@@ -14,11 +14,11 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.embedding_models import get_speaker_index_v5
 from app.core.env import env_bool
 from app.db.session_utils import session_scope
-from app.services.file_provenance import record_inline_voiceprints
+from app.services.files.file_provenance import record_inline_voiceprints
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
-from app.services.speaker_matching_service import SpeakerMatchingService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.utils.task_utils import update_task_status
 
 from .context import TranscriptionContext
@@ -69,7 +69,7 @@ def _process_speaker_embeddings_native(
     matching_start = time.perf_counter()
     with session_scope() as db:
         # Compute accessible profiles for cross-user matching via shared collections
-        from app.services.permission_service import PermissionService
+        from app.services.access.permission_service import PermissionService
 
         accessible_ids = PermissionService.get_accessible_profile_ids_for_file(
             db, ctx.user_id, ctx.file_id
@@ -399,7 +399,7 @@ def _should_use_native_embeddings(result: dict) -> bool:
 
     # Auto-detect index dimension compatibility
     try:
-        from app.services.embedding_mode_service import EmbeddingModeService
+        from app.services.embeddings.embedding_mode_service import EmbeddingModeService
 
         index_dim = EmbeddingModeService.get_embedding_dimension()
 

@@ -211,7 +211,7 @@ connection.)
 **F8 (Medium, fixed in C2).** `GET /llm/status` (`backend/app/api/endpoints/llm_status.py:29`, release at `:42`) is polled by every open SPA tab
 every 120 s (`frontend/src/stores/llmStatus.ts:29`) and on focus; it awaited `is_llm_available`,
 which reads settings through a second session and dials the provider's `/v1/models`
-(`backend/app/services/llm_health.py:159-215`, 3 s timeout) while the request session sat in an
+(`backend/app/services/llm/llm_health.py:159-215`, 3 s timeout) while the request session sat in an
 open transaction. `GET /files/{uuid}/summary-status` (`backend/app/api/endpoints/files/summary_status.py:34`, reads now in `_read_summary_state` at `:100`) did the same. Each call held two
 connections, one idle for the dial; `create_from_settings` and the summary reads also ran on the
 event loop.

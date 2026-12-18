@@ -27,11 +27,11 @@ from app.models.user import User
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
 from app.schemas.user import UserPage
-from app.services import removed_member_service
-from app.services.account_security_service import DeletedUser
-from app.services.account_security_service import assert_not_last_super_admin
-from app.services.account_security_service import audit_user_deleted
-from app.services.user_queries import list_users_by_name
+from app.services.accounts.account_security_service import DeletedUser
+from app.services.accounts.account_security_service import assert_not_last_super_admin
+from app.services.accounts.account_security_service import audit_user_deleted
+from app.services.accounts.user_queries import list_users_by_name
+from app.services.organizations import removed_member_service
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.
@@ -346,7 +346,7 @@ def delete_admin_user(
     Raises:
         HTTPException: If user not found or deletion not allowed
     """
-    from app.services.uuid_helpers import get_user_by_uuid
+    from app.services.access.uuid_helpers import get_user_by_uuid
 
     logger.info(f"Admin deleting user with UUID: {user_uuid}")
 

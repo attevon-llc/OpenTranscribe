@@ -15,7 +15,7 @@ from minio.error import InvalidResponseError
 from minio.error import ServerError
 
 from app.models.media import MediaFile
-from app.services import file_route_queries
+from app.services.files import file_route_queries
 
 
 def _pending_row() -> MediaFile:
@@ -41,12 +41,14 @@ def test_a_storage_that_cannot_answer_reads_as_finished_not_as_an_error(monkeypa
     def _raise(_name: str) -> int | None:
         raise error
 
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", _raise)
+    monkeypatch.setattr("app.services.storage.minio_service.object_exists_and_size", _raise)
 
     assert file_route_queries.is_unfinished_upload(_db_without_segments(), _pending_row()) is False
 
 
 def test_a_confirmed_absent_object_is_an_unfinished_upload(monkeypatch):
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", lambda _name: None)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.object_exists_and_size", lambda _name: None
+    )
 
     assert file_route_queries.is_unfinished_upload(_db_without_segments(), _pending_row()) is True

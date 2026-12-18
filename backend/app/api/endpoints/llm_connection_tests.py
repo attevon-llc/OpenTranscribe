@@ -30,19 +30,19 @@ from app.core.exceptions import ServiceUnavailableError
 from app.core.llm_providers import effective_base_url
 from app.core.llm_providers import uses_aws_credentials
 from app.db.base import get_db
-from app.services import llm_context_window
-from app.services import llm_reasoning
-from app.services.bedrock_settings import BedrockConnection
-from app.services.bedrock_settings import connection_from_encrypted
-from app.services.bedrock_settings import merge_stored
-from app.services.llm_config_queries import find_own_llm_config_by_uuid
-from app.services.llm_config_queries import find_visible_llm_config
-from app.services.llm_service import LLMService
-from app.services.llm_settings_outage import llm_settings_outage_as_503
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider as ServiceLLMProvider
-from app.services.request_context import RequestContext
-from app.services.user_setting_queries import find_user_setting
+from app.services.access.request_context import RequestContext
+from app.services.accounts.user_setting_queries import find_user_setting
+from app.services.llm import llm_context_window
+from app.services.llm import llm_reasoning
+from app.services.llm.bedrock_settings import BedrockConnection
+from app.services.llm.bedrock_settings import connection_from_encrypted
+from app.services.llm.bedrock_settings import merge_stored
+from app.services.llm.llm_config_queries import find_own_llm_config_by_uuid
+from app.services.llm.llm_config_queries import find_visible_llm_config
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider as ServiceLLMProvider
 from app.utils.encryption import SecretDecryptionError
 from app.utils.encryption import decrypt_api_key
 

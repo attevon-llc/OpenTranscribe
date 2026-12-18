@@ -9,13 +9,13 @@ from fixtures.engine_object_source import PresignCalls
 
 from app.engine_client import client as engine_client
 from app.engine_client._gen import engine_pb2 as pb
-from app.services import engine_switch
 from app.services.diarization import engine_provider as provider_module
 from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.errors import DiarizerConfigUnusableError
 from app.services.diarization.factory import DiarizationProviderFactory
 from app.services.diarization.types import DiarizeConfig
 from app.services.diarization.types import EngineJobRef
+from app.services.engine_roles import engine_switch
 from tests.unit._engine_fakes import FakeEngine
 from tests.unit._engine_fakes import serve
 

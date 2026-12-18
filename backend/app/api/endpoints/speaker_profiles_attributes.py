@@ -20,10 +20,10 @@ from app.core.constants import MAX_AVATAR_SIZE
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
-from app.services import speaker_label_queries
-from app.services.request_context import RequestContext
-from app.services.speaker_profile_activity import touch_profile_interaction
-from app.services.uuid_helpers import require_profile_in_scope
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import require_profile_in_scope
+from app.services.speakers import speaker_label_queries
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ def _owned_profile_ref(
 
 
 def _swap_avatar_or_rollback(db: Session, profile_id: int, object_name: str) -> str | None:
-    from app.services.speaker_avatar_service import swap_avatar_path
+    from app.services.speakers.speaker_avatar_service import swap_avatar_path
 
     try:
         return swap_avatar_path(db, profile_id, object_name)
@@ -94,10 +94,10 @@ async def upload_profile_avatar(
 
         import io
 
-        from app.services.minio_service import get_file_url
-        from app.services.minio_service import upload_file
-        from app.services.speaker_avatar_service import delete_avatar_object
-        from app.services.speaker_avatar_service import new_avatar_key
+        from app.services.speakers.speaker_avatar_service import delete_avatar_object
+        from app.services.speakers.speaker_avatar_service import new_avatar_key
+        from app.services.storage.minio_service import get_file_url
+        from app.services.storage.minio_service import upload_file
 
         # Upload under a key of this request's own, before any lock is taken.
         object_name = new_avatar_key(int(current_user.id), profile_ref, ext)
@@ -139,8 +139,8 @@ def delete_profile_avatar(
         )
 
         if profile.avatar_path:
-            from app.services.speaker_avatar_service import delete_avatar_object
-            from app.services.speaker_avatar_service import swap_avatar_path
+            from app.services.speakers.speaker_avatar_service import delete_avatar_object
+            from app.services.speakers.speaker_avatar_service import swap_avatar_path
 
             previous = swap_avatar_path(db, int(profile.id), None)
             delete_avatar_object(previous)

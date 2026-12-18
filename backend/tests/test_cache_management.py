@@ -13,10 +13,10 @@ from fastapi import status
 
 from app.core.config import settings
 from app.models.media import MediaFile
-from app.services import cache_management_service
-from app.services import system_settings_service
-from app.services.minio_bucket_admin import MinIOService
-from app.services.video_processing_service import VideoProcessingService
+from app.services.media.video_processing_service import VideoProcessingService
+from app.services.storage.minio_bucket_admin import MinIOService
+from app.services.system import cache_management_service
+from app.services.system import system_settings_service
 
 
 @pytest.fixture(autouse=True)
@@ -33,7 +33,7 @@ def _stub_object_storage(monkeypatch):
     monkeypatch.setattr(MinIOService, "remove_lifecycle_rule", lambda self, *a, **k: None)
     monkeypatch.setattr(MinIOService, "delete_object", lambda self, b, k: None)
     # Module-level delete_file is imported lazily inside the cleanup helper.
-    import app.services.minio_service as minio_mod
+    import app.services.storage.minio_service as minio_mod
 
     monkeypatch.setattr(minio_mod, "delete_file", lambda path: None)
 
@@ -298,7 +298,7 @@ class TestCanonicalDestroy:
         return f
 
     def test_purge_deletes_db_row(self, db_session, sample_user):
-        from app.services import file_cleanup_service
+        from app.services.files import file_cleanup_service
 
         f = self._make_completed_file(db_session, sample_user)
         fid = int(f.id)
@@ -308,7 +308,7 @@ class TestCanonicalDestroy:
 
     def test_auto_delete_alias_destroys_via_canonical_path(self, db_session, sample_user):
         """The retention/orphan alias produces the same destroy as purge_media_file."""
-        from app.services import file_cleanup_service
+        from app.services.files import file_cleanup_service
 
         f = self._make_completed_file(db_session, sample_user, name="retention.mp4")
         fid = int(f.id)
@@ -327,8 +327,8 @@ class TestCanonicalDestroy:
         from sqlalchemy import text
 
         from app.api.endpoints.files import crud
-        from app.services import file_cleanup_service
-        from app.services import trash_purge
+        from app.services.files import file_cleanup_service
+        from app.services.trash import trash_purge
 
         f = self._make_completed_file(db_session, sample_user, name="interactive.mp4")
         fid = int(f.id)
@@ -371,7 +371,7 @@ class TestLegacyAudioReclaimOnce:
     def test_an_incomplete_pass_runs_again_and_a_complete_one_does_not(
         self, db_session, monkeypatch
     ):
-        from app.services import system_settings_service
+        from app.services.system import system_settings_service
 
         key = cache_management_service.LEGACY_AUDIO_RECLAIM_KEY
         # Backend startup runs the real pass and persists this flag, so any stack that has ever
@@ -400,7 +400,7 @@ class TestLegacyReclaim:
     """Upgrade reclaim removes pre-prefix root-level derived objects only."""
 
     def test_reclaim_deletes_only_root_level_objects(self, monkeypatch):
-        import app.services.minio_service as minio_mod
+        import app.services.storage.minio_service as minio_mod
 
         class _Obj:
             def __init__(self, name):

@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from app.auth.audit_events import AuditEventType
 from app.schemas.media_source import UserMediaSourceCreate
-from app.services import media_private_hosts
+from app.services.media_sources import media_private_hosts
 
 URL = "/api/admin/media-private-hosts"
 

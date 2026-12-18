@@ -20,8 +20,8 @@ from app.core.exceptions import DomainError
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_route_queries import get_owned_file_by_uuid
-from app.services.minio_service import upload_file_tuned
+from app.services.files.file_route_queries import get_owned_file_by_uuid
+from app.services.storage.minio_service import upload_file_tuned
 from app.utils import benchmark_timing
 from app.utils.file_validation import HEADER_READ_SIZE
 from app.utils.file_validation import validate_uploaded_file
@@ -382,7 +382,7 @@ def _discard_upload(db: Session, file_id: int, storage_path: str | None) -> None
     """
     if storage_path is not None and not env_bool("SKIP_S3"):
         from app.core.config import settings
-        from app.services.minio_service import remove_object_reported
+        from app.services.storage.minio_service import remove_object_reported
 
         removal = remove_object_reported(settings.MEDIA_BUCKET_NAME, storage_path)
         if removal.outcome == "failed":
@@ -520,7 +520,7 @@ async def process_file_upload(
         # artifact caching. Best-effort: a failure never breaks the upload.
         imohash: str | None = None
         try:
-            from app.services.imohash_service import compute_from_stream
+            from app.services.files.imohash_service import compute_from_stream
 
             benchmark_timing.mark(task_id, "imohash_start")
             file_content.seek(0)

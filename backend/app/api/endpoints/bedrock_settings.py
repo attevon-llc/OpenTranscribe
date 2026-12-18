@@ -15,7 +15,7 @@ from fastapi import Depends
 from app import models
 from app.api.endpoints.auth import get_current_admin_user
 from app.schemas.llm_settings import BedrockServerCredentialStatus
-from app.services import bedrock_settings
+from app.services.llm import bedrock_settings
 
 router = APIRouter()
 

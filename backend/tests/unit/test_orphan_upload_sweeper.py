@@ -28,7 +28,7 @@ import pytest
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.services import minio_service
+from app.services.storage import minio_service
 from app.tasks import cleanup
 
 pytestmark = pytest.mark.xdist_group("orphan_upload_sweeper")

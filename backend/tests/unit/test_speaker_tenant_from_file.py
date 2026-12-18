@@ -26,9 +26,9 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.schemas.transcript import SegmentSpeakerUpdate
-from app.services.platform_access import TenancyMode
-from app.services.platform_bypass import PlatformBypass
-from app.services.speaker_profile_rename import apply_profile_name_to_speakers
+from app.services.access.platform_access import TenancyMode
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.speakers.speaker_profile_rename import apply_profile_name_to_speakers
 
 
 def _user(db, label: str, role: str = "user") -> User:
@@ -235,7 +235,7 @@ class TestSegmentSpeakerAssignmentUsesFileTenant:
 
 class TestRequireSpeakerAccessUsesFileTenant:
     def _access(self, world, key: str, bypass):
-        from app.services.uuid_helpers import require_speaker_access
+        from app.services.access.uuid_helpers import require_speaker_access
 
         return require_speaker_access(
             world["db"],

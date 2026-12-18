@@ -128,7 +128,7 @@ OPS = (
     Op(
         "POST",
         "/api/admin/profile-embeddings/repair",
-        "app.services.profile_embedding_service.ProfileEmbeddingService.batch_update_profile_embeddings",
+        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.batch_update_profile_embeddings",
         needs_profile=True,
     ),
     Op(
@@ -139,7 +139,7 @@ OPS = (
     Op(
         "POST",
         "/api/admin/settings/cache-config/clear",
-        "app.services.cache_management_service.clear_derived_cache",
+        "app.services.system.cache_management_service.clear_derived_cache",
     ),
     Op("POST", "/api/admin/settings/retention-config/run", "app.core.celery.celery_app.send_task"),
 )

@@ -57,7 +57,7 @@ _BACKEND_ROOT = Path(__file__).resolve().parents[2]
 def _imported_module_names(source: str) -> set[str]:
     """Every name a module imports: ``import x.y`` -> ``x.y``; ``from x.y import z`` ->
     ``x.y`` AND ``z`` (covers both ``from app.services import llm_service`` and
-    ``from app.services.llm_service import LLMService`` shaped imports)."""
+    ``from app.services.llm.llm_service import LLMService`` shaped imports)."""
     tree = ast.parse(source)
     names: set[str] = set()
     for node in ast.walk(tree):
@@ -96,8 +96,8 @@ def _forbidden_imports(source: str) -> set[str]:
 
 
 def test_the_forbidden_import_detector_fires_on_a_deliberately_broken_sample():
-    broken_source = "from app.services.llm_service import LLMService\n"
-    assert "app.services.llm_service" in _forbidden_imports(broken_source)
+    broken_source = "from app.services.llm.llm_service import LLMService\n"
+    assert "app.services.llm.llm_service" in _forbidden_imports(broken_source)
 
 
 def test_the_forbidden_import_detector_stays_clean_on_an_unrelated_import():

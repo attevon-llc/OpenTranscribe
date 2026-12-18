@@ -21,12 +21,12 @@ from app.core.exceptions import LLMServiceError
 from app.core.exceptions import LLMUnavailableError
 from app.core.exceptions import StorageError
 from app.core.exceptions import StorageUnavailableError
-from app.services import minio_service
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.services.llm_usage import CallUsage
-from app.services.minio_bucket_admin import MinIOService
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.llm.llm_usage import CallUsage
+from app.services.storage import minio_service
+from app.services.storage.minio_bucket_admin import MinIOService
 
 _POOL = urllib3.HTTPConnectionPool("minio", 9000)
 
@@ -87,7 +87,7 @@ def test_module_delete_file_maps_client_failure(monkeypatch):
     def refuse(*_args, **_kwargs):
         raise urllib3.exceptions.MaxRetryError(_POOL, "http://minio:9000/x")
 
-    monkeypatch.setattr("app.services.storage_versions.remove_completely", refuse)
+    monkeypatch.setattr("app.services.storage.storage_versions.remove_completely", refuse)
     with pytest.raises(StorageUnavailableError):
         minio_service.delete_file("obj")
 
@@ -96,7 +96,7 @@ def test_module_delete_file_lets_a_bug_propagate(monkeypatch):
     def bug(*_args, **_kwargs):
         raise TypeError("bug")
 
-    monkeypatch.setattr("app.services.storage_versions.remove_completely", bug)
+    monkeypatch.setattr("app.services.storage.storage_versions.remove_completely", bug)
     with pytest.raises(TypeError):
         minio_service.delete_file("obj")
 

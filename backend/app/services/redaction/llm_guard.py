@@ -211,7 +211,7 @@ def planned_llm_egress(db: Session, user_id: int, *, task: LLMTask | None) -> LL
     The service phase 2 builds is resolved again, later, so the two can differ (the person
     switched connections in between). :func:`ensure_prepared_for` is what makes that safe.
     """
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
 
     described = LLMService.describe_for_user(db, user_id, task=task)
     if described is None:

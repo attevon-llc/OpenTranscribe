@@ -1,7 +1,7 @@
 """One change to a speaker's name, profile link or suggestion (v462, issue #1336).
 
 Append-only: rows are written in the same transaction as the change by
-``app/services/speaker_identity_history.py`` (the ORM flush listener, or
+``app/services/speakers/speaker_identity_history.py`` (the ORM flush listener, or
 ``record_bulk_identity_events`` for a bulk ``UPDATE``) and the database refuses to rewrite or
 delete them (``speaker_identity_event_guard``, registered in ``app.db.audit_protection``). See
 ``alembic/versions/v462_add_speaker_identity_event.py`` for the design.
@@ -175,7 +175,7 @@ def _record_speaker_identity_history(
     that cannot be forgotten (the shape of ``content_hold``'s membership listener). The row is
     added to the same flush, so it commits or rolls back with the change. Bulk ``UPDATE``
     statements bypass the flush and record through
-    ``app.services.speaker_identity_history.record_bulk_identity_events``.
+    ``app.services.speakers.speaker_identity_history.record_bulk_identity_events``.
     """
     from app.models.speaker import Speaker
 

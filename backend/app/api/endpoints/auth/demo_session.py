@@ -41,8 +41,8 @@ from app.schemas.user import DemoAttribution
 from app.schemas.user import DemoAttributionsResponse
 from app.schemas.user import DemoInfoResponse
 from app.schemas.user import Token
-from app.services.demo_session_service import find_demo_user
-from app.services.demo_session_service import list_demo_attributions
+from app.services.auth.demo_session_service import find_demo_user
+from app.services.auth.demo_session_service import list_demo_attributions
 
 logger = logging.getLogger(__name__)
 

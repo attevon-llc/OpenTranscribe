@@ -67,7 +67,7 @@ def _calls(name_set: set[str]):
 
 def test_the_helpers_conceal_by_default():
     from app.api.endpoints.files.crud import get_media_file_by_uuid
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
     for helper in (get_file_by_uuid_with_permission, get_media_file_by_uuid):
         param = inspect.signature(helper).parameters["conceal_inaccessible"]

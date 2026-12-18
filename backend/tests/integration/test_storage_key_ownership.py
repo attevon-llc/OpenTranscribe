@@ -47,7 +47,7 @@ def bucket(monkeypatch) -> Iterator[str]:
     from minio.deleteobjects import DeleteObject
 
     from app.core.config import settings
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     name = f"e2e-key-owner-{uuid_pkg.uuid4().hex[:12]}"
     monkeypatch.setattr(settings, "MEDIA_BUCKET_NAME", name)
@@ -68,7 +68,7 @@ def bucket(monkeypatch) -> Iterator[str]:
 def _exists(bucket: str, key: str) -> bool:
     from minio.error import S3Error
 
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     try:
         minio_client.stat_object(bucket, key)
@@ -78,7 +78,7 @@ def _exists(bucket: str, key: str) -> bool:
 
 
 def _keys(bucket: str, prefix: str) -> list[str]:
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     return sorted(o.object_name for o in minio_client.list_objects(bucket, prefix, recursive=True))
 
@@ -103,7 +103,7 @@ def _row(db, owner, **fields) -> MediaFile:
 
 def _import_thumbnail(monkeypatch, row: MediaFile, user_id: int) -> str:
     """Run the real URL-import thumbnail download for ``row`` against a stubbed CDN."""
-    from app.services.media_download_thumbnails import _download_media_thumbnail_sync
+    from app.services.media_sources.media_download_thumbnails import _download_media_thumbnail_sync
 
     stub_public_dns(monkeypatch, domain="thumbs.example.com")
 
@@ -131,8 +131,8 @@ def test_reimport_between_purge_phases_keeps_the_new_thumbnail(
     db_session, normal_user, bucket, monkeypatch
 ):
     """Re-importing a video after a purge planned its delete must not lose the new thumbnail."""
-    from app.services.file_cleanup_service import _load_purge_plan
-    from app.services.file_cleanup_service import delete_file_storage_artifacts
+    from app.services.files.file_cleanup_service import _load_purge_plan
+    from app.services.files.file_cleanup_service import delete_file_storage_artifacts
 
     old = _row(db_session, normal_user)
     old_key = _import_thumbnail(monkeypatch, old, int(normal_user.id))
@@ -226,7 +226,7 @@ def avatar_profile(db_session, normal_user) -> Iterator[ProfileRef]:
     from minio.deleteobjects import DeleteObject
 
     from app.core.config import settings
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     profile = SpeakerProfile(user_id=normal_user.id, name=f"Avatar {uuid_pkg.uuid4().hex[:6]}")
     db_session.add(profile)

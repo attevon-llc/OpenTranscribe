@@ -18,8 +18,8 @@ from sqlalchemy.exc import OperationalError
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_availability import filter_suppressed_file_uuids
-from app.services.file_availability import is_notification_suppressed_for_uuid
+from app.services.files.file_availability import filter_suppressed_file_uuids
+from app.services.files.file_availability import is_notification_suppressed_for_uuid
 from app.utils.websocket_notify import send_ws_event_for_file
 from tests.unit._request_session import bridge_own_session
 

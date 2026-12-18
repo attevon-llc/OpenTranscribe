@@ -102,7 +102,7 @@ def speaker_os_seams(monkeypatch) -> dict[str, Any]:
     ``erase_error`` makes every erasure report a failure through the cleanup's own
     ``fail`` callback, the way the real survivor counts do.
     """
-    from app.services import opensearch_erasure as ose
+    from app.services.privacy import opensearch_erasure as ose
 
     rec: dict[str, Any] = {
         "voiceprints": {},
@@ -121,7 +121,9 @@ def speaker_os_seams(monkeypatch) -> dict[str, Any]:
         return rec["voiceprints"].get(str(speaker_uuid))
 
     monkeypatch.setattr("app.services.opensearch_service.get_speaker_embedding", get)
-    monkeypatch.setattr("app.services.profile_embedding_service.get_speaker_embedding", get)
+    monkeypatch.setattr(
+        "app.services.speakers.profile_embedding_service.get_speaker_embedding", get
+    )
 
     def store_cluster(cluster_uuid, user_id, embedding, **kwargs):
         if rec["store_ok"]:

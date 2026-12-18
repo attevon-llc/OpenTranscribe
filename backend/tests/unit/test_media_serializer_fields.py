@@ -17,8 +17,8 @@ from uuid import uuid4
 from app.api.endpoints.files.crud import _resolve_segment_speaker_name
 from app.api.endpoints.files.transcript_view import _build_grouped_segments
 from app.schemas.transcript import TranscriptSegment
-from app.services.formatting_service import FormattingService
-from app.services.speaker_status_service import SpeakerStatusService
+from app.services.files.formatting_service import FormattingService
+from app.services.speakers.speaker_status_service import SpeakerStatusService
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
 
 # ---------------------------------------------------------------------------

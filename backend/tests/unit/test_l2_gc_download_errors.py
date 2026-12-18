@@ -25,12 +25,12 @@ from app.core.exceptions import InvalidInputError
 from app.core.exceptions import OperationFailedError
 from app.core.exceptions import UpstreamServiceError
 from app.main import app as real_app
-from app.services import media_download_service as mds
-from app.services import media_download_ytdlp as ytdlp
-from app.services.media_download_service import MediaDownloadService
-from app.services.protected_media_plugins.mediacms import MediacmsProvider
-from app.services.protected_media_types import MediaCredentials
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources import media_download_service as mds
+from app.services.media_sources import media_download_ytdlp as ytdlp
+from app.services.media_sources.media_download_service import MediaDownloadService
+from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.media_sources.protected_media_types import MediaCredentials
+from app.services.media_sources.protected_media_types import MediaRequest
 from app.utils import media_origin
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import categorize_error
@@ -38,7 +38,7 @@ from app.utils.url_validation import assert_safe_outbound_url
 from tests.helpers import stub_pinned_session
 from tests.helpers import stub_public_dns
 
-_MEDIACMS_MODULE = "app.services.protected_media_plugins.mediacms"
+_MEDIACMS_MODULE = "app.services.media_sources.protected_media_plugins.mediacms"
 
 _READ_INFO = "Could not read information for that media URL."
 _READ_PLAYLIST = "Could not read that playlist."

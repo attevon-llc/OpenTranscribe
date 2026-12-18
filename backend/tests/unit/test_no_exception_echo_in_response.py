@@ -1466,9 +1466,9 @@ def test_logging_is_not_a_finding() -> None:
 
 def test_fixed_sentence_accessors_return_the_constant_table():
     """The exemption above is only honest while each accessor is a lookup in a constant table."""
-    from app.services.llm_service import _LLM_CONFIG_FAILURE_MESSAGES
-    from app.services.llm_service import LLMConfigFailure
-    from app.services.llm_service import LLMConfigurationError
+    from app.services.llm.llm_service import _LLM_CONFIG_FAILURE_MESSAGES
+    from app.services.llm.llm_service import LLMConfigFailure
+    from app.services.llm.llm_service import LLMConfigurationError
 
     assert {"LLMConfigurationError": frozenset({"user_message"})} == _FIXED_SENTENCE_ACCESSORS
     assert set(_LLM_CONFIG_FAILURE_MESSAGES) == set(LLMConfigFailure)

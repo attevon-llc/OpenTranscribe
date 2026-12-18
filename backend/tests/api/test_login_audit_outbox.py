@@ -16,7 +16,7 @@ import pytest
 from app.auth.audit import audit_logger
 from app.core.config import settings
 from app.models.audit_outbox import AuditOutbox
-from app.services import audit_outbox
+from app.services.audit import audit_outbox
 
 URL = "/api/auth/token"
 

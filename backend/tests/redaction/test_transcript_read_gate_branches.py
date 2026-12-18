@@ -46,8 +46,8 @@ from app.models.media import TranscriptSegment
 from app.models.organization import Organization
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.services.platform_bypass import PlatformBypass
-from app.services.platform_bypass import SupportGrantView
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import SupportGrantView
 from tests.user_owned_rows import make_user
 
 FORCED_WORD = "acquisition"
@@ -362,7 +362,7 @@ def test_only_an_org_admin_is_named_who_confirmed_an_identity_in_an_org_file(
 def test_the_detail_read_names_a_hold_but_gives_its_uuids_only_to_an_org_admin(
     db_session, normal_user
 ):
-    from app.services.content_hold_service import place_file_hold
+    from app.services.holds.content_hold_service import place_file_hold
 
     org = _org(db_session)
     media = _scanned_file(db_session, normal_user, organization_id=org.id)

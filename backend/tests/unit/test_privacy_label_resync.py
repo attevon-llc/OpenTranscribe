@@ -432,7 +432,7 @@ def _start_scan_before(db, files) -> None:
     """Point the persisted scan cursor just below ``files``: the scan covers the whole database,
     and a shared development database holds voice-named files of its own below (or far above)
     the ones a test creates, which would otherwise be scanned first and change the counts."""
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     set_setting(db, label_reindex.DRIFT_CURSOR_KEY, min(f.id for f in files) - 1, "test cursor")
 

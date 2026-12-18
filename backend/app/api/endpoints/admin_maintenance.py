@@ -22,11 +22,11 @@ from app.auth.roles import ROLE_USER
 from app.db.base import get_db
 from app.db.session_utils import end_read_transaction
 from app.models.user import User
-from app.services import system_settings_service
-from app.services.account_security_service import assert_not_last_super_admin
-from app.services.request_context import RequestContext
-from app.services.speaker_profile_queries import list_all_speaker_profiles
-from app.services.user_queries import get_user_by_uuid
+from app.services.access.request_context import RequestContext
+from app.services.accounts.account_security_service import assert_not_last_super_admin
+from app.services.accounts.user_queries import get_user_by_uuid
+from app.services.speakers.speaker_profile_queries import list_all_speaker_profiles
+from app.services.system import system_settings_service
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.
@@ -73,7 +73,7 @@ def admin_erase_user(
     # DELETE /admin/users/{uuid} — it is the backstop if either premise changes.
     assert_not_last_super_admin(db, target, ROLE_USER)
 
-    from app.services.gdpr_erasure_service import erase_user
+    from app.services.privacy.gdpr_erasure_service import erase_user
 
     # Name the ACTING super_admin. Without these, every platform erasure recorded
     # actor_email "data-subject-webhook" — the service's default, meaning "the user
@@ -220,7 +220,7 @@ def repair_profile_embeddings(
     instead of the true centroid of all assigned speakers.
     """
     ctx.bypass.require_deployment_scope("Repairing profile embeddings")
-    from app.services.profile_embedding_service import ProfileEmbeddingService
+    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
     profiles = list_all_speaker_profiles(db)
     if not profiles:

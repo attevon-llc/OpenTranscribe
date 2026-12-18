@@ -42,23 +42,23 @@ from app.core.enums import PostProcessingTask
 from app.core.queues import NLPPriority
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
-from app.services.file_provenance import llm_facts
-from app.services.file_provenance import record_stage
-from app.services.llm_budget import notification_extra
-from app.services.llm_budget import refusal_of
-from app.services.llm_service import LLMConfigurationError
-from app.services.llm_service import LLMService
-from app.services.llm_usage import llm_usage_run
-from app.services.post_processing_status import announce_started
-from app.services.post_processing_status import report as report_post_processing
-from app.services.post_processing_status import tracks_post_processing
+from app.services.files.file_provenance import llm_facts
+from app.services.files.file_provenance import record_stage
+from app.services.files.post_processing_status import announce_started
+from app.services.files.post_processing_status import report as report_post_processing
+from app.services.files.post_processing_status import tracks_post_processing
+from app.services.llm.llm_budget import notification_extra
+from app.services.llm.llm_budget import refusal_of
+from app.services.llm.llm_service import LLMConfigurationError
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_usage import llm_usage_run
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import defer_for_redaction
 from app.services.redaction.llm_guard import ensure_prepared_for
-from app.services.summary_envelope import ENVELOPE_SCHEMA_VERSION
-from app.services.summary_envelope import LEGACY_SCHEMA_VERSION
-from app.services.summary_envelope import ensure_envelope
-from app.services.summary_template_resolution import template_stamp
+from app.services.summaries.summary_envelope import ENVELOPE_SCHEMA_VERSION
+from app.services.summaries.summary_envelope import LEGACY_SCHEMA_VERSION
+from app.services.summaries.summary_envelope import ensure_envelope
+from app.services.summaries.summary_template_resolution import template_stamp
 from app.tasks.summarization_inputs import _load_summarization_inputs
 from app.utils.task_utils import task_error_text
 
@@ -236,7 +236,7 @@ def send_summary_notification(
     db: Session | None = None,
 ) -> bool:
     """Send summary status notification via WebSocket."""
-    from app.services.notification_service import send_task_notification
+    from app.services.notifications.notification_service import send_task_notification
 
     extra = dict(extra or {})
     if status == "completed" and summary_data:
@@ -441,7 +441,7 @@ def _handle_task_error(
     e: Exception, file_uuid: str, file_id: int | None, task_id: str
 ) -> dict[str, Any]:
     """Handle task-level errors in a short session of its own."""
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
     from app.utils.task_utils import update_task_status
 
     refusal = refusal_of(e)

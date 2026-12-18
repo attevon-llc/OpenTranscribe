@@ -27,7 +27,7 @@ from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.services.analytics_service import AnalyticsService
+from app.services.files.analytics_service import AnalyticsService
 
 
 def _make_file_with_segment(db_session, owner, *, text: str) -> tuple[MediaFile, TranscriptSegment]:

@@ -34,14 +34,14 @@ from app.schemas.admin import RetentionPreviewResponse
 from app.schemas.admin import RetentionRunResponse
 from app.schemas.admin import RetryConfig
 from app.schemas.admin import RetryConfigUpdate
-from app.services import system_settings_service
-from app.services.admin_file_queries import RETENTION_PREVIEW_ROWS
-from app.services.admin_file_queries import retention_eligible_pred
-from app.services.admin_file_queries import retention_eligible_sample
-from app.services.admin_file_queries import retention_eligible_summary
-from app.services.platform_bypass import audit_metadata_access
-from app.services.request_context import RequestContext
-from app.services.user_queries import get_email_by_user_id
+from app.services.access.platform_bypass import audit_metadata_access
+from app.services.access.request_context import RequestContext
+from app.services.accounts.user_queries import get_email_by_user_id
+from app.services.files.admin_file_queries import RETENTION_PREVIEW_ROWS
+from app.services.files.admin_file_queries import retention_eligible_pred
+from app.services.files.admin_file_queries import retention_eligible_sample
+from app.services.files.admin_file_queries import retention_eligible_summary
+from app.services.system import system_settings_service
 from app.utils.media_origin import same_source_origin
 
 # No basicConfig here — this module is imported via the API router before
@@ -211,7 +211,7 @@ def get_cache_configuration(
     duplicates of the originals. They auto-expire via a MinIO lifecycle rule whose
     retention is set here; this also reports how much disk the cache currently uses.
     """
-    from app.services import cache_management_service
+    from app.services.system import cache_management_service
 
     stats = cache_management_service.get_cache_stats()
     return CacheConfig(
@@ -230,7 +230,7 @@ def update_cache_configuration(
 
     Applied live by re-setting the MinIO lifecycle rule — no redeploy needed.
     """
-    from app.services import cache_management_service
+    from app.services.system import cache_management_service
 
     logger.info(
         f"Cache retention update by admin {current_user.email}: {config.retention_days} day(s)"
@@ -251,8 +251,8 @@ def clear_cache_now(
     Safe: derived assets are regenerated on the next download. Originals are untouched.
     """
     ctx.bypass.require_deployment_scope("Clearing the derived cache")
-    from app.services import cache_management_service
-    from app.services.storage_versions import StorageDeleteIncompleteError
+    from app.services.storage.storage_versions import StorageDeleteIncompleteError
+    from app.services.system import cache_management_service
 
     logger.info(f"Manual derived-cache clear by admin {current_user.email}")
     try:
@@ -517,7 +517,7 @@ def delete_media_source(
 def _reload_protected_media_providers() -> None:
     """Reload the protected media provider registry after config changes."""
     try:
-        from app.services.protected_media_providers import registry
+        from app.services.media_sources.protected_media_providers import registry
 
         registry.reload()
     except (ImportError, OSError) as e:

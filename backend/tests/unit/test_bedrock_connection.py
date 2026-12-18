@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services import bedrock_settings as bs
-from app.services.bedrock_settings import BedrockConnection
+from app.services.llm import bedrock_settings as bs
+from app.services.llm.bedrock_settings import BedrockConnection
 
 _APP = Path(__file__).resolve().parents[2] / "app"
 
@@ -156,7 +156,7 @@ def test_stream_errors_do_not_echo_the_configurations_secrets():
 
     from botocore.exceptions import ClientError
 
-    from app.services.llm_bedrock import stream_converse
+    from app.services.llm.llm_bedrock import stream_converse
 
     connection = BedrockConnection("us-east-1", KEY_ID, SECRET)
     client = MagicMock()
@@ -165,7 +165,7 @@ def test_stream_errors_do_not_echo_the_configurations_secrets():
         "ConverseStream",
     )
 
-    with patch("app.services.llm_bedrock._client", return_value=client):
+    with patch("app.services.llm.llm_bedrock._client", return_value=client):
         events = list(
             stream_converse(
                 model="global.anthropic.claude-haiku-4-5-20251001-v1:0",
@@ -257,6 +257,6 @@ def test_the_runtime_never_reads_the_bedrock_settings_directly():
 def test_every_bedrock_call_takes_a_connection(name):
     import inspect
 
-    from app.services import llm_bedrock
+    from app.services.llm import llm_bedrock
 
     assert "connection" in inspect.signature(getattr(llm_bedrock, name)).parameters

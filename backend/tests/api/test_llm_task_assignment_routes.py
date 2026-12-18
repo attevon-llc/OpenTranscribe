@@ -19,7 +19,7 @@ import pytest
 from app.core.enums import LLMTask
 from app.models.usage_event import UsageEvent
 from app.models.user_llm_settings import UserLLMSettings
-from app.services import llm_task_queries
+from app.services.llm import llm_task_queries
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -35,7 +35,7 @@ def _acting_as(user, org_id):
     from app.api.deps_context import get_current_context
     from app.api.endpoints.auth import get_current_active_user
     from app.main import app
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     app.dependency_overrides[get_current_active_user] = lambda: user
     app.dependency_overrides[get_current_context] = lambda: RequestContext(

@@ -20,7 +20,7 @@ _POSTPROCESS = "app.tasks.transcription.postprocess"
 @pytest.fixture
 def fanout(monkeypatch):
     """enrich_and_dispatch with every dispatcher recorded and the plan captured."""
-    from app.services import post_processing_status as pps
+    from app.services.files import post_processing_status as pps
     from app.tasks.transcription import enrich
 
     calls: dict[str, tuple] = {}
@@ -154,7 +154,7 @@ class TestEnrichAndDispatch:
 
     def test_an_indexing_dispatch_failure_is_planned_failed_and_does_not_block(self, monkeypatch):
         """The REAL _index_transcript: a broker error becomes FAILED, never an exception."""
-        from app.services import post_processing_status as pps
+        from app.services.files import post_processing_status as pps
         from app.tasks.transcription import enrich
 
         def broken(*a, **k):

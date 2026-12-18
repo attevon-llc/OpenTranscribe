@@ -14,8 +14,8 @@ from typing import Any
 
 from app.db import session_utils
 from app.models.media import MediaFile
-from app.services.hold_guard import hold_state
-from app.services.hold_guard import is_frozen
+from app.services.holds.hold_guard import hold_state
+from app.services.holds.hold_guard import is_frozen
 
 logger = logging.getLogger(__name__)
 

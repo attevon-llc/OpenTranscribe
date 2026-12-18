@@ -110,7 +110,7 @@ def invalidations(monkeypatch):
     """Capture ``redis_cache.invalidate_user_files`` calls."""
     calls: list[int] = []
     monkeypatch.setattr(
-        "app.services.redis_cache_service.redis_cache.invalidate_user_files",
+        "app.services.system.redis_cache_service.redis_cache.invalidate_user_files",
         lambda user_id: calls.append(user_id),
     )
     return calls

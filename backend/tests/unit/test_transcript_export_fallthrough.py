@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services import transcript_export_service as service
+from app.services.transcripts import transcript_export_service as service
 
 pytestmark = pytest.mark.unit
 

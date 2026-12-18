@@ -176,8 +176,8 @@ def test_every_source_the_app_writes_is_classified():
 
 def test_every_writer_and_reader_plane_agrees_on_an_llm_speaker():
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
-    from app.services.formatting_service import FormattingService
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.files.formatting_service import FormattingService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
     from app.tasks.reindex_task import _resolve_reindex_speaker_name
     from app.tasks.search_indexing_task import resolve_chunk_speaker_name
     from app.utils.transcript_builders import get_speaker_name
@@ -195,8 +195,8 @@ def test_every_plane_names_a_voiceprint_matched_speaker():
     """The control: the same planes DO use a voiceprint match, so the test above is not
     passing because a plane ignores suggestions altogether."""
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
-    from app.services.formatting_service import FormattingService
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.files.formatting_service import FormattingService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
     from app.tasks.reindex_task import _resolve_reindex_speaker_name
     from app.tasks.search_indexing_task import resolve_chunk_speaker_name
     from app.utils.transcript_builders import get_speaker_name
@@ -214,7 +214,7 @@ def test_the_segment_formatter_applies_the_rule_when_no_status_was_stamped(db_se
     """``format_transcript_segment`` falls back to resolving the speaker itself when the
     persisted ``resolved_display_name`` is empty -- it must carry the provenance too."""
     from app.models.media import TranscriptSegment
-    from app.services.formatting_service import FormattingService
+    from app.services.files.formatting_service import FormattingService
 
     def resolve(source):
         media_file, speaker = _file_and_speakers(
@@ -407,7 +407,7 @@ def test_the_speaker_api_does_not_claim_a_voice_match_for_a_suggestion_of_unknow
 
 
 def test_the_suggestion_service_still_offers_the_llm_suggestion(db_session, normal_user):
-    from app.services.smart_speaker_suggestion_service import SmartSpeakerSuggestionService
+    from app.services.speakers.smart_speaker_suggestion_service import SmartSpeakerSuggestionService
 
     _, speaker = _file_and_speakers(
         db_session,
@@ -445,7 +445,7 @@ def test_the_llm_task_stores_a_suggestion_without_moving_the_label(
     monkeypatch.setattr(sit, "session_scope", same_session)
     dispatched: list[tuple] = []
     monkeypatch.setattr(
-        "app.services.speaker_rename_tracker.SpeakerRenameTracker.flush",
+        "app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.flush",
         lambda self, db: dispatched.append(tuple(self.__dict__)),
     )
 
@@ -485,7 +485,8 @@ def test_the_llm_task_does_not_overwrite_a_voiceprint_suggestion(
 
     monkeypatch.setattr(sit, "session_scope", same_session)
     monkeypatch.setattr(
-        "app.services.speaker_rename_tracker.SpeakerRenameTracker.flush", lambda self, db: None
+        "app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.flush",
+        lambda self, db: None,
     )
     sit._store_speaker_predictions(
         int(media_file.id),
@@ -507,8 +508,8 @@ def test_the_llm_task_does_not_overwrite_a_voiceprint_suggestion(
 def backfill_world(db_session, normal_user, speaker_os_seams, monkeypatch):
     """A cursor parked past every pre-existing file, so only this test's files are eligible."""
     from app.models.media import MediaFile
-    from app.services import speaker_label_backfill as backfill
-    from app.services.system_settings_service import set_setting
+    from app.services.speakers import speaker_label_backfill as backfill
+    from app.services.system.system_settings_service import set_setting
 
     facts: list[int] = []
     monkeypatch.setattr(
@@ -592,7 +593,7 @@ def test_the_backfill_persists_the_policy_free_status_never_a_per_reader_answer(
     db_session, normal_user, backfill_world, monkeypatch
 ):
     """The column holds what the data says; whether to show it is decided on every read."""
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
 
     _with_segment(
         db_session,

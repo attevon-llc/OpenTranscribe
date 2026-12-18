@@ -20,15 +20,15 @@ from sqlalchemy.orm import Session
 from app.models.sharing import TagShare
 from app.models.user import User
 from app.schemas.tag import TagShareTarget
-from app.services.request_context import RequestContext
-from app.services.tag_operations import TAG_NOT_FOUND
-from app.services.tag_operations import TAG_TENANT_MISMATCH as TENANT_MISMATCH
-from app.services.tag_operations import TagMutations
-from app.services.tag_operations import TagNotFoundError
-from app.services.tag_operations import TagTenantMismatchError
-from app.services.tag_scope import TagWriteRights
-from app.services.tag_service import TAG_NAME_REQUIRED
-from app.services.tag_service import InvalidTagNameError
+from app.services.access.request_context import RequestContext
+from app.services.tags.tag_operations import TAG_NOT_FOUND
+from app.services.tags.tag_operations import TAG_TENANT_MISMATCH as TENANT_MISMATCH
+from app.services.tags.tag_operations import TagMutations
+from app.services.tags.tag_operations import TagNotFoundError
+from app.services.tags.tag_operations import TagTenantMismatchError
+from app.services.tags.tag_scope import TagWriteRights
+from app.services.tags.tag_service import TAG_NAME_REQUIRED
+from app.services.tags.tag_service import InvalidTagNameError
 
 router = APIRouter()
 

@@ -58,8 +58,8 @@ StepResult = dict[str, Any]
 def expire_profiles(session_factory: SessionFactory, now: datetime) -> StepResult:
     """Step 1. Returns ``{"status", "expired", "errors"}`` (``status`` ``disabled`` when off)."""
     from app.models.speaker import SpeakerProfile
-    from app.services.system_settings_service import get_setting
-    from app.services.system_settings_service import get_setting_int
+    from app.services.system.system_settings_service import get_setting
+    from app.services.system.system_settings_service import get_setting_int
 
     db = session_factory()
     try:
@@ -130,7 +130,7 @@ def delete_expired_consent_records(session_factory: SessionFactory, now: datetim
 
 def expire_exports(session_factory: SessionFactory, now: datetime) -> StepResult:
     """Step 3: remove expired archives (verified) and fail jobs that lost their worker."""
-    from app.services.minio_service import delete_file
+    from app.services.storage.minio_service import delete_file
 
     db = session_factory()
     try:

@@ -22,7 +22,7 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCannotLink
 from app.models.speaker import SpeakerProfileBlacklist
 from app.models.speaker_identity_event import SpeakerIdentityEvent
-from app.services.file_availability import available_pred
+from app.services.files.file_availability import available_pred
 from app.services.voiceprint_upgrade.repository._common import page as _page
 
 

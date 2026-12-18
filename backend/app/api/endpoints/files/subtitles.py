@@ -34,17 +34,17 @@ from app.db.base import get_db
 from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.media import SubtitleValidationResult
-from app.services.content_audit import AuditedResource
-from app.services.content_audit import record_content_event
-from app.services.content_audit import record_file_event
-from app.services.download_events import DOCUMENT_EXPORT_ERRORS
-from app.services.file_route_queries import segment_stats
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.audit.content_audit import AuditedResource
+from app.services.audit.content_audit import record_content_event
+from app.services.audit.content_audit import record_file_event
+from app.services.captions.subtitle_service import SubtitleService
+from app.services.files.download_events import DOCUMENT_EXPORT_ERRORS
+from app.services.files.file_route_queries import segment_stats
 from app.services.redaction.export_policy import resolve_export_reveal
 from app.services.redaction.reveal_audit import audit_unredacted_reveal
-from app.services.request_context import RequestContext
-from app.services.subtitle_service import SubtitleService
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
 from app.utils.content_disposition import attachment_header
 from app.utils.download_names import download_base_name
 
@@ -430,7 +430,7 @@ def _cached_outcome_frame(cached: bytes | str, requester_id: int) -> str:
     """
     import json as _json
 
-    from app.services.media_revocation_cache import hidden_from_requester
+    from app.services.takedown.media_revocation_cache import hidden_from_requester
 
     outcome = _json.loads(cached)
     if outcome.get("status") == "error":
@@ -472,7 +472,7 @@ def bulk_export_stream(
     from redis.exceptions import TimeoutError as RedisTimeoutError
 
     from app.core.redis import get_async_redis
-    from app.services.download_events import bulk_export_channel
+    from app.services.files.download_events import bulk_export_channel
 
     async def event_stream() -> AsyncIterator[str]:
         # The whole generator is iterated ON the event loop, so every Redis call in it

@@ -67,7 +67,7 @@ def test_a_label_folds_the_voice_into_the_new_profile_only_when_allowed(
     speaker = make_speaker(db_session, normal_user, file_in(db_session, normal_user, org))
     rebuilt: list[Any] = []
     monkeypatch.setattr(
-        "app.services.speaker_cleanup.reconcile_speaker_impact",
+        "app.services.speakers.speaker_cleanup.reconcile_speaker_impact",
         lambda db, impact: note(rebuilt, impact, []),
     )
 
@@ -259,7 +259,7 @@ def test_the_clustering_task_clusters_a_file_only_when_allowed(
     monkeypatch.setattr(speaker_clustering, "session_scope", _bridge(db_session))
     monkeypatch.setattr(speaker_clustering, "send_ws_event_for_file", lambda *a, **k: True)
     monkeypatch.setattr(
-        "app.services.speaker_clustering_service.SpeakerClusteringService"
+        "app.services.clustering.speaker_clustering_service.SpeakerClusteringService"
         ".cluster_speakers_for_file",
         lambda self, media_file_id, user_id: note(clustered, media_file_id, []),
     )

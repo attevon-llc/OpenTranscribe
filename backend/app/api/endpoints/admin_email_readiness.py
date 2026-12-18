@@ -18,7 +18,7 @@ from app.auth.email_verification import email_verification_required
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.email_notification import AuthMailReadinessResponse
-from app.services import auth_mail_config_service as designation
+from app.services.auth import auth_mail_config_service as designation
 
 router = APIRouter()
 

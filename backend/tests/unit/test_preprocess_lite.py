@@ -47,13 +47,15 @@ def stubs(monkeypatch):
         audio_stream_index=None,
     )
     monkeypatch.setattr(preprocess, "session_scope", lambda: contextlib.nullcontext(object()))
-    monkeypatch.setattr("app.services.uuid_helpers.get_file_by_uuid", lambda db, u: media)
+    monkeypatch.setattr("app.services.access.uuid_helpers.get_file_by_uuid", lambda db, u: media)
     monkeypatch.setattr(preprocess, "update_task_status", lambda *_a, **_k: None)
     monkeypatch.setattr(preprocess, "send_progress_notification", lambda *_a, **_k: None)
     monkeypatch.setattr(preprocess, "_store_playback_profile", calls.hit("profile"))
     monkeypatch.setattr(preprocess, "_dispatch_waveform_if_missing", calls.hit("waveform"))
     monkeypatch.setattr(preprocess, "stage_engine_shared_volume_wav", calls.hit("shared_wav"))
-    monkeypatch.setattr("app.services.minio_service.upload_temp_audio", calls.hit("upload_temp"))
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.upload_temp_audio", calls.hit("upload_temp")
+    )
 
     def _media(*_args, extract_audio, **_kwargs):
         # Preprocess reads the metadata in the engine always, and has it write the WAV only
@@ -65,7 +67,8 @@ def stubs(monkeypatch):
 
     monkeypatch.setattr(preprocess, "_preprocess_media", _media)
     monkeypatch.setattr(
-        "app.services.minio_service.get_internal_presigned_url", lambda *_a, **_k: "http://minio/x"
+        "app.services.storage.minio_service.get_internal_presigned_url",
+        lambda *_a, **_k: "http://minio/x",
     )
     monkeypatch.setattr(preprocess.os.path, "getsize", lambda _p: 4096)
     monkeypatch.setattr(

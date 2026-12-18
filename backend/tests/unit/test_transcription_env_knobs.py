@@ -6,8 +6,8 @@ from __future__ import annotations
 import pytest
 
 from app.core import env
-from app.services import minio_service
-from app.services.media_source_resolution import MediaSourceResolver
+from app.services.media_sources.media_source_resolution import MediaSourceResolver
+from app.services.storage import minio_service
 
 
 def _set(monkeypatch: pytest.MonkeyPatch, name: str, value: str | None) -> None:

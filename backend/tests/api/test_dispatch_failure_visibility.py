@@ -38,7 +38,7 @@ from app.core.config import settings
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task as TaskModel
-from app.services.pipeline_plan import ISSUE_MESSAGES
+from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 from tests.unit._fake_liveness_redis import install_fake_redis
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.models.custom_vocabulary import CustomVocabulary
-from app.services import custom_vocabulary_queries as q
+from app.services.asr import custom_vocabulary_queries as q
 
 
 def _term(db_session, user_id, term, domain="general", *, org=None, active=True):

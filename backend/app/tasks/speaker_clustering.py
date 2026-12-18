@@ -14,7 +14,7 @@ from app.core.enums import PostProcessingTask
 from app.core.queues import CPUPriority
 from app.core.queues import GPUPriority
 from app.db.session_utils import session_scope
-from app.services.post_processing_status import tracks_post_processing
+from app.services.files.post_processing_status import tracks_post_processing
 from app.services.privacy.policy import voiceprints_allowed_for_file
 from app.services.voiceprint_upgrade.control import upgrade_in_progress
 from app.utils.websocket_notify import send_ws_event
@@ -104,7 +104,7 @@ def cluster_speakers_for_file(self: Any, file_uuid: str, user_id: int) -> dict[s
     with session_scope() as db:
         try:
             from app.models.media import MediaFile
-            from app.services.speaker_clustering_service import SpeakerClusteringService
+            from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
             from app.utils.task_utils import create_task_record
             from app.utils.task_utils import update_task_status
 
@@ -197,12 +197,14 @@ def recluster_all_speakers(
 
         with session_scope() as db:
             try:
-                from app.services.speaker_clustering_service import SpeakerClusteringService
+                from app.services.clustering.speaker_clustering_service import (
+                    SpeakerClusteringService,
+                )
 
                 service = SpeakerClusteringService(db)
 
                 # Initialize progress tracker for ETA
-                from app.services.progress_tracker import ProgressTracker
+                from app.services.jobs.progress_tracker import ProgressTracker
 
                 clustering_tracker = ProgressTracker(
                     task_type="clustering", user_id=user_id, total=1

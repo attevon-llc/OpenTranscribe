@@ -13,7 +13,7 @@ from app.api.endpoints.auth import get_current_admin_user
 from app.core.config import settings
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
 from app.models.user import User
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 
 logger = logging.getLogger(__name__)
 

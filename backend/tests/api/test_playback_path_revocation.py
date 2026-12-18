@@ -32,7 +32,7 @@ class FakeStore:
         self.objects -= {key for key in self.objects if key.startswith(prefix)}
 
     def write_object_quarantine_tag(self, object_name, quarantined, **_kw):
-        from app.services.minio_service import QuarantineTagWrite
+        from app.services.storage.minio_service import QuarantineTagWrite
 
         self.tags.append((object_name, quarantined))
         return QuarantineTagWrite("applied" if object_name in self.objects else "absent")
@@ -40,7 +40,7 @@ class FakeStore:
 
 @pytest.fixture
 def store(monkeypatch) -> FakeStore:
-    from app.services import minio_service
+    from app.services.storage import minio_service
 
     fake = FakeStore()
     monkeypatch.setattr(minio_service, "delete_file", fake.delete_file)
@@ -49,10 +49,10 @@ def store(monkeypatch) -> FakeStore:
         minio_service, "write_object_quarantine_tag", fake.write_object_quarantine_tag
     )
     monkeypatch.setattr(
-        "app.services.storage_presign_identity.presign_identity_available", lambda: True
+        "app.services.storage.storage_presign_identity.presign_identity_available", lambda: True
     )
     monkeypatch.setattr(
-        "app.services.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
+        "app.services.takedown.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
     )
     monkeypatch.setattr(purge_service.celery_app, "send_task", lambda *a, **k: None)
     return fake
@@ -76,8 +76,8 @@ def _row(db, user, store: FakeStore) -> MediaFile:
 
 def test_deleting_the_file_deletes_its_playback_object(normal_user, db_session, store, monkeypatch):
     """The canonical purge (single delete, bulk, retention, GDPR) takes the copy too."""
-    from app.services import file_cleanup_service as fcs
-    from app.services import video_processing_service
+    from app.services.files import file_cleanup_service as fcs
+    from app.services.media import video_processing_service
 
     class _NoDerivedCache:
         """The subtitle/extracted-audio cache is a separate store, out of scope here."""
@@ -90,7 +90,7 @@ def test_deleting_the_file_deletes_its_playback_object(normal_user, db_session, 
 
     monkeypatch.setattr(fcs, "_cleanup_opensearch_for_file", lambda target, file_uuid: [])
     monkeypatch.setattr(fcs, "_refresh_surviving_centroids", lambda db, owner_id, plan: [])
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", lambda: None)
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: None)
     monkeypatch.setattr(video_processing_service, "VideoProcessingService", _NoDerivedCache)
     row = _row(db_session, normal_user, store)
     playback, original = str(row.playback_path), str(row.storage_path)
@@ -104,7 +104,7 @@ def test_deleting_the_file_deletes_its_playback_object(normal_user, db_session, 
 
 
 def test_account_purge_plan_names_the_playback_object(normal_user, db_session, store):
-    from app.services import account_purge
+    from app.services.accounts import account_purge
 
     row = _row(db_session, normal_user, store)
 
@@ -114,9 +114,9 @@ def test_account_purge_plan_names_the_playback_object(normal_user, db_session, s
 
 
 def test_takedown_revokes_and_release_restores_the_playback_object(admin_user, db_session, store):
-    from app.services.takedown_service import TakedownActor
-    from app.services.takedown_service import quarantine_file
-    from app.services.takedown_service import release_file
+    from app.services.takedown.takedown_service import TakedownActor
+    from app.services.takedown.takedown_service import quarantine_file
+    from app.services.takedown.takedown_service import release_file
 
     row = _row(db_session, admin_user, store)
 

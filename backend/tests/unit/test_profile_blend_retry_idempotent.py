@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from app.services.opensearch_service.client import OpenSearchUnavailableError
-from app.services.speaker_matching_service import SpeakerMatchingService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from tests.fixtures.privacy_switches import file_in
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.speaker_cleanup_seams import make_profile
@@ -55,7 +55,7 @@ def index(monkeypatch, speaker_os_seams) -> dict[str, Any]:
         return
 
     monkeypatch.setattr(
-        "app.services.profile_embedding_service.ProfileEmbeddingService"
+        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService"
         ".calculate_profile_similarity",
         staticmethod(profile_knn),
     )

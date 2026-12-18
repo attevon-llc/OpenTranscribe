@@ -75,14 +75,14 @@ class BoundarySmoothingConfig:
             base = env_default.lower() == "true" if env_default is not None else default
             if db is None:
                 return base
-            from app.services.system_settings_service import get_setting_bool
+            from app.services.system.system_settings_service import get_setting_bool
 
             return get_setting_bool(db, key, default=base)
 
         def _num(key: str, env: str, default: float, cast: Any) -> Any:
             raw: Any = None
             if db is not None:
-                from app.services.system_settings_service import get_setting
+                from app.services.system.system_settings_service import get_setting
 
                 raw = get_setting(db, key)
             if raw is None:

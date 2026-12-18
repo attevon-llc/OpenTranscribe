@@ -22,8 +22,8 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError
 from app.schemas.chat import ChatScope
+from app.services.access.request_context import RequestContext
 from app.services.chat import context_resolver as resolver
-from app.services.request_context import RequestContext
 
 A = str(uuid_pkg.uuid4())
 B = str(uuid_pkg.uuid4())

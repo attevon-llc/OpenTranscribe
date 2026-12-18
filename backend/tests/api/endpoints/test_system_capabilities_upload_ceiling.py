@@ -34,7 +34,7 @@ def _resolvers_restored():
 @pytest.fixture
 def _stubbed_capabilities(monkeypatch):
     from app.core import capabilities
-    from app.services import platform_access
+    from app.services.access import platform_access
 
     monkeypatch.setattr(settings, "MAX_UPLOAD_BYTES", GLOBAL)
     monkeypatch.setattr(capabilities, "get_capabilities_for_viewer", lambda *_: {})

@@ -1,7 +1,7 @@
 """A speaker's identity history: who named, linked or suggested it, when, and with which model.
 
 Issue #1336. Read-only; the rows are written with each change (see
-``app/services/speaker_identity_history.py``).
+``app/services/speakers/speaker_identity_history.py``).
 """
 
 from typing import Any
@@ -16,10 +16,10 @@ from app.api.endpoints.auth import get_current_active_user
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.speaker import SpeakerIdentityEvent
-from app.services.request_context import RequestContext
-from app.services.speaker_identity_history import list_identity_history
-from app.services.speaker_provenance_view import ProvenanceViewer
-from app.services.uuid_helpers import require_speaker_access
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import require_speaker_access
+from app.services.speakers.speaker_identity_history import list_identity_history
+from app.services.speakers.speaker_provenance_view import ProvenanceViewer
 
 router = APIRouter()
 

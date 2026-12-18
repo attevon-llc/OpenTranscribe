@@ -18,9 +18,9 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.db.session_utils import end_read_transaction
 from app.models.user import User
+from app.services.access.platform_access import TenancyMode
+from app.services.access.request_context import RequestContext
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
-from app.services.platform_access import TenancyMode
-from app.services.request_context import RequestContext
 from app.services.search.reindex_cancel import LEGACY_CANCEL_VALUE
 from app.services.search.reindex_cancel import cancel_requested
 from app.services.search.reindex_cancel import clear_fanout
@@ -28,9 +28,9 @@ from app.services.search.reindex_cancel import read_fanout
 from app.services.search.reindex_cancel import request_cancel
 from app.services.search.reindex_lock import ReindexLockUnavailableError
 from app.services.search.reindex_lock import running_reindex_run_id as _running_reindex_run_id
+from app.services.search.search_reindex_queries import count_indexable_files
+from app.services.search.search_reindex_queries import titles_for_uuids
 from app.services.search.space_routing import resolve
-from app.services.search_reindex_queries import count_indexable_files
-from app.services.search_reindex_queries import titles_for_uuids
 
 logger = logging.getLogger(__name__)
 

@@ -146,7 +146,7 @@ def _handle_reindex_completion(
 
     # Complete progress tracker (use max to guard against stale/empty hash)
     with contextlib.suppress(Exception):
-        from app.services.progress_tracker import ProgressTracker
+        from app.services.jobs.progress_tracker import ProgressTracker
 
         tracker = ProgressTracker(task_type="reindex", user_id=user_id, total=effective_total)
         tracker.complete(message="Re-indexing complete")

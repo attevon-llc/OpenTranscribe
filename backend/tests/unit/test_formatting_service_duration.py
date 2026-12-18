@@ -18,7 +18,7 @@ segment past the one-hour mark visibly changed its own timestamp's format.
 
 from __future__ import annotations
 
-from app.services.formatting_service import FormattingService
+from app.services.files.formatting_service import FormattingService
 from app.utils.time_format import format_timestamp_simple
 
 

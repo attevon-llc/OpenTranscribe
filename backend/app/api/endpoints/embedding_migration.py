@@ -24,12 +24,12 @@ from app.core.redis import get_request_redis
 from app.db.base import get_db
 from app.db.session_utils import end_read_transaction
 from app.models.user import User
-from app.services.embedding_mode_service import EmbeddingModeService
-from app.services.migration_file_queries import completed_file_count
-from app.services.migration_file_queries import completed_file_ids
-from app.services.migration_lock_service import migration_lock
-from app.services.migration_progress_service import MigrationStatus
-from app.services.migration_progress_service import migration_progress
+from app.services.embeddings.embedding_mode_service import EmbeddingModeService
+from app.services.embeddings.migration_file_queries import completed_file_count
+from app.services.embeddings.migration_file_queries import completed_file_ids
+from app.services.embeddings.migration_lock_service import migration_lock
+from app.services.embeddings.migration_progress_service import MigrationStatus
+from app.services.embeddings.migration_progress_service import migration_progress
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.privacy.migration_scope import summarize_migration_scopes
 

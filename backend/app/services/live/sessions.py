@@ -35,6 +35,7 @@ from app.engine_client.request_builder import fairness_key
 from app.schemas.live import LiveSessionCreate
 from app.schemas.live import LiveSessionCreated
 from app.schemas.live import LiveTokenResponse
+from app.services.files.upload_prepare_queries import add_file_to_collections
 from app.services.live import claims_policy
 from app.services.live import engine_pick
 from app.services.live import session_queries as q
@@ -49,10 +50,9 @@ from app.services.live.tokens import LiveTokenClaims
 from app.services.live.tokens import LiveTokenError
 from app.services.live.tokens import mint_live_token
 from app.services.privacy.file_consent import stamp_new_file
-from app.services.system_settings_service import get_setting
-from app.services.system_settings_service import get_setting_bool
-from app.services.system_settings_service import get_setting_int
-from app.services.upload_prepare_queries import add_file_to_collections
+from app.services.system.system_settings_service import get_setting
+from app.services.system.system_settings_service import get_setting_bool
+from app.services.system.system_settings_service import get_setting_int
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

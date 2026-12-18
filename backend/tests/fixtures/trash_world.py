@@ -15,8 +15,8 @@ from sqlalchemy import text
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.services import trash_purge
-from app.services import trash_service
+from app.services.trash import trash_purge
+from app.services.trash import trash_service
 from fixtures.media_rows import add_media_file
 
 
@@ -33,9 +33,11 @@ def destroyed(monkeypatch, db_session):
         calls.append(f"opensearch:{file_uuid}")
         return []
 
-    monkeypatch.setattr("app.services.file_cleanup_service.delete_file_storage_artifacts", _storage)
     monkeypatch.setattr(
-        "app.services.file_cleanup_service._cleanup_opensearch_for_file", _opensearch
+        "app.services.files.file_cleanup_service.delete_file_storage_artifacts", _storage
+    )
+    monkeypatch.setattr(
+        "app.services.files.file_cleanup_service._cleanup_opensearch_for_file", _opensearch
     )
 
     @contextlib.contextmanager

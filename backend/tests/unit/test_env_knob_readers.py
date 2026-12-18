@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.backup_recovery import collect_key_material
+from app.services.backup.backup_recovery import collect_key_material
 
 
 def _set(monkeypatch: pytest.MonkeyPatch, name: str, value: str | None) -> None:

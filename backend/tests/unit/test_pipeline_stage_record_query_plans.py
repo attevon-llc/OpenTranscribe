@@ -24,7 +24,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.services import pipeline_timing_queries as q
+from app.services.transcription import pipeline_timing_queries as q
 from tests.db_session_support import add_user
 from tests.fixtures.seed_cache import Seed
 

@@ -58,7 +58,7 @@ from app.middleware.observability import ObservabilityMiddleware
 from app.middleware.request_deadline import RequestDeadlineMiddleware
 from app.middleware.robots import RobotsHeaderMiddleware
 from app.middleware.upload_limit import UploadBodyLimitMiddleware
-from app.services.hold_guard import HoldRefusedError
+from app.services.holds.hold_guard import HoldRefusedError
 from app.startup.maintenance import _apply_derived_cache_policy
 from app.startup.maintenance import _clear_stale_task_state
 from app.startup.maintenance import _import_model_licence_acceptances
@@ -120,7 +120,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     configure_api_threadpool()
 
     from app.engine_client.playback import close_async_client as close_playback_proxy_client
-    from app.services import audit_spool
+    from app.services.audit import audit_spool
 
     # Audit events are recorded in PostgreSQL and indexed off the request. Also in test mode:
     # the unit suite turns the spool off with AUDIT_LOG_ASYNC_INDEXING, not by skipping this.

@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.services import summary_in_flight as module
-from app.services.summary_in_flight import SUMMARY_IN_FLIGHT_MAX_AGE_S
-from app.services.summary_in_flight import summary_in_flight
+from app.services.summaries import summary_in_flight as module
+from app.services.summaries.summary_in_flight import SUMMARY_IN_FLIGHT_MAX_AGE_S
+from app.services.summaries.summary_in_flight import summary_in_flight
 
 pytestmark = pytest.mark.unit
 

@@ -14,7 +14,7 @@ import pytest
 
 from app.models.media import MediaFile
 from app.models.prompt import SummaryPrompt
-from app.services.summary_envelope import ENVELOPE_KEYS
+from app.services.summaries.summary_envelope import ENVELOPE_KEYS
 
 
 @pytest.fixture

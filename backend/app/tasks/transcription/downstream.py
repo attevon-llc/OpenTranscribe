@@ -27,7 +27,7 @@ def _dispatch_automatic_summary(
     SKIPPED, since no summary will be produced.
     """
     from app.core.queues import NLPPriority
-    from app.services.dispatch_priority import nlp_priority
+    from app.services.jobs.dispatch_priority import nlp_priority
     from app.tasks.summarization import send_summary_notification
     from app.tasks.summarization import summarize_transcript_task
     from app.utils.summary_settings import get_summary_disable_reason
@@ -81,7 +81,7 @@ def _dispatch_automatic_summary(
 
 def _owner_llm_configured(file_id: int, task: LLMTask) -> bool:
     """The repo's one answer to "is an LLM configured for ``task``?" for the file's owner (DB only)."""
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
 
     try:
         with session_scope() as db:
@@ -96,7 +96,7 @@ def _owner_llm_configured(file_id: int, task: LLMTask) -> bool:
 
 def _auto_topic_extraction_enabled(file_uuid: str) -> bool:
     """Owner's ``auto_topic_extraction`` switch (user > system default > True)."""
-    from app.services.auto_llm_settings import resolve_auto_llm_flags
+    from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
 
     with session_scope() as db:
         owner = db.query(MediaFile.user_id).filter(MediaFile.uuid == file_uuid).scalar()
@@ -112,7 +112,7 @@ def _get_collection_prompt_uuid(file_id: int) -> str | None:
     """Look up the default summary prompt UUID from the file's first collection (by added_at)."""
     try:
         from app.db.session_utils import session_scope
-        from app.services.summary_prompt_queries import collection_default_prompt_uuid
+        from app.services.summaries.summary_prompt_queries import collection_default_prompt_uuid
 
         with session_scope() as db:
             prompt_uuid = collection_default_prompt_uuid(db, file_id)

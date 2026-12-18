@@ -28,7 +28,7 @@ def _stored(target, overlap):
 
     with (
         patch("app.db.session_utils.session_scope") as scope,
-        patch("app.services.system_settings_service.get_setting_int", fake_get_setting_int),
+        patch("app.services.system.system_settings_service.get_setting_int", fake_get_setting_int),
     ):
         scope.return_value.__enter__.return_value = object()
         yield

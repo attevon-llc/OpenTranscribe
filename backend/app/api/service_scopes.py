@@ -27,7 +27,7 @@ from app.core.service_scopes import SCOPE_MEDIA_DELETE
 from app.core.service_scopes import SCOPE_MEDIA_READ
 from app.core.service_scopes import SCOPE_MEDIA_SUBMIT
 from app.models.user import User
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 
 MediaSubmitContext = Annotated[
     RequestContext, Security(get_current_context, scopes=[SCOPE_MEDIA_SUBMIT])

@@ -20,7 +20,7 @@ from typing import Any
 from summary_bench.config import SABOTAGE_ARM_FIXTURE, HarnessError
 
 MODULE_SPEC = '@module'
-_MODULE = 'app.services.llm_summarization'
+_MODULE = 'app.services.summaries.llm_summarization'
 
 
 def _sha(text: str) -> str:

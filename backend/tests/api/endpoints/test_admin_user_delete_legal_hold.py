@@ -37,7 +37,7 @@ def _spy_storage_reclaim_phase(monkeypatch):
     but never upload real objects. A spy, not a silent stub: it asserts the plan is
     shaped like an ``AccountPurgePlan`` before reporting a clean sweep.
     """
-    import app.services.account_purge as ap
+    import app.services.accounts.account_purge as ap
 
     calls: list[ap.AccountPurgePlan] = []
 

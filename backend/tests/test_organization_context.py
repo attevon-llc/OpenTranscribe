@@ -86,7 +86,7 @@ class TestOrgContextSystemPromptInjection:
     """Test that organization context is correctly injected into LLM system prompts."""
 
     def test_build_org_context_block_with_content(self):
-        from app.services.llm_service import LLMService
+        from app.services.llm.llm_service import LLMService
 
         service = LLMService.__new__(LLMService)
         block = service._build_org_context_block("Greenleaf Analytics builds healthcare tools.")
@@ -94,14 +94,14 @@ class TestOrgContextSystemPromptInjection:
         assert "organization/project context" in block
 
     def test_build_org_context_block_empty(self):
-        from app.services.llm_service import LLMService
+        from app.services.llm.llm_service import LLMService
 
         service = LLMService.__new__(LLMService)
         assert service._build_org_context_block("") == ""
         assert service._build_org_context_block("   ") == ""
 
     def test_build_org_context_block_none(self):
-        from app.services.llm_service import LLMService
+        from app.services.llm.llm_service import LLMService
 
         service = LLMService.__new__(LLMService)
         assert service._build_org_context_block(cast("str", None)) == ""

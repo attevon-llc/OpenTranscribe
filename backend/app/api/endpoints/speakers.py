@@ -28,15 +28,15 @@ from app.models.speaker import Speaker
 from app.models.user import User
 from app.schemas.speaker import Speaker as SpeakerSchema
 from app.schemas.speaker import SpeakerUpdate
-from app.services.hold_guard import DESTROY_DERIVED_REFUSAL
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import require_speaker_access
+from app.services.holds.hold_guard import DESTROY_DERIVED_REFUSAL
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.request_context import RequestContext
-from app.services.speaker_cleanup import capture_speaker_impact
-from app.services.speaker_cleanup import raise_if_incomplete
-from app.services.speaker_cleanup import reconcile_speaker_impact
-from app.services.speaker_provenance_view import attach_speaker_provenance
-from app.services.speaker_status_service import SpeakerStatusService
-from app.services.uuid_helpers import require_speaker_access
+from app.services.speakers.speaker_cleanup import capture_speaker_impact
+from app.services.speakers.speaker_cleanup import raise_if_incomplete
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
+from app.services.speakers.speaker_status_service import SpeakerStatusService
 from app.utils.speaker_identity_detail import ORIGIN_CONFIRMED
 from app.utils.speaker_identity_detail import ORIGIN_CREATED
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_CREATED
@@ -74,7 +74,7 @@ def create_speaker(
     """
     Create a new speaker for a specific media file
     """
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
     # Get media file by UUID and verify permission (tenant-gated via ctx.org_id)
     media_file = get_file_by_uuid_with_permission(
@@ -425,7 +425,7 @@ def update_speaker(
 
     # Invalidate caches so speaker lists and file data refresh
     try:
-        from app.services.redis_cache_service import redis_cache
+        from app.services.system.redis_cache_service import redis_cache
 
         redis_cache.invalidate_speakers(current_user.id)
         redis_cache.invalidate_user_files(current_user.id)

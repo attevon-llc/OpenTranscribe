@@ -428,7 +428,7 @@ class TestEnforceProxyIdentityMismatchResponseBody:
         publish_process_auth_setting("proxy_email_header", "X-Remote-User")
         publish_process_auth_setting("proxy_trusted_proxies", "10.0.0.0/8")
         monkeypatch.setattr(
-            "app.services.account_security_service.revoke_all_sessions", lambda *a, **kw: 1
+            "app.services.accounts.account_security_service.revoke_all_sessions", lambda *a, **kw: 1
         )
         monkeypatch.setattr(db_session, "commit", lambda: None)
         user = _user(auth_type=AUTH_TYPE_PROXY, email="real@example.com")
@@ -636,7 +636,7 @@ class TestAttributesAreReadWithSafeDefaults:
 
 class TestBannerRequirementCacheAndFallback:
     def test_a_cache_hit_is_returned_without_reading_the_table(self, monkeypatch, _banner_cache):
-        import app.services.auth_config_queries as queries
+        import app.services.auth.auth_config_queries as queries
         from app.core.process_auth_settings import LOGIN_BANNER_STATE_KEY
         from app.core.process_auth_settings import publish_process_auth_setting
 
@@ -658,7 +658,7 @@ class TestBannerRequirementCacheAndFallback:
         assert gates_module._banner_requirement(SimpleNamespace()) == (False, None)
 
     def test_a_database_read_is_published_under_the_banner_key(self, monkeypatch, _banner_cache):
-        import app.services.auth_config_queries as queries
+        import app.services.auth.auth_config_queries as queries
         from app.core.process_auth_settings import LOGIN_BANNER_STATE_KEY
         from app.core.process_auth_settings import lookup_process_auth_setting
 
@@ -675,7 +675,7 @@ class TestBannerRequirementCacheAndFallback:
     def test_a_failed_read_warns_with_the_setting_name_and_traceback(
         self, monkeypatch, caplog, _banner_cache
     ):
-        import app.services.auth_config_queries as queries
+        import app.services.auth.auth_config_queries as queries
 
         def _boom(db, keys):
             raise RuntimeError("connection reset")
@@ -691,7 +691,7 @@ class TestBannerRequirementCacheAndFallback:
         assert record.exc_info is not None and record.exc_info[0] is RuntimeError
 
     def test_a_failed_read_keeps_a_banner_the_last_read_enabled(self, monkeypatch, _banner_cache):
-        import app.services.auth_config_queries as queries
+        import app.services.auth.auth_config_queries as queries
 
         def _boom(db, keys):
             raise RuntimeError("connection reset")
@@ -707,7 +707,7 @@ class TestBannerRequirementCacheAndFallback:
     ):
         from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-        import app.services.auth_config_queries as queries
+        import app.services.auth.auth_config_queries as queries
 
         def _overloaded(db, keys):
             raise PoolTimeoutError("pool exhausted")

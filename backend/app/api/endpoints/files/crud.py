@@ -18,16 +18,16 @@ from app.models.user import User
 from app.schemas.media import MediaFileUpdate
 from app.schemas.transcript import TranscriptSegment as TranscriptSegmentSchema
 from app.schemas.transcript import TranscriptSegmentUpdate
-from app.services.file_availability import is_unavailable
-from app.services.file_route_queries import get_file_by_id
-from app.services.file_route_queries import get_owned_file_in_tenant
-from app.services.file_route_queries import get_segment_with_speaker
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.files.file_availability import is_unavailable
+from app.services.files.file_route_queries import get_file_by_id
+from app.services.files.file_route_queries import get_owned_file_in_tenant
+from app.services.files.file_route_queries import get_segment_with_speaker
 from app.services.ingest_artifacts.recorded_date_service import set_manual_date
 from app.services.opensearch_service import update_transcript_title
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
-from app.services.platform_bypass import PlatformBypass
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
 from app.utils.speaker_labels import canonical_speaker_label
 from app.utils.speaker_labels import canonical_speaker_label_for_row
 from app.utils.time_format import format_timestamp_simple as format_timestamp
@@ -249,7 +249,7 @@ def update_media_file(
 
     # Invalidate caches so gallery reflects the update
     try:
-        from app.services.redis_cache_service import redis_cache
+        from app.services.system.redis_cache_service import redis_cache
 
         redis_cache.invalidate_user_files(current_user.id)
     except RedisError as e:
@@ -289,13 +289,13 @@ def delete_media_file(
     Raises:
         HTTPException: 409 ``FILE_UNDER_LEGAL_HOLD`` when the file is held.
     """
-    from app.services.content_audit import AuditedResource
-    from app.services.content_hold_service import record_hold_refusal
-    from app.services.delete_permissions import get_deletable_file
-    from app.services.hold_guard import HoldRefusedError
-    from app.services.hold_guard import hold_state
-    from app.services.hold_guard import refusal_detail
-    from app.services.trash_service import trash_files
+    from app.services.access.delete_permissions import get_deletable_file
+    from app.services.audit.content_audit import AuditedResource
+    from app.services.holds.content_hold_service import record_hold_refusal
+    from app.services.holds.hold_guard import HoldRefusedError
+    from app.services.holds.hold_guard import hold_state
+    from app.services.holds.hold_guard import refusal_detail
+    from app.services.trash.trash_service import trash_files
 
     db_file = get_deletable_file(
         db,

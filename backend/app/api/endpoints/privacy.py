@@ -55,8 +55,10 @@ from app.schemas.privacy_settings import PresetApplyResult
 from app.schemas.privacy_settings import PresetOut
 from app.schemas.privacy_settings import PrivacyPolicyAdmin
 from app.schemas.privacy_settings import PrivacyPolicyAdminUpdate
-from app.services.platform_access import TenancyMode
-from app.services.platform_access import tenancy_mode
+from app.services.access.platform_access import TenancyMode
+from app.services.access.platform_access import tenancy_mode
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 from app.services.privacy import policy_admin
 from app.services.privacy import settings_admin
 from app.services.privacy.policy import gender_decision
@@ -67,8 +69,6 @@ from app.services.privacy.purge import purge_audit_event_types
 from app.services.privacy.purge import read_record
 from app.services.privacy.settings_registry import ChangeRecord
 from app.services.privacy.settings_registry import PrivacySettingError
-from app.services.request_context import RequestContext
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
 from app.tasks.privacy_purge_task import TASK_TYPE
 from app.tasks.privacy_purge_task import privacy_purge_reverify_task
 

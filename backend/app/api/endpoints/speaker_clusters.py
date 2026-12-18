@@ -30,24 +30,24 @@ from app.schemas.speaker_cluster import ClusterSplitRequest
 from app.schemas.speaker_cluster import ClusterUnassignRequest
 from app.schemas.speaker_cluster import ReclusterRequest
 from app.schemas.speaker_cluster import SpeakerClusterUpdate
-from app.services.file_availability import unavailable_list_exempt
-from app.services.permission_service import file_ids_in_scope
-from app.services.permission_service import org_scope_pred
+from app.services.access.permission_service import file_ids_in_scope
+from app.services.access.permission_service import org_scope_pred
+from app.services.access.request_context import RequestContext
+from app.services.clustering.speaker_cluster_queries import cluster_matching
+from app.services.clustering.speaker_cluster_queries import count_clusters
+from app.services.clustering.speaker_cluster_queries import dissolve_cluster_membership
+from app.services.clustering.speaker_cluster_queries import longest_segment_of_speaker
+from app.services.clustering.speaker_cluster_queries import speaker_of_user_by_uuid
+from app.services.clustering.speaker_cluster_queries import speaker_totals
+from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
+from app.services.files.file_availability import unavailable_list_exempt
 from app.services.playback.delivery import resolve_delivery
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import hide_machine_identities
 from app.services.privacy.redact_view import require_voiceprints
-from app.services.request_context import RequestContext
-from app.services.speaker_cleanup import SpeakerImpact
-from app.services.speaker_cleanup import raise_if_incomplete
-from app.services.speaker_cleanup import reconcile_speaker_impact
-from app.services.speaker_cluster_queries import cluster_matching
-from app.services.speaker_cluster_queries import count_clusters
-from app.services.speaker_cluster_queries import dissolve_cluster_membership
-from app.services.speaker_cluster_queries import longest_segment_of_speaker
-from app.services.speaker_cluster_queries import speaker_of_user_by_uuid
-from app.services.speaker_cluster_queries import speaker_totals
-from app.services.speaker_clustering_service import SpeakerClusteringService
+from app.services.speakers.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import raise_if_incomplete
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 from app.services.voiceprint_upgrade.control import require_no_upgrade
 from app.utils.uuid_parse import parse_uuid_or_none
 
@@ -250,7 +250,7 @@ def get_speaker_media_preview(
     # and title. Same class as the thumbnail gate (issue #817), worse payload. Mirrors
     # `speakers.get_speaker_cross_media_occurrences`, which already does this.
     # 404 not 403: "it exists but you may not see it" is itself a disclosure.
-    from app.services.file_availability import is_unavailable_for
+    from app.services.files.file_availability import is_unavailable_for
 
     if is_unavailable_for(ctx.bypass, media_file):
         raise HTTPException(status_code=404, detail="Speaker not found")

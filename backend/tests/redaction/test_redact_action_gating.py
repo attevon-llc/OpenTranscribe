@@ -83,7 +83,7 @@ def _completed_file(db_session, owner):
 def _bulk_redact(db_session, user, media):
     from app.api.endpoints.files.bulk_actions import BulkActionRequest
     from app.api.endpoints.files.bulk_actions import bulk_file_action
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
     from tests.helpers import fake_request
 
     return bulk_file_action(

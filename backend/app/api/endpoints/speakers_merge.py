@@ -17,18 +17,18 @@ from app.api.endpoints.speakers_profile_workflow import _clear_video_cache_for_s
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.speaker import Speaker as SpeakerSchema
-from app.services import file_route_queries
-from app.services import speaker_lookup_queries
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import require_speaker_access
+from app.services.files import file_route_queries
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.request_context import RequestContext
-from app.services.speaker_cleanup import capture_speaker_impact
-from app.services.speaker_cleanup import raise_if_incomplete
-from app.services.speaker_cleanup import reconcile_speaker_impact
-from app.services.speaker_identity_rules import carry_blacklist
-from app.services.speaker_provenance_view import attach_speaker_provenance
-from app.services.speaker_status_service import SpeakerStatusService
-from app.services.uuid_helpers import require_speaker_access
+from app.services.speakers import speaker_lookup_queries
+from app.services.speakers.speaker_cleanup import capture_speaker_impact
+from app.services.speakers.speaker_cleanup import raise_if_incomplete
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+from app.services.speakers.speaker_identity_rules import carry_blacklist
+from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
+from app.services.speakers.speaker_status_service import SpeakerStatusService
 from app.utils.speaker_identity_source import record_speaker_merge
 
 logger = logging.getLogger(__name__)
@@ -170,7 +170,7 @@ def merge_speakers(
 
     # Invalidate caches
     try:
-        from app.services.redis_cache_service import redis_cache
+        from app.services.system.redis_cache_service import redis_cache
 
         redis_cache.invalidate_speakers(current_user.id)
         redis_cache.invalidate_user_files(current_user.id)
@@ -312,7 +312,7 @@ def _update_opensearch_speaker_merge(source_speaker_uuid: str, target_speaker_uu
 def _refresh_analytics_after_merge(db: Session, affected_media_files: set[int]) -> None:
     """Recalculate analytics for affected media files after speaker merge."""
     try:
-        from app.services.analytics_service import AnalyticsService
+        from app.services.files.analytics_service import AnalyticsService
 
         for media_file_id in affected_media_files:
             if AnalyticsService.refresh_analytics(db, media_file_id):

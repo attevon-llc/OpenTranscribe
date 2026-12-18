@@ -11,7 +11,7 @@ import pytest
 
 from app.core import constants
 from app.models.prompt import UserSetting
-from app.services.speaker_profile_rename import apply_profile_name_to_speakers
+from app.services.speakers.speaker_profile_rename import apply_profile_name_to_speakers
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker

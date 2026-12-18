@@ -30,10 +30,10 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.privacy_defaults import PRIVACY_VOICEPRINT_LAWFUL_BASIS_KEY
 from app.models.speaker import SpeakerProfile
-from app.services import audit_outbox
-from app.services.content_audit import AuditedResource
-from app.services.content_audit import stage_content_event
-from app.services.hold_guard import hold_states
+from app.services.audit import audit_outbox
+from app.services.audit.content_audit import AuditedResource
+from app.services.audit.content_audit import stage_content_event
+from app.services.holds.hold_guard import hold_states
 from app.services.live import voiceprint_events
 from app.services.privacy import consent_record_queries
 from app.services.privacy import profile_privacy_queries
@@ -210,8 +210,8 @@ def _remove_avatar_objects(profile: SpeakerProfile) -> None:
         StorageError: Something survived or the store did not answer (503). Nothing has been
             deleted from the database yet, so the caller can simply retry.
     """
-    from app.services.minio_service import delete_file
-    from app.services.minio_service import delete_prefix
+    from app.services.storage.minio_service import delete_file
+    from app.services.storage.minio_service import delete_prefix
 
     path = str(profile.avatar_path) if profile.avatar_path else None
     if path is None:
@@ -242,11 +242,11 @@ def delete_profile(
     Raises:
         StorageError: An avatar object could not be deleted; nothing was changed.
     """
-    from app.services.speaker_cleanup import capture_speaker_impact
-    from app.services.speaker_identity_moves import unlink_from_profile
-    from app.services.speaker_profile_queries import clusters_promoted_to
-    from app.services.speaker_profile_queries import speakers_linked_to
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_cleanup import capture_speaker_impact
+    from app.services.speakers.speaker_identity_moves import unlink_from_profile
+    from app.services.speakers.speaker_profile_queries import clusters_promoted_to
+    from app.services.speakers.speaker_profile_queries import speakers_linked_to
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     profile_id = int(profile.id)
     profile_name = str(profile.name)
@@ -300,7 +300,7 @@ def delete_profile(
         _log_system_delete(scope, reason, organization_id, owner_id)
     tracker.flush(db)
 
-    from app.services.speaker_cleanup import reconcile_speaker_impact
+    from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 
     # Rebuilds the clusters and erases the profile document now; any residue is logged, and the
     # purge below measures it again and fails if a voiceprint is still there.

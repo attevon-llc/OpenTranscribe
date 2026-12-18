@@ -17,7 +17,7 @@ import pytest
 
 from app.db.keyset import encode_cursor
 from app.models.user import User
-from app.services import user_queries as uq
+from app.services.accounts import user_queries as uq
 from tests.fixtures.cursor_pages import LIMIT
 from tests.fixtures.cursor_pages import SEEDED
 from tests.fixtures.cursor_pages import TIED

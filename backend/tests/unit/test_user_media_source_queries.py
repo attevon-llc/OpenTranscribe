@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.models.user_media_source import UserMediaSource
-from app.services import user_media_source_queries as q
+from app.services.media_sources import user_media_source_queries as q
 
 
 def _source(db_session, user, hostname, **fields):

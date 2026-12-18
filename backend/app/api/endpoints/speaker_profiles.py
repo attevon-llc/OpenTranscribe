@@ -28,28 +28,28 @@ from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.schemas.profile_privacy import ProfileDeleteAccepted
-from app.services import speaker_lookup_queries
-from app.services.file_availability import unavailable_list_exempt
-from app.services.permission_service import PermissionService
-from app.services.permission_service import org_scope_pred
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.permission_service import PermissionService
+from app.services.access.permission_service import org_scope_pred
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import _resource_in_tenant_scope
+from app.services.access.uuid_helpers import require_profile_in_scope
+from app.services.access.uuid_helpers import require_resource_owner
+from app.services.files.file_availability import unavailable_list_exempt
 from app.services.privacy import profile_access_log
 from app.services.privacy import profile_lifecycle
 from app.services.privacy.policy_admin import PurgeNotQueuedError
 from app.services.privacy.redact_view import derived_profile_genders
-from app.services.request_context import RequestContext
-from app.services.speaker_matching_service import SpeakerMatchingService
-from app.services.speaker_profile_activity import touch_profile_interaction
-from app.services.speaker_profile_queries import list_profiles
-from app.services.speaker_profile_queries import media_file_ids_linked_to
-from app.services.speaker_profile_queries import profile_ids_owned_by
-from app.services.speaker_profile_queries import profile_media_instance_counts
-from app.services.speaker_profile_queries import users_with_ids
-from app.services.speaker_profile_rename import apply_profile_name_to_speakers
-from app.services.speaker_profile_rename import held_member_count
-from app.services.uuid_helpers import _resource_in_tenant_scope
-from app.services.uuid_helpers import require_profile_in_scope
-from app.services.uuid_helpers import require_resource_owner
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+from app.services.speakers import speaker_lookup_queries
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
+from app.services.speakers.speaker_profile_queries import list_profiles
+from app.services.speakers.speaker_profile_queries import media_file_ids_linked_to
+from app.services.speakers.speaker_profile_queries import profile_ids_owned_by
+from app.services.speakers.speaker_profile_queries import profile_media_instance_counts
+from app.services.speakers.speaker_profile_queries import users_with_ids
+from app.services.speakers.speaker_profile_rename import apply_profile_name_to_speakers
+from app.services.speakers.speaker_profile_rename import held_member_count
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ def _owner_names_for_shared(
 
 def _profile_avatar_url(profile: SpeakerProfile, bypass: PlatformBypass) -> str | None:
     """Presigned avatar URL for ``profile``, or ``None`` when absent or unavailable."""
-    from app.services.minio_service import get_file_url
+    from app.services.storage.minio_service import get_file_url
 
     avatar_url = None
     if profile.avatar_path:
@@ -155,7 +155,7 @@ def list_speaker_profiles(
         collection_id: int | None = None
         if collection_uuid:
             # Filter by collection - convert UUID to ID
-            from app.services.uuid_helpers import get_by_uuid
+            from app.services.access.uuid_helpers import get_by_uuid
 
             collection = get_by_uuid(db, SpeakerCollection, collection_uuid)
             if not _resource_in_tenant_scope(collection, ctx.org_id):

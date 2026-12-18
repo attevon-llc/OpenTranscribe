@@ -15,8 +15,8 @@ from app.models.user import User
 from app.schemas.search_synonyms import SearchSynonymsResponse
 from app.schemas.search_synonyms import SearchSynonymsUpdate
 from app.schemas.search_synonyms import current_limits
+from app.services.access.request_context import RequestContext
 from app.services.opensearch_service import get_opensearch_client
-from app.services.request_context import RequestContext
 from app.services.search import synonyms
 from app.services.search.synonym_analysis import synonyms_supported
 from app.services.search.synonym_rules import SynonymRuleError

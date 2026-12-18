@@ -15,13 +15,13 @@ from app.db.base import get_db
 from app.schemas.speaker_attribute_settings import SpeakerAttributeSettings
 from app.schemas.speaker_attribute_settings import SpeakerAttributeSettingsUpdate
 from app.schemas.speaker_attribute_settings import SpeakerAttributeSystemDefaults
-from app.services.auto_llm_settings import SPEAKER_ID_SYSTEM_KEY
-from app.services.auto_llm_settings import SPEAKER_ID_USER_KEY
-from app.services.auto_llm_settings import resolve_auto_llm_flags
-from app.services.request_context import RequestContext
-from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
-from app.services.user_setting_queries import delete_user_settings
-from app.services.user_setting_queries import upsert_user_settings
+from app.services.access.request_context import RequestContext
+from app.services.accounts.user_setting_queries import delete_user_settings
+from app.services.accounts.user_setting_queries import upsert_user_settings
+from app.services.llm.auto_llm_settings import SPEAKER_ID_SYSTEM_KEY
+from app.services.llm.auto_llm_settings import SPEAKER_ID_USER_KEY
+from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
+from app.services.speakers.speaker_attribute_settings import resolve_speaker_attribute_flags
 
 router = APIRouter()
 
@@ -120,7 +120,7 @@ def get_speaker_attribute_system_defaults(
 ) -> SpeakerAttributeSystemDefaults:
     """Get system-level speaker attribute defaults."""
 
-    from app.services.system_settings_service import get_settings_map
+    from app.services.system.system_settings_service import get_settings_map
 
     env_enabled = env_bool("SPEAKER_ATTRIBUTE_DETECTION_ENABLED", True)
 

@@ -44,11 +44,11 @@ from app.schemas.erasure_receipt import ErasureLedgerItem
 from app.schemas.erasure_receipt import ErasureLedgerPage
 from app.schemas.erasure_receipt import ErasureReceiptResponse
 from app.schemas.erasure_receipt import IgnoredIndices
+from app.services.access.platform_bypass import PlatformBypass
 from app.services.erasure_receipt import read_queries
 from app.services.erasure_receipt.inventory import STORES
 from app.services.erasure_receipt.receipt import RETAINED_REASONS
 from app.services.erasure_receipt.stores_external import IGNORED_INDICES_KEY
-from app.services.platform_bypass import PlatformBypass
 
 admin_router = APIRouter()
 org_router = APIRouter()
@@ -180,7 +180,7 @@ def _require_file(
     other delete path (``delete_permissions.get_deletable_file``): a takedown under review is
     visible to the platform only. A trashed one stays erasable.
     """
-    from app.services.file_availability import is_quarantine_hidden_for
+    from app.services.files.file_availability import is_quarantine_hidden_for
 
     file = read_queries.find_file(db, file_uuid, org_id)
     if file is None or (bypass is not None and is_quarantine_hidden_for(bypass, file)):
@@ -194,7 +194,7 @@ def admin_erase_file(
     current_user: User = Depends(get_current_active_superuser),
 ) -> dict[str, Any]:
     """GDPR Art. 17 erasure of ONE recording, through the ledger, with a receipt."""
-    from app.services.gdpr_erasure_service import erase_file
+    from app.services.privacy.gdpr_erasure_service import erase_file
 
     _require_file(db, file_uuid, None)
     return erase_file(
@@ -213,7 +213,7 @@ def org_erase_file(
     ctx: RequestContext = Depends(require_org_admin),
 ) -> dict[str, Any]:
     """The same, for a recording of the caller's own organization (404 for any other)."""
-    from app.services.gdpr_erasure_service import erase_file
+    from app.services.privacy.gdpr_erasure_service import erase_file
 
     _require_file(db, file_uuid, org_id_of(ctx), ctx.bypass)
     return erase_file(
@@ -231,7 +231,7 @@ def read_ignored_indices(
     current_user: User = Depends(get_current_active_superuser),
 ) -> IgnoredIndices:
     """OpenSearch indices an operator classified as holding no personal data."""
-    from app.services.system_settings_service import get_setting
+    from app.services.system.system_settings_service import get_setting
 
     raw = get_setting(db, IGNORED_INDICES_KEY, "[]") or "[]"
     try:
@@ -249,7 +249,7 @@ def write_ignored_indices(
 ) -> IgnoredIndices:
     """Replace the allow-list. Names only; without an entry an unclassified index keeps every
     erasure receipt ``unverified``. Audited with the count, not the names."""
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     names = sorted({n.strip() for n in body.names if n.strip()})
     set_setting(

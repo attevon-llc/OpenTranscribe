@@ -576,8 +576,8 @@ def detect_label_drift(
         facts: The facts regeneration dispatch.
         limit: Files compared in this call.
     """
-    from app.services.system_settings_service import get_setting_int
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import get_setting_int
+    from app.services.system.system_settings_service import set_setting
 
     reindex, facts = _resolve_dispatchers(reindex, facts)
     read_index = indexed_labels or indexed_speaker_labels

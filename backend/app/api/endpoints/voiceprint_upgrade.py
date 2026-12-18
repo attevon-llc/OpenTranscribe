@@ -29,7 +29,7 @@ from app.auth.audit_events import AuditEventType
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.db.base import get_db
 from app.models.user import User
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 from app.services.voiceprint_upgrade import control
 from app.services.voiceprint_upgrade import csv_export
 from app.services.voiceprint_upgrade.review_queue import Viewer

@@ -139,7 +139,7 @@ def _store_backup(db: Session, ctx: RequestContext, session_uuid: UUID, file: Up
     from app.api.endpoints.files.upload import validate_file_size_for_tenant
     from app.api.endpoints.files.upload import validate_file_type
     from app.core.config import settings
-    from app.services.minio_service import remove_object_reported
+    from app.services.storage.minio_service import remove_object_reported
     from app.utils.file_validation import HEADER_READ_SIZE
     from app.utils.file_validation import validate_uploaded_file
     from app.utils.media_types import normalize_media_content_type

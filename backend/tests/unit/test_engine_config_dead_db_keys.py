@@ -22,7 +22,7 @@ def _requested_keys(monkeypatch) -> set[str]:
         requested.update(keys)
         return dict.fromkeys(keys, "true")
 
-    monkeypatch.setattr("app.services.system_settings_service.get_settings_map", fake_map)
+    monkeypatch.setattr("app.services.system.system_settings_service.get_settings_map", fake_map)
     EngineConfig.from_db_with_env_fallback(MagicMock(spec=Session))
     return requested
 

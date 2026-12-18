@@ -145,7 +145,7 @@ def test_erased_voiceprints_are_not_reported_as_survivors(speaker_indices):
     through the alias — the exact log lines from the managed cluster — while the
     documents were in fact deleted (the second assertion held either way).
     """
-    from app.services.opensearch_erasure import _erase_speaker_docs
+    from app.services.privacy.opensearch_erasure import _erase_speaker_docs
 
     ns = speaker_indices
     uuids = [str(uuid_pkg.uuid4()) for _ in range(3)]
@@ -166,7 +166,7 @@ def test_a_voiceprint_that_really_survives_is_still_reported(speaker_indices):
 
     The refusal is real — a write block on the index — not a patched-out delete.
     """
-    from app.services.opensearch_erasure import _erase_speaker_docs
+    from app.services.privacy.opensearch_erasure import _erase_speaker_docs
 
     ns = speaker_indices
     u = str(uuid_pkg.uuid4())
@@ -190,7 +190,7 @@ def test_the_legacy_v3_backup_copy_is_erased_too(speaker_indices):
     The GDPR account/org paths already sweep it; the per-file purge did not, so a
     recording's voiceprint could come back after its file was deleted.
     """
-    from app.services.opensearch_erasure import _erase_speaker_docs
+    from app.services.privacy.opensearch_erasure import _erase_speaker_docs
 
     ns = speaker_indices
     u = str(uuid_pkg.uuid4())
@@ -216,7 +216,7 @@ def db_state(monkeypatch):
     The sweep's own DB reads are three single-column queries; the part worth a real
     cluster is everything after them.
     """
-    from app.services import voiceprint_orphan_sweep as sweep
+    from app.services.speakers import voiceprint_orphan_sweep as sweep
 
     state = SimpleNamespace(speakers=set(), profiles=set(), clusters=set())
     readers = {
@@ -269,7 +269,7 @@ def _seed(ns: SimpleNamespace, db_state: SimpleNamespace) -> dict[str, Any]:
 
 
 def test_sweep_is_a_dry_run_by_default_and_counts_every_orphan(speaker_indices, db_state):
-    from app.services.voiceprint_orphan_sweep import sweep_orphan_voiceprints
+    from app.services.speakers.voiceprint_orphan_sweep import sweep_orphan_voiceprints
 
     ns = speaker_indices
     seeded = _seed(ns, db_state)
@@ -289,7 +289,7 @@ def test_sweep_is_a_dry_run_by_default_and_counts_every_orphan(speaker_indices, 
 
 
 def test_sweep_apply_removes_only_orphans_and_is_idempotent(speaker_indices, db_state):
-    from app.services.voiceprint_orphan_sweep import sweep_orphan_voiceprints
+    from app.services.speakers.voiceprint_orphan_sweep import sweep_orphan_voiceprints
 
     ns = speaker_indices
     seeded = _seed(ns, db_state)
@@ -310,7 +310,7 @@ def test_sweep_apply_removes_only_orphans_and_is_idempotent(speaker_indices, db_
 def test_sweep_refuses_an_empty_database_unless_forced(speaker_indices, db_state):
     """No rows at all looks the same as a lost database; deleting every voiceprint on
     that guess is unrecoverable, so it takes an explicit ``force``."""
-    from app.services.voiceprint_orphan_sweep import sweep_orphan_voiceprints
+    from app.services.speakers.voiceprint_orphan_sweep import sweep_orphan_voiceprints
 
     ns = speaker_indices
     seeded = _seed(ns, db_state)
@@ -331,7 +331,7 @@ def test_sweep_refuses_an_empty_database_unless_forced(speaker_indices, db_state
 def test_profile_left_without_speakers_loses_its_voiceprint(speaker_indices):
     """The averaged profile embedding is keyed ``profile_<uuid>``; clearing it by the
     integer id matched nothing and left the voiceprint indexed and matchable."""
-    from app.services.profile_embedding_service import _process_profile_with_no_speakers
+    from app.services.speakers.profile_embedding_service import _process_profile_with_no_speakers
 
     ns = speaker_indices
     profile_uuid = str(uuid_pkg.uuid4())

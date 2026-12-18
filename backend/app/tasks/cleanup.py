@@ -21,7 +21,7 @@ from app.core.celery import celery_app
 from app.core.exceptions import StorageError
 from app.core.queues import UtilityPriority
 from app.db.session_utils import session_scope
-from app.services.file_cleanup_cycle import cleanup_service
+from app.services.files.file_cleanup_cycle import cleanup_service
 from app.utils.time_format import age_seconds
 
 if TYPE_CHECKING:
@@ -162,7 +162,7 @@ def emergency_file_recovery(self: Any, file_uuids: list) -> dict[str, Any]:
     Args:
         file_uuids: List of file UUIDs to attempt recovery on
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     try:
         logger.info(f"Starting emergency recovery for files: {file_uuids}")
@@ -274,8 +274,8 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
     """
     from app.models.media import FileStatus
     from app.models.media import MediaFile
-    from app.services.minio_service import delete_file
-    from app.services.minio_service import object_exists_and_size
+    from app.services.storage.minio_service import delete_file
+    from app.services.storage.minio_service import object_exists_and_size
 
     base_minutes = max(1, int(max_age_minutes))
     cutoff = datetime.now(UTC) - timedelta(minutes=base_minutes)
@@ -452,7 +452,7 @@ def retention_guard_pred() -> ColumnElement[bool]:
     from sqlalchemy import and_
 
     from app.models.media import MediaFile
-    from app.services.hold_guard import not_held_pred
+    from app.services.holds.hold_guard import not_held_pred
 
     return and_(
         not_held_pred(),
@@ -537,8 +537,8 @@ def _purge_expired_files(expired: list[tuple[int, str]]) -> tuple[int, int]:
     previous shape held a single transaction across the whole pass, i.e. across
     every one of those round trips for every expired file at once.
     """
-    from app.services.file_cleanup_service import auto_delete_media_file
-    from app.services.file_cleanup_service import scrub_deferred_citations
+    from app.services.files.file_cleanup_service import auto_delete_media_file
+    from app.services.files.file_cleanup_service import scrub_deferred_citations
 
     destroyed: list[str] = []
     try:
@@ -624,8 +624,8 @@ def cleanup_expired_files(force: bool = False) -> dict[str, Any]:
             Celery records as SUCCESS — a permanently broken retention job then
             looked healthy on every one of its hourly runs.
     """
-    from app.services.system_settings_service import get_retention_config
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import get_retention_config
+    from app.services.system.system_settings_service import set_setting
 
     try:
         # Phase 1 — read (short session, Postgres only). Everything that leaves

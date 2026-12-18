@@ -78,9 +78,11 @@ def seams(privacy_world, monkeypatch):
 
     matching = MagicMock(name="SpeakerMatchingService")
     monkeypatch.setattr(embeddings, "SpeakerMatchingService", matching)
-    monkeypatch.setattr("app.services.speaker_matching_service.SpeakerMatchingService", matching)
     monkeypatch.setattr(
-        "app.services.permission_service.PermissionService.get_accessible_profile_ids_for_file",
+        "app.services.speaker_matching.speaker_matching_service.SpeakerMatchingService", matching
+    )
+    monkeypatch.setattr(
+        "app.services.access.permission_service.PermissionService.get_accessible_profile_ids_for_file",
         lambda *a, **k: [],
     )
 
@@ -249,7 +251,9 @@ def voiceprint_task(monkeypatch):
     )
     for quiet in ("_set_task_progress", "_close_pipeline_task"):
         monkeypatch.setattr(mod, quiet, lambda *a, **k: None)
-    monkeypatch.setattr("app.services.minio_service.cleanup_temp_audio", lambda *a, **k: None)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.cleanup_temp_audio", lambda *a, **k: None
+    )
     return record
 
 

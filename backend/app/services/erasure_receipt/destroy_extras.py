@@ -68,8 +68,8 @@ def erase_object_prefixes(
     otherwise every key under it except the surviving files' goes (``residue_sweeps``).
     """
     from app.core.config import settings
-    from app.services.minio_service import minio_client
-    from app.services.storage_versions import remove_completely
+    from app.services.storage.minio_service import minio_client
+    from app.services.storage.storage_versions import remove_completely
 
     prefixes = [*object_prefixes(scope, captured), *avatar_prefixes(scope, captured)]
     for prefix in prefixes:
@@ -95,8 +95,8 @@ def erase_exports(captured: Captured, errors: list[dict[str, Any]]) -> None:
     organization-member erasure takes only that organization's).
     """
     from app.core.config import settings
-    from app.services.minio_service import minio_client
-    from app.services.storage_versions import remove_completely
+    from app.services.storage.minio_service import minio_client
+    from app.services.storage.storage_versions import remove_completely
 
     for target in captured.export_targets:
         try:
@@ -116,9 +116,9 @@ def erase_derived_cache(captured: Captured, errors: list[dict[str, Any]]) -> Non
     rest by prefix (``derived/<file id>_``), including masked variants an older policy left.
     """
     from app.core.config import settings
-    from app.services.minio_service import minio_client
-    from app.services.storage_versions import remove_completely
-    from app.services.video_processing_service import VideoProcessingService
+    from app.services.media.video_processing_service import VideoProcessingService
+    from app.services.storage.minio_service import minio_client
+    from app.services.storage.storage_versions import remove_completely
 
     held = set(captured.held_file_ids)
     for file_id in captured.file_ids:
@@ -137,9 +137,9 @@ def erase_derived_cache(captured: Captured, errors: list[dict[str, Any]]) -> Non
 
 def erase_temp_objects(captured: Captured, errors: list[dict[str, Any]]) -> None:
     from app.core.config import settings
-    from app.services.minio_service import TEMP_PREPROCESS_PREFIX
-    from app.services.minio_service import minio_client
-    from app.services.storage_versions import remove_completely
+    from app.services.storage.minio_service import TEMP_PREPROCESS_PREFIX
+    from app.services.storage.minio_service import minio_client
+    from app.services.storage.storage_versions import remove_completely
 
     for file_uuid in captured.file_uuids:
         try:
@@ -159,8 +159,8 @@ def erase_live_archives(captured: Captured, errors: list[dict[str, Any]]) -> Non
     The unfinished multipart uploads under the same prefixes are aborted by ``abort_multipart``.
     """
     from app.core.config import settings
-    from app.services.minio_service import minio_client
-    from app.services.storage_versions import remove_completely
+    from app.services.storage.minio_service import minio_client
+    from app.services.storage.storage_versions import remove_completely
 
     for prefix in live_archive_prefixes(captured):
         try:
@@ -172,8 +172,8 @@ def erase_live_archives(captured: Captured, errors: list[dict[str, Any]]) -> Non
 
 def abort_multipart(scope: ErasureScope, captured: Captured, errors: list[dict[str, Any]]) -> None:
     from app.core.config import settings
-    from app.services.minio_service import minio_client
-    from app.services.multipart_upload import abort_upload
+    from app.services.files.multipart_upload import abort_upload
+    from app.services.storage.minio_service import minio_client
 
     for prefix, selects in multipart_targets(scope, captured):
         try:
@@ -193,8 +193,8 @@ def abort_multipart(scope: ErasureScope, captured: Captured, errors: list[dict[s
 
 def erase_mirror(scope: ErasureScope, captured: Captured, errors: list[dict[str, Any]]) -> None:
     try:
-        from app.services.media_mirror_erasure import erase_mirrored
-        from app.services.media_mirror_erasure import erase_mirrored_selected
+        from app.services.privacy.media_mirror_erasure import erase_mirrored
+        from app.services.privacy.media_mirror_erasure import erase_mirrored_selected
 
         erase_mirrored([*object_prefixes(scope, captured), *live_archive_prefixes(captured)])
         for sweep in residue_sweeps(scope, captured):

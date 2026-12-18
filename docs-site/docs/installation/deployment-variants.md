@@ -207,7 +207,7 @@ This table is generated from the provider catalog in `backend/app/services/asr/f
 ## Which combinations are valid
 
 The table below is produced by running the same decision function the server uses for every
-file (`resolve_pipeline_plan` in `backend/app/services/pipeline_plan.py`) over each
+file (`resolve_pipeline_plan` in `backend/app/services/transcription/pipeline_plan.py`) over each
 combination. Each cell says who detects the speakers and when, or the code of the message a
 user sees when the combination is refused. Refused combinations are refused before any work
 starts: the file is marked as failed with that message and nothing is sent to a provider.

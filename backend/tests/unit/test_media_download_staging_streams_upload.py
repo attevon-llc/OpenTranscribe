@@ -13,10 +13,10 @@ from typing import Any
 
 import pytest
 
-from app.services import media_download_staging as staging
-from app.services.media_download_service import MediaDownloadService
-from app.services.protected_media_types import DownloadedMedia
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources import media_download_staging as staging
+from app.services.media_sources.media_download_service import MediaDownloadService
+from app.services.media_sources.protected_media_types import DownloadedMedia
+from app.services.media_sources.protected_media_types import MediaRequest
 
 PAYLOAD = b"0123456789" * 1000
 

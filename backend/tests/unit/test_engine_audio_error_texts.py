@@ -19,16 +19,16 @@ from pathlib import Path
 
 import pytest
 
-from app.services.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
-from app.services.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.error_categorization_service import UserErrorReason
+from app.services.transcription.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
+from app.services.transcription.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.error_categorization_service import UserErrorReason
 
 pytestmark = pytest.mark.unit
 
 _REPO = Path(__file__).resolve().parents[3]
 _RUST_ERRORS = _REPO / "engine/crates/ot-engine-audio/src/errors.rs"
-_CATEGORIZER = _REPO / "backend/app/services/error_categorization_service.py"
+_CATEGORIZER = _REPO / "backend/app/services/transcription/error_categorization_service.py"
 _TRACK = _REPO / "backend/app/api/endpoints/files/audio_track.py"
 
 _RUST_CONST = re.compile(r'pub const (\w+): &str =\s*"((?:[^"\\]|\\.)*)";')

@@ -19,12 +19,12 @@ from celery.exceptions import Retry
 from app.core import constants
 from app.engine_client import playback as engine_playback
 from app.models.media import MediaFile
-from app.services import minio_service
-from app.services import system_settings_service
 from app.services.playback import pre_render_service as service
 from app.services.playback import pre_render_storage as storage
 from app.services.playback import settings as playback_settings
 from app.services.playback.decision import PlaybackRoute
+from app.services.storage import minio_service
+from app.services.system import system_settings_service
 from app.tasks import playback_pre_render as tasks
 
 pytestmark = pytest.mark.unit

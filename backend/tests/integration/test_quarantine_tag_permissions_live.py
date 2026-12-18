@@ -41,7 +41,7 @@ PUT_TAGS = "s3:PutObjectTagging"
 
 def _root():
     """The ROOT client, read before any test swaps ``minio_service.minio_client``."""
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     return minio_client
 
@@ -73,7 +73,7 @@ def limited_client(bucket):
     from minio.credentials import StaticProvider
     from minio.minioadmin import MinioAdmin
 
-    from app.services import storage_backend
+    from app.services.storage import storage_backend
 
     endpoint, secure = storage_backend.storage_endpoint()
     admin = MinioAdmin(
@@ -116,7 +116,7 @@ def _put(client, bucket: str, key: str) -> None:
 
 
 def test_a_real_access_denied_on_put_object_tagging_names_the_action(bucket, limited_client):
-    from app.services import minio_service
+    from app.services.storage import minio_service
 
     root = _root()
     key = "user_1/file_1/original.mp4"
@@ -131,7 +131,7 @@ def test_a_real_access_denied_on_put_object_tagging_names_the_action(bucket, lim
 
 
 def test_the_startup_probe_finds_the_missing_permission_and_cleans_up(bucket, limited_client):
-    from app.services import media_revocation_probe as probe_mod
+    from app.services.takedown import media_revocation_probe as probe_mod
 
     probe = probe_mod.probe_takedown_permissions(limited_client, bucket, None)
 
@@ -143,7 +143,7 @@ def test_the_startup_probe_finds_the_missing_permission_and_cleans_up(bucket, li
 
 
 def test_the_startup_probe_verifies_a_capable_identity(bucket):
-    from app.services import media_revocation_probe as probe_mod
+    from app.services.takedown import media_revocation_probe as probe_mod
 
     probe = probe_mod.probe_takedown_permissions(_root(), bucket, None)
 

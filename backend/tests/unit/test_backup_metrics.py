@@ -16,9 +16,9 @@ import pytest
 from prometheus_client import REGISTRY
 
 from app.core.backup_metrics import update_backup_metrics
-from app.services import backup_config
-from app.services import backup_service as bs
-from app.services import system_settings_service as sss
+from app.services.backup import backup_config
+from app.services.backup import backup_service as bs
+from app.services.system import system_settings_service as sss
 
 # This file, test_backup_service.py, and test_backup_alerts.py all upsert the same
 # backup.* SystemSettings keys (bs.KEY_*) with no coordination between them — under
@@ -116,7 +116,7 @@ def test_perform_backup_failure_lands_in_metrics(db_session):
 
 
 def test_stale_after_is_one_and_a_half_schedule_gaps():
-    from app.services.backup_config import stale_after_seconds as _stale_after_seconds
+    from app.services.backup.backup_config import stale_after_seconds as _stale_after_seconds
 
     daily = {backup_config.KEY_ENABLED: "true", backup_config.KEY_SCHEDULE: "0 3 * * *"}
     weekly = {backup_config.KEY_ENABLED: "true", backup_config.KEY_SCHEDULE: "0 3 * * 0"}
@@ -125,7 +125,7 @@ def test_stale_after_is_one_and_a_half_schedule_gaps():
 
 
 def test_stale_after_is_zero_when_disabled_or_schedule_invalid():
-    from app.services.backup_config import stale_after_seconds as _stale_after_seconds
+    from app.services.backup.backup_config import stale_after_seconds as _stale_after_seconds
 
     assert _stale_after_seconds({backup_config.KEY_ENABLED: "false"}) == 0.0
     assert (

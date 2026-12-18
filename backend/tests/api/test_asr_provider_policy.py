@@ -19,7 +19,7 @@ from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.system_settings import SystemSettings
 from app.models.user_asr_settings import UserASRSettings
-from app.services.pipeline_plan import ISSUE_MESSAGES
+from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 
 URL = "/api/admin/asr-providers"
 _ASR = "/api/asr-settings"
@@ -308,7 +308,7 @@ class TestEnforcementThroughThePlan:
         from app.models.media import FileStatus
         from app.models.media import MediaFile
         from app.models.media import Task
-        from app.services import asr_provider_policy as policy
+        from app.services.asr import asr_provider_policy as policy
         from app.tasks.transcription.dispatch import _plan_for_dispatch
 
         add_asr_config("assemblyai", "universal", active=True)
@@ -342,8 +342,8 @@ class TestEnforcementThroughThePlan:
     def test_the_environment_default_provider_is_never_blocked(
         self, db_session, normal_user, monkeypatch
     ):
-        from app.services import asr_provider_policy as policy
-        from app.services.pipeline_plan_inputs import plan_for_user
+        from app.services.asr import asr_provider_policy as policy
+        from app.services.transcription.pipeline_plan_inputs import plan_for_user
 
         policy.save_policy(db_session, [], False)
         monkeypatch.setattr(settings, "ASR_PROVIDER", "deepgram")

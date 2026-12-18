@@ -20,10 +20,10 @@ from app.core.constants import GDPR_ORG_MEMBER_ERASURE_DELAY_HOURS_KEY
 from app.core.constants import MAX_GDPR_ORG_ERASURE_DELAY_HOURS
 from app.core.constants import MAX_GDPR_SELF_ERASURE_GRACE_DAYS
 from app.models.organization import Organization
-from app.services import audit_outbox
-from app.services import gdpr_erasure_service
-from app.services import scheduled_erasure_service as scheduled
-from app.services.system_settings_service import set_setting
+from app.services.audit import audit_outbox
+from app.services.privacy import gdpr_erasure_service
+from app.services.privacy import scheduled_erasure_service as scheduled
+from app.services.system.system_settings_service import set_setting
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 
@@ -87,7 +87,7 @@ def test_a_failed_ledger_write_leaves_no_event_behind(
     db_session, admin_user, normal_user, org, monkeypatch
 ):
     """The event is staged in the ledger write's own transaction, so a failed write takes it too."""
-    from app.services import erasure_ledger_service as ledger
+    from app.services.privacy import erasure_ledger_service as ledger
 
     org_id = org.id
     count_sql = text(

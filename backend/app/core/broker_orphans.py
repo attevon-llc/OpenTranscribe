@@ -563,7 +563,7 @@ def held_by_live_workers(timeout: float = 3.0) -> set[str] | None:
 def _requeue_or_fail(delivery: UnackedDelivery, client: Any, connection: Any) -> str:
     """Act on one orphan. Returns the summary key for what happened."""
     from app.core.task_liveness import mark_queued
-    from app.services import transcription_retry
+    from app.services.transcription import transcription_retry
 
     run_id = delivery.run_id or ""
     status = transcription_retry.run_status(run_id)
@@ -703,7 +703,7 @@ def reclaim_orphaned_deliveries(
                     summary["orphaned"] += 1
                     summary[outcome] += 1
         # Runs whose worker AND message are gone: nothing to put back, so re-dispatch.
-        from app.services.transcription_retry import recover_lost_runs
+        from app.services.transcription.transcription_retry import recover_lost_runs
 
         # A run whose stage message waits on a queue list (a cold shutdown puts the running
         # stage back at the head) is not lost either: it is first in line, not gone.

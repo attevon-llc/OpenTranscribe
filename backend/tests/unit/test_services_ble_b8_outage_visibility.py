@@ -14,9 +14,9 @@ from opensearchpy.exceptions import ConnectionError as OSConnectionError
 from opensearchpy.exceptions import NotFoundError
 
 from app.core.exceptions import StorageUnavailableError
-from app.services import opensearch_snapshot
-from app.services.storage_versions import StorageDeleteIncompleteError
-from app.services.video_processing_service import VideoProcessingService
+from app.services.backup import opensearch_snapshot
+from app.services.media.video_processing_service import VideoProcessingService
+from app.services.storage.storage_versions import StorageDeleteIncompleteError
 
 
 def _has_traceback(caplog: pytest.LogCaptureFixture) -> bool:

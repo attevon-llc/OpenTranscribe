@@ -12,21 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from summary_bench.arms import Arm, load_arm, sabotage_arm
-from summary_bench.config import (
-    ExitCode,
-    HarnessError,
-    ensure_app_environment,
-    logger,
-)
+from summary_bench.config import ExitCode, HarnessError, ensure_app_environment, logger
 from summary_bench.inputs import INPUT_SETS, CorpusPaths, InputSpec
 from summary_bench.parser import build_parser
-from summary_bench.planner import (
-    app_git_sha,
-    build_lock,
-    read_lock,
-    verify_lock,
-    write_lock,
-)
+from summary_bench.planner import app_git_sha, build_lock, read_lock, verify_lock, write_lock
 from summary_bench.runner import (
     RECORDS_NAME,
     RunContext,
@@ -65,7 +54,7 @@ def run_dir_for(args: Namespace) -> Path:
 def llm_config_factory(args: Namespace) -> Any:
     """``max_tokens -> LLMConfig`` for the model under test. A key is read by NAME, never shown."""
     from app.core.enums import LLMProvider
-    from app.services.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMConfig
 
     api_key = os.environ.get(args.api_key_env) if args.provider == 'anthropic' else None
     if args.provider == 'anthropic' and not api_key:
@@ -258,8 +247,8 @@ def quiet_app_loggers() -> None:
     test session too (tests/eval/), where a logger level set here outlives the test and hides
     other tests' DEBUG/INFO records.
     """
-    logging.getLogger('app.services.llm_service').setLevel(logging.WARNING)
-    logging.getLogger('app.services.llm_chunking').setLevel(logging.WARNING)
+    logging.getLogger('app.services.llm.llm_service').setLevel(logging.WARNING)
+    logging.getLogger('app.services.llm.llm_chunking').setLevel(logging.WARNING)
 
 
 def main(argv: list[str] | None = None) -> int:

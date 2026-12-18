@@ -27,9 +27,9 @@ from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
-from app.services import organization_owner
-from app.services.request_context import RequestContext
-from app.services.support_access_service import coded_error
+from app.services.access.request_context import RequestContext
+from app.services.access.support_access_service import coded_error
+from app.services.organizations import organization_owner
 
 router = APIRouter()
 

@@ -172,7 +172,7 @@ def test_complete_upload_fingerprint_storage_error_logs_traceback(monkeypatch, c
     from minio.error import S3Error
     from urllib3 import HTTPResponse
 
-    import app.services.imohash_service as imohash
+    import app.services.files.imohash_service as imohash
     from app.api.endpoints.files import complete_upload
 
     def _down(*_a, **_k):
@@ -185,7 +185,7 @@ def test_complete_upload_fingerprint_storage_error_logs_traceback(monkeypatch, c
 
 
 def test_complete_upload_fingerprint_bug_propagates(monkeypatch):
-    import app.services.imohash_service as imohash
+    import app.services.files.imohash_service as imohash
     from app.api.endpoints.files import complete_upload
 
     def _bug(*_a, **_k):
@@ -258,7 +258,7 @@ def test_health_probe_failure_is_in_response_and_logged_with_traceback(caplog):
 
 
 def test_upload_header_read_outage_is_retryable_503_not_skipped_validation(monkeypatch, caplog):
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
     from app.api.endpoints.files import complete_upload
 
     def _down(*_a, **_k):
@@ -274,7 +274,7 @@ def test_upload_header_read_outage_is_retryable_503_not_skipped_validation(monke
 
 
 def test_upload_header_read_returns_bytes_when_storage_is_up(monkeypatch):
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
     from app.api.endpoints.files import complete_upload
 
     monkeypatch.setattr(minio_service, "range_read", lambda *_a, **_k: b"abc")

@@ -29,11 +29,11 @@ import pytest
 from app.core.config import settings
 from app.schemas.llm_settings import LLMProvider as SchemaLLMProvider
 from app.schemas.llm_settings import UserLLMSettingsCreate
-from app.services.llm_service import LLMService
-from app.services.llm_types import PROVIDERS_REQUIRING_API_KEY
-from app.services.llm_types import SDK_PROVIDERS
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import PROVIDERS_REQUIRING_API_KEY
+from app.services.llm.llm_types import SDK_PROVIDERS
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
 
 MODEL = "anthropic.claude-haiku-4-5-20251001-v1:0"
 
@@ -184,7 +184,7 @@ def test_validate_connection_succeeds_through_the_real_boto3_call_shape():
         {"metadata": {"usage": {"inputTokens": 3, "outputTokens": 4}}},
     ]
 
-    with patch("app.services.llm_bedrock._client", return_value=_fake_client(events)):
+    with patch("app.services.llm.llm_bedrock._client", return_value=_fake_client(events)):
         success, message = service.validate_connection()
 
     assert success is True
@@ -195,7 +195,7 @@ def test_validate_connection_fails_on_a_bedrock_stream_error():
     service = LLMService(LLMConfig(provider=LLMProvider.BEDROCK, model=MODEL))
     events = [{"validationException": {"message": "The model ID is invalid"}}]
 
-    with patch("app.services.llm_bedrock._client", return_value=_fake_client(events)):
+    with patch("app.services.llm.llm_bedrock._client", return_value=_fake_client(events)):
         success, message = service.validate_connection()
 
     assert success is False
@@ -210,7 +210,7 @@ def test_validate_connection_does_not_require_an_api_key_for_bedrock():
     service = LLMService(LLMConfig(provider=LLMProvider.BEDROCK, model=MODEL, api_key=None))
 
     with patch(
-        "app.services.llm_bedrock._client",
+        "app.services.llm.llm_bedrock._client",
         return_value=_fake_client(
             [
                 {"contentBlockDelta": {"delta": {"text": "ok"}}},

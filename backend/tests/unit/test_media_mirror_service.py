@@ -17,8 +17,8 @@ from prometheus_client import REGISTRY
 
 from app.core import constants
 from app.core.backup_metrics import update_media_mirror_metrics
-from app.services import media_mirror_service as mm
-from app.services import system_settings_service as sss
+from app.services.backup import media_mirror_service as mm
+from app.services.system import system_settings_service as sss
 
 # All tests here upsert the same backup.mirror_* SystemSettings keys — run them on
 # one xdist worker to avoid unique-index deadlocks during parallel execution (the
@@ -97,7 +97,7 @@ def test_partial_update_leaves_other_fields(db_session):
 
 def test_mirror_settings_are_separate_from_backup_settings(db_session):
     # The mirror destination is deliberately independent of the DB-dump destination.
-    from app.services import backup_config
+    from app.services.backup import backup_config
 
     mm.update_settings(db_session, destination="/mnt/mirror-only", destination_type="local")
     assert backup_config.get_settings(db_session)["destination"] != "/mnt/mirror-only"
@@ -174,7 +174,7 @@ def test_record_result_failure_bookkeeping(db_session):
 
 def test_perform_mirror_noop_when_destination_missing(db_session):
     # No writable /media-mirror mount in the test env → graceful no_destination result.
-    from app.services import media_mirror_engine as eng
+    from app.services.backup import media_mirror_engine as eng
 
     _clear_mirror_keys(db_session)
     mm.update_settings(db_session, destination="/nonexistent/media-mirror/zzz")
@@ -244,7 +244,7 @@ def test_mirror_metrics_survive_bad_persisted_values(db_session):
 
 def test_failed_run_lands_in_metrics_end_to_end(db_session):
     """no_destination run → failure counter + last_status 0 at scrape time."""
-    from app.services import media_mirror_engine as eng
+    from app.services.backup import media_mirror_engine as eng
 
     _clear_mirror_keys(db_session)
     # Earlier tests in this worker may have advanced the process-global registry

@@ -128,7 +128,7 @@ def test_imohash_recompute_dispatch_is_elected(election, monkeypatch, win):
 @pytest.mark.parametrize("win", [True, False])
 def test_shared_bucket_setup_is_elected_but_the_presign_identity_is_not(election, monkeypatch, win):
     ran: list[str] = []
-    monkeypatch.setattr("app.services.storage_backend.is_native_s3", lambda: False)
+    monkeypatch.setattr("app.services.storage.storage_backend.is_native_s3", lambda: False)
     monkeypatch.setattr(maintenance, "_setup_media_bucket", lambda *a: ran.append("bucket"))
     monkeypatch.setattr(maintenance, "_ensure_presign_identity", lambda *a: ran.append("presign"))
     monkeypatch.setattr(maintenance, "_backfill_quarantine_tags", lambda: ran.append("backfill"))
@@ -170,11 +170,11 @@ def test_legacy_cache_reclaims_are_elected_but_retention_is_not(election, monkey
         get_setting_bool=lambda db, key, default: False, set_setting=lambda *a, **k: None
     )
     # Loaded first so the patch replaces the package attribute the step imports.
-    importlib.import_module("app.services.cache_management_service")
-    importlib.import_module("app.services.system_settings_service")
+    importlib.import_module("app.services.system.cache_management_service")
+    importlib.import_module("app.services.system.system_settings_service")
     monkeypatch.setattr("app.db.base.SessionLocal", _Closable)
-    monkeypatch.setattr("app.services.cache_management_service", cache)
-    monkeypatch.setattr("app.services.system_settings_service", flags)
+    monkeypatch.setattr("app.services.system.cache_management_service", cache)
+    monkeypatch.setattr("app.services.system.system_settings_service", flags)
     election.state["win"] = win
 
     maintenance._apply_derived_cache_policy()

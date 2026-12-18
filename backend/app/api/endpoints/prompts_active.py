@@ -15,12 +15,12 @@ from app.api.deps_context import get_current_context
 from app.api.endpoints.prompts_access import _is_usable
 from app.api.endpoints.prompts_access import _usable_by
 from app.db.base import get_db
-from app.services.request_context import RequestContext
-from app.services.summary_prompt_queries import default_system_prompt
-from app.services.summary_prompt_queries import get_active_prompt_setting
-from app.services.summary_prompt_queries import prompt_by_id_matching
-from app.services.summary_prompt_queries import prompt_by_uuid_or_none
-from app.services.summary_prompt_queries import set_active_prompt_setting
+from app.services.access.request_context import RequestContext
+from app.services.summaries.summary_prompt_queries import default_system_prompt
+from app.services.summaries.summary_prompt_queries import get_active_prompt_setting
+from app.services.summaries.summary_prompt_queries import prompt_by_id_matching
+from app.services.summaries.summary_prompt_queries import prompt_by_uuid_or_none
+from app.services.summaries.summary_prompt_queries import set_active_prompt_setting
 
 router = APIRouter()
 

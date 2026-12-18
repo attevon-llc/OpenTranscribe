@@ -11,17 +11,17 @@ from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.services.file_availability import exclude_unavailable
-from app.services.permission_service import org_scope_pred
+from app.services.access.permission_service import org_scope_pred
+from app.services.files.file_availability import exclude_unavailable
 from app.services.privacy.redact_view import PrivacyView
-from app.services.speaker_profile_activity import touch_profile_interaction
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_ASSIGNED
 from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
 from app.utils.speaker_identity_source import record_human_identity
 from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 if TYPE_CHECKING:
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
 logger = logging.getLogger(__name__)
 
@@ -73,8 +73,8 @@ def assign_speaker_to_profile(
     # The user assigned this profile to this one speaker by hand: that overrides an
     # earlier unassignment from it (issue #1233). The profile embeddings it moves
     # between are rebuilt by the update task the endpoint queues.
-    from app.services.speaker_identity_rules import lift_profile_blacklist
-    from app.services.speaker_identity_rules import speaker_blocked_from_profile
+    from app.services.speakers.speaker_identity_rules import lift_profile_blacklist
+    from app.services.speakers.speaker_identity_rules import speaker_blocked_from_profile
 
     if override_unassignment:
         lift_profile_blacklist(self.db, int(speaker_id), int(profile_id))

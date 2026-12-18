@@ -27,8 +27,8 @@ from sqlalchemy.orm import Session
 from app import models
 from app.api.endpoints.auth import get_current_active_superuser
 from app.db.base import get_db
-from app.services import backup_cron
-from app.services import directory_sync_service
+from app.services.auth import directory_sync_service
+from app.services.backup import backup_cron
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

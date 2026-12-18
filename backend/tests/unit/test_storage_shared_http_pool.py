@@ -16,14 +16,14 @@ from minio import Minio
 from urllib3 import Retry
 
 from app.core.threadpool import api_threadpool_size
-from app.services import minio_service
+from app.services.storage import minio_service
 
 pytestmark = pytest.mark.unit
 
 
 def _shared_client() -> Minio:
     """A client built exactly as minio_service builds the module-level shared one."""
-    from app.services import storage_backend
+    from app.services.storage import storage_backend
 
     return storage_backend.build_storage_client(http_client=minio_service.shared_http_pool())
 
@@ -70,7 +70,7 @@ def test_an_explicit_http_client_is_still_honoured():
     """The probe and takedown clients pass their own bounded pool; it must not be replaced."""
     import urllib3
 
-    from app.services import storage_backend as sb
+    from app.services.storage import storage_backend as sb
 
     pool = urllib3.PoolManager(retries=urllib3.Retry(total=0))
     assert sb.build_storage_client(http_client=pool)._http is pool

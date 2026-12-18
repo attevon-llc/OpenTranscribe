@@ -12,8 +12,8 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from app.services.llm_service import LLMService
-from app.services.topic_extraction_service import TopicExtractionService
+from app.services.llm.llm_service import LLMService
+from app.services.summaries.topic_extraction_service import TopicExtractionService
 
 
 def test_topic_extraction_factory_raises_on_a_settings_outage():

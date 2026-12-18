@@ -41,7 +41,7 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.email_notification import AuthMailDesignationResponse
 from app.schemas.email_notification import AuthMailDesignationUpdate
-from app.services import auth_mail_config_service as designation
+from app.services.auth import auth_mail_config_service as designation
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

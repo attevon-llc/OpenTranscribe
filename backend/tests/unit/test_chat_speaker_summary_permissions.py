@@ -126,7 +126,7 @@ def _accessible_uuids(db, viewer_id: int) -> list[str]:
     from sqlalchemy import select
 
     from app.models.media import MediaFile
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     subquery = PermissionService.get_accessible_file_ids_subquery(db, viewer_id)
     rows = db.execute(select(MediaFile.uuid).where(MediaFile.id.in_(select(subquery)))).all()

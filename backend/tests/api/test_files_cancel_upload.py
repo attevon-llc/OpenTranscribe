@@ -27,7 +27,7 @@ from fastapi import status
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 
-_EXISTS = "app.services.minio_service.object_exists_and_size"
+_EXISTS = "app.services.storage.minio_service.object_exists_and_size"
 
 
 @pytest.fixture(autouse=True)
@@ -215,7 +215,7 @@ def test_unfinished_upload_is_destroyed_and_multipart_aborted(
 ):
     """No object landed and no history: destroyed at once, parts aborted."""
     media_file = _make_file(db_session, normal_user, file_status="pending")
-    with patch("app.services.multipart_upload.abort_uploads_for_object") as abort:
+    with patch("app.services.files.multipart_upload.abort_uploads_for_object") as abort:
         response = client.delete(f"/api/files/{media_file.uuid}", headers=user_token_headers)
     assert response.status_code == status.HTTP_204_NO_CONTENT
     abort.assert_called_once_with(str(media_file.storage_path))

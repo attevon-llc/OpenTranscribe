@@ -21,7 +21,7 @@ import pytest
 from starlette.testclient import TestClient
 
 import app.api.endpoints.auth.registration as registration_module
-import app.services.upload_prepare_queries as prepare_upload_module
+import app.services.files.upload_prepare_queries as prepare_upload_module
 from app.db.base import SessionLocal
 from app.main import app
 from app.models.media import MediaFile
@@ -29,8 +29,8 @@ from app.models.system_settings import SystemSettings
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.user import User
-from app.services import system_settings_service
-from app.services.tag_service import TagResolver
+from app.services.system import system_settings_service
+from app.services.tags.tag_service import TagResolver
 
 PASSWORD = "Race-condition-pass-1!"
 

@@ -134,7 +134,7 @@ def media_object_is_resolvable(media_file: MediaFile) -> bool:
         # upload/streaming/thumbnail paths already read.
         return True
 
-    from app.services.minio_service import object_exists_and_size
+    from app.services.storage.minio_service import object_exists_and_size
 
     try:
         return object_exists_and_size(str(storage_path)) is not None
@@ -199,7 +199,7 @@ def reset_file_for_retry(db: Session, file_id: int, reset_retry_count: bool = Fa
 
         # Issue #1276: a held file's transcript is evidence. The entry points answer 409 first;
         # this is the backstop for any caller that did not, so none can replace a held transcript.
-        from app.services.hold_guard import hold_state
+        from app.services.holds.hold_guard import hold_state
 
         if hold_state(db, file_id).held:
             logger.error(f"Refusing to reset file {file_id} for retry: it is under a legal hold.")
@@ -251,7 +251,7 @@ def reset_file_for_retry(db: Session, file_id: int, reset_retry_count: bool = Fa
 
             # The user's corrections of the speakers deleted below are kept by the audio
             # they judged, read while the segments still name them (issue #1233).
-            from app.services.speaker_correction_carryover import stash_file_corrections
+            from app.services.speakers.speaker_correction_carryover import stash_file_corrections
 
             stash_file_corrections(db, int(file_id))
 
@@ -261,7 +261,7 @@ def reset_file_for_retry(db: Session, file_id: int, reset_retry_count: bool = Fa
             # Delete existing speakers. What they belonged to is read first: the
             # CASCADE forgets which clusters and profiles averaged their voices in,
             # and their voiceprints were never removed here at all (issue #1214).
-            from app.services.speaker_cleanup import capture_speaker_impact
+            from app.services.speakers.speaker_cleanup import capture_speaker_impact
 
             speaker_impact = capture_speaker_impact(
                 db,
@@ -285,7 +285,7 @@ def reset_file_for_retry(db: Session, file_id: int, reset_retry_count: bool = Fa
             db.commit()
 
             # A residual is logged at ERROR by the shared cleanup; the retry proceeds.
-            from app.services.speaker_cleanup import reconcile_speaker_impact
+            from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 
             reconcile_speaker_impact(db, speaker_impact)
 

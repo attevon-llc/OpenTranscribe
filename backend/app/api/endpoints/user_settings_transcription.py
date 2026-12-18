@@ -39,13 +39,13 @@ from app.engine_client.health import engine_backend_active
 from app.schemas.transcription_settings import TranscriptionSettings
 from app.schemas.transcription_settings import TranscriptionSettingsUpdate
 from app.schemas.transcription_settings import TranscriptionSystemDefaults
-from app.services import system_settings_service
-from app.services.transcription_defaults import effective_asr_family
-from app.services.transcription_defaults import get_deployment_asr_family
-from app.services.transcription_defaults import get_deployment_vad_defaults
-from app.services.user_setting_queries import delete_user_settings
-from app.services.user_setting_queries import list_user_settings
-from app.services.user_setting_queries import upsert_user_settings
+from app.services.accounts.user_setting_queries import delete_user_settings
+from app.services.accounts.user_setting_queries import list_user_settings
+from app.services.accounts.user_setting_queries import upsert_user_settings
+from app.services.system import system_settings_service
+from app.services.transcription.transcription_defaults import effective_asr_family
+from app.services.transcription.transcription_defaults import get_deployment_asr_family
+from app.services.transcription.transcription_defaults import get_deployment_vad_defaults
 from app.utils.lite_mode import is_lite_deployment
 
 logger = logging.getLogger(__name__)

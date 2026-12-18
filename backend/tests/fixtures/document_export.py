@@ -62,7 +62,7 @@ class DocumentExportHarness:
     """Post an export request, run the dispatched task, and expose what it produced."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, db_session: Any) -> None:
-        from app.services import minio_service
+        from app.services.storage import minio_service
         from app.tasks import transcript_document as task_module
 
         self.redis = FakeRedis()
@@ -103,7 +103,9 @@ class DocumentExportHarness:
         # The export task (a worker) uses get_redis(); the routes use get_request_redis().
         monkeypatch.setattr("app.core.redis.get_redis", lambda: harness.redis)
         monkeypatch.setattr("app.core.redis.get_request_redis", lambda: harness.redis)
-        monkeypatch.setattr("app.services.download_events.get_request_redis", lambda: harness.redis)
+        monkeypatch.setattr(
+            "app.services.files.download_events.get_request_redis", lambda: harness.redis
+        )
         monkeypatch.setattr(
             task_module.prepare_transcript_document_task,
             "delay",

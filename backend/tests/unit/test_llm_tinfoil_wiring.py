@@ -22,8 +22,8 @@ from app.core.enums import LLMProvider
 from app.core.llm_providers import AuthScheme
 from app.core.llm_providers import LLMModelDiscovery
 from app.core.llm_providers import spec
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
 from app.services.redaction.llm_guard import is_local_provider
 from app.utils.url_validation import resolve_pinned_target
 from tests.fixtures.llm_provider_replay import ReplayServer

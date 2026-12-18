@@ -7,7 +7,7 @@ Usage (inside a backend container, so it reaches the configured Postgres + OpenS
     python -m app.scripts.sweep_orphan_voiceprints --apply --force
         # only if the dry run reported refused=empty_database AND Postgres is verified
 
-Prints the JSON report from :func:`app.services.voiceprint_orphan_sweep.sweep_orphan_voiceprints`.
+Prints the JSON report from :func:`app.services.speakers.voiceprint_orphan_sweep.sweep_orphan_voiceprints`.
 Exit status: 0 clean / dry run, 2 refused, 3 orphans survived an --apply.
 """
 
@@ -33,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     logging.getLogger("opensearch").setLevel(logging.WARNING)
 
-    from app.services.voiceprint_orphan_sweep import sweep_orphan_voiceprints
+    from app.services.speakers.voiceprint_orphan_sweep import sweep_orphan_voiceprints
 
     report = sweep_orphan_voiceprints(dry_run=not args.apply, force=args.force)
     print(json.dumps(report, indent=2, sort_keys=True))

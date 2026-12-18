@@ -159,7 +159,7 @@ def _load_reassignment_plan(
     Returns plain data only. A ``skip`` key carries the early-return result for
     the guard paths (missing rows, races, too-short segments).
     """
-    from app.services.uuid_helpers import get_by_uuid
+    from app.services.access.uuid_helpers import get_by_uuid
 
     with session_scope() as db:
         segment = get_by_uuid(db, TranscriptSegment, segment_uuid)
@@ -205,7 +205,7 @@ def _load_reassignment_plan(
             )
             return {"skip": {"status": "skipped", "reason": "voiceprints_disabled_by_policy"}}
 
-        from app.services.speaker_cleanup import clusters_holding_speakers
+        from app.services.speakers.speaker_cleanup import clusters_holding_speakers
 
         affected_profile_ids: set[int] = set()
         if target_speaker.profile_id:
@@ -252,8 +252,8 @@ def _rebuild_affected_aggregates(plan: dict) -> list[dict]:
     Takes plain data and opens its own short session rather than borrowing the
     caller's, so it cannot extend a transaction that spans slow work.
     """
-    from app.services.speaker_cleanup import SpeakerImpact
-    from app.services.speaker_cleanup import reconcile_speaker_impact
+    from app.services.speakers.speaker_cleanup import SpeakerImpact
+    from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 
     impact = SpeakerImpact(
         owner_ids={int(plan["owner_id"])},

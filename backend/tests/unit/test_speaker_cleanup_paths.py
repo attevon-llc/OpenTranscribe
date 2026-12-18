@@ -14,7 +14,7 @@ import pytest
 
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerProfile
-from app.services import file_cleanup_service as fcs
+from app.services.files import file_cleanup_service as fcs
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import VOICE_B
 from tests.fixtures.speaker_cleanup_seams import VOICE_C
@@ -29,7 +29,7 @@ MATCH = 0.99999
 
 
 def _service(db):
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     return SpeakerClusteringService(db)
 

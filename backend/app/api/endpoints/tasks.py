@@ -37,18 +37,18 @@ from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.media import PaginatedTaskResponse
 from app.schemas.media import Task
-from app.services.file_availability import unavailable_list_exempt
-from app.services.platform_bypass import PlatformBypass
-from app.services.request_context import RequestContext
-from app.services.task_endpoint_queries import find_task_row
-from app.services.task_endpoint_queries import find_visible_media_file
-from app.services.task_endpoint_queries import task_rows_with_active_id
-from app.services.task_endpoint_queries import visible_file_uuids
-from app.services.task_endpoint_queries import visible_in_tenant
-from app.services.task_filtering_service import TaskFilteringService
-from app.services.task_list_query import TaskListFilters
-from app.services.task_list_query import list_task_page
-from app.services.task_list_query import visible_files_query
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.files.file_availability import unavailable_list_exempt
+from app.services.jobs.task_endpoint_queries import find_task_row
+from app.services.jobs.task_endpoint_queries import find_visible_media_file
+from app.services.jobs.task_endpoint_queries import task_rows_with_active_id
+from app.services.jobs.task_endpoint_queries import visible_file_uuids
+from app.services.jobs.task_endpoint_queries import visible_in_tenant
+from app.services.jobs.task_filtering_service import TaskFilteringService
+from app.services.jobs.task_list_query import TaskListFilters
+from app.services.jobs.task_list_query import list_task_page
+from app.services.jobs.task_list_query import visible_files_query
 from app.utils.uuid_parse import parse_uuid_or_none
 
 logger = logging.getLogger(__name__)
@@ -158,7 +158,7 @@ def _create_task_dict_from_media_file(
     # Never put the raw exception text on the wire (issue #786) — a client-facing
     # error_message is a fixed sentence from ErrorCategorizationService, for both the
     # real-task branch (task.error_message) and the synthesized one above.
-    from app.services.error_categorization_service import ErrorCategorizationService
+    from app.services.transcription.error_categorization_service import ErrorCategorizationService
 
     error_message = ErrorCategorizationService.user_message_for(error_message)
 
@@ -205,7 +205,7 @@ def get_active_progress(
     per user, not per tenant, so the per-file detail (``failed_items``, file
     UUIDs) is narrowed to the caller's files in the ACTIVE tenant.
     """
-    from app.services.progress_tracker import ProgressTracker
+    from app.services.jobs.progress_tracker import ProgressTracker
 
     states = ProgressTracker.get_active_tasks(ctx.user.id)
     if ctx.bypass.sees_all_in_scope:

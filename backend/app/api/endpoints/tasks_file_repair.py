@@ -26,12 +26,12 @@ from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
 from app.models.media import FileStatus
 from app.models.user import User
-from app.services import system_settings_service
-from app.services.request_context import RequestContext
-from app.services.task_detection_service import task_detection_service
-from app.services.task_endpoint_queries import open_tasks_of_file
-from app.services.task_recovery_service import task_recovery_service
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.jobs.task_detection_service import task_detection_service
+from app.services.jobs.task_endpoint_queries import open_tasks_of_file
+from app.services.jobs.task_recovery_service import task_recovery_service
+from app.services.system import system_settings_service
 from app.utils.task_utils import TASK_STATUS_FAILED
 
 logger = logging.getLogger(__name__)

@@ -23,12 +23,12 @@ from app.models.content_hold import AUTHORITY_ORGANIZATION
 from app.models.content_hold import AUTHORITY_PLATFORM
 from app.models.content_hold import ContentHold
 from app.models.media import MediaFile
-from app.services import content_hold_service as holds
-from app.services import file_cleanup_service
-from app.services import trash_purge
-from app.services import trash_service
-from app.services.hold_guard import HoldRefusedError
-from app.services.hold_guard import hold_state
+from app.services.files import file_cleanup_service
+from app.services.holds import content_hold_service as holds
+from app.services.holds.hold_guard import HoldRefusedError
+from app.services.holds.hold_guard import hold_state
+from app.services.trash import trash_purge
+from app.services.trash import trash_service
 
 REASON = "Preservation demand 2026-77"
 
@@ -40,10 +40,11 @@ def _no_external_copies(monkeypatch, db_session):
 
     monkeypatch.setattr(file_cleanup_service, "_purge_external_copies", lambda plan: [])
     monkeypatch.setattr(
-        "app.services.file_cleanup_service.delete_file_storage_artifacts", lambda *a, **k: True
+        "app.services.files.file_cleanup_service.delete_file_storage_artifacts",
+        lambda *a, **k: True,
     )
     monkeypatch.setattr(
-        "app.services.file_cleanup_service._cleanup_opensearch_for_file", lambda *a, **k: []
+        "app.services.files.file_cleanup_service._cleanup_opensearch_for_file", lambda *a, **k: []
     )
 
     @contextlib.contextmanager
@@ -135,7 +136,7 @@ def _retention(gov, f: MediaFile) -> bool:
 
 
 def _account_deletion(gov, f: MediaFile) -> bool:
-    from app.services.user_deletion_service import assert_no_held_files
+    from app.services.accounts.user_deletion_service import assert_no_held_files
 
     try:
         assert_no_held_files(gov.db, gov.alice.id)
@@ -148,7 +149,7 @@ def _account_deletion(gov, f: MediaFile) -> bool:
 
 
 def _gdpr_erasure(gov, f: MediaFile) -> bool:
-    from app.services import gdpr_erasure_service as gdpr
+    from app.services.privacy import gdpr_erasure_service as gdpr
 
     summary = gdpr._new_summary("user", gov.alice.id)
     gdpr._purge_files(gov.db, [f], summary)
@@ -274,7 +275,7 @@ def test_release_frees_only_files_nobody_else_holds_and_nudges_only_those(gov, o
 
 
 def test_the_audit_event_names_the_authority_and_never_the_reason(gov, operator, monkeypatch):
-    from app.services import audit_outbox
+    from app.services.audit import audit_outbox
 
     staged: list[dict] = []
     real_stage = audit_outbox.stage

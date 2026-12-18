@@ -23,7 +23,7 @@ from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.services.download_events import DOCUMENT_EXPORT_ERRORS
+from app.services.files.download_events import DOCUMENT_EXPORT_ERRORS
 from app.tasks.transcript_document import prepare_transcript_document_task
 
 pytestmark = pytest.mark.xdist_group("redaction_system_settings")

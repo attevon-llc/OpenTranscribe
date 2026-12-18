@@ -44,9 +44,9 @@ from botocore.exceptions import ClientError
 from minio import Minio
 from minio.error import S3Error
 
-from app.services import minio_service
-from app.services import multipart_upload
+from app.services.files import multipart_upload
 from app.services.live import archive_recovery
+from app.services.storage import minio_service
 from tests.docker_ops import remove_container
 from tests.docker_ops import run_container
 from tests.fixtures.net import free_port

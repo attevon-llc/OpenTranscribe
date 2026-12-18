@@ -17,16 +17,16 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.services.permission_service import file_ids_in_scope
+from app.services.access.permission_service import file_ids_in_scope
+from app.services.access.request_context import RequestContext
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import hide_machine_identities
-from app.services.request_context import RequestContext
-from app.services.speaker_list_queries import speakers_linked_to_profiles
-from app.services.speaker_list_queries import speakers_named_among
-from app.services.speaker_list_queries import speakers_with_display_name
-from app.services.speaker_list_queries import user_media_file_summaries
-from app.services.speaker_list_queries import user_profiles
-from app.services.speaker_list_queries import user_speakers_for_diagnostics
+from app.services.speakers.speaker_list_queries import speakers_linked_to_profiles
+from app.services.speakers.speaker_list_queries import speakers_named_among
+from app.services.speakers.speaker_list_queries import speakers_with_display_name
+from app.services.speakers.speaker_list_queries import user_media_file_summaries
+from app.services.speakers.speaker_list_queries import user_profiles
+from app.services.speakers.speaker_list_queries import user_speakers_for_diagnostics
 from app.utils.speaker_identity_source import VOICEPRINT
 
 logger = logging.getLogger(__name__)

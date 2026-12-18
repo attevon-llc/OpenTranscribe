@@ -18,7 +18,7 @@ What
   ``(media_file_id)`` is indexed because the question every delete asks is "is THIS file
   held".
 
-Platform holds stay on ``media_file.legal_hold``; ``app/services/hold_guard.py`` is the one
+Platform holds stay on ``media_file.legal_hold``; ``app/services/holds/hold_guard.py`` is the one
 place that answers "is this file held by anyone".
 
 Foreign keys: ``organization_id`` CASCADE (a hold has no meaning without its organization,

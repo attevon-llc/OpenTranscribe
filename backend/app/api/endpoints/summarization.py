@@ -53,21 +53,21 @@ from app.models.user import User
 from app.schemas.summary import SpeakerIdentificationResponse
 from app.schemas.summary import SummaryResponse
 from app.schemas.summary import SummaryTaskRequest
-from app.services.content_audit import record_file_event
-from app.services.file_summary_writes import clear_summary_columns
-from app.services.hold_guard import DESTROY_DERIVED_REFUSAL
-from app.services.llm_service import is_llm_available
-from app.services.llm_settings_outage import llm_settings_outage_as_503
-from app.services.platform_bypass import PlatformBypass
-from app.services.request_context import RequestContext
-from app.services.summary_export_service import VALID_SUMMARY_EXPORT_FORMATS
-from app.services.summary_export_service import SummaryExportLabels
-from app.services.summary_export_service import build_summary_export
-from app.services.summary_in_flight import mark_summary_dispatch_failed
-from app.services.summary_in_flight import mark_summary_queued
-from app.services.summary_in_flight import summary_in_flight
-from app.services.summary_template_resolution import template_is_outdated
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.audit.content_audit import record_file_event
+from app.services.holds.hold_guard import DESTROY_DERIVED_REFUSAL
+from app.services.llm.llm_service import is_llm_available
+from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
+from app.services.summaries.file_summary_writes import clear_summary_columns
+from app.services.summaries.summary_export_service import VALID_SUMMARY_EXPORT_FORMATS
+from app.services.summaries.summary_export_service import SummaryExportLabels
+from app.services.summaries.summary_export_service import build_summary_export
+from app.services.summaries.summary_in_flight import mark_summary_dispatch_failed
+from app.services.summaries.summary_in_flight import mark_summary_queued
+from app.services.summaries.summary_in_flight import summary_in_flight
+from app.services.summaries.summary_template_resolution import template_is_outdated
 from app.tasks.speaker_tasks import identify_speakers_llm_task
 from app.tasks.summarization import summarize_transcript_task
 from app.utils.content_disposition import attachment_header
@@ -246,7 +246,7 @@ def _start_summarization(
 
         # A file transcribed before any LLM existed also never had topic extraction, so the
         # summary request fills that in when the owner's automatic setting allows it.
-        from app.services.ai_insights_companion import TopicCompanion
+        from app.services.summaries.ai_insights_companion import TopicCompanion
 
         media_file = db.get(MediaFile, file_id)
         topic_extraction = (
@@ -287,8 +287,8 @@ def _start_summarization(
 
 def _queue_topic_companion(db: Session, media_file: MediaFile, user_id: int) -> str:
     """Topic extraction alongside the summary; its failure never fails the summary request."""
-    from app.services.ai_insights_companion import TopicCompanion
-    from app.services.ai_insights_companion import queue_topic_extraction_with_summary
+    from app.services.summaries.ai_insights_companion import TopicCompanion
+    from app.services.summaries.ai_insights_companion import queue_topic_extraction_with_summary
 
     try:
         return queue_topic_extraction_with_summary(db, media_file, notify_user_id=user_id).value

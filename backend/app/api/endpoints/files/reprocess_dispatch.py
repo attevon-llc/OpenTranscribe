@@ -10,7 +10,7 @@ from app.core.env import env_bool
 from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
 from app.core.pipeline_stages import ReprocessStage
 from app.db.session_utils import session_or_own
-from app.services.file_route_queries import get_file_by_public_uuid
+from app.services.files.file_route_queries import get_file_by_public_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +64,7 @@ def _owner_ids(
     if file_id is not None and user_id is not None:
         return file_id, user_id
 
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     with session_or_own(db) as session:
         media_file = get_file_by_uuid(session, file_uuid)
@@ -103,8 +103,8 @@ def _dispatch_summarization(
     file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
 ) -> None:
     from app.models.media import MediaFile
-    from app.services.summary_template_resolution import template_for_redispatch
-    from app.services.uuid_helpers import get_by_uuid_optional
+    from app.services.access.uuid_helpers import get_by_uuid_optional
+    from app.services.summaries.summary_template_resolution import template_for_redispatch
     from app.tasks.summarization import summarize_transcript_task
 
     # Reprocess has already cleared the summary; the provenance still names its template.
@@ -197,9 +197,9 @@ def _dispatch_manual_rediarize(
     """
     from app.core.config import settings
     from app.legal.processing_gate import require_processing_allowed_for_file
-    from app.services.pipeline_plan import post_stage_engine
-    from app.services.pipeline_plan import post_stage_queue
-    from app.services.pipeline_plan_inputs import plan_for_user
+    from app.services.transcription.pipeline_plan import post_stage_engine
+    from app.services.transcription.pipeline_plan import post_stage_queue
+    from app.services.transcription.pipeline_plan_inputs import plan_for_user
     from app.tasks.rediarize_task import rediarize_task
 
     # The file OWNER's choice and credential: the task detects speakers with them.

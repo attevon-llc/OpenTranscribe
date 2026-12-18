@@ -35,12 +35,12 @@ from pathlib import Path
 
 import pytest
 
-from app.services import llm_call_events
 from app.services.chat import service as chat_service
 from app.services.chat import turn as chat_turn
 from app.services.chat.redactor import MaskedChunk
 from app.services.chat.settings import ChatSettings
-from app.services.llm_stream import LLMStreamEvent
+from app.services.llm import llm_call_events
+from app.services.llm.llm_stream import LLMStreamEvent
 from app.services.search.chunk_retrieval import ChunkHit
 
 _BACKEND = Path(__file__).resolve().parents[2]

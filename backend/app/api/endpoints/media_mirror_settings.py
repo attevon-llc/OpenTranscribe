@@ -27,8 +27,8 @@ from app import models
 # holds the mirror destination and its stored S3 secret.
 from app.api.endpoints.auth import get_current_active_superuser
 from app.db.base import get_db
-from app.services import backup_config
-from app.services import media_mirror_service
+from app.services.backup import backup_config
+from app.services.backup import media_mirror_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

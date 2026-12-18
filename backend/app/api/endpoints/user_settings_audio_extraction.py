@@ -11,8 +11,8 @@ from app import models
 from app.api.capability_dependency import require_capability
 from app.api.endpoints.auth import get_current_active_user
 from app.db.base import get_db
-from app.services.user_setting_queries import list_user_settings
-from app.services.user_setting_queries import upsert_user_settings
+from app.services.accounts.user_setting_queries import list_user_settings
+from app.services.accounts.user_setting_queries import upsert_user_settings
 
 router = APIRouter()
 

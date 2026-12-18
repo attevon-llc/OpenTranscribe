@@ -31,7 +31,7 @@ from app.db.base import get_db
 from app.initial_data import _DEV_ADMIN_PASSWORD
 from app.legal import acceptance as legal_acceptance
 from app.models.user import User
-from app.services import system_settings_service
+from app.services.system import system_settings_service
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

@@ -53,7 +53,7 @@ import pytest
 
 APP = Path(__file__).resolve().parents[2] / "app"
 HELPER_MODULE = "app.utils.speaker_identity_source"
-HISTORY_MODULE = "app.services.speaker_identity_history"
+HISTORY_MODULE = "app.services.speakers.speaker_identity_history"
 #: What records the history of a bulk write (#1336).
 HISTORY_HELPERS = frozenset({"record_bulk_identity_events"})
 HISTORY = " (history)"

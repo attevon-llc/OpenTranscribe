@@ -126,7 +126,7 @@ def test_a_failed_publish_never_raises(monkeypatch):
 
 def _scan_stand_ins(monkeypatch) -> None:
     """Everything detect_and_store reaches besides the session, made inert."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     monkeypatch.setattr(system_settings_service, "get_setting_bool", lambda *_a: False)
     monkeypatch.setattr(

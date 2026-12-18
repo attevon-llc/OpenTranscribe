@@ -18,7 +18,7 @@ from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.file_route_queries import get_file_by_id
+from app.services.files.file_route_queries import get_file_by_id
 from app.utils.websocket_notify import send_ws_event_for_file
 
 logger = logging.getLogger(__name__)
@@ -182,7 +182,7 @@ def _mark_upload_dispatch_failed(db: Session, file_id: int, user_id: int, exc: E
         return
 
     try:
-        from app.services.redis_cache_service import redis_cache
+        from app.services.system.redis_cache_service import redis_cache
 
         redis_cache.invalidate_user_files(user_id)
     except RedisError as cache_err:
@@ -216,8 +216,8 @@ def _send_dispatch_failed_ws_event(
     raw error text has ever reached the gallery (issue #786): this event's ``file``
     is spread wholesale into the gallery's file object client-side.
     """
-    from app.services.error_categorization_service import ErrorCategorizationService
-    from app.services.formatting_service import FormattingService
+    from app.services.files.formatting_service import FormattingService
+    from app.services.transcription.error_categorization_service import ErrorCategorizationService
 
     error_info = ErrorCategorizationService.get_error_info(message)
     file_data = {

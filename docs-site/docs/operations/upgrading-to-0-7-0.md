@@ -1234,7 +1234,7 @@ name fails when it is imported, not when a request arrives.
 | Old import | New import |
 |---|---|
 | `app.core.constants.CeleryQueues` | `app.core.queues.CeleryQueues` |
-| `app.services.task_detection_service.RECOVERED_AFTER_STUCK` | `app.core.task_config.RECOVERED_AFTER_STUCK` |
+| `app.services.jobs.task_detection_service.RECOVERED_AFTER_STUCK` | `app.core.task_config.RECOVERED_AFTER_STUCK` |
 | `app.core.constants.DEFAULT_CHAT_*` | `app.core.chat_defaults.DEFAULT_CHAT_*` |
 | `app.auth.audit.query_audit_logs` | `app.auth.audit_query.query_audit_logs` |
 | `app.core.capabilities.require_capability` | `app.api.capability_dependency.require_capability` |
@@ -1247,10 +1247,10 @@ your values for them, and tokens no longer carry an `alg_version` claim. Code th
 client address from `app.api.endpoints.auth.lifecycle_gates._get_client_info` should call
 `app.utils.client_ip.resolve_client_ip(request)` instead.
 
-Protected-media plugins (modules in `app.services.protected_media_plugins`) now implement a
+Protected-media plugins (modules in `app.services.media_sources.protected_media_plugins`) now implement a
 contract in which a fetch is one value, `MediaRequest(url, user_id, credentials)`: `can_handle`,
 `extract_info` and `download` take it instead of separate `url`, `credentials` and `user_id`
-arguments (`app/services/protected_media_protocol.py`). The registry discovers plugins on first
+arguments (`app/services/media_sources/protected_media_protocol.py`). The registry discovers plugins on first
 use and no longer depends on import order. Tag services take a required
 `TagScope(user_id, organization_id)` instead of loose `user_id` and `organization_id` arguments, so
 a caller that omits the scope fails at once instead of working in the wrong tenant.

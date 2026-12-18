@@ -103,7 +103,7 @@ def _enqueue_render(
 ) -> None:
     """Queue the render at most once per file and interval set (the download dispatch guard)."""
     from app.core.redis import get_request_redis
-    from app.services.download_events import download_prep_guard_key
+    from app.services.files.download_events import download_prep_guard_key
     from app.tasks.redaction_media_task import GUARD_MODE
     from app.tasks.redaction_media_task import render_masked_media_task
 
@@ -194,8 +194,8 @@ def masked_media_offer(
 
 
 def _cache_service() -> MaskedCopyCache:
-    from app.services.minio_bucket_admin import MinIOService
-    from app.services.video_processing_service import VideoProcessingService
+    from app.services.media.video_processing_service import VideoProcessingService
+    from app.services.storage.minio_bucket_admin import MinIOService
 
     return VideoProcessingService(MinIOService())
 
@@ -227,7 +227,7 @@ def masked_stream_response(
             },
         )
     from app.core.config import settings
-    from app.services.minio_service import get_presigned_download_url
+    from app.services.storage.minio_service import get_presigned_download_url
 
     if offer.object_key is None or offer.plan is None:
         raise RuntimeError("a ready offer carries the copy's key and plan")

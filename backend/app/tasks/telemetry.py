@@ -1,6 +1,6 @@
 """The beat half of the opt-in anonymous usage report (issue #1019).
 
-Runs hourly; :func:`app.services.telemetry.send_if_due` decides whether anything goes out
+Runs hourly; :func:`app.services.system.telemetry.send_if_due` decides whether anything goes out
 (off unless an administrator turned it on, then about once a day). A failed send never
 raises and is never retried: it is logged at DEBUG and waits for the next day, so the report
 can never hold a worker slot or delay other work.
@@ -29,7 +29,7 @@ TASK_NAME = "telemetry.usage_report"
 def usage_report_task() -> dict[str, str]:
     """Send the usage report if it is on, allowed and due. Never raises."""
     from app.db.session_utils import session_scope
-    from app.services import telemetry
+    from app.services.system import telemetry
 
     try:
         with session_scope() as db:

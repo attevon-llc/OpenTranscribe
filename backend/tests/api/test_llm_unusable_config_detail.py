@@ -14,11 +14,11 @@ import pytest
 
 from app.api.endpoints.files.bulk_action_handlers import _handle_identify_speakers_action
 from app.api.endpoints.files.bulk_action_handlers import _handle_summarize_action
-from app.services.llm_service import LLMConfigFailure
-from app.services.llm_service import LLMConfigurationError
-from app.services.llm_service import LLMService
+from app.services.llm.llm_service import LLMConfigFailure
+from app.services.llm.llm_service import LLMConfigurationError
+from app.services.llm.llm_service import LLMService
 
-RESOLVE = "app.services.llm_service.LLMService._resolve_user_llm_settings"
+RESOLVE = "app.services.llm.llm_service.LLMService._resolve_user_llm_settings"
 
 
 @pytest.fixture
@@ -73,7 +73,9 @@ def test_bulk_actions_report_an_unusable_configuration(handler, unusable, db_ses
 def test_bulk_actions_still_say_not_available_when_nothing_is_configured(handler, db_session):
     with (
         patch(RESOLVE, return_value=None),
-        patch("app.services.llm_service.LLMService.create_from_system_settings", return_value=None),
+        patch(
+            "app.services.llm.llm_service.LLMService.create_from_system_settings", return_value=None
+        ),
     ):
         result = handler(db_session, "00000000-0000-0000-0000-000000000000", 1, user_id=1)
 

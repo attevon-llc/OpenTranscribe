@@ -101,7 +101,7 @@ def _stack(*, llm_configured: bool = True, redis=None):
     with (
         patch("app.api.endpoints.summarization.is_llm_available", new=AsyncMock(return_value=True)),
         patch(
-            "app.services.llm_service.LLMService.is_configured_for_user",
+            "app.services.llm.llm_service.LLMService.is_configured_for_user",
             return_value=llm_configured,
         ),
         patch("app.core.redis.get_request_redis", return_value=fake_redis),

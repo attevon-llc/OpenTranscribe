@@ -39,7 +39,7 @@ class ConcurrencySettings(BaseSettings):
     # it within this many seconds. Lower = faster recovery, more renewal traffic.
     TASK_LOCK_LEASE_SECONDS: int = 60
 
-    # WebSocket admission (app/services/ws_admission.py). The /ws route accepts before it
+    # WebSocket admission (app/services/notifications/ws_admission.py). The /ws route accepts before it
     # authenticates, so these bound what one client can hold open. 0 disables a limit.
     # Handshakes per client IP per minute, counted in Redis across every API process.
     WS_HANDSHAKES_PER_IP_PER_MINUTE: int = 60

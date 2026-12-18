@@ -26,12 +26,12 @@ def erasure_receipt_reverify(
     """Measure the subject's stores again and store a ``delayed`` receipt."""
     from app.db.session_utils import session_scope
     from app.models.erasure import ErasureLedgerEntry
-    from app.services import erasure_ledger_service as ledger
     from app.services.erasure_receipt.measure import measure_all
     from app.services.erasure_receipt.receipt import build_receipt
     from app.services.erasure_receipt.receipt import persist_receipt
     from app.services.erasure_receipt.types import Captured
     from app.services.erasure_receipt.types import ErasureScope
+    from app.services.privacy import erasure_ledger_service as ledger
 
     erasure_scope = ErasureScope(
         kind=scope["kind"],

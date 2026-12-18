@@ -227,7 +227,7 @@ NOTIFICATION_TYPE_FILE_CREATED = "file_created"
 NOTIFICATION_TYPE_TRANSCRIPTION_STATUS = "transcription_status"
 NOTIFICATION_TYPE_SUMMARIZATION_STATUS = "summarization_status"
 NOTIFICATION_TYPE_SPEAKER_MATCH = "speaker_match"
-# Per-file post-processing task states (app/services/post_processing_status.py).
+# Per-file post-processing task states (app/services/files/post_processing_status.py).
 NOTIFICATION_TYPE_POST_PROCESSING_STATUS = "post_processing_status"
 # How long a file's post-processing states stay readable after the last report (seconds).
 POST_PROCESSING_STATUS_TTL_S = 2 * 24 * 3600
@@ -358,7 +358,7 @@ DEFAULT_WATCH_FS_EVENTS_POLL_SECONDS = 15
 # through it. The designation is a SystemSettings key rather than a column so it
 # needs no migration and no restart.
 #
-# Empty default = nothing is designated, and app/services/email_service.py falls
+# Empty default = nothing is designated, and app/services/auth/email_service.py falls
 # back to the SMTP_* env vars. It deliberately does NOT auto-pick a config: those
 # rows are created for specific notification purposes, and mailing password resets
 # out of an unrelated mailbox leaks the deployment's auth mail through it.
@@ -814,7 +814,7 @@ LLM_BUDGET_MAX_TOKENS = 1_000_000_000_000
 # Double opt-in: the images ship DO_NOT_TRACK=1, so an operator first sets DO_NOT_TRACK=0 in
 # .env; then nothing is sent until a super admin turns it on in Settings -> Privacy, and
 # ``DO_NOT_TRACK``, ``OPENTRANSCRIBE_TELEMETRY=false``, ``OPENTRANSCRIBE_DEMO_MODE`` or a
-# missing receiver key force it off regardless. Logic: ``app/services/telemetry.py``; the
+# missing receiver key force it off regardless. Logic: ``app/services/system/telemetry.py``; the
 # public description of every field: ``docs-site/docs/operations/telemetry.md``.
 #: ``SystemSettings`` key: ``"true"``/``"false"``. The administrator's choice.
 TELEMETRY_ENABLED_KEY = "telemetry.enabled"

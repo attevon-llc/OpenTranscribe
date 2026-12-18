@@ -394,7 +394,7 @@ def test_download_stream_content_type(
     test is hermetic (no MinIO needed); the URL itself is never asserted here.
     """
     monkeypatch.setattr(
-        "app.services.minio_service.get_presigned_download_url",
+        "app.services.storage.minio_service.get_presigned_download_url",
         lambda *args, **kwargs: "https://storage.test/presigned/clip.wav",
     )
     media_file = _make_file(db_session, normal_user, filename="clip.wav")

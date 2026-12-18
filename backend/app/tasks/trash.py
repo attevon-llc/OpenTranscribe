@@ -23,7 +23,7 @@ PURGE_TRASH_NOW_TASK = "files.purge_trash_now"
 @celery_app.task(bind=True, name=PURGE_TRASH_TASK, priority=UtilityPriority.BACKGROUND)
 def purge_trash(self: Any) -> dict[str, Any]:  # bind=True signature
     """Purge every due trashed file (bounded per tick)."""
-    from app.services.trash_purge import purge_due
+    from app.services.trash.trash_purge import purge_due
 
     return purge_due().as_dict()
 
@@ -31,6 +31,6 @@ def purge_trash(self: Any) -> dict[str, Any]:  # bind=True signature
 @celery_app.task(bind=True, name=PURGE_TRASH_NOW_TASK, priority=UtilityPriority.ROUTINE)
 def purge_trash_now(self: Any, file_ids: list[int]) -> dict[str, Any]:  # bind=True
     """Purge ``file_ids`` now, if they are still due (a restore or a hold may have intervened)."""
-    from app.services.trash_purge import purge_due
+    from app.services.trash.trash_purge import purge_due
 
     return purge_due(file_ids=file_ids, limit=max(1, len(file_ids))).as_dict()

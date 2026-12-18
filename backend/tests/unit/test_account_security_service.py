@@ -1,7 +1,7 @@
-"""Real-invocation characterization tests for ``app/services/account_security_service.py``.
+"""Real-invocation characterization tests for ``app/services/accounts/account_security_service.py``.
 
 Every other test file in this suite reaches this module only as a ``patch()`` target —
-grep the tree and every hit is ``mock.patch("app.services.account_security_service...")``.
+grep the tree and every hit is ``mock.patch("app.services.accounts.account_security_service...")``.
 None of them ever call the real functions, so none of them can catch a regression in the
 module ``app/services/CLAUDE.md`` calls "the single implementation" of three rules every
 credential- or privilege-changing endpoint depends on: the password policy, session
@@ -59,7 +59,7 @@ from app.core.config import settings
 from app.core.exceptions import InvalidInputError
 from app.core.security import verify_token
 from app.models.refresh_token import RefreshToken
-from app.services import account_security_service
+from app.services.accounts import account_security_service
 
 
 @pytest.fixture

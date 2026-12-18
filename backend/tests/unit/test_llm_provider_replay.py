@@ -25,10 +25,10 @@ from app.core.config import settings
 from app.core.enums import LLMProvider
 from app.core.exceptions import LLMResponseError
 from app.core.llm_providers import spec
-from app.services import llm_budget
-from app.services import llm_vertex_auth
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
+from app.services.llm import llm_budget
+from app.services.llm import llm_vertex_auth
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
 from tests.fixtures.llm_provider_replay import FIXTURES
 from tests.fixtures.llm_provider_replay import ReplayServer
 from tests.llm_stream_helpers import drain

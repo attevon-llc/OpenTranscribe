@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session
 from app.schemas.search import RESULT_TYPE_TO_SOURCES
 from app.schemas.search import SEARCH_RESULT_TYPES
 from app.schemas.search import SEARCH_SOURCES
-from app.services.collection_visibility import collections_on_files
-from app.services.file_availability import unavailable_among
-from app.services.file_availability import unavailable_list_exempt
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.files.file_availability import unavailable_among
+from app.services.files.file_availability import unavailable_list_exempt
+from app.services.media_collections.collection_visibility import collections_on_files
 from app.services.search.query_syntax_apply import apply_query_syntax
 from app.services.search.search_types import SearchResponse
 

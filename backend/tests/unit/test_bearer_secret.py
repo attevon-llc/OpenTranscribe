@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 
 from app.auth import bearer_secret
-from app.services import scim_token_service
+from app.services.scim import scim_token_service
 
 
 def test_sha256_hex_is_the_hex_sha256_of_the_utf8_bytes() -> None:

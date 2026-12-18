@@ -24,7 +24,7 @@ from app.core.privacy_defaults import PRIVACY_EXPORT_SELF_SERVICE_ENABLED_KEY
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import export_queries
 from app.services.privacy.export import service as export_service
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import set_setting
 from app.tasks import privacy_export_task
 from tests.fixtures.tag_world import make_user
 
@@ -198,7 +198,7 @@ def test_download_hands_out_a_presigned_link_to_a_ready_archive_and_audits_it(
         calls.append({"key": key, **kw})
         return "https://storage.example/exports/x.zip?sig=1"
 
-    from app.services import minio_service
+    from app.services.storage import minio_service
 
     monkeypatch.setattr(minio_service, "get_presigned_download_url", presign)
 

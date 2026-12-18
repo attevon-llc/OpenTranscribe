@@ -10,9 +10,9 @@ from datetime import timedelta
 from app.core.enums import FileStatus
 from app.core.tenancy import UNSCOPED
 from app.models.media import Task
-from app.services import task_endpoint_queries as tq
-from app.services import user_file_queries as uq
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.files import user_file_queries as uq
+from app.services.jobs import task_endpoint_queries as tq
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_user
 

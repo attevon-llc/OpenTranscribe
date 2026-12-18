@@ -13,7 +13,7 @@ import pytest
 
 from app.services.captions.source import load_caption_segments
 from app.services.privacy import policy
-from app.services.transcript_export_service import build_export_content
+from app.services.transcripts.transcript_export_service import build_export_content
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.provenance_world import ALICE
 from tests.fixtures.provenance_world import BOB

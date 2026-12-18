@@ -39,8 +39,8 @@ from app.models.collection import Collection
 from app.models.media import MediaFile
 from app.models.sharing import CollectionShare
 from app.models.user import User
-from app.services import collection_queries as cq
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.media_collections import collection_queries as cq
 from tests.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
@@ -177,7 +177,7 @@ def _index_conds(plan: dict[str, Any], table: str) -> list[str]:
 
 
 def test_the_held_member_probe_reads_the_collections_members_by_index(seed_session, seed_handle):
-    from app.services.content_hold_queries import held_member_file_ids
+    from app.services.holds.content_hold_queries import held_member_file_ids
 
     db, h = seed_session, seed_handle
     cid = h["shared_collection_a"]
@@ -337,7 +337,7 @@ def test_a_collections_media_page_reads_its_members_then_sorts_the_page(seed_ses
     """``GET /collections/{uuid}/media``: the collection's members by index, then the gallery's
     own keyset page over them (``gallery_page``)."""
     from app.api.endpoints.files.listing import _list_load_options
-    from app.services.file_route_queries import gallery_page
+    from app.services.files.file_route_queries import gallery_page
 
     db, h = seed_session, seed_handle
     cid = h["shared_collection_a"]

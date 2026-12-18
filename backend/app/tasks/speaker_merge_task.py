@@ -42,8 +42,8 @@ def _load_merge_plan(target_speaker_uuid: str) -> dict | None:
 
     Returns ``None`` when the surviving speaker no longer exists.
     """
+    from app.services.access.uuid_helpers import get_speaker_by_uuid
     from app.services.privacy.redact_view import PrivacyView
-    from app.services.uuid_helpers import get_speaker_by_uuid
     from app.utils.speaker_identity_source import hides_name
 
     with session_scope() as db:

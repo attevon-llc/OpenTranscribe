@@ -31,7 +31,7 @@ TASK_NAME = "audit.outbox_relay"
 def audit_outbox_relay(self: Any) -> dict:
     """Deliver pending audit events, prune sent ones, report stuck ones."""
     from app.db.session_utils import session_scope
-    from app.services import audit_outbox
+    from app.services.audit import audit_outbox
 
     sent = already = retrying = rejected = 0
     for _ in range(audit_outbox.MAX_PASSES_PER_RUN):

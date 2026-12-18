@@ -39,12 +39,12 @@ from app.schemas.topic import RetroactiveAutoLabelRequest
 from app.schemas.topic import SuggestedCollection
 from app.schemas.topic import SuggestedTag
 from app.schemas.topic import TopicSuggestionResponse
-from app.services.llm_settings_outage import llm_settings_outage_as_503
-from app.services.request_context import RequestContext
-from app.services.topic_extraction_service import TopicExtractionService
-from app.services.topic_suggestion_queries import link_files_to_new_batch
-from app.services.topic_suggestion_queries import suggestion_for_file
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
+from app.services.summaries.topic_extraction_service import TopicExtractionService
+from app.services.summaries.topic_suggestion_queries import link_files_to_new_batch
+from app.services.summaries.topic_suggestion_queries import suggestion_for_file
 from app.tasks.topic_extraction import extract_topics_task
 from app.utils.db_helpers import file_has_transcript
 
@@ -83,7 +83,7 @@ def batch_extract_topics(
         Acknowledgment that batch processing has been triggered
     """
     # Import here to avoid circular imports
-    from app.services.hold_guard import hold_states
+    from app.services.holds.hold_guard import hold_states
     from app.tasks.topic_extraction import batch_extract_topics_task
 
     # Verify all files exist and belong to user
@@ -258,8 +258,8 @@ def auto_label_single_file(
     )
     refuse_if_frozen(db, int(media_file.id), actor=current_user, action="auto_label")
 
-    from app.services.auto_label_service import AutoLabelService
-    from app.services.auto_label_settings import get_user_auto_label_settings
+    from app.services.tags.auto_label_service import AutoLabelService
+    from app.services.tags.auto_label_settings import get_user_auto_label_settings
 
     service = AutoLabelService(db)
     user_settings = get_user_auto_label_settings(db, current_user.id)

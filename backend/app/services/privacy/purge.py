@@ -432,7 +432,7 @@ def refresh_cleared_speakers(
     """
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
 
     refreshed = 0
     file_ids: set[int] = set()
@@ -660,9 +660,9 @@ def recompute_profiles(
         ``errors``.
     """
     from app.models.speaker import SpeakerProfile
-    from app.services.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
-    from app.services.speaker_cleanup import SpeakerImpact
-    from app.services.speaker_cleanup import reconcile_speaker_impact
+    from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
+    from app.services.speakers.speaker_cleanup import SpeakerImpact
+    from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 
     ids = sorted({int(p) for p in profile_ids})
     if not ids:

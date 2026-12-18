@@ -17,11 +17,11 @@ from app.models.group import UserGroupMember
 from app.models.invitation import UserInvitation
 from app.models.refresh_token import RefreshToken
 from app.models.user_mfa import UserMFA
-from app.services import auth_config_queries
-from app.services import group_mapping_queries
-from app.services import invitation_queries
-from app.services import mfa_queries
-from app.services import scim_queries
+from app.services.auth import auth_config_queries
+from app.services.auth import group_mapping_queries
+from app.services.auth import invitation_queries
+from app.services.auth import mfa_queries
+from app.services.scim import scim_queries
 
 
 def _session_row(user_id: int, *, revoked: bool, expires_in: timedelta) -> RefreshToken:

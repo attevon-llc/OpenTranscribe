@@ -17,10 +17,10 @@ import re
 from typing import Any
 from unittest.mock import patch
 
-from app.services import llm_usage
-from app.services.llm_service import LLMConfig
-from app.services.llm_service import LLMProvider
-from app.services.llm_service import LLMService
+from app.services.llm import llm_usage
+from app.services.llm.llm_service import LLMConfig
+from app.services.llm.llm_service import LLMProvider
+from app.services.llm.llm_service import LLMService
 
 SECTIONS = 4
 SECTION_RE = re.compile(r"section (\d+) of")

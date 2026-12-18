@@ -24,8 +24,8 @@ from app.db.request_deadline import RequestDeadlineExceededError
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_route_queries import withdraw_pending_redaction
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.files.file_route_queries import withdraw_pending_redaction
 from app.services.redaction.reveal_audit import audit_unredacted_reveal
 
 logger = logging.getLogger(__name__)

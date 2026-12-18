@@ -25,9 +25,9 @@ from app.models.sharing import CollectionShare
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.schemas.chat import ChatScope
+from app.services.access.request_context import RequestContext
 from app.services.chat.context_resolver import count_scope_files
 from app.services.chat.context_resolver import resolve_scope_file_uuids
-from app.services.request_context import RequestContext
 
 
 def _resolved(db, ctx, scope) -> list[str]:

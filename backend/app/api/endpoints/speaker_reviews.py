@@ -21,7 +21,7 @@ from app.api.endpoints.voiceprint_upgrade_wire import ResolveReviewResponse
 from app.api.endpoints.voiceprint_upgrade_wire import SpeakerReviewPage
 from app.api.hold_refusal import refuse_if_frozen
 from app.db.base import get_db
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 from app.services.voiceprint_upgrade import review_actions
 from app.services.voiceprint_upgrade import review_queue
 from app.services.voiceprint_upgrade.review_queue import Viewer

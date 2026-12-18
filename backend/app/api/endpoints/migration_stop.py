@@ -49,7 +49,7 @@ def revoke_batch_tasks(redis_client: Any, ids_key: str) -> tuple[int, bool]:
 def clear_stop_tracker(task_type: str, user_id: int) -> None:
     """Mark the queue-status tracker of a stopped migration complete (best effort)."""
     try:
-        from app.services.progress_tracker import ProgressTracker
+        from app.services.jobs.progress_tracker import ProgressTracker
 
         ProgressTracker(task_type=task_type, user_id=user_id, total=0).complete(
             message="Stopped by user"

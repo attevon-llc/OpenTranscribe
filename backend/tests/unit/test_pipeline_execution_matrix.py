@@ -37,8 +37,8 @@ from app.models.media import Task
 from app.models.media import TranscriptSegment
 from app.services.diarization.types import DiarizeResult
 from app.services.diarization.types import DiarizeSegment
-from app.services.pipeline_plan import PYANNOTE_AI
-from app.services.pipeline_plan import post_stage_engine
+from app.services.transcription.pipeline_plan import PYANNOTE_AI
+from app.services.transcription.pipeline_plan import post_stage_engine
 from tests.unit._plan_contexts import TRANSCRIPTION
 from tests.unit._plan_contexts import make_plan
 
@@ -196,10 +196,11 @@ def stage_seams(db_session, monkeypatch):
     monkeypatch.setattr("app.services.privacy.gates.session_scope", lambda: _bridged(db_session))
     monkeypatch.setattr(embeddings, "SpeakerMatchingService", _NoProfileMatching)
     monkeypatch.setattr(
-        "app.services.speaker_matching_service.SpeakerMatchingService", _NoProfileMatching
+        "app.services.speaker_matching.speaker_matching_service.SpeakerMatchingService",
+        _NoProfileMatching,
     )
     monkeypatch.setattr(
-        "app.services.permission_service.PermissionService.get_accessible_profile_ids_for_file",
+        "app.services.access.permission_service.PermissionService.get_accessible_profile_ids_for_file",
         lambda *a, **k: [],
     )
     monkeypatch.setattr(embeddings, "_should_use_native_embeddings", lambda result: True)
@@ -613,7 +614,7 @@ def test_a_cloud_detector_failure_keeps_the_transcript_and_records_why(
 def test_lite_refuses_a_local_post_stage(db_session, normal_user, stage_seams, monkeypatch):
     """Defence in depth: lite has no local speaker detection, whatever reached the task."""
     from app.core.config import settings
-    from app.services.pipeline_plan import ISSUE_MESSAGES
+    from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 
     monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "lite")
     media, run = _file_with_run(db_session, normal_user)
@@ -673,7 +674,7 @@ def test_local_whisper_with_another_providers_speakers_runs_end_to_end(
         )
     )
     db_session.commit()
-    from app.services.pipeline_plan import DiarizerConfigInfo
+    from app.services.transcription.pipeline_plan import DiarizerConfigInfo
 
     plan = make_plan(
         "local_gpu",

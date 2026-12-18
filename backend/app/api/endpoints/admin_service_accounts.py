@@ -39,8 +39,8 @@ from app.schemas.service_token import ServiceTokenCreatedResponse
 from app.schemas.service_token import ServiceTokenPage
 from app.schemas.service_token import ServiceTokenResponse
 from app.schemas.service_token import ServiceTokenRotate
-from app.services import service_token_service
-from app.services.uuid_helpers import validate_uuids
+from app.services.access.uuid_helpers import validate_uuids
+from app.services.accounts import service_token_service
 
 router = APIRouter()
 

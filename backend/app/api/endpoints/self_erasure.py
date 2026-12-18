@@ -50,13 +50,13 @@ from app.schemas.self_erasure import SelfErasureRequestReceipt
 from app.schemas.self_erasure import SelfErasureSettings
 from app.schemas.self_erasure import SelfErasureSettingsUpdate
 from app.schemas.self_erasure import SelfErasureStatus
-from app.services import removed_member_service
-from app.services import scheduled_erasure_service as scheduled
-from app.services import self_erasure_service as service
-from app.services.reauth import can_reauthenticate
-from app.services.reauth import verify_reauth
-from app.services.support_access_service import coded_error
-from app.services.system_settings_service import set_setting
+from app.services.access.support_access_service import coded_error
+from app.services.auth.reauth import can_reauthenticate
+from app.services.auth.reauth import verify_reauth
+from app.services.organizations import removed_member_service
+from app.services.privacy import scheduled_erasure_service as scheduled
+from app.services.privacy import self_erasure_service as service
+from app.services.system.system_settings_service import set_setting
 
 router = APIRouter()
 admin_router = APIRouter()

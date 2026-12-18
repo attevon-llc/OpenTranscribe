@@ -44,15 +44,15 @@ from app.schemas.support_access import GrantPage
 from app.schemas.support_access import OrgTargetOut
 from app.schemas.support_access import SupportGrantOut
 from app.schemas.support_access import UsePage
-from app.services import support_access_lifecycle as lifecycle
-from app.services.platform_access import TenancyMode
-from app.services.platform_access import tenancy_mode
-from app.services.request_context import RequestContext
-from app.services.support_access_queries import find_grant
-from app.services.support_access_queries import list_grants
-from app.services.support_access_queries import list_uses
-from app.services.support_access_queries import search_active_organizations
-from app.services.support_access_queries import to_out
+from app.services.access import support_access_lifecycle as lifecycle
+from app.services.access.platform_access import TenancyMode
+from app.services.access.platform_access import tenancy_mode
+from app.services.access.request_context import RequestContext
+from app.services.access.support_access_queries import find_grant
+from app.services.access.support_access_queries import list_grants
+from app.services.access.support_access_queries import list_uses
+from app.services.access.support_access_queries import search_active_organizations
+from app.services.access.support_access_queries import to_out
 
 logger = logging.getLogger(__name__)
 

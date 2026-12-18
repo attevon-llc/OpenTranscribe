@@ -144,8 +144,8 @@ def _remove_group(client: Any, bucket: str, names: list[str]) -> int:
     sweep; each survivor is counted in the run's ``failed`` counter and named in the log. On a
     versioned bucket a plain delete used to leave every orphan's bytes behind as old versions.
     """
-    from app.services.storage_versions import StorageDeleteIncompleteError
-    from app.services.storage_versions import remove_completely
+    from app.services.storage.storage_versions import StorageDeleteIncompleteError
+    from app.services.storage.storage_versions import remove_completely
 
     failed = 0
     for i in range(0, len(names), _DELETE_BATCH):
@@ -170,7 +170,7 @@ def run_storage_orphan_sweep(dry_run: bool = True, force: bool = False) -> dict[
         Counters and a capped listing (see :func:`_empty_result`). ``error`` is a fixed
         code, never exception text; the cause goes to the server log.
     """
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     result = _empty_result(dry_run, force)
     bucket = settings.MEDIA_BUCKET_NAME

@@ -12,11 +12,11 @@ from unittest.mock import MagicMock
 import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.services import account_purge
-from app.services import erasure_index_reconcile
-from app.services import gdpr_erasure_steps
-from app.services import gdpr_voiceprint_erasure
-from app.services import opensearch_erasure
+from app.services.accounts import account_purge
+from app.services.privacy import erasure_index_reconcile
+from app.services.privacy import gdpr_erasure_steps
+from app.services.privacy import gdpr_voiceprint_erasure
+from app.services.privacy import opensearch_erasure
 
 
 def _with_traceback(caplog, logger_name):
@@ -51,7 +51,7 @@ def test_opensearch_speaker_delete_failure_is_recorded_and_traceback_logged(monk
 
 
 def test_gdpr_avatar_delete_failure_is_recorded_and_traceback_logged(monkeypatch, caplog):
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
 
     monkeypatch.setattr(minio_service, "delete_file", MagicMock(side_effect=OSError("gone")))
     errors: list[dict] = []
@@ -89,7 +89,7 @@ def test_index_check_outage_is_unverified_and_traceback_logged(monkeypatch, capl
 
 
 def test_account_purge_avatar_failure_is_residual_and_traceback_logged(monkeypatch, caplog):
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
 
     monkeypatch.setattr(minio_service, "delete_file", MagicMock(side_effect=OSError("gone")))
     plan = account_purge.AccountPurgePlan(
@@ -107,7 +107,7 @@ def test_account_purge_avatar_failure_is_residual_and_traceback_logged(monkeypat
 
 
 def test_account_purge_cache_outage_is_logged_and_a_bug_is_not_swallowed(monkeypatch, caplog):
-    import app.services.redis_cache_service as cache_module
+    import app.services.system.redis_cache_service as cache_module
 
     plan = account_purge.AccountPurgePlan(
         files=[],

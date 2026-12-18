@@ -25,7 +25,7 @@ from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.main import app
 from app.models.user import User
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("unknown_identifier_lockout")
 

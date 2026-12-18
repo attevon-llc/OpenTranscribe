@@ -147,7 +147,9 @@ def test_a_failed_download_preparation_publishes_and_returns_no_exception_text(d
 
 def test_a_failed_bulk_export_returns_no_exception_text(monkeypatch):
     monkeypatch.setattr(media_download, "session_scope", _boom_scope)
-    monkeypatch.setattr("app.services.download_events.publish_bulk_event", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        "app.services.files.download_events.publish_bulk_event", lambda *_a, **_k: None
+    )
 
     result = media_download.prepare_bulk_subtitles_task.apply(
         args=([[1, "a"]], "srt", False, "job-1"), kwargs={"user_id": 7}
@@ -208,9 +210,10 @@ def clustering_outputs(monkeypatch):
     monkeypatch.setattr(
         speaker_clustering, "send_ws_event", lambda _u, _t, payload, **_k: sent.append(payload)
     )
-    monkeypatch.setattr("app.services.progress_tracker.ProgressTracker", _Tracker)
+    monkeypatch.setattr("app.services.jobs.progress_tracker.ProgressTracker", _Tracker)
     monkeypatch.setattr(
-        "app.services.speaker_clustering_service.SpeakerClusteringService", _FailingService
+        "app.services.clustering.speaker_clustering_service.SpeakerClusteringService",
+        _FailingService,
     )
     return sent
 

@@ -14,7 +14,7 @@ from app.core.celery import celery_app
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.core.queues import CPUPriority
-from app.services import post_processing_status
+from app.services.files import post_processing_status
 from app.services.privacy.gates import voiceprints_allowed
 
 logger = logging.getLogger(__name__)

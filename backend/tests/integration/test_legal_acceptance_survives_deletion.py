@@ -132,7 +132,7 @@ def test_admin_delete_keeps_the_record(client, db_session, admin_token_headers):
 
 
 def test_erase_user_reports_and_keeps_the_record(db_session, monkeypatch):
-    from app.services import gdpr_erasure_service
+    from app.services.privacy import gdpr_erasure_service
 
     u = _user(db_session)
     rows = [_accept(db_session, u), _accept(db_session, u)]
@@ -147,7 +147,7 @@ def test_erase_user_reports_and_keeps_the_record(db_session, monkeypatch):
 
 
 def test_the_retention_period_comes_from_the_setting_with_a_floor(db_session):
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     set_setting(db_session, "legal.acceptance_retention_days", "30")  # below the floor
     u = _user(db_session)

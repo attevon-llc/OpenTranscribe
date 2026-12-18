@@ -27,8 +27,8 @@ from app.models.media import MediaFile
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
-from app.services.file_availability import available_pred
-from app.services.permission_service import org_scope_pred
+from app.services.access.permission_service import org_scope_pred
+from app.services.files.file_availability import available_pred
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

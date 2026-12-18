@@ -15,7 +15,7 @@ import pytest
 from app.core import privacy_defaults as d
 from app.services.privacy import notices
 from app.services.privacy.notices import NoticeRef
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import set_setting
 from tests.fixtures.privacy_switches import upsert_system_setting
 
 pytestmark = pytest.mark.unit

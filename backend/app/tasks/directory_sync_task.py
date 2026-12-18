@@ -27,7 +27,7 @@ from app.core.celery import celery_app
 from app.core.queues import CeleryQueues
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
-from app.services import directory_sync_service
+from app.services.auth import directory_sync_service
 from app.utils.task_lock import task_lock_manager
 
 logger = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ def check_directory_sync_schedule() -> dict:
     Claims the window by stamping ``directory_sync.last_run_at`` before dispatch, so
     an overlapping tick can't double-fire the same window.
     """
-    from app.services import backup_cron
+    from app.services.backup import backup_cron
 
     with session_scope() as db:
         cfg = directory_sync_service.get_settings(db)

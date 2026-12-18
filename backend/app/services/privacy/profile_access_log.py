@@ -16,8 +16,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.auth.audit_events import AuditEventType
-from app.services.content_audit import AuditedResource
-from app.services.content_audit import record_content_event
+from app.services.audit.content_audit import AuditedResource
+from app.services.audit.content_audit import record_content_event
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from app.core.request_scope import RequestScope
     from app.models.speaker import SpeakerProfile
     from app.models.user import User
-    from app.services.platform_bypass import PlatformBypass
+    from app.services.access.platform_bypass import PlatformBypass
 
 #: Most profile uuids a list event names; the count is always exact.
 MAX_LISTED_UUIDS = 100

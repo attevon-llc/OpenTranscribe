@@ -22,7 +22,7 @@ from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
 from app.schemas.youtube_settings import YoutubeSettings
 from app.schemas.youtube_settings import YoutubeSettingsUpdate
-from app.services import youtube_policy
+from app.services.media_sources import youtube_policy
 from app.utils.client_ip import known_client_ip
 
 logger = logging.getLogger(__name__)

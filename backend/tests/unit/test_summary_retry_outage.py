@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app.core.exceptions import ServiceUnavailableError
-from app.services.llm_service import LLMService
+from app.services.llm.llm_service import LLMService
 
 pytestmark = pytest.mark.unit
 
@@ -34,7 +34,8 @@ def test_summary_retry_skips_an_outage_without_touching_the_file(monkeypatch):
 
     touched: list[str] = []
     monkeypatch.setattr(
-        "app.services.uuid_helpers.get_by_uuid_optional", lambda *a, **k: _ns(id=1, user_id=7)
+        "app.services.access.uuid_helpers.get_by_uuid_optional",
+        lambda *a, **k: _ns(id=1, user_id=7),
     )
     monkeypatch.setattr(
         summary_retry, "reset_summary_for_retry", lambda *a: touched.append("reset")

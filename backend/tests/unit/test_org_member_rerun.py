@@ -13,12 +13,12 @@ from sqlalchemy import text
 from app.models.erasure import ErasureLedgerEntry
 from app.models.organization import Organization
 from app.models.prompt import UserSetting
-from app.services import erasure_ledger_service as ledger
-from app.services import gdpr_erasure_service
-from app.services.erasure_org_member_rerun import ORG_MEMBER_RERUN_UNTIMED
-from app.services.erasure_org_member_rerun import TIMED_TABLES
-from app.services.erasure_org_member_rerun import cutoff_of
-from app.services.erasure_org_member_rerun import rerun_state
+from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import gdpr_erasure_service
+from app.services.privacy.erasure_org_member_rerun import ORG_MEMBER_RERUN_UNTIMED
+from app.services.privacy.erasure_org_member_rerun import TIMED_TABLES
+from app.services.privacy.erasure_org_member_rerun import cutoff_of
+from app.services.privacy.erasure_org_member_rerun import rerun_state
 
 ERASED_AT = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 
@@ -171,7 +171,7 @@ def _hand_over_to_the_erased_member(db, member, org):
     from app.models.media import MediaFile
     from app.models.organization import OrganizationMembership
     from app.models.speaker import SpeakerProfile
-    from app.services import org_content_transfer
+    from app.services.organizations import org_content_transfer
     from tests.user_owned_rows import make_user
 
     colleague = make_user(db, "leaver")
@@ -236,7 +236,7 @@ def test_content_handed_to_an_erased_member_is_not_a_resurrection(
 def test_the_time_bounded_voiceprint_erasure_keeps_handed_over_documents(
     db_session, normal_user, world, monkeypatch
 ):
-    from app.services.erasure_org_member_rerun import acquired_after
+    from app.services.privacy.erasure_org_member_rerun import acquired_after
 
     monkeypatch.setattr("app.core.celery.celery_app.send_task", lambda *a, **k: None)
     calls: list[dict] = []

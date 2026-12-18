@@ -4,8 +4,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.services import migration_progress_service as mps
-from app.services.migration_progress_service import MigrationProgressService
+from app.services.embeddings import migration_progress_service as mps
+from app.services.embeddings.migration_progress_service import MigrationProgressService
 
 pytestmark = pytest.mark.unit
 

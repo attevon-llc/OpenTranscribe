@@ -8,9 +8,9 @@ from app.models.email_notification_config import EmailNotificationConfig
 from app.models.email_notification_config import WatchSourceEmail
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
-from app.services import organization_service
-from app.services import watch_email_queries as eq
-from app.services import watch_source_queries as wq
+from app.services.organizations import organization_service
+from app.services.watch_sources import watch_email_queries as eq
+from app.services.watch_sources import watch_source_queries as wq
 from tests.fixtures.cursor_pages import walk_pages
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org

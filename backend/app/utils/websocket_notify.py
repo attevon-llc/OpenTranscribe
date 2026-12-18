@@ -195,7 +195,7 @@ def send_ws_event_for_file(
     # into notification_service for the DMCA owner notices), and it keeps this
     # seam monkeypatchable per-call in tests, matching the existing pattern in
     # test_thumbnail_task_quarantine.py.
-    from app.services import file_availability
+    from app.services.files import file_availability
 
     if file_id is not None:
         suppressed = file_availability.is_notification_suppressed(file_id, user_id, db)

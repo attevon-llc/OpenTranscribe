@@ -13,7 +13,7 @@ from app_plan import explain_last
 from fixtures.media_rows import add_media_file
 from sqlalchemy import text
 
-from app.services.file_route_queries import page_transcript_segments
+from app.services.files.file_route_queries import page_transcript_segments
 
 
 def test_a_later_segment_page_reads_the_segment_index(ddl_session, ddl_normal_user):

@@ -21,9 +21,9 @@ from dataclasses import field
 from app.engine_client.embed import EmbedFingerprint
 from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineError
-from app.services import minio_service
 from app.services.privacy.policy import declined_file_ids
 from app.services.privacy.policy import voiceprints_allowed_for_file
+from app.services.storage import minio_service
 from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import fingerprint as fp_check
 from app.services.voiceprint_upgrade import repository as repo

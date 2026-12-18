@@ -14,7 +14,7 @@ import pytest
 from app_plan import assert_no_seq_scan
 from app_plan import explain_last
 
-from app.services import service_token_queries as q
+from app.services.accounts import service_token_queries as q
 from tests.fixtures.service_tokens import make_service_account
 from tests.fixtures.service_tokens import make_token
 

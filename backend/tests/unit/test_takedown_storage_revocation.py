@@ -21,10 +21,10 @@ from app.auth.audit import AuditOutcome
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import media_revocation
-from app.services.takedown_service import TakedownActor
-from app.services.takedown_service import quarantine_file
-from app.services.takedown_service import release_file
+from app.services.takedown import media_revocation
+from app.services.takedown.takedown_service import TakedownActor
+from app.services.takedown.takedown_service import quarantine_file
+from app.services.takedown.takedown_service import release_file
 
 PUT_TAGS = "s3:PutObjectTagging"
 
@@ -78,7 +78,7 @@ def audits(monkeypatch):
     fake = MagicMock()
     events: list[dict] = []
     fake.log.side_effect = lambda **kw: events.append(kw)
-    monkeypatch.setattr("app.services.takedown_notices.audit_logger", fake)
+    monkeypatch.setattr("app.services.takedown.takedown_notices.audit_logger", fake)
     return events
 
 
@@ -191,14 +191,14 @@ class TestReleaseUntagRetries:
         store.deny.add(PUT_TAGS)
         store.calls.clear()
 
-        with caplog.at_level("ERROR", logger="app.services.media_revocation"):
+        with caplog.at_level("ERROR", logger="app.services.takedown.media_revocation"):
             release_file(db, file, actor=TakedownActor.platform(admin), clear_legal_hold=False)
 
         assert [a for a, _ in store.calls].count(PUT_TAGS) == media_revocation.UNTAG_RETRIES == 3
         error_records = [
             r
             for r in caplog.records
-            if r.levelname == "ERROR" and r.name == "app.services.media_revocation"
+            if r.levelname == "ERROR" and r.name == "app.services.takedown.media_revocation"
         ]
         assert error_records, "a persistent untag failure must log at ERROR, not WARNING"
         assert PUT_TAGS in error_records[0].getMessage()

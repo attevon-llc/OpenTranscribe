@@ -15,8 +15,8 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.watch_source import WatchSource
-from app.services.request_context import RequestContext
-from app.services.watch_source_queries import find_source
+from app.services.access.request_context import RequestContext
+from app.services.watch_sources.watch_source_queries import find_source
 
 
 def _source_in_tenant(source: WatchSource, ctx: RequestContext) -> bool:

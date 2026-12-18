@@ -13,7 +13,7 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services.speaker_profile_activity import touch_profile_interaction
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 
 _OLD = datetime(2020, 1, 1, tzinfo=UTC)
 
@@ -71,7 +71,7 @@ def test_touch_sets_now_and_ignores_none(db_session, normal_user):
 
 def test_changing_or_removing_an_avatar_moves_the_clock(db_session, normal_user):
     """The avatar routes stamp through ``swap_avatar_path`` (see test_profile_interaction_sites)."""
-    from app.services.speaker_avatar_service import swap_avatar_path
+    from app.services.speakers.speaker_avatar_service import swap_avatar_path
 
     p = _profile(db_session, normal_user)
     swap_avatar_path(db_session, int(p.id), "avatars/new.png")
@@ -93,7 +93,7 @@ def test_an_unknown_kind_is_refused(db_session):
 
 
 def test_a_human_assign_moves_the_clock(db_session, normal_user):
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     p = _profile(db_session, normal_user)
     s = _speaker(db_session, normal_user)
@@ -116,7 +116,7 @@ def test_listing_profiles_does_not_move_the_clock(
 
 
 def test_an_embedding_recompute_does_not_move_the_clock(db_session, normal_user):
-    from app.services.profile_embedding_service import ProfileEmbeddingService
+    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
     p = _profile(db_session, normal_user)
     ProfileEmbeddingService.update_profile_embedding(db_session, int(p.id))

@@ -1,4 +1,4 @@
-"""Tests for ``app.services.audio_segment_utils`` — pure segment-math helpers.
+"""Tests for ``app.services.voiceprint_upgrade.audio_segment_utils`` — pure segment-math helpers.
 
 The merge/select/group functions are pure (no I/O), so they get exact-value assertions on
 hand-computed boundary cases rather than mocks.
@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.services.audio_segment_utils import group_segments_by_speaker
-from app.services.audio_segment_utils import merge_adjacent_segments
-from app.services.audio_segment_utils import select_top_segments
+from app.services.voiceprint_upgrade.audio_segment_utils import group_segments_by_speaker
+from app.services.voiceprint_upgrade.audio_segment_utils import merge_adjacent_segments
+from app.services.voiceprint_upgrade.audio_segment_utils import select_top_segments
 
 # ---------------------------------------------------------------------------
 # merge_adjacent_segments — pure logic, exact-value boundary cases

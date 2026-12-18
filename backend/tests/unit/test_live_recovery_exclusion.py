@@ -24,8 +24,8 @@ from app.models.live_session import STATES
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import exclude_open_live_files
+from app.services.jobs.task_detection_service import TaskDetectionService
 from app.services.live import session_queries as q
-from app.services.task_detection_service import TaskDetectionService
 from app.utils.stuck_file_recovery import check_for_stuck_files
 
 pytestmark = pytest.mark.unit

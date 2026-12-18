@@ -38,8 +38,8 @@ from app.core.task_config import TaskRecoveryConfig
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services import system_settings_service
-from app.services.task_recovery_service import TaskRecoveryService
+from app.services.jobs.task_recovery_service import TaskRecoveryService
+from app.services.system import system_settings_service
 
 NOW = datetime.now(UTC)
 

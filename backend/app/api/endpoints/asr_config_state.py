@@ -15,13 +15,13 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app import schemas
-from app.services.asr_config_queries import find_asr_config_by_uuid
-from app.services.request_context import RequestContext
-from app.services.user_setting_queries import delete_settings_holding_value
-from app.services.user_setting_queries import find_user_setting
-from app.services.user_setting_queries import list_settings_holding_value
-from app.services.user_setting_queries import list_user_settings_with_value
-from app.services.user_setting_queries import upsert_user_setting
+from app.services.access.request_context import RequestContext
+from app.services.accounts.user_setting_queries import delete_settings_holding_value
+from app.services.accounts.user_setting_queries import find_user_setting
+from app.services.accounts.user_setting_queries import list_settings_holding_value
+from app.services.accounts.user_setting_queries import list_user_settings_with_value
+from app.services.accounts.user_setting_queries import upsert_user_setting
+from app.services.asr.asr_config_queries import find_asr_config_by_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -138,8 +138,8 @@ def _reset_diarizer_references(db: Session, config_uuids: list[str], user_id: in
     detection. Without this a deleted diarizer leaves a blocking ``diarizer_config_missing``
     in each holder's plan. Returns whether the CALLER's source was reverted.
     """
-    from app.services.pipeline_plan_inputs import DIARIZER_CONFIG_KEY
-    from app.services.pipeline_plan_inputs import SOURCE_KEY
+    from app.services.transcription.pipeline_plan_inputs import DIARIZER_CONFIG_KEY
+    from app.services.transcription.pipeline_plan_inputs import SOURCE_KEY
 
     if not config_uuids:
         return False

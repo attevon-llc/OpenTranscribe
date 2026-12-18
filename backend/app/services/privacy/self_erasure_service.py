@@ -1,0 +1,162 @@
+"""Self-service account erasure: request and cancel (#1354).
+
+A request IS an ``erasure_ledger`` entry (``status='deferred'``, ``deferred_reason='grace_period'``,
+``scheduled_for``), so there is one SLA clock and one journal; cancelling sets ``cancelled``. The
+account stays usable during the grace period and logging in never cancels (an automated session
+refresh would cancel silently): only an explicit cancel does.
+
+The request receipt is the ledger uuid, the two timestamps and a sha256 digest over those canonical
+fields (``scheduled_erasure_service.schedule`` writes it, with the ``gdpr.erasure.scheduled``
+audit event in the same commit). It is not the erasure receipt, which is measured after the destruction and linked by the
+same ledger uuid. Running a request that came due is ``scheduled_erasure_service``'s job, which
+runs every grace-period entry whatever its scope.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid as uuid_pkg
+from datetime import datetime
+from datetime import timedelta
+
+from sqlalchemy.orm import Session
+
+from app.core.constants import DEFAULT_GDPR_SELF_ERASURE_ENABLED
+from app.core.constants import DEFAULT_GDPR_SELF_ERASURE_GRACE_DAYS
+from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
+from app.core.constants import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
+from app.core.constants import MAX_GDPR_SELF_ERASURE_GRACE_DAYS
+from app.core.env import is_truthy
+from app.models.erasure import ErasureLedgerEntry
+from app.models.user import User
+from app.services.privacy import scheduled_erasure_service as scheduled
+from app.services.system.system_settings_service import get_setting
+
+logger = logging.getLogger(__name__)
+
+
+class SelfErasureError(Exception):
+    """A refusal with a stable ``code`` the API maps to a 409 (or 404)."""
+
+    def __init__(self, code: str, message: str, *, entry: ErasureLedgerEntry | None = None):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.entry = entry
+
+
+def is_enabled(db: Session) -> bool:
+    raw = get_setting(db, GDPR_SELF_ERASURE_ENABLED_KEY, None)
+    if raw is None:
+        return DEFAULT_GDPR_SELF_ERASURE_ENABLED
+    return is_truthy(str(raw))
+
+
+def grace_days(db: Session) -> int:
+    """The configured grace period, clamped to ``0..MAX_GDPR_SELF_ERASURE_GRACE_DAYS``."""
+    raw = get_setting(db, GDPR_SELF_ERASURE_GRACE_DAYS_KEY, None)
+    try:
+        value = int(raw) if raw is not None else DEFAULT_GDPR_SELF_ERASURE_GRACE_DAYS
+    except (TypeError, ValueError):
+        value = DEFAULT_GDPR_SELF_ERASURE_GRACE_DAYS
+    return max(0, min(value, MAX_GDPR_SELF_ERASURE_GRACE_DAYS))
+
+
+def get_last_blocked_request(db: Session, user_id: int) -> ErasureLedgerEntry | None:
+    """The caller's most recent self-service request, if the system closed it without erasing.
+
+    A blocked request (``erasure_ledger_service.block_request``) is ``cancelled`` with no
+    ``cancelled_at``; the subject's own cancellation stamps it. The reason cannot be stored on
+    the row (``deferred_reason`` is CHECK-limited and widening that needs a migration), and
+    ``block_request`` is called for exactly one reason today, the last super administrator.
+    Only the LATEST row counts: a newer request, cancellation or erasure hides an older block.
+    """
+    latest = (
+        db.query(ErasureLedgerEntry)
+        .filter(
+            ErasureLedgerEntry.subject_type == "user",
+            ErasureLedgerEntry.subject_user_id == user_id,
+            ErasureLedgerEntry.actor_kind == "data_subject",
+        )
+        .order_by(ErasureLedgerEntry.requested_at.desc(), ErasureLedgerEntry.id.desc())
+        .first()
+    )
+    if latest is None or latest.status != "cancelled" or latest.cancelled_at is not None:
+        return None
+    return latest
+
+
+def get_open_request(db: Session, user_id: int) -> ErasureLedgerEntry | None:
+    return scheduled.open_request(db, "user", user_id, None)
+
+
+def _is_last_super_admin(db: Session, user: User) -> bool:
+    if user.role != "super_admin":
+        return False
+    others = (
+        db.query(User.id)
+        .filter(User.role == "super_admin", User.is_active.is_(True), User.id != user.id)
+        .first()
+    )
+    return others is None
+
+
+def request_self_erasure(
+    db: Session, user: User, *, now: datetime | None = None
+) -> ErasureLedgerEntry:
+    """Open a self-service erasure request for ``user``.
+
+    Raises:
+        SelfErasureError: ``disabled``, ``last_super_admin`` or ``request_exists`` (carries the
+            existing entry), ``ledger_unavailable`` when the record could not be written. Nothing
+            is partially created on a refusal.
+    """
+    if not is_enabled(db):
+        raise SelfErasureError("disabled", "Self-service erasure is not enabled.")
+    existing = get_open_request(db, int(user.id))
+    if existing is not None:
+        raise SelfErasureError("request_exists", "A request is already open.", entry=existing)
+    if _is_last_super_admin(db, user):
+        raise SelfErasureError(
+            "last_super_admin", "The last active super administrator cannot be erased."
+        )
+
+    try:
+        return scheduled.schedule(
+            db,
+            subject_type="user",
+            actor=user,
+            actor_kind="data_subject",
+            delay=timedelta(days=grace_days(db)),
+            subject_user=user,
+            now=now,
+        )
+    except scheduled.ScheduledErasureError as error:
+        raise SelfErasureError(error.code, error.message, entry=error.entry) from error
+
+
+def cancel_self_erasure(
+    db: Session, user: User, entry_uuid: uuid_pkg.UUID, *, now: datetime | None = None
+) -> ErasureLedgerEntry:
+    """Withdraw the caller's own request before ``scheduled_for``.
+
+    Raises:
+        SelfErasureError: ``not_found`` (also for another user's uuid), ``already_executing`` once
+            the grace period is over, ``not_cancellable`` for any other state.
+    """
+    entry = (
+        db.query(ErasureLedgerEntry)
+        .filter(
+            ErasureLedgerEntry.uuid == entry_uuid,
+            ErasureLedgerEntry.subject_type == "user",
+            ErasureLedgerEntry.subject_user_id == int(user.id),
+            ErasureLedgerEntry.actor_kind == "data_subject",
+        )
+        .first()
+    )
+    if entry is None:
+        raise SelfErasureError("not_found", "No such request.")
+    try:
+        return scheduled.cancel(db, entry, actor=user, now=now)
+    except scheduled.ScheduledErasureError as error:
+        raise SelfErasureError(error.code, error.message, entry=error.entry) from error

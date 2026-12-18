@@ -23,7 +23,7 @@ def _spy_storage_reclaim_phase(monkeypatch):
     received is shaped like an ``AccountPurgePlan`` (every file entry carries the
     keys the real destroy depends on) before reporting a clean sweep.
     """
-    import app.services.account_purge as ap
+    import app.services.accounts.account_purge as ap
 
     calls: list[ap.AccountPurgePlan] = []
 

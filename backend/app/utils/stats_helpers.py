@@ -153,7 +153,7 @@ def get_file_stats(db: Session, *, include_status_breakdown: bool = False) -> di
     Returns:
         Dictionary with file statistics
     """
-    from app.services.file_availability import unavailable_pred
+    from app.services.files.file_availability import unavailable_pred
 
     seven_days_ago = datetime.now(UTC) - timedelta(days=7)
 

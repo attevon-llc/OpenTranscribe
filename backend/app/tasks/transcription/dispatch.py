@@ -28,8 +28,8 @@ from app.core.task_liveness import mark_queued
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.pipeline_plan import PipelinePlan
-from app.services.transcription_fairness import over_fair_share
+from app.services.transcription.pipeline_plan import PipelinePlan
+from app.services.transcription.transcription_fairness import over_fair_share
 from app.utils.task_utils import create_task_record
 from app.utils.task_utils import update_media_file_status
 from app.utils.task_utils import update_task_status
@@ -59,8 +59,8 @@ def _plan_for_dispatch(
     Raises:
         PipelinePlanRefusedError: The plan has a blocking issue.
     """
-    from app.services.error_categorization_service import ErrorCategorizationService
-    from app.services.pipeline_plan_inputs import plan_for_user
+    from app.services.transcription.error_categorization_service import ErrorCategorizationService
+    from app.services.transcription.pipeline_plan_inputs import plan_for_user
 
     plan = plan_for_user(
         db,

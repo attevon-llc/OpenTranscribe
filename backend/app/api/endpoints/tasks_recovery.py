@@ -19,10 +19,10 @@ from app.core.exceptions import ASRConfigurationError
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
-from app.services.task_detection_service import task_detection_service
-from app.services.task_endpoint_queries import get_task
-from app.services.task_recovery_service import task_recovery_service
-from app.services.uuid_helpers import get_user_by_uuid
+from app.services.access.uuid_helpers import get_user_by_uuid
+from app.services.jobs.task_detection_service import task_detection_service
+from app.services.jobs.task_endpoint_queries import get_task
+from app.services.jobs.task_recovery_service import task_recovery_service
 
 logger = logging.getLogger(__name__)
 

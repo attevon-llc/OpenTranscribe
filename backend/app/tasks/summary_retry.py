@@ -14,10 +14,10 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import LLMTask
 from app.models.media import MediaFile
-from app.services.llm_service import is_llm_available
-from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
-from app.services.llm_settings_outage import llm_settings_outage_as_503
-from app.services.summary_template_resolution import template_for_redispatch
+from app.services.llm.llm_service import is_llm_available
+from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
+from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
+from app.services.summaries.summary_template_resolution import template_for_redispatch
 from app.tasks.summarization import summarize_transcript_task
 
 logger = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ def reset_summary_for_retry(db: Session, file_uuid: str) -> bool:
     Returns:
         True if reset was successful, False otherwise
     """
-    from app.services.uuid_helpers import get_by_uuid_optional
+    from app.services.access.uuid_helpers import get_by_uuid_optional
 
     # get_by_uuid_optional, NOT get_file_by_uuid: the latter raises
     # a DomainError on a missing/malformed uuid instead of returning a
@@ -103,7 +103,7 @@ async def check_llm_availability(user_id: int | None = None) -> bool:
 
 def _retry_target(db: Session, file_uuid: str) -> tuple[int, int] | None:
     """``(file_id, owner_id)`` for *file_uuid*, or None; the read transaction is released."""
-    from app.services.uuid_helpers import get_by_uuid_optional
+    from app.services.access.uuid_helpers import get_by_uuid_optional
 
     # get_by_uuid_optional, not get_file_by_uuid -- see the matching comment in
     # reset_summary_for_retry above.
@@ -115,7 +115,7 @@ def _retry_target(db: Session, file_uuid: str) -> tuple[int, int] | None:
 
 def _reset_and_queue(db: Session, file_uuid: str, file_id: int) -> bool:
     """Reset the summary, queue the regeneration, and restore the old state on a failed queue."""
-    from app.services.uuid_helpers import get_by_uuid_optional
+    from app.services.access.uuid_helpers import get_by_uuid_optional
 
     media_file = get_by_uuid_optional(db, MediaFile, file_uuid)
     if media_file is None:

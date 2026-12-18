@@ -157,7 +157,7 @@ def _send_reindex_progress(
     eta_seconds = None
     message = f"Indexed {indexed} of {total} files"
     if tracker is not None:
-        from app.services.progress_tracker import emit_progress_notification
+        from app.services.jobs.progress_tracker import emit_progress_notification
 
         emit_progress_notification(
             tracker,

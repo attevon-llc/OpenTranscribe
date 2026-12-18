@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.files import media_delivery
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 
 _ORG = 31
 

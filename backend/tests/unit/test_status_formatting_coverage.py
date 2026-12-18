@@ -14,7 +14,7 @@ from typing import cast
 import pytest
 
 from app.core.enums import FileStatus
-from app.services.formatting_service import FormattingService
+from app.services.files.formatting_service import FormattingService
 
 
 @pytest.mark.parametrize("status", list(FileStatus))

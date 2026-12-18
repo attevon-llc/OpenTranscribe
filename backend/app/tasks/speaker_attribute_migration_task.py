@@ -25,12 +25,12 @@ from app.core.queues import CPUPriority
 from app.core.queues import GPUPriority
 from app.db.session_utils import session_scope
 from app.engine_client.embed import Priority
-from app.services.migration_admin_notify import notify_migration_admin
-from app.services.migration_progress_service import MigrationProgressService
-from app.services.progress_tracker import ProgressTracker
-from app.services.progress_tracker import emit_progress_notification
-from app.services.speaker_gender import classify_speakers
-from app.services.speaker_gender import store_verdicts
+from app.services.embeddings.migration_admin_notify import notify_migration_admin
+from app.services.embeddings.migration_progress_service import MigrationProgressService
+from app.services.jobs.progress_tracker import ProgressTracker
+from app.services.jobs.progress_tracker import emit_progress_notification
+from app.services.speakers.speaker_gender import classify_speakers
+from app.services.speakers.speaker_gender import store_verdicts
 from app.tasks.migration_pipeline import PreparedFile
 from app.utils.task_lock import task_lock_manager
 
@@ -104,7 +104,7 @@ def _reset_all_speaker_attributes(
     """
 
     from app.models.speaker import Speaker
-    from app.services.hold_guard import unheld_file_ids
+    from app.services.holds.hold_guard import unheld_file_ids
 
     query = db.query(Speaker).filter(
         Speaker.attributes_predicted_at.isnot(None),
@@ -132,7 +132,7 @@ def _partition_by_gender_policy(db: Session, files: list) -> tuple[list, list]:
     The decision depends only on (owner, organization), so it is resolved once per scope. A
     scope whose policy cannot be read lands in the forbidden half (fail closed).
     """
-    from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
+    from app.services.speakers.speaker_attribute_settings import resolve_speaker_attribute_flags
 
     verdict: dict[tuple[int, int | None], bool] = {}
     allowed: list = []
@@ -156,8 +156,10 @@ def _gender_allowed_for_uuid(file_uuid: str) -> bool:
     A file that no longer exists reads as allowed so that ``prepare_file`` reports it as the
     failure it is; nothing can be written for a file that is gone.
     """
-    from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.speakers.speaker_attribute_settings import (
+        resolve_speaker_attribute_flags_for_file,
+    )
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -189,7 +191,9 @@ def write_prepared_gender(prepared: PreparedFile) -> int:
 
     from app.core.config import settings
     from app.models.speaker import Speaker
-    from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
+    from app.services.speakers.speaker_attribute_settings import (
+        resolve_speaker_attribute_flags_for_file,
+    )
     from app.tasks.hold_skip import file_is_frozen
 
     # A held file's speakers keep the attributes they had when held (legal-hold freeze).

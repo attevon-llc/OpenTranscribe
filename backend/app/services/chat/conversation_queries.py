@@ -58,7 +58,7 @@ def reachable_file_count(
     """
     if not file_uuids:
         return 0
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     picked = select(models.MediaFile.id).where(models.MediaFile.uuid.in_(list(file_uuids)))
     reachable = PermissionService.get_accessible_file_ids_subquery(

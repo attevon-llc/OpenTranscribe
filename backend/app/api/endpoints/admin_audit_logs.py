@@ -19,8 +19,8 @@ from app.auth.password_policy import password_expiry_cutoff
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.user import User
-from app.services.mfa_queries import count_totp_enabled
-from app.services.user_queries import count_user_accounts
+from app.services.accounts.user_queries import count_user_accounts
+from app.services.auth.mfa_queries import count_totp_enabled
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.

@@ -12,7 +12,7 @@ from app.core.celery import celery_app
 from app.core.enums import PostProcessingTask
 from app.core.queues import EmbeddingPriority
 from app.core.queues import UtilityPriority
-from app.services.post_processing_status import tracks_post_processing
+from app.services.files.post_processing_status import tracks_post_processing
 from app.services.search.chunk_index_topology import all_alias
 from app.services.search.file_index_metadata import FileIndexMetadata
 from app.utils import benchmark_timing

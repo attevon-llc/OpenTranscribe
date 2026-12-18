@@ -68,7 +68,7 @@ def test_delete_speaker_reports_a_surviving_copy_as_503_without_driver_text(
     resp = client.delete(f"/api/speakers/{victim}", headers=_headers(user_token_headers))
 
     assert resp.status_code == 503, resp.text
-    from app.services.speaker_cleanup import CLEANUP_INCOMPLETE_MESSAGE
+    from app.services.speakers.speaker_cleanup import CLEANUP_INCOMPLETE_MESSAGE
 
     assert resp.json() == {"detail": CLEANUP_INCOMPLETE_MESSAGE}
     db_session.expire_all()
@@ -172,7 +172,7 @@ def test_deleting_a_cluster_reports_a_centroid_it_could_not_erase(
     )
 
     assert resp.status_code == 503, resp.text
-    from app.services.speaker_cleanup import CLEANUP_INCOMPLETE_MESSAGE
+    from app.services.speakers.speaker_cleanup import CLEANUP_INCOMPLETE_MESSAGE
 
     assert resp.json() == {"detail": CLEANUP_INCOMPLETE_MESSAGE}
 

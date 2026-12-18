@@ -15,15 +15,15 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.schemas.speaker import SpeakerUpdate
-from app.services import permission_queries
-from app.services import speaker_lookup_queries
+from app.services.access import permission_queries
+from app.services.access.permission_service import org_scope_pred
+from app.services.access.platform_bypass import PlatformBypass
 from app.services.opensearch_service import update_speaker_display_name
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
-from app.services.permission_service import org_scope_pred
-from app.services.platform_bypass import PlatformBypass
 from app.services.privacy.redact_view import PrivacyView
-from app.services.speaker_cleanup import reconcile_speaker_impact
-from app.services.speaker_profile_activity import touch_profile_interaction
+from app.services.speakers import speaker_lookup_queries
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_ASSIGNED
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_CREATED
 from app.utils.speaker_identity_source import record_human_identity
@@ -54,8 +54,8 @@ def _handle_profile_embedding_updates(
     Returns:
         The cleanup's residuals; empty when every aggregate was rebuilt or erased.
     """
-    from app.services.speaker_cleanup import SpeakerImpact
-    from app.services.speaker_cleanup import profile_move_impact
+    from app.services.speakers.speaker_cleanup import SpeakerImpact
+    from app.services.speakers.speaker_cleanup import profile_move_impact
 
     # Privacy policy (#1280): only the WRITE side is gated. A speaker leaving a profile or
     # cluster is reconciled whatever the switch says (the old aggregate still averages its
@@ -132,7 +132,7 @@ def auto_create_or_assign_profile(
     if existing_profile:
         # The user typed this name on this one speaker: that overrides an earlier
         # unassignment from the same profile (issue #1233).
-        from app.services.speaker_identity_rules import lift_profile_blacklist
+        from app.services.speakers.speaker_identity_rules import lift_profile_blacklist
 
         lift_profile_blacklist(db, int(speaker.id), int(existing_profile.id))
         # Assign speaker to existing profile
@@ -250,8 +250,8 @@ def _update_profile_embedding(
     reconciled whatever the switch says (its aggregate still averages the voice, #1214);
     folding the voice into the new profile is declined while voiceprints are off.
     """
-    from app.services.speaker_cleanup import profile_move_impact
-    from app.services.speaker_cleanup import reconcile_speaker_impact
+    from app.services.speakers.speaker_cleanup import profile_move_impact
+    from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 
     db.commit()
     impact = profile_move_impact(
@@ -309,8 +309,8 @@ def _clear_video_cache_for_speaker(media_file_id: int) -> None:
     """
     try:
         from app.db.session_utils import session_scope
-        from app.services.minio_bucket_admin import MinIOService
-        from app.services.video_processing_service import VideoProcessingService
+        from app.services.media.video_processing_service import VideoProcessingService
+        from app.services.storage.minio_bucket_admin import MinIOService
 
         minio_service = MinIOService()
         video_processing_service = VideoProcessingService(minio_service)
@@ -359,7 +359,7 @@ def _handle_update_profile_action(
         A non-``None`` return also tells the caller a profile was renamed, so it can
         ask the background task to replay the rename into the speaker index.
     """
-    from app.services.speaker_profile_rename import apply_profile_name_to_speakers
+    from app.services.speakers.speaker_profile_rename import apply_profile_name_to_speakers
 
     # ``organization_id`` is the tenant of the speaker's file: only a profile of
     # that tenant is renamed through it.

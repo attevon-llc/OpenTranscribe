@@ -33,33 +33,33 @@ from app.models.user import User
 from app.schemas.collection import CollectionMemberAdd
 from app.schemas.collection import CollectionMemberRemove
 from app.schemas.media import PaginatedMediaFileResponse
-from app.services import audit_outbox
-from app.services.collection_queries import collection_files_query
-from app.services.collection_queries import collection_has_shares
-from app.services.collection_queries import existing_member_ids
-from app.services.collection_queries import files_in_scope
-from app.services.collection_queries import remove_members
-from app.services.collection_queries import resolve_file_ids
-from app.services.content_audit import MAX_MEMBERSHIP_UUIDS
-from app.services.content_audit import AuditedResource
-from app.services.content_audit import stage_content_event
-from app.services.content_hold_queries import held_by_collection_hold
-from app.services.content_hold_queries import list_hold_summaries
-from app.services.file_availability import exclude_unavailable
-from app.services.file_availability import unavailable_list_exempt
-from app.services.file_list_filters import LIST_SPEAKER_COLUMNS
-from app.services.file_list_filters import apply_all_filters
-from app.services.file_list_filters import hidden_speaker_name_clause
-from app.services.file_route_queries import gallery_page
-from app.services.formatting_service import FormattingService
-from app.services.hidden_media_service import HIDDEN_MODE_PATTERN
-from app.services.hidden_media_service import apply_hidden_mode
-from app.services.hidden_media_service import hidden_file_ids_among
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_collection_by_uuid_with_permission
+from app.services.access.uuid_helpers import get_collection_by_uuid_with_sharing
+from app.services.access.uuid_helpers import validate_uuids
+from app.services.audit import audit_outbox
+from app.services.audit.content_audit import MAX_MEMBERSHIP_UUIDS
+from app.services.audit.content_audit import AuditedResource
+from app.services.audit.content_audit import stage_content_event
+from app.services.files.file_availability import exclude_unavailable
+from app.services.files.file_availability import unavailable_list_exempt
+from app.services.files.file_list_filters import LIST_SPEAKER_COLUMNS
+from app.services.files.file_list_filters import apply_all_filters
+from app.services.files.file_list_filters import hidden_speaker_name_clause
+from app.services.files.file_route_queries import gallery_page
+from app.services.files.formatting_service import FormattingService
+from app.services.files.hidden_media_service import HIDDEN_MODE_PATTERN
+from app.services.files.hidden_media_service import apply_hidden_mode
+from app.services.files.hidden_media_service import hidden_file_ids_among
+from app.services.holds.content_hold_queries import held_by_collection_hold
+from app.services.holds.content_hold_queries import list_hold_summaries
+from app.services.media_collections.collection_queries import collection_files_query
+from app.services.media_collections.collection_queries import collection_has_shares
+from app.services.media_collections.collection_queries import existing_member_ids
+from app.services.media_collections.collection_queries import files_in_scope
+from app.services.media_collections.collection_queries import remove_members
+from app.services.media_collections.collection_queries import resolve_file_ids
 from app.services.privacy.redact_view import PrivacyView
-from app.services.request_context import RequestContext
-from app.services.uuid_helpers import get_collection_by_uuid_with_permission
-from app.services.uuid_helpers import get_collection_by_uuid_with_sharing
-from app.services.uuid_helpers import validate_uuids
 from app.tasks.search_file_field_tasks import update_file_access_index
 
 router = APIRouter()
@@ -183,7 +183,7 @@ def add_media_to_collection(
     # that into the storage object lock, best effort and after the commit.
     covered = held_by_collection_hold(db, collection_id, added_file_ids)
     if covered:
-        from app.services.minio_service import set_object_legal_hold
+        from app.services.storage.minio_service import set_object_legal_hold
 
         for f in media_files:
             if f.id in covered and f.storage_path:

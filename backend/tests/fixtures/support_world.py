@@ -214,7 +214,7 @@ def support_world(
         return world.roles.get(int(user.id), (None, None))
 
     monkeypatch.setattr("app.api.deps_context.resolve_org_context", _resolve)
-    monkeypatch.setattr("app.services.support_access_lifecycle.send_ws_event", world.sends)
+    monkeypatch.setattr("app.services.access.support_access_lifecycle.send_ws_event", world.sends)
 
     # The use log is written in its own session in production; under the savepoint harness
     # that session cannot see the test's uncommitted rows, so it reuses the test session.

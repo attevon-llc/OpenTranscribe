@@ -72,7 +72,7 @@ def _always(_db, file_ids):
 
 
 def _set_months(db, value: str) -> None:
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     set_setting(db, PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY, value)
 
@@ -223,7 +223,7 @@ def test_purged_files_do_not_starve_newer_due_files(db_session, normal_user):
 
 def test_presence_is_one_request_per_page_not_one_per_file(db_session, normal_user, monkeypatch):
     """Nothing is due: the OpenSearch request count must not grow with the candidate files."""
-    from app.services import gdpr_voiceprint_erasure as gve
+    from app.services.privacy import gdpr_voiceprint_erasure as gve
 
     cutoff = vr.cutoff_for(24, _NOW)
     requests: list[int] = []

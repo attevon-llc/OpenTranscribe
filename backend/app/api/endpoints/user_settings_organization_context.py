@@ -19,17 +19,17 @@ from app.schemas.organization_context import OrganizationContextSettings
 from app.schemas.organization_context import OrganizationContextUpdate
 from app.schemas.organization_context import SharedOrganizationContext
 from app.schemas.organization_context import SharedOrganizationContextList
-from app.services.request_context import RequestContext
-from app.services.user_setting_queries import delete_settings_holding_value
-from app.services.user_setting_queries import delete_user_settings
-from app.services.user_setting_queries import find_shared_org_context_flag
-from app.services.user_setting_queries import find_user_setting
-from app.services.user_setting_queries import list_shared_org_context_flags
-from app.services.user_setting_queries import list_user_settings
-from app.services.user_setting_queries import list_user_settings_for_users
-from app.services.user_setting_queries import upsert_user_setting
-from app.services.user_setting_queries import upsert_user_settings
-from app.services.user_setting_queries import users_by_id
+from app.services.access.request_context import RequestContext
+from app.services.accounts.user_setting_queries import delete_settings_holding_value
+from app.services.accounts.user_setting_queries import delete_user_settings
+from app.services.accounts.user_setting_queries import find_shared_org_context_flag
+from app.services.accounts.user_setting_queries import find_user_setting
+from app.services.accounts.user_setting_queries import list_shared_org_context_flags
+from app.services.accounts.user_setting_queries import list_user_settings
+from app.services.accounts.user_setting_queries import list_user_settings_for_users
+from app.services.accounts.user_setting_queries import upsert_user_setting
+from app.services.accounts.user_setting_queries import upsert_user_settings
+from app.services.accounts.user_setting_queries import users_by_id
 
 router = APIRouter()
 

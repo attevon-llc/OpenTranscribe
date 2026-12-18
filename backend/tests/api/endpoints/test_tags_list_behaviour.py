@@ -21,7 +21,7 @@ from fixtures.tag_world import word
 
 from app.core.config import settings
 from app.models.tag import Tag
-from app.services.tag_catalog import TagCatalog
+from app.services.tags.tag_catalog import TagCatalog
 
 
 @pytest.fixture
@@ -48,7 +48,7 @@ class _FakeCache:
 
 @pytest.fixture
 def fake_cache(monkeypatch):
-    from app.services.redis_cache_service import redis_cache
+    from app.services.system.redis_cache_service import redis_cache
 
     cache = _FakeCache()
     monkeypatch.setattr(redis_cache, "get", cache.get)
@@ -120,7 +120,7 @@ def test_list_row_shape(client, db_session, normal_user, user_token_headers):
 def test_unfiltered_personal_list_is_stored_in_the_cache_as_json_dicts(
     client, db_session, normal_user, user_token_headers, fake_cache
 ):
-    from app.services.redis_cache_service import TTL_TAGS
+    from app.services.system.redis_cache_service import TTL_TAGS
 
     tag = make_tag(db_session, word("cached"), user_id=normal_user.id)
 

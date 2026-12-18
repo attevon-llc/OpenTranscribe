@@ -75,7 +75,7 @@ def reindex_env(db_session, monkeypatch):
         def resume_from_state(self, state):
             pass
 
-    monkeypatch.setattr("app.services.progress_tracker.ProgressTracker", _FakeTracker)
+    monkeypatch.setattr("app.services.jobs.progress_tracker.ProgressTracker", _FakeTracker)
 
     class _FakeIndexing:
         def reindex_transcript(self, **kwargs):

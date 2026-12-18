@@ -33,10 +33,10 @@ from app.legal.processing_gate import require_processing_allowed
 from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.media import MediaFile as MediaFileSchema
-from app.services.file_created_event import notify_file_created
+from app.services.access.request_context import RequestContext
 from app.services.local_models.model_choice import require_servable_whisper_model
-from app.services.protected_media_types import MediaRequest
-from app.services.request_context import RequestContext
+from app.services.media_sources.protected_media_types import MediaRequest
+from app.services.notifications.file_created_event import notify_file_created
 from app.tasks.media_playlist_processing import process_youtube_playlist_task
 from app.tasks.transcription.requested_options import apply_requested_options
 
@@ -168,8 +168,8 @@ def _apply_single_video_options(
 
     # Assign to collections and apply tags immediately for single videos
     if request_data.collection_ids or request_data.tag_names:
-        from app.services.upload_prepare_queries import add_file_to_collections
-        from app.services.upload_prepare_queries import add_tags_to_file
+        from app.services.files.upload_prepare_queries import add_file_to_collections
+        from app.services.files.upload_prepare_queries import add_tags_to_file
 
         if request_data.collection_ids:
             from uuid import UUID as _UUID
@@ -246,8 +246,8 @@ def process_media_url(
     require_processing_allowed(db, owner_user_id=int(current_user.id), organization_id=ctx.org_id)
     try:
         # Check rate limit before processing
-        from app.services.youtube_policy import current_youtube_policy
-        from app.services.youtube_rate_limiter import youtube_rate_limiter
+        from app.services.media_sources.youtube_policy import current_youtube_policy
+        from app.services.media_sources.youtube_rate_limiter import youtube_rate_limiter
 
         rate_limited = current_youtube_policy(db).user_rate_limit_enabled
         if rate_limited:
@@ -355,6 +355,6 @@ def get_youtube_download_quota(
             - hourly_limit: Max downloads per hour (-1 if unlimited)
             - daily_limit: Max downloads per day (-1 if unlimited)
     """
-    from app.services.youtube_rate_limiter import youtube_rate_limiter
+    from app.services.media_sources.youtube_rate_limiter import youtube_rate_limiter
 
     return youtube_rate_limiter.get_remaining_quota(current_user.id, db)

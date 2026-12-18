@@ -28,7 +28,7 @@ def is_summary_enabled_system(db: Session) -> bool:
     Returns:
         True if system-wide AI summaries are enabled (default: True).
     """
-    from app.services.system_settings_service import get_setting_bool
+    from app.services.system.system_settings_service import get_setting_bool
 
     return get_setting_bool(db, "ai.summary_enabled", default=DEFAULT_AI_SUMMARY_ENABLED)
 

@@ -53,7 +53,7 @@ from app.core.db_overload import reraise_db_overload
 from app.core.env import is_truthy
 from app.models.group import MAPPING_SOURCE_LDAP
 from app.models.user import User
-from app.services import idp_group_mapping_service
+from app.services.auth import idp_group_mapping_service
 from app.utils.identity_email import normalize_identity_email
 
 logger = logging.getLogger(__name__)

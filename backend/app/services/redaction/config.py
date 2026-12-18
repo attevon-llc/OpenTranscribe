@@ -135,7 +135,7 @@ def _load_admin_policy(db: Session) -> dict:
     Reads every policy key in a single SELECT (via ``get_settings_map``)
     instead of one round-trip per key.
     """
-    from app.services.system_settings_service import get_settings_map
+    from app.services.system.system_settings_service import get_settings_map
 
     policy = get_settings_map(db, list(_ADMIN_POLICY_KEYS))
 

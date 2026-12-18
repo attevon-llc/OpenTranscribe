@@ -23,13 +23,13 @@ from fixtures.tag_world import word
 
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services.platform_bypass import PlatformBypass
-from app.services.tag_bulk import BulkTagger
-from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_bulk import BulkTagResult
-from app.services.tag_scope import TagScope
-from app.services.tag_service import TagName
-from app.services.tag_service import TagResolver
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.tags.tag_bulk import BulkTagger
+from app.services.tags.tag_bulk import BulkTagOutcome
+from app.services.tags.tag_bulk import BulkTagResult
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_service import TagName
+from app.services.tags.tag_service import TagResolver
 
 
 def _tag_id_of(link) -> int:
@@ -67,7 +67,7 @@ def _bulk_apply(w, media_file, tag: Tag, *, add: bool) -> BulkTagResult:
 
 
 def repair_cross_tenant_file_tags(db, **kwargs):
-    from app.services.tag_tenant_repair import repair_cross_tenant_file_tags as repair
+    from app.services.tags.tag_tenant_repair import repair_cross_tenant_file_tags as repair
 
     return repair(db, **kwargs)
 

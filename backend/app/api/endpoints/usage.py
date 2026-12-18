@@ -27,15 +27,15 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.db.base import get_db
+from app.services.access.request_context import RequestContext
 from app.services.chat.pricing import RATES_VERIFIED_ON
 from app.services.chat.pricing import estimate_cost_usd
 from app.services.chat.usage import EVENT_TYPE_CHAT_TOKENS
-from app.services.llm_budget import TOKEN_EVENT_TYPES
-from app.services.llm_budget import status_for
-from app.services.llm_call_events import FEATURE_OF_EVENT_TYPE
-from app.services.request_context import RequestContext
-from app.services.usage_service import daily_token_totals
-from app.services.usage_service import user_events_since
+from app.services.llm.llm_budget import TOKEN_EVENT_TYPES
+from app.services.llm.llm_budget import status_for
+from app.services.llm.llm_call_events import FEATURE_OF_EVENT_TYPE
+from app.services.llm.usage_service import daily_token_totals
+from app.services.llm.usage_service import user_events_since
 
 logger = logging.getLogger(__name__)
 

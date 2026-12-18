@@ -110,7 +110,7 @@ def _session():
 
 
 def _erase_user(user_id: int) -> dict:
-    from app.services.gdpr_erasure_service import erase_user
+    from app.services.privacy.gdpr_erasure_service import erase_user
 
     db = _session()
     try:
@@ -149,7 +149,7 @@ def _count(sql: str, **params) -> int:
 
 
 def _object_versions(bucket: str, prefix: str) -> int:
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     return sum(
         1
@@ -240,7 +240,7 @@ def test_user_erasure_receipt_is_verified(world):
 
 
 def _journal_files():
-    from app.services import erasure_ledger_service as ledger
+    from app.services.privacy import erasure_ledger_service as ledger
 
     path = ledger.journal_path()
     return [path] if path.exists() else []
@@ -281,7 +281,7 @@ def test_unmeasurable_store_is_unverified_not_zero(world, monkeypatch):
 
 def test_unclassified_index_blocks_verification_until_allow_listed(world):
     from app.services.opensearch_service import get_opensearch_client
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     opensearch_client = get_opensearch_client()
     assert opensearch_client is not None
@@ -378,7 +378,7 @@ def test_legal_hold_is_retained_not_residual(world):
 
 def test_org_member_receipt_counts_de_attributed_tenant_vocabulary(world):
     from app.models.organization import Organization
-    from app.services.gdpr_erasure_service import erase_org_member_data
+    from app.services.privacy.gdpr_erasure_service import erase_org_member_data
 
     db = _session()
     try:

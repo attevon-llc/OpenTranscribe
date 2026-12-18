@@ -20,12 +20,12 @@ from app.models.user import User
 from app.schemas.watch_source import EmailConfigOption
 from app.schemas.watch_source import EmailLinkCreate
 from app.schemas.watch_source import EmailLinkResponse
-from app.services.request_context import RequestContext
-from app.services.watch_email_queries import find_email_config
-from app.services.watch_email_queries import find_link
-from app.services.watch_email_queries import linked_config_ids
-from app.services.watch_email_queries import links_of_source
-from app.services.watch_email_queries import list_all_configs_by_name
+from app.services.access.request_context import RequestContext
+from app.services.watch_sources.watch_email_queries import find_email_config
+from app.services.watch_sources.watch_email_queries import find_link
+from app.services.watch_sources.watch_email_queries import linked_config_ids
+from app.services.watch_sources.watch_email_queries import links_of_source
+from app.services.watch_sources.watch_email_queries import list_all_configs_by_name
 
 router = APIRouter()
 

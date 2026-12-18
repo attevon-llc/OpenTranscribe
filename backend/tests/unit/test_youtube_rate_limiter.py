@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services import youtube_rate_limiter as yrl
+from app.services.media_sources import youtube_rate_limiter as yrl
 from tests.helpers import set_youtube_policy
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]

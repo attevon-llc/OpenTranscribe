@@ -330,7 +330,7 @@ class TestConnectionGoesToTheValidatedAddress:
         also return True. The proof is the resolution COUNT: pinned code resolves once.
         """
         from app.core.config import settings
-        from app.services import llm_service as llm_module
+        from app.services.llm import llm_service as llm_module
 
         port, calls = rebinding_dns
         monkeypatch.setattr(settings, "LLM_ALLOW_PRIVATE_ENDPOINTS", True, raising=False)

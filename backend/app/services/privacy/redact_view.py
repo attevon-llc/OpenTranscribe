@@ -318,7 +318,7 @@ def redact_speaker_rows(db: Session | PrivacyView, speakers: Iterable[Speaker]) 
     every row whose name, link or suggestion changed are recomputed on the redacted row, so
     a response never carries a status derived from what was just withheld.
     """
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
 
     view = db if isinstance(db, PrivacyView) else PrivacyView(db)
     rows = list(speakers)

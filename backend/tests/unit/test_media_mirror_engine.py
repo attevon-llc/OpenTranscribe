@@ -14,8 +14,8 @@ from unittest import mock
 
 import pytest
 
-from app.services import media_mirror_engine as eng
-from app.services.media_mirror_engine import SourceObject
+from app.services.backup import media_mirror_engine as eng
+from app.services.backup.media_mirror_engine import SourceObject
 
 
 class FakeDestination:
@@ -225,7 +225,7 @@ def test_max_objects_none_means_all():
 def test_throttle_sleeps_between_objects():
     dest = FakeDestination()
     source = [SourceObject(f"user_1/f/{i}.mp4", 1) for i in range(3)]
-    with mock.patch("app.services.media_mirror_engine.time.sleep") as sleep:
+    with mock.patch("app.services.backup.media_mirror_engine.time.sleep") as sleep:
         result = eng.execute_mirror(source, dest, throttle_ms=250)
     assert sleep.call_count == 3
     sleep.assert_called_with(0.25)
@@ -237,7 +237,7 @@ def test_throttle_sleeps_between_objects():
 
 def test_no_throttle_means_no_sleep():
     dest = FakeDestination()
-    with mock.patch("app.services.media_mirror_engine.time.sleep") as sleep:
+    with mock.patch("app.services.backup.media_mirror_engine.time.sleep") as sleep:
         result = eng.execute_mirror([SourceObject("user_1/f/a.mp4", 1)], dest, throttle_ms=0)
     sleep.assert_not_called()
     # Zero sleeps is also what an empty run produces. The copy is the control.

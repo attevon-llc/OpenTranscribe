@@ -19,7 +19,7 @@ from app.api.deps_context import get_current_context
 from app.api.endpoints import custom_vocabulary
 from app.db.base import get_db
 from app.models.user import User
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 
 pytestmark = pytest.mark.unit
 

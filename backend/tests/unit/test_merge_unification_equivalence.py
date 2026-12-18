@@ -221,9 +221,9 @@ def test_a_segment_without_words_is_assigned_by_overlap_not_by_its_midpoint():
 def test_the_plan_merges_whisper_1_at_segment_level_with_the_warning():
     """``whisper-1`` + another provider's speakers: segment merge, and the user is told."""
     from app.services.asr.factory import ASRProviderFactory
-    from app.services.pipeline_plan import DiarizerConfigInfo
-    from app.services.pipeline_plan import PlanInputs
-    from app.services.pipeline_plan import resolve_pipeline_plan
+    from app.services.transcription.pipeline_plan import DiarizerConfigInfo
+    from app.services.transcription.pipeline_plan import PlanInputs
+    from app.services.transcription.pipeline_plan import resolve_pipeline_plan
 
     caps = ASRProviderFactory.get_model_capabilities("openai", "whisper-1")
     plan = resolve_pipeline_plan(

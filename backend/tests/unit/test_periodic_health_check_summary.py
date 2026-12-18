@@ -57,7 +57,7 @@ def _run(det, rec, *, oom_enabled=True):
         patch.object(recovery, "_check_opensearch_health", lambda summary: summary.update(os=1)),
         patch.object(recovery.task_recovery_config, "OOM_RETRY_ENABLED", oom_enabled),
         patch(
-            "app.services.youtube_policy.get_youtube_policy",
+            "app.services.media_sources.youtube_policy.get_youtube_policy",
             return_value=MagicMock(recovery_batch_size=3),
         ),
         patch.object(task_lock.task_lock_manager, "acquire_lock", _lock_held),

@@ -36,10 +36,10 @@ from app.models.speaker import SpeakerProfile
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.topic import TopicSuggestion
-from app.services.hold_guard import FREEZE_REFUSAL
-from app.services.hold_guard import LEGAL_HOLD_ERROR_CODE
-from app.services.hold_guard import REPROCESS_REFUSAL
-from app.services.tag_service import normalize_tag_name
+from app.services.holds.hold_guard import FREEZE_REFUSAL
+from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
+from app.services.holds.hold_guard import REPROCESS_REFUSAL
+from app.services.tags.tag_service import normalize_tag_name
 
 
 @dataclass
@@ -590,8 +590,8 @@ def test_a_hold_refusal_no_route_caught_is_still_a_409_with_the_freeze_text():
 
     from app.api.hold_refusal import hold_refused_handler
     from app.main import app
-    from app.services.hold_guard import HoldRefusedError
-    from app.services.hold_guard import HoldState
+    from app.services.holds.hold_guard import HoldRefusedError
+    from app.services.holds.hold_guard import HoldState
 
     assert app.exception_handlers[HoldRefusedError] is hold_refused_handler
     exc = HoldRefusedError({7: HoldState(platform_flag=False, org_hold_uuids=("h-1",))})

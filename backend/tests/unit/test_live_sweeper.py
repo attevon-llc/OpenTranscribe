@@ -467,8 +467,10 @@ def test_a_refused_assembly_leaves_the_file_in_error_with_the_fixed_sentence(
 ) -> None:
     """Pending wave run (needs Postgres): ``assembly_queries.mark_file_failed``."""
     from app.models.media import FileStatus
-    from app.services.error_categorization_service import LIVE_RECORDING_FAILED_MESSAGE
     from app.services.live import assembly_queries as aq
+    from app.services.transcription.error_categorization_service import (
+        LIVE_RECORDING_FAILED_MESSAGE,
+    )
 
     row = _make(db_session, normal_user, "ended", 0)
     media = db_session.get(MediaFile, row.media_file_id)

@@ -23,7 +23,7 @@ from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services.permission_service import PermissionService
+from app.services.access.permission_service import PermissionService
 from tests.fixtures.privacy_purge import assert_profile_delete_accepted
 from tests.fixtures.privacy_purge import capture_purges
 

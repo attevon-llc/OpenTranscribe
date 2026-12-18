@@ -91,7 +91,7 @@ handler or prop is missing for transcript hits; summary hits have no Details but
   corpus's membership injected so its `collection_id` filterset stays meaningful.
 
 **Decisions.**
-- New `backend/app/services/collection_visibility.py`, the one place that answers "which
+- New `backend/app/services/media_collections/collection_visibility.py`, the one place that answers "which
   collections may this caller see" for these surfaces, built on the existing
   `PermissionService` helpers (`get_accessible_collection_ids`, `collection_tenant_pred`,
   `org_scope_pred`), never a raw join. #1275 (restricted org collections,
@@ -127,7 +127,7 @@ handler or prop is missing for transcript hits; summary hits have no Details but
 
 ## Files
 
-Backend: `app/services/collection_visibility.py` (new), `app/api/endpoints/search.py`,
+Backend: `app/services/media_collections/collection_visibility.py` (new), `app/api/endpoints/search.py`,
 `app/api/endpoints/files/crud.py`, `app/schemas/search.py`,
 `app/services/search/hybrid_search_service.py` (`_collection_filter_clause`); tests
 `tests/unit/test_collection_visibility.py` (new), `tests/api/endpoints/test_search.py`,

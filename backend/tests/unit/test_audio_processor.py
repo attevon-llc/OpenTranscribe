@@ -11,8 +11,8 @@ import pytest
 from app.engine_client import errors
 from app.engine_client import media
 from app.engine_client._gen import engine_pb2 as pb
-from app.services.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
-from app.services.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
+from app.services.transcription.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
+from app.services.transcription.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
 from app.tasks.transcription import audio_processor
 
 pytestmark = pytest.mark.unit

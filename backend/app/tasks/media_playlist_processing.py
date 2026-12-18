@@ -32,14 +32,14 @@ from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.file_created_event import notify_file_created
-from app.services.media_download_playlist import DOWNLOAD_DISPATCHED_KEY
-from app.services.media_download_playlist import DOWNLOAD_DUE_AT_KEY
-from app.services.media_download_playlist import DOWNLOAD_OPTIONS_KEY
-from app.services.media_download_playlist import DOWNLOAD_STARTED_KEY
-from app.services.media_download_playlist import DOWNLOAD_TASK_ID_KEY
-from app.services.media_download_service import MediaDownloadService
+from app.services.media_sources.media_download_playlist import DOWNLOAD_DISPATCHED_KEY
+from app.services.media_sources.media_download_playlist import DOWNLOAD_DUE_AT_KEY
+from app.services.media_sources.media_download_playlist import DOWNLOAD_OPTIONS_KEY
+from app.services.media_sources.media_download_playlist import DOWNLOAD_STARTED_KEY
+from app.services.media_sources.media_download_playlist import DOWNLOAD_TASK_ID_KEY
+from app.services.media_sources.media_download_service import MediaDownloadService
+from app.services.notifications.file_created_event import notify_file_created
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.tasks.youtube_processing import process_youtube_url_task
 from app.utils.error_classification import categorize_error
 from app.utils.task_utils import update_media_file_status
@@ -77,7 +77,7 @@ def _send_playlist_notification(
         extra_data: Optional additional data to include in notification.
     """
     try:
-        from app.services.notification_service import send_task_notification
+        from app.services.notifications.notification_service import send_task_notification
 
         send_task_notification(
             user_id,
@@ -474,8 +474,8 @@ def _handle_playlist_result(
 
     # Apply collections and tags to each playlist video
     if collection_ids or tag_names:
-        from app.services.upload_prepare_queries import add_file_to_collections
-        from app.services.upload_prepare_queries import add_tags_to_file
+        from app.services.files.upload_prepare_queries import add_file_to_collections
+        from app.services.files.upload_prepare_queries import add_tags_to_file
 
         if collection_ids:
             from uuid import UUID as _UUID
@@ -495,7 +495,7 @@ def _handle_playlist_result(
         notify_file_created(user_id, media_file)
 
     # Calculate staggered delays for playlist videos
-    from app.services.youtube_rate_limiter import calculate_playlist_delays
+    from app.services.media_sources.youtube_rate_limiter import calculate_playlist_delays
 
     delays = calculate_playlist_delays(len(created_media_files))
 

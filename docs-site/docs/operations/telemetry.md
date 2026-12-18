@@ -148,7 +148,7 @@ Setting up a receiver project is covered in
 ## The source
 
 - [`TELEMETRY.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/TELEMETRY.md): the short root summary
-- `backend/app/services/telemetry.py`: the payload, the switches and the sender
+- `backend/app/services/system/telemetry.py`: the payload, the switches and the sender
 - `backend/app/tasks/telemetry.py`: the hourly check
 - `backend/app/api/endpoints/admin_telemetry.py`: the settings card's API
 - `backend/tests/unit/test_telemetry_disabled.py`: proves nothing is sent by default

@@ -2,7 +2,7 @@
 
 Every other collection-management E2E test (``test_collection_management.py``) drives the
 OWNER's browser only. `PermissionService.get_file_permission`
-(``backend/app/services/permission_service.py:106-146``) resolves a non-owner's permission
+(``backend/app/services/access/permission_service.py:106-146``) resolves a non-owner's permission
 **only** through "file is in a collection shared with the user" — there is no per-file share
 endpoint — so a second, real, non-admin account is the one setup path that reaches the
 recipient-side rendering at all. That account and the sharing sequence live in

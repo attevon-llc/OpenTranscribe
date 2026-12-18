@@ -75,7 +75,9 @@ def embedding_task_env(db_session, monkeypatch):
     # counts: it must close before the slow phase starts like every other scope.
     monkeypatch.setattr("app.services.privacy.gates.session_scope", tracker.scope)
 
-    monkeypatch.setattr("app.services.minio_service.cleanup_temp_audio", lambda file_uuid: None)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.cleanup_temp_audio", lambda file_uuid: None
+    )
 
     # --- the engine (it reads the object itself: nothing is downloaded or transcoded) ---
     engine = _FakeEngine(tracker)
@@ -96,7 +98,8 @@ def embedding_task_env(db_session, monkeypatch):
             return [{"speaker_id": sid} for sid in native_embeddings]
 
     monkeypatch.setattr(
-        "app.services.speaker_matching_service.SpeakerMatchingService", _FakeMatching
+        "app.services.speaker_matching.speaker_matching_service.SpeakerMatchingService",
+        _FakeMatching,
     )
     monkeypatch.setattr(
         "app.tasks.transcription.notifications.send_completion_notification",
@@ -428,7 +431,7 @@ def test_another_providers_speaker_detection_calls_the_vendor_outside_the_sessio
     from app.services.asr.types import ASRResult
     from app.services.asr.types import ASRSegment
     from app.services.asr.types import ASRWord
-    from app.services.pipeline_plan import DiarizerConfigInfo
+    from app.services.transcription.pipeline_plan import DiarizerConfigInfo
     from app.tasks.transcription import cloud_asr
     from app.tasks.transcription.context import TranscriptionContext
     from app.utils.encryption import encrypt_api_key

@@ -4,7 +4,7 @@
 hand-copied ``_session`` context manager, bool/int parsers over the ``get_settings_map``
 result, and a JSON ``last_result`` decode. These tests pin what callers observe through
 each service's public ``get_settings`` / ``update_settings_last_run`` so the copies can be
-folded into ``app.services.scheduled_job_settings`` without a behaviour change.
+folded into ``app.services.system.scheduled_job_settings`` without a behaviour change.
 
 DB-free on purpose: the settings map is injected, so no shared ``system_settings`` row is
 touched and no cross-worker lock ordering applies.
@@ -15,10 +15,10 @@ from __future__ import annotations
 import pytest
 
 from app.core import constants as app_constants
-from app.services import backup_config
-from app.services import directory_sync_service
-from app.services import system_settings_service
-from app.services import watch_settings_service
+from app.services.auth import directory_sync_service
+from app.services.backup import backup_config
+from app.services.system import system_settings_service
+from app.services.watch_sources import watch_settings_service
 
 
 @pytest.fixture

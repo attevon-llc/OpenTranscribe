@@ -450,7 +450,7 @@ def _register() -> None:
     # Superseded task rows (issue #1185). The counter is incremented by the recovery sweep and
     # by task creation, both in Celery workers (served on the worker's WORKER_METRICS_PORT when
     # enabled); the gauge is derived from the database at scrape time from the SAME predicate the
-    # sweep uses (app.services.task_row_supersede), so it is correct on the API process.
+    # sweep uses (app.services.jobs.task_row_supersede), so it is correct on the API process.
     task_rows_superseded_total = Counter(
         "task_rows_superseded_total",
         "Task rows marked failed with the reason 'superseded by <task id>' because a newer "
@@ -466,7 +466,7 @@ def _register() -> None:
     )
 
     # Governance audit outbox (v459, issue #1329). Derived from the database at scrape time
-    # (app.services.audit_outbox.refresh_stuck_gauge) with the predicate the relay logs by, so it
+    # (app.services.audit.audit_outbox.refresh_stuck_gauge) with the predicate the relay logs by, so it
     # is correct on the API process.
     audit_outbox_stuck_events = Gauge(
         "audit_outbox_stuck_events",

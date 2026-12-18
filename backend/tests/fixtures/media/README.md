@@ -145,7 +145,7 @@ Nothing here was invented; every key exists in the pipeline or the ORM.
   `create_speaker_mapping` returns.
 - **No display fields.** `formatted_timestamp`, `display_timestamp`, `speaker_label`,
   `resolved_speaker_name`, `computed_status`/`status_text`/`status_color` are computed at read
-  time by `app/services/formatting_service.py` and `SpeakerStatusService` and are never stored,
+  time by `app/services/files/formatting_service.py` and `SpeakerStatusService` and are never stored,
   so freezing them here would only create drift.
 
 ### The transcript text is synthetic

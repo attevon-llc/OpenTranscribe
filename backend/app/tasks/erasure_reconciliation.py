@@ -154,10 +154,10 @@ def erasure_reconciliation_sweep(self: Any) -> dict:  # bind=True signature
     """
     from app.db.session_utils import session_scope
     from app.models.erasure import ErasureLedgerEntry
-    from app.services import erasure_ledger_service as ledger
-    from app.services import scheduled_erasure_service as scheduled_erasure
-    from app.services.erasure_index_reconcile import run_index_phase
-    from app.services.erasure_org_member_rerun import rerun_state
+    from app.services.privacy import erasure_ledger_service as ledger
+    from app.services.privacy import scheduled_erasure_service as scheduled_erasure
+    from app.services.privacy.erasure_index_reconcile import run_index_phase
+    from app.services.privacy.erasure_org_member_rerun import rerun_state
 
     retried = completed = resurrected = failures = 0
     org_member_rerun = org_member_needs_review = 0
@@ -271,8 +271,8 @@ def erasure_execute_due() -> dict:
     Overlapping runs are safe: the executor locks each entry before flipping it to ``pending``.
     """
     from app.db.session_utils import session_scope
-    from app.services import erasure_notifications
-    from app.services import scheduled_erasure_service as scheduled_erasure
+    from app.services.privacy import erasure_notifications
+    from app.services.privacy import scheduled_erasure_service as scheduled_erasure
 
     result = scheduled_erasure.execute_due_requests()
     with session_scope() as db:

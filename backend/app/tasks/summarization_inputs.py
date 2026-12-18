@@ -178,7 +178,7 @@ def _load_summarization_inputs(
         RedactionNotReadyError: Detection has not cached spans yet; the caller
             defers the task.
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
     from app.utils.task_utils import create_task_record
     from app.utils.task_utils import update_task_status
 

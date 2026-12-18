@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 
 from app.models.prompt import UserSetting
-from app.services import system_settings_service
+from app.services.system import system_settings_service
 from app.tasks.transcription.finalize import apply_garbage_cleanup
 
 NOISE_40 = "x" * 40

@@ -204,7 +204,7 @@ def test_an_instance_purge_of_the_personal_scope_leaves_every_tenant(
 def test_scope_all_is_refused_in_a_multi_tenant_deployment(
     client, gov, super_admin_token_headers, opensearch, broker, monkeypatch
 ):
-    from app.services import platform_access
+    from app.services.access import platform_access
 
     tenant = seed(gov, opensearch, gov.alice, gov.org, "orgA")
     _instance_off(client, super_admin_token_headers)
@@ -232,7 +232,7 @@ def test_scope_all_deletes_everything_when_allowed(
     reindexed,
     monkeypatch,
 ):
-    from app.services import platform_access
+    from app.services.access import platform_access
 
     monkeypatch.setattr(platform_access.settings, "TENANCY_MODE", "single")
     everything = [

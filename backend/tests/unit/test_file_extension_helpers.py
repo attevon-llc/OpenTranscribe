@@ -10,7 +10,7 @@ import pytest
 
 from app.api.endpoints.files.media_delivery import _audio_passthrough
 from app.models.media import MediaFile
-from app.services.storage_recovery_service import content_type_for
+from app.services.storage.storage_recovery_service import content_type_for
 from app.utils.file_validation import validate_magic_bytes
 from app.utils.media_types import file_extension
 

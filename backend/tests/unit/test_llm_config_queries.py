@@ -6,7 +6,7 @@ from datetime import UTC
 from datetime import datetime
 
 from app.models.user_llm_settings import UserLLMSettings
-from app.services import llm_config_queries as q
+from app.services.llm import llm_config_queries as q
 
 
 def _config(db_session, user, name, **fields):

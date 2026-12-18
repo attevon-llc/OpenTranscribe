@@ -19,7 +19,7 @@ from fastapi import status
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.services import system_settings_service
+from app.services.system import system_settings_service
 
 
 def _file(db_session, owner, **overrides) -> MediaFile:

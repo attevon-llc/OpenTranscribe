@@ -27,9 +27,9 @@ from app.core.redis import get_request_redis
 from app.db.base import get_db
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_route_queries import waveform_candidates
-from app.services.file_route_queries import waveform_counts
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.files.file_route_queries import waveform_candidates
+from app.services.files.file_route_queries import waveform_counts
 from app.tasks.waveform_generation import trigger_waveform_generation
 
 from .crud import get_media_file_by_uuid

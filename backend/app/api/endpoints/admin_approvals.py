@@ -47,9 +47,9 @@ from app.models.user import User
 from app.schemas.approval import ApprovalDecisionRequest
 from app.schemas.approval import ApprovalDecisionResponse
 from app.schemas.approval import PendingAccountPage
-from app.services.account_security_service import revoke_all_sessions
-from app.services.user_queries import list_users_by_approval_status
-from app.services.uuid_helpers import get_user_by_uuid
+from app.services.access.uuid_helpers import get_user_by_uuid
+from app.services.accounts.account_security_service import revoke_all_sessions
+from app.services.accounts.user_queries import list_users_by_approval_status
 
 logger = logging.getLogger(__name__)
 

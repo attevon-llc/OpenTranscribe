@@ -93,8 +93,8 @@ def test_a_key_is_presented_exactly_as_the_auth_scheme_says(provider: LLMProvide
 
 @pytest.mark.parametrize("provider", ALL)
 def test_every_http_provider_has_a_stream_parser(provider: LLMProvider) -> None:
-    from app.services.llm_stream import _DIALECT_PARSERS
-    from app.services.llm_stream import get_stream_parser
+    from app.services.llm.llm_stream import _DIALECT_PARSERS
+    from app.services.llm.llm_stream import get_stream_parser
 
     entry = spec(provider)
     if entry.stream_dialect is StreamDialect.SDK:
@@ -106,14 +106,14 @@ def test_every_http_provider_has_a_stream_parser(provider: LLMProvider) -> None:
 
 
 def test_parsers_cover_every_http_dialect() -> None:
-    from app.services.llm_stream import _DIALECT_PARSERS
+    from app.services.llm.llm_stream import _DIALECT_PARSERS
 
     assert set(_DIALECT_PARSERS) == set(StreamDialect) - {StreamDialect.SDK}
 
 
 @pytest.mark.parametrize("provider", ALL)
 def test_stream_usage_option_follows_the_spec(provider: LLMProvider) -> None:
-    from app.services.llm_stream import apply_stream_payload
+    from app.services.llm.llm_stream import apply_stream_payload
 
     payload = apply_stream_payload({"model": "m"}, provider.value)
     assert payload["stream"] is True

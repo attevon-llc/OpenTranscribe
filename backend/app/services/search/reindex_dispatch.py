@@ -144,7 +144,7 @@ def _report_queued(file_id: int, db: Session | None) -> None:
     """The file's search index is outstanding again until the queued rebuild reports."""
     from app.core.enums import PostProcessingState
     from app.core.enums import PostProcessingTask
-    from app.services import post_processing_status
+    from app.services.files import post_processing_status
 
     post_processing_status.report(
         PostProcessingTask.SEARCH_INDEXING, PostProcessingState.QUEUED, file_id=file_id, db=db

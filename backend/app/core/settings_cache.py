@@ -76,7 +76,7 @@ def cached_get(db: Any, key: str, default: str | None = None) -> str | None:
         The cached/fetched string value, or ``default`` when not present.
     """
     # Import locally to avoid an import cycle (the service imports this module).
-    from app.services.system_settings_service import _db_get_setting
+    from app.services.system.system_settings_service import _db_get_setting
 
     if _bypass():
         return _db_get_setting(db, key, default)

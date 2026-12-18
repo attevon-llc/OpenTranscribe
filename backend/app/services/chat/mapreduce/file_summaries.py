@@ -329,7 +329,7 @@ def scope_digest_hits(
         return DigestScopeHits([], {"files_without_artifacts": 0, "files_no_content": 0})
     from app.models.file_facts import FileFacts
     from app.models.media import MediaFile
-    from app.services.file_availability import available_pred
+    from app.services.files.file_availability import available_pred
     from app.services.search.chunk_retrieval import ChunkHit
 
     columns: list[Any] = [MediaFile.id, MediaFile.uuid, MediaFile.title, FileFacts.digest]

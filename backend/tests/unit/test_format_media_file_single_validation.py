@@ -21,8 +21,8 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.user import User
 from app.schemas.media import MediaFile as MediaFileSchema
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.formatting_service import FormattingService
+from app.services.files.formatting_service import FormattingService
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
 
 
 def _reference_two_pass(media_file, speakers=None) -> MediaFileSchema:

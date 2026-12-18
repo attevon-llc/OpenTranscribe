@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.websockets import WebSocketDisconnect
 
-from app.services import ws_admission
+from app.services.notifications import ws_admission
 from tests.fixtures.ws_handshake import access_token
 from tests.fixtures.ws_handshake import authenticate_frame
 from tests.fixtures.ws_handshake import cookie_header

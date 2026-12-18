@@ -8,9 +8,9 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from app.services.llm_service import LLMConfigFailure
-from app.services.llm_service import LLMConfigurationError
-from app.services.llm_service import LLMService
+from app.services.llm.llm_service import LLMConfigFailure
+from app.services.llm.llm_service import LLMConfigurationError
+from app.services.llm.llm_service import LLMService
 
 
 def _db_error() -> OperationalError:

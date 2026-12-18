@@ -19,8 +19,8 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services import tag_tenant_repair
-from app.services.tag_tenant_repair import repair_cross_tenant_file_tags
+from app.services.tags import tag_tenant_repair
+from app.services.tags.tag_tenant_repair import repair_cross_tenant_file_tags
 
 
 @pytest.fixture

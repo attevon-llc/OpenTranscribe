@@ -16,9 +16,9 @@ from opensearchpy.exceptions import OpenSearchException
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
-from app.services.org_content_transfer import RESTAMP_TASK
-from app.services.org_content_transfer import RestampIncompleteError
-from app.services.org_content_transfer import restamp_documents
+from app.services.organizations.org_content_transfer import RESTAMP_TASK
+from app.services.organizations.org_content_transfer import RestampIncompleteError
+from app.services.organizations.org_content_transfer import restamp_documents
 
 
 @celery_app.task(

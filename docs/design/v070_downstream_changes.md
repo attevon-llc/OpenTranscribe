@@ -26,7 +26,7 @@ for it to be added rather than relying on it silently.
 | Old path | New path | Notes |
 |---|---|---|
 | `app.core.constants.CeleryQueues` | `app.core.queues.CeleryQueues` | Same class. The queue-routing helpers (`gpu_preferred_queue`, the `*Priority` classes) live beside it. |
-| `app.services.task_detection_service.RECOVERED_AFTER_STUCK` | `app.core.task_config.RECOVERED_AFTER_STUCK` | Same string value. |
+| `app.services.task_detection_service.RECOVERED_AFTER_STUCK` | `app.core.task_config.RECOVERED_AFTER_STUCK` | Same string value. <!-- move-map: keep --> |
 | `app.core.constants.DEFAULT_CHAT_*` | `app.core.chat_defaults.DEFAULT_CHAT_*` | All 34 chat defaults, same names and values. |
 | `app.auth.audit.query_audit_logs` | `app.auth.audit_query.query_audit_logs` | Same keyword-only signature. `app.auth.audit` keeps the writer (`AuditLogger`, `audit_logger`). |
 | `app.auth.dependencies._get_client_info` | `app.api.endpoints.auth.lifecycle_gates._get_client_info` | Private helper. Extensions should call the public `app.utils.client_ip.resolve_client_ip(request)` and read the `User-Agent` header themselves. |

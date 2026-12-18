@@ -19,7 +19,7 @@ from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import exclude_open_live_files
-from app.services import system_settings_service
+from app.services.system import system_settings_service
 from app.utils.error_classification import ErrorCategory
 from app.utils.file_retry import reset_file_for_retry
 from app.utils.task_cancel import cancel_active_task
@@ -167,7 +167,7 @@ def _promote_if_transcribed(db: Session, file: MediaFile) -> bool:
     The write goes through ``apply_processing_status`` so a file under takedown keeps showing
     QUARANTINED. Returns False, changing nothing, when there is no transcript.
     """
-    from app.services.takedown_service import apply_processing_status
+    from app.services.takedown.takedown_service import apply_processing_status
 
     if not _has_transcript(db, int(file.id)):
         return False
@@ -306,8 +306,8 @@ def recover_stuck_file(db: Session, file_id: int) -> bool:
         # with no live task), but a direct `media_file.status =` here would be the
         # same footgun issue #824 was about if that ever changes.
         if media_file.transcript_segments:
-            from app.services.takedown_service import apply_processing_status
-            from app.services.takedown_service import stamp_completion_time
+            from app.services.takedown.takedown_service import apply_processing_status
+            from app.services.takedown.takedown_service import stamp_completion_time
 
             apply_processing_status(media_file, FileStatus.COMPLETED)
             stamp_completion_time(media_file, datetime.now(UTC))

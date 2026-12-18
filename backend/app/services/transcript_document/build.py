@@ -26,22 +26,22 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.services.file_availability import exclude_unavailable
+from app.services.files.file_availability import exclude_unavailable
 from app.services.redaction.export_policy import export_masking_is_pending
 from app.services.redaction.export_policy import resolve_export_reveal
 from app.services.redaction.reveal_audit import audit_unredacted_reveal
-from app.services.takedown_service import is_review_admin
+from app.services.takedown.takedown_service import is_review_admin
 from app.services.transcript_document.blocks import build_blocks
 from app.services.transcript_document.model import Block
 from app.services.transcript_document.model import DocumentLabels
 from app.services.transcript_document.model import DocumentMeta
 from app.services.transcript_document.model import DocumentOptions
 from app.services.transcript_document.model import PageSpec
-from app.services.transcript_export_turns import comment_rows_from
-from app.services.transcript_export_turns import group_turns
-from app.services.transcript_export_turns import masked_segments
-from app.services.transcript_export_turns import speaker_namer
-from app.services.transcript_export_turns import voiceprint_names_for
+from app.services.transcripts.transcript_export_turns import comment_rows_from
+from app.services.transcripts.transcript_export_turns import group_turns
+from app.services.transcripts.transcript_export_turns import masked_segments
+from app.services.transcripts.transcript_export_turns import speaker_namer
+from app.services.transcripts.transcript_export_turns import voiceprint_names_for
 from app.utils.download_names import download_base_name
 
 if TYPE_CHECKING:

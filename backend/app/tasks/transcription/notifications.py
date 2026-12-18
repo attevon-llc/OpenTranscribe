@@ -9,8 +9,8 @@ from app.db.session_utils import session_or_own
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.file_progress import clear_frame
-from app.services.file_progress import store_frame
+from app.services.files.file_progress import clear_frame
+from app.services.files.file_progress import store_frame
 from app.utils.websocket_notify import send_ws_event_for_file
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ def _invalidate_user_files(user_id: int) -> None:
     path would leave a stale cached view of a now-hidden file.
     """
     try:
-        from app.services.redis_cache_service import redis_cache
+        from app.services.system.redis_cache_service import redis_cache
 
         redis_cache.invalidate_user_files(user_id)
     except _NOTIFY_ERRORS:
@@ -97,7 +97,7 @@ def send_notification_via_redis(
     try:
         # Checked BEFORE the metadata load below, so a quarantined file's
         # filename is never even read off the DB for this purpose (issue #908).
-        from app.services.file_availability import is_notification_suppressed
+        from app.services.files.file_availability import is_notification_suppressed
 
         if is_notification_suppressed(file_id, user_id):
             # The notification itself is withheld, but the gallery/status page
@@ -186,7 +186,7 @@ def send_notification_with_retry(
             # between each, then logging an "after 3 attempts" error, fired on
             # every progress tick of every quarantined file for no reason: the
             # send was never going to succeed, because it was never meant to.
-            from app.services.file_availability import is_notification_suppressed
+            from app.services.files.file_availability import is_notification_suppressed
 
             if is_notification_suppressed(file_id, user_id):
                 logger.debug(
@@ -264,7 +264,7 @@ def send_transcript_ready_notification(user_id: int, file_id: int) -> None:
     try:
         # Checked before the metadata load, same as send_notification_via_redis —
         # a quarantined file's filename is never read off the DB for this purpose.
-        from app.services.file_availability import is_notification_suppressed
+        from app.services.files.file_availability import is_notification_suppressed
 
         if is_notification_suppressed(file_id, user_id):
             logger.debug(f"transcript_ready notification suppressed for file {file_id}")
@@ -328,7 +328,7 @@ def send_completion_notification(
         # Hoisted above the file_data assembly (issue #908): a quarantined
         # file's title/author/thumbnail must never be read off the DB for
         # this purpose, matching the other two notifications in this module.
-        from app.services.file_availability import is_notification_suppressed
+        from app.services.files.file_availability import is_notification_suppressed
 
         if is_notification_suppressed(file_id, user_id):
             logger.debug(f"file_updated notification suppressed for file {file_id}")
@@ -339,7 +339,7 @@ def send_completion_notification(
             media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
             if media_file:
                 # Import formatting service to include display_status
-                from app.services.formatting_service import FormattingService
+                from app.services.files.formatting_service import FormattingService
 
                 # Create file data for gallery update with all formatted fields
                 file_data = {
@@ -403,7 +403,7 @@ def send_error_notification(user_id: int, file_id: int, error_message: str) -> N
     exception themselves; a raw message passed here is logged at ERROR with the file id.
     """
     clear_frame(file_id)
-    from app.services.error_categorization_service import ErrorCategorizationService
+    from app.services.transcription.error_categorization_service import ErrorCategorizationService
 
     logger.error(f"Transcription failed for file {file_id}: {error_message}")
     info = ErrorCategorizationService.get_error_info(error_message)

@@ -17,7 +17,7 @@ from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerMatch
 from app.models.speaker import SpeakerProfile
-from app.services.speaker_matching_service import SpeakerMatchingService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.tasks.transcription.speaker_processor import create_or_get_speaker
 
 ORG_PURGE = "/api/org-admin/policy/purge"

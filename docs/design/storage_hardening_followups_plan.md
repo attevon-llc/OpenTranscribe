@@ -127,7 +127,7 @@ The migration test in 4.3 covers the legacy data.
 ## 4. Fix, in order
 
 ### 4.1 Per-row URL-import thumbnail key (S1)
-`backend/app/services/media_download_service.py`:
+`backend/app/services/media_sources/media_download_service.py`:
 - `_download_media_thumbnail_sync(self, media_info, user_id)` becomes
   `(self, media_info, user_id, media_file_id: int)`; key
   `f"user_{user_id}/file_{media_file_id}/thumbnail.jpg"`. Drop `video_id` / `extractor` from the

@@ -33,11 +33,11 @@ from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
 from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineBusyError
-from app.services import post_processing_status
-from app.services.speaker_attribute_settings import SpeakerAttributeFlags
-from app.services.speaker_gender import GenderVerdict
-from app.services.speaker_gender import classify_speakers
-from app.services.speaker_gender import store_verdicts
+from app.services.files import post_processing_status
+from app.services.speakers.speaker_attribute_settings import SpeakerAttributeFlags
+from app.services.speakers.speaker_gender import GenderVerdict
+from app.services.speakers.speaker_gender import classify_speakers
+from app.services.speakers.speaker_gender import store_verdicts
 from app.utils.websocket_notify import send_ws_event_for_file
 
 if TYPE_CHECKING:
@@ -58,7 +58,7 @@ def _is_speaker_attribute_detection_enabled(user_id: int) -> bool:
 
     Resolution order: User setting > System setting > .env > default (True).
     """
-    from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
+    from app.services.speakers.speaker_attribute_settings import resolve_speaker_attribute_flags
 
     with session_scope() as db:
         return resolve_speaker_attribute_flags(db, user_id).detection_enabled
@@ -72,8 +72,10 @@ def _gender_gate(user_id: int, file_uuid: str) -> SpeakerAttributeFlags | None:
     switched gender off OR a higher privacy layer (platform, instance, organization) forbids
     it; ``gender_locked_by`` names that layer. A policy that cannot be read denies.
     """
-    from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.speakers.speaker_attribute_settings import (
+        resolve_speaker_attribute_flags_for_file,
+    )
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -124,7 +126,7 @@ def _resolve_file_id_for_tracking(file_uuid: str) -> int | None:
     routine "file not found" outcome is still handled and returned by
     ``_detect_speaker_attributes`` regardless.
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     try:
         with session_scope() as db:
@@ -191,14 +193,14 @@ def _update_attr_task(
 
 def _auto_speaker_identification_enabled(user_id: int) -> bool:
     """User's ``auto_llm_speaker_identification`` switch (user > system default > True)."""
-    from app.services.auto_llm_settings import resolve_auto_llm_flags
+    from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
 
     with session_scope() as db:
         return resolve_auto_llm_flags(db, user_id).speaker_identification
 
 
 def _owner_of_file(file_uuid: str) -> int | None:
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -405,7 +407,7 @@ def _load_detection_inputs(file_uuid: str) -> dict | None:
     """
     from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -503,7 +505,9 @@ def _detect_speaker_attributes(file_uuid: str, user_id: int, task_id: str) -> di
     product, and it consumes a pool connection for as long as it lives.
     """
     from app.models.speaker import Speaker
-    from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
+    from app.services.speakers.speaker_attribute_settings import (
+        resolve_speaker_attribute_flags_for_file,
+    )
 
     try:
         if not _is_speaker_attribute_detection_enabled(user_id):

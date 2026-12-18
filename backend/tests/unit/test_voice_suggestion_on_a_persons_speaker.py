@@ -38,9 +38,9 @@ from app.services.privacy.purge_voiceprints import VoiceprintTargets
 from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.speaker_provenance_view import ProvenanceViewer
-from app.services.speaker_provenance_view import attach_speaker_provenance
-from app.services.speaker_rename_tracker import SpeakerRenameTracker
+from app.services.speakers.speaker_provenance_view import ProvenanceViewer
+from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
+from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 from app.utils import speaker_identity_source as ids
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.speaker_cleanup_seams import make_file
@@ -159,7 +159,7 @@ def _suggestion(speaker: Speaker) -> tuple[Any, Any, Any, Any]:
 def test_a_re_run_voice_match_records_no_suggestion_on_a_person_verified_speaker(
     db_session, normal_user, monkeypatch
 ):
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     person, control = _verified_and_control(db_session, normal_user)
     svc = SpeakerMatchingService(db_session)
@@ -188,7 +188,7 @@ def test_a_re_run_voice_match_records_no_suggestion_on_a_person_verified_speaker
 def test_a_matched_speaker_gets_a_suggestion_only_if_nobody_vouched_or_the_match_takes_over(
     db_session, normal_user, auto_accept
 ):
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     person, control = _verified_and_control(db_session, normal_user)
     match = {
@@ -202,7 +202,7 @@ def test_a_matched_speaker_gets_a_suggestion_only_if_nobody_vouched_or_the_match
     with (
         patch("app.services.speaker_matching.match_handling.add_speaker_embedding"),
         patch.object(SpeakerMatchingService, "find_and_store_speaker_matches"),
-        patch("app.services.speaker_rename_tracker.SpeakerRenameTracker.record"),
+        patch("app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.record"),
     ):
         for speaker in (person, control):
             svc._handle_speaker_match(
@@ -223,7 +223,7 @@ def test_a_matched_speaker_gets_a_suggestion_only_if_nobody_vouched_or_the_match
 def test_the_batch_script_records_no_suggestion_on_a_person_verified_speaker(
     db_session, normal_user, monkeypatch
 ):
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     script = importlib.import_module("app.scripts.batch_speaker_matching")
     person, control = _verified_and_control(db_session, normal_user)
@@ -246,7 +246,7 @@ def test_the_batch_script_records_no_suggestion_on_a_person_verified_speaker(
         patch.object(
             SpeakerMatchingService, "find_and_store_speaker_matches", side_effect=only_mine
         ),
-        patch("app.services.speaker_rename_tracker.SpeakerRenameTracker.record"),
+        patch("app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.record"),
     ):
         script.batch_process_speaker_matches()
     db_session.expire_all()

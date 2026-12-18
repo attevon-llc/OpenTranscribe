@@ -94,7 +94,7 @@ in MinIO (substitute that file's object key):
 
 ```bash
 docker compose exec -T celery-worker python -c \
-  "from app.services.minio_service import download_file_to_path; \
+  "from app.services.storage.minio_service import download_file_to_path; \
    download_file_to_path('<object-key>.mp4','/tmp/karp_src.mp4')"
 docker compose exec -T celery-worker bash -lc \
   'ffmpeg -y -i /tmp/karp_src.mp4 -ar 16000 -ac 1 -t 600 /tmp/karpathy_10m.wav && \

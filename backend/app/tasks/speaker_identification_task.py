@@ -33,22 +33,22 @@ from app.db.session_utils import session_scope
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services.file_provenance import llm_facts
-from app.services.file_provenance import record_stage
-from app.services.llm_budget import refusal_of
-from app.services.llm_service import LLMConfigurationError
-from app.services.llm_service import LLMService
-from app.services.llm_usage import llm_usage_run
-from app.services.metadata_speaker_extractor import MetadataSpeakerExtractor
-from app.services.metadata_speaker_extractor import build_cross_reference_context
-from app.services.metadata_speaker_extractor import cross_reference_attributes
-from app.services.permission_service import org_scope_pred
-from app.services.post_processing_status import tracks_post_processing
+from app.services.access.permission_service import org_scope_pred
+from app.services.files.file_provenance import llm_facts
+from app.services.files.file_provenance import record_stage
+from app.services.files.post_processing_status import tracks_post_processing
+from app.services.llm.llm_budget import refusal_of
+from app.services.llm.llm_service import LLMConfigurationError
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_usage import llm_usage_run
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import defer_for_redaction
 from app.services.redaction.llm_guard import ensure_prepared_for
 from app.services.redaction.llm_guard import planned_llm_egress
 from app.services.redaction.llm_guard import resolve_llm_masking
+from app.services.speakers.metadata_speaker_extractor import MetadataSpeakerExtractor
+from app.services.speakers.metadata_speaker_extractor import build_cross_reference_context
+from app.services.speakers.metadata_speaker_extractor import cross_reference_attributes
 from app.utils.speaker_identity_detail import llm_detail
 from app.utils.speaker_identity_source import record_suggestion
 from app.utils.task_utils import task_error_text
@@ -324,8 +324,8 @@ def _store_speaker_predictions(
     explicit commit, so the label is reconciled if the rule above ever changes
     what a write moves.
     """
-    from app.services.speaker_identity_rules import blocked_profile_names
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_identity_rules import blocked_profile_names
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
     from app.utils.speaker_labels import canonical_speaker_label_for_row
     from app.utils.speaker_labels import is_embedding_suggestion_source
 
@@ -406,7 +406,9 @@ def _gender_cross_reference_context(
     the machine depends on the provider that will receive it, which is only known once the
     provider call is made. See :func:`_with_gender_context`.
     """
-    from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
+    from app.services.speakers.speaker_attribute_settings import (
+        resolve_speaker_attribute_flags_for_file,
+    )
 
     try:
         if not resolve_speaker_attribute_flags_for_file(db, file_id).gender_prediction_allowed:
@@ -486,7 +488,7 @@ def _load_identification_inputs(file_uuid: str, task_id: str) -> dict[str, Any]:
     """
     from sqlalchemy.orm import joinedload
 
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
     from app.utils.task_utils import create_task_record
     from app.utils.task_utils import update_task_status
 

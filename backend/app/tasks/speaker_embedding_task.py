@@ -28,8 +28,8 @@ from app.services.engine_roles.unavailable import role_unavailable
 from app.services.engine_roles.waiting import WaitingState
 from app.services.engine_roles.waiting import mark_waiting
 from app.services.engine_roles.waiting import waiting_message
-from app.services.file_provenance import record_stage
-from app.services.file_provenance import voiceprint_facts
+from app.services.files.file_provenance import record_stage
+from app.services.files.file_provenance import voiceprint_facts
 from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
@@ -90,7 +90,7 @@ def _load_speaker_embedding_inputs(file_uuid: str, task_id: str) -> dict:
     transaction inside the slow phase and reintroduce the leak this split exists
     to remove.
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
     from app.utils.task_utils import create_task_record
     from app.utils.task_utils import update_task_status
 
@@ -167,9 +167,9 @@ def _extract_aggregated_embeddings(inputs: dict) -> dict:
     import numpy as np
 
     from app.core.config import settings
-    from app.services.voiceprint_extractor import AudioSource
-    from app.services.voiceprint_extractor import SpeakerTurn
-    from app.services.voiceprint_extractor import get_voiceprint_extractor
+    from app.services.speakers.voiceprint_extractor import AudioSource
+    from app.services.speakers.voiceprint_extractor import SpeakerTurn
+    from app.services.speakers.voiceprint_extractor import get_voiceprint_extractor
 
     turns = [
         SpeakerTurn(speaker=str(seg["speaker_id"]), start=seg["start"], end=seg["end"])
@@ -209,8 +209,8 @@ def _match_and_finalize_embeddings(
     once, here. It is not after a post stage: ``rediarize_task`` already completed and
     metered the run, so this stage only matches.
     """
-    from app.services.permission_service import PermissionService
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.access.permission_service import PermissionService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
     from app.utils.task_utils import update_task_status
 
     file_id = inputs["file_id"]
@@ -303,7 +303,7 @@ def _skip_stage(
     completes and meters the parent run when this stage is its terminus, tells the user, and
     releases the temp audio. Reports ``skipped``, never ``success``.
     """
-    from app.services.minio_service import cleanup_temp_audio
+    from app.services.storage.minio_service import cleanup_temp_audio
     from app.utils.task_utils import update_task_status
 
     file_id = inputs["file_id"]
@@ -362,7 +362,7 @@ def extract_speaker_embeddings_task(
         closes_pipeline: Whether this stage is the run's completion terminus (completes and
             meters the parent task). False after a post stage, which already did both.
     """
-    from app.services.minio_service import cleanup_temp_audio
+    from app.services.storage.minio_service import cleanup_temp_audio
     from app.utils.task_utils import update_task_status
 
     task_id = self.request.id
@@ -476,7 +476,7 @@ def _wait_for_voiceprint_engine(
     closed as completed meanwhile (its transcript is saved, only the voiceprints are late).
     The engine reads the media object itself, so the re-run needs no temp audio.
     """
-    from app.services.minio_service import cleanup_temp_audio
+    from app.services.storage.minio_service import cleanup_temp_audio
     from app.utils.task_utils import update_task_status
 
     attempt = int(task.request.retries)
@@ -509,7 +509,7 @@ def _fail_embedding_task(
     e: Exception,
 ) -> dict:
     """Record the voiceprint stage as failed, release its temp WAV and close the run."""
-    from app.services.minio_service import cleanup_temp_audio
+    from app.services.storage.minio_service import cleanup_temp_audio
     from app.utils.task_utils import update_task_status
 
     with contextlib.suppress(Exception), session_scope() as db:

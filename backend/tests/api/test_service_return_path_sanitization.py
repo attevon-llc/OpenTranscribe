@@ -142,11 +142,13 @@ def test_purge_media_file_failure_never_leaks_exception_text(
     # Since #1101 the only purge a DELETE request runs itself is a cancelled (PENDING)
     # upload; every other delete moves the file to the trash, destroyed later by a task.
     monkeypatch.setattr(
-        "app.services.multipart_upload.abort_uploads_for_object", lambda *_a, **_k: None
+        "app.services.files.multipart_upload.abort_uploads_for_object", lambda *_a, **_k: None
     )
     # The bytes never landed: without this the answer depends on whether object storage is
     # reachable, and an unreachable one reads as a finished upload, which is trashed (204).
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", lambda *_a: None)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.object_exists_and_size", lambda *_a: None
+    )
     media_file = _make_file(db_session, normal_user, status="pending")
 
     def _raise(*_args, **_kwargs):
@@ -274,7 +276,7 @@ def test_bulk_tag_flush_failure_never_leaks_exception_text(
         if (
             caller is not None
             and caller.f_code.co_name == "change"
-            and caller.f_globals.get("__name__") == "app.services.tag_bulk"
+            and caller.f_globals.get("__name__") == "app.services.tags.tag_bulk"
         ):
             raise RuntimeError(f"flush failed against {PATH_SENTINEL}")
         return _real_flush(*args, **kwargs)
@@ -320,9 +322,9 @@ def test_llm_validate_connection_never_leaks_the_endpoint_host(
     """
     from types import SimpleNamespace
 
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     def _fake_create_from_settings(*_args, **_kwargs):
         return LLMService(
@@ -361,9 +363,9 @@ def test_llm_validate_connection_never_leaks_the_endpoint_host(
 def test_combine_sections_failure_never_leaks_exception_text(
     db_session, normal_user, user_token_headers, client, monkeypatch, caplog
 ):
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
-    from app.services.llm_types import LLMProvider
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMProvider
 
     media_file = _make_file(db_session, normal_user)
 
@@ -451,7 +453,7 @@ def test_recover_task_redispatch_failure_never_leaks_exception_text(
     db_session.add(task)
     db_session.commit()
 
-    from app.services import task_recovery_service
+    from app.services.jobs import task_recovery_service
 
     monkeypatch.setattr(
         task_recovery_service.task_recovery_service,

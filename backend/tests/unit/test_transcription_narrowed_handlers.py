@@ -147,7 +147,7 @@ def test_notification_redis_outage_logs_traceback(monkeypatch, caplog):
         lambda _f: {"file_uuid": "u", "filename": "f", "content_type": "c", "file_size": 1},
     )
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed", lambda *a: False
+        "app.services.files.file_availability.is_notification_suppressed", lambda *a: False
     )
 
     def down(*a, **k):

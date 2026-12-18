@@ -22,7 +22,7 @@ import pytest
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.topic import TopicSuggestion
-from app.services.hold_guard import frozen_states
+from app.services.holds.hold_guard import frozen_states
 from app.tasks.hold_skip import SKIPPED_LEGAL_HOLD
 
 
@@ -233,7 +233,7 @@ def test_the_auto_label_backlog_leaves_held_files_out(scoped, normal_user):
 
 
 def test_auto_apply_writes_nothing_to_a_frozen_file(scoped, normal_user, monkeypatch):
-    from app.services.auto_label_service import AutoLabelService
+    from app.services.tags.auto_label_service import AutoLabelService
 
     held = _file(scoped, normal_user, held=True)
     suggestion = TopicSuggestion(
@@ -245,7 +245,7 @@ def test_auto_apply_writes_nothing_to_a_frozen_file(scoped, normal_user, monkeyp
     scoped.add(suggestion)
     scoped.commit()
     service = AutoLabelService(scoped)
-    _trip(monkeypatch, "app.services.auto_label_service.attach")
+    _trip(monkeypatch, "app.services.tags.auto_label_service.attach")
 
     result = service.auto_apply_suggestions(held, suggestion, normal_user.id)
 

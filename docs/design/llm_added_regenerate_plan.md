@@ -154,7 +154,7 @@ with its own UX and tests, not a small addition to this fix, and it must never r
 ## File list
 
 Backend
-- `backend/app/services/ai_insights_companion.py` (new) — the decision + guard + dispatch.
+- `backend/app/services/summaries/ai_insights_companion.py` (new) — the decision + guard + dispatch.
 - `backend/app/api/endpoints/summarization.py` — call it after the summary dispatch, return
   `topic_extraction`.
 - `backend/tests/api/test_summarize_topic_companion.py` (new) — the API tests below.

@@ -40,15 +40,15 @@ from app.auth.audit_events import AuditOutcome
 from app.core.prompt_content_types import SELECTABLE_CONTENT_TYPES
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
-from app.services.request_context import RequestContext
-from app.services.summary_prompt_queries import clear_active_prompt_settings
-from app.services.summary_prompt_queries import get_active_prompt_setting
-from app.services.summary_prompt_queries import linked_collection_rows
-from app.services.summary_prompt_queries import list_prompts_page
-from app.services.summary_prompt_queries import prompt_by_id_matching
-from app.services.summary_prompt_queries import prompts_for_content_type
-from app.services.summary_prompt_queries import users_by_id
-from app.services.uuid_helpers import get_prompt_by_uuid
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_prompt_by_uuid
+from app.services.summaries.summary_prompt_queries import clear_active_prompt_settings
+from app.services.summaries.summary_prompt_queries import get_active_prompt_setting
+from app.services.summaries.summary_prompt_queries import linked_collection_rows
+from app.services.summaries.summary_prompt_queries import list_prompts_page
+from app.services.summaries.summary_prompt_queries import prompt_by_id_matching
+from app.services.summaries.summary_prompt_queries import prompts_for_content_type
+from app.services.summaries.summary_prompt_queries import users_by_id
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

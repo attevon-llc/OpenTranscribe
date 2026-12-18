@@ -18,7 +18,7 @@ from collections.abc import Callable
 import httpx
 
 from app.core.constants import PYANNOTE_DEFAULT_DIARIZATION_MODEL
-from app.services.pipeline_plan import PYANNOTE_AI
+from app.services.transcription.pipeline_plan import PYANNOTE_AI
 
 from .base import DiarizationProvider
 from .types import DiarizeConfig

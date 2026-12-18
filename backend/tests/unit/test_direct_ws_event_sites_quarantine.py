@@ -35,7 +35,7 @@ import pytest
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.speaker_gender import GenderVerdict
+from app.services.speakers.speaker_gender import GenderVerdict
 from tests.unit._request_session import bridge_own_session
 
 
@@ -182,7 +182,7 @@ class TestSpeakerClusteringWiring:
         monkeypatch.setattr(sc, "send_ws_event_for_file", _capture)
         monkeypatch.setattr(sc, "session_scope", lambda: _yield_session(db))
         monkeypatch.setattr(
-            "app.services.speaker_clustering_service.SpeakerClusteringService"
+            "app.services.clustering.speaker_clustering_service.SpeakerClusteringService"
             ".cluster_speakers_for_file",
             lambda self, media_file_id, user_id: [1, 2],
         )
@@ -206,7 +206,7 @@ class TestSpeakerClusteringWiring:
 
 class TestFileCreatedSite:
     def test_file_created_is_suppressed_for_a_quarantined_file(self, bridge_session, monkeypatch):
-        from app.services.file_created_event import notify_file_created
+        from app.services.notifications.file_created_event import notify_file_created
 
         db = bridge_session
         owner = _mk_user(db)
@@ -223,7 +223,7 @@ class TestFileCreatedSite:
         assert sent == []
 
     def test_file_created_is_delivered_for_a_clean_file(self, bridge_session, monkeypatch):
-        from app.services.file_created_event import notify_file_created
+        from app.services.notifications.file_created_event import notify_file_created
 
         db = bridge_session
         owner = _mk_user(db)

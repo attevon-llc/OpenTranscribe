@@ -30,17 +30,17 @@ from app.core.exceptions import StorageUnavailableError
 from app.db.session_utils import session_scope
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
-from app.services.minio_service import delete_file
-from app.services.minio_service import ensure_bucket_exists
-from app.services.minio_service import minio_client
-from app.services.minio_service import storage_failure
 from app.services.privacy import export_queries
 from app.services.privacy.export import builder
 from app.services.privacy.export import service
 from app.services.privacy.export.archive_schema import as_scope
 from app.services.privacy.export.collect import ExportTarget
 from app.services.privacy.export.writer import ExportTooLargeError
+from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.minio_service import delete_file
+from app.services.storage.minio_service import ensure_bucket_exists
+from app.services.storage.minio_service import minio_client
+from app.services.storage.minio_service import storage_failure
 
 logger = logging.getLogger(__name__)
 

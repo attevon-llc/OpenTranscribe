@@ -14,7 +14,7 @@ from sqlalchemy.exc import OperationalError
 from app.api.endpoints.files.bulk_action_handlers import _handle_identify_speakers_action
 from app.api.endpoints.files.bulk_action_handlers import _handle_summarize_action
 
-RESOLVE = "app.services.llm_service.LLMService._resolve_user_llm_settings"
+RESOLVE = "app.services.llm.llm_service.LLMService._resolve_user_llm_settings"
 UNREADABLE = "AI provider settings could not be read. Try again in a moment."
 LEAK_MARKER = "SELECT secret_column FROM user_llm_settings"
 

@@ -26,7 +26,7 @@ from app.models.collection import CollectionMember
 from app.models.sharing import CollectionShare
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
 
 def _word(label: str = "ta") -> str:

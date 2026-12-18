@@ -18,7 +18,7 @@ from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.services.hold_guard import LEGAL_HOLD_ERROR_CODE
+from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
 
 
 def _file(db_session, owner, *, held: bool, summary: bool = False) -> MediaFile:

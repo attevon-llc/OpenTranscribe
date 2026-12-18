@@ -38,8 +38,8 @@ from app.core.exceptions import EmailTransientError
 from app.core.security import get_password_hash
 from app.models.invitation import UserInvitation
 from app.models.user import User
-from app.services.email_service import EmailDeliveryError
-from app.services.email_service import email_service
+from app.services.auth.email_service import EmailDeliveryError
+from app.services.auth.email_service import email_service
 from app.utils.identity_email import normalize_identity_email
 
 logger = logging.getLogger(__name__)

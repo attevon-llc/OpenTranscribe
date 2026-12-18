@@ -3,7 +3,7 @@
 A growing set of LLM providers stream their intermediate reasoning/"thinking"
 separately from the final answer (vLLM's ``reasoning_content``, Anthropic's
 extended thinking, Ollama's ``message.thinking``, or an inline ``<think>`` tag
-fallback — see ``app/services/llm_stream.py``). The chat UI shows that text in a
+fallback — see ``app/services/llm/llm_stream.py``). The chat UI shows that text in a
 collapsed-by-default block above the final answer, matching the Open WebUI
 pattern.
 

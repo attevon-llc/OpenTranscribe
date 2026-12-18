@@ -21,9 +21,9 @@ from app.core.exceptions import InvalidInputError
 from app.schemas.admin import MediaSource
 from app.schemas.admin import MediaSourceCreate
 from app.schemas.media_source import UserMediaSourceCreate
-from app.services.protected_media_plugins import mediacms
-from app.services.protected_media_plugins.mediacms import MediacmsProvider
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources.protected_media_plugins import mediacms
+from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.media_sources.protected_media_types import MediaRequest
 from tests.helpers import stub_public_dns
 
 

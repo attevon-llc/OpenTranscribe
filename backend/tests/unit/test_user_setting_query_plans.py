@@ -12,7 +12,7 @@ import pytest
 from app_plan import app_explain
 from app_plan import capture
 
-from app.services import user_setting_queries as q
+from app.services.accounts import user_setting_queries as q
 
 pytestmark = pytest.mark.unit
 

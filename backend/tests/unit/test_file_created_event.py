@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.services import file_created_event
+from app.services.notifications import file_created_event
 
 
 def _file() -> MediaFile:

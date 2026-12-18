@@ -61,7 +61,7 @@ echo
 echo "3. Checking for video files that might be missing from MinIO..."
 echo "  (This requires checking MinIO directly - cannot be done from SQL alone)"
 echo "  Run: docker exec $(st_container backend) python -c \"
-from app.services.minio_service import minio_client
+from app.services.storage.minio_service import minio_client
 from app.core.config import settings
 objects = list(minio_client.list_objects(settings.MEDIA_BUCKET_NAME, recursive=True))
 print(f'Total objects in MinIO: {len(objects)}')

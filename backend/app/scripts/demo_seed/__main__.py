@@ -139,7 +139,7 @@ def _seed_item(item: SeedItem, bundle_version: str, user_id: int) -> str:
     from app.db.base import SessionLocal
     from app.models.media import MediaFile
     from app.scripts.corpus_injection import injector
-    from app.services import minio_service
+    from app.services.storage import minio_service
 
     with SessionLocal() as db:
         record, _ = injector.inject_meeting(

@@ -41,8 +41,8 @@ from app.core.constants import AUDIT_EXPORT_MAX_ROWS
 from app.core.constants import ORG_AUDIT_EXPORT_RATE_LIMIT
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
-from app.services.org_audit_view import with_display_fields
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.audit.org_audit_view import with_display_fields
 
 logger = logging.getLogger(__name__)
 

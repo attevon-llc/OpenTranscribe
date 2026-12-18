@@ -17478,7 +17478,7 @@
         "type": "object"
       },
       "PostProcessingTask": {
-        "description": "A per-file task that runs after the transcript is committed.\n\nThe single source of truth for the ``tasks`` keys of the ``post_processing_status``\nWebSocket event and of ``GET /api/files/{uuid}/post-processing``\n(``app/services/post_processing_status.py``). The notification card files each key under\na tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,\npinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member\nwithout a tier fails there rather than rendering nowhere.\n\nVoiceprints and speaker matching are not here: the stage that owns them sends\n``transcription_status`` frames (stage ``speakers``) and the run's completion.",
+        "description": "A per-file task that runs after the transcript is committed.\n\nThe single source of truth for the ``tasks`` keys of the ``post_processing_status``\nWebSocket event and of ``GET /api/files/{uuid}/post-processing``\n(``app/services/files/post_processing_status.py``). The notification card files each key under\na tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,\npinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member\nwithout a tier fails there rather than rendering nowhere.\n\nVoiceprints and speaker matching are not here: the stage that owns them sends\n``transcription_status`` frames (stage ``speakers``) and the run's completion.",
         "enum": [
           "search_indexing",
           "file_facts",

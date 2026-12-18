@@ -7,7 +7,7 @@ import pytest
 from app.auth.audit_events import AuditEventType
 from app.core.youtube_defaults import DEFAULT_YOUTUBE_RECOVERY_BATCH_SIZE
 from app.core.youtube_defaults import DEFAULT_YOUTUBE_USER_RATE_LIMIT_PER_HOUR
-from app.services import youtube_policy
+from app.services.media_sources import youtube_policy
 
 URL = "/api/admin/youtube-settings"
 _ENV = [env for _key, env, _desc in youtube_policy.POLICY_KEYS.values()]

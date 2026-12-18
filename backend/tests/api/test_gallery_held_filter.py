@@ -18,7 +18,7 @@ from sqlalchemy import event
 
 from app.models.content_hold import ContentHold
 from app.models.media import MediaFile
-from app.services import content_hold_service as holds
+from app.services.holds import content_hold_service as holds
 
 REASON = "Litigation matter 2026-14 (privileged)"
 FILES = "/api/files"

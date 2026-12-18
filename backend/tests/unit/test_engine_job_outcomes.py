@@ -50,7 +50,7 @@ def seams(monkeypatch):
     monkeypatch.setattr(engine_task, "_handle_transcription_failure", failure)
     monkeypatch.setattr(engine_task, "requeue_after_abort", requeue)
     monkeypatch.setattr(engine_task, "_first_deadline", lambda _t: seen.setdefault("first", True))
-    import app.services.transcription_retry as tr
+    import app.services.transcription.transcription_retry as tr
 
     monkeypatch.setattr(tr, "allow_infra_requeue", lambda _u: (seen.get("allowed", True), 1))
     monkeypatch.setattr(tr, "fail_interrupted_run", lambda _t: seen.update(interrupted=1))

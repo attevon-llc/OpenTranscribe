@@ -19,10 +19,10 @@ from google.auth.exceptions import DefaultCredentialsError
 from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 
-from app.services import llm_vertex_auth
-from app.services.llm_vertex_auth import FAILURE_TTL_S
-from app.services.llm_vertex_auth import AdcCredentialsError
-from app.services.llm_vertex_auth import AdcTokenSource
+from app.services.llm import llm_vertex_auth
+from app.services.llm.llm_vertex_auth import FAILURE_TTL_S
+from app.services.llm.llm_vertex_auth import AdcCredentialsError
+from app.services.llm.llm_vertex_auth import AdcTokenSource
 
 SECRET = "ya29.THIS-MUST-NEVER-BE-LOGGED"  # gitleaks:allow - fake fixture value
 
@@ -195,8 +195,8 @@ def test_the_connection_test_reports_missing_credentials_in_a_fixed_sentence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.core.enums import LLMProvider
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
 
     def broken() -> Credentials:
         raise DefaultCredentialsError(f"nope {SECRET}")

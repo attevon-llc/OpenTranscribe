@@ -16,14 +16,14 @@ from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import TENANT_SCOPE_PERSONAL
 from app.models.collection import Collection
 from app.schemas.content_hold import HoldSummary
-from app.services.collection_queries import find_usable_prompt
-from app.services.content_audit import AuditedResource
-from app.services.content_hold_queries import collection_hold_states
-from app.services.content_hold_queries import collection_hold_summaries
-from app.services.content_hold_service import record_hold_refusal
-from app.services.hold_guard import HoldState
-from app.services.hold_guard import refusal_detail
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.audit.content_audit import AuditedResource
+from app.services.holds.content_hold_queries import collection_hold_states
+from app.services.holds.content_hold_queries import collection_hold_summaries
+from app.services.holds.content_hold_service import record_hold_refusal
+from app.services.holds.hold_guard import HoldState
+from app.services.holds.hold_guard import refusal_detail
+from app.services.media_collections.collection_queries import find_usable_prompt
 
 #: Substituted for a NULL ``created_at`` on a share or a collection.
 #:

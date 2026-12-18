@@ -28,12 +28,12 @@ from app.schemas.admin import LinkExternalIdentityRequest
 from app.schemas.admin import LinkExternalIdentityResponse
 from app.schemas.admin import UpdateExternalEmailRequest
 from app.schemas.admin import UpdateExternalEmailResponse
-from app.services.account_security_service import notify_email_changed
-from app.services.account_security_service import revoke_all_sessions
-from app.services.mfa_queries import get_user_mfa
-from app.services.user_queries import find_other_user_by_column
-from app.services.user_queries import get_user_by_uuid
-from app.services.user_queries import search_users_paginated
+from app.services.accounts.account_security_service import notify_email_changed
+from app.services.accounts.account_security_service import revoke_all_sessions
+from app.services.accounts.user_queries import find_other_user_by_column
+from app.services.accounts.user_queries import get_user_by_uuid
+from app.services.accounts.user_queries import search_users_paginated
+from app.services.auth.mfa_queries import get_user_mfa
 from app.utils.identity_email import normalize_identity_email
 
 # No basicConfig here — this module is imported via the API router before

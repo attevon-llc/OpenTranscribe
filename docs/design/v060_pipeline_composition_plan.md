@@ -356,7 +356,7 @@ the vendor returns them; a vendor with segment-only timing yields segment-granul
 Today the composition is decided in seven places by string comparison (A3). Replace that with one
 pure resolver, computed once per dispatch and carried in the task context.
 
-New module `backend/app/services/pipeline_plan.py` (pure, no DB, no imports of model code;
+New module `backend/app/services/transcription/pipeline_plan.py` (pure, no DB, no imports of model code;
 target < 300 lines) plus a loader:
 
 ```python
@@ -941,7 +941,7 @@ refusal is correct, tiny, and WP3 deletes it.
 
 ### WP2: `PipelinePlan` resolver + `GET /user-settings/pipeline` + capability fields. **M, ~2 days, backend only**
 
-Files: new `backend/app/services/pipeline_plan.py`, new `backend/app/schemas/pipeline.py`, new
+Files: new `backend/app/services/transcription/pipeline_plan.py`, new `backend/app/schemas/pipeline.py`, new
 `backend/app/api/endpoints/pipeline_settings.py`, `backend/app/api/router.py`,
 `backend/app/services/asr/factory.py` (`speaker_count_hints` and `timestamp_granularity` in
 catalog; `resolve_active_config`; `get_model_capabilities` gains `supports_diarization`,

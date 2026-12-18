@@ -35,7 +35,7 @@ from typing import Any
 
 import pytest
 
-from app.services.llm_service import LLMService
+from app.services.llm.llm_service import LLMService
 from app.services.redaction.config import detector_language_support
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.coverage import uncovered_detectors

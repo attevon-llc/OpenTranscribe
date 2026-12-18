@@ -23,7 +23,7 @@ import pytest
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.services.speaker_gender import GenderVerdict
+from app.services.speakers.speaker_gender import GenderVerdict
 from app.tasks import speaker_attribute_task as sat
 from tests.fixtures.speaker_attribute_tracking import add_file_with_speakers
 
@@ -70,7 +70,7 @@ def tracked(db_session, monkeypatch):
     # savepoint-isolated MediaFile — stub the check itself rather than bridge
     # a second session, keeping this suite focused on scope depth.
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed_for_uuid",
+        "app.services.files.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
 

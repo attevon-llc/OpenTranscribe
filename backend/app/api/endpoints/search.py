@@ -36,10 +36,10 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.search import SearchCountResponse
 from app.schemas.search_facets import SearchFacets
-from app.services.file_availability import unavailable_list_exempt
-from app.services.hidden_media_service import hidden_uuids
+from app.services.access.request_context import RequestContext
+from app.services.files.file_availability import unavailable_list_exempt
+from app.services.files.hidden_media_service import hidden_uuids
 from app.services.redaction.config import resolve_effective_config
-from app.services.request_context import RequestContext
 from app.services.search.query_view import match_view
 
 logger = logging.getLogger(__name__)
@@ -354,9 +354,9 @@ def search_match_count(
         HTTPException: 404 from the permission chokepoint when ``file_uuid``
             names a file the caller cannot see (never 403); 503 when the count query failed.
     """
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
     from app.services.search.hybrid_search_service import HybridSearchService
     from app.services.search.search_types import SearchCountUnavailableError
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
 
     if file_uuid:
         # Raises 404 on its own — the same chokepoint every other single-file read

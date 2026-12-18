@@ -2,7 +2,7 @@
 
 Two enums used to share the same name and colliding values: the retry-policy
 `app.utils.error_classification.ErrorCategory` (persisted on `media_file.error_category`) and
-the user-facing `app.services.error_categorization_service.UserErrorReason` (served over the
+the user-facing `app.services.transcription.error_categorization_service.UserErrorReason` (served over the
 wire as `error_category` in the old schema). This module pins that:
 
 - the Pydantic wire schema exposes `error_reason`, never `error_category` — so the retry-policy
@@ -21,8 +21,8 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile as MediaFileModel
 from app.models.user import User
 from app.schemas.media import MediaFile as MediaFileSchema
-from app.services.error_categorization_service import UserErrorReason
-from app.services.formatting_service import FormattingService
+from app.services.files.formatting_service import FormattingService
+from app.services.transcription.error_categorization_service import UserErrorReason
 from app.utils.error_classification import ErrorCategory
 from app.utils.file_retry import reset_file_for_retry
 

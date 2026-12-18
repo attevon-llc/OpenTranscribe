@@ -88,7 +88,7 @@ def prepare_file(
     """
     from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -166,7 +166,7 @@ def prepare_file(
         raise PermanentFileError(f"{file_uuid} has no storage_path")
 
     # Guard: check MinIO object exists — also a FAILURE for the same reason.
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     try:
         minio_client.stat_object(settings.MEDIA_BUCKET_NAME, storage_path)
@@ -178,7 +178,7 @@ def prepare_file(
     # Issue #657, defect 6: the lifetime is the deployment's real signing-credential
     # ceiling (PRESIGNED_URL_MAX_SECONDS, 6h default), not a flat 2h picked with no
     # relation to it.
-    from app.services.storage_backend import max_presigned_seconds
+    from app.services.storage.storage_backend import max_presigned_seconds
 
     audio_source = minio_client.presigned_get_object(
         bucket_name=settings.MEDIA_BUCKET_NAME,

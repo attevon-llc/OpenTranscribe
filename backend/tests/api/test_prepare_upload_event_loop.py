@@ -61,7 +61,7 @@ from app.core.threadpool import configure_api_threadpool
 from app.db.base import get_db
 from app.main import app
 from app.models.user import User
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 from tests import state_resets
 from tests.conftest import TestingSessionLocal
 from tests.user_owned_rows import make_user

@@ -27,17 +27,17 @@ from app.core.request_scope import RequestScope
 from app.core.route_template import route_label
 from app.db.base import get_db
 from app.models.user import User
-from app.services import organization_owner
-from app.services.organization_service import find_active_org_by_external_id
-from app.services.organization_service import find_membership
-from app.services.platform_access import TenancyMode
-from app.services.platform_access import tenancy_mode
-from app.services.platform_bypass import PlatformBypass
-from app.services.platform_bypass import build_bypass
-from app.services.request_context import RequestContext
-from app.services.support_access_service import coded_error
-from app.services.support_access_service import record_use
-from app.services.support_access_service import resolve_active_grant
+from app.services.access.platform_access import TenancyMode
+from app.services.access.platform_access import tenancy_mode
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import build_bypass
+from app.services.access.request_context import RequestContext
+from app.services.access.support_access_service import coded_error
+from app.services.access.support_access_service import record_use
+from app.services.access.support_access_service import resolve_active_grant
+from app.services.organizations import organization_owner
+from app.services.organizations.organization_service import find_active_org_by_external_id
+from app.services.organizations.organization_service import find_membership
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 

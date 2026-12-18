@@ -16,13 +16,13 @@ from app.schemas.media_source import UserMediaSourceCreate
 from app.schemas.media_source import UserMediaSourceResponse
 from app.schemas.media_source import UserMediaSourcesList
 from app.schemas.media_source import UserMediaSourceUpdate
-from app.services.media_source_access import own_source_with_origin
-from app.services.request_context import RequestContext
-from app.services.user_media_source_queries import count_media_sources
-from app.services.user_media_source_queries import find_own_media_source
-from app.services.user_media_source_queries import list_own_media_sources
-from app.services.user_media_source_queries import list_shared_media_sources
-from app.services.user_setting_queries import users_by_id
+from app.services.access.request_context import RequestContext
+from app.services.accounts.user_setting_queries import users_by_id
+from app.services.media_sources.media_source_access import own_source_with_origin
+from app.services.media_sources.user_media_source_queries import count_media_sources
+from app.services.media_sources.user_media_source_queries import find_own_media_source
+from app.services.media_sources.user_media_source_queries import list_own_media_sources
+from app.services.media_sources.user_media_source_queries import list_shared_media_sources
 
 router = APIRouter()
 

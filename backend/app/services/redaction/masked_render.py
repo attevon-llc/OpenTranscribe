@@ -23,8 +23,7 @@ from app.db.session_utils import session_scope
 from app.engine_client.media import presigned_source
 from app.engine_client.media_redact import redact_media
 from app.models.media import MediaFile
-from app.services.minio_bucket_admin import MinIOService
-from app.services.minio_service import get_internal_presigned_url
+from app.services.media.video_processing_service import VideoProcessingService
 from app.services.redaction.config import resolve_effective_config
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
 from app.services.redaction.export_policy import export_masking_is_pending
@@ -34,7 +33,8 @@ from app.services.redaction.masked_media import audio_mask_applies
 from app.services.redaction.masked_media import download_filename
 from app.services.redaction.masked_media import is_maskable_media
 from app.services.redaction.masked_media import plan_masked_media
-from app.services.video_processing_service import VideoProcessingService
+from app.services.storage.minio_bucket_admin import MinIOService
+from app.services.storage.minio_service import get_internal_presigned_url
 from app.utils.audio_stream import effective_audio_index
 
 logger = logging.getLogger(__name__)
@@ -162,7 +162,7 @@ def render_copy(job: MaskedCopyJob, user_id: int) -> RenderedCopy | None:
         )
     # A takedown that landed during the render listed this file's derived copies before this
     # one existed: delete it again rather than leave it addressable.
-    from app.services.media_revocation_cache import remove_if_quarantined
+    from app.services.takedown.media_revocation_cache import remove_if_quarantined
 
     if remove_if_quarantined([job.file_id], key, requester_id=user_id):
         return None

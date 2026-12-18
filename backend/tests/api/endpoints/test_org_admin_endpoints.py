@@ -89,7 +89,7 @@ def erasure_recorder(monkeypatch, tmp_path) -> list[dict]:
     itself: an immediate call into the erasure services is a failure, not a recording.
     """
     from app.core.config import settings
-    from app.services import scheduled_erasure_service as scheduled
+    from app.services.privacy import scheduled_erasure_service as scheduled
 
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     calls: list[dict] = []
@@ -113,8 +113,12 @@ def erasure_recorder(monkeypatch, tmp_path) -> list[dict]:
         raise AssertionError("an organization admin's request must not erase anything now")
 
     monkeypatch.setattr(scheduled, "schedule", _record)
-    monkeypatch.setattr("app.services.gdpr_erasure_service.erase_organization", _must_not_run)
-    monkeypatch.setattr("app.services.gdpr_erasure_service.erase_org_member_data", _must_not_run)
+    monkeypatch.setattr(
+        "app.services.privacy.gdpr_erasure_service.erase_organization", _must_not_run
+    )
+    monkeypatch.setattr(
+        "app.services.privacy.gdpr_erasure_service.erase_org_member_data", _must_not_run
+    )
     return calls
 
 
@@ -271,11 +275,11 @@ class TestEraseOrganizationConfirmGate:
         """
         from app.core.config import settings
         from app.models.erasure import ErasureLedgerEntry
-        from app.services import scheduled_erasure_service as scheduled
+        from app.services.privacy import scheduled_erasure_service as scheduled
 
         monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
         monkeypatch.setattr(
-            "app.services.gdpr_erasure_service._erase_speaker_voiceprints",
+            "app.services.privacy.gdpr_erasure_service._erase_speaker_voiceprints",
             lambda **_kwargs: 0,
         )
         org_id = org.id

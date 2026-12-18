@@ -17,7 +17,7 @@ from app.models.organization import OrganizationMembership
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.user import User
-from app.services import tag_service
+from app.services.tags import tag_service
 
 
 def word(prefix: str = "tw") -> str:
@@ -108,7 +108,7 @@ def acting_as(user: User, org_id: int | None, org_role: str | None = None):
     from app.api.deps_context import get_current_context
     from app.api.endpoints.auth import get_current_active_user
     from app.main import app
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     app.dependency_overrides[get_current_active_user] = lambda: user
     app.dependency_overrides[get_current_context] = lambda: RequestContext(

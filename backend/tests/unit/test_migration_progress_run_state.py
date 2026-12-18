@@ -7,8 +7,8 @@ from unittest.mock import MagicMock
 
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.services.migration_progress_service import MigrationProgressService
-from app.services.migration_progress_service import RunState
+from app.services.embeddings.migration_progress_service import MigrationProgressService
+from app.services.embeddings.migration_progress_service import RunState
 
 
 def _svc(client: MagicMock) -> MigrationProgressService:

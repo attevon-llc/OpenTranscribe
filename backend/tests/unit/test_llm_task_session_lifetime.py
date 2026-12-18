@@ -216,9 +216,9 @@ def identification_env(db_session, monkeypatch):
     # through their OWN session_scope() on a real connection, which cannot see this
     # test's savepoint-isolated MediaFile — stub the report rather than bridge a second
     # session, keeping this suite focused on scope depth.
-    monkeypatch.setattr("app.services.post_processing_status.report", lambda *a, **kw: False)
+    monkeypatch.setattr("app.services.files.post_processing_status.report", lambda *a, **kw: False)
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed",
+        "app.services.files.file_availability.is_notification_suppressed",
         lambda *a, **kw: False,
     )
 
@@ -358,7 +358,7 @@ class _FakeTopicLLMService:
 @pytest.fixture
 def topic_extraction_env(db_session, monkeypatch):
     """Patch topic extraction's LLM/notification seams; keep the DB real."""
-    from app.services import topic_extraction_service as tes
+    from app.services.summaries import topic_extraction_service as tes
     from app.tasks import topic_extraction as tex
 
     tracker = ScopeTracker(db_session)
@@ -446,7 +446,7 @@ def test_topic_extraction_read_phase_returns_plain_data(
     db_session, normal_user, topic_extraction_env
 ):
     """``_load_extraction_inputs`` must not hand back live ORM instances."""
-    from app.services.topic_extraction_service import TopicExtractionService
+    from app.services.summaries.topic_extraction_service import TopicExtractionService
 
     tracker = topic_extraction_env
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)

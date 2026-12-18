@@ -36,11 +36,11 @@ from app.schemas.redaction_settings import RedactionPolicyUpdate
 from app.schemas.redaction_settings import RedactionSettings
 from app.schemas.redaction_settings import RedactionSettingsUpdate
 from app.schemas.redaction_settings import RedactionSystemDefaults
+from app.services.accounts.user_setting_queries import delete_user_settings
+from app.services.accounts.user_setting_queries import list_user_settings
 from app.services.redaction.config import _load_admin_policy
-from app.services.system_settings_service import get_setting
-from app.services.system_settings_service import set_setting
-from app.services.user_setting_queries import delete_user_settings
-from app.services.user_setting_queries import list_user_settings
+from app.services.system.system_settings_service import get_setting
+from app.services.system.system_settings_service import set_setting
 
 logger = logging.getLogger(__name__)
 
@@ -144,7 +144,7 @@ def update_redaction_settings(
     current_user: models.User = Depends(get_current_active_user),
 ) -> RedactionSettings:
     """Update the user's redaction preferences (only provided fields)."""
-    from app.services.user_setting_queries import upsert_user_settings
+    from app.services.accounts.user_setting_queries import upsert_user_settings
 
     updates = body.model_dump(exclude_none=True)
     upsert_user_settings(

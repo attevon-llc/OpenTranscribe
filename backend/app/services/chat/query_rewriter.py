@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 if TYPE_CHECKING:
-    from app.services.llm_types import SupportsChatCompletion
+    from app.services.llm.llm_types import SupportsChatCompletion
 
 logger = logging.getLogger(__name__)
 

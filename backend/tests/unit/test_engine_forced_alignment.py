@@ -68,7 +68,7 @@ def test_the_db_value_reaches_the_snapshot(monkeypatch):
         assert FORCED_ALIGNMENT_LANGUAGES_KEY in keys
         return {FORCED_ALIGNMENT_LANGUAGES_KEY: "en"}
 
-    monkeypatch.setattr("app.services.system_settings_service.get_settings_map", fake_map)
+    monkeypatch.setattr("app.services.system.system_settings_service.get_settings_map", fake_map)
     config = EngineConfig.from_db_with_env_fallback(MagicMock(spec=Session))
     assert config.forced_alignment_languages == ("en",)
     snapshot = config.to_snapshot()

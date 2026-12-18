@@ -33,22 +33,22 @@ from app.schemas.collection import CollectionWithCount
 from app.schemas.content_hold import HoldSummary
 from app.schemas.sharing import SharedCollectionInfo
 from app.schemas.user import UserBrief
-from app.services.collection_queries import collections_for_listing
-from app.services.collection_queries import collections_holding_files
-from app.services.collection_queries import collections_with_owners
-from app.services.collection_queries import ids_in_tenant_of_user
-from app.services.collection_queries import ids_matching
-from app.services.collection_queries import page_matching_ids
-from app.services.collection_queries import page_own_collection_ids
-from app.services.collection_queries import share_counts
-from app.services.collection_queries import shares_reaching_user
-from app.services.collection_queries import visible_media_counts
-from app.services.content_hold_queries import collection_hold_summaries
-from app.services.file_availability import is_unavailable_for
-from app.services.file_availability import unavailable_list_exempt
-from app.services.permission_service import PermissionService
-from app.services.request_context import RequestContext
-from app.services.uuid_helpers import get_by_uuid
+from app.services.access.permission_service import PermissionService
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_by_uuid
+from app.services.files.file_availability import is_unavailable_for
+from app.services.files.file_availability import unavailable_list_exempt
+from app.services.holds.content_hold_queries import collection_hold_summaries
+from app.services.media_collections.collection_queries import collections_for_listing
+from app.services.media_collections.collection_queries import collections_holding_files
+from app.services.media_collections.collection_queries import collections_with_owners
+from app.services.media_collections.collection_queries import ids_in_tenant_of_user
+from app.services.media_collections.collection_queries import ids_matching
+from app.services.media_collections.collection_queries import page_matching_ids
+from app.services.media_collections.collection_queries import page_own_collection_ids
+from app.services.media_collections.collection_queries import share_counts
+from app.services.media_collections.collection_queries import shares_reaching_user
+from app.services.media_collections.collection_queries import visible_media_counts
 
 router = APIRouter()
 

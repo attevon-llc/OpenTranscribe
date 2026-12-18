@@ -13,7 +13,7 @@ import pytest
 from app.models.collection import Collection
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import user_deletion_service
+from app.services.accounts import user_deletion_service
 
 REMOVED = "/api/admin/removed-members"
 RESTORE = "/api/admin/removed-members/{}/restore"
@@ -21,10 +21,12 @@ RESTORE = "/api/admin/removed-members/{}/restore"
 
 @pytest.fixture(autouse=True)
 def _no_external(monkeypatch):
-    monkeypatch.setattr("app.services.account_purge.purge_account_external_copies", lambda plan: [])
+    monkeypatch.setattr(
+        "app.services.accounts.account_purge.purge_account_external_copies", lambda plan: []
+    )
     monkeypatch.setattr("app.core.celery.celery_app.send_task", lambda *a, **k: None)
     monkeypatch.setattr("app.utils.websocket_notify.send_ws_event", lambda *a, **k: True)
-    monkeypatch.setattr("app.services.audit_outbox.deliver_staged", lambda db: None)
+    monkeypatch.setattr("app.services.audit.audit_outbox.deliver_staged", lambda db: None)
     monkeypatch.setattr(
         user_deletion_service.token_service, "stamp_user_revocation_epoch", lambda uuid: None
     )

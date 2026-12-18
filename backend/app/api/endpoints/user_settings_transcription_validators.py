@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.constants import DEFAULT_DIARIZATION_SOURCE
 from app.core.languages import LLM_OUTPUT_LANGUAGES
 from app.core.languages import WHISPER_LANGUAGES
-from app.services.user_setting_queries import user_setting_values
+from app.services.accounts.user_setting_queries import user_setting_values
 
 
 def _validate_source_language(language: str | None) -> None:
@@ -61,9 +61,9 @@ def _refuse_unusable_speaker_selection(
     the user's other settings unsaveable. A stored selection's problems are reported by
     ``GET /user-settings/pipeline`` and per file by the pipeline instead.
     """
-    from app.services.pipeline_plan_inputs import DIARIZER_CONFIG_KEY
-    from app.services.pipeline_plan_inputs import SOURCE_KEY
-    from app.services.pipeline_plan_inputs import plan_for_user
+    from app.services.transcription.pipeline_plan_inputs import DIARIZER_CONFIG_KEY
+    from app.services.transcription.pipeline_plan_inputs import SOURCE_KEY
+    from app.services.transcription.pipeline_plan_inputs import plan_for_user
 
     stored = user_setting_values(db, user_id, [SOURCE_KEY, DIARIZER_CONFIG_KEY])
     stored_source = stored.get(SOURCE_KEY, DEFAULT_DIARIZATION_SOURCE)

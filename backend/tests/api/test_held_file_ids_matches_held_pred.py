@@ -11,9 +11,9 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from app.models.media import MediaFile
-from app.services import content_hold_service as holds
-from app.services.hold_guard import held_file_ids
-from app.services.hold_guard import held_pred
+from app.services.holds import content_hold_service as holds
+from app.services.holds.hold_guard import held_file_ids
+from app.services.holds.hold_guard import held_pred
 
 REASON = "Matter 2026-31 (equivalence check)"
 

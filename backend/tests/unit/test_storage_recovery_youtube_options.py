@@ -2,9 +2,9 @@
 
 import yt_dlp
 
-from app.services import storage_recovery_service as recovery
-from app.services.media_download_formats import YOUTUBE_EXTRACTOR_ARGS
-from app.services.media_download_formats import YT_DLP_BASE_OPTS
+from app.services.media_sources.media_download_formats import YOUTUBE_EXTRACTOR_ARGS
+from app.services.media_sources.media_download_formats import YT_DLP_BASE_OPTS
+from app.services.storage import storage_recovery_service as recovery
 
 
 def test_metadata_fetch_uses_the_shared_options_and_still_downloads_nothing(monkeypatch):

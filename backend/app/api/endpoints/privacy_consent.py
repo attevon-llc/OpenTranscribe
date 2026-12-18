@@ -57,14 +57,14 @@ from app.schemas.privacy_consent import ProfileConsentGrantIn
 from app.schemas.privacy_consent import ProfileConsentOut
 from app.schemas.privacy_consent import ProfileConsentPage
 from app.schemas.privacy_consent import ProfileConsentState
-from app.services.platform_access import TenancyMode
+from app.services.access.platform_access import TenancyMode
+from app.services.access.request_context import RequestContext
 from app.services.privacy import consent_admin
 from app.services.privacy import consent_service
 from app.services.privacy import notices
 from app.services.privacy import profile_access_log
 from app.services.privacy.notices import NoticeRef
 from app.services.privacy.profile_authority import require_manageable_profile
-from app.services.request_context import RequestContext
 
 user_router = APIRouter()
 notices_admin_router = APIRouter()

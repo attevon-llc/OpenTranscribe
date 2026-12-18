@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.services.clustering import recluster_profiles
-from app.services.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import SpeakerImpact
 
 pytestmark = pytest.mark.unit
 

@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from app.models.media import Task
 from app.scripts.demo_seed import processing
-from app.services.file_provenance_view import build_processing_steps
+from app.services.files.file_provenance_view import build_processing_steps
 
 
 def test_the_transcription_step_is_recorded_and_not_reported_as_untracked(db_session, normal_user):

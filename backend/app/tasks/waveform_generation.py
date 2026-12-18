@@ -14,7 +14,7 @@ from app.db.session_utils import session_scope
 from app.engine_client import media as engine_media
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.minio_service import get_internal_presigned_url
+from app.services.storage.minio_service import get_internal_presigned_url
 from app.tasks.transcription.waveform_peaks import draw_waveform
 
 logger = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ def generate_waveform_data_task(
         file_uuid: Specific file UUID to process, or None to process all eligible files
         skip_existing: Skip files that already have waveform data
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     try:
         with session_scope() as db:

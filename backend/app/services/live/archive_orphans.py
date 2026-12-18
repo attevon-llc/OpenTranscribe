@@ -96,7 +96,7 @@ def _uuids(keys: Iterable[str], root: str) -> set[uuid_pkg.UUID]:
 def _names(root: str) -> list[str]:
     """One entry per file under ``<root>/`` (a non-recursive listing returns the prefixes)."""
     from app.core.config import settings
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     return [
         str(o.object_name)
@@ -119,7 +119,7 @@ def listed_file_uuids() -> Listed:
     Raises:
         STORAGE_UNAVAILABLE_ERRORS: The bucket could not be listed (never read as "empty").
     """
-    from app.services import multipart_upload
+    from app.services.files import multipart_upload
 
     assembled = _names(ARCHIVE_ROOT) + multipart_upload.incomplete_upload_keys(f"{ARCHIVE_ROOT}/")
     return Listed(_uuids(assembled, ARCHIVE_ROOT), listed_parts_uuids())

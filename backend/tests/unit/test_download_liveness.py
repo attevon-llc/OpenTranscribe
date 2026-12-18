@@ -24,7 +24,7 @@ from app.core.task_liveness import RunLiveness
 from app.core.task_liveness import RunState
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.task_detection_service import task_detection_service
+from app.services.jobs.task_detection_service import task_detection_service
 from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._fake_liveness_redis import install_fake_redis
 

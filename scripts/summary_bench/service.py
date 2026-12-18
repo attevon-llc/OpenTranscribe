@@ -1,7 +1,7 @@
 """`EvalLLMService`: the app's own `LLMService` plus harness hooks, never an edit to app code.
 
 Arms are injected by patching the two module globals `SECTION_SCOPE_RULES` and
-`SECTION_MERGE_RULES` of `app.services.llm_summarization`; both are interpolated into f-strings
+`SECTION_MERGE_RULES` of `app.services.summaries.llm_summarization`; both are interpolated into f-strings
 at call time, so every call looks the name up again, including the calls that run on the
 slice `ThreadPoolExecutor`. For that reason arms run SEQUENTIALLY: two `patch.object` contexts on
 one module from two threads would race.
@@ -35,7 +35,7 @@ MODE_PARSE = 'parse'
 #: its `_error: True` placeholder. A test proves this against the installed json_repair.
 UNPARSEABLE_CONTENT = 'I am unable to produce a summary for this section.'
 _MERGE_MARKER = 'You are combining multiple section summaries'
-_MODULE = 'app.services.llm_summarization'
+_MODULE = 'app.services.summaries.llm_summarization'
 
 
 def _sha(text: str) -> str:
@@ -85,8 +85,8 @@ class Recorder:
 
 def build_service_class() -> type:
     """Define `EvalLLMService` lazily: importing the app needs the environment bootstrapped."""
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMResponse
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMResponse
 
     class EvalLLMService(LLMService):
         """`LLMService` with recording, arm checking, seeding and failure injection."""

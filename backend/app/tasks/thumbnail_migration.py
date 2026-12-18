@@ -32,10 +32,10 @@ from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
-from app.services.minio_service import delete_file
-from app.services.minio_service import get_file_url
-from app.services.minio_service import upload_file
-from app.services.thumbnail import generate_thumbnail_from_url
+from app.services.media.thumbnail import generate_thumbnail_from_url
+from app.services.storage.minio_service import delete_file
+from app.services.storage.minio_service import get_file_url
+from app.services.storage.minio_service import upload_file
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ def one_time_pass_done(key: str) -> bool:
 
 
 def _mark_pass_done(key: str, description: str) -> None:
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     with session_scope() as db:
         set_setting(db, key, "true", description)

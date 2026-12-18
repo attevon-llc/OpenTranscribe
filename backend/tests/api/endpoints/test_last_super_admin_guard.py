@@ -302,8 +302,8 @@ class TestConcurrentGuardsSerialize:
             a_id, b_id = int(a.id), int(b.id)
             seeded.close()
 
-        from app.services.account_security_service import assert_not_last_super_admin
-        from app.services.account_security_service import count_other_active_super_admins
+        from app.services.accounts.account_security_service import assert_not_last_super_admin
+        from app.services.accounts.account_security_service import count_other_active_super_admins
 
         with Session(engine) as probe:
             others_of_a_before = count_other_active_super_admins(probe, probe.get_one(User, a_id))
@@ -360,7 +360,7 @@ class TestTheGuardItself:
     def test_it_refuses_when_the_target_is_the_only_super_admin(self, db_session):
         from app.auth.roles import ROLE_USER
         from app.core.exceptions import InvalidInputError
-        from app.services.account_security_service import assert_not_last_super_admin
+        from app.services.accounts.account_security_service import assert_not_last_super_admin
 
         sole = _make_super_admin(db_session)
         for other in (
@@ -379,7 +379,7 @@ class TestTheGuardItself:
     def test_it_permits_the_change_when_another_super_admin_remains(self, db_session):
         """Positive control: the guard must not refuse unconditionally."""
         from app.auth.roles import ROLE_USER
-        from app.services.account_security_service import assert_not_last_super_admin
+        from app.services.accounts.account_security_service import assert_not_last_super_admin
         from tests.helpers import does_not_raise
 
         victim = _make_super_admin(db_session)
@@ -395,7 +395,7 @@ class TestTheGuardItself:
         Re-affirming an existing super_admin's role must not trip the guard, or an
         idempotent role write would fail on a single-super_admin deployment.
         """
-        from app.services.account_security_service import assert_not_last_super_admin
+        from app.services.accounts.account_security_service import assert_not_last_super_admin
         from tests.helpers import does_not_raise
 
         sole = _make_super_admin(db_session)

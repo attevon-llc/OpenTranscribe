@@ -56,7 +56,7 @@ business logic belongs in `app/services`, pipeline work in `app/tasks`.
 ## Conventions / patterns
 
 - **Path params are UUIDs, never DB integers** (`/{file_uuid}`, `/{speaker_uuid}`). Resolve via
-  `app/services/uuid_helpers.py` — `get_file_by_uuid_with_permission` also applies the takedown
+  `app/services/access/uuid_helpers.py` — `get_file_by_uuid_with_permission` also applies the takedown
   and tenant gates and **conceals by default** (`conceal_inaccessible=True`: a file the caller cannot
   open is a 404 "File not found", never a 403, issue #1213; `tests/unit/test_file_route_conceal_guard.py`
   fails on an unlisted opt-out or a bare `get_file_by_uuid` in a route), `require_resource_owner` replaces copy-pasted 403 checks. The platform-admin

@@ -84,8 +84,8 @@ def test_an_unknown_language_parameter_is_a_400():
     ("stored", "indexed"), [("en-US", "en"), ("EN", "en"), (None, "en"), ("", "en"), ("de", "de")]
 )
 def test_the_indexed_language_is_the_normalised_code(monkeypatch, stored, indexed):
-    from app.services import file_availability
-    from app.services import permission_service
+    from app.services.access import permission_service
+    from app.services.files import file_availability
 
     monkeypatch.setattr(
         permission_service.PermissionService, "get_users_with_file_access", lambda db, fid: [1]

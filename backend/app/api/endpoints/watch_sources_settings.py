@@ -37,7 +37,7 @@ def get_capabilities(
     current_user: User = Depends(get_current_active_user),
 ) -> CapabilitiesResponse:
     """Feature-gating flags for the UI."""
-    from app.services import watch_settings_service
+    from app.services.watch_sources import watch_settings_service
 
     return CapabilitiesResponse(
         watch_source_enabled=watch_settings_service.is_enabled(db),
@@ -97,7 +97,7 @@ def get_global_settings(
     import tuning. These are ``SystemSettings`` rows, not ``.env`` vars — there is
     no environment fallback to read instead, and no restart applies them.
     """
-    from app.services import watch_settings_service
+    from app.services.watch_sources import watch_settings_service
 
     return watch_settings_service.get_global_settings(db)
 
@@ -118,7 +118,7 @@ def update_global_settings(
     ``max_imports_per_scan``. Only the new name is ever returned. Any key omitted
     is left at its current value by the service.
     """
-    from app.services import watch_settings_service
+    from app.services.watch_sources import watch_settings_service
 
     result = watch_settings_service.update_global_settings(
         db,

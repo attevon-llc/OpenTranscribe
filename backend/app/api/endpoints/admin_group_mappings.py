@@ -49,15 +49,15 @@ from app.schemas.group_mapping import GroupMappingUpdate
 from app.schemas.group_mapping import MappingTestGroup
 from app.schemas.group_mapping import MappingTestRequest
 from app.schemas.group_mapping import MappingTestResponse
-from app.services.group_mapping_queries import get_groups_by_ids
-from app.services.group_mapping_queries import list_directory_member_rows
-from app.services.group_mapping_queries import list_mappings
-from app.services.group_mapping_queries import list_mappings_for_source
-from app.services.idp_group_mapping_service import RoleNotGrantableError
-from app.services.idp_group_mapping_service import assert_grantable_role
-from app.services.idp_group_mapping_service import normalize_claim_value
-from app.services.idp_group_mapping_service import resolve_grants
-from app.services.uuid_helpers import get_by_uuid
+from app.services.access.uuid_helpers import get_by_uuid
+from app.services.auth.group_mapping_queries import get_groups_by_ids
+from app.services.auth.group_mapping_queries import list_directory_member_rows
+from app.services.auth.group_mapping_queries import list_mappings
+from app.services.auth.group_mapping_queries import list_mappings_for_source
+from app.services.auth.idp_group_mapping_service import RoleNotGrantableError
+from app.services.auth.idp_group_mapping_service import assert_grantable_role
+from app.services.auth.idp_group_mapping_service import normalize_claim_value
+from app.services.auth.idp_group_mapping_service import resolve_grants
 
 logger = logging.getLogger(__name__)
 

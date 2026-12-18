@@ -159,7 +159,7 @@ def test_an_invitation_with_no_mail_transport_is_refused_before_anything_is_crea
     from app.auth.invitations import create_invitation
     from app.core.exceptions import EmailDeliveryError
     from app.models.invitation import UserInvitation
-    from app.services import email_service as email_module
+    from app.services.auth import email_service as email_module
 
     monkeypatch.setattr(email_module.settings, "SMTP_HOST", "")
     monkeypatch.setattr(email_module.email_service, "_designated_config", lambda: None)
@@ -185,7 +185,7 @@ def test_an_invitation_dispatches_a_task_carrying_ids_not_the_link(
     db_session, super_admin_user, auth_mail_dispatches, monkeypatch
 ):
     from app.auth.invitations import create_invitation
-    from app.services import email_service as email_module
+    from app.services.auth import email_service as email_module
 
     monkeypatch.setattr(email_module.settings, "SMTP_HOST", "mail.example.org")
     monkeypatch.setattr(email_module.settings, "FRONTEND_URL", "https://app.example.org")
@@ -207,7 +207,7 @@ def test_an_invitation_dispatches_a_task_carrying_ids_not_the_link(
 
 
 def test_an_email_change_notice_is_queued_not_sent_inline(auth_mail_dispatches):
-    from app.services.account_security_service import notify_email_changed
+    from app.services.accounts.account_security_service import notify_email_changed
 
     notify_email_changed("old@example.com", "new@example.com")
 

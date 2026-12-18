@@ -128,7 +128,7 @@ def stub_pinned_session(monkeypatch: pytest.MonkeyPatch, target: str, session: o
     Args:
         monkeypatch: The test's monkeypatch fixture.
         target: Dotted path to the module under test, e.g.
-            ``"app.services.protected_media_plugins.mediacms"`` — the same string a
+            ``"app.services.media_sources.protected_media_plugins.mediacms"`` — the same string a
             ``@patch(f"{target}.requests")`` would have used.
         session: The mock (or real) session object to yield. Its ``.post``/``.get`` are what
             the test configures and asserts against.
@@ -255,7 +255,7 @@ def set_youtube_policy(monkeypatch, **fields):
     """Pin the effective YouTube ingestion policy for one test (the stored policy is DB-backed)."""
     from dataclasses import replace
 
-    from app.services import youtube_policy
+    from app.services.media_sources import youtube_policy
 
     policy = replace(youtube_policy.DEFAULT_POLICY, **fields)
     monkeypatch.setattr(youtube_policy, "current_youtube_policy", lambda _db=None: policy)
@@ -295,7 +295,7 @@ def persist_speaker_status(db, speaker_id: int) -> bool:
     seeded here so a test can prove a response recomputes them under the active policy.
     """
     from app.models.speaker import Speaker
-    from app.services.speaker_status_service import SpeakerStatusService
+    from app.services.speakers.speaker_status_service import SpeakerStatusService
 
     speaker = db.query(Speaker).filter(Speaker.id == speaker_id).first()
     if speaker is None:

@@ -31,7 +31,7 @@ import pytest
 from fastapi import status
 
 from app.models.media import MediaFile
-from app.services.delete_permissions import DELETE_FORBIDDEN_DETAIL
+from app.services.access.delete_permissions import DELETE_FORBIDDEN_DETAIL
 
 
 def _make_file(db_session, owner, *, file_status: str = "completed", **overrides) -> MediaFile:
@@ -119,7 +119,7 @@ def test_status_detail_max_retries_reflects_the_admin_ceiling(
     what an admin configured. That made this endpoint disagree with what
     `/retry` (both of them) actually enforces.
     """
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=1)
@@ -139,7 +139,7 @@ def test_status_detail_max_retries_below_ceiling_is_retryable(
     client, user_token_headers, normal_user, db_session
 ):
     """Control: below the (raised) admin ceiling, status-detail reports retryable."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=5)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=1)
@@ -218,7 +218,7 @@ def test_retry_honours_admin_ceiling_even_reading_the_stale_column(
     always the ORM default of 3) instead of the admin-tunable system setting that
     /reprocess honours. Set the admin ceiling to 1 and a file already at 2
     retries must be refused, even though the stale column would still say "3"."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=2)
@@ -231,7 +231,7 @@ def test_retry_below_admin_ceiling_still_succeeds(
     client, user_token_headers, normal_user, db_session
 ):
     """Control: below the (lowered) ceiling, retry still works."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=5)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=1)
@@ -244,7 +244,7 @@ def test_retry_reset_retry_count_requires_admin(
 ):
     """A3: reset_retry_count used to skip the ceiling check entirely for ANY
     caller, including a non-admin file owner. It must now require admin."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=5)
@@ -260,7 +260,7 @@ def test_retry_reset_retry_count_by_admin_succeeds(
     client, admin_token_headers, admin_user, db_session
 ):
     """Control: an admin resetting the retry count is still allowed."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     media_file = _make_file(db_session, admin_user, file_status="error", retry_count=5)
@@ -533,7 +533,7 @@ def test_bulk_retry_wrong_status_soft_failure(client, user_token_headers, normal
 def test_bulk_retry_honours_admin_ceiling(client, user_token_headers, normal_user, db_session):
     """A non-admin at/above the admin-tunable ceiling is refused via bulk retry,
     same as the single-file endpoint."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=2)
@@ -550,7 +550,7 @@ def test_bulk_retry_honours_admin_ceiling(client, user_token_headers, normal_use
 
 def test_bulk_retry_below_ceiling_succeeds(client, user_token_headers, normal_user, db_session):
     """Control: below the ceiling, bulk retry still works."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=5)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=1)
@@ -568,7 +568,7 @@ def test_bulk_retry_reset_retry_count_requires_admin(
 ):
     """reset_retry_count used to be accepted from any caller via bulk-action,
     bypassing the ceiling entirely for a non-admin file owner."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=5)
@@ -591,7 +591,7 @@ def test_bulk_retry_reset_retry_count_by_admin_succeeds(
     client, admin_token_headers, admin_user, db_session
 ):
     """Control: an admin resetting the retry count via bulk-action is still allowed."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     media_file = _make_file(db_session, admin_user, file_status="error", retry_count=5)
@@ -611,7 +611,7 @@ def test_bulk_retry_reset_retry_count_by_admin_succeeds(
 def test_bulk_reprocess_honours_admin_ceiling(client, user_token_headers, normal_user, db_session):
     """Bulk reprocess used to have no ceiling check at all — a non-admin could
     reprocess past the admin-configured limit indefinitely."""
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     system_settings_service.update_retry_config(db_session, max_retries=1)
     media_file = _make_file(db_session, normal_user, file_status="error", retry_count=2)

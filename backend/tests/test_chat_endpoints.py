@@ -23,7 +23,7 @@ import pytest
 from fixtures.auth_read_commit import is_auth_read_commit
 
 from app.models.chat import ChatConversation
-from app.services.llm_stream import LLMStreamEvent
+from app.services.llm.llm_stream import LLMStreamEvent
 from tests import state_resets
 
 # ---------------------------------------------------------------------------
@@ -83,8 +83,8 @@ def stub_llm(db_session):
 
     llm = _FakeLLM()
     with (
-        patch("app.services.llm_service.LLMService.create_from_settings", return_value=llm),
-        patch("app.services.llm_service.LLMService.create_from_config_id", return_value=llm),
+        patch("app.services.llm.llm_service.LLMService.create_from_settings", return_value=llm),
+        patch("app.services.llm.llm_service.LLMService.create_from_config_id", return_value=llm),
         patch("app.services.chat.retrieval.retrieve_chunks", return_value=[]),
         patch("app.db.session_utils.session_scope", _test_session_scope),
     ):
@@ -488,8 +488,8 @@ def test_reasoning_streams_separately_and_persists_across_a_reload(
         db_session.commit()
 
     with (
-        patch("app.services.llm_service.LLMService.create_from_settings", return_value=llm),
-        patch("app.services.llm_service.LLMService.create_from_config_id", return_value=llm),
+        patch("app.services.llm.llm_service.LLMService.create_from_settings", return_value=llm),
+        patch("app.services.llm.llm_service.LLMService.create_from_config_id", return_value=llm),
         patch("app.services.chat.retrieval.retrieve_chunks", return_value=[]),
         patch("app.db.session_utils.session_scope", _test_session_scope),
     ):
@@ -566,7 +566,7 @@ def test_provider_error_is_delivered_in_band(client, auth_headers):
     """Once the stream opens the status line is committed — errors are frames."""
     failing = _FakeLLM(events=[LLMStreamEvent(type="error", message="provider exploded")])
     with (
-        patch("app.services.llm_service.LLMService.create_from_settings", return_value=failing),
+        patch("app.services.llm.llm_service.LLMService.create_from_settings", return_value=failing),
         patch("app.services.chat.retrieval.retrieve_chunks", return_value=[]),
     ):
         conversation = _create(client, auth_headers)
@@ -588,7 +588,7 @@ def test_provider_error_is_delivered_in_band(client, auth_headers):
 
 def test_missing_llm_is_a_clean_400_not_a_broken_stream(client, auth_headers):
     """Resolved BEFORE StreamingResponse is constructed, so it stays an HTTP code."""
-    with patch("app.services.llm_service.LLMService.create_from_settings", return_value=None):
+    with patch("app.services.llm.llm_service.LLMService.create_from_settings", return_value=None):
         conversation = _create(client, auth_headers)
         response = client.post(
             f"/api/chat/conversations/{conversation['uuid']}/messages",
@@ -827,7 +827,7 @@ def test_a_refused_send_releases_the_stream_slot(client, auth_headers):
     """Otherwise one failed send would permanently consume a concurrency slot."""
     conversation = _create(client, auth_headers)
     with (
-        patch("app.services.llm_service.LLMService.create_from_settings", return_value=None),
+        patch("app.services.llm.llm_service.LLMService.create_from_settings", return_value=None),
         patch("app.services.chat.limits.acquire_stream_slot", return_value="slot-test"),
         patch("app.services.chat.limits.release_stream_slot") as release,
     ):
@@ -930,9 +930,11 @@ def test_answer_budget_uses_the_pinned_model(client, auth_headers, db_session, n
     pinned_llm.user_context_window = 131_072
     pinned_llm.response_tokens = 16_384
     with (
-        patch("app.services.llm_service.LLMService.create_from_settings", return_value=default_llm),
         patch(
-            "app.services.llm_service.LLMService.create_from_config_id", return_value=pinned_llm
+            "app.services.llm.llm_service.LLMService.create_from_settings", return_value=default_llm
+        ),
+        patch(
+            "app.services.llm.llm_service.LLMService.create_from_config_id", return_value=pinned_llm
         ) as by_id,
     ):
         response = client.get(
@@ -961,7 +963,7 @@ def test_answer_budget_404s_a_config_the_caller_cannot_use(client, auth_headers,
 
 
 def test_answer_budget_400s_without_an_llm(client, auth_headers):
-    with patch("app.services.llm_service.LLMService.create_from_settings", return_value=None):
+    with patch("app.services.llm.llm_service.LLMService.create_from_settings", return_value=None):
         response = client.get("/api/chat/answer-budget", headers=auth_headers)
     assert response.status_code == 400
     assert response.json()["detail"] == "No LLM is configured."

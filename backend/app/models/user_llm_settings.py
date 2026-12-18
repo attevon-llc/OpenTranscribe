@@ -159,7 +159,7 @@ class UserLLMSettings(Base):
             return None, False
         # Lazy: the blob format lives with the Bedrock service, and this keeps the models
         # package free of an import-time dependency on it.
-        from app.services.bedrock_settings import public_view
+        from app.services.llm.bedrock_settings import public_view
 
         return public_view(str(self.api_key))
 

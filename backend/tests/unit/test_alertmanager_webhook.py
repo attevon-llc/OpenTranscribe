@@ -42,7 +42,7 @@ def client(monkeypatch):
 
 
 def test_missing_or_wrong_token_is_refused_and_notifies_nobody(client):
-    with patch("app.services.backup_alerts._notify_admins") as notify:
+    with patch("app.services.backup.backup_alerts._notify_admins") as notify:
         assert client.post(PATH, json=PAYLOAD).status_code == 401
         assert (
             client.post(PATH, json=PAYLOAD, headers={"Authorization": "Bearer nope"}).status_code
@@ -57,7 +57,7 @@ def test_missing_or_wrong_token_is_refused_and_notifies_nobody(client):
 
 def test_unset_token_fails_closed_even_for_an_empty_bearer(client, monkeypatch):
     monkeypatch.setattr(mod.settings, "ALERTMANAGER_WEBHOOK_TOKEN", "")
-    with patch("app.services.backup_alerts._notify_admins") as notify:
+    with patch("app.services.backup.backup_alerts._notify_admins") as notify:
         assert (
             client.post(PATH, json=PAYLOAD, headers={"Authorization": "Bearer "}).status_code == 401
         )
@@ -65,7 +65,7 @@ def test_unset_token_fails_closed_even_for_an_empty_bearer(client, monkeypatch):
 
 
 def test_valid_token_notifies_admins_of_firing_alerts_only(client):
-    with patch("app.services.backup_alerts._notify_admins") as notify:
+    with patch("app.services.backup.backup_alerts._notify_admins") as notify:
         resp = client.post(PATH, json=PAYLOAD, headers={"Authorization": f"Bearer {TOKEN}"})
     assert resp.status_code == 200
     assert resp.json() == {"firing": 1}

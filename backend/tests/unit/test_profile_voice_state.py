@@ -10,9 +10,9 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-from app.services import profile_embedding_service as pes
-from app.services.profile_embedding_service import ProfileEmbeddingRecomputeError
-from app.services.profile_embedding_service import ProfileEmbeddingService
+from app.services.speakers import profile_embedding_service as pes
+from app.services.speakers.profile_embedding_service import ProfileEmbeddingRecomputeError
+from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
 pytestmark = pytest.mark.unit
 

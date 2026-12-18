@@ -8,9 +8,9 @@ from datetime import datetime
 from datetime import timedelta
 
 from app.models.usage_event import UsageEvent
-from app.services.support_access_queries import search_active_organizations
-from app.services.usage_service import daily_token_totals
-from app.services.usage_service import user_events_since
+from app.services.access.support_access_queries import search_active_organizations
+from app.services.llm.usage_service import daily_token_totals
+from app.services.llm.usage_service import user_events_since
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
 

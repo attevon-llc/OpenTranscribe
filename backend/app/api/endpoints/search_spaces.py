@@ -31,7 +31,7 @@ from app.schemas.search_spaces import MoveRefusal
 from app.schemas.search_spaces import SearchSpacesOverview
 from app.schemas.search_spaces import SpaceRunPage
 from app.schemas.search_spaces import StartMove
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 from app.services.search import space_admin
 from app.services.search import space_overview
 from app.services.search.space_admin import MoveRefusedError

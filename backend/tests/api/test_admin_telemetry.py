@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services import telemetry
+from app.services.system import telemetry
 
 # Every test writes the same unique `system_settings` rows.
 pytestmark = pytest.mark.xdist_group("telemetry_setting")

@@ -17,16 +17,16 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.services import file_route_queries
-from app.services import speaker_lookup_queries
+from app.services.access.permission_service import PermissionService
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import require_profile_in_scope
+from app.services.access.uuid_helpers import require_speaker_access
+from app.services.files import file_route_queries
 from app.services.opensearch_service import update_speaker_collections
-from app.services.permission_service import PermissionService
 from app.services.privacy.redact_view import PrivacyView
-from app.services.request_context import RequestContext
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.services.speaker_matching.thresholds import ConfidenceLevel
-from app.services.speaker_matching_service import SpeakerMatchingService
-from app.services.uuid_helpers import require_profile_in_scope
-from app.services.uuid_helpers import require_speaker_access
+from app.services.speakers import speaker_lookup_queries
 from app.tasks.speaker_update_task import process_speaker_update_background
 
 logger = logging.getLogger(__name__)
@@ -191,8 +191,8 @@ def _get_embedding_suggestions(
     """Get profile suggestions based on voice embeddings (``organization_id``: tenant gate)."""
     from app.core.constants import SPEAKER_CONFIDENCE_HIGH
     from app.services.opensearch_service import get_speaker_embedding
-    from app.services.profile_embedding_service import ProfileEmbeddingService
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
     suggestions: list[dict[str, Any]] = []
 
@@ -264,7 +264,7 @@ def _get_llm_suggestions(
     accessible_profile_ids: set[int] | None = None,
 ) -> list[dict[str, Any]]:
     """Get profile suggestions based on LLM analysis."""
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     suggestions: list[dict[str, Any]] = []
     if (
@@ -370,7 +370,7 @@ def get_speaker_profile_suggestions(
             _get_llm_suggestions(db, speaker, current_user, accessible_profile_ids=accessible_ids)
         )
         # Never offer an identity the user unassigned this speaker from (#1233).
-        from app.services.speaker_identity_rules import blocked_profile_names
+        from app.services.speakers.speaker_identity_rules import blocked_profile_names
 
         refused = blocked_profile_names(db, [int(speaker_id)])[int(speaker_id)]
         suggestions = [

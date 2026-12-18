@@ -15,9 +15,9 @@ from app.api.endpoints.auth import get_current_admin_user
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
-from app.services.task_detection_service import task_detection_service
-from app.services.task_endpoint_queries import file_status_counts
-from app.services.task_endpoint_queries import task_status_counts
+from app.services.jobs.task_detection_service import task_detection_service
+from app.services.jobs.task_endpoint_queries import file_status_counts
+from app.services.jobs.task_endpoint_queries import task_status_counts
 from app.utils.task_utils import TASK_STATUS_COMPLETED
 from app.utils.task_utils import TASK_STATUS_FAILED
 from app.utils.task_utils import TASK_STATUS_IN_PROGRESS

@@ -26,9 +26,9 @@ from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
 from app.models.media import FileStatus
 from app.models.user import User
-from app.services import system_settings_service
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.system import system_settings_service
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.tasks.transcription import dispatch_transcription_pipeline
 from app.utils.file_retry import is_file_safe_to_delete
 from app.utils.file_retry import reset_file_for_retry

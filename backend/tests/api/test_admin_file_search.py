@@ -36,7 +36,9 @@ def holds_on():
 
 @pytest.fixture(autouse=True)
 def _no_storage(monkeypatch):
-    monkeypatch.setattr("app.services.minio_service.set_object_legal_hold", lambda *a, **k: True)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.set_object_legal_hold", lambda *a, **k: True
+    )
 
 
 @pytest.fixture

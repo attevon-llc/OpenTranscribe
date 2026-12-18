@@ -25,7 +25,7 @@ from app.models.collection import Collection
 from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services import hidden_media_service
+from app.services.files import hidden_media_service
 
 _TITLE = "Quillbarrow standup"
 

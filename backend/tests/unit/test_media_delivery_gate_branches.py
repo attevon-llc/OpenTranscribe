@@ -137,9 +137,9 @@ class _Service:
 
 @pytest.fixture
 def storage(monkeypatch):
-    from app.services import minio_bucket_admin
-    from app.services import minio_service
-    from app.services import video_processing_service
+    from app.services.media import video_processing_service
+    from app.services.storage import minio_bucket_admin
+    from app.services.storage import minio_service
 
     monkeypatch.setattr(video_processing_service, "VideoProcessingService", _Service)
     monkeypatch.setattr(minio_bucket_admin, "MinIOService", lambda: None)

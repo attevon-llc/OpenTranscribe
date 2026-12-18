@@ -26,13 +26,13 @@ from fastapi import status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.services.hold_guard import FREEZE_ACTIONS
-from app.services.hold_guard import FREEZE_REFUSAL
-from app.services.hold_guard import REPROCESS_REFUSAL
-from app.services.hold_guard import HoldRefusedError
-from app.services.hold_guard import HoldState
-from app.services.hold_guard import hold_states
-from app.services.hold_guard import refusal_detail
+from app.services.holds.hold_guard import FREEZE_ACTIONS
+from app.services.holds.hold_guard import FREEZE_REFUSAL
+from app.services.holds.hold_guard import REPROCESS_REFUSAL
+from app.services.holds.hold_guard import HoldRefusedError
+from app.services.holds.hold_guard import HoldState
+from app.services.holds.hold_guard import hold_states
+from app.services.holds.hold_guard import refusal_detail
 
 if TYPE_CHECKING:
     from fastapi import Request
@@ -66,7 +66,7 @@ def audit_hold_refusals(
     _check_action(action)
     if actor is None or not states:
         return
-    from app.services.content_hold_service import record_file_hold_refusals
+    from app.services.holds.content_hold_service import record_file_hold_refusals
 
     record_file_hold_refusals(db, request, actor, states, action=action)
 

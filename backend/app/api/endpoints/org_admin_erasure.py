@@ -45,11 +45,11 @@ from app.models.user import User
 from app.schemas.scheduled_erasure import OrgErasureConfirm
 from app.schemas.scheduled_erasure import ScheduledErasureItem
 from app.schemas.scheduled_erasure import ScheduledErasureReceipt
-from app.services import scheduled_erasure_service as scheduled
-from app.services.reauth import can_reauthenticate
-from app.services.reauth import verify_reauth
-from app.services.request_context import RequestContext
-from app.services.support_access_service import coded_error
+from app.services.access.request_context import RequestContext
+from app.services.access.support_access_service import coded_error
+from app.services.auth.reauth import can_reauthenticate
+from app.services.auth.reauth import verify_reauth
+from app.services.privacy import scheduled_erasure_service as scheduled
 
 router = APIRouter()
 

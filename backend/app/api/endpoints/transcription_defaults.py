@@ -21,7 +21,7 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
 from app.schemas.transcription_settings import AsrFamily
-from app.services import transcription_defaults as defaults
+from app.services.transcription import transcription_defaults as defaults
 from app.utils.client_ip import known_client_ip
 
 logger = logging.getLogger(__name__)

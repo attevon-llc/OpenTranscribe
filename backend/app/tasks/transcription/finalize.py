@@ -129,7 +129,7 @@ def apply_garbage_cleanup(db: Session, user_id: int, segments: list) -> tuple[li
     The setting is user pref > system default > constant
     (``system_settings_service.get_effective_garbage_cleanup_config``). Disabled returns the segments untouched.
     """
-    from app.services import system_settings_service
+    from app.services.system import system_settings_service
 
     config = system_settings_service.get_effective_garbage_cleanup_config(db, user_id)
     if not config["garbage_cleanup_enabled"]:
@@ -246,7 +246,7 @@ def _process_and_save_critical(
     diarization_provider = None if diarization_disabled else result.get("diarization_provider")
     diarization_model = None if diarization_disabled else result.get("diarization_model")
     try:
-        from app.services.embedding_mode_service import EmbeddingModeService
+        from app.services.embeddings.embedding_mode_service import EmbeddingModeService
 
         embedding_mode = EmbeddingModeService.get_current_mode()
     except SQLAlchemyError:

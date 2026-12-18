@@ -31,11 +31,11 @@ from app.api.endpoints.auth import get_current_active_superuser
 from app.core.queues import CeleryQueues
 from app.core.queues import UtilityPriority
 from app.db.base import get_db
-from app.services import backup_config
-from app.services import backup_cron
-from app.services import backup_retention
-from app.services import backup_s3
-from app.services import backup_service
+from app.services.backup import backup_config
+from app.services.backup import backup_cron
+from app.services.backup import backup_retention
+from app.services.backup import backup_s3
+from app.services.backup import backup_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -211,7 +211,7 @@ def _live_snapshot_status() -> OpenSearchSnapshotStatus:
     used to run on the request session, holding ACCESS SHARE for the length of the
     cluster's timeouts (see ``backend/app/tasks/CLAUDE.md``).
     """
-    from app.services import opensearch_snapshot
+    from app.services.backup import opensearch_snapshot
 
     return OpenSearchSnapshotStatus(**opensearch_snapshot.snapshot_status())
 

@@ -30,11 +30,11 @@ from app.core.tenancy import UNSCOPED
 from app.db import concurrent_indexes
 from app.db import trigram_indexes as ti
 from app.models.media import MediaFile
-from app.services import admin_file_queries as afq
-from app.services import user_queries as uq
-from app.services.admin_file_search import search_files_for_admin
-from app.services.admin_file_search import title_or_filename_matches
-from app.services.permission_service import org_scope_pred
+from app.services.access.permission_service import org_scope_pred
+from app.services.accounts import user_queries as uq
+from app.services.files import admin_file_queries as afq
+from app.services.files.admin_file_search import search_files_for_admin
+from app.services.files.admin_file_search import title_or_filename_matches
 
 pytestmark = pytest.mark.unit
 

@@ -23,9 +23,9 @@ from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services.file_availability import exclude_unavailable
-from app.services.hidden_media_service import exclude_hidden_for
-from app.services.permission_queries import accessible_file_ids_subquery
+from app.services.access.permission_queries import accessible_file_ids_subquery
+from app.services.files.file_availability import exclude_unavailable
+from app.services.files.hidden_media_service import exclude_hidden_for
 
 
 def _visible_files(db: Session, organization_id: int | None) -> Query[Any]:

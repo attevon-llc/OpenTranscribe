@@ -13,9 +13,9 @@ from fixtures.engine_object_source import PresignCalls
 from app.engine_client import embed as embed_mod
 from app.engine_client import errors
 from app.engine_client._gen import engine_pb2 as pb
-from app.services.voiceprint_extractor import AudioSource
-from app.services.voiceprint_extractor import SpeakerTurn
-from app.services.voiceprint_extractor import get_voiceprint_extractor
+from app.services.speakers.voiceprint_extractor import AudioSource
+from app.services.speakers.voiceprint_extractor import SpeakerTurn
+from app.services.speakers.voiceprint_extractor import get_voiceprint_extractor
 
 pytestmark = pytest.mark.unit
 

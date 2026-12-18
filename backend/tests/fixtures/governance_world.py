@@ -155,7 +155,7 @@ class GovWorld:
         from app.api.endpoints.auth import get_current_active_user
         from app.api.endpoints.auth import get_current_user
         from app.main import app
-        from app.services.request_context import RequestContext
+        from app.services.access.request_context import RequestContext
 
         org_id = self.org.id if org is True else (org.id if org else None)
         if role is None:

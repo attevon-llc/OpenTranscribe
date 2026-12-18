@@ -18,7 +18,7 @@ API Request → Task Dispatch → Celery Worker → AI Processing → Database U
 ### Core Technologies
 - **Celery** with a **Redis** broker; **Flower** for monitoring (http://localhost:5175/flower)
 - **`ot-engine`** (Rust) for transcription, diarization, speaker embeddings and PII detection; the Python tasks hand it jobs (`app/engine_client/`, `app/transcription/engine/`)
-- **Multi-provider LLMs** for summarization, topics and speaker suggestions (`app/services/llm_service.py`)
+- **Multi-provider LLMs** for summarization, topics and speaker suggestions (`app/services/llm/llm_service.py`)
 - **FFmpeg / ffprobe** for media processing, run by the engine's sandboxed child
 
 ## Task Structure

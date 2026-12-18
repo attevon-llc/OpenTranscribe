@@ -22,7 +22,7 @@ from app.models.prompt import UserSetting
 from app.models.speaker import SpeakerProfileBlacklist
 from app.models.speaker_identity_event import SpeakerIdentityEvent
 from app.models.voiceprint_upgrade import SpeakerIdentityReview
-from app.services.speaker_identity_rules import record_unassignment
+from app.services.speakers.speaker_identity_rules import record_unassignment
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker

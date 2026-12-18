@@ -18,7 +18,7 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
-from app.services import media_private_hosts
+from app.services.media_sources import media_private_hosts
 from app.utils.client_ip import known_client_ip
 from app.utils.media_private_hosts import get_private_hosts as read_private_hosts
 

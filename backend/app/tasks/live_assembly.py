@@ -29,7 +29,7 @@ from app.engine_client.errors import EngineDeadlineError
 from app.engine_client.errors import EngineUnavailableError
 from app.engine_client.media import MediaUnavailableError
 from app.services.live import assembly_run
-from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
 from app.tasks.live_handoff import PORTS
 from app.tasks.live_handoff import notify_assembly_failed
 

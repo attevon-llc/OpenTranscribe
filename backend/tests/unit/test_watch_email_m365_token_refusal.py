@@ -13,7 +13,7 @@ from typing import Any
 
 import msal
 
-from app.services import watch_email_service as wes
+from app.services.watch_sources import watch_email_service as wes
 
 DESCRIPTION = "AADSTS7000215: Invalid client secret for tenant 11111111-2222-3333-4444-555555555555"
 

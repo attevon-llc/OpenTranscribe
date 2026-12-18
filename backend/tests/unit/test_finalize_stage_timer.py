@@ -60,7 +60,7 @@ def stubbed_save(monkeypatch):
             diarization=SimpleNamespace(engine=None, execution=None, merge=None)
         ),
     )
-    from app.services.embedding_mode_service import EmbeddingModeService
+    from app.services.embeddings.embedding_mode_service import EmbeddingModeService
     from app.transcription.boundary_resolver import BoundarySmoothingConfig
     from app.utils import segment_postprocess
 

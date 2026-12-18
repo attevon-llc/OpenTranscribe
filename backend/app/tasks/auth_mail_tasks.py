@@ -88,7 +88,7 @@ def send_invitation_mail(self: Any, invitation_id: int, expires_in_hours: int) -
 )
 def send_security_notice_mail(self: Any, to_email: str, subject: str, message: str) -> None:
     """Tell an account owner a security-relevant change was made to the account."""
-    from app.services.email_service import email_service
+    from app.services.auth.email_service import email_service
 
     try:
         email_service.send_security_notice(to_email, subject, message)

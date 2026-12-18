@@ -166,8 +166,8 @@ def _enforce_database_role_or_exit() -> None:
 def _log_tenancy_mode_at_startup() -> None:
     """Log the resolved tenancy mode, warning when TENANCY_MODE=single hides active orgs."""
     from app.db.session_utils import session_scope
-    from app.services.platform_access import tenancy_mode
-    from app.services.platform_access import warn_if_forced_single_with_orgs
+    from app.services.access.platform_access import tenancy_mode
+    from app.services.access.platform_access import warn_if_forced_single_with_orgs
 
     try:
         with session_scope() as db:

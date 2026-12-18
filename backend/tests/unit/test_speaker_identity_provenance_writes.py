@@ -24,9 +24,9 @@ from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
+from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.speaker_clustering_service import SpeakerClusteringService
-from app.services.speaker_matching_service import SpeakerMatchingService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.utils.speaker_labels import canonical_speaker_label_for_row
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import make_cluster
@@ -357,7 +357,7 @@ def test_promoting_a_cluster_makes_its_members_human(db_session, normal_user):
     with (
         patch(_RENAME_DELAY),
         patch(
-            "app.services.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
+            "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
         ),
     ):
         profile = SpeakerClusteringService(db_session).promote_cluster_to_profile(
@@ -473,8 +473,8 @@ def test_clearing_a_name_settles_what_is_left(as_owner, before, linked, expected
 
 def test_unlinking_a_machine_link_restores_what_the_name_was(db_session, normal_user):
     """``unlink_from_profile`` (profile delete, reject, unassign) applies ``after_unlink``."""
-    from app.services.speaker_identity_moves import unlink_from_profile
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_identity_moves import unlink_from_profile
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     profile = make_profile(db_session, normal_user, "Alice")
 

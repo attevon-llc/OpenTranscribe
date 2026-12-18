@@ -10,8 +10,8 @@ import json
 import re
 from pathlib import Path
 
-from app.services import llm_service
-from app.services.llm_service import LLMService
+from app.services.llm import llm_service
+from app.services.llm.llm_service import LLMService
 
 FIXTURE = Path(__file__).parent / "fixtures" / "llm_service_surface_head.json"
 

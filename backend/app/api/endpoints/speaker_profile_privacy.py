@@ -25,10 +25,10 @@ from app.schemas.profile_privacy import ProfileRestriction
 from app.schemas.profile_privacy import ProfileRestrictionUpdate
 from app.schemas.profile_privacy import WithdrawConsentAccepted
 from app.schemas.profile_privacy import WithdrawConsentRequest
+from app.services.access.request_context import RequestContext
 from app.services.privacy import profile_lifecycle
 from app.services.privacy.policy_admin import PurgeNotQueuedError
 from app.services.privacy.profile_authority import require_manageable_profile
-from app.services.request_context import RequestContext
 
 router = APIRouter()
 

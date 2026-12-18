@@ -50,7 +50,7 @@ def resolve_chunk_params(db: Session | None = None) -> ChunkParams:
 
     A request passes its session; a worker passes none (a short session of its own is read).
     """
-    from app.services.system_settings_service import get_setting_int
+    from app.services.system.system_settings_service import get_setting_int
 
     with session_or_own(db) as session:
         target = get_setting_int(

@@ -19,18 +19,18 @@ from app.models.speaker import Speaker
 from app.models.user import User
 from app.schemas.transcript import SegmentSpeakerUpdate
 from app.schemas.transcript import TranscriptSegment as TranscriptSegmentSchema
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import _resource_in_tenant_scope
+from app.services.access.uuid_helpers import get_by_uuid
+from app.services.access.uuid_helpers import require_resource_owner
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.request_context import RequestContext
-from app.services.speaker_cleanup import capture_speaker_impact
-from app.services.speaker_cleanup import raise_if_incomplete
-from app.services.speaker_cleanup import reconcile_speaker_impact
-from app.services.transcript_segment_queries import count_speaker_segments
-from app.services.transcript_segment_queries import get_segment_media_file
-from app.services.transcript_segment_queries import get_speaker
-from app.services.uuid_helpers import _resource_in_tenant_scope
-from app.services.uuid_helpers import get_by_uuid
-from app.services.uuid_helpers import require_resource_owner
+from app.services.speakers.speaker_cleanup import capture_speaker_impact
+from app.services.speakers.speaker_cleanup import raise_if_incomplete
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+from app.services.transcripts.transcript_segment_queries import count_speaker_segments
+from app.services.transcripts.transcript_segment_queries import get_segment_media_file
+from app.services.transcripts.transcript_segment_queries import get_speaker
 from app.utils.time_format import format_timestamp_simple as format_timestamp
 
 logger = logging.getLogger(__name__)
@@ -128,7 +128,7 @@ def _get_new_speaker_id(
         resource_type="speaker",
         resource_uuid=str(speaker.uuid),
     ):
-        from app.services.permission_service import PermissionService
+        from app.services.access.permission_service import PermissionService
 
         perm = PermissionService.get_file_permission(
             db, int(speaker.media_file_id), current_user.id, organization_id=organization_id
@@ -293,7 +293,7 @@ def update_segment_speaker(
     # ownership 403, matching the chokepoint's own ordering (`is_unavailable`
     # runs before the tenant/ownership checks in
     # `get_file_by_uuid_with_permission`).
-    from app.services.file_availability import is_unavailable_for
+    from app.services.files.file_availability import is_unavailable_for
 
     if is_unavailable_for(ctx.bypass, media_file):
         raise HTTPException(

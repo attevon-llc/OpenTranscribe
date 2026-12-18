@@ -48,11 +48,11 @@ from app.schemas.media import PaginatedMediaFileResponse
 from app.schemas.processing_request import ReprocessRequest
 from app.schemas.transcript import TranscriptSegment
 from app.schemas.transcript import TranscriptSegmentUpdate
-from app.services.file_list_filters import apply_all_filters
-from app.services.gallery_queries import get_metadata_filters
+from app.services.access.request_context import RequestContext
+from app.services.files.file_list_filters import apply_all_filters
+from app.services.files.gallery_queries import get_metadata_filters
 from app.services.local_models.model_choice import require_servable_whisper_model
-from app.services.request_context import RequestContext
-from app.services.storage_versions import StorageDeleteIncompleteError
+from app.services.storage.storage_versions import StorageDeleteIncompleteError
 
 from . import cancel_upload
 from . import complete_upload
@@ -165,7 +165,7 @@ async def upload_media_file(
 
     # Invalidate caches so gallery picks up the new file
     try:
-        from app.services.redis_cache_service import redis_cache
+        from app.services.system.redis_cache_service import redis_cache
 
         redis_cache.invalidate_user_files(user_id)
     except RedisError as e:
@@ -263,8 +263,8 @@ def _clear_derived_cache(file_id: int, filename: str) -> None:
         file_id: Internal media file id.
         filename: The file's original filename; the cache keys derive from it.
     """
-    from app.services.minio_bucket_admin import MinIOService
-    from app.services.video_processing_service import VideoProcessingService
+    from app.services.media.video_processing_service import VideoProcessingService
+    from app.services.storage.minio_bucket_admin import MinIOService
 
     VideoProcessingService(MinIOService()).clear_derived_cache(file_id, filename)
 
@@ -368,7 +368,7 @@ def refresh_analytics(
     file_id = db_file.id  # Internal ID for analytics refresh
 
     try:
-        from app.services.analytics_service import AnalyticsService
+        from app.services.files.analytics_service import AnalyticsService
 
         success = AnalyticsService.refresh_analytics(db, file_id)
         if not success:

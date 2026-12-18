@@ -68,7 +68,7 @@ def test_the_migration_status_ground_truth_raises_on_an_ordinary_failure():
 
 
 def _collections_raise(monkeypatch, error: BaseException) -> None:
-    import app.services.collection_visibility as visibility
+    import app.services.media_collections.collection_visibility as visibility
 
     def _raises(*_args: Any, **_kwargs: Any) -> Any:
         raise error

@@ -33,20 +33,20 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserUpdate
-from app.services import removed_member_service
-from app.services.account_security_service import DeletedUser
-from app.services.account_security_service import assert_local_fallback_settable
-from app.services.account_security_service import assert_not_last_super_admin
-from app.services.account_security_service import assert_not_last_super_admin_deactivation
-from app.services.account_security_service import assert_password_auth_possible
-from app.services.account_security_service import audit_account_status_change
-from app.services.account_security_service import audit_expiration_change
-from app.services.account_security_service import audit_password_change
-from app.services.account_security_service import audit_role_change
-from app.services.account_security_service import audit_user_deleted
-from app.services.account_security_service import enforce_password_policy
-from app.services.account_security_service import revoke_all_sessions
-from app.services.uuid_helpers import get_user_by_uuid
+from app.services.access.uuid_helpers import get_user_by_uuid
+from app.services.accounts.account_security_service import DeletedUser
+from app.services.accounts.account_security_service import assert_local_fallback_settable
+from app.services.accounts.account_security_service import assert_not_last_super_admin
+from app.services.accounts.account_security_service import assert_not_last_super_admin_deactivation
+from app.services.accounts.account_security_service import assert_password_auth_possible
+from app.services.accounts.account_security_service import audit_account_status_change
+from app.services.accounts.account_security_service import audit_expiration_change
+from app.services.accounts.account_security_service import audit_password_change
+from app.services.accounts.account_security_service import audit_role_change
+from app.services.accounts.account_security_service import audit_user_deleted
+from app.services.accounts.account_security_service import enforce_password_policy
+from app.services.accounts.account_security_service import revoke_all_sessions
+from app.services.organizations import removed_member_service
 
 logger = logging.getLogger(__name__)
 

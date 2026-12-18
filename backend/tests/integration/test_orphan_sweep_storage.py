@@ -59,7 +59,7 @@ def bucket(monkeypatch) -> Iterator[str]:
     from minio.deleteobjects import DeleteObject
 
     from app.core.config import settings
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     name = f"e2e-orphan-sweep-{uuid_pkg.uuid4().hex[:12]}"
     monkeypatch.setattr(settings, "MEDIA_BUCKET_NAME", name)
@@ -121,7 +121,7 @@ def orphan_ids(engine) -> list[int]:
 
 
 def _put(bucket: str, key: str, size: int = 10) -> None:
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     minio_client.put_object(bucket, key, io.BytesIO(b"x" * size), size)
 
@@ -136,7 +136,7 @@ def _put_file(bucket: str, file_id: int, user_id: int = 7) -> int:
 
 
 def _keys(bucket: str) -> set[str]:
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     return {o.object_name for o in minio_client.list_objects(bucket, recursive=True)}
 

@@ -40,7 +40,7 @@ def _collection_filter_clause(collection_id: int, db: Session | None = None) -> 
 
     ``db`` is the request's session; its read transaction ends before the OpenSearch call.
     """
-    from app.services.collection_visibility import collection_member_file_uuids
+    from app.services.media_collections.collection_visibility import collection_member_file_uuids
 
     with session_or_own(db) as session:
         uuids = collection_member_file_uuids(session, collection_id, _COLLECTION_FILTER_UUID_CAP)

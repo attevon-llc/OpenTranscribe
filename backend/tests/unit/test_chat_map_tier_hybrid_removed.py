@@ -58,7 +58,7 @@ def test_a_stale_persisted_hybrid_row_is_never_read(monkeypatch):
         return {STALE_KEY: "true", "chat.rag.map_tier_summaries": "true"}
 
     monkeypatch.setattr(
-        "app.services.system_settings_service.get_settings_map", fake_get_settings_map
+        "app.services.system.system_settings_service.get_settings_map", fake_get_settings_map
     )
     resolved = chat_settings.get_chat_settings(MagicMock())
 

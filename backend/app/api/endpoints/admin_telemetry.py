@@ -28,7 +28,7 @@ from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
 from app.schemas.telemetry import TelemetryStatus
 from app.schemas.telemetry import TelemetryUpdate
-from app.services import telemetry
+from app.services.system import telemetry
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

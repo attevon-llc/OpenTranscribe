@@ -26,7 +26,7 @@ from app.services.chat.turn import ChatTurn
 from app.services.redaction.llm_guard import is_local_provider_async
 
 if TYPE_CHECKING:
-    from app.services.llm_types import TurnAccountingLLM
+    from app.services.llm.llm_types import TurnAccountingLLM
 
 logger = logging.getLogger(__name__)
 

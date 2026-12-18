@@ -26,9 +26,9 @@ from app.core.constants import FORCED_ALIGNMENT_SUPPORTED_LANGUAGES
 from app.core.env import env_raw
 from app.core.env import is_truthy
 from app.db.base import get_db
-from app.services.system_setting_queries import find_system_setting
-from app.services.system_settings_service import get_setting
-from app.services.system_settings_service import set_setting
+from app.services.system.system_setting_queries import find_system_setting
+from app.services.system.system_settings_service import get_setting
+from app.services.system.system_settings_service import set_setting
 from app.transcription.engine.config import DEFAULT_BOUNDARY_ACOUSTIC_COSINE_MARGIN
 from app.transcription.engine.config import DEFAULT_BOUNDARY_ACOUSTIC_MAX_WORD_DUR
 from app.transcription.engine.config import parse_alignment_languages
@@ -103,7 +103,7 @@ _DESCRIPTIONS = {
 def _coerce(field: str, raw: str) -> Any:
     """Coerce a stored string value to the field's typed value (bool / float / list / str)."""
     if field == "engine_families":
-        from app.services.engine_switch import parse_families
+        from app.services.engine_roles.engine_switch import parse_families
 
         return sorted(parse_families(raw))
     if field == "forced_alignment_languages":

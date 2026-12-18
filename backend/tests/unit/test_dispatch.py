@@ -43,7 +43,7 @@ from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.prompt import UserSetting
 from app.models.user_asr_settings import UserASRSettings
-from app.services.pipeline_plan import ISSUE_MESSAGES
+from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 from app.tasks.transcription.pipeline_error import PIPELINE_FAILED_MESSAGE
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")
@@ -54,7 +54,7 @@ _SESSION_SCOPE = f"{_DISPATCH}.session_scope"
 _GROUP = f"{_DISPATCH}.group"
 
 # Lazy imports inside on_pipeline_error / dispatch_batch_transcription — patch at source.
-_CLEANUP_TEMP = "app.services.minio_service.cleanup_temp_audio"
+_CLEANUP_TEMP = "app.services.storage.minio_service.cleanup_temp_audio"
 _SEND_ERROR = "app.tasks.transcription.notifications.send_error_notification"
 _GET_REDIS = "app.core.redis.get_redis"
 

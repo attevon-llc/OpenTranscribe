@@ -13,8 +13,8 @@ from app import schemas
 from app.api.deps_context import get_current_context
 from app.core.enums import LLMTask
 from app.db.base import get_db
-from app.services import llm_task_assignments
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.llm import llm_task_assignments
 
 router = APIRouter()
 

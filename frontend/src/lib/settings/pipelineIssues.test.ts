@@ -17,7 +17,7 @@ const conflict = (detail: unknown) => ({ response: { status: 409, data: { detail
 
 describe('PIPELINE_ISSUE_CODES', () => {
   it('lists the sixteen codes the resolver can emit, each with a sentence in en.json', () => {
-    // Mirrors ISSUE_MESSAGES in backend/app/services/pipeline_plan.py.
+    // Mirrors ISSUE_MESSAGES in backend/app/services/transcription/pipeline_plan.py.
     expect([...PIPELINE_ISSUE_CODES].sort()).toEqual(
       [
         'asr_no_timing_for_speakers',

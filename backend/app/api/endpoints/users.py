@@ -36,10 +36,10 @@ from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
 from app.schemas.user import UserPage
 from app.schemas.user import UserSearchResult
-from app.services.request_context import RequestContext
-from app.services.user_queries import list_users_by_id
-from app.services.user_queries import search_directory
-from app.services.uuid_helpers import get_user_by_uuid
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_user_by_uuid
+from app.services.accounts.user_queries import list_users_by_id
+from app.services.accounts.user_queries import search_directory
 
 logger = logging.getLogger(__name__)
 

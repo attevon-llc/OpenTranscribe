@@ -157,11 +157,11 @@ class StorageSettings(BaseSettings):
     # the quarantine tag — so a takedown revokes an already-minted URL mid-window.
     # MinIO-only (there is no admin API on native S3); fails open to the root client
     # (today's pre-#907 behavior) if the identity cannot be provisioned. See
-    # app/services/storage_presign_identity.py and docs/security/abuse-and-takedown.md.
+    # app/services/storage/storage_presign_identity.py and docs/security/abuse-and-takedown.md.
     STORAGE_PRESIGN_IDENTITY_ENABLED: bool = env_bool("STORAGE_PRESIGN_IDENTITY_ENABLED", True)
     # STORAGE_BACKEND=s3 only: at startup, write a throwaway object to the media and cache
     # buckets and tag/list/delete it, to find a missing takedown permission at boot instead of
-    # at the first takedown (app/services/media_revocation_probe.py). Turn off for buckets
+    # at the first takedown (app/services/takedown/media_revocation_probe.py). Turn off for buckets
     # where a write per boot is unwanted (tight IAM, versioning, Object Lock).
     STORAGE_TAG_PROBE_ENABLED: bool = env_bool("STORAGE_TAG_PROBE_ENABLED", True)
     # Redis settings (for Celery)

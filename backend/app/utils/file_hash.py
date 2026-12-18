@@ -95,7 +95,7 @@ def _only_live_files(query: Query[MediaFile]) -> Query[MediaFile]:
 
     from app.models.media import FileStatus
     from app.models.media import MediaFile
-    from app.services.file_availability import available_pred
+    from app.services.files.file_availability import available_pred
 
     query = query.filter(
         MediaFile.status.notin_([FileStatus.ERROR, FileStatus.CANCELLED, FileStatus.ORPHANED]),
@@ -267,7 +267,7 @@ def cleanup_failed_duplicates(
 
     from app.models.media import FileStatus
     from app.models.media import MediaFile
-    from app.services.file_cleanup_service import purge_media_file
+    from app.services.files.file_cleanup_service import purge_media_file
 
     # Strip 0x prefix if present
     if fingerprint and fingerprint.startswith("0x"):

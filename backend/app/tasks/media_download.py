@@ -16,14 +16,14 @@ from app.core.celery import celery_app
 from app.core.queues import DownloadPriority
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
-from app.services.audio_extraction import NoAudioTrackError
-from app.services.download_events import publish_download_event
-from app.services.download_events import release_download_prep_guard
-from app.services.file_availability import exclude_unavailable
-from app.services.minio_bucket_admin import MinIOService
+from app.services.files.download_events import publish_download_event
+from app.services.files.download_events import release_download_prep_guard
+from app.services.files.file_availability import exclude_unavailable
+from app.services.media.audio_extraction import NoAudioTrackError
+from app.services.media.video_processing_service import VideoProcessingService
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
-from app.services.takedown_service import is_review_admin
-from app.services.video_processing_service import VideoProcessingService
+from app.services.storage.minio_bucket_admin import MinIOService
+from app.services.takedown.takedown_service import is_review_admin
 from app.utils.download_names import download_base_name
 
 logger = logging.getLogger(__name__)
@@ -133,7 +133,7 @@ def prepare_media_download_task(
         # this one existed; delete it again rather than hand out a URL that outlives it.
         # Answered like a deleted file, matching the read above.
         if not review_admin:
-            from app.services.media_revocation_cache import remove_if_quarantined
+            from app.services.takedown.media_revocation_cache import remove_if_quarantined
 
             if remove_if_quarantined([file_id], cache_key):
                 return {"status": "error", "message": "File not found"}
@@ -233,10 +233,10 @@ def prepare_bulk_subtitles_task(
     import json
 
     from app.core.redis import get_redis
-    from app.services.download_events import publish_bulk_event
-    from app.services.minio_service import get_presigned_download_url
+    from app.services.captions.subtitle_service import SubtitleService
+    from app.services.files.download_events import publish_bulk_event
     from app.services.redaction.config import resolve_effective_config
-    from app.services.subtitle_service import SubtitleService
+    from app.services.storage.minio_service import get_presigned_download_url
 
     if user_id is None:
         # FAIL CLOSED. No subject means no resolvable policy, and an export is
@@ -271,8 +271,8 @@ def prepare_bulk_subtitles_task(
         # Markers BEFORE the upload, so a takedown of any file in the archive finds it; the
         # re-check AFTER it catches a takedown that ran before the archive existed
         # (``media_revocation_cache``).
-        from app.services.media_revocation_cache import record_bulk_export
-        from app.services.media_revocation_cache import remove_if_quarantined
+        from app.services.takedown.media_revocation_cache import record_bulk_export
+        from app.services.takedown.media_revocation_cache import remove_if_quarantined
 
         exported_ids = [int(fid) for fid, _name in file_specs]
         record_bulk_export(service.minio_service, service.cache_bucket, exported_ids, key)

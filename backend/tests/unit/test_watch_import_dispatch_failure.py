@@ -87,7 +87,7 @@ def media_file_stubs(monkeypatch, tmp_path):
     monkeypatch.setattr(
         processing, "validate_uploaded_file", lambda fp, mime, fn: (True, "video/mp4")
     )
-    import app.services.minio_service as minio_service
+    import app.services.storage.minio_service as minio_service
 
     monkeypatch.setattr(minio_service, "upload_file_tuned", lambda **kwargs: None)
     monkeypatch.setattr(processing, "_notify_file_created", lambda *a, **k: None)

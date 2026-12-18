@@ -34,7 +34,7 @@ from app.models.media import TranscriptSegment
 from app.models.user import User
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
-from app.services import minio_service
+from app.services.storage import minio_service
 from app.tasks.watch_source_tasks import scan_all
 from app.tasks.watch_source_tasks import scan_single
 

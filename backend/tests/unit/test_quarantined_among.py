@@ -28,7 +28,7 @@ from app.api.endpoints.chat.citation_takedown import drop_quarantined_citations_
 from app.api.endpoints.search_helpers import _drop_quarantined_search_hits
 from app.services.chat.aggregation_queries import _unavailable_among
 from app.services.chat.evidence import _drop_quarantined_hits
-from app.services.file_availability import unavailable_among
+from app.services.files.file_availability import unavailable_among
 from app.services.search.chunk_retrieval import ChunkHit
 
 pytestmark = pytest.mark.unit

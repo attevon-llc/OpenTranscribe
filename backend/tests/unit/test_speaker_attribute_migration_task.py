@@ -41,8 +41,8 @@ from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineUnavailableError
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.services import migration_admin_notify
-from app.services.speaker_gender import GenderVerdict
+from app.services.embeddings import migration_admin_notify
+from app.services.speakers.speaker_gender import GenderVerdict
 from app.tasks import speaker_attribute_migration_task as sat
 from app.tasks.migration_pipeline import PreparedFile
 from tests.helpers import StoreBackedTaskLocks

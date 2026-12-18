@@ -26,11 +26,11 @@ from sqlalchemy.exc import OperationalError
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_availability import is_notification_suppressed
-from app.services.notification_service import send_task_notification
-from app.services.takedown_service import TakedownActor
-from app.services.takedown_service import quarantine_file
-from app.services.takedown_service import release_file
+from app.services.files.file_availability import is_notification_suppressed
+from app.services.notifications.notification_service import send_task_notification
+from app.services.takedown.takedown_service import TakedownActor
+from app.services.takedown.takedown_service import quarantine_file
+from app.services.takedown.takedown_service import release_file
 from tests.unit._request_session import bridge_own_session
 
 
@@ -85,7 +85,7 @@ def sent(monkeypatch):
         calls.append({"user_id": user_id, "event_type": event_type, "data": data})
         return True
 
-    monkeypatch.setattr("app.services.notification_service.send_ws_event", fake_send)
+    monkeypatch.setattr("app.services.notifications.notification_service.send_ws_event", fake_send)
     return calls
 
 

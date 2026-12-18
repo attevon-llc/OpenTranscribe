@@ -27,17 +27,17 @@ from app.db.keyset import InvalidCursorError
 from app.models.speaker import Speaker
 from app.models.user import User
 from app.schemas.speaker import split_attribute_confidence
-from app.services.file_availability import file_is_available
-from app.services.permission_service import file_ids_in_scope
+from app.services.access.permission_service import file_ids_in_scope
+from app.services.access.request_context import RequestContext
+from app.services.files.file_availability import file_is_available
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.request_context import RequestContext
-from app.services.speaker_list_queries import first_segment_timestamps_by_speaker
-from app.services.speaker_list_queries import list_speakers_page
-from app.services.speaker_list_queries import segment_counts_by_speaker
-from app.services.speaker_provenance_view import attach_speaker_provenance
-from app.services.speaker_provenance_view import provenance_for_dict
-from app.services.speaker_status_service import SpeakerStatusService
+from app.services.speakers.speaker_list_queries import first_segment_timestamps_by_speaker
+from app.services.speakers.speaker_list_queries import list_speakers_page
+from app.services.speakers.speaker_list_queries import segment_counts_by_speaker
+from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
+from app.services.speakers.speaker_provenance_view import provenance_for_dict
+from app.services.speakers.speaker_status_service import SpeakerStatusService
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +251,7 @@ def _process_single_speaker_with_suggestions(
     voiceprint_names: bool | None = None,
 ) -> dict[str, Any]:
     """Process a single speaker with pre-fetched suggestions (avoids N+1 OpenSearch)."""
-    from app.services.smart_speaker_suggestion_service import SmartSpeakerSuggestionService
+    from app.services.speakers.smart_speaker_suggestion_service import SmartSpeakerSuggestionService
 
     # Response decoration only: a plain assignment would dirty every listed row and
     # autoflush one UPDATE per speaker from a GET (#1337).
@@ -431,8 +431,10 @@ def list_speakers(
         # against the request session, and handed over as plain data — the batch
         # helper deliberately takes no ``Session`` so its three OpenSearch round
         # trips cannot be reached with a transaction one frame up.
-        from app.services.smart_speaker_suggestion_service import SmartSpeakerSuggestionService
-        from app.services.smart_speaker_suggestion_service import _media_file_org_ids
+        from app.services.speakers.smart_speaker_suggestion_service import (
+            SmartSpeakerSuggestionService,
+        )
+        from app.services.speakers.smart_speaker_suggestion_service import _media_file_org_ids
 
         file_org_map = _media_file_org_ids(db, {int(s.media_file_id) for s in speakers})
         # Privacy policy (#1280): a file whose owner or organization has voiceprints off gets

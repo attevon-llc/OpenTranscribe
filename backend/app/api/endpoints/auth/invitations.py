@@ -47,8 +47,8 @@ from app.schemas.invitation import InvitationCreate
 from app.schemas.invitation import InvitationLookupRequest
 from app.schemas.invitation import InvitationLookupResponse
 from app.schemas.invitation import InvitationResponse
-from app.services.invitation_queries import list_invitations as list_invitations_query
-from app.services.uuid_helpers import get_by_uuid
+from app.services.access.uuid_helpers import get_by_uuid
+from app.services.auth.invitation_queries import list_invitations as list_invitations_query
 
 logger = logging.getLogger(__name__)
 

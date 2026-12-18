@@ -15,8 +15,8 @@ from fixtures.tag_world import make_tag
 from fixtures.tag_world import word
 
 from app.models.tag import Tag
-from app.services.tag_scope import TagScope
-from app.services.tag_service import TagResolver
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_service import TagResolver
 
 
 @pytest.fixture

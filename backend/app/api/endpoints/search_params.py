@@ -22,8 +22,8 @@ from fastapi import Query
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.search_helpers import _require_iso_date_bounds
-from app.services.collection_visibility import resolve_collection_filter
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.media_collections.collection_visibility import resolve_collection_filter
 from app.utils.language import normalize_language
 
 

@@ -35,7 +35,7 @@ from app.schemas.legal import LegalAcknowledgmentRecord
 from app.schemas.legal import LegalAcknowledgmentRequest
 from app.schemas.legal import LegalDocumentDetail
 from app.schemas.legal import LegalDocumentSummary
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 
 router = APIRouter()
 

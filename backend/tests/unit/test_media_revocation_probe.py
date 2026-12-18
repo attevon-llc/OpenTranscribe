@@ -11,7 +11,7 @@ import pytest
 from fixtures.fake_tagging_store import FakeTaggingStore
 
 from app.core.config import settings
-from app.services import media_revocation_probe as probe_mod
+from app.services.takedown import media_revocation_probe as probe_mod
 
 MEDIA = "media-under-test"
 CACHE = "cache-under-test"
@@ -33,7 +33,7 @@ def _errors(caplog) -> list[str]:
 def test_missing_put_object_tagging_is_an_error_naming_it_and_the_bucket(caplog):
     store = FakeTaggingStore(deny=[PUT_TAGS])
 
-    with caplog.at_level("INFO", logger="app.services.media_revocation_probe"):
+    with caplog.at_level("INFO", logger="app.services.takedown.media_revocation_probe"):
         probe = probe_mod.report_native_s3_tagging_posture(store)
 
     assert probe is not None and probe.verified is False
@@ -87,7 +87,7 @@ def test_a_refused_cache_bucket_delete_is_a_missing_takedown_permission():
 def test_a_capable_identity_verifies_and_leaves_nothing_behind(caplog):
     store = FakeTaggingStore()
 
-    with caplog.at_level("INFO", logger="app.services.media_revocation_probe"):
+    with caplog.at_level("INFO", logger="app.services.takedown.media_revocation_probe"):
         probe = probe_mod.report_native_s3_tagging_posture(store)
 
     assert probe == probe_mod.TaggingProbe(True)
@@ -117,7 +117,7 @@ def test_each_boot_uses_a_unique_key_so_replicas_never_collide():
 
 
 def test_an_unwritable_probe_object_is_inconclusive_not_an_error(caplog):
-    with caplog.at_level("INFO", logger="app.services.media_revocation_probe"):
+    with caplog.at_level("INFO", logger="app.services.takedown.media_revocation_probe"):
         probe = probe_mod.report_native_s3_tagging_posture(FakeTaggingStore(deny=["s3:PutObject"]))
 
     assert probe is not None and probe.verified is False
@@ -145,9 +145,9 @@ def test_the_opt_out_makes_no_storage_call(monkeypatch):
 
 def test_without_an_override_it_uses_the_bounded_probe_client(monkeypatch):
     store = FakeTaggingStore()
-    monkeypatch.setattr("app.services.minio_service.get_probe_client", lambda: store)
+    monkeypatch.setattr("app.services.storage.minio_service.get_probe_client", lambda: store)
     monkeypatch.setattr(
-        "app.services.minio_service.minio_client", FakeTaggingStore(deny=["s3:PutObject"])
+        "app.services.storage.minio_service.minio_client", FakeTaggingStore(deny=["s3:PutObject"])
     )
 
     probe = probe_mod.report_native_s3_tagging_posture()

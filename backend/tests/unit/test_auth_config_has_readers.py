@@ -49,7 +49,7 @@ from typing import Any
 import pytest
 
 from app.core.auth_settings import DynamicAuthSettings
-from app.services import auth_config_keys
+from app.services.auth import auth_config_keys
 
 _APP_ROOT = Path(__file__).resolve().parents[2] / "app"
 

@@ -14,8 +14,8 @@ from sqlalchemy import select
 
 from app.models.speaker import Speaker
 from app.models.speaker_identity_event import SpeakerIdentityEvent
-from app.services.speaker_identity_history import forget_voiceprint_events
-from app.services.speaker_identity_history import record_bulk_identity_events
+from app.services.speakers.speaker_identity_history import forget_voiceprint_events
+from app.services.speakers.speaker_identity_history import record_bulk_identity_events
 from app.utils import speaker_identity_source as ids
 from app.utils.speaker_identity_detail import ORIGIN_TYPED
 from app.utils.speaker_identity_detail import ORIGIN_VOICE_MATCH

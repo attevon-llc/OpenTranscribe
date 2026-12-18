@@ -13,7 +13,7 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import RedactionPriority
-from app.services.download_events import release_download_prep_guard
+from app.services.files.download_events import release_download_prep_guard
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
 
 logger = logging.getLogger(__name__)
@@ -34,9 +34,9 @@ def _announce(
     """Tell the download SSE stream waiting on this copy how the render ended."""
     if download_mode is None or not file_uuid:
         return
-    from app.services.download_events import publish_download_event
-    from app.services.minio_service import get_presigned_download_url
+    from app.services.files.download_events import publish_download_event
     from app.services.redaction.masked_media import download_variant
+    from app.services.storage.minio_service import get_presigned_download_url
 
     variant = download_variant(fingerprint)
     if copy is None:

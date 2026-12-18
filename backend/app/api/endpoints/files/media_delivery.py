@@ -32,11 +32,11 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.content_audit import KIND_DOWNLOAD_PREPARE
-from app.services.content_audit import KIND_DOWNLOAD_STREAM
-from app.services.content_audit import record_file_event
+from app.services.access.request_context import RequestContext
+from app.services.audit.content_audit import KIND_DOWNLOAD_PREPARE
+from app.services.audit.content_audit import KIND_DOWNLOAD_STREAM
+from app.services.audit.content_audit import record_file_event
 from app.services.redaction.masked_media import burn_in_fingerprint
-from app.services.request_context import RequestContext
 from app.utils.download_names import download_base_name
 from app.utils.download_names import original_download_name
 from app.utils.download_names import stored_extension
@@ -92,9 +92,9 @@ def _resolve_ready_download(
         masked: The audio-masked copy this reader is served instead of the mode's own asset
             (#1196); ready only once it is in the derived cache.
     """
-    from app.services.minio_bucket_admin import MinIOService
-    from app.services.minio_service import get_presigned_download_url
-    from app.services.video_processing_service import VideoProcessingService
+    from app.services.media.video_processing_service import VideoProcessingService
+    from app.services.storage.minio_bucket_admin import MinIOService
+    from app.services.storage.minio_service import get_presigned_download_url
 
     if masked is not None:
         masked_service = VideoProcessingService(MinIOService())
@@ -262,7 +262,7 @@ def _ensure_prepare_enqueued(
     policies, so those guard keys are unchanged.
     """
     from app.core.redis import get_request_redis
-    from app.services.download_events import download_prep_guard_key
+    from app.services.files.download_events import download_prep_guard_key
     from app.tasks.media_download import prepare_media_download_task
 
     # Shared with the worker, which RELEASES this key when it finishes -- the expiry
@@ -438,7 +438,7 @@ def download_stream(
     import contextlib
 
     from app.core.redis import get_async_redis
-    from app.services.download_events import download_events_channel
+    from app.services.files.download_events import download_events_channel
 
     if mode not in _DOWNLOAD_MODES:
         raise HTTPException(status_code=400, detail=f"Invalid download mode: {mode}")
@@ -565,8 +565,8 @@ def get_thumbnail(
     Note: For gallery/list views, use the presigned thumbnail_url returned in the
     file listing response. This endpoint is a fallback for direct access.
     """
-    from app.services.file_availability import is_unavailable
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.files.file_availability import is_unavailable
 
     db_file = get_file_by_uuid(db, file_uuid)
     validate_file_exists(db_file)
@@ -610,7 +610,7 @@ def get_thumbnail(
                 headers={"WWW-Authenticate": "Bearer"},
             )
         if not platform_allowed and db_file.user_id != current_user.id:
-            from app.services.permission_service import PermissionService
+            from app.services.access.permission_service import PermissionService
 
             # Route the share resolution through the org-aware permission path
             # (default-deny).

@@ -29,9 +29,9 @@ def _backfill_quarantine_tags() -> None:
     """
     from app.db.base import SessionLocal
     from app.models.media import MediaFile
-    from app.services.media_revocation import MediaSnapshot
-    from app.services.media_revocation import resolve_enforcement
-    from app.services.media_revocation import revoke_media
+    from app.services.takedown.media_revocation import MediaSnapshot
+    from app.services.takedown.media_revocation import resolve_enforcement
+    from app.services.takedown.media_revocation import revoke_media
 
     # Read, snapshot and close BEFORE any storage call: no connection idles in a transaction
     # across the tag writes.
@@ -89,8 +89,8 @@ def _setup_minio() -> None:
     bucket, so N replicas do not race ``make_bucket`` or walk the quarantine backfill N times.
     """
     try:
-        from app.services import storage_backend
-        from app.services.minio_service import minio_client
+        from app.services.storage import storage_backend
+        from app.services.storage.minio_service import minio_client
         from app.utils.boot_once import run_once_per_boot
 
         bucket_name = settings.MEDIA_BUCKET_NAME
@@ -129,7 +129,7 @@ def _setup_minio() -> None:
 
 def _setup_media_bucket(minio_client, bucket_name: str, native_s3: bool) -> None:
     """Create (MinIO only) and configure the shared media bucket. Raises on storage errors."""
-    from app.services import storage_backend
+    from app.services.storage import storage_backend
 
     if not minio_client.bucket_exists(bucket_name):
         if native_s3:
@@ -153,7 +153,7 @@ def _setup_media_bucket(minio_client, bucket_name: str, native_s3: bool) -> None
     # object listing. S3 needs an explicit lifecycle rule; MinIO expires them
     # itself and refuses the rule, so this is a no-op there. Either way the
     # explicit abort on cancel/delete is the primary path.
-    from app.services.multipart_upload import ensure_abort_incomplete_lifecycle
+    from app.services.files.multipart_upload import ensure_abort_incomplete_lifecycle
 
     ensure_abort_incomplete_lifecycle(bucket_name)
 
@@ -165,7 +165,7 @@ def _ensure_presign_identity(minio_client, native_s3: bool) -> None:
     so a provisioning failure is visible in the startup log instead of buried in the first
     user's request. No-op (and no admin call) on native S3 or when the feature is disabled.
     """
-    from app.services import storage_presign_identity
+    from app.services.storage import storage_presign_identity
 
     if storage_presign_identity.ensure_presign_identity():
         logger.info("Presign identity ready — quarantine will revoke presigned media URLs")
@@ -173,7 +173,7 @@ def _ensure_presign_identity(minio_client, native_s3: bool) -> None:
         storage_presign_identity.report_native_s3_revocation_posture(minio_client)
         # The bucket-policy Deny only enforces a tag that landed: check, at boot rather
         # than at the first takedown, that this identity can write one.
-        from app.services.media_revocation_probe import report_native_s3_tagging_posture
+        from app.services.takedown.media_revocation_probe import report_native_s3_tagging_posture
 
         report_native_s3_tagging_posture()
     elif settings.STORAGE_PRESIGN_IDENTITY_ENABLED:
@@ -237,8 +237,8 @@ def _apply_derived_cache_policy() -> None:
     """
     try:
         from app.db.base import SessionLocal
-        from app.services import cache_management_service
-        from app.services import system_settings_service
+        from app.services.system import cache_management_service
+        from app.services.system import system_settings_service
         from app.utils.boot_once import run_once_per_boot
 
         db = SessionLocal()
@@ -363,7 +363,7 @@ async def _run_availability_reconcile() -> None:
 def _repair_tag_tenancy() -> None:
     """Run ``tag_tenant_repair`` in its own session; the caller logs a failure."""
     from app.db.base import SessionLocal
-    from app.services.tag_tenant_repair import repair_cross_tenant_file_tags
+    from app.services.tags.tag_tenant_repair import repair_cross_tenant_file_tags
 
     db = SessionLocal()
     try:

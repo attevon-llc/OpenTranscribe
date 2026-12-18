@@ -17,7 +17,9 @@ import uuid as uuid_mod
 from app.core import constants
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
-from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
+from app.services.speakers.speaker_attribute_settings import (
+    resolve_speaker_attribute_flags_for_file,
+)
 
 
 def _file_of(db, owner) -> MediaFile:

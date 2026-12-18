@@ -12,7 +12,7 @@ import io
 import imohash
 import pytest
 
-from app.services import imohash_service as svc
+from app.services.files import imohash_service as svc
 
 
 def _sample_bytes(n: int) -> bytes:
@@ -128,7 +128,7 @@ def test_compute_from_minio_propagates_a_storage_outage(monkeypatch):
     def _raise(*_a, **_k):
         raise outage
 
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", _raise)
+    monkeypatch.setattr("app.services.storage.minio_service.object_exists_and_size", _raise)
 
     with pytest.raises(S3Error):
         svc.compute_from_minio("some/object.wav", size=None)
@@ -137,7 +137,9 @@ def test_compute_from_minio_propagates_a_storage_outage(monkeypatch):
 def test_compute_from_minio_returns_none_for_a_genuinely_new_file(monkeypatch):
     """Control: a real absent/empty object still returns None, not an exception —
     B2's fix must not turn every miss into a raised error."""
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", lambda *a, **k: None)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.object_exists_and_size", lambda *a, **k: None
+    )
     assert svc.compute_from_minio("some/object.wav", size=None) is None
 
 

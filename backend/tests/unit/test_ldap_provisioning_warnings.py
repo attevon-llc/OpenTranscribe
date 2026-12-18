@@ -21,7 +21,7 @@ from app.auth import account_linking
 from app.auth import ldap_auth
 from app.core.exceptions import AuthenticationError
 from app.models.user import User
-from app.services import idp_group_mapping_service
+from app.services.auth import idp_group_mapping_service
 
 
 def _data(uid: str, email: str) -> ldap_auth.LdapUserData:

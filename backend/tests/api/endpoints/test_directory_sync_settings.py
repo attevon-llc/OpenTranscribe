@@ -29,8 +29,8 @@ from fastapi import status
 
 from app.core import constants
 from app.models.system_settings import SystemSettings
-from app.services import directory_sync_service as dss
-from app.services import system_settings_service as sss
+from app.services.auth import directory_sync_service as dss
+from app.services.system import system_settings_service as sss
 
 pytestmark = pytest.mark.xdist_group("directory_sync_task_system_settings")
 

@@ -25,9 +25,9 @@ from app.core.config import settings
 from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
 from app.core.queues import UtilityPriority
 from app.db.audit_protection import prunable_tables
-from app.services.audit_index_retention import IndexPruneResult
-from app.services.audit_index_retention import build_client
-from app.services.audit_index_retention import prune_audit_indices
+from app.services.audit.audit_index_retention import IndexPruneResult
+from app.services.audit.audit_index_retention import build_client
+from app.services.audit.audit_index_retention import prune_audit_indices
 
 logger = logging.getLogger(__name__)
 

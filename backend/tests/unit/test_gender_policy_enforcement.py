@@ -31,11 +31,13 @@ from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
-from app.services import migration_admin_notify
-from app.services import post_processing_status
-from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
-from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
-from app.services.speaker_gender import GenderVerdict
+from app.services.embeddings import migration_admin_notify
+from app.services.files import post_processing_status
+from app.services.speakers.speaker_attribute_settings import resolve_speaker_attribute_flags
+from app.services.speakers.speaker_attribute_settings import (
+    resolve_speaker_attribute_flags_for_file,
+)
+from app.services.speakers.speaker_gender import GenderVerdict
 from app.tasks import speaker_attribute_migration_task as migration
 from app.tasks import speaker_attribute_task as sat
 from app.tasks import speaker_identification_task as sid
@@ -287,7 +289,7 @@ def task_env(db_session, monkeypatch):
     monkeypatch.setattr(sat, "_dispatch_llm_speaker_identification", lambda file_uuid: None)
     monkeypatch.setattr(sat, "send_ws_event_for_file", lambda *a, **kw: None)
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed_for_uuid",
+        "app.services.files.file_availability.is_notification_suppressed_for_uuid",
         lambda *a, **kw: False,
     )
     state: dict[str, Any] = {"inference": 0, "during_inference": None}

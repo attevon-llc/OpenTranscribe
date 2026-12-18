@@ -34,7 +34,7 @@ from app.services.local_models import catalog_profile
 from app.services.local_models import engine_install
 from app.services.local_models import licence_acceptance
 from app.services.local_models import model_replacement
-from app.services.system_setting_queries import find_system_setting
+from app.services.system.system_setting_queries import find_system_setting
 from app.utils.client_ip import known_client_ip
 from app.utils.lite_mode import refuse_on_lite
 

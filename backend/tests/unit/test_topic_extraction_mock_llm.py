@@ -26,10 +26,10 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.topic import TopicSuggestion
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.services.topic_extraction_service import TopicExtractionService
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.summaries.topic_extraction_service import TopicExtractionService
 from tests.unit._session_lifetime_trackers import ScopeTracker
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("fake_text_engine")]
@@ -54,7 +54,9 @@ def extraction(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_ll
     tracker = ScopeTracker(db_session)
     model = {"name": "mock-topics-json"}
 
-    monkeypatch.setattr("app.services.topic_extraction_service.session_scope", tracker.scope)
+    monkeypatch.setattr(
+        "app.services.summaries.topic_extraction_service.session_scope", tracker.scope
+    )
     # The usage ledger opens its own scope; give it the test session rather than a second one.
     monkeypatch.setattr("app.db.session_utils.session_scope", tracker.scope)
 

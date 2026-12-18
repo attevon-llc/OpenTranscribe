@@ -207,7 +207,7 @@ def _coerce(field: str, raw: str | None) -> int | bool | float:
 
 def get_chat_settings(db: Session) -> ChatSettings:
     """Resolve all chat knobs in a single SELECT (coded defaults for unset keys)."""
-    from app.services.system_settings_service import get_settings_map
+    from app.services.system.system_settings_service import get_settings_map
 
     try:
         stored = get_settings_map(db, list(SETTING_KEYS.values()))

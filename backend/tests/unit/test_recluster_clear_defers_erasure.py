@@ -17,15 +17,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.services import speaker_cleanup
 from app.services.clustering import recluster
-from app.services.speaker_cleanup import SpeakerImpact
+from app.services.speakers import speaker_cleanup
+from app.services.speakers.speaker_cleanup import SpeakerImpact
 
 pytestmark = pytest.mark.unit
 
 
 def test_clear_records_old_centroids_for_after_the_commit(monkeypatch) -> None:
-    from app.services import opensearch_erasure as ose
+    from app.services.privacy import opensearch_erasure as ose
 
     erased: list[list[str]] = []
     monkeypatch.setattr(ose, "_erase_cluster_docs", lambda uuids, fail: erased.append(uuids))
@@ -44,7 +44,7 @@ def test_clear_records_old_centroids_for_after_the_commit(monkeypatch) -> None:
 def test_reconcile_erases_the_recorded_centroids_and_reports_a_failure(monkeypatch) -> None:
     """Only the erasure is replaced: with no owner, profile, file or relabel in the impact
     every other cleanup stage has nothing to do and returns before touching a store."""
-    from app.services import opensearch_erasure as ose
+    from app.services.privacy import opensearch_erasure as ose
 
     erased: list[list[str]] = []
 

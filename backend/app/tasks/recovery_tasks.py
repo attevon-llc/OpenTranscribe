@@ -36,7 +36,7 @@ from app.core.enums import FileStatus
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
-from app.services import storage_recovery_service as recovery
+from app.services.storage import storage_recovery_service as recovery
 
 logger = logging.getLogger(__name__)
 
@@ -87,8 +87,8 @@ def youtube_metadata_fetch(self: Any, user_id: int, limit: int | None = None) ->
     Returns:
         ``{ids_discovered, fetched, already_present, failed, total_cached}``.
     """
-    from app.services.minio_bucket_admin import MinIOService
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_bucket_admin import MinIOService
+    from app.services.storage.minio_service import minio_client
 
     svc = MinIOService()
     summary = {
@@ -158,8 +158,8 @@ def youtube_metadata_backfill(self: Any, user_id: int) -> dict:
     Returns:
         ``{candidate_rows, matched, updated}``.
     """
-    from app.services.hold_guard import not_held_pred
-    from app.services.minio_bucket_admin import MinIOService
+    from app.services.holds.hold_guard import not_held_pred
+    from app.services.storage.minio_bucket_admin import MinIOService
 
     svc = MinIOService()
     cache = _load_sidecar_or_retry(self, svc)
@@ -242,7 +242,7 @@ def _tier_a_container_duration(metadata_important: dict[str, Any]) -> float | No
 
 def _tier_b_probe_duration(storage_path: str) -> float | None:
     """Re-probe the MinIO object in the engine. Network I/O — no DB session."""
-    from app.services.minio_service import get_internal_presigned_url
+    from app.services.storage.minio_service import get_internal_presigned_url
     from app.tasks.transcription.probe_metadata import container_duration
     from app.tasks.transcription.probe_metadata import probe_source
 
@@ -265,8 +265,8 @@ def _read_duration_candidates(user_id: int | None) -> list[_DurationCandidate]:
     from sqlalchemy import func
 
     from app.models.media import TranscriptSegment
-    from app.services.file_availability import exclude_unavailable
-    from app.services.hold_guard import not_held_pred
+    from app.services.files.file_availability import exclude_unavailable
+    from app.services.holds.hold_guard import not_held_pred
 
     with session_scope() as db:
         segment_max = (

@@ -18,8 +18,8 @@ from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.queues import UtilityPriority
 from app.db.session_utils import session_scope
-from app.services.embedding_mode_service import EmbeddingModeService
-from app.services.migration_progress_service import migration_progress
+from app.services.embeddings.embedding_mode_service import EmbeddingModeService
+from app.services.embeddings.migration_progress_service import migration_progress
 from app.services.privacy.policy import declined_file_ids
 from app.services.privacy.redact_view import PrivacyView
 from app.tasks.embedding_migration_v4_scope import _off_scope_exclusion
@@ -406,7 +406,7 @@ def finalize_v4_migration_task(self: Any, user_id: int = 1) -> dict[str, Any]:
         # for this run (e.g. a manual /force-complete with no orchestrator
         # run in between) - it floors the ref count at 0 rather than going
         # negative.
-        from app.services.migration_lock_service import migration_lock
+        from app.services.embeddings.migration_lock_service import migration_lock
 
         EmbeddingModeService.clear_cache()
         migration_progress.clear_status()

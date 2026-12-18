@@ -61,7 +61,7 @@ def alertmanager_webhook(
     if not _authenticated(request):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
-    from app.services.backup_alerts import _notify_admins
+    from app.services.backup.backup_alerts import _notify_admins
 
     firing = [a for a in (payload.get("alerts") or []) if a.get("status") == "firing"]
     if firing:

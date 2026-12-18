@@ -170,7 +170,7 @@ def test_a_cloud_speaker_detection_post_stage_lands_on_a_queue_lite_staffs(engin
     """``rediarize`` is published with an explicit queue (``post_stage_queue``), not via
     ``task_routes``, so the route scan above cannot see it (issue #1225). A vendor detector
     is the speaker-detection path lite actually offers, so its queue must be drained."""
-    from app.services.pipeline_plan import post_stage_queue
+    from app.services.transcription.pipeline_plan import post_stage_queue
 
     queue = post_stage_queue(engine, "lite")
 
@@ -183,7 +183,7 @@ def test_lite_has_no_queue_for_a_local_post_stage_and_staffs_the_cloud_one():
     gone: asking for a local post-stage queue is refused, not routed to 'cpu' (or left
     waiting on 'gpu'). The cloud detectors' post stage lands on a queue lite staffs."""
     from app.core.exceptions import PipelinePlanRefusedError
-    from app.services.pipeline_plan import post_stage_queue
+    from app.services.transcription.pipeline_plan import post_stage_queue
 
     with pytest.raises(PipelinePlanRefusedError):
         post_stage_queue("local", "lite")

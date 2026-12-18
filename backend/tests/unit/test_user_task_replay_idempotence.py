@@ -94,7 +94,7 @@ def _assert_second_run_repeats_the_first(
 
 
 def test_access_index_update_is_a_pure_overwrite(client, monkeypatch):
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
     from app.tasks.search_file_field_tasks import update_file_access_index
 
     monkeypatch.setattr("app.db.session_utils.session_scope", _scope([(3,)]))
@@ -218,7 +218,7 @@ def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
         ("app.services.search.pipelines", "is_neural_pipeline_available"): lambda: False,
         ("app.db.session_utils", "session_scope"): scope,
         (FileIndexMetadata, "from_media_file"): lambda *_a: meta,
-        ("app.services.file_availability", "filter_suppressed_file_uuids"): lambda f, _u: f,
+        ("app.services.files.file_availability", "filter_suppressed_file_uuids"): lambda f, _u: f,
         ("app.utils.websocket_notify", "send_ws_event_for_file"): lambda *_a, **_k: None,
     }
     for (target, attr), stub in stubs.items():
@@ -417,7 +417,7 @@ def test_a_replayed_matching_pass_does_not_relabel_a_speaker_it_already_labeled(
 
     from app.api.endpoints import speaker_update as su
     from app.models.speaker import Speaker
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     speaker = Speaker(
         id=5,
@@ -545,7 +545,9 @@ def placeholder(**over):
 
 
 def test_a_replayed_playlist_adopts_placeholders_it_never_dispatched():
-    from app.services.media_download_playlist import _is_unstarted_playlist_placeholder
+    from app.services.media_sources.media_download_playlist import (
+        _is_unstarted_playlist_placeholder,
+    )
 
     info = {"playlist_id": "PL1"}
     assert _is_unstarted_playlist_placeholder(placeholder(), info)
@@ -553,7 +555,9 @@ def test_a_replayed_playlist_adopts_placeholders_it_never_dispatched():
 
 def test_a_replayed_playlist_leaves_dispatched_or_foreign_placeholders_alone():
     from app.models.media import FileStatus
-    from app.services.media_download_playlist import _is_unstarted_playlist_placeholder
+    from app.services.media_sources.media_download_playlist import (
+        _is_unstarted_playlist_placeholder,
+    )
 
     info = {"playlist_id": "PL1"}
     assert not _is_unstarted_playlist_placeholder(

@@ -101,7 +101,7 @@ def ingest_transcript_task(
 def _after_commit(outcome: ImportOutcome, user_id: int) -> None:
     """Announce the file and start its enrichment; the rows are committed and readable."""
     from app.models.media import MediaFile
-    from app.services.file_created_event import notify_file_created
+    from app.services.notifications.file_created_event import notify_file_created
     from app.tasks.transcription.enrich import enrich_and_dispatch
 
     enrich_and_dispatch.delay(

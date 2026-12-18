@@ -18,7 +18,7 @@ from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.services.privacy import purge
 from app.services.privacy.policy import clear_write_backstop_cache
-from app.services.profile_embedding_service import ProfileEmbeddingService
+from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import VOICE_B
@@ -53,7 +53,7 @@ def world(db_session, normal_user, speaker_os_seams, monkeypatch):
     speaker_os_seams["voiceprints"].update({str(sa.uuid): VOICE_A, str(sb.uuid): VOICE_B})
     # Every voiceprint stays READABLE: only the consent column can keep A out.
     monkeypatch.setattr(
-        "app.services.profile_embedding_service.get_speaker_embedding",
+        "app.services.speakers.profile_embedding_service.get_speaker_embedding",
         lambda speaker_uuid: speaker_os_seams["voiceprints"].get(str(speaker_uuid)),
     )
     clear_write_backstop_cache()
@@ -105,7 +105,7 @@ def test_a_profile_whose_only_voices_are_declined_is_cleared_not_kept(
 def test_cluster_centroid_excludes_a_declined_file(
     db_session, normal_user, world, speaker_os_seams, monkeypatch
 ):
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     cluster = SpeakerCluster(user_id=normal_user.id, label="c", member_count=2)
     db_session.add(cluster)

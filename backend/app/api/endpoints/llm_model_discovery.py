@@ -21,8 +21,8 @@ from app.core.llm_providers import ProviderSpec
 from app.core.llm_providers import find_spec
 from app.core.llm_providers import uses_aws_credentials
 from app.db.base import get_db
-from app.services.llm_config_queries import find_own_llm_config_by_uuid
-from app.services.llm_settings_outage import llm_settings_outage_as_503
+from app.services.llm.llm_config_queries import find_own_llm_config_by_uuid
+from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
 from app.utils.encryption import SecretDecryptionError
 from app.utils.encryption import decrypt_api_key
 from app.utils.url_validation import PinnedTarget

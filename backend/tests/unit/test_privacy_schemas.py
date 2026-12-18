@@ -32,7 +32,7 @@ def test_floor_categories_are_the_ones_the_instance_floor_can_force(monkeypatch)
         "redaction.force_profanity": "true",
     }
     monkeypatch.setattr(
-        "app.services.system_settings_service.get_settings_map",
+        "app.services.system.system_settings_service.get_settings_map",
         lambda db, keys: settings,
     )
     forced = cfgmod._load_admin_policy(cast(Session, None))["forced_categories"]

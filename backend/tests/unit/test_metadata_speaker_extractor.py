@@ -10,15 +10,15 @@ from unittest.mock import patch
 
 import pytest
 
-from app.services.metadata_speaker_extractor import MetadataExtractionResult
-from app.services.metadata_speaker_extractor import MetadataSpeakerExtractor
-from app.services.metadata_speaker_extractor import MetadataSpeakerHint
-from app.services.metadata_speaker_extractor import _clean_name
-from app.services.metadata_speaker_extractor import _is_valid_name
-from app.services.metadata_speaker_extractor import _map_gender_guess
-from app.services.metadata_speaker_extractor import _name_confidence
-from app.services.metadata_speaker_extractor import build_cross_reference_context
-from app.services.metadata_speaker_extractor import cross_reference_attributes
+from app.services.speakers.metadata_speaker_extractor import MetadataExtractionResult
+from app.services.speakers.metadata_speaker_extractor import MetadataSpeakerExtractor
+from app.services.speakers.metadata_speaker_extractor import MetadataSpeakerHint
+from app.services.speakers.metadata_speaker_extractor import _clean_name
+from app.services.speakers.metadata_speaker_extractor import _is_valid_name
+from app.services.speakers.metadata_speaker_extractor import _map_gender_guess
+from app.services.speakers.metadata_speaker_extractor import _name_confidence
+from app.services.speakers.metadata_speaker_extractor import build_cross_reference_context
+from app.services.speakers.metadata_speaker_extractor import cross_reference_attributes
 
 # ---------------------------------------------------------------------------
 # Helpers / fixtures

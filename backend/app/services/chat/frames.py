@@ -24,8 +24,8 @@ from app.services.chat.turn import ChatTurn
 
 if TYPE_CHECKING:
     from app.services.chat.mapreduce.overview import Overview
-    from app.services.llm_stream import LLMStreamEvent
-    from app.services.llm_types import ChatLLM
+    from app.services.llm.llm_stream import LLMStreamEvent
+    from app.services.llm.llm_types import ChatLLM
 
 logger = logging.getLogger(__name__)
 

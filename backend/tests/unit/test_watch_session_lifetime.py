@@ -161,7 +161,7 @@ def test_send_notification_sends_mail_outside_the_session(db_session, normal_use
         return True, "ok"
 
     monkeypatch.setattr(wst, "session_scope", tracker.scope)
-    monkeypatch.setattr("app.services.watch_email_service.send_email", _send_email)
+    monkeypatch.setattr("app.services.watch_sources.watch_email_service.send_email", _send_email)
 
     result = wst.send_notification.apply(
         args=[source.id, {"found": 1, "imported": 1, "skipped": 0, "errors": 0}]

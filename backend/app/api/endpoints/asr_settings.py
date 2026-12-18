@@ -36,21 +36,21 @@ from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.pipeline_settings import plan_issues_out
 from app.db.base import get_db
 from app.schemas.pipeline import ASRSwitchResult
-from app.services import asr_provider_policy
-from app.services.asr_config_queries import asr_config_uuid_by_id
-from app.services.asr_config_queries import delete_all_own_asr_configs
-from app.services.asr_config_queries import find_own_asr_config_by_name
-from app.services.asr_config_queries import list_own_asr_configs
-from app.services.asr_config_queries import list_promotable_asr_configs
-from app.services.asr_config_queries import list_shared_asr_configs
-from app.services.asr_config_queries import user_has_asr_config
-from app.services.asr_switch_plan import SwitchOutcome
-from app.services.asr_switch_plan import assess_asr_switch
+from app.services.access.request_context import RequestContext
+from app.services.accounts.user_setting_queries import list_user_ids_holding_value
+from app.services.accounts.user_setting_queries import users_by_id
+from app.services.asr import asr_provider_policy
+from app.services.asr.asr_config_queries import asr_config_uuid_by_id
+from app.services.asr.asr_config_queries import delete_all_own_asr_configs
+from app.services.asr.asr_config_queries import find_own_asr_config_by_name
+from app.services.asr.asr_config_queries import list_own_asr_configs
+from app.services.asr.asr_config_queries import list_promotable_asr_configs
+from app.services.asr.asr_config_queries import list_shared_asr_configs
+from app.services.asr.asr_config_queries import user_has_asr_config
+from app.services.asr.asr_switch_plan import SwitchOutcome
+from app.services.asr.asr_switch_plan import assess_asr_switch
 from app.services.local_models.model_choice import require_offered_local_model
-from app.services.pipeline_plan_inputs import plan_for_user
-from app.services.request_context import RequestContext
-from app.services.user_setting_queries import list_user_ids_holding_value
-from app.services.user_setting_queries import users_by_id
+from app.services.transcription.pipeline_plan_inputs import plan_for_user
 from app.utils.encryption import encrypt_api_key
 from app.utils.encryption import test_encryption
 from app.utils.lite_mode import refuse_on_lite
@@ -468,8 +468,8 @@ def delete_asr_config(
     the remaining state cannot run comes back in ``pipeline_issues`` (as for
     ``set-active``), with ``config_uuid`` naming the config now active (``null``: none).
     """
-    from app.services.asr_switch_plan import active_delete_refusal
-    from app.services.asr_switch_plan import choose_after_active_delete
+    from app.services.asr.asr_switch_plan import active_delete_refusal
+    from app.services.asr.asr_switch_plan import choose_after_active_delete
 
     config = _get_config_or_404(db, config_uuid, current_user.id)
     active_config_id = _get_active_asr_config_id(db, current_user.id)

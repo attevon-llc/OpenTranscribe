@@ -13,10 +13,10 @@ from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
-from app.services.minio_bucket_admin import MinIOService
-from app.services.minio_service import STORAGE_UNAVAILABLE_ERRORS
-from app.services.minio_service import upload_file
-from app.services.thumbnail import generate_thumbnail_from_url
+from app.services.media.thumbnail import generate_thumbnail_from_url
+from app.services.storage.minio_bucket_admin import MinIOService
+from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.minio_service import upload_file
 
 logger = logging.getLogger(__name__)
 
@@ -106,8 +106,8 @@ def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path:
             # real thumbnail mid-processing (no refresh). Matches the frontend
             # file_updated handler in routes/+page.svelte.
             try:
-                from app.services.file_availability import is_notification_suppressed
-                from app.services.notification_service import send_task_notification
+                from app.services.files.file_availability import is_notification_suppressed
+                from app.services.notifications.notification_service import send_task_notification
 
                 # Abuse/DMCA (issue #817): check quarantine BEFORE minting the
                 # presigned URL, not just before the notification — a quarantined
@@ -121,7 +121,7 @@ def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path:
                         f"Skipping thumbnail presign + notify for quarantined file {file_id}"
                     )
                 else:
-                    from app.services.minio_service import get_file_url
+                    from app.services.storage.minio_service import get_file_url
 
                     thumbnail_url = get_file_url(
                         thumbnail_storage_path, expires=settings.THUMBNAIL_URL_EXPIRE_SECONDS

@@ -57,6 +57,9 @@ from app.schemas.privacy_rights import ExportDownload
 from app.schemas.privacy_rights import ExportOut
 from app.schemas.privacy_rights import ExportPage
 from app.schemas.privacy_rights import OrgExportCreate
+from app.services.access.support_access_service import coded_error
+from app.services.auth.reauth import can_reauthenticate
+from app.services.auth.reauth import verify_reauth
 from app.services.privacy import dsr_queries
 from app.services.privacy import dsr_service
 from app.services.privacy import export_collect_queries
@@ -65,9 +68,6 @@ from app.services.privacy import rights_audit
 from app.services.privacy.dsr_service import DsrError
 from app.services.privacy.export import service as export_service
 from app.services.privacy.export.service import ExportError
-from app.services.reauth import can_reauthenticate
-from app.services.reauth import verify_reauth
-from app.services.support_access_service import coded_error
 from app.tasks.privacy_export_task import privacy_export_build_task
 
 user_router = APIRouter(dependencies=[Depends(refuse_under_support_grant)])

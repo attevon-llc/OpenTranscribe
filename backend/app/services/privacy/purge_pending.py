@@ -156,9 +156,9 @@ def reverify(
         ``{"rows", "finished", "remaining", "interrupted"}`` counts for the log.
     """
     from app.auth.audit_events import AuditOutcome
-    from app.services.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
-    from app.services.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
     from app.services.privacy import purge
+    from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
+    from app.services.privacy.gdpr_voiceprint_erasure import delete_speaker_docs_by_ids
     from app.services.privacy.measure import Residual
 
     now = now or datetime.now(UTC)

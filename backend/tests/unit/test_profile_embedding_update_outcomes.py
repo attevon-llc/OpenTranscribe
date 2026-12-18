@@ -11,10 +11,10 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from app.services.profile_embedding_service import ProfileEmbeddingRecomputeError
-from app.services.profile_embedding_service import ProfileEmbeddingService
+from app.services.speakers.profile_embedding_service import ProfileEmbeddingRecomputeError
+from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
-_P = "app.services.profile_embedding_service."
+_P = "app.services.speakers.profile_embedding_service."
 
 
 def _db(profile, speakers):

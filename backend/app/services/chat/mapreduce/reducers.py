@@ -24,7 +24,7 @@ from app.services.chat.mapreduce.overview import Overview
 from app.services.chat.mapreduce.overview import _clock
 
 if TYPE_CHECKING:
-    from app.services.llm_types import SupportsChatCompletion
+    from app.services.llm.llm_types import SupportsChatCompletion
 
 logger = logging.getLogger(__name__)
 

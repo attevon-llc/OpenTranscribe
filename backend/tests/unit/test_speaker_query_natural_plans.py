@@ -50,15 +50,15 @@ from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerCollectionMember
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services import speaker_cluster_queries as scq
-from app.services import speaker_label_queries as slab
-from app.services import speaker_list_queries as slq
-from app.services import speaker_profile_queries as spq
+from app.services.access.permission_queries import file_ids_in_scope
+from app.services.access.permission_queries import org_scope_pred
 from app.services.clustering import queries as cq
-from app.services.file_availability import file_is_available
-from app.services.permission_queries import file_ids_in_scope
-from app.services.permission_queries import org_scope_pred
+from app.services.clustering import speaker_cluster_queries as scq
+from app.services.files.file_availability import file_is_available
 from app.services.speaker_matching import match_queries as mq
+from app.services.speakers import speaker_label_queries as slab
+from app.services.speakers import speaker_list_queries as slq
+from app.services.speakers import speaker_profile_queries as spq
 from tests.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
@@ -524,7 +524,7 @@ def test_the_label_selections_read_one_owners_in_tenant_speakers(seed_session, s
 
 
 def _clustering(db) -> Any:
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     return SpeakerClusteringService(db)
 
@@ -599,7 +599,7 @@ def test_a_light_owners_inbox_page_reads_only_their_speakers(seed_session, seed_
 
 
 def _matcher(db, monkeypatch, org: int) -> Any:
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     service = SpeakerMatchingService(db)
     # The privacy gate reads its own settings; the statements under test are the match reads.
@@ -610,7 +610,7 @@ def _matcher(db, monkeypatch, org: int) -> Any:
 def test_an_individual_voice_match_is_one_primary_key_read(seed_session, seed_handle, monkeypatch):
     import numpy as np
 
-    from app.services.profile_embedding_service import ProfileEmbeddingService
+    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
     db, h = seed_session, seed_handle
     named = sql_one(
@@ -644,7 +644,7 @@ def test_a_profile_voice_match_reads_the_profile_and_one_linked_speaker(
 ):
     import numpy as np
 
-    from app.services.profile_embedding_service import ProfileEmbeddingService
+    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
     db, h = seed_session, seed_handle
     profile = sql_one(

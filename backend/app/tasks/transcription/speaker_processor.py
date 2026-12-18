@@ -184,7 +184,7 @@ def create_speaker_mapping(
     # the list reflects the new speakers (back-door mutation path). Best-effort.
     if unique_speakers:
         try:
-            from app.services.redis_cache_service import redis_cache
+            from app.services.system.redis_cache_service import redis_cache
 
             redis_cache.invalidate_speakers(int(user_id))
         except (RedisError, OSError):
@@ -439,7 +439,9 @@ def apply_sidecar_gender_for_user(
     if not speaker_gender:
         return 0
 
-    from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags_for_file
+    from app.services.speakers.speaker_attribute_settings import (
+        resolve_speaker_attribute_flags_for_file,
+    )
 
     flags = resolve_speaker_attribute_flags_for_file(db, media_file_id, user_id=user_id)
     if not flags.gender_prediction_allowed:

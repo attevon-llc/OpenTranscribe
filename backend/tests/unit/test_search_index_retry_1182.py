@@ -247,7 +247,7 @@ def _task_harness(*, retries: int, index_error: Exception):
             ),
             patch("app.services.search.pipelines.reset_neural_pipeline_state"),
             patch("app.services.opensearch_service.index_transcript"),
-            patch("app.services.post_processing_status.report"),
+            patch("app.services.files.post_processing_status.report"),
             patch.object(task, "retry", retry_mock),
         ):
             yield task, retry_mock, statuses

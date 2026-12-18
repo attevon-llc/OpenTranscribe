@@ -33,7 +33,7 @@ from fastapi import HTTPException
 
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services import file_cleanup_service
+from app.services.files import file_cleanup_service
 from app.tasks import cleanup
 from tests.helpers import detail_dict
 

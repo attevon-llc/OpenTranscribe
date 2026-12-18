@@ -71,7 +71,7 @@ def test_chunk_params_read_through_the_given_session():
         return default
 
     db = MagicMock()
-    with patch("app.services.system_settings_service.get_setting_int", fake_get_setting_int):
+    with patch("app.services.system.system_settings_service.get_setting_int", fake_get_setting_int):
         chunking_settings.resolve_chunk_params(db)
 
     assert seen == [db, db]
@@ -92,7 +92,9 @@ def test_owner_ids_resolve_through_the_given_session():
 
     db = MagicMock()
     media_file = MagicMock(id=11, user_id=4)
-    with patch("app.services.uuid_helpers.get_file_by_uuid", return_value=media_file) as lookup:
+    with patch(
+        "app.services.access.uuid_helpers.get_file_by_uuid", return_value=media_file
+    ) as lookup:
         assert reprocess_dispatch._owner_ids("f-uuid", None, None, db) == (11, 4)
 
     assert lookup.call_args.args[0] is db
@@ -131,7 +133,9 @@ def test_a_manual_rediarize_checks_the_gate_and_plan_on_the_given_session(monkey
 
     monkeypatch.setattr(reprocess_dispatch, "get_file_by_public_uuid", lambda s, _u: MagicMock())
     monkeypatch.setattr("app.legal.processing_gate.require_processing_allowed_for_file", gate)
-    monkeypatch.setattr("app.services.pipeline_plan_inputs.plan_for_user", plan_for_user)
+    monkeypatch.setattr(
+        "app.services.transcription.pipeline_plan_inputs.plan_for_user", plan_for_user
+    )
 
     with pytest.raises(RuntimeError, match="stop after the reads"):
         reprocess_dispatch._dispatch_manual_rediarize("f", 4, downstream_tasks=None, db=db)
@@ -144,7 +148,8 @@ def test_the_acl_clause_reads_the_readable_collections_through_the_given_session
 
     db = db_returning([])
     with patch(
-        "app.services.collection_visibility.org_readable_collection_ids", return_value=[4, 9]
+        "app.services.media_collections.collection_visibility.org_readable_collection_ids",
+        return_value=[4, 9],
     ) as readable:
         clause = access_filter_clause(3, 11, db=db)
 
@@ -169,7 +174,8 @@ def test_the_collection_filter_reads_its_members_through_the_given_session():
 
     db = db_returning([])
     with patch(
-        "app.services.collection_visibility.collection_member_file_uuids", return_value=["f-1"]
+        "app.services.media_collections.collection_visibility.collection_member_file_uuids",
+        return_value=["f-1"],
     ) as members:
         clause = _collection_filter_clause(8, db)
 
@@ -192,8 +198,14 @@ def test_build_filters_hands_its_session_to_both_clause_readers():
         return [4]
 
     with (
-        patch("app.services.collection_visibility.org_readable_collection_ids", readable),
-        patch("app.services.collection_visibility.collection_member_file_uuids", members),
+        patch(
+            "app.services.media_collections.collection_visibility.org_readable_collection_ids",
+            readable,
+        ),
+        patch(
+            "app.services.media_collections.collection_visibility.collection_member_file_uuids",
+            members,
+        ),
     ):
         clauses = filters._build_filters(
             3, None, None, None, None, collection_id=8, organization_id=11, db=db

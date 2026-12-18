@@ -23,8 +23,8 @@ from pydantic import ValidationError
 
 from app.schemas.email_notification import EmailConfigCreate
 from app.schemas.email_notification import EmailConfigUpdate
-from app.services import email_service as mod
-from app.services import watch_email_service as wes
+from app.services.auth import email_service as mod
+from app.services.watch_sources import watch_email_service as wes
 
 SENDER = "OpenTranscribe <noreply@mail.example.org>"
 

@@ -59,7 +59,7 @@ def _owner_filter(
 
 
 def _held_files() -> Select[tuple[int]]:
-    from app.services.hold_guard import held_pred
+    from app.services.holds.hold_guard import held_pred
 
     return select(MediaFile.id).where(held_pred())
 
@@ -226,7 +226,7 @@ def _export_targets(db: Session, scope: ErasureScope) -> list[str]:
 
 def capture(db: Session, scope: ErasureScope) -> Captured:
     """Read the subject's identifiers. Opens no transaction of its own and writes nothing."""
-    from app.services.hold_guard import hold_states
+    from app.services.holds.hold_guard import hold_states
 
     captured = Captured()
     rows = db.execute(

@@ -14,8 +14,8 @@ import pytest
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.services import file_cleanup_cycle
-from app.services import file_cleanup_service as svc
+from app.services.files import file_cleanup_cycle
+from app.services.files import file_cleanup_service as svc
 
 pytestmark = pytest.mark.xdist_group("force_cleanup_orphaned")
 

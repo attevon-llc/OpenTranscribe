@@ -17,8 +17,8 @@ from app.auth.audit import AuditLogger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.config import settings
-from app.services import audit_outbox
-from app.services import audit_spool
+from app.services.audit import audit_outbox
+from app.services.audit import audit_spool
 
 
 @pytest.fixture

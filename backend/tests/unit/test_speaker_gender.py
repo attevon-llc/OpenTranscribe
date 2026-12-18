@@ -21,10 +21,10 @@ from app.engine_client import embed as embed_mod
 from app.engine_client import errors
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client.embed import Priority
-from app.services import speaker_gender
-from app.services.speaker_gender import GenderVerdict
-from app.services.speaker_gender import classify_speakers
-from app.services.speaker_gender import store_verdicts
+from app.services.speakers import speaker_gender
+from app.services.speakers.speaker_gender import GenderVerdict
+from app.services.speakers.speaker_gender import classify_speakers
+from app.services.speakers.speaker_gender import store_verdicts
 from app.tasks import speaker_attribute_task as sat
 from tests.unit._engine_fakes import FakeEngine
 from tests.unit._engine_fakes import serve

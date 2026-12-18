@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from app.core import constants
 from app.services.live import session_queries as q
-from app.services.system_settings_service import get_setting_bool
+from app.services.system.system_settings_service import get_setting_bool
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

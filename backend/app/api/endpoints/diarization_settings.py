@@ -52,10 +52,10 @@ from app.schemas.diarization_settings import PyannoteCredentialStatus
 from app.schemas.diarization_settings import PyannoteCredentialUpdate
 from app.schemas.diarization_settings import PyannoteTestCode
 from app.schemas.diarization_settings import validate_pyannote_key
+from app.services.accounts.user_setting_queries import find_user_setting
+from app.services.diarization.diarization_settings_queries import find_user_diarization_settings
 from app.services.diarization.factory import PYANNOTE_CREDENTIAL_NAME
 from app.services.diarization.factory import PYANNOTE_PROVIDER
-from app.services.diarization_settings_queries import find_user_diarization_settings
-from app.services.user_setting_queries import find_user_setting
 from app.utils.encryption import SecretDecryptionError
 from app.utils.encryption import decrypt_api_key
 from app.utils.encryption import encrypt_api_key

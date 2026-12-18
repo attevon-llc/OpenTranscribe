@@ -66,7 +66,7 @@ def test_gdpr_erasure_names_the_acting_super_admin(
     test that just looked for a non-webhook email while losing who was erased —
     and this record outlives the account, so it is the only place that survives.
     """
-    from app.services import gdpr_erasure_service
+    from app.services.privacy import gdpr_erasure_service
 
     events = _collect(monkeypatch, gdpr_erasure_service)
 
@@ -129,7 +129,7 @@ def test_gdpr_erasure_still_reports_the_webhook_when_there_is_no_actor(db_sessio
     """
     from unittest.mock import patch
 
-    from app.services import gdpr_erasure_service
+    from app.services.privacy import gdpr_erasure_service
 
     events: list[dict] = []
     with patch.object(gdpr_erasure_service.audit_logger, "log", lambda **kw: events.append(kw)):
@@ -158,7 +158,7 @@ def test_the_full_erasure_sequence_agrees_on_actor_and_subject_everywhere(
     top level at all. Query by actor and by subject must return the identical
     three-record set now.
     """
-    from app.services import gdpr_erasure_service
+    from app.services.privacy import gdpr_erasure_service
 
     events = _collect(monkeypatch, gdpr_erasure_service)
 

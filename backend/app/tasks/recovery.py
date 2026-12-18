@@ -24,9 +24,9 @@ from app.core.tenancy import OrgScope
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import Task
-from app.services.task_detection_service import task_detection_service
-from app.services.task_recovery_service import task_recovery_service
-from app.services.task_row_supersede import resolve_superseded_task_rows
+from app.services.jobs.task_detection_service import task_detection_service
+from app.services.jobs.task_recovery_service import task_recovery_service
+from app.services.jobs.task_row_supersede import resolve_superseded_task_rows
 from app.utils.task_lock import task_lock_manager
 from app.utils.task_lock import with_task_lock
 
@@ -431,7 +431,7 @@ def _recover_oom_and_retriable_errors(db: Session, summary: dict[str, Any]) -> N
     # YouTube downloads use a strict per-cycle cap to stay within
     # rate limits and avoid bans.  Transcription retries are less
     # sensitive so they get a larger batch.
-    from app.services.youtube_policy import get_youtube_policy
+    from app.services.media_sources.youtube_policy import get_youtube_policy
 
     yt_batch = get_youtube_policy(db).recovery_batch_size  # default 3
     transcription_batch = 20

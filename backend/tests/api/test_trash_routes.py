@@ -37,9 +37,11 @@ def external_destroy(monkeypatch):
         calls.append(f"opensearch:{file_uuid}")
         return []
 
-    monkeypatch.setattr("app.services.file_cleanup_service.delete_file_storage_artifacts", _storage)
     monkeypatch.setattr(
-        "app.services.file_cleanup_service._cleanup_opensearch_for_file", _opensearch
+        "app.services.files.file_cleanup_service.delete_file_storage_artifacts", _storage
+    )
+    monkeypatch.setattr(
+        "app.services.files.file_cleanup_service._cleanup_opensearch_for_file", _opensearch
     )
     return calls
 
@@ -184,12 +186,14 @@ def test_a_pending_upload_is_still_destroyed_at_once(
 ):
     """An aborted upload has nothing to recover: the cancel path keeps its hard purge."""
     monkeypatch.setattr(
-        "app.services.multipart_upload.abort_uploads_for_object", lambda *_a, **_k: None
+        "app.services.files.multipart_upload.abort_uploads_for_object", lambda *_a, **_k: None
     )
     # The premise is "no object ever landed". Say so instead of asking whatever answers the
     # default MinIO address (a throwaway run sets SKIP_S3 and has no store; the HTML 404 of the
     # next listener on that port is not an S3 answer).
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", lambda _name: None)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.object_exists_and_size", lambda _name: None
+    )
     media_file = _file(db_session, normal_user, status=FileStatus.PENDING)
 
     response = client.delete(f"/api/files/{media_file.uuid}", headers=user_token_headers)
@@ -372,7 +376,7 @@ def test_trash_restore_and_purge_request_stage_their_audit_events(
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
-    monkeypatch.setattr("app.services.audit_outbox.deliver_staged", lambda _db: None)
+    monkeypatch.setattr("app.services.audit.audit_outbox.deliver_staged", lambda _db: None)
     media_file = _file(db_session, normal_user)
 
     client.delete(f"/api/files/{media_file.uuid}", headers=user_token_headers)
@@ -393,7 +397,7 @@ def test_a_rolled_back_trash_leaves_no_audit_event_and_no_trash_state(
 ):
     """The event is staged in the change's own transaction: no commit, no event."""
     from app.core.config import settings
-    from app.services import trash_service
+    from app.services.trash import trash_service
 
     monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
     media_file = _file(db_session, normal_user)
@@ -414,10 +418,10 @@ def test_a_rolled_back_trash_leaves_no_audit_event_and_no_trash_state(
 
 def test_the_audit_details_carry_no_filename(normal_user, db_session, monkeypatch):
     from app.core.config import settings
-    from app.services import trash_service
+    from app.services.trash import trash_service
 
     monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
-    monkeypatch.setattr("app.services.audit_outbox.deliver_staged", lambda _db: None)
+    monkeypatch.setattr("app.services.audit.audit_outbox.deliver_staged", lambda _db: None)
     media_file = _file(db_session, normal_user)
 
     trash_service.trash_files(

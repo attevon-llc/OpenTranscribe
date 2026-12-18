@@ -31,9 +31,9 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.constants import LLM_BUDGET_MAX_TOKENS
 from app.db.base import get_db
-from app.services import llm_budget
-from app.services import llm_spend_report
 from app.services.chat.pricing import RATES_VERIFIED_ON
+from app.services.llm import llm_budget
+from app.services.llm import llm_spend_report
 from app.utils.client_ip import known_client_ip
 
 logger = logging.getLogger(__name__)

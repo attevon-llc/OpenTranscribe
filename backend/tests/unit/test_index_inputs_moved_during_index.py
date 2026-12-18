@@ -132,7 +132,7 @@ def _run_reindex_batch(monkeypatch, db, world, user, during: Callable[[Any, Any]
     monkeypatch.setattr(rix, "_send_reindex_progress", lambda *a, **kw: None)
     monkeypatch.setattr(rix, "_is_cancellation_requested", lambda user_id, run_id=None: False)
     monkeypatch.setattr(rix, "_handle_reindex_completion", lambda *a, **kw: None)
-    monkeypatch.setattr("app.services.progress_tracker.ProgressTracker", _Tracker)
+    monkeypatch.setattr("app.services.jobs.progress_tracker.ProgressTracker", _Tracker)
     monkeypatch.setattr("app.services.search.indexing_service.TranscriptIndexingService", _Indexing)
     stats = rix.reindex_batch_task([world.file.id], user.id)
     assert stats["indexed"] == 1, stats

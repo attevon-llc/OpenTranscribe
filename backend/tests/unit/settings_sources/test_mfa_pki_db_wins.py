@@ -18,7 +18,7 @@ from app.api.endpoints.auth import pki
 from app.auth.mfa_policy import mfa_required_for_user
 from app.core.auth_settings import get_auth_settings
 from app.core.config import settings
-from app.services.auth_config_service import AuthConfigService
+from app.services.auth.auth_config_service import AuthConfigService
 
 
 @pytest.fixture

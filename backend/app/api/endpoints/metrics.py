@@ -45,7 +45,7 @@ from app.core.metrics import celery_queue_orphaned
 from app.core.metrics import celery_queue_reserved
 from app.db.base import get_db
 from app.engine_client.fleet_metrics import refresh_fleet_metrics
-from app.services.audit_outbox import refresh_stuck_gauge
+from app.services.audit.audit_outbox import refresh_stuck_gauge
 
 router = APIRouter()
 

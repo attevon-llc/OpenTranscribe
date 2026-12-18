@@ -11,18 +11,18 @@ from app.core.tenancy import OrgScope
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
-from app.services.hold_guard import hold_states
-from app.services.permission_service import file_ids_in_scope
-from app.services.speaker_cleanup import SpeakerImpact
-from app.services.speaker_cleanup import raise_if_incomplete
-from app.services.speaker_cleanup import reconcile_speaker_impact
-from app.services.speaker_identity_moves import detach_from_cluster
-from app.services.speaker_identity_moves import join_cluster_identity
-from app.services.speaker_identity_rules import identity_conflicts_with_cluster
-from app.services.speaker_identity_rules import speaker_blocked_from_cluster
+from app.services.access.permission_service import file_ids_in_scope
+from app.services.holds.hold_guard import hold_states
+from app.services.speakers.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup import raise_if_incomplete
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+from app.services.speakers.speaker_identity_moves import detach_from_cluster
+from app.services.speakers.speaker_identity_moves import join_cluster_identity
+from app.services.speakers.speaker_identity_rules import identity_conflicts_with_cluster
+from app.services.speakers.speaker_identity_rules import speaker_blocked_from_cluster
 
 if TYPE_CHECKING:
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
 logger = logging.getLogger(__name__)
 

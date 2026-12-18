@@ -35,7 +35,7 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services.minio_service import minio_client
+from app.services.storage.minio_service import minio_client
 
 S3_LIVE = os.environ.get("SKIP_S3", "True").lower() != "true"
 
@@ -252,8 +252,8 @@ def test_a_storage_failure_is_reported_and_does_not_silently_pass(
     """
     import logging
 
-    import app.services.file_cleanup_service as fcs
-    import app.services.minio_service as minio_mod
+    import app.services.files.file_cleanup_service as fcs
+    import app.services.storage.minio_service as minio_mod
 
     fuuid = uuid_pkg.uuid4()
     failing_key = f"tests/issue695/{fuuid}/orig.bin"
@@ -276,7 +276,7 @@ def test_a_storage_failure_is_reported_and_does_not_silently_pass(
 
     monkeypatch.setattr(minio_mod, "delete_file", _boom)
 
-    from app.services import account_security_service as acct_module
+    from app.services.accounts import account_security_service as acct_module
 
     events: list[dict] = []
     real_log = acct_module.audit_logger.log
@@ -326,7 +326,7 @@ def test_a_user_with_no_files_still_deletes_cleanly(
     pass every other test here while quietly deleting unrelated objects that happen to
     share the account's user-id-keyed prefix.
     """
-    import app.services.minio_service as minio_mod
+    import app.services.storage.minio_service as minio_mod
 
     calls: list[str] = []
     monkeypatch.setattr(minio_mod, "delete_file", lambda path: calls.append(path))
@@ -347,7 +347,7 @@ def test_the_objects_are_removed_only_after_the_rows_are_committed(
     made the row-delete durable, only that the code path calls ``commit()`` before it
     calls ``delete_file()``.
     """
-    import app.services.minio_service as minio_mod
+    import app.services.storage.minio_service as minio_mod
 
     fuuid = uuid_pkg.uuid4()
     key = f"tests/issue695/{fuuid}/orig.bin"
@@ -455,7 +455,7 @@ def test_speaker_and_profile_embeddings_are_removed_only_after_the_rows_are_comm
     since the bulk erasure change), so the client is the spy point: it sees every
     removal whichever helper sends it.
     """
-    import app.services.opensearch_erasure as ose
+    import app.services.privacy.opensearch_erasure as ose
 
     media_file = _make_media_file(db_session, int(normal_user.id))
     speaker = _make_speaker(db_session, int(normal_user.id), int(media_file.id))
@@ -508,9 +508,9 @@ def test_a_speaker_embedding_removal_failure_is_reported_as_partial(
     to the file-level legs (see ``test_a_storage_failure_is_reported_and_does_not_
     silently_pass``'s docstring for why those legs are noisy without a stub).
     """
-    import app.services.file_cleanup_service as fcs
-    import app.services.opensearch_erasure as ose
-    from app.services import account_security_service as acct_module
+    import app.services.files.file_cleanup_service as fcs
+    import app.services.privacy.opensearch_erasure as ose
+    from app.services.accounts import account_security_service as acct_module
 
     media_file = _make_media_file(db_session, int(normal_user.id))
     _make_speaker(db_session, int(normal_user.id), int(media_file.id))

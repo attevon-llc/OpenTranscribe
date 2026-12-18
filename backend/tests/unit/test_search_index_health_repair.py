@@ -401,9 +401,9 @@ def test_close_reopen_is_verified_with_a_knn_query_not_match_all(corrupt_chunks)
 # ---------------------------------------------------------------------------
 def test_the_corruption_notice_is_sent_once_then_cleared_on_recovery(db_session, monkeypatch):
     """A latched flag reports the first outage and swallows every one after it."""
-    from app.services import system_settings_service as sss
     from app.services.opensearch_service.client import KnnProbeResult
     from app.services.search import index_health as health
+    from app.services.system import system_settings_service as sss
 
     key = health.corruption_notice_key("transcript_chunks")
     sent: list[str] = []
@@ -419,7 +419,7 @@ def test_the_corruption_notice_is_sent_once_then_cleared_on_recovery(db_session,
     # to land on the module it is imported FROM.
     monkeypatch.setattr("app.db.base.SessionLocal", _Scope)
     monkeypatch.setattr(
-        "app.services.backup_alerts._notify_admins",
+        "app.services.backup.backup_alerts._notify_admins",
         lambda db, **kw: sent.append(kw["message"]),
     )
 

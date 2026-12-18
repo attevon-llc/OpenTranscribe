@@ -14,12 +14,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services import embedding_mode_service
+from app.services.embeddings import embedding_mode_service
 from app.services.opensearch_service import add_speaker_embedding
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.speaker_matching.thresholds import MATCHING_ORIGIN_TASK
 from app.services.speaker_matching.thresholds import ConfidenceLevel
-from app.services.speaker_profile_activity import touch_profile_interaction
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_MATCH
 from app.utils.speaker_identity_detail import ORIGIN_VOICE_MATCH
 from app.utils.speaker_identity_detail import voiceprint_detail
@@ -31,7 +31,7 @@ from app.utils.speaker_labels import canonical_speaker_label_for_row
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
 logger = logging.getLogger(__name__)
 
@@ -57,8 +57,8 @@ def linked_speaker_count(self: "SpeakerMatchingService", profile_id: int) -> int
 
 def refusals(self: "SpeakerMatchingService", speaker_id: int) -> tuple[set[str], set[int]]:
     """The names and the speakers a user's correction rules out for this speaker."""
-    from app.services.speaker_identity_rules import blocked_profile_names
-    from app.services.speaker_identity_rules import cannot_link_partners
+    from app.services.speakers.speaker_identity_rules import blocked_profile_names
+    from app.services.speakers.speaker_identity_rules import cannot_link_partners
 
     return (
         blocked_profile_names(self.db, [speaker_id])[speaker_id],
@@ -70,8 +70,8 @@ def match_is_blocked(
     self: "SpeakerMatchingService", speaker: Speaker, match: dict[str, Any]
 ) -> bool:
     """Whether a correction forbids giving this speaker the matched identity."""
-    from app.services.speaker_identity_rules import blocked_profile_names
-    from app.services.speaker_identity_rules import speaker_blocked_from_profile
+    from app.services.speakers.speaker_identity_rules import blocked_profile_names
+    from app.services.speakers.speaker_identity_rules import speaker_blocked_from_profile
 
     profile_id = match.get("profile_id")
     if profile_id is not None and speaker_blocked_from_profile(

@@ -208,7 +208,7 @@ class Settings(
     DEPLOYMENT_EDITION: str = os.getenv("DEPLOYMENT_EDITION", "community")
 
     # Tenancy mode: "auto" (default), "single" or "multi". Read by
-    # app.services.platform_access.tenancy_mode, which fails closed (unknown -> multi).
+    # app.services.access.platform_access.tenancy_mode, which fails closed (unknown -> multi).
     # Deliberately an env var and not a SystemSettings row: it constrains platform admins, so
     # an admin must not be able to switch it off from the UI.
     TENANCY_MODE: str = os.getenv("TENANCY_MODE", "auto")

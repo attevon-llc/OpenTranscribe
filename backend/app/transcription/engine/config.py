@@ -59,7 +59,7 @@ class EngineConfig:
     @classmethod
     def from_db_with_env_fallback(cls, db: Session) -> EngineConfig:
         """Read engine settings from SystemSettings DB, fall back to env vars."""
-        from app.services.system_settings_service import get_settings_map
+        from app.services.system.system_settings_service import get_settings_map
 
         # Single SELECT for every engine key instead of one round-trip per key.
         vals = get_settings_map(

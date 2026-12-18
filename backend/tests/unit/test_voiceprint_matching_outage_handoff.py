@@ -57,12 +57,12 @@ def matching(monkeypatch) -> SimpleNamespace:
         return []
 
     monkeypatch.setattr(
-        "app.services.speaker_matching_service.SpeakerMatchingService"
+        "app.services.speaker_matching.speaker_matching_service.SpeakerMatchingService"
         ".process_speaker_embeddings_native",
         process,
     )
     monkeypatch.setattr(
-        "app.services.permission_service.PermissionService.get_accessible_profile_ids_for_file",
+        "app.services.access.permission_service.PermissionService.get_accessible_profile_ids_for_file",
         staticmethod(lambda db, user_id, file_id: set()),
     )
     return state
@@ -92,7 +92,7 @@ def voiceprint_task(monkeypatch) -> SimpleNamespace:
     for quiet in ("_set_task_progress", "_close_pipeline_task"):
         monkeypatch.setattr(mod, quiet, lambda *a, **k: None)
     monkeypatch.setattr(mod, "session_scope", _no_db)
-    monkeypatch.setattr("app.services.minio_service.cleanup_temp_audio", lambda *a: None)
+    monkeypatch.setattr("app.services.storage.minio_service.cleanup_temp_audio", lambda *a: None)
     monkeypatch.setattr(
         "app.utils.task_utils.update_task_status",
         lambda db, task_id, status, **kw: record.failed.append(status),

@@ -38,12 +38,12 @@ from app.core.enums import FileStatus
 from app.core.exceptions import ResourceNotFoundError
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_availability import exclude_unavailable
-from app.services.file_availability import is_unavailable
-from app.services.takedown_service import TakedownActor
-from app.services.takedown_service import quarantine_file
-from app.services.takedown_service import release_file
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.files.file_availability import exclude_unavailable
+from app.services.files.file_availability import is_unavailable
+from app.services.takedown.takedown_service import TakedownActor
+from app.services.takedown.takedown_service import quarantine_file
+from app.services.takedown.takedown_service import release_file
 
 
 def _mk_user(db, *, admin: bool = False) -> User:
@@ -115,7 +115,7 @@ class TestQuarantineAccessGate:
 
     def test_quarantined_file_still_visible_to_admin(self, world):
         """Admins keep visibility (the platform bypass passes the gate) for review."""
-        from app.services.platform_bypass import build_bypass
+        from app.services.access.platform_bypass import build_bypass
 
         db, owner, admin, file = world
         quarantine_file(
@@ -267,7 +267,7 @@ class TestQuarantineAuditOrgStamp:
         db.commit()
 
         calls = []
-        with patch("app.services.takedown_notices.audit_logger") as fake_audit:
+        with patch("app.services.takedown.takedown_notices.audit_logger") as fake_audit:
             fake_audit.log.side_effect = lambda **kw: calls.append(kw)
             quarantine_file(
                 db,
@@ -287,7 +287,7 @@ class TestQuarantineAuditOrgStamp:
 
         db, _owner, admin, file = world
         calls = []
-        with patch("app.services.takedown_notices.audit_logger") as fake_audit:
+        with patch("app.services.takedown.takedown_notices.audit_logger") as fake_audit:
             fake_audit.log.side_effect = lambda **kw: calls.append(kw)
             quarantine_file(
                 db,
@@ -334,7 +334,7 @@ class TestCollectionCountsExcludeQuarantined:
         return coll, visible, hidden
 
     def test_visible_media_counts_helper(self, world):
-        from app.services.collection_queries import visible_media_counts
+        from app.services.media_collections.collection_queries import visible_media_counts
 
         db, owner, _admin, _file = world
         coll, _visible, _hidden = self._mk_collection_with_files(db, owner, quarantine_one=True)
@@ -346,7 +346,7 @@ class TestCollectionCountsExcludeQuarantined:
 
     def test_visible_media_counts_empty_collection(self, world):
         """A collection with zero members simply has no row (callers .get 0)."""
-        from app.services.collection_queries import visible_media_counts
+        from app.services.media_collections.collection_queries import visible_media_counts
 
         db = world[0]
         assert visible_media_counts(db, [], include_quarantined=False) == {}
@@ -560,7 +560,9 @@ class TestOwnerNotification:
             calls.append({"user_id": user_id, "event_type": event_type, **kwargs})
             return True
 
-        monkeypatch.setattr("app.services.notification_service.send_task_notification", fake_send)
+        monkeypatch.setattr(
+            "app.services.notifications.notification_service.send_task_notification", fake_send
+        )
         return calls
 
     def test_owner_notified_on_quarantine(self, world, sent, monkeypatch):
@@ -666,7 +668,9 @@ class TestOwnerNotification:
         def boom(*_args, **_kwargs):
             raise RedisError("redis down")
 
-        monkeypatch.setattr("app.services.notification_service.send_task_notification", boom)
+        monkeypatch.setattr(
+            "app.services.notifications.notification_service.send_task_notification", boom
+        )
         db, owner, admin, file = world
 
         quarantine_file(

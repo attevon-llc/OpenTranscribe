@@ -347,7 +347,7 @@ def test_topic_extraction_service_does_not_resolve_policy_itself():
     import ast
     import inspect
 
-    from app.services.topic_extraction_service import TopicExtractionService
+    from app.services.summaries.topic_extraction_service import TopicExtractionService
 
     # AST, not a substring scan — the docstring legitimately names the helper.
     tree = ast.parse(inspect.getsource(TopicExtractionService))
@@ -361,7 +361,7 @@ def test_topic_extraction_service_does_not_resolve_policy_itself():
 
 
 def test_topic_extraction_service_masks_with_the_supplied_config():
-    from app.services.topic_extraction_service import TopicExtractionService
+    from app.services.summaries.topic_extraction_service import TopicExtractionService
 
     db = MagicMock()
     db.query.return_value.filter.return_value.order_by.return_value.all.return_value = [_segment()]

@@ -20,8 +20,8 @@ from app.schemas.admin import QuarantinedFilesList
 from app.schemas.admin import QuarantineNoticeRef
 from app.schemas.admin import QuarantineRequest
 from app.schemas.admin import ReleaseRequest
-from app.services.admin_file_queries import list_quarantined_files as query_quarantined_files
-from app.services.platform_bypass import audit_metadata_access
+from app.services.access.platform_bypass import audit_metadata_access
+from app.services.files.admin_file_queries import list_quarantined_files as query_quarantined_files
 from app.utils.client_ip import known_client_ip
 
 # No basicConfig here — this module is imported via the API router before
@@ -72,8 +72,8 @@ def list_quarantined_files(
     it again through the API a review-queue client would use.
     """
 
-    from app.services.takedown_authority import origin_value
-    from app.services.takedown_notice_queries import live_notice_refs
+    from app.services.takedown.takedown_authority import origin_value
+    from app.services.takedown.takedown_notice_queries import live_notice_refs
 
     # Two DIFFERENT FKs to `user` on the same row (owner, and the admin who acted),
     # so this needs two aliased OUTER joins, not a per-row lookup (issue #576).
@@ -133,11 +133,11 @@ def quarantine_media_file(
     deletion while a dispute/notice is open.
     """
     from app.api.endpoints.admin_takedown_notices import takedown_notice_http_error
-    from app.services.takedown_notice_service import TakedownNoticeError
-    from app.services.takedown_notice_service import find_notice
-    from app.services.takedown_service import TakedownActor
-    from app.services.takedown_service import quarantine_file
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.takedown.takedown_notice_service import TakedownNoticeError
+    from app.services.takedown.takedown_notice_service import find_notice
+    from app.services.takedown.takedown_service import TakedownActor
+    from app.services.takedown.takedown_service import quarantine_file
 
     file = get_file_by_uuid(db, file_uuid)
     source_ip, user_agent = _request_meta(request)
@@ -182,9 +182,9 @@ def release_media_file(
     never quarantined and carries no hold is still refused -- but a
     released-but-held file may now have its hold lifted here.
     """
-    from app.services.takedown_service import TakedownActor
-    from app.services.takedown_service import release_file
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.takedown.takedown_service import TakedownActor
+    from app.services.takedown.takedown_service import release_file
 
     file = get_file_by_uuid(db, file_uuid)
     if not file.is_quarantined and not file.legal_hold:

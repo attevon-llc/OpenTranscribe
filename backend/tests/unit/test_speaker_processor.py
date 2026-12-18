@@ -24,7 +24,7 @@ from app.tasks.transcription.speaker_processor import mark_overlapping_segments
 from app.tasks.transcription.speaker_processor import normalize_speaker_label
 from app.tasks.transcription.speaker_processor import process_segments_with_speakers
 
-_INVALIDATE_SPEAKERS = "app.services.redis_cache_service.redis_cache.invalidate_speakers"
+_INVALIDATE_SPEAKERS = "app.services.system.redis_cache_service.redis_cache.invalidate_speakers"
 
 
 @pytest.fixture

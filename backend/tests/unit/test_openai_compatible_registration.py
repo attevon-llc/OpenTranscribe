@@ -8,10 +8,10 @@ from pydantic import ValidationError
 from app.core.exceptions import ASRConfigurationError
 from app.schemas.asr_settings import ASRConnectionTestRequest
 from app.schemas.asr_settings import UserASRSettingsCreate
+from app.services.asr.asr_provider_policy import cloud_provider_ids
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
 from app.services.asr.factory import ASRProviderFactory
 from app.services.asr.openai_compatible_provider import OpenAICompatibleProvider
-from app.services.asr_provider_policy import cloud_provider_ids
 from tests.helpers import stub_public_dns
 
 

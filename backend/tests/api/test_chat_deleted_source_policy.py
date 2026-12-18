@@ -27,10 +27,10 @@ from app.models.chat import ROLE_USER
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.media import MediaFile
-from app.services import file_cleanup_service as fcs
-from app.services import gdpr_erasure_steps
 from app.services.chat import message_source_queries
 from app.services.chat.derived_message_policy import reconcile_orphaned_sources
+from app.services.files import file_cleanup_service as fcs
+from app.services.privacy import gdpr_erasure_steps
 
 ANSWER = "The board approved the budget [1]."
 REASONING = "The excerpt says the budget passed."

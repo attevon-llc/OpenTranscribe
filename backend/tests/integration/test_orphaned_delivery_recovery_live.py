@@ -243,7 +243,8 @@ def test_a_sigkilled_workers_stage_is_requeued_at_the_front_within_seconds(
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_STALE", _STALE)
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     interrupted_file, interrupted = _run_row(db_session, normal_user)
     newer_file, newer = _run_row(db_session, normal_user)
@@ -327,7 +328,8 @@ def test_a_worker_restarted_in_place_does_not_shield_its_predecessors_stage(
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_STALE", _STALE)
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     # The reaper's inspect broadcast goes to the test broker's workers.
     monkeypatch.setattr("app.core.celery.celery_app", worker_app.app)
@@ -402,13 +404,14 @@ def test_a_cold_shutdown_hands_a_running_stage_back_to_the_head_of_its_queue(
     from app.core.task_config import task_recovery_config
     from app.core.task_liveness import RunState
     from app.core.task_liveness import probe_runs
-    from app.services.task_recovery_service import TaskRecoveryService
+    from app.services.jobs.task_recovery_service import TaskRecoveryService
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_STALE", 0)
     # The run row is seconds old; the reclaim grace (issue #1178) is compressed like the stale age.
     monkeypatch.setattr(task_recovery_config, "TRANSCRIPTION_RECLAIM_GRACE", 0)
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     redispatched: list[int] = []
 
@@ -569,7 +572,8 @@ def test_a_dead_workers_stage_for_a_file_being_cancelled_is_discarded_not_requeu
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_STALE", _STALE)
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     media_file, run = _run_row(db_session, normal_user)
     worker = workers()
@@ -629,11 +633,12 @@ def test_a_lost_run_of_a_file_being_cancelled_is_not_redispatched(
     """
     from app.core.broker_orphans import reclaim_orphaned_deliveries
     from app.core.task_config import task_recovery_config
-    from app.services.task_recovery_service import TaskRecoveryService
+    from app.services.jobs.task_recovery_service import TaskRecoveryService
 
     monkeypatch.setattr(task_recovery_config, "BROKER_ORPHAN_STALE", 0)
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     redispatched: list[int] = []
 

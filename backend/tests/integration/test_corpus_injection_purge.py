@@ -112,7 +112,7 @@ def injected(session, owner, docs):
                 select(MediaFile).where(MediaFile.uuid == lookalike_uuid)
             ).scalar_one_or_none()
             if stray is not None:
-                from app.services.file_cleanup_service import purge_media_file
+                from app.services.files.file_cleanup_service import purge_media_file
 
                 purge_media_file(session, stray)
 

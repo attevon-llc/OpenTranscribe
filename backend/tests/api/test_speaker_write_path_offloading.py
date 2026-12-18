@@ -72,13 +72,13 @@ def no_opensearch():
         patch("app.services.opensearch_service.merge_speaker_embeddings") as merge_mock,
         patch("app.services.opensearch_service.update_speaker_profile") as profile_mock,
         patch(
-            "app.services.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
+            "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
         ) as embed_mock,
         patch(
-            "app.services.analytics_service.AnalyticsService.refresh_analytics"
+            "app.services.files.analytics_service.AnalyticsService.refresh_analytics"
         ) as analytics_mock,
         patch(
-            "app.services.video_processing_service.VideoProcessingService.clear_derived_cache"
+            "app.services.media.video_processing_service.VideoProcessingService.clear_derived_cache"
         ) as cache_mock,
     ):
         yield {

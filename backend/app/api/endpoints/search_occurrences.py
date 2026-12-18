@@ -27,7 +27,7 @@ from app.api.rate_limit import user_or_ip_key
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.search import FileMatchPage
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 from app.services.search.infile_paging import DEFAULT_PAGE_SIZE
 from app.services.search.infile_paging import MAX_PAGE_SIZE
 from app.services.search.infile_paging import CursorExpiredError
@@ -67,7 +67,7 @@ def list_file_matches(
             (or an invalid query operator); 410 ``cursor_expired`` when the list sat idle past its point in time;
             503 when search is unavailable.
     """
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
     # A file the caller cannot open answers exactly like a missing one, so the matches list
     # is no existence oracle for another user's file (#1213).

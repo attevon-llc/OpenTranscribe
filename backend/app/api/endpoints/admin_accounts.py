@@ -44,13 +44,13 @@ from app.schemas.admin import LockedAccount
 from app.schemas.admin import LockedAccountsList
 from app.schemas.admin import LockoutResetResponse
 from app.schemas.user import AdminPasswordResetRequest
-from app.services.account_security_service import assert_not_last_super_admin
-from app.services.account_security_service import assert_password_auth_possible
-from app.services.account_security_service import audit_password_change
-from app.services.account_security_service import audit_role_change
-from app.services.account_security_service import enforce_password_policy
-from app.services.account_security_service import revoke_all_sessions
-from app.services.user_queries import get_user_by_uuid
+from app.services.accounts.account_security_service import assert_not_last_super_admin
+from app.services.accounts.account_security_service import assert_password_auth_possible
+from app.services.accounts.account_security_service import audit_password_change
+from app.services.accounts.account_security_service import audit_role_change
+from app.services.accounts.account_security_service import enforce_password_policy
+from app.services.accounts.account_security_service import revoke_all_sessions
+from app.services.accounts.user_queries import get_user_by_uuid
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.

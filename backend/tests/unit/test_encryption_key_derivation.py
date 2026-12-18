@@ -94,7 +94,7 @@ def _legacy_fernet(plaintext: str) -> str:
 
 def _chat_turn_api_key(stored: str) -> str | None:
     from app.models.user_llm_settings import UserLLMSettings
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
 
     row = UserLLMSettings(api_key=stored, provider="openai")
     api_key, _bedrock = LLMService.credentials_from_row(row)

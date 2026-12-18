@@ -526,9 +526,9 @@ class _Backup:
 def backup(monkeypatch) -> _Backup:
     from app.api.endpoints import live as live_endpoint
     from app.api.endpoints.files import upload as upload_module
-    from app.services import minio_service
     from app.services.live import archive_recovery
     from app.services.live import finalise
+    from app.services.storage import minio_service
 
     fake = _Backup()
 

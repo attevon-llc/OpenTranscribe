@@ -106,7 +106,7 @@ def test_genuinely_empty_matching_is_still_success(task_env, monkeypatch):
 
 
 def test_incomplete_suggestion_sync_reports_the_real_counts(task_env, monkeypatch):
-    from app.services.speaker_match_errors import SuggestionSyncIncompleteError
+    from app.services.speaker_matching.speaker_match_errors import SuggestionSyncIncompleteError
 
     def _partial_workflow(db, speaker_id, display_name, user_id=None):
         raise SuggestionSyncIncompleteError(3, 2)

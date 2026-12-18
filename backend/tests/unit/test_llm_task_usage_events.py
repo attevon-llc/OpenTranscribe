@@ -22,10 +22,10 @@ from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.prompt import SummaryPrompt
 from app.models.usage_event import UsageEvent
-from app.services import llm_usage
-from app.services.llm_service import LLMConfig
-from app.services.llm_service import LLMProvider
-from app.services.llm_service import LLMService
+from app.services.llm import llm_usage
+from app.services.llm.llm_service import LLMConfig
+from app.services.llm.llm_service import LLMProvider
+from app.services.llm.llm_service import LLMService
 
 _REAL_DEFAULT_RUN_ID = llm_usage._default_run_id
 TASK_ID = "celery-task-0001"
@@ -314,8 +314,8 @@ def _run_topics(mf: MediaFile, svc: LLMService):
         patch.object(te, "_resolve_masking", return_value=(None, "remote")),
         patch.object(te, "send_topic_extraction_notification"),
         patch.object(te, "_mark_task_status"),
-        patch("app.services.post_processing_status.resolve_file", return_value=None),
-        patch("app.services.post_processing_status.report"),
+        patch("app.services.files.post_processing_status.resolve_file", return_value=None),
+        patch("app.services.files.post_processing_status.report"),
     ):
         te.extract_topics_task.apply(args=(str(mf.uuid),), task_id=TASK_ID)
 
@@ -399,7 +399,7 @@ def test_chat_completion_outside_a_run_is_untouched(db_session, org_file):
 
 def test_recording_failure_never_fails_the_task(org_file, caplog):
     with (
-        patch("app.services.usage_service.record_event", side_effect=RuntimeError("db down")),
+        patch("app.services.llm.usage_service.record_event", side_effect=RuntimeError("db down")),
         caplog.at_level("ERROR"),
     ):
         with llm_usage.llm_usage_run("summary", file_id=org_file.id):
@@ -417,7 +417,7 @@ def test_bedrock_split_is_recorded(db_session, org_file):
         return "hi", 18, "end_turn"
 
     with (
-        patch("app.services.llm_bedrock.converse", side_effect=fake_converse),
+        patch("app.services.llm.llm_bedrock.converse", side_effect=fake_converse),
         llm_usage.llm_usage_run("topics", file_id=org_file.id),
     ):
         svc.chat_completion([{"role": "user", "content": "a"}])

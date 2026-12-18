@@ -84,7 +84,7 @@ class TestArmLoader:
     def test_the_module_shorthand_reads_the_constants_without_exposing_them(
         self, bench: SimpleNamespace
     ) -> None:
-        import app.services.llm_summarization as module
+        import app.services.summaries.llm_summarization as module
 
         arm = bench.arms.load_arm("old=@module")
         assert arm.scope_rules == module.SECTION_SCOPE_RULES
@@ -195,7 +195,7 @@ class TestCli:
     ) -> None:
         # main() runs inside the backend test session; a logger level it set would outlive this
         # test and hide a later caplog test's DEBUG records (af8 sweep, 2026-11-05).
-        names = ("app.services.llm_service", "app.services.llm_chunking")
+        names = ("app.services.llm.llm_service", "app.services.llm.llm_chunking")
         before = {name: logging.getLogger(name).level for name in names}
         bench.cli.main(["run", "--inputs", "gate", "--dry-run", *self._arms(tmp_path)])
         assert {name: logging.getLogger(name).level for name in names} == before

@@ -23,21 +23,21 @@ from app.schemas.media import Comment as CommentSchema
 from app.schemas.media import CommentCreate
 from app.schemas.media import CommentCreateStandalone
 from app.schemas.media import CommentUpdate
-from app.services import audit_outbox
-from app.services.comment_queries import add_comment
-from app.services.comment_queries import file_org_and_owner
-from app.services.comment_queries import file_organization_id
-from app.services.comment_queries import file_owner_id
-from app.services.comment_queries import get_comment_file
-from app.services.comment_queries import list_file_comments
-from app.services.comment_queries import load_comment
-from app.services.content_hold_service import record_hold_annotation
-from app.services.permission_service import PermissionService
-from app.services.platform_bypass import PlatformBypass
-from app.services.request_context import RequestContext
-from app.services.uuid_helpers import get_comment_by_uuid
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
-from app.services.uuid_helpers import require_resource_owner
+from app.services.access.permission_service import PermissionService
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_comment_by_uuid
+from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
+from app.services.access.uuid_helpers import require_resource_owner
+from app.services.audit import audit_outbox
+from app.services.files.comment_queries import add_comment
+from app.services.files.comment_queries import file_org_and_owner
+from app.services.files.comment_queries import file_organization_id
+from app.services.files.comment_queries import file_owner_id
+from app.services.files.comment_queries import get_comment_file
+from app.services.files.comment_queries import list_file_comments
+from app.services.files.comment_queries import load_comment
+from app.services.holds.content_hold_service import record_hold_annotation
 
 router = APIRouter()
 
@@ -244,7 +244,7 @@ def _assert_comment_file_in_scope(
     your own quarantined file stayed fully readable/editable/deletable here
     while the file itself 404s everywhere else.
     """
-    from app.services.file_availability import is_unavailable
+    from app.services.files.file_availability import is_unavailable
 
     media_file = get_comment_file(db, comment.media_file_id)
     if media_file is not None and ctx.bypass.allows(

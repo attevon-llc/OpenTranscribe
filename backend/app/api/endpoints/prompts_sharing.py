@@ -30,15 +30,15 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
-from app.services.platform_access import TenancyMode
-from app.services.platform_access import tenancy_mode
-from app.services.request_context import RequestContext
-from app.services.summary_prompt_queries import clear_active_prompt_settings
-from app.services.summary_prompt_queries import prompt_matches
-from app.services.summary_prompt_queries import shared_library_page
-from app.services.summary_prompt_queries import shared_library_tags
-from app.services.summary_prompt_queries import users_by_id
-from app.services.uuid_helpers import get_prompt_by_uuid
+from app.services.access.platform_access import TenancyMode
+from app.services.access.platform_access import tenancy_mode
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_prompt_by_uuid
+from app.services.summaries.summary_prompt_queries import clear_active_prompt_settings
+from app.services.summaries.summary_prompt_queries import prompt_matches
+from app.services.summaries.summary_prompt_queries import shared_library_page
+from app.services.summaries.summary_prompt_queries import shared_library_tags
+from app.services.summaries.summary_prompt_queries import users_by_id
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

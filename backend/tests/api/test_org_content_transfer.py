@@ -18,10 +18,10 @@ from app.models.collection import Collection
 from app.models.media import MediaFile
 from app.models.speaker import SpeakerProfile
 from app.models.tag import Tag
-from app.services import audit_outbox
-from app.services import org_content_transfer as oct_
-from app.services import user_deletion_service
-from app.services.org_content_transfer import restamp_documents
+from app.services.accounts import user_deletion_service
+from app.services.audit import audit_outbox
+from app.services.organizations import org_content_transfer as oct_
+from app.services.organizations.org_content_transfer import restamp_documents
 
 
 class FakeOpenSearch:
@@ -261,7 +261,9 @@ def test_the_owner_is_preferred_as_default_target(gov):
 
 @pytest.fixture
 def _no_external(monkeypatch):
-    monkeypatch.setattr("app.services.account_purge.purge_account_external_copies", lambda plan: [])
+    monkeypatch.setattr(
+        "app.services.accounts.account_purge.purge_account_external_copies", lambda plan: []
+    )
     monkeypatch.setattr(
         user_deletion_service.token_service, "stamp_user_revocation_epoch", lambda uuid: None
     )
@@ -351,7 +353,9 @@ def test_deleting_an_account_keeps_the_handed_over_files_speakers_and_voiceprint
         plans.append(plan)
         return []
 
-    monkeypatch.setattr("app.services.account_purge.purge_account_external_copies", record_plan)
+    monkeypatch.setattr(
+        "app.services.accounts.account_purge.purge_account_external_copies", record_plan
+    )
     monkeypatch.setattr(
         user_deletion_service.token_service, "stamp_user_revocation_epoch", lambda uuid: None
     )

@@ -334,7 +334,7 @@ def test_llm_service_judge_skips_the_token_limits(monkeypatch: pytest.MonkeyPatc
     """The judge grades a benchmark from a host with no database: it must not ask the limit store."""
     from types import SimpleNamespace
 
-    from app.services import llm_service
+    from app.services.llm import llm_service
     from tests.eval.harness.summary_judge import llm_service_judge
 
     seen: list[dict[str, Any]] = []
@@ -367,7 +367,7 @@ def test_judge_cell_smoke_through_the_judge_adapter_and_a_fake_service(
     """
     from types import SimpleNamespace
 
-    from app.services import llm_service
+    from app.services.llm import llm_service
     from tests.eval.harness.summary_judge import llm_service_judge
 
     routed = RoutedJudge(

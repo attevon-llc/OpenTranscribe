@@ -36,8 +36,8 @@ from fastapi import status
 
 from app.core import constants
 from app.models.system_settings import SystemSettings
-from app.services import backup_config
-from app.services import system_settings_service as sss
+from app.services.backup import backup_config
+from app.services.system import system_settings_service as sss
 from app.utils.encryption import decrypt_api_key
 
 pytestmark = pytest.mark.xdist_group("backup_system_settings")
@@ -243,7 +243,7 @@ def test_status_omits_the_opensearch_probe_when_snapshots_are_off(
     nowhere else and are not "derived data"), so a test that inferred "off" from the
     default would silently stop exercising the off path.
     """
-    from app.services import backup_config
+    from app.services.backup import backup_config
 
     backup_config.update_settings(db_session, include_opensearch=False)
 

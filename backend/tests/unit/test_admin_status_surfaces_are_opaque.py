@@ -51,8 +51,8 @@ def test_backup_status_never_leaks_pg_dump_stderr(
     db_session, admin_user, monkeypatch, caplog, tmp_path
 ):
     from app.api.endpoints import backup_settings
-    from app.services import backup_config
-    from app.services import backup_service
+    from app.services.backup import backup_config
+    from app.services.backup import backup_service
 
     def _raise_pg_dump(*_args, **_kwargs):
         raise subprocess.CalledProcessError(
@@ -86,7 +86,7 @@ def test_backup_status_never_leaks_pg_dump_stderr(
 
 def test_media_mirror_status_never_leaks_a_host_path(db_session, admin_user, monkeypatch, caplog):
     from app.api.endpoints import media_mirror_settings
-    from app.services import media_mirror_engine
+    from app.services.backup import media_mirror_engine
 
     def _raise_build_destination(*_args, **_kwargs):
         raise ValueError(f"Media mirror destination {PATH_SENTINEL!r} is not a writable mount")
@@ -116,7 +116,7 @@ def test_directory_sync_status_never_leaks_the_directory_url(
     from ldap3.core.exceptions import LDAPBindError
 
     from app.api.endpoints import directory_sync_settings
-    from app.services import directory_sync_service as dss
+    from app.services.auth import directory_sync_service as dss
 
     def _sentinel_config():
         from app.auth.ldap_auth import LdapConfig

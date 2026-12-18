@@ -391,7 +391,7 @@ def _run_search_maintenance() -> dict[str, Any]:
         # 2026-10-12). Independent of the guard below: it queues the debounced per-file
         # reindex, not a per-user coordinator.
         with session_scope() as db:
-            from app.services.speaker_label_backfill import backfill_llm_suggested_labels
+            from app.services.speakers.speaker_label_backfill import backfill_llm_suggested_labels
 
             backfill_llm_suggested_labels(db, stats)
 

@@ -217,8 +217,8 @@ def make_chunker(max_tokens: int) -> Any:
     """A real `LLMService` (never contacted) whose `max_tokens` fixes the slice layout."""
     ensure_app_environment()
     from app.core.enums import LLMProvider
-    from app.services.llm_service import LLMService
-    from app.services.llm_types import LLMConfig
+    from app.services.llm.llm_service import LLMService
+    from app.services.llm.llm_types import LLMConfig
 
     config = LLMConfig(
         provider=LLMProvider.VLLM,

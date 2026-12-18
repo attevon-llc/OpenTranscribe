@@ -1,4 +1,4 @@
-"""Tests for ``app/services/task_filtering_service.py`` (issue #474).
+"""Tests for ``app/services/jobs/task_filtering_service.py`` (issue #474).
 
 Pure logic, no DB/Redis/network — the service is a ``@staticmethod``-only class over
 plain ``dict`` "task" records supplied by ``app/api/endpoints/tasks.py`` (confirmed live
@@ -26,7 +26,7 @@ from datetime import datetime
 from datetime import timedelta
 from typing import Any
 
-from app.services.task_filtering_service import TaskFilteringService as TaskFiltering
+from app.services.jobs.task_filtering_service import TaskFilteringService as TaskFiltering
 
 # --------------------------------------------------------------------------------------
 # Helpers

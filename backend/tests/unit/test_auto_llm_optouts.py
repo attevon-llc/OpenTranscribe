@@ -25,10 +25,10 @@ from app.models.media import MediaFile
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
-from app.services.auto_llm_settings import resolve_auto_llm_flags
-from app.services.auto_llm_settings import resolve_auto_llm_flags_for_users
-from app.services.llm_service import LLMService
-from app.services.task_detection_service import TaskDetectionService
+from app.services.jobs.task_detection_service import TaskDetectionService
+from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
+from app.services.llm.auto_llm_settings import resolve_auto_llm_flags_for_users
+from app.services.llm.llm_service import LLMService
 from app.tasks import speaker_attribute_task as sat
 from app.tasks.transcription import downstream
 

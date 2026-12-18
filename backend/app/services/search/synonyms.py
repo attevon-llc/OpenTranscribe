@@ -34,8 +34,8 @@ from app.services.search.synonym_analysis import SYNONYM_SEARCH_ANALYZER
 from app.services.search.synonym_analysis import synonyms_supported
 from app.services.search.synonym_rules import render_rule_file
 from app.services.search.synonym_rules import validate_rules
-from app.services.system_settings_service import get_setting
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import get_setting
+from app.services.system.system_settings_service import set_setting
 
 logger = logging.getLogger(__name__)
 

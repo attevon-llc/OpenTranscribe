@@ -115,7 +115,7 @@ def test_queued_runs_are_read_from_every_queue_and_priority_list():
 
 
 def test_the_reaper_does_not_treat_a_run_first_in_line_as_lost(monkeypatch):
-    from app.services import transcription_retry
+    from app.services.transcription import transcription_retry
 
     seen: list[set[str]] = []
 
@@ -195,7 +195,7 @@ class _MovingClient(_Client):
 
 
 def test_a_stage_restored_between_the_two_reads_is_still_seen(monkeypatch):
-    from app.services import transcription_retry
+    from app.services.transcription import transcription_retry
 
     seen: list[set[str]] = []
 

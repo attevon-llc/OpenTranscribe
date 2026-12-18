@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.core.constants import DEFAULT_WATCH_MAX_IMPORTS_PER_SCAN
-from app.services import watch_settings_service
+from app.services.watch_sources import watch_settings_service
 
 # The fake settings store never touches the session, so an unconnected Session
 # instance is enough to satisfy the signatures without hitting a database.

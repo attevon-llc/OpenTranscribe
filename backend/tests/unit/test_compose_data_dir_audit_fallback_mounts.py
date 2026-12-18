@@ -3,7 +3,7 @@
 Before this fix, **zero** compose file mounted either path:
 
   - `DATA_DIR` (default `/app/data`) holds the GDPR erasure journal
-    (`gdpr/erasure-journal.jsonl`, `app/services/erasure_ledger_service.py`), append-only.
+    (`gdpr/erasure-journal.jsonl`, `app/services/privacy/erasure_ledger_service.py`), append-only.
   - `AUDIT_LOG_FALLBACK_PATH` (default `/var/log/opentranscribe/audit-fallback.jsonl`) is
     where audit events land when OpenSearch is unreachable
     (`app/auth/audit.py:_write_fallback_log`).

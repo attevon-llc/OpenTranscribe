@@ -52,19 +52,19 @@ from app.schemas.content_hold import HoldCreate
 from app.schemas.content_hold import HoldList
 from app.schemas.content_hold import HoldOut
 from app.schemas.content_hold import HoldRelease
-from app.services import content_hold_service as holds
-from app.services.admin_file_search import ADMIN_FILE_SEARCH_MAX
-from app.services.admin_file_search import admin_file_search_result
-from app.services.admin_file_search import search_files_for_admin
-from app.services.content_hold_queries import list_platform_holds
-from app.services.content_hold_records import account_labels
-from app.services.content_hold_records import collection_by_uuid
-from app.services.content_hold_records import files_by_uuid
-from app.services.content_hold_records import find_platform_hold
-from app.services.content_hold_records import hold_records
-from app.services.content_hold_records import people_of
-from app.services.content_hold_records import tenants_of
-from app.services.platform_bypass import audit_metadata_access
+from app.services.access.platform_bypass import audit_metadata_access
+from app.services.files.admin_file_search import ADMIN_FILE_SEARCH_MAX
+from app.services.files.admin_file_search import admin_file_search_result
+from app.services.files.admin_file_search import search_files_for_admin
+from app.services.holds import content_hold_service as holds
+from app.services.holds.content_hold_queries import list_platform_holds
+from app.services.holds.content_hold_records import account_labels
+from app.services.holds.content_hold_records import collection_by_uuid
+from app.services.holds.content_hold_records import files_by_uuid
+from app.services.holds.content_hold_records import find_platform_hold
+from app.services.holds.content_hold_records import hold_records
+from app.services.holds.content_hold_records import people_of
+from app.services.holds.content_hold_records import tenants_of
 
 logger = logging.getLogger(__name__)
 

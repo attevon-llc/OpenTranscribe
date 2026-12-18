@@ -28,7 +28,7 @@ from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.prompt import UserSetting
 from app.models.user_asr_settings import UserASRSettings
-from app.services.pipeline_plan import ISSUE_MESSAGES
+from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 from app.utils.error_classification import ErrorCategory
 
 _DISPATCH = "app.tasks.transcription.dispatch"

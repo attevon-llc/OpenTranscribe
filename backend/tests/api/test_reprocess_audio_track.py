@@ -32,7 +32,7 @@ def stubbed_storage(monkeypatch):
     """Storage says the object exists; record what the track change deletes."""
     monkeypatch.setenv("SKIP_S3", "False")
     monkeypatch.setattr(
-        "app.services.minio_service.object_exists_and_size", lambda name: (name, 1024)
+        "app.services.storage.minio_service.object_exists_and_size", lambda name: (name, 1024)
     )
     deleted: dict[str, list] = {"cache": [], "objects": []}
 
@@ -51,10 +51,13 @@ def stubbed_storage(monkeypatch):
         def audio_cache_key(self, file_id, filename, fmt):
             return f"derived/{file_id}_{fmt}"
 
-    monkeypatch.setattr("app.services.video_processing_service.VideoProcessingService", _Service)
-    monkeypatch.setattr("app.services.minio_bucket_admin.MinIOService", lambda: None)
     monkeypatch.setattr(
-        "app.services.minio_service.delete_file", lambda name: deleted["objects"].append(name)
+        "app.services.media.video_processing_service.VideoProcessingService", _Service
+    )
+    monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: None)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.delete_file",
+        lambda name: deleted["objects"].append(name),
     )
     return deleted
 

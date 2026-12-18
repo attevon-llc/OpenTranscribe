@@ -197,7 +197,7 @@ def scope_speaker_digest_hits(
 
     from app.models.file_facts import FileFacts
     from app.models.media import MediaFile
-    from app.services.file_availability import available_pred
+    from app.services.files.file_availability import available_pred
     from app.services.search.chunk_retrieval import ChunkHit
     from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
 

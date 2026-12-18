@@ -24,18 +24,18 @@ from app.db.base import get_db
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services import permission_queries
-from app.services import speaker_lookup_queries
-from app.services.request_context import RequestContext
-from app.services.speaker_cleanup import SpeakerCleanupIncompleteError
-from app.services.speaker_cleanup import capture_speaker_impact
-from app.services.speaker_cleanup import raise_if_incomplete
-from app.services.speaker_cleanup import reconcile_speaker_impact
-from app.services.speaker_identity_moves import detach_from_cluster
-from app.services.speaker_identity_rules import lift_profile_blacklist
-from app.services.speaker_profile_activity import touch_profile_interaction
-from app.services.uuid_helpers import require_profile_in_scope
-from app.services.uuid_helpers import require_speaker_access
+from app.services.access import permission_queries
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import require_profile_in_scope
+from app.services.access.uuid_helpers import require_speaker_access
+from app.services.speakers import speaker_lookup_queries
+from app.services.speakers.speaker_cleanup import SpeakerCleanupIncompleteError
+from app.services.speakers.speaker_cleanup import capture_speaker_impact
+from app.services.speakers.speaker_cleanup import raise_if_incomplete
+from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+from app.services.speakers.speaker_identity_moves import detach_from_cluster
+from app.services.speakers.speaker_identity_rules import lift_profile_blacklist
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_ACCEPTED_SUGGESTION
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_CREATED
 from app.utils.speaker_identity_source import after_unlink
@@ -274,10 +274,10 @@ def _reject_speaker_suggestion(
     ``recently_attempted`` cooldown rather than actually prevented (audit
     follow-up to issue #603).
     """
-    from app.services.speaker_identity_moves import unlink_from_profile
-    from app.services.speaker_identity_rules import REASON_REJECTED
-    from app.services.speaker_identity_rules import record_unassignment
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_identity_moves import unlink_from_profile
+    from app.services.speakers.speaker_identity_rules import REASON_REJECTED
+    from app.services.speakers.speaker_identity_rules import record_unassignment
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     old_profile_id = int(speaker.profile_id) if speaker.profile_id else None
     before = canonical_speaker_label_for_row(speaker)

@@ -147,7 +147,7 @@
       ],
       "sources": [
         {
-          "path": "backend/app/services/pipeline_plan.py",
+          "path": "backend/app/services/transcription/pipeline_plan.py",
           "line": 352,
           "label": "resolve_pipeline_plan"
         },

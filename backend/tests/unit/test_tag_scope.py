@@ -1,4 +1,4 @@
-"""Pins for ``app/services/tag_scope.py`` — the tag plane's tenant boundary.
+"""Pins for ``app/services/tags/tag_scope.py`` — the tag plane's tenant boundary.
 
 Every predicate here decides whether one tenant's tag name can reach another
 tenant (resolution, listing, the impact preview, merge's cross-tenant refusal).
@@ -21,20 +21,20 @@ from app.models.sharing import TagShare
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.user import User
-from app.services.tag_scope import OWNERSHIP_MINE
-from app.services.tag_scope import OWNERSHIP_SHARED_WITH_ME
-from app.services.tag_scope import OWNERSHIP_SYSTEM
-from app.services.tag_scope import TAG_OWNERSHIPS
-from app.services.tag_scope import TagScope
-from app.services.tag_scope import in_tenant
-from app.services.tag_scope import is_system_tag
-from app.services.tag_scope import owned_or_system
-from app.services.tag_scope import system_tag
-from app.services.tag_scope import tag_in_tenant
-from app.services.tag_scope import tag_ownership
-from app.services.tag_scope import tenant_first
-from app.services.tag_scope import tenant_key
-from app.services.tag_scope import visible_to
+from app.services.tags.tag_scope import OWNERSHIP_MINE
+from app.services.tags.tag_scope import OWNERSHIP_SHARED_WITH_ME
+from app.services.tags.tag_scope import OWNERSHIP_SYSTEM
+from app.services.tags.tag_scope import TAG_OWNERSHIPS
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_scope import in_tenant
+from app.services.tags.tag_scope import is_system_tag
+from app.services.tags.tag_scope import owned_or_system
+from app.services.tags.tag_scope import system_tag
+from app.services.tags.tag_scope import tag_in_tenant
+from app.services.tags.tag_scope import tag_ownership
+from app.services.tags.tag_scope import tenant_first
+from app.services.tags.tag_scope import tenant_key
+from app.services.tags.tag_scope import visible_to
 
 # --------------------------------------------------------------------------- #
 # Pure (no database) predicates, on transient Tag rows                         #

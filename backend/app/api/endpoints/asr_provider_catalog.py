@@ -16,11 +16,11 @@ from app.core.config import settings
 from app.db.base import get_db
 from app.engine_client.health import engine_backend_active
 from app.schemas.asr_settings import ASRModelCapabilities
-from app.services import asr_provider_policy
-from app.services.asr_config_queries import find_shared_asr_config_in_tenant
-from app.services.asr_config_queries import list_own_asr_configs
+from app.services.access.request_context import RequestContext
+from app.services.asr import asr_provider_policy
+from app.services.asr.asr_config_queries import find_shared_asr_config_in_tenant
+from app.services.asr.asr_config_queries import list_own_asr_configs
 from app.services.local_models import catalog_profile
-from app.services.request_context import RequestContext
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

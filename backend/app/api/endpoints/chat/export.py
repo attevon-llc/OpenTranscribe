@@ -39,12 +39,12 @@ from app.models.chat import ROLE_USER
 from app.models.chat import SOURCE_STATE_DELETED
 from app.models.chat import SOURCE_STATE_WITHDRAWN
 from app.models.chat import ChatMessage
+from app.services.access.request_context import RequestContext
+from app.services.audit.content_audit import AuditedResource
+from app.services.audit.content_audit import record_content_event
 from app.services.chat.conversation_queries import visible_messages
 from app.services.chat.derived_message_policy import read_view
 from app.services.chat.message_source_queries import quarantined_source_message_ids
-from app.services.content_audit import AuditedResource
-from app.services.content_audit import record_content_event
-from app.services.request_context import RequestContext
 from app.utils.content_disposition import attachment_header
 from app.utils.time_format import format_timestamp_simple
 
@@ -264,7 +264,7 @@ def export_conversation(
         created_at=conversation_row.created_at,
         scope=conversation_row.scope,
     )
-    from app.services.file_availability import unavailable_list_exempt
+    from app.services.files.file_availability import unavailable_list_exempt
 
     # The deleted-source policy (issue #1213), applied as list_messages applies it.
     hidden = (

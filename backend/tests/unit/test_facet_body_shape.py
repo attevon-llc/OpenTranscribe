@@ -28,7 +28,7 @@ _RESPONSE: dict[str, Any] = {"aggregations": {}}
 def _no_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
     """The organization ACL arm reads the caller's readable collections; give it a fixed set."""
     monkeypatch.setattr(
-        "app.services.collection_visibility.org_readable_collection_ids",
+        "app.services.media_collections.collection_visibility.org_readable_collection_ids",
         lambda *_a, **_k: [11, 12],
     )
     monkeypatch.setattr("app.db.session_utils.session_scope", lambda: nullcontext(None))

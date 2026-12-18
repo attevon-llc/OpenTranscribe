@@ -22,10 +22,10 @@ from app.core import constants
 from app.db.base import get_db
 from app.schemas.search import SearchChunkingSettings
 from app.schemas.search import SearchChunkingUpdate
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 from app.services.search.chunking_settings import resolve_chunk_params
 from app.services.search.chunking_settings import validate_chunk_params
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import set_setting
 from app.utils.client_ip import known_client_ip
 
 router = APIRouter()

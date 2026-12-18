@@ -19,12 +19,12 @@ import pytest
 
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.file_availability import is_unavailable_for
-from app.services.file_availability import unavailable_list_exempt
-from app.services.platform_access import TenancyMode
-from app.services.platform_bypass import PlatformBypass
-from app.services.platform_bypass import SupportGrantView
-from app.services.takedown_predicates import quarantine_exempt
+from app.services.access.platform_access import TenancyMode
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import SupportGrantView
+from app.services.files.file_availability import is_unavailable_for
+from app.services.files.file_availability import unavailable_list_exempt
+from app.services.takedown.takedown_predicates import quarantine_exempt
 
 APP_ROOT = Path(__file__).resolve().parents[2] / "app"
 
@@ -59,7 +59,9 @@ def _grant(org_id):
 
 @pytest.fixture(autouse=True)
 def _no_use_rows(monkeypatch):
-    monkeypatch.setattr("app.services.support_access_service.record_use", lambda *a, **k: None)
+    monkeypatch.setattr(
+        "app.services.access.support_access_service.record_use", lambda *a, **k: None
+    )
 
 
 class TestRuleTable:

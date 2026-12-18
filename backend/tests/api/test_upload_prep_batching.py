@@ -21,8 +21,8 @@ from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services.upload_prepare_queries import add_file_to_collections
-from app.services.upload_prepare_queries import add_tags_to_file
+from app.services.files.upload_prepare_queries import add_file_to_collections
+from app.services.files.upload_prepare_queries import add_tags_to_file
 
 
 @contextmanager

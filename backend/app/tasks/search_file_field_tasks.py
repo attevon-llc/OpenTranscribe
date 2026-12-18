@@ -17,7 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.celery import celery_app
 from app.core.enums import PostProcessingTask
 from app.core.queues import UtilityPriority
-from app.services.post_processing_status import tracks_post_processing
+from app.services.files.post_processing_status import tracks_post_processing
 from app.services.search.chunk_index_topology import all_alias
 from app.services.search.file_index_metadata import FileIndexMetadata
 
@@ -126,7 +126,7 @@ def _rewrite_access(client: Any, file_ids: list[int]) -> _AccessPass:
     """
     from app.db.session_utils import session_scope
     from app.models.collection import CollectionMember
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
 
     outcome = _AccessPass(files=len(file_ids))
     for file_id in file_ids:
@@ -267,7 +267,7 @@ def update_file_access_index_for_collection(
         OpenSearch client.
     """
     from app.db.session_utils import session_scope
-    from app.services.collection_queries import collection_member_file_id_page
+    from app.services.media_collections.collection_queries import collection_member_file_id_page
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search.collection_file_index import indexed_file_ids_page
 

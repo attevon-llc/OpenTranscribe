@@ -25,9 +25,9 @@ from app.core.capabilities import set_capability_resolver
 from app.models.audit_outbox import AuditOutbox
 from app.models.content_hold import AUTHORITY_PLATFORM
 from app.models.content_hold import ContentHold
-from app.services import audit_outbox
-from app.services import content_hold_service as holds
-from app.services.hold_guard import hold_state
+from app.services.audit import audit_outbox
+from app.services.holds import content_hold_service as holds
+from app.services.holds.hold_guard import hold_state
 
 HOLDS = "/api/org-admin/holds"
 REASON = "Litigation matter 2026-14 (privileged)"
@@ -79,7 +79,9 @@ def freed(monkeypatch) -> list:
 
 @pytest.fixture(autouse=True)
 def _no_storage(monkeypatch):
-    monkeypatch.setattr("app.services.minio_service.set_object_legal_hold", lambda *a, **k: True)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.set_object_legal_hold", lambda *a, **k: True
+    )
 
 
 def _place(client, gov, *files, scope="file", **extra):

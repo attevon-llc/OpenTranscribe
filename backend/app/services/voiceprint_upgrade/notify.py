@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.services.migration_admin_notify import notify_migration_admin
+from app.services.embeddings.migration_admin_notify import notify_migration_admin
 from app.services.voiceprint_upgrade.repository.runs import RunRow
 
 PAUSED_EVENT = "voiceprint_upgrade_paused"

@@ -42,9 +42,9 @@ def _call_with_org_grant(w, surveyed):
     refusal is lifted, so its tenant predicate is pinned here rather than left to chance.
     """
     from app.api.endpoints.search_reindex import get_degraded_embeddings
-    from app.services.platform_bypass import build_bypass
-    from app.services.request_context import RequestContext
-    from app.services.support_access_service import resolve_active_grant
+    from app.services.access.platform_bypass import build_bypass
+    from app.services.access.request_context import RequestContext
+    from app.services.access.support_access_service import resolve_active_grant
 
     view = resolve_active_grant(w.db, w.active_grant(), w.admin)
     bypass = build_bypass(w.db, w.admin, view.organization_id, grant=view)

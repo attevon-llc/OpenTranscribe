@@ -25,14 +25,14 @@ from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
 from app.engine_client import playback as engine_playback
-from app.services import minio_service
-from app.services.minio_service import get_internal_presigned_url
 from app.services.playback import pre_render_storage
 from app.services.playback import queries
 from app.services.playback.decision import PlaybackRoute
 from app.services.playback.decision import effective_route
 from app.services.playback.settings import PlaybackSettings
 from app.services.playback.settings import get_settings
+from app.services.storage import minio_service
+from app.services.storage.minio_service import get_internal_presigned_url
 
 logger = logging.getLogger(__name__)
 

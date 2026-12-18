@@ -27,7 +27,7 @@ from app.core.queues import CeleryQueues
 @pytest.fixture
 def settings_reads(monkeypatch):
     """Count reads of persisted job state (both projections go through this call)."""
-    from app.services import system_settings_service as sss
+    from app.services.system import system_settings_service as sss
 
     calls: list[list[str]] = []
     original = sss.get_settings_map

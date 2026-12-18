@@ -30,15 +30,15 @@ from app.models.tag import Tag
 from app.models.user import User
 from app.schemas.tag import TagShareCreate
 from app.schemas.tag import TagShareTarget
-from app.services.request_context import RequestContext
-from app.services.tag_service import TagChange
-from app.services.tag_sharing import TagShareError
-from app.services.tag_sharing import get_share
-from app.services.tag_sharing import get_tag
-from app.services.tag_sharing import list_shares
-from app.services.tag_sharing import revoke_share
-from app.services.tag_sharing import share_tag
-from app.services.uuid_helpers import get_by_uuid
+from app.services.access.request_context import RequestContext
+from app.services.access.uuid_helpers import get_by_uuid
+from app.services.tags.tag_service import TagChange
+from app.services.tags.tag_sharing import TagShareError
+from app.services.tags.tag_sharing import get_share
+from app.services.tags.tag_sharing import get_tag
+from app.services.tags.tag_sharing import list_shares
+from app.services.tags.tag_sharing import revoke_share
+from app.services.tags.tag_sharing import share_tag
 
 
 def _audit_tag_share(

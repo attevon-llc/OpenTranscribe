@@ -27,7 +27,7 @@ from app.models.media import MediaFile
 from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.services.platform_bypass import build_bypass
+from app.services.access.platform_bypass import build_bypass
 
 # ---- Unit tests for User.is_admin property ----
 
@@ -137,7 +137,7 @@ class TestGetFileByUuidWithPermission:
     """Test the admin bypass in get_file_by_uuid_with_permission."""
 
     def test_owner_can_access_own_file(self, db_session, sample_media_file, owner_user):
-        from app.services.uuid_helpers import get_file_by_uuid_with_permission
+        from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
         result = get_file_by_uuid_with_permission(
             db_session, str(sample_media_file.uuid), owner_user.id
@@ -145,7 +145,7 @@ class TestGetFileByUuidWithPermission:
         assert result.id == sample_media_file.id
 
     def test_admin_can_access_other_users_file(self, db_session, sample_media_file, admin_user):
-        from app.services.uuid_helpers import get_file_by_uuid_with_permission
+        from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
         result = get_file_by_uuid_with_permission(
             db_session,
@@ -158,7 +158,7 @@ class TestGetFileByUuidWithPermission:
     def test_non_admin_blocked_from_other_users_file(
         self, db_session, sample_media_file, normal_user
     ):
-        from app.services.uuid_helpers import get_file_by_uuid_with_permission
+        from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
         # 404 "File not found", the answer for a missing uuid: no existence signal (#1213).
         with pytest.raises(ResourceNotFoundError) as exc:
@@ -175,7 +175,7 @@ class TestGetFileByUuidWithPermission:
         self, db_session, sample_media_file, normal_user, shared_collection
     ):
         """A user who has been shared a collection can access files in it."""
-        from app.services.uuid_helpers import get_file_by_uuid_with_permission
+        from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
         # Share collection with normal_user as viewer
         share = CollectionShare(
@@ -204,7 +204,7 @@ class TestGetCollectionByUuidWithPermission:
     def test_admin_can_access_other_users_collection(
         self, db_session, shared_collection, admin_user
     ):
-        from app.services.uuid_helpers import get_collection_by_uuid_with_permission
+        from app.services.access.uuid_helpers import get_collection_by_uuid_with_permission
 
         result = get_collection_by_uuid_with_permission(
             db_session,
@@ -217,7 +217,7 @@ class TestGetCollectionByUuidWithPermission:
     def test_non_admin_blocked_from_other_users_collection(
         self, db_session, shared_collection, normal_user
     ):
-        from app.services.uuid_helpers import get_collection_by_uuid_with_permission
+        from app.services.access.uuid_helpers import get_collection_by_uuid_with_permission
 
         with pytest.raises(AccessDeniedError) as exc:
             get_collection_by_uuid_with_permission(
@@ -238,7 +238,7 @@ class TestPermissionServiceAdminBypass:
     def test_permission_service_returns_owner_for_file_owner(
         self, db_session, sample_media_file, owner_user
     ):
-        from app.services.permission_service import PermissionService
+        from app.services.access.permission_service import PermissionService
 
         perm = PermissionService.get_file_permission(
             db_session, sample_media_file.id, owner_user.id
@@ -248,7 +248,7 @@ class TestPermissionServiceAdminBypass:
     def test_permission_service_returns_none_for_unshared_user(
         self, db_session, sample_media_file, normal_user
     ):
-        from app.services.permission_service import PermissionService
+        from app.services.access.permission_service import PermissionService
 
         perm = PermissionService.get_file_permission(
             db_session, sample_media_file.id, normal_user.id
@@ -258,7 +258,7 @@ class TestPermissionServiceAdminBypass:
     def test_permission_service_returns_viewer_for_shared_viewer(
         self, db_session, sample_media_file, normal_user, shared_collection
     ):
-        from app.services.permission_service import PermissionService
+        from app.services.access.permission_service import PermissionService
 
         share = CollectionShare(
             uuid=uuid_pkg.uuid4(),
@@ -279,7 +279,7 @@ class TestPermissionServiceAdminBypass:
     def test_permission_service_returns_editor_for_shared_editor(
         self, db_session, sample_media_file, normal_user, shared_collection
     ):
-        from app.services.permission_service import PermissionService
+        from app.services.access.permission_service import PermissionService
 
         share = CollectionShare(
             uuid=uuid_pkg.uuid4(),

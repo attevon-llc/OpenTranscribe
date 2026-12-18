@@ -22,15 +22,15 @@ from fixtures.tag_world import word
 from app.models.sharing import TagShare
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.services import tag_operations
-from app.services import tag_service
-from app.services.platform_bypass import PlatformBypass
-from app.services.tag_bulk import ADD_TAG_ACTION
-from app.services.tag_bulk import BulkTagger
-from app.services.tag_bulk import BulkTagOutcome
-from app.services.tag_fold import lock_tags
-from app.services.tag_scope import TagScope
-from app.services.tag_service import TagChange
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.tags import tag_operations
+from app.services.tags import tag_service
+from app.services.tags.tag_bulk import ADD_TAG_ACTION
+from app.services.tags.tag_bulk import BulkTagger
+from app.services.tags.tag_bulk import BulkTagOutcome
+from app.services.tags.tag_fold import lock_tags
+from app.services.tags.tag_scope import TagScope
+from app.services.tags.tag_service import TagChange
 
 
 def _hold(db, media_file) -> None:
@@ -139,7 +139,7 @@ class _OrderedCache:
 
 
 def _install_cache(monkeypatch, cache) -> None:
-    from app.services import redis_cache_service
+    from app.services.system import redis_cache_service
 
     for attr in ("invalidate_tags_global", "invalidate_tags", "invalidate_user_files"):
         monkeypatch.setattr(redis_cache_service.redis_cache, attr, getattr(cache, attr))
@@ -176,7 +176,7 @@ def test_the_cache_step_stops_at_the_first_failure_but_the_reindex_still_runs(
 
 
 def test_an_unexpected_cache_error_propagates(db_session, monkeypatch):
-    from app.services import redis_cache_service
+    from app.services.system import redis_cache_service
 
     def boom(uid):
         raise ValueError("not a cache outage")

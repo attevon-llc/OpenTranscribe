@@ -1,9 +1,9 @@
-"""Real behavioral tests for ``app/services/protected_media_providers.py`` (issue #474).
+"""Real behavioral tests for ``app/services/media_sources/protected_media_providers.py`` (issue #474).
 
 Two things with zero prior coverage:
 
 1. ``discover_plugins()`` — the ``pkgutil``-based plugin discovery that scans
-   ``app.services.protected_media_plugins`` for the two supported conventions
+   ``app.services.media_sources.protected_media_plugins`` for the two supported conventions
    (module-level ``provider``, or callable ``get_provider()``) and must never let one
    broken plugin module take the whole registry down.
 2. ``ProviderRegistry.auth_configs()`` — the aggregator that walks
@@ -26,9 +26,9 @@ import types
 import pytest
 
 from app.schemas.protected_media import ProtectedMediaAuthConfig
-from app.services import protected_media_providers as pmp
+from app.services.media_sources import protected_media_providers as pmp
 
-PKG_NAME = "app.services.protected_media_plugins"
+PKG_NAME = "app.services.media_sources.protected_media_plugins"
 
 
 def _form(*hosts: str, auth_type: str = "user_password") -> ProtectedMediaAuthConfig:
@@ -38,7 +38,7 @@ def _form(*hosts: str, auth_type: str = "user_password") -> ProtectedMediaAuthCo
 
 
 def _install_fake_plugin_package(monkeypatch, tmp_path, files: dict[str, str]) -> None:
-    """Replace ``app.services.protected_media_plugins`` with a temp on-disk package.
+    """Replace ``app.services.media_sources.protected_media_plugins`` with a temp on-disk package.
 
     Writes each ``files`` entry as ``<name>.py`` under a fresh temp directory, then
     points a fake package module's ``__path__`` at it so ``_load_providers()``'s
@@ -53,7 +53,7 @@ def _install_fake_plugin_package(monkeypatch, tmp_path, files: dict[str, str]) -
     fake_pkg.__path__ = [str(pkg_dir)]
     monkeypatch.setitem(sys.modules, PKG_NAME, fake_pkg)
 
-    # `import app.services.protected_media_plugins as plugin_pkg` binds via
+    # `import app.services.media_sources.protected_media_plugins as plugin_pkg` binds via
     # ATTRIBUTE traversal from the top-level `app` package once the import
     # machinery has run, not purely via `sys.modules[full_name]` — so the parent
     # package's `protected_media_plugins` attribute (set at process start, when
@@ -258,7 +258,9 @@ class TestGetProtectedMediaAuthConfig:
         p1 = _FakeProvider(raises=True)
         monkeypatch.setattr(pmp.registry, "providers", lambda: [p1])
 
-        with caplog.at_level(logging.WARNING, logger="app.services.protected_media_providers"):
+        with caplog.at_level(
+            logging.WARNING, logger="app.services.media_sources.protected_media_providers"
+        ):
             configs = pmp.registry.auth_configs()
 
         assert configs == []

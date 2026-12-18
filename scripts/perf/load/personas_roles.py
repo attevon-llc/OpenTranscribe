@@ -23,7 +23,7 @@ from personas_write import ChatUser, SpeakerWork
 from phrasebook import Phrasebook
 from ws_listener import WebSocketListener
 
-# The endpoint's own list (VALID_SUMMARY_EXPORT_FORMATS, app/services/summary_export_service.py):
+# The endpoint's own list (VALID_SUMMARY_EXPORT_FORMATS, app/services/summaries/summary_export_service.py):
 # asking for pdf or docx is a 400 by design, and a unit test keeps the two equal.
 SUMMARY_FORMATS = ('md',)
 # DOCX and PDF are a different endpoint (POST /export/document, an async render on the download

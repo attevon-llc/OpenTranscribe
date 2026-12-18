@@ -26,11 +26,11 @@ from app.schemas.watch_source import WatchSourceFileActionResponse
 from app.schemas.watch_source import WatchSourceFileActionResult
 from app.schemas.watch_source import WatchSourceFilesList
 from app.schemas.watch_source import WatchSourceStats
-from app.services.request_context import RequestContext
-from app.services.watch_source_queries import file_status_counts
-from app.services.watch_source_queries import find_tracked_file
-from app.services.watch_source_queries import list_file_history
-from app.services.watch_source_queries import tracked_files_by_uuid
+from app.services.access.request_context import RequestContext
+from app.services.watch_sources.watch_source_queries import file_status_counts
+from app.services.watch_sources.watch_source_queries import find_tracked_file
+from app.services.watch_sources.watch_source_queries import list_file_history
+from app.services.watch_sources.watch_source_queries import tracked_files_by_uuid
 
 router = APIRouter()
 
@@ -66,7 +66,7 @@ def list_source_files(
     rows, next_cursor = list_file_history(
         db, source.id, status=status_filter, name_contains=q, cursor=cursor, limit=limit
     )
-    from app.services.file_availability import is_unavailable
+    from app.services.files.file_availability import is_unavailable
 
     files = []
     for r in rows:

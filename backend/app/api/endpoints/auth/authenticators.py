@@ -33,8 +33,8 @@ from app.core.security import authenticate_user
 from app.core.security import burn_password_verification
 from app.db.session_utils import end_read_transaction
 from app.models.user import User
-from app.services.user_queries import get_user_by_id
-from app.services.user_queries import get_user_by_uuid
+from app.services.accounts.user_queries import get_user_by_id
+from app.services.accounts.user_queries import get_user_by_uuid
 
 logger = logging.getLogger(__name__)
 

@@ -374,7 +374,7 @@ class TestGetFileStats:
         self, db_session, normal_user, isolated_file_tables
     ):
         """A trashed file still holds storage until its purge; a quarantined one is not trash."""
-        from app.services.trash_service import TRASH_ORIGIN_USER
+        from app.services.trash.trash_service import TRASH_ORIGIN_USER
 
         _make_media_file(db_session, normal_user.id, file_size=1000)
         trashed = _make_media_file(db_session, normal_user.id, file_size=2000)

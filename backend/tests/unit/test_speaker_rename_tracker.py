@@ -26,7 +26,7 @@ from unittest.mock import patch
 import pytest
 
 from app.models.media import MediaFile
-from app.services.speaker_rename_tracker import SpeakerRenameTracker
+from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
 _DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.delay"
 

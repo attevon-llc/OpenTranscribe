@@ -2,7 +2,7 @@
 
 These build the org-aware ``filter`` clauses that every OpenSearch search plane
 (transcript chunks + speaker/voiceprint kNN) must apply, mirroring the SQL-plane
-``app.services.tenant_scope.context_scope_criterion`` default-deny semantics:
+``app.services.access.tenant_scope.context_scope_criterion`` default-deny semantics:
 
 * **Org context** (``organization_id`` is not None): only documents stamped with
   that exact ``organization_id`` are visible. Personal documents (no org) and

@@ -67,7 +67,7 @@ def test_superseded_sweep_programming_error_propagates(monkeypatch):
 
 
 def test_presign_failure_in_duration_probe_logs_traceback(monkeypatch, caplog):
-    from app.services import minio_service
+    from app.services.storage import minio_service
 
     def _down(path, expires):
         raise OSError("minio unreachable")

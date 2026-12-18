@@ -33,9 +33,9 @@ from app.schemas.privacy import OrgPolicy
 from app.schemas.privacy import OrgPolicyUpdate
 from app.schemas.privacy import PurgeAccepted
 from app.schemas.privacy import PurgeRequest
+from app.services.access.request_context import RequestContext
 from app.services.privacy import policy_admin
 from app.services.privacy.purge import PurgeScope
-from app.services.request_context import RequestContext
 
 logger = logging.getLogger(__name__)
 

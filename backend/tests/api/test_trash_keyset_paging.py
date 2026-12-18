@@ -24,8 +24,8 @@ from sqlalchemy import text
 
 from app.db.list_indexes import TRASH_USER
 from app.models.media import MediaFile
-from app.services.trash_queries import TRASH_KEYSET
-from app.services.trash_queries import trash_page
+from app.services.trash.trash_queries import TRASH_KEYSET
+from app.services.trash.trash_queries import trash_page
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 

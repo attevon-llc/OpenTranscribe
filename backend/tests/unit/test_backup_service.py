@@ -17,12 +17,12 @@ from unittest import mock
 import pytest
 
 from app.core import constants
-from app.services import backup_config
-from app.services import backup_cron
-from app.services import backup_retention
-from app.services import backup_s3
-from app.services import backup_service as bs
-from app.services import system_settings_service as sss
+from app.services.backup import backup_config
+from app.services.backup import backup_cron
+from app.services.backup import backup_retention
+from app.services.backup import backup_s3
+from app.services.backup import backup_service as bs
+from app.services.system import system_settings_service as sss
 from tests.fixtures.fake_s3 import FakeS3Client
 
 # This file, test_backup_metrics.py, and test_backup_alerts.py all upsert the same
@@ -298,7 +298,7 @@ def test_perform_backup_success_mocked(db_session, tmp_path):
             out.flush()
         return subprocess.CompletedProcess(cmd, 0, b"", b"")
 
-    with mock.patch("app.services.backup_service.subprocess.run", side_effect=fake_run) as m:
+    with mock.patch("app.services.backup.backup_service.subprocess.run", side_effect=fake_run) as m:
         result = bs.perform_backup(db_session)
 
     assert result["ok"] is True
@@ -328,8 +328,8 @@ def test_perform_backup_records_error_on_pgdump_failure(db_session, tmp_path, ca
         raise subprocess.CalledProcessError(1, cmd, stderr=b"connection refused")
 
     with (
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=boom),
-        caplog.at_level("ERROR", logger="app.services.backup_service"),
+        mock.patch("app.services.backup.backup_service.subprocess.run", side_effect=boom),
+        caplog.at_level("ERROR", logger="app.services.backup.backup_service"),
     ):
         result = bs.perform_backup(db_session)
 
@@ -355,7 +355,7 @@ def test_perform_backup_encrypt_requires_passphrase(db_session, tmp_path):
             out.flush()
         return subprocess.CompletedProcess(cmd, 0, b"", b"")
 
-    with mock.patch("app.services.backup_service.subprocess.run", side_effect=fake_run):
+    with mock.patch("app.services.backup.backup_service.subprocess.run", side_effect=fake_run):
         result = bs.perform_backup(db_session)
 
     # Encryption requested but no passphrase file → error, not a silent plaintext dump.
@@ -366,7 +366,7 @@ def test_perform_backup_encrypt_requires_passphrase(db_session, tmp_path):
 def test_last_result_json_roundtrips(db_session):
     backup_config.update_settings(db_session, destination="/nonexistent/zzz")
     bs.perform_backup(db_session)
-    from app.services import system_settings_service as sss
+    from app.services.system import system_settings_service as sss
 
     raw = sss.get_setting(db_session, backup_config.KEY_LAST_RESULT)
     assert raw is not None  # perform_backup always records a result
@@ -461,8 +461,10 @@ def test_s3_backup_success_uploads_and_cleans_temp(db_session, tmp_path):
     fake = _FakeS3Client()
 
     with (
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=_pgdump_writes()),
-        mock.patch("app.services.backup_service._build_s3_client", return_value=fake),
+        mock.patch(
+            "app.services.backup.backup_service.subprocess.run", side_effect=_pgdump_writes()
+        ),
+        mock.patch("app.services.backup.backup_service._build_s3_client", return_value=fake),
     ):
         result = bs.perform_backup(db_session)
 
@@ -498,8 +500,10 @@ def test_s3_backup_prunes_bucket(db_session, tmp_path):
     fake = _FakeS3Client(objects=existing)
 
     with (
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=_pgdump_writes()),
-        mock.patch("app.services.backup_service._build_s3_client", return_value=fake),
+        mock.patch(
+            "app.services.backup.backup_service.subprocess.run", side_effect=_pgdump_writes()
+        ),
+        mock.patch("app.services.backup.backup_service._build_s3_client", return_value=fake),
     ):
         result = bs.perform_backup(db_session)
 
@@ -534,9 +538,11 @@ def test_s3_backup_upload_failure_recorded_not_raised(db_session, tmp_path, capl
             raise RuntimeError("network unreachable")
 
     with (
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=_pgdump_writes()),
-        mock.patch("app.services.backup_service._build_s3_client", return_value=_Boom()),
-        caplog.at_level("ERROR", logger="app.services.backup_service"),
+        mock.patch(
+            "app.services.backup.backup_service.subprocess.run", side_effect=_pgdump_writes()
+        ),
+        mock.patch("app.services.backup.backup_service._build_s3_client", return_value=_Boom()),
+        caplog.at_level("ERROR", logger="app.services.backup.backup_service"),
     ):
         result = bs.perform_backup(db_session)
 
@@ -554,7 +560,7 @@ def test_s3_bucket_status_graceful_on_failure(db_session):
     cfg = backup_config.get_settings(db_session)
     cfg["s3_bucket"] = "backups"
     with mock.patch(
-        "app.services.backup_s3._build_s3_client",
+        "app.services.backup.backup_s3._build_s3_client",
         return_value=_FakeS3Client(bucket_ok=False),
     ):
         status = backup_s3.s3_bucket_status(cfg, db_session)
@@ -566,7 +572,7 @@ def test_s3_connection_test_uses_override_secret(db_session):
     cfg = backup_config.get_settings(db_session)
     cfg["s3_bucket"] = "backups"
     fake = _FakeS3Client()
-    with mock.patch("app.services.backup_s3._build_s3_client", return_value=fake) as m:
+    with mock.patch("app.services.backup.backup_s3._build_s3_client", return_value=fake) as m:
         result = backup_s3.test_s3_connection(cfg, db_session, override_secret="typed-secret")
     assert result["ok"] is True
     # The override secret was passed straight to the client builder (not the stored one).
@@ -583,7 +589,7 @@ def test_list_backups_s3_parses_and_sorts(db_session):
         "ot/not-a-backup.txt": 5,
     }
     with mock.patch(
-        "app.services.backup_s3._build_s3_client",
+        "app.services.backup.backup_s3._build_s3_client",
         return_value=_FakeS3Client(objects=objects),
     ):
         listed = backup_s3.list_backups_s3(cfg, db_session)
@@ -606,9 +612,13 @@ def test_prune_failure_does_not_fail_local_backup(db_session, tmp_path, caplog):
     backup_config.update_settings(db_session, destination=str(tmp_path), encrypt=False)
 
     with (
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=_pgdump_writes()),
-        mock.patch("app.services.backup_service.prune_backups", side_effect=OSError("disk gone")),
-        caplog.at_level("ERROR", logger="app.services.backup_service"),
+        mock.patch(
+            "app.services.backup.backup_service.subprocess.run", side_effect=_pgdump_writes()
+        ),
+        mock.patch(
+            "app.services.backup.backup_service.prune_backups", side_effect=OSError("disk gone")
+        ),
+        caplog.at_level("ERROR", logger="app.services.backup.backup_service"),
     ):
         result = bs.perform_backup(db_session)
 
@@ -632,13 +642,17 @@ def test_prune_failure_does_not_fail_s3_backup(db_session, tmp_path, caplog):
     )
 
     with (
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=_pgdump_writes()),
-        mock.patch("app.services.backup_service._build_s3_client", return_value=_FakeS3Client()),
         mock.patch(
-            "app.services.backup_service.prune_backups_s3",
+            "app.services.backup.backup_service.subprocess.run", side_effect=_pgdump_writes()
+        ),
+        mock.patch(
+            "app.services.backup.backup_service._build_s3_client", return_value=_FakeS3Client()
+        ),
+        mock.patch(
+            "app.services.backup.backup_service.prune_backups_s3",
             side_effect=RuntimeError("list denied"),
         ),
-        caplog.at_level("ERROR", logger="app.services.backup_service"),
+        caplog.at_level("ERROR", logger="app.services.backup.backup_service"),
     ):
         result = bs.perform_backup(db_session)
 
@@ -670,14 +684,16 @@ def _pgdump_and_gpg_writes(payload=b"FAKE PGDUMP DATA"):
 
 def test_recovery_readme_written_when_unencrypted(db_session, tmp_path):
     from app.core.config import settings as app_settings
-    from app.services import backup_recovery
+    from app.services.backup import backup_recovery
 
     backup_config.update_settings(db_session, destination=str(tmp_path), encrypt=False)
     sentinel = "SENTINEL-ENCRYPTION-KEY-VALUE"
 
     with (
         mock.patch.object(app_settings, "ENCRYPTION_KEY", sentinel),
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=_pgdump_writes()),
+        mock.patch(
+            "app.services.backup.backup_service.subprocess.run", side_effect=_pgdump_writes()
+        ),
     ):
         result = bs.perform_backup(db_session)
 
@@ -695,7 +711,7 @@ def test_recovery_readme_written_when_unencrypted(db_session, tmp_path):
 
 
 def test_recovery_companion_written_when_encrypted(db_session, tmp_path):
-    from app.services import backup_recovery
+    from app.services.backup import backup_recovery
 
     pass_file = tmp_path / ".pass"
     pass_file.write_text("hunter2\n")
@@ -704,7 +720,7 @@ def test_recovery_companion_written_when_encrypted(db_session, tmp_path):
     )
 
     with mock.patch(
-        "app.services.backup_service.subprocess.run", side_effect=_pgdump_and_gpg_writes()
+        "app.services.backup.backup_service.subprocess.run", side_effect=_pgdump_and_gpg_writes()
     ):
         result = bs.perform_backup(db_session)
 
@@ -721,7 +737,7 @@ def test_recovery_companion_written_when_encrypted(db_session, tmp_path):
 
 
 def test_recovery_companion_uploaded_to_s3(db_session, tmp_path):
-    from app.services import backup_recovery
+    from app.services.backup import backup_recovery
 
     pass_file = tmp_path / ".pass"
     pass_file.write_text("hunter2\n")
@@ -738,9 +754,10 @@ def test_recovery_companion_uploaded_to_s3(db_session, tmp_path):
 
     with (
         mock.patch(
-            "app.services.backup_service.subprocess.run", side_effect=_pgdump_and_gpg_writes()
+            "app.services.backup.backup_service.subprocess.run",
+            side_effect=_pgdump_and_gpg_writes(),
         ),
-        mock.patch("app.services.backup_service._build_s3_client", return_value=fake),
+        mock.patch("app.services.backup.backup_service._build_s3_client", return_value=fake),
     ):
         result = bs.perform_backup(db_session)
 
@@ -756,9 +773,11 @@ def test_recovery_companion_failure_never_fails_backup(db_session, tmp_path):
     backup_config.update_settings(db_session, destination=str(tmp_path), encrypt=False)
 
     with (
-        mock.patch("app.services.backup_service.subprocess.run", side_effect=_pgdump_writes()),
         mock.patch(
-            "app.services.backup_recovery.write_readme",
+            "app.services.backup.backup_service.subprocess.run", side_effect=_pgdump_writes()
+        ),
+        mock.patch(
+            "app.services.backup.backup_recovery.write_readme",
             return_value={"status": "error", "error": "read-only fs"},
         ),
     ):
@@ -784,7 +803,8 @@ def test_no_key_material_in_logs(db_session, tmp_path, caplog):
         mock.patch.object(app_settings, "ENCRYPTION_KEY", enc_sentinel),
         mock.patch.object(app_settings, "JWT_SECRET_KEY", jwt_sentinel),
         mock.patch(
-            "app.services.backup_service.subprocess.run", side_effect=_pgdump_and_gpg_writes()
+            "app.services.backup.backup_service.subprocess.run",
+            side_effect=_pgdump_and_gpg_writes(),
         ),
     ):
         result = bs.perform_backup(db_session)
@@ -809,7 +829,7 @@ def test_record_result_updates_counters_and_last_success(db_session):
     db_session.query(SystemSettings).filter(SystemSettings.key.like("backup.%")).delete(
         synchronize_session=False
     )
-    with mock.patch("app.services.backup_alerts.notify_backup_result"):
+    with mock.patch("app.services.backup.backup_alerts.notify_backup_result"):
         bs._record_result(db_session, "2026-07-01T03:00:00+00:00", {"ok": True})
         bs._record_result(db_session, "2026-07-02T03:00:00+00:00", {"ok": True})
         bs._record_result(db_session, "2026-07-03T03:00:00+00:00", {"ok": False, "error": "x"})

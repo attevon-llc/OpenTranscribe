@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 from app.models.prompt import UserSetting
 from app.schemas.scim import SCHEMA_GROUP
 from app.schemas.scim import SCHEMA_USER
-from app.services import scim_token_service
+from app.services.scim import scim_token_service
 
 DATA_INTEGRITY = "/api/admin/data-integrity"
 CLEAR_ACTIVE_ASR = "/api/asr-settings/clear-active"

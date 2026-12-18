@@ -46,7 +46,7 @@ def _load_update_plan(
     ``_update_opensearch_profile_info`` made.
     """
     from app.api.endpoints.speakers_profile_workflow import _load_speaker_profile_sync_payload
-    from app.services.uuid_helpers import get_speaker_by_uuid
+    from app.services.access.uuid_helpers import get_speaker_by_uuid
 
     with session_scope() as db:
         speaker = get_speaker_by_uuid(db, speaker_uuid)
@@ -69,7 +69,7 @@ def _load_completion_notification(speaker_uuid: str) -> dict:
     Runs after the labeling workflow, which can assign a profile, so the profile
     UUID has to be re-read rather than reused from the plan.
     """
-    from app.services.uuid_helpers import get_speaker_by_uuid
+    from app.services.access.uuid_helpers import get_speaker_by_uuid
 
     with session_scope() as db:
         speaker = get_speaker_by_uuid(db, speaker_uuid)
@@ -235,7 +235,7 @@ def process_speaker_update_background(
     from app.api.endpoints.speakers_profile_workflow import _push_speaker_display_names
     from app.api.endpoints.speakers_profile_workflow import _push_speaker_profile_info
     from app.api.endpoints.speakers_profile_workflow import _update_opensearch_speaker_name
-    from app.services.speaker_match_errors import SuggestionSyncIncompleteError
+    from app.services.speaker_matching.speaker_match_errors import SuggestionSyncIncompleteError
     from app.utils.websocket_notify import send_ws_event
     from app.utils.websocket_notify import send_ws_event_for_file
 

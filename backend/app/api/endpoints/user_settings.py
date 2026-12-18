@@ -22,7 +22,7 @@ from app.api.endpoints import user_settings_speaker_attributes
 from app.api.endpoints import user_settings_transcription
 from app.api.endpoints.auth import get_current_active_user
 from app.db.base import get_db
-from app.services.user_setting_queries import list_user_settings
+from app.services.accounts.user_setting_queries import list_user_settings
 
 router = APIRouter()
 

@@ -21,10 +21,10 @@ from app.schemas.pipeline import PipelineIssueOut
 from app.schemas.pipeline import PipelineStepOut
 from app.schemas.pipeline import PipelineView
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG
-from app.services.pipeline_plan import PYANNOTE_AI
-from app.services.pipeline_plan import PipelinePlan
-from app.services.pipeline_plan import resolve_pipeline_plan
-from app.services.pipeline_plan_inputs import load_plan_inputs
+from app.services.transcription.pipeline_plan import PYANNOTE_AI
+from app.services.transcription.pipeline_plan import PipelinePlan
+from app.services.transcription.pipeline_plan import resolve_pipeline_plan
+from app.services.transcription.pipeline_plan_inputs import load_plan_inputs
 
 router = APIRouter()
 
@@ -88,7 +88,7 @@ def _plan_steps(plan: PipelinePlan) -> list[PipelineStepOut]:
 
 
 def _llm_step(db: Session, user_id: int) -> PipelineStepOut:
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
     from app.services.redaction.llm_guard import is_local_provider
 
     described = LLMService.describe_for_user(db, user_id, task=None)

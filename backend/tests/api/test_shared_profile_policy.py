@@ -21,7 +21,7 @@ from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.sharing import CollectionShare
 from app.models.speaker import SpeakerProfile
-from app.services.permission_service import PermissionService
+from app.services.access.permission_service import PermissionService
 from app.services.privacy import consent_record_queries as consent_queries
 from app.services.privacy.consent import VoiceprintConsentRequest
 from app.services.privacy.consent import clear_voiceprint_consent_hooks
@@ -170,7 +170,7 @@ def test_the_suggestions_endpoint_hands_the_knn_only_matchable_profiles(
         return []
 
     monkeypatch.setattr(
-        "app.services.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
+        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
         staticmethod(similarity),
     )
     url = f"{PROFILES}/speakers/{shared['b_speaker'].uuid}/suggestions"

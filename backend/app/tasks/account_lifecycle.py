@@ -21,7 +21,7 @@ import logging
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
 from app.db.session_utils import session_scope
-from app.services import account_lifecycle_service
+from app.services.accounts import account_lifecycle_service
 from app.utils.task_lock import task_lock_manager
 
 logger = logging.getLogger(__name__)

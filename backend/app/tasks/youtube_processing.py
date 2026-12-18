@@ -32,14 +32,14 @@ from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import youtube_policy
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.formatting_service import FormattingService
-from app.services.media_download_formats import DownloadOptions
-from app.services.media_download_playlist import DOWNLOAD_STARTED_KEY
-from app.services.media_download_playlist import DOWNLOAD_TASK_ID_KEY
-from app.services.media_download_service import MediaDownloadService
-from app.services.protected_media_types import MediaCredentials
+from app.services.files.formatting_service import FormattingService
+from app.services.media_sources import youtube_policy
+from app.services.media_sources.media_download_formats import DownloadOptions
+from app.services.media_sources.media_download_playlist import DOWNLOAD_STARTED_KEY
+from app.services.media_sources.media_download_playlist import DOWNLOAD_TASK_ID_KEY
+from app.services.media_sources.media_download_service import MediaDownloadService
+from app.services.media_sources.protected_media_types import MediaCredentials
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.tasks.transcription import dispatch_transcription_pipeline
 from app.utils import benchmark_timing
 from app.utils.error_classification import RETRIABLE_CATEGORIES
@@ -118,7 +118,7 @@ def send_youtube_notification_via_redis(
     user_id: int, file_id: int, status: FileStatus, message: str, progress: int = 0
 ) -> bool:
     """Send YouTube processing notification via WebSocket."""
-    from app.services.notification_service import send_task_notification
+    from app.services.notifications.notification_service import send_task_notification
 
     return send_task_notification(
         user_id,
@@ -161,8 +161,8 @@ def _apply_collections_and_tags(
         return
     from uuid import UUID as _UUID
 
-    from app.services.upload_prepare_queries import add_file_to_collections
-    from app.services.upload_prepare_queries import add_tags_to_file
+    from app.services.files.upload_prepare_queries import add_file_to_collections
+    from app.services.files.upload_prepare_queries import add_tags_to_file
 
     if collection_ids:
         add_file_to_collections(db, file_id, user_id, [_UUID(c) for c in collection_ids])
@@ -304,7 +304,7 @@ def process_youtube_url_task(
     Raises:
         Exception: Any error during processing will be caught and returned in result dict.
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     file_id = None  # Initialize to handle exceptions before file_id is assigned
     credentials: MediaCredentials | None = None

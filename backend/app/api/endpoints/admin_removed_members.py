@@ -7,7 +7,7 @@
   restores a super_admin, or undoes a super_admin's removal (403).
 
 The scheduling itself is ``DELETE /admin/users/{uuid}`` / ``DELETE /users/{uuid}``
-(:mod:`app.services.removed_member_service`); the grace length is ``gdpr.removed_member_grace_days``.
+(:mod:`app.services.organizations.removed_member_service`); the grace length is ``gdpr.removed_member_grace_days``.
 """
 
 from __future__ import annotations
@@ -33,9 +33,9 @@ from app.db.base import get_db
 from app.middleware.audit import get_request_context
 from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User
-from app.services import removed_member_service as removal
-from app.services import scheduled_erasure_service as scheduled
-from app.services.support_access_service import coded_error
+from app.services.access.support_access_service import coded_error
+from app.services.organizations import removed_member_service as removal
+from app.services.privacy import scheduled_erasure_service as scheduled
 
 router = APIRouter()
 

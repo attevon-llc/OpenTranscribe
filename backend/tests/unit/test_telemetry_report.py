@@ -1,4 +1,4 @@
-"""The opt-in anonymous usage report (issue #1019, ``app/services/telemetry.py``).
+"""The opt-in anonymous usage report (issue #1019, ``app/services/system/telemetry.py``).
 
 Every network call is intercepted at ``httpx.Client.send``; nothing here reaches a real host.
 The "sends nothing by default" proofs live in ``test_telemetry_disabled.py``; this file covers
@@ -20,7 +20,7 @@ import httpx
 import pytest
 
 from app.core import constants
-from app.services import telemetry
+from app.services.system import telemetry
 
 # Opting in writes the unique telemetry `system_settings` rows inside the test's open
 # transaction; every module that does so shares one xdist group (see test_admin_telemetry.py).

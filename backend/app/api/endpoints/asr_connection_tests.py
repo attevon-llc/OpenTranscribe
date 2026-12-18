@@ -32,9 +32,9 @@ from app.api.rate_limit import get_api_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.db.base import get_db
+from app.services.access.request_context import RequestContext
 from app.services.asr.base import ASRProvider
 from app.services.asr.base import sanitize_provider_error
-from app.services.request_context import RequestContext
 from app.utils.encryption import SecretDecryptionError
 from app.utils.encryption import decrypt_api_key
 

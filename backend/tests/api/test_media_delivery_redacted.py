@@ -15,9 +15,9 @@ from fastapi import status
 
 from app.engine_client.errors import EngineUnavailableError
 from app.models.speaker import Speaker
+from app.services.media.video_processing_service import VideoProcessingService
 from app.services.playback.delivery import Delivery
-from app.services.system_settings_service import set_setting
-from app.services.video_processing_service import VideoProcessingService
+from app.services.system.system_settings_service import set_setting
 from tests.fixtures.masked_media_files import make_masked_file
 from tests.fixtures.masked_media_files import opt_in_to_audio_masking
 from tests.fixtures.masked_media_files import opt_in_to_redaction
@@ -41,11 +41,11 @@ def _storage(monkeypatch):
         VideoProcessingService, "is_video_cached", lambda self, key: state["cached"]
     )
     monkeypatch.setattr(
-        "app.services.minio_service.get_presigned_download_url",
+        "app.services.storage.minio_service.get_presigned_download_url",
         lambda key, **kw: f"https://cache.invalid/{kw.get('bucket_name')}/{key}",
     )
     # The original's URL comes from playback delivery, which imports the presigner by name.
-    for module in ("app.services.minio_service", "app.services.playback.delivery"):
+    for module in ("app.services.storage.minio_service", "app.services.playback.delivery"):
         monkeypatch.setattr(
             f"{module}.get_file_url", lambda key, **kw: f"https://media.invalid/{key}"
         )
@@ -242,7 +242,7 @@ def _prepare_burn_in(client, headers, media_file, monkeypatch) -> tuple[dict, li
         lambda _file, _user, _mode, variant="": variants.append(variant),
     )
     monkeypatch.setattr(
-        "app.services.video_processing_service.VideoProcessingService.is_video_cached",
+        "app.services.media.video_processing_service.VideoProcessingService.is_video_cached",
         lambda self, key: False,
     )
     response = client.post(

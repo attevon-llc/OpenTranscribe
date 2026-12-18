@@ -14,9 +14,9 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app.core.exceptions import ServiceUnavailableError
-from app.services.llm_service import LLMService
-from app.services.llm_service import is_llm_available
-from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_service import is_llm_available
+from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 
 pytestmark = pytest.mark.unit
 
@@ -90,7 +90,8 @@ def test_summary_status_flags_the_outage_instead_of_no_provider(unreadable_setti
         filename="f.wav",
     )
     monkeypatch.setattr(
-        "app.services.uuid_helpers.get_file_by_uuid_with_permission", lambda *a, **k: media_file
+        "app.services.access.uuid_helpers.get_file_by_uuid_with_permission",
+        lambda *a, **k: media_file,
     )
     monkeypatch.setattr("app.utils.summary_settings.is_summary_enabled_system", lambda db: True)
     monkeypatch.setattr(
@@ -109,7 +110,8 @@ def test_retry_summary_returns_503_with_the_settings_sentence(unreadable_setting
 
     media_file = _ns(id=1, uuid="u", summary_status="failed", status="completed")
     monkeypatch.setattr(
-        "app.services.uuid_helpers.get_file_by_uuid_with_permission", lambda *a, **k: media_file
+        "app.services.access.uuid_helpers.get_file_by_uuid_with_permission",
+        lambda *a, **k: media_file,
     )
     monkeypatch.setattr(mod, "require_processing_allowed_for_file", lambda db, f: None)
     # The legal-hold check needs a real database; this file is not held.

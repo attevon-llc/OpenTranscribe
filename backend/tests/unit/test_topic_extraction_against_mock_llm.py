@@ -12,11 +12,11 @@ from typing import Any
 import pytest
 import requests
 
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
-from app.services.llm_types import LLMResponse
-from app.services.topic_extraction_service import TopicExtractionService
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
+from app.services.llm.llm_types import LLMResponse
+from app.services.summaries.topic_extraction_service import TopicExtractionService
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("fake_text_engine")]
 

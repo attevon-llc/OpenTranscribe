@@ -102,8 +102,8 @@ def test_a_failure_after_storage_removes_the_object_and_the_row(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.services import minio_service
-    from app.services.minio_service import QuarantineTagWrite
+    from app.services.storage import minio_service
+    from app.services.storage.minio_service import QuarantineTagWrite
 
     removed: list[str] = []
 

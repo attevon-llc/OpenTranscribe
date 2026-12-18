@@ -248,13 +248,15 @@ def test_selective_rediarize_dispatches_without_any_speaker_count(
 @pytest.fixture
 def complete_seams(monkeypatch):
     """Let /complete run without MinIO: the object "exists" and has a WAV header."""
-    monkeypatch.setattr("app.services.minio_service.object_exists_and_size", lambda path: 4096)
+    monkeypatch.setattr(
+        "app.services.storage.minio_service.object_exists_and_size", lambda path: 4096
+    )
     monkeypatch.setattr(
         "app.api.endpoints.files.complete_upload._fingerprint_object", lambda *a, **k: None
     )
 
     monkeypatch.setattr(
-        "app.services.minio_service.range_read",
+        "app.services.storage.minio_service.range_read",
         lambda *a, **k: b"RIFF" + (4096).to_bytes(4, "little") + b"WAVEfmt " + bytes(240),
     )
 

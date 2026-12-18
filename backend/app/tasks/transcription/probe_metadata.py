@@ -228,7 +228,7 @@ def technical_metadata(storage_path: str) -> dict[str, Any]:
     Args:
         storage_path: Object key of the staged media.
     """
-    from app.services.minio_service import get_internal_presigned_url
+    from app.services.storage.minio_service import get_internal_presigned_url
 
     from .metadata_extractor import get_important_metadata
 

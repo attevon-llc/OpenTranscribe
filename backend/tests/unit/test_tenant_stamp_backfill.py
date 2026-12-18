@@ -1,6 +1,6 @@
 """The operator backfill for legacy tenant stamps (issue #1110).
 
-``app.services.tenant_stamp_backfill`` re-runs the v430 revision's stamping rules and
+``app.services.organizations.tenant_stamp_backfill`` re-runs the v430 revision's stamping rules and
 prints the rows it cannot stamp. These tests run it against seeded rows inside the
 test transaction; everything rolls back.
 """
@@ -15,7 +15,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import text
 
-from app.services import tenant_stamp_backfill as backfill
+from app.services.organizations import tenant_stamp_backfill as backfill
 
 
 def _user(conn) -> int:

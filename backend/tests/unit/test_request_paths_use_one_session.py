@@ -59,7 +59,7 @@ ENTRY_PREFIXES = ("app.api", "app.middleware")
 
 #: ``<module>::<function>`` -> why it keeps a session of its own. Each is reached from a route.
 SANCTIONED: dict[str, str] = {
-    "app.services.support_access_service::record_use": (
+    "app.services.access.support_access_service::record_use": (
         "Writes the support-access use row in its own session ON PURPOSE: the row must survive a "
         "request that later rolls back, and the request fails closed (503) when it cannot be "
         "written. A shared session would drop the record with the failed request."
@@ -69,7 +69,7 @@ SANCTIONED: dict[str, str] = {
         "not poison the next. On the request's session that rollback would discard the erase's "
         "own pending work, so the measurement keeps its own read session."
     ),
-    "app.services.media_revocation_cache::hidden_from_requester": (
+    "app.services.takedown.media_revocation_cache::hidden_from_requester": (
         "Called from the SSE frame generator of the subtitle export, which runs after the "
         "response has started and so outlives the request's get_db session."
     ),

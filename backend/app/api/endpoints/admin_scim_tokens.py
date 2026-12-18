@@ -35,7 +35,7 @@ from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
 from app.models.scim_token import SCIMToken
 from app.models.user import User
-from app.services import scim_token_service
+from app.services.scim import scim_token_service
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

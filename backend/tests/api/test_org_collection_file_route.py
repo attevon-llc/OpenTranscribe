@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from app.services.permission_service import PermissionService
+from app.services.access.permission_service import PermissionService
 
 
 @pytest.fixture
@@ -67,8 +67,8 @@ def test_the_gallery_lists_the_collections_files(client, gov, org_files, ownersh
 
 
 def test_the_route_is_tenant_gated(gov, org_files):
-    from app.services.permission_queries import file_readable_via_org_collection
-    from app.services.permission_queries import org_collection_file_ids_stmt
+    from app.services.access.permission_queries import file_readable_via_org_collection
+    from app.services.access.permission_queries import org_collection_file_ids_stmt
 
     """Personal scope never lists organization files; another organization's scope neither."""
     for scope in (None, gov.other_org.id):
@@ -81,7 +81,7 @@ def test_the_route_is_tenant_gated(gov, org_files):
 
 def test_a_file_that_is_not_the_organizations_is_not_exposed(gov):
     """A stray membership row never carries another tenant's file across the boundary."""
-    from app.services.permission_queries import file_readable_via_org_collection
+    from app.services.access.permission_queries import file_readable_via_org_collection
 
     foreign = gov.file(gov.alice, org=gov.other_org)
     collection = gov.collection(gov.admin)

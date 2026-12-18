@@ -100,7 +100,7 @@ def speaker_assignment_seams(
         return sorted(hits, key=lambda h: -h["similarity"])[:max_results]
 
     monkeypatch.setattr(
-        "app.services.similarity_service.SimilarityService.opensearch_similarity_search",
+        "app.services.speakers.similarity_service.SimilarityService.opensearch_similarity_search",
         staticmethod(similarity_search),
     )
 

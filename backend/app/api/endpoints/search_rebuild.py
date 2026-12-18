@@ -23,7 +23,7 @@ from app.api.endpoints.auth import get_current_admin_user
 from app.db.base import get_db
 from app.db.session_utils import end_read_transaction
 from app.models.user import User
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
 from app.services.search import chunk_index_topology as topology
 from app.services.search import chunk_rebuild
 from app.services.search import chunk_rebuild_run as runs

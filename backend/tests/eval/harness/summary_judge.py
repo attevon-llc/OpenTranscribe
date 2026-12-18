@@ -368,7 +368,7 @@ def llm_service_judge(config: Any) -> tuple[JudgeFn, dict[str, Any]]:
     non-default temperature (the newer Claude models do) get no ``temperature`` and the provenance
     says so, rather than recording a setting that was never sent.
     """
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMService
 
     service = LLMService(config)
     provider = config.provider.value

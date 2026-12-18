@@ -11,6 +11,8 @@
 #   moved OLD -> NEW @VERSION       OLD is gone; NEW resolves; the downstream doc that
 #                                   VERSION points at names both. A trailing * on the name
 #                                   is a prefix match (a group of constants).
+#   A line may end in "  # comment" (the move tool's "move-map: keep" marks an old path
+#   written on purpose).
 
 seam_version 15
 downstream_doc 14 docs/design/v070_downstream_changes.md
@@ -67,7 +69,7 @@ app.core.tenant_limits:resolve_redaction_floor
 # Request context
 app.api.deps_context:get_base_context
 app.api.deps_context:get_current_context
-app.services.request_context:RequestContext
+app.services.access.request_context:RequestContext
 
 # Pipeline and chat hooks
 app.tasks.transcription.hooks:QuotaExceededError
@@ -77,7 +79,7 @@ app.tasks.transcription.hooks:register_transcription_complete
 app.tasks.transcription.hooks:fire_before_dispatch
 app.services.chat.hooks:register_before_message
 app.services.chat.hooks:register_message_complete
-app.services.usage_service:record_event
+app.services.llm.usage_service:record_event
 
 # Task routing and recovery
 app.core.queues:CeleryQueues
@@ -101,17 +103,22 @@ app.services.privacy.settings_bounds:PrivacySettingsBounds
 app.services.privacy.settings_bounds:SettingBound
 app.services.privacy.settings_bounds:set_privacy_settings_bounds_resolver(resolver)
 app.services.privacy.settings_bounds:reset_privacy_settings_bounds_resolver()
-app.services.collection_visibility:visible_collection_ids
+app.services.media_collections.collection_visibility:visible_collection_ids
 app.services.search.access_filter:access_filter_clause
 app.services.erasure_receipt.inventory:ErasureStore
 app.services.erasure_receipt.inventory:register_erasure_store
 
 # Moved in seam v14 (0.7.0)
 moved app.core.constants:CeleryQueues -> app.core.queues:CeleryQueues @14
-moved app.services.task_detection_service:RECOVERED_AFTER_STUCK -> app.core.task_config:RECOVERED_AFTER_STUCK @14
+moved app.services.task_detection_service:RECOVERED_AFTER_STUCK -> app.core.task_config:RECOVERED_AFTER_STUCK @14  # move-map: keep
 moved app.auth.audit:query_audit_logs -> app.auth.audit_query:query_audit_logs @14
 moved app.auth.dependencies:_get_client_info -> app.api.endpoints.auth.lifecycle_gates:_get_client_info @14
 moved app.core.security:create_access_token -> app.auth.direct_auth:create_access_token @14
 moved app.core.constants:DEFAULT_CHAT_* -> app.core.chat_defaults:DEFAULT_CHAT_* @14
 moved app.services.search.indexing_service:_build_neural_ingest_pipeline -> app.services.search.pipelines:_build_neural_ingest_pipeline @14
 moved app.core.capabilities:require_capability -> app.api.capability_dependency:require_capability @14
+
+# Moved in seam v15 (0.8.0): the backend layout by domain (same names, new modules)
+moved app.services.request_context:RequestContext -> app.services.access.request_context:RequestContext @15  # move-map: keep
+moved app.services.usage_service:record_event -> app.services.llm.usage_service:record_event @15  # move-map: keep
+moved app.services.collection_visibility:visible_collection_ids -> app.services.media_collections.collection_visibility:visible_collection_ids @15  # move-map: keep

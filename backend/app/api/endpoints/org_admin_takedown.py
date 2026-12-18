@@ -46,16 +46,16 @@ from app.schemas.org_takedown import OrgQuarantinedFile
 from app.schemas.org_takedown import OrgQuarantinedFilesList
 from app.schemas.org_takedown import OrgQuarantineRequest
 from app.schemas.org_takedown import OrgReleaseRequest
-from app.services.org_takedown_queries import find_org_file
-from app.services.org_takedown_queries import list_taken_down_files
-from app.services.request_context import RequestContext
-from app.services.takedown_authority import CODE_NOT_FOUND
-from app.services.takedown_authority import current_origin
-from app.services.takedown_notices import audit_unresolved_lookup
-from app.services.takedown_service import TakedownActor
-from app.services.takedown_service import TakedownRefusedError
-from app.services.takedown_service import quarantine_file
-from app.services.takedown_service import release_file
+from app.services.access.request_context import RequestContext
+from app.services.takedown.org_takedown_queries import find_org_file
+from app.services.takedown.org_takedown_queries import list_taken_down_files
+from app.services.takedown.takedown_authority import CODE_NOT_FOUND
+from app.services.takedown.takedown_authority import current_origin
+from app.services.takedown.takedown_notices import audit_unresolved_lookup
+from app.services.takedown.takedown_service import TakedownActor
+from app.services.takedown.takedown_service import TakedownRefusedError
+from app.services.takedown.takedown_service import quarantine_file
+from app.services.takedown.takedown_service import release_file
 from app.utils.client_ip import known_client_ip
 
 logger = logging.getLogger(__name__)

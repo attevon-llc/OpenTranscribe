@@ -24,13 +24,13 @@ from sqlalchemy import event
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.watch_source import WatchSource
-from app.services.tag_fold import higher_confidence
-from app.services.tag_fold import stronger_origin
-from app.services.tag_operations import TAG_NOT_FOUND
-from app.services.tag_operations import TagNotFoundError
-from app.services.tag_operations import TagTenantMismatchError
-from app.services.tag_service import InvalidTagNameError
-from app.services.tag_service import normalize_tag_name
+from app.services.tags.tag_fold import higher_confidence
+from app.services.tags.tag_fold import stronger_origin
+from app.services.tags.tag_operations import TAG_NOT_FOUND
+from app.services.tags.tag_operations import TagNotFoundError
+from app.services.tags.tag_operations import TagTenantMismatchError
+from app.services.tags.tag_service import InvalidTagNameError
+from app.services.tags.tag_service import normalize_tag_name
 
 
 @pytest.fixture

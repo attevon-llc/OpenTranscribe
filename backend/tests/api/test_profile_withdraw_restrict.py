@@ -170,7 +170,7 @@ def test_a_purge_that_cannot_be_queued_still_withdraws_and_a_repeat_queues_it(
 
 
 def test_the_withdrawal_is_audited_without_a_name(gov, client, profile, queued, monkeypatch):
-    from app.services import audit_outbox
+    from app.services.audit import audit_outbox
 
     staged: list[dict[str, Any]] = []
     real = audit_outbox.stage

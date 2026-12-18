@@ -1,6 +1,6 @@
 """Who may mutate a shared file: viewers are refused, editors and owners get through.
 
-``get_file_by_uuid_with_permission`` (``app/services/uuid_helpers.py``) takes a keyword-only
+``get_file_by_uuid_with_permission`` (``app/services/access/uuid_helpers.py``) takes a keyword-only
 ``min_permission`` (default ``"viewer"``). Every endpoint that changes a file, spends LLM
 budget or cancels work passes ``"editor"``, so a read-only collaborator on a shared file
 cannot trigger destructive work. The route table below drives one refusal test and one
@@ -22,9 +22,9 @@ from fixtures.tag_recorders import share_file
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.services.minio_bucket_admin import MinIOService
-from app.services.storage_versions import RemovalResult
-from app.services.video_processing_service import VideoProcessingService
+from app.services.media.video_processing_service import VideoProcessingService
+from app.services.storage.minio_bucket_admin import MinIOService
+from app.services.storage.storage_versions import RemovalResult
 
 API_ENDPOINTS_DIR = pathlib.Path(__file__).resolve().parents[2] / "app" / "api" / "endpoints"
 

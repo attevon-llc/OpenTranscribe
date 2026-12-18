@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import DomainError
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.dispatch_priority import download_priority
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.file_route_queries import find_imported_duplicate
-from app.services.media_download_service import MediaDownloadService
-from app.services.protected_media_types import MediaRequest
+from app.services.files.file_route_queries import find_imported_duplicate
+from app.services.jobs.dispatch_priority import download_priority
+from app.services.media_sources.media_download_service import MediaDownloadService
+from app.services.media_sources.protected_media_types import MediaRequest
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.tasks.youtube_processing import process_youtube_url_task
 from app.utils.task_secret_handoff import discard_task_secret
 from app.utils.task_secret_handoff import media_credentials_context

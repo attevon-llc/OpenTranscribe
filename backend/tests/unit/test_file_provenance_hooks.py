@@ -34,8 +34,8 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.services.llm_types import LLMConfig
-from app.services.llm_types import LLMProvider
+from app.services.llm.llm_types import LLMConfig
+from app.services.llm.llm_types import LLMProvider
 from app.tasks.transcription.context import TranscriptionContext
 
 WESPEAKER = "pyannote/wespeaker-voxceleb-resnet34-LM"
@@ -91,9 +91,11 @@ def voiceprint_seams(monkeypatch, scope_of):
         monkeypatch.setattr(module, "update_task_status", lambda *a, **k: None)
     monkeypatch.setattr("app.utils.task_utils.update_task_status", lambda *a, **k: None)
     monkeypatch.setattr(embeddings, "SpeakerMatchingService", MagicMock())
-    monkeypatch.setattr("app.services.speaker_matching_service.SpeakerMatchingService", MagicMock())
     monkeypatch.setattr(
-        "app.services.permission_service.PermissionService.get_accessible_profile_ids_for_file",
+        "app.services.speaker_matching.speaker_matching_service.SpeakerMatchingService", MagicMock()
+    )
+    monkeypatch.setattr(
+        "app.services.access.permission_service.PermissionService.get_accessible_profile_ids_for_file",
         lambda *a, **k: [],
     )
 
@@ -150,7 +152,7 @@ def _speakers(db_session, media_file, labels=("SPEAKER_00", "SPEAKER_01")) -> di
 
 
 def test_saving_a_cloud_transcript_records_both_steps_and_starts_a_new_run(db_session, media):
-    from app.services.file_provenance import record_stage
+    from app.services.files.file_provenance import record_stage
     from app.tasks.transcription.storage import update_media_file_transcription_status
 
     record_stage(db_session, media.id, "summary", provider="openai", model="from-an-old-run")
@@ -405,7 +407,7 @@ def test_the_summary_records_its_llm_and_never_its_endpoint(db_session, media, s
 
 def test_topics_record_their_llm(db_session, media, scope_of):
     from app.schemas.topic import LLMSuggestionResponse
-    from app.services import topic_extraction_service as mod
+    from app.services.summaries import topic_extraction_service as mod
 
     inputs = {"user_id": media.user_id, "transcript": "t", "duration": 1.0, "output_language": "en"}
     service = mod.TopicExtractionService()
@@ -454,7 +456,7 @@ def test_speaker_name_suggestions_record_their_llm(db_session, media, scope_of):
         patch.object(mod, "session_scope", scope_of),
         patch.object(mod, "_load_identification_inputs", return_value=inputs),
         patch.object(mod, "_create_llm_service", return_value=service),
-        patch("app.services.post_processing_status.report"),
+        patch("app.services.files.post_processing_status.report"),
     ):
         result = mod.identify_speakers_llm_task.apply(kwargs={"file_uuid": str(media.uuid)}).result
 
@@ -482,7 +484,7 @@ def test_a_failed_speaker_name_run_records_nothing(db_session, media, scope_of):
         patch.object(mod, "session_scope", scope_of),
         patch.object(mod, "_load_identification_inputs", return_value=inputs),
         patch.object(mod, "_create_llm_service", return_value=service),
-        patch("app.services.post_processing_status.report"),
+        patch("app.services.files.post_processing_status.report"),
     ):
         mod.identify_speakers_llm_task.apply(kwargs={"file_uuid": str(media.uuid)})
 

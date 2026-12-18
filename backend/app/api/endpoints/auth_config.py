@@ -33,11 +33,11 @@ from app.schemas.auth_config import AuthConfigAuditPage
 from app.schemas.auth_config import AuthConfigAuditResponse
 from app.schemas.auth_config import AuthConfigResponse
 from app.schemas.auth_config import AuthConfigStatusResponse
-from app.services import auth_config_keys
-from app.services.auth_config_queries import configs_by_category
-from app.services.auth_config_service import MAX_AUDIT_LOG_LIMIT
-from app.services.auth_config_service import AuthConfigService
-from app.services.user_queries import get_email_by_user_id
+from app.services.accounts.user_queries import get_email_by_user_id
+from app.services.auth import auth_config_keys
+from app.services.auth.auth_config_queries import configs_by_category
+from app.services.auth.auth_config_service import MAX_AUDIT_LOG_LIMIT
+from app.services.auth.auth_config_service import AuthConfigService
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

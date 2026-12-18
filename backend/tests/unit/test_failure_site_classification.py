@@ -31,9 +31,9 @@ from fastapi import HTTPException
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services.error_categorization_service import INPUT_ERROR_REASONS
-from app.services.error_categorization_service import ErrorCategorizationService
-from app.services.error_categorization_service import UserErrorReason
+from app.services.transcription.error_categorization_service import INPUT_ERROR_REASONS
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.error_categorization_service import UserErrorReason
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import categorize_error
 
@@ -87,12 +87,13 @@ def _bridged_scope(db_session):
 
 def _route_retry_policy(monkeypatch, db_session) -> tuple[list[str], list[int]]:
     """Point the retry policy's sessions at the test session; record notices and retries."""
-    from app.services.task_recovery_service import TaskRecoveryService
+    from app.services.jobs.task_recovery_service import TaskRecoveryService
 
     notified: list[str] = []
     retried: list[int] = []
     monkeypatch.setattr(
-        "app.services.transcription_retry.session_scope", lambda: _bridged_scope(db_session)
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
     )
     monkeypatch.setattr(
         "app.tasks.transcription.notifications.send_error_notification",
@@ -228,7 +229,7 @@ def test_recovery_keys_off_the_stored_category_not_the_message(db_session, norma
     rules read as UNKNOWN (retriable). Re-deriving from it — what recovery used to do —
     would retry a private/removed video forever.
     """
-    from app.services.task_recovery_service import TaskRecoveryService
+    from app.services.jobs.task_recovery_service import TaskRecoveryService
 
     permission_sentence = ErrorCategorizationService.get_error_info("access denied")["user_message"]
     media_file = _media_file(
@@ -249,7 +250,7 @@ def test_recovery_keys_off_the_stored_category_not_the_message(db_session, norma
 @pytest.mark.unit
 def test_rewording_the_stored_message_cannot_change_retry(db_session, normal_user, monkeypatch):
     """The converse: a retriable stored code is retried whatever the stored prose says."""
-    from app.services.task_recovery_service import TaskRecoveryService
+    from app.services.jobs.task_recovery_service import TaskRecoveryService
 
     media_file = _media_file(
         db_session,
@@ -272,7 +273,7 @@ def test_gpu_oom_detection_reads_the_stored_code(db_session, normal_user):
     """The OOM backoff path used to ``ilike`` the stored message for "cuda" + "out of memory".
     That text is no longer stored, so detection must key off the stored GPU-OOM code — and a
     host-RAM OOM (``oom``) must still stay out of the GPU path."""
-    from app.services.task_detection_service import TaskDetectionService
+    from app.services.jobs.task_detection_service import TaskDetectionService
 
     fixed = ErrorCategorizationService.get_error_info(RAW_GPU_OOM)["user_message"]
     gpu = _media_file(

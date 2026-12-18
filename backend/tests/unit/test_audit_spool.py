@@ -16,8 +16,8 @@ from sqlalchemy.exc import TimeoutError as SATimeoutError
 from sqlalchemy.pool import QueuePool
 
 from app.core import constants
-from app.services import audit_spool
-from app.services.audit_outbox import RelayResult
+from app.services.audit import audit_spool
+from app.services.audit.audit_outbox import RelayResult
 
 
 @pytest.fixture(autouse=True)
@@ -127,7 +127,7 @@ def test_wakes_that_arrive_during_a_pass_coalesce_into_one_more_pass(relay):
 
 
 def test_a_full_batch_continues_but_one_wake_is_bounded(relay):
-    from app.services.audit_outbox import MAX_PASSES_PER_RUN
+    from app.services.audit.audit_outbox import MAX_PASSES_PER_RUN
 
     relay.release.set()
     relay.claimed = constants.AUDIT_OUTBOX_BATCH_SIZE

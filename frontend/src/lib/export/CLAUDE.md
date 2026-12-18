@@ -61,7 +61,7 @@ writes to it, each with a written reason, so the next one has to answer the ques
 - `src/routes/files/[id]/+page.svelte` reads `txtExportPrefs` to prefill the TXT options
   modal, then calls `GET /files/{uuid}/export` (via `$lib/axios`, `responseType: 'blob'`) with
   the resolved i18n label strings as query params and triggers the browser download from the
-  response blob. See `backend/app/services/transcript_export_service.py` and
+  response blob. See `backend/app/services/transcripts/transcript_export_service.py` and
   `backend/app/api/endpoints/files/transcript_export.py` for the serialization + redaction gate.
 
 ## Gotchas

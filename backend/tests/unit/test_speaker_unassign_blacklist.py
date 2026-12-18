@@ -64,7 +64,7 @@ def _mean(*voices: list[float]) -> list[float]:
 
 
 def _service(db):
-    from app.services.speaker_clustering_service import SpeakerClusteringService
+    from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
     return SpeakerClusteringService(db)
 
@@ -510,7 +510,7 @@ def test_merging_clusters_leaves_a_corrected_member_behind_and_links_the_rest(
 
 
 def _matching_service(db):
-    from app.services.speaker_matching_service import SpeakerMatchingService
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
     return SpeakerMatchingService(db)
 

@@ -23,7 +23,7 @@ import pytest
 
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.error_categorization_service import ErrorCategorizationService
+from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.tasks.transcription import context as transcription_context
 from app.tasks.transcription import notifications as transcription_notifications
 
@@ -141,7 +141,9 @@ def test_the_outer_exception_handler_stores_no_raw_message(
 
     monkeypatch.setattr(transcription_context, "session_scope", _test_session_scope)
     # The failure itself is handled by the one retry policy, which opens its own sessions.
-    monkeypatch.setattr("app.services.transcription_retry.session_scope", _test_session_scope)
+    monkeypatch.setattr(
+        "app.services.transcription.transcription_retry.session_scope", _test_session_scope
+    )
 
     with caplog.at_level(logging.ERROR):
         transcription_context._handle_outer_exception(ctx, "nonexistent-task-id", raw_error)

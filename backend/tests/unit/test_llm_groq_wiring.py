@@ -19,8 +19,8 @@ from app.core.llm_providers import LLMCredentialKind
 from app.core.llm_providers import LLMModelDiscovery
 from app.core.llm_providers import StreamDialect
 from app.core.llm_providers import spec
-from app.services.llm_service import LLMService
-from app.services.llm_types import LLMConfig
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_types import LLMConfig
 
 CHAT = "https://api.groq.com/openai/v1/chat/completions"
 REJECTED = {"logprobs", "logit_bias", "top_logprobs"}

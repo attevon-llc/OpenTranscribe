@@ -26,9 +26,9 @@ def identification_task(db_session, monkeypatch):
     monkeypatch.setattr(sid, "resolve_llm_masking", lambda db, media_file, egress: None)
     # The status report and the takedown check open their own sessions, which cannot see
     # this test's savepoint-isolated rows.
-    monkeypatch.setattr("app.services.post_processing_status.report", lambda *a, **kw: False)
+    monkeypatch.setattr("app.services.files.post_processing_status.report", lambda *a, **kw: False)
     monkeypatch.setattr(
-        "app.services.file_availability.is_notification_suppressed", lambda *a, **kw: False
+        "app.services.files.file_availability.is_notification_suppressed", lambda *a, **kw: False
     )
 
     def _unreadable(user_id, task=None):

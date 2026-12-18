@@ -26,7 +26,7 @@ from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
 from app.models.user_llm_settings import UserLLMSettings
-from app.services import llm_task_queries
+from app.services.llm import llm_task_queries
 from app.services.redaction import config as cfgmod
 from app.services.redaction import llm_guard
 from app.services.redaction.egress_policy import for_remote_llm
@@ -180,7 +180,7 @@ def test_the_floor_switched_off_returns_the_policy_itself():
 
 def test_the_admin_setting_is_read_with_a_default_of_on():
     with patch(
-        "app.services.system_settings_service.get_settings_map", return_value={}
+        "app.services.system.system_settings_service.get_settings_map", return_value={}
     ) as settings:
         assert cfgmod._load_admin_policy(MagicMock())["mask_pii_for_remote_llm"] is True
         settings.return_value = {"redaction.mask_pii_for_remote_llm": "false"}
@@ -211,7 +211,7 @@ def test_a_fail_closed_stand_in_and_a_union_keep_the_floor():
 def test_planned_egress_follows_the_users_connection(described, expected):
     db = MagicMock()
     with patch(
-        "app.services.llm_service.LLMService.describe_for_user", return_value=described
+        "app.services.llm.llm_service.LLMService.describe_for_user", return_value=described
     ) as describe:
         assert planned_llm_egress(db, 7, task=LLMTask.SUMMARY) == expected
     describe.assert_called_once_with(db, 7, task=LLMTask.SUMMARY)
@@ -340,7 +340,7 @@ def test_speaker_identification_refuses_to_send_local_prepared_text_to_a_remote_
 
 
 def test_topic_extraction_refuses_to_send_local_prepared_text_to_a_remote_provider():
-    from app.services import topic_extraction_service as tes
+    from app.services.summaries import topic_extraction_service as tes
 
     service = _remote_service()
     inputs = {"user_id": 7, "transcript": TEXT, "duration": 1.0, "output_language": "en"}

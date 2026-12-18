@@ -13,7 +13,7 @@ import logging
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
 from app.db.session_utils import session_scope
-from app.services import session_cap_service
+from app.services.auth import session_cap_service
 from app.utils.task_lock import task_lock_manager
 
 logger = logging.getLogger(__name__)

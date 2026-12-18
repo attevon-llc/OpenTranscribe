@@ -68,7 +68,7 @@ def test_pinned_values() -> None:
     from app.core import constants
     from app.core import pipeline_constants
     from app.models import custom_vocabulary
-    from app.services import media_download_service
+    from app.services.media_sources import media_download_service
     from app.services.redaction import config as redaction_config
     from app.services.watch_sources import processing
 

@@ -41,7 +41,7 @@ the new package here.
 | `fpdf2` | PDF generation | Renders PDF transcript documents with numbered lines | `backend/app/services/transcript_document/pdf_renderer.py` | LGPL-3.0-only | Unmodified, separately installed package, dynamically imported; replaceable by the user |
 | `ldap3` | Pure-Python LDAP client | LDAP and Active Directory sign-in | `backend/app/auth/ldap_*.py`, `direct_auth.py` | LGPL-3.0 | Unmodified and replaceable as above |
 | `psycopg2` | PostgreSQL driver (built from source, not the `-binary` wheel) | Database access for migrations and role setup | `backend/app/db/` | LGPL-2.1-or-later | Unmodified shared library, replaceable; source build keeps it linked against the system libpq |
-| `certifi` | Mozilla CA bundle | TLS trust store for outbound HTTPS and the object store client | `backend/app/services/minio_service.py`, requests/httpx | MPL-2.0 | Unmodified; the bundle's source is Mozilla's published root list |
+| `certifi` | Mozilla CA bundle | TLS trust store for outbound HTTPS and the object store client | `backend/app/services/storage/minio_service.py`, requests/httpx | MPL-2.0 | Unmodified; the bundle's source is Mozilla's published root list |
 | `tqdm` | Progress bars | Transitive dependency of the model-download stack (huggingface-hub) | Model download | MPL-2.0 AND MIT | Unmodified |
 | `azure-cognitiveservices-speech` | Microsoft Speech SDK | Optional cloud ASR provider | `backend/app/services/asr/azure_provider.py` | Microsoft proprietary | Used only if an admin configures Azure; unmodified; not AGPL-linked source |
 

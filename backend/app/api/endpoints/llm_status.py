@@ -15,11 +15,11 @@ from app.api.endpoints.auth import get_current_active_user
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
-from app.services.llm_service import LLMConfigurationError
-from app.services.llm_service import LLMService
-from app.services.llm_service import is_llm_available
-from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
-from app.services.llm_settings_outage import llm_settings_outage_as_503
+from app.services.llm.llm_service import LLMConfigurationError
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_service import is_llm_available
+from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
+from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
 
 logger = logging.getLogger(__name__)
 

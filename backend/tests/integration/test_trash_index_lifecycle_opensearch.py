@@ -32,8 +32,8 @@ import pytest
 from sqlalchemy import insert
 
 from app.models.media import MediaFile
-from app.services import trash_service
 from app.services.ingest_artifacts import index_mapping as digest_mapping
+from app.services.trash import trash_service
 from tests.fixtures.availability_index_world import MARK
 from tests.fixtures.availability_index_world import PHRASE
 from tests.fixtures.availability_index_world import SPEAKER

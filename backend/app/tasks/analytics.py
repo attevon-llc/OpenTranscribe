@@ -5,8 +5,8 @@ from app.core.celery import celery_app
 from app.core.enums import PostProcessingTask
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
-from app.services.analytics_service import AnalyticsService
-from app.services.post_processing_status import tracks_post_processing
+from app.services.files.analytics_service import AnalyticsService
+from app.services.files.post_processing_status import tracks_post_processing
 
 # Setup logging
 logger = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ def analyze_transcript_task(self: Any, file_uuid: str) -> dict[str, Any]:
     Args:
         file_uuid: UUID of the MediaFile to analyze
     """
-    from app.services.uuid_helpers import get_file_by_uuid
+    from app.services.access.uuid_helpers import get_file_by_uuid
 
     task_id = self.request.id
     file_id = None

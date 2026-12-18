@@ -17,10 +17,10 @@ from sqlalchemy.exc import OperationalError
 from app.core.exceptions import InvalidInputError
 from app.schemas.protected_media import AuthField
 from app.schemas.protected_media import ProtectedMediaAuthConfig
-from app.services import protected_media_providers
-from app.services.protected_media_plugins import mediacms
-from app.services.protected_media_plugins.mediacms import MediacmsProvider
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources import protected_media_providers
+from app.services.media_sources.protected_media_plugins import mediacms
+from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.media_sources.protected_media_types import MediaRequest
 
 _NOT_CONFIGURED = "URL hostname is not in the configured media sources"
 _NO_TOKEN = "Missing media token (m query param or /api/v1/media/<token>)"
@@ -249,7 +249,7 @@ def test_system_sources_keep_only_mediacms_rows_and_close_their_session(monkeypa
     ]
     monkeypatch.setattr("app.db.base.SessionLocal", lambda: session)
     monkeypatch.setattr(
-        "app.services.system_settings_service.get_system_media_sources",
+        "app.services.system.system_settings_service.get_system_media_sources",
         lambda db: rows if db is session else [],
     )
     assert MediacmsProvider()._get_db_sources() == [rows[0]]
@@ -263,7 +263,9 @@ def test_system_sources_read_failure_is_an_empty_list(monkeypatch):
         raise OperationalError("SELECT", {}, Exception("settings table missing"))
 
     monkeypatch.setattr("app.db.base.SessionLocal", lambda: session)
-    monkeypatch.setattr("app.services.system_settings_service.get_system_media_sources", _broken)
+    monkeypatch.setattr(
+        "app.services.system.system_settings_service.get_system_media_sources", _broken
+    )
     assert MediacmsProvider()._get_db_sources() == []
     assert session.closed is True
 

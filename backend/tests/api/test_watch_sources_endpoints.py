@@ -149,7 +149,7 @@ def test_create_source_stamps_request_org(client, user_token_headers, normal_use
     from app.api.deps_context import get_current_context
     from app.main import app
     from app.models.organization import Organization
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     org = Organization(
         external_org_id=f"org_{uuid_pkg.uuid4().hex[:8]}", name="Watch Org", is_active=True

@@ -74,7 +74,7 @@ def _acting_as(user: User, org_id: int | None):
     from app.api.deps_context import get_current_context
     from app.api.endpoints.auth import get_current_active_user
     from app.main import app
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     app.dependency_overrides[get_current_active_user] = lambda: user
     app.dependency_overrides[get_current_context] = lambda: RequestContext(
@@ -159,9 +159,9 @@ def _llm_use(client, cfg_uuid: str) -> bool:
 
 
 def _llm_worker(db, user: User, cfg_uuid: str) -> bool:
-    from app.services.llm_service import LLMConfigFailure
-    from app.services.llm_service import LLMConfigurationError
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMConfigFailure
+    from app.services.llm.llm_service import LLMConfigurationError
+    from app.services.llm.llm_service import LLMService
 
     cfg = db.query(UserLLMSettings).filter(UserLLMSettings.uuid == cfg_uuid).one()
     _set_setting(db, user, "active_llm_config_id", str(cfg.id))
@@ -244,7 +244,7 @@ def _media_listed(client) -> set:
 
 
 def _media_worker(db, user: User, hostname: str) -> bool:
-    from app.services.media_source_access import query_user_media_sources
+    from app.services.media_sources.media_source_access import query_user_media_sources
 
     return hostname in {s.hostname for s in query_user_media_sources(db, user.id)}
 
@@ -486,7 +486,7 @@ def test_chat_llm_override_scoped(world, viewer, tenant, owner, expected):
     from fastapi import HTTPException
 
     from app.api.endpoints.chat.common import resolve_llm_config_id
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     cfg_uuid = _share_llm(world.db, world.users[owner])
     ctx = RequestContext(user=world.users[viewer], org_id=world.org_id(tenant))
@@ -502,9 +502,9 @@ def test_chat_llm_override_scoped(world, viewer, tenant, owner, expected):
 def test_chat_pinned_config_rechecked_at_message_time(world, monkeypatch, viewer, owner, expected):
     """``create_from_config_id`` runs on every chat turn against a stored config id."""
     from app.db import base as db_base
-    from app.services.llm_service import LLMConfigFailure
-    from app.services.llm_service import LLMConfigurationError
-    from app.services.llm_service import LLMService
+    from app.services.llm.llm_service import LLMConfigFailure
+    from app.services.llm.llm_service import LLMConfigurationError
+    from app.services.llm.llm_service import LLMService
 
     class _Borrowed:
         def __init__(self, session):
@@ -593,7 +593,7 @@ def test_explicit_prompt_on_summarize_scoped(world, viewer, tenant, owner, expec
     from fastapi import HTTPException
 
     from app.api.endpoints.prompts_access import require_usable_prompt_uuid
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     prompt_uuid = _share_prompt(world.db, world.users[owner])
     ctx = RequestContext(user=world.users[viewer], org_id=world.org_id(tenant))

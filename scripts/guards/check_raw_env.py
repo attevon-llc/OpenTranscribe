@@ -70,7 +70,7 @@ EXEMPT.update(
         'backend/app/core/worker_metrics.py': f'{_BOOTSTRAP}: prometheus multiprocess dir must exist before prometheus_client imports',
         'backend/app/core/worker_shutdown.py': f'{_BOOTSTRAP}: module-level budget read at import by the worker signal handler',
         'backend/app/db/migrations.py': f'{_BOOTSTRAP}: the startup DB wait runs before the app config is usable',
-        'backend/app/services/backup_service.py': f'{_HANDOFF}: copies the environment into the pg_dump/gpg subprocess',
+        'backend/app/services/backup/backup_service.py': f'{_HANDOFF}: copies the environment into the pg_dump/gpg subprocess',
         'backend/app/services/local_models/supervisor.py': f'{_HANDOFF}: copies the environment into the model-server subprocess',
         'backend/app/services/local_models/runner.py': f'{_HANDOFF}: HF_TOKEN read in the child process that downloads models',
         'backend/app/services/asr/google_provider.py': f'{_HANDOFF}: GOOGLE_APPLICATION_CREDENTIALS is the google-cloud client interface',

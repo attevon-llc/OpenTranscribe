@@ -22,7 +22,7 @@ def reset_resolvers() -> None:
 
 def reset_tenancy_mode_cache() -> None:
     """Forget the cached tenancy-mode detection."""
-    from app.services import platform_access as pa
+    from app.services.access import platform_access as pa
 
     with pa._lock:
         pa._multi_latched = False

@@ -30,10 +30,10 @@ from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.services.imohash_service import compute_from_minio
-from app.services.migration_progress_service import MigrationProgressService
-from app.services.system_settings_service import get_setting_bool
-from app.services.system_settings_service import set_setting
+from app.services.embeddings.migration_progress_service import MigrationProgressService
+from app.services.files.imohash_service import compute_from_minio
+from app.services.system.system_settings_service import get_setting_bool
+from app.services.system.system_settings_service import set_setting
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

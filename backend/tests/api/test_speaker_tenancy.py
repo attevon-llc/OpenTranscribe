@@ -137,7 +137,7 @@ def _acting_as(user: User, org_id: int | None):
     from app.api.deps_context import get_current_context
     from app.api.endpoints.auth import get_current_active_user
     from app.main import app
-    from app.services.request_context import RequestContext
+    from app.services.access.request_context import RequestContext
 
     app.dependency_overrides[get_current_active_user] = lambda: user
     app.dependency_overrides[get_current_context] = lambda: RequestContext(
@@ -588,7 +588,7 @@ def test_retroactive_matching_scores_only_same_tenant_candidates(world, monkeypa
 
 
 def test_profile_embedding_averages_only_speakers_of_the_profiles_tenant(world, monkeypatch):
-    from app.services import profile_embedding_service as pes
+    from app.services.speakers import profile_embedding_service as pes
 
     w = world
     w.a_speaker.profile_id = w.a_profile.id

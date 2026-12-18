@@ -478,7 +478,7 @@ def _run_report_task() -> str:
 def _force_enabled(db) -> None:
     """The admin's switch ON, written directly, as if it was turned on before a switch changed."""
     from app.core import constants
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     # Same row order as telemetry.set_enabled, so the two never take these locks crosswise.
     set_setting(db, constants.TELEMETRY_INSTALL_ID_KEY, "11111111-1111-4111-8111-111111111111")

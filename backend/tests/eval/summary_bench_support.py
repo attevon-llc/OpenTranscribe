@@ -127,7 +127,7 @@ def make_context(
     bench: SimpleNamespace, transport: FakeTransport, *, mode: str | None, failing: int | None = 2
 ):
     from app.core.enums import LLMProvider
-    from app.services.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMConfig
 
     transcript = synthetic_transcript(turns=900)
     entry = lock_entry(bench, transcript, failing=failing if mode else None, mode=mode)

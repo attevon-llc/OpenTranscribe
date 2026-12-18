@@ -14,8 +14,8 @@ from unittest.mock import patch
 
 import pytest
 
-from app.services.protected_media_plugins.mediacms import MediacmsProvider
-from app.services.protected_media_types import MediaRequest
+from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
+from app.services.media_sources.protected_media_types import MediaRequest
 from app.utils.media_origin import host_matches
 
 _VECTORS = json.loads(

@@ -38,10 +38,10 @@ from app.legal.processing_gate import ProcessingRefusal
 from app.legal.processing_gate import check_processing_allowed
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
-from app.services import watch_settings_service
 from app.services.watch_sources import create_client
 from app.services.watch_sources import import_single_file
 from app.services.watch_sources import ingest_prepared_file
+from app.services.watch_sources import watch_settings_service
 from app.services.watch_sources.base import BaseWatchSourceClient
 from app.services.watch_sources.base import RemoteFileInfo
 from app.services.watch_sources.base import parse_extensions
@@ -622,10 +622,10 @@ def send_notification(self: Any, source_id: int, summary: dict) -> dict:
     duration with nothing to show for it.
     """
     from app.models.email_notification_config import EmailNotificationConfig
-    from app.services.email_service import scrub_addresses
-    from app.services.watch_email_service import build_scan_summary_html
-    from app.services.watch_email_service import build_scan_summary_text
-    from app.services.watch_email_service import send_email
+    from app.services.auth.email_service import scrub_addresses
+    from app.services.watch_sources.watch_email_service import build_scan_summary_html
+    from app.services.watch_sources.watch_email_service import build_scan_summary_text
+    from app.services.watch_sources.watch_email_service import send_email
 
     had_error = summary.get("errors", 0) > 0
 

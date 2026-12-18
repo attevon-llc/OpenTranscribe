@@ -149,7 +149,7 @@ def _with_flags(args: Namespace, **flags: Any) -> Namespace:
 
 def _judge_fn(args: Namespace) -> tuple[Any, dict[str, Any]]:
     from app.core.enums import LLMProvider
-    from app.services.llm_types import LLMConfig
+    from app.services.llm.llm_types import LLMConfig
 
     if args.judge == 'haiku':
         key = os.environ.get(args.api_key_env)

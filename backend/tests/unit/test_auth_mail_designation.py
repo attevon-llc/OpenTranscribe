@@ -31,7 +31,7 @@ from fastapi import HTTPException
 
 from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.models.email_notification_config import EmailNotificationConfig
-from app.services import auth_mail_config_service as mod
+from app.services.auth import auth_mail_config_service as mod
 
 CONFIG_UUID = "019ec90a-1b2c-7def-8000-00000000ee01"
 OTHER_UUID = "019ec90a-1b2c-7def-8000-00000000ee02"

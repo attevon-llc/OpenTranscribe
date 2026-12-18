@@ -60,7 +60,7 @@ _DAYS_PER_MONTH = 30
 
 def retention_months(db: Session) -> int:
     """The configured months; 0 (off) for an absent, invalid or negative value."""
-    from app.services.system_settings_service import get_setting_int
+    from app.services.system.system_settings_service import get_setting_int
 
     months = get_setting_int(
         db, PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY, DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS
@@ -104,7 +104,7 @@ def candidate_page(
     """
     from app.models.media import MediaFile
     from app.models.speaker import Speaker
-    from app.services.hold_guard import not_held_pred
+    from app.services.holds.hold_guard import not_held_pred
 
     conditions = [
         MediaFile.upload_time.is_not(None),
@@ -137,7 +137,7 @@ def _files_with_voiceprints(db: Session, file_ids: list[int]) -> set[int] | None
     not one of each per candidate file.
     """
     from app.models.speaker import Speaker
-    from app.services.gdpr_voiceprint_erasure import existing_speaker_doc_ids
+    from app.services.privacy.gdpr_voiceprint_erasure import existing_speaker_doc_ids
 
     if not file_ids:
         return set()

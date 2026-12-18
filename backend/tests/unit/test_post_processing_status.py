@@ -4,7 +4,7 @@ The notification card used to reach "All tasks complete" as soon as transcriptio
 AI summary/topics finished, while speaker attributes, search indexing and the rest were
 still running: those tasks either sent nothing, sent "done" when they were merely
 DISPATCHED (search indexing), or were silent when a setting turned them off, so the card
-could never wait for them. ``app/services/post_processing_status.py`` is now the one
+could never wait for them. ``app/services/files/post_processing_status.py`` is now the one
 reporter. Pinned here:
 
   1. Every :class:`PostProcessingTask` has a reporter and a tier on the card, from one enum.
@@ -38,7 +38,7 @@ from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services import post_processing_status as pps
+from app.services.files import post_processing_status as pps
 from tests.unit._request_session import bridge_own_session
 
 _BACKEND = Path(__file__).resolve().parents[2]
@@ -110,7 +110,7 @@ def frames(monkeypatch) -> list[tuple[int, str, dict]]:
 
     monkeypatch.setattr("app.utils.websocket_notify.send_ws_event", _publish)
     # notification_service binds its own name at import (the batch auto_label_status row).
-    monkeypatch.setattr("app.services.notification_service.send_ws_event", _publish)
+    monkeypatch.setattr("app.services.notifications.notification_service.send_ws_event", _publish)
     return sent
 
 
@@ -507,7 +507,7 @@ class TestDownstreamDecisions:
         self, db_session, normal_user, downstream_env, monkeypatch
     ):
         monkeypatch.setattr(
-            "app.services.llm_service.LLMService.is_configured_for_user",
+            "app.services.llm.llm_service.LLMService.is_configured_for_user",
             staticmethod(lambda db, user_id, task=None: False),
         )
         mf = self._file(db_session, normal_user)
@@ -524,7 +524,7 @@ class TestDownstreamDecisions:
         self, db_session, normal_user, downstream_env, monkeypatch
     ):
         monkeypatch.setattr(
-            "app.services.llm_service.LLMService.is_configured_for_user",
+            "app.services.llm.llm_service.LLMService.is_configured_for_user",
             staticmethod(lambda db, user_id, task=None: True),
         )
         mf = self._file(db_session, normal_user)
@@ -540,7 +540,7 @@ class TestDownstreamDecisions:
         from app.models.prompt import UserSetting
 
         monkeypatch.setattr(
-            "app.services.llm_service.LLMService.is_configured_for_user",
+            "app.services.llm.llm_service.LLMService.is_configured_for_user",
             staticmethod(lambda db, user_id, task=None: True),
         )
         db_session.add(

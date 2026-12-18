@@ -89,7 +89,7 @@ def _configured_indices() -> dict[str, str]:
 
 def _legacy_summary_index() -> str:
     """The retired summaries index (#67), named only where retired names are allowed."""
-    from app.services.opensearch_erasure import legacy_summary_index_name
+    from app.services.privacy.opensearch_erasure import legacy_summary_index_name
 
     return legacy_summary_index_name()
 
@@ -140,7 +140,7 @@ def _os_chunks(scope: ErasureScope, captured: Captured) -> int:
 
 
 def _os_summaries(scope: ErasureScope, captured: Captured) -> int:
-    from app.services.opensearch_erasure import count_legacy_summary_docs
+    from app.services.privacy.opensearch_erasure import count_legacy_summary_docs
 
     ids = captured.file_ids
     return sum(count_legacy_summary_docs(ids[i : i + _BATCH]) for i in range(0, len(ids), _BATCH))
@@ -162,7 +162,7 @@ def _speaker_stamp(scope: ErasureScope, captured: Captured) -> dict[str, Any] | 
 
 
 def _os_speakers(scope: ErasureScope, captured: Captured) -> int:
-    from app.services.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
+    from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
 
     ids = [
         *captured.speaker_uuids,
@@ -241,7 +241,7 @@ def _os_unclassified(scope: ErasureScope, captured: Captured) -> int:
 
 
 def _client() -> Any:
-    from app.services.minio_service import minio_client
+    from app.services.storage.minio_service import minio_client
 
     return minio_client
 
@@ -310,7 +310,7 @@ def _s3_exports(scope: ErasureScope, captured: Captured) -> int:
 
 def _s3_temp(scope: ErasureScope, captured: Captured) -> int:
     from app.core.config import settings
-    from app.services.minio_service import TEMP_PREPROCESS_PREFIX
+    from app.services.storage.minio_service import TEMP_PREPROCESS_PREFIX
 
     return sum(
         _count_versions(settings.MEDIA_BUCKET_NAME, f"{TEMP_PREPROCESS_PREFIX}/{u}/")
@@ -342,7 +342,7 @@ def _s3_multipart(scope: ErasureScope, captured: Captured) -> int:
 
 def _s3_cache(scope: ErasureScope, captured: Captured) -> int:
     from app.core.config import settings
-    from app.services.video_processing_service import VideoProcessingService
+    from app.services.media.video_processing_service import VideoProcessingService
 
     return sum(
         _count_versions(
@@ -373,8 +373,8 @@ def _fs_temp(scope: ErasureScope, captured: Captured) -> int:
 
 
 def _mirror_media(scope: ErasureScope, captured: Captured) -> int:
-    from app.services.media_mirror_erasure import count_mirrored
-    from app.services.media_mirror_erasure import count_mirrored_selected
+    from app.services.privacy.media_mirror_erasure import count_mirrored
+    from app.services.privacy.media_mirror_erasure import count_mirrored_selected
 
     return count_mirrored(
         [*object_prefixes(scope, captured), *live_archive_prefixes(captured)]
@@ -382,8 +382,8 @@ def _mirror_media(scope: ErasureScope, captured: Captured) -> int:
 
 
 def _backup_dumps(scope: ErasureScope, captured: Captured) -> int:
-    from app.services import backup_service
-    from app.services.backup_retention import list_backups
+    from app.services.backup import backup_service
+    from app.services.backup.backup_retention import list_backups
 
     cfg = backup_service.get_settings(None)
     destination = cfg.get("destination")

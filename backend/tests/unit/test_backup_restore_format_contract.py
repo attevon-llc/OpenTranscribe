@@ -27,7 +27,7 @@ from unittest import mock
 
 import pytest
 
-from app.services import backup_service as bs
+from app.services.backup import backup_service as bs
 from tests.unit.test_opentr_restore_safety import extract_function
 from tests.unit.test_opentr_restore_safety import first_line_index
 
@@ -88,7 +88,7 @@ def _captured_pg_dump_argv(tmp_path: Path) -> list[str]:
             out.flush()
         return subprocess.CompletedProcess(cmd, 0, b"", b"")
 
-    with mock.patch("app.services.backup_service.subprocess.run", side_effect=fake_run):
+    with mock.patch("app.services.backup.backup_service.subprocess.run", side_effect=fake_run):
         bs.run_pg_dump(
             tmp_path / "probe.dump",
             encrypt=False,

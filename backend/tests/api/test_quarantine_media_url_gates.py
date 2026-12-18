@@ -20,7 +20,7 @@ import pathlib
 import pytest
 from fastapi import Response
 
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.platform_bypass import PlatformBypass
 
 APP = pathlib.Path(__file__).resolve().parents[2] / "app"
 
@@ -81,7 +81,7 @@ def test_the_export_replay_check_reads_the_live_quarantine_state(
     support_world, monkeypatch, tenancy, quarantined, who, hidden
 ):
     from app.core.config import settings
-    from app.services import media_revocation_cache as cache
+    from app.services.takedown import media_revocation_cache as cache
 
     w = support_world
     monkeypatch.setattr(settings, "TENANCY_MODE", tenancy)

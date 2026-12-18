@@ -63,7 +63,7 @@ def update_settings(
     Raises:
         UnknownDocumentError: A key the active provider does not serve. Nothing is written.
     """
-    from app.services.system_settings_service import set_setting
+    from app.services.system.system_settings_service import set_setting
 
     before = read_settings(db)
     changes: list[dict[str, Any]] = []

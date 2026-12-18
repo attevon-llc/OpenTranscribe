@@ -24,10 +24,10 @@ from app.core.queues import CeleryQueues
 from app.core.queues import DownloadPriority
 from app.core.queues import UtilityPriority
 from app.db.session_utils import session_scope
-from app.services import backup_config
-from app.services import backup_cron
-from app.services import backup_service
-from app.services import media_mirror_service
+from app.services.backup import backup_config
+from app.services.backup import backup_cron
+from app.services.backup import backup_service
+from app.services.backup import media_mirror_service
 from app.utils.task_lock import task_lock_manager
 
 logger = logging.getLogger(__name__)
@@ -134,6 +134,6 @@ def run_media_mirror(max_objects: int | None = None) -> dict:
             logger.info("Media mirror already running — skipping this dispatch")
             return {"status": "skipped", "reason": "mirror already running"}
         logger.info("Starting media mirror run (max_objects=%s)", max_objects)
-        from app.services import media_mirror_engine
+        from app.services.backup import media_mirror_engine
 
         return media_mirror_engine.perform_mirror(max_objects=max_objects)

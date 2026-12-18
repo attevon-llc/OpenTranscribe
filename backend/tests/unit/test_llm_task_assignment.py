@@ -17,10 +17,10 @@ from app.core.enums import LLMTask
 from app.models.llm_task_assignment import LLMTaskAssignment
 from app.models.prompt import UserSetting
 from app.models.user_llm_settings import UserLLMSettings
-from app.services import llm_task_queries as queries
-from app.services.llm_service import LLMConfigFailure
-from app.services.llm_service import LLMConfigurationError
-from app.services.llm_service import LLMService
+from app.services.llm import llm_task_queries as queries
+from app.services.llm.llm_service import LLMConfigFailure
+from app.services.llm.llm_service import LLMConfigurationError
+from app.services.llm.llm_service import LLMService
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user

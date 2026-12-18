@@ -66,8 +66,8 @@ def _extract_file_metadata(db: Any, media_file: Any) -> dict[str, Any] | None:
     """
     from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
-    from app.services.file_availability import index_availability
-    from app.services.permission_service import PermissionService
+    from app.services.access.permission_service import PermissionService
+    from app.services.files.file_availability import index_availability
     from app.services.privacy.gates import voiceprints_allowed
     from app.utils.speaker_identity_source import visible_profile_id
     from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
@@ -297,7 +297,7 @@ def reindex_transcripts_task(
             return {"total_files": 0}
 
         # Initialize progress tracker
-        from app.services.progress_tracker import ProgressTracker
+        from app.services.jobs.progress_tracker import ProgressTracker
 
         tracker = ProgressTracker(task_type="reindex", user_id=user_id, total=total_files)
         tracker.start(message="Starting re-index...")
@@ -436,7 +436,7 @@ def reindex_batch_task(
             the pre-upgrade coordinator that queued the message wrote exactly
             that pair.
     """
-    from app.services.progress_tracker import ProgressTracker
+    from app.services.jobs.progress_tracker import ProgressTracker
     from app.services.search.chunking_settings import resolve_chunk_params
     from app.services.search.index_inputs import requeue_if_inputs_moved
     from app.services.search.indexing_service import TranscriptIndexingService

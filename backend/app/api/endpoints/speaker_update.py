@@ -25,15 +25,15 @@ from app.api.endpoints.speakers_profile_workflow import _voiceprints_enabled
 from app.core.db_overload import reraise_db_overload
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerMatch
-from app.services import permission_queries
-from app.services import speaker_label_queries
-from app.services import speaker_lookup_queries
-from app.services.embedding_mode_service import voiceprint_model_id
+from app.services.access import permission_queries
+from app.services.embeddings.embedding_mode_service import voiceprint_model_id
 from app.services.opensearch_service import get_speaker_embedding
 from app.services.privacy import policy as privacy_policy
-from app.services.speaker_match_errors import SuggestionSyncIncompleteError
-from app.services.speaker_profile_activity import touch_profile_interaction
-from app.services.speaker_rename_tracker import SpeakerRenameTracker
+from app.services.speaker_matching.speaker_match_errors import SuggestionSyncIncompleteError
+from app.services.speakers import speaker_label_queries
+from app.services.speakers import speaker_lookup_queries
+from app.services.speakers.speaker_profile_activity import touch_profile_interaction
+from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 from app.utils.speaker_identity_detail import ORIGIN_VOICE_MATCH
 from app.utils.speaker_identity_detail import voiceprint_detail
 from app.utils.speaker_identity_source import record_machine_identity
@@ -66,7 +66,7 @@ def calculate_cosine_similarity(embedding1: np.ndarray, embedding2: np.ndarray) 
             every gate downstream sits well above 0, so a dissimilar pair is
             rejected on its value rather than on a floor.
     """
-    from app.services.similarity_service import SimilarityService
+    from app.services.speakers.similarity_service import SimilarityService
 
     return SimilarityService.cosine_similarity(embedding1, embedding2)
 
@@ -367,9 +367,9 @@ def _blocked_candidate_ids(
     auto-applied nor suggested — so a matching pass never silently re-labels a section
     the user said is someone else.
     """
-    from app.services.speaker_identity_rules import blacklisted_profile_ids
-    from app.services.speaker_identity_rules import blocked_profile_names
-    from app.services.speaker_identity_rules import cannot_link_partners
+    from app.services.speakers.speaker_identity_rules import blacklisted_profile_ids
+    from app.services.speakers.speaker_identity_rules import blocked_profile_names
+    from app.services.speakers.speaker_identity_rules import cannot_link_partners
 
     if not candidate_ids:
         return set()

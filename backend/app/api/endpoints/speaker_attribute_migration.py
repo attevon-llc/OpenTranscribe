@@ -20,7 +20,7 @@ from app.api.endpoints.migration_stop import revoke_batch_tasks
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
-from app.services.migration_file_queries import attribute_migration_counts
+from app.services.embeddings.migration_file_queries import attribute_migration_counts
 from app.tasks.speaker_attribute_migration_task import attribute_migration_progress
 
 router = APIRouter()
@@ -46,7 +46,7 @@ def get_attribute_migration_status(
 
         # Include ETA from the unified progress tracker (if running)
         if progress.get("running"):
-            from app.services.progress_tracker import ProgressTracker
+            from app.services.jobs.progress_tracker import ProgressTracker
 
             tracker_state = ProgressTracker.get_state("attribute_migration", current_user.id)
             if tracker_state and tracker_state.eta_seconds is not None:

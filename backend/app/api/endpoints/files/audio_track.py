@@ -89,10 +89,10 @@ def drop_stale_track_artifacts(change: TrackChange) -> None:
     rendition, and the derived cache also expires by its bucket lifecycle rule, so a survivor
     costs storage until then.
     """
-    from app.services.minio_bucket_admin import MinIOService
+    from app.services.media.video_processing_service import VideoProcessingService
     from app.services.playback.pre_render_storage import delete_playback_artifact
     from app.services.playback.purge_service import queue_purge
-    from app.services.video_processing_service import VideoProcessingService
+    from app.services.storage.minio_bucket_admin import MinIOService
 
     queue_purge(change.file_uuid)
     try:

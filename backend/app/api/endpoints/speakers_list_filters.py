@@ -11,17 +11,17 @@ from app.core.tenancy import OrgScope
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services.file_availability import file_is_available
-from app.services.permission_service import file_ids_in_scope
-from app.services.permission_service import org_scope_pred
-from app.services.platform_bypass import PlatformBypass
+from app.services.access.permission_service import file_ids_in_scope
+from app.services.access.permission_service import org_scope_pred
+from app.services.access.platform_bypass import PlatformBypass
+from app.services.files.file_availability import file_is_available
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import machine_identity_clauses
 from app.services.privacy.redact_view import visible_display_name_expr
 from app.services.privacy.redact_view import visible_profile_id_expr
-from app.services.speaker_list_queries import accessible_file_scope
-from app.services.speaker_list_queries import profile_id_for_uuid
-from app.services.speaker_list_queries import speaker_picker_groups
+from app.services.speakers.speaker_list_queries import accessible_file_scope
+from app.services.speakers.speaker_list_queries import profile_id_for_uuid
+from app.services.speakers.speaker_list_queries import speaker_picker_groups
 from app.utils.speaker_name_rules import PLACEHOLDER_SPEAKER_NAME_PATTERN
 
 logger = logging.getLogger(__name__)
@@ -238,7 +238,7 @@ def _resolve_file_uuid_to_id(
     """Convert file UUID to internal ID if provided (tenant-gated lookup)."""
     if not file_uuid:
         return None
-    from app.services.uuid_helpers import get_file_by_uuid_with_permission
+    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
     media_file = get_file_by_uuid_with_permission(
         db,

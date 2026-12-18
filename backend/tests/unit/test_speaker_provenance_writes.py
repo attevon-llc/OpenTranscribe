@@ -29,13 +29,13 @@ import pytest
 from app.core import constants
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
+from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.speaker_clustering_service import SpeakerClusteringService
+from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.services.speaker_matching.thresholds import MATCHING_ORIGIN_TASK
-from app.services.speaker_matching_service import SpeakerMatchingService
-from app.services.speaker_provenance_view import ProvenanceViewer
-from app.services.speaker_provenance_view import attach_speaker_provenance
+from app.services.speakers.speaker_provenance_view import ProvenanceViewer
+from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
 from app.utils.speaker_identity_detail import llm_detail
 from app.utils.speaker_identity_detail import voiceprint_detail
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
@@ -55,7 +55,10 @@ _MODEL = "pyannote/test-embedding"
 def _fixed_embedding_model():
     """The model id is read from the embedding service; pin it so the record is comparable."""
     with (
-        patch("app.services.embedding_mode_service.voiceprint_model_id", return_value=_MODEL),
+        patch(
+            "app.services.embeddings.embedding_mode_service.voiceprint_model_id",
+            return_value=_MODEL,
+        ),
     ):
         yield
 
@@ -352,7 +355,7 @@ def test_promoting_a_cluster_records_the_person_on_every_member(db_session, norm
     with (
         patch(_RENAME_DELAY),
         patch(
-            "app.services.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
+            "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.update_profile_embedding"
         ),
     ):
         profile = SpeakerClusteringService(db_session).promote_cluster_to_profile(
@@ -465,8 +468,8 @@ def test_merging_two_speakers_leaves_the_survivors_record_alone(as_owner):
 
 
 def test_unlinking_the_profile_a_voiceprint_named_forgets_the_whole_record(db_session, normal_user):
-    from app.services.speaker_identity_moves import unlink_from_profile
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_identity_moves import unlink_from_profile
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     profile = make_profile(db_session, normal_user, "Alice")
     speaker = make_speaker(
@@ -506,8 +509,8 @@ def test_a_cluster_split_is_an_unassignment_that_clears_the_profiles_record(
     db_session, normal_user
 ):
     """``split_cluster`` unlinks the moved group from the promoted profile."""
-    from app.services.speaker_identity_moves import detach_from_cluster
-    from app.services.speaker_rename_tracker import SpeakerRenameTracker
+    from app.services.speakers.speaker_identity_moves import detach_from_cluster
+    from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
     profile = make_profile(db_session, normal_user, "Alice")
     speaker = make_speaker(
@@ -524,7 +527,7 @@ def test_a_cluster_split_is_an_unassignment_that_clears_the_profiles_record(
     )
     cluster = make_cluster(db_session, normal_user, speaker, promoted_to=profile.id)
 
-    with patch("app.services.speaker_cleanup.reconcile_speaker_impact"):
+    with patch("app.services.speakers.speaker_cleanup.reconcile_speaker_impact"):
         detach_from_cluster(
             db_session,
             cluster,
@@ -752,7 +755,8 @@ def test_an_llm_suggestion_records_its_provider_and_model_and_is_never_applied(
 
     monkeypatch.setattr(sit, "session_scope", same_session)
     monkeypatch.setattr(
-        "app.services.speaker_rename_tracker.SpeakerRenameTracker.flush", lambda self, db: None
+        "app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.flush",
+        lambda self, db: None,
     )
 
     sit._store_speaker_predictions(
@@ -798,7 +802,8 @@ def test_a_prediction_without_provenance_still_records_that_an_llm_made_it(
 
     monkeypatch.setattr(sit, "session_scope", same_session)
     monkeypatch.setattr(
-        "app.services.speaker_rename_tracker.SpeakerRenameTracker.flush", lambda self, db: None
+        "app.services.speakers.speaker_rename_tracker.SpeakerRenameTracker.flush",
+        lambda self, db: None,
     )
 
     sit._store_speaker_predictions(
@@ -992,8 +997,8 @@ def test_an_organization_admin_sees_the_person_only_in_their_own_organization(
 
 
 def test_a_platform_administrator_sees_the_person(db_session, normal_user, admin_user):
-    from app.services.platform_access import TenancyMode
-    from app.services.platform_bypass import PlatformBypass
+    from app.services.access.platform_access import TenancyMode
+    from app.services.access.platform_bypass import PlatformBypass
 
     speaker = _human_row(db_session, normal_user, normal_user)
     bypass = PlatformBypass(user=admin_user, mode=TenancyMode.SINGLE)
@@ -1008,8 +1013,8 @@ def test_a_bypass_that_carries_a_user_who_is_not_an_administrator_names_no_one(
     db_session, normal_user, other_user
 ):
     """Every request has a bypass with its user on it; only an administrator's confers reach."""
-    from app.services.platform_access import TenancyMode
-    from app.services.platform_bypass import PlatformBypass
+    from app.services.access.platform_access import TenancyMode
+    from app.services.access.platform_bypass import PlatformBypass
 
     speaker = _human_row(db_session, normal_user, normal_user)
     bypass = PlatformBypass(user=other_user, mode=TenancyMode.SINGLE)
@@ -1021,8 +1026,8 @@ def test_a_bypass_that_carries_a_user_who_is_not_an_administrator_names_no_one(
 def test_a_platform_admin_in_a_multi_tenant_deployment_is_named_no_one_without_a_grant(
     db_session, normal_user, admin_user
 ):
-    from app.services.platform_access import TenancyMode
-    from app.services.platform_bypass import PlatformBypass
+    from app.services.access.platform_access import TenancyMode
+    from app.services.access.platform_bypass import PlatformBypass
 
     speaker = _human_row(db_session, normal_user, normal_user)
     bypass = PlatformBypass(user=admin_user, mode=TenancyMode.MULTI)
@@ -1034,7 +1039,7 @@ def test_the_platform_role_is_asked_about_a_file_only_when_a_person_would_be_nam
     db_session, normal_user, other_user
 ):
     """Asking whether the role reaches a file is an audited act: not made for nothing."""
-    from app.services.platform_bypass import PlatformBypass
+    from app.services.access.platform_bypass import PlatformBypass
 
     asked: list[str] = []
 

@@ -28,10 +28,10 @@ from app.schemas.email_notification import EmailConfigResponse
 from app.schemas.email_notification import EmailConfigsList
 from app.schemas.email_notification import EmailConfigUpdate
 from app.schemas.email_notification import EmailTestResponse
-from app.services.auth_mail_config_service import IN_USE_MESSAGE
-from app.services.auth_mail_config_service import is_designated
-from app.services.watch_email_queries import find_email_config
-from app.services.watch_email_queries import list_email_configs_with_links
+from app.services.auth.auth_mail_config_service import IN_USE_MESSAGE
+from app.services.auth.auth_mail_config_service import is_designated
+from app.services.watch_sources.watch_email_queries import find_email_config
+from app.services.watch_sources.watch_email_queries import list_email_configs_with_links
 from app.utils.encryption import encrypt_api_key
 from app.utils.smtp_transport import SMTP_DEFAULT_PORT
 from app.utils.smtp_transport import smtp_transport_problem
@@ -245,7 +245,7 @@ def test_email_config(
     A failure is reported as ``success=false`` in a 200 body, not an error status —
     a failed connection is a successful *test*.
     """
-    from app.services import watch_email_service
+    from app.services.watch_sources import watch_email_service
 
     cfg = find_email_config(db, config_uuid)
     if not cfg:

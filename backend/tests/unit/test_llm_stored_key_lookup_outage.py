@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import ServiceUnavailableError
 from app.models.user import User
 from app.schemas.llm_settings import ConnectionTestRequest
-from app.services.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
+from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 
 pytestmark = pytest.mark.unit
 

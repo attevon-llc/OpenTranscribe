@@ -26,7 +26,7 @@ from app.schemas.chat import ChatAdminSettings
 from app.schemas.chat import ChatAdminSettingsUpdate
 from app.services.chat.settings import SETTING_KEYS
 from app.services.chat.settings import get_chat_settings
-from app.services.system_settings_service import set_setting
+from app.services.system.system_settings_service import set_setting
 from app.utils.client_ip import known_client_ip
 
 logger = logging.getLogger(__name__)

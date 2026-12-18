@@ -39,10 +39,10 @@ from sqlalchemy.orm import Session
 from app.api.deps_context import require_org_admin
 from app.auth.audit_query import query_audit_logs
 from app.db.base import get_db
-from app.services.org_audit_queries import member_id_for_uuid
-from app.services.org_audit_queries import org_member_user_ids
-from app.services.org_audit_view import with_display_fields
-from app.services.request_context import RequestContext
+from app.services.access.request_context import RequestContext
+from app.services.audit.org_audit_queries import member_id_for_uuid
+from app.services.audit.org_audit_queries import org_member_user_ids
+from app.services.audit.org_audit_view import with_display_fields
 
 logger = logging.getLogger(__name__)
 

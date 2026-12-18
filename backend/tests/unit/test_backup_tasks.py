@@ -50,10 +50,10 @@ import redis
 from app.core.queues import CeleryQueues
 from app.core.queues import DownloadPriority
 from app.core.queues import UtilityPriority
-from app.services import backup_config
-from app.services import backup_cron
-from app.services import backup_service as bs
-from app.services import media_mirror_service as mm
+from app.services.backup import backup_config
+from app.services.backup import backup_cron
+from app.services.backup import backup_service as bs
+from app.services.backup import media_mirror_service as mm
 from app.tasks import backup_tasks
 from app.utils.task_lock import TaskLockManager
 from tests.docker_ops import remove_container
@@ -335,7 +335,7 @@ def test_run_media_mirror_runs_and_passes_max_objects_through_when_lock_acquired
     canned = {"ok": True, "status": "success", "mirrored": 3}
 
     with mock.patch(
-        "app.services.media_mirror_engine.perform_mirror", return_value=canned
+        "app.services.backup.media_mirror_engine.perform_mirror", return_value=canned
     ) as perform:
         result = backup_tasks.run_media_mirror(max_objects=50)
 
@@ -348,7 +348,7 @@ def test_run_media_mirror_skips_when_lock_not_acquired(monkeypatch):
         backup_tasks.task_lock_manager, "acquire_lock", _never_acquire, raising=False
     )
 
-    with mock.patch("app.services.media_mirror_engine.perform_mirror") as perform:
+    with mock.patch("app.services.backup.media_mirror_engine.perform_mirror") as perform:
         result = backup_tasks.run_media_mirror()
 
     assert result == {"status": "skipped", "reason": "mirror already running"}
@@ -363,7 +363,7 @@ def test_run_media_mirror_defaults_max_objects_to_none_for_the_beat_dispatched_c
     )
 
     with mock.patch(
-        "app.services.media_mirror_engine.perform_mirror", return_value={"ok": True}
+        "app.services.backup.media_mirror_engine.perform_mirror", return_value={"ok": True}
     ) as perform:
         result = backup_tasks.run_media_mirror()
 

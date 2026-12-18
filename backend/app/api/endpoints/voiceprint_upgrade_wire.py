@@ -21,7 +21,7 @@ from typing import cast
 from pydantic import BaseModel
 from pydantic import Field
 
-from app.services.formatting_service import FormattingService
+from app.services.files.formatting_service import FormattingService
 from app.services.voiceprint_upgrade.control import BannerStatus
 from app.services.voiceprint_upgrade.control import RunStatus
 from app.services.voiceprint_upgrade.review_actions import ResolveOutcome

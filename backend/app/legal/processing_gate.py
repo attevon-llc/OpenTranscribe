@@ -31,8 +31,6 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from sqlalchemy import exists
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.constants.accounts import DEFAULT_LEGAL_PROCESSING_ACCEPTANCE_SCOPE
@@ -41,8 +39,8 @@ from app.core.constants.accounts import LEGAL_PROCESSING_ACCEPTANCE_SCOPES
 from app.core.constants.accounts import LEGAL_PROCESSING_GATE_TTL_SECONDS
 from app.core.constants.accounts import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.core.env import testing_mode
+from app.legal import processing_gate_queries as gate_queries
 from app.legal import registry
-from app.models.legal_acceptance import LegalAcceptance
 
 if TYPE_CHECKING:
     from app.models.media import MediaFile
@@ -140,48 +138,6 @@ def read_config(db: Session) -> GateConfig:
     return config
 
 
-def _user_accepted(db: Session, user_id: int, doc: registry.LegalDocument) -> bool:
-    return bool(
-        db.scalar(
-            select(
-                exists().where(
-                    LegalAcceptance.user_id == user_id,
-                    LegalAcceptance.document_key == doc.key,
-                    LegalAcceptance.sha256 == doc.sha256,
-                    *_user_scope_clause(),
-                )
-            )
-        )
-    )
-
-
-def _user_scope_clause() -> list:
-    # Organization-scope acceptances (an org admin accepting FOR the org) live in the same
-    # table once its ``scope`` column exists; one of those is not the admin's personal one.
-    scope_col = getattr(LegalAcceptance, "scope", None)
-    return [] if scope_col is None else [scope_col == "user"]
-
-
-def _org_accepted(db: Session, organization_id: int, doc: registry.LegalDocument) -> bool:
-    scope_col = getattr(LegalAcceptance, "scope", None)
-    org_col = getattr(LegalAcceptance, "organization_id", None)
-    if scope_col is None or org_col is None:
-        # This schema cannot record an organization acceptance, so none can satisfy the gate.
-        return False
-    return bool(
-        db.scalar(
-            select(
-                exists().where(
-                    scope_col == "organization",
-                    org_col == organization_id,
-                    LegalAcceptance.document_key == doc.key,
-                    LegalAcceptance.sha256 == doc.sha256,
-                )
-            )
-        )
-    )
-
-
 def _evaluate(
     db: Session, config: GateConfig, owner_user_id: int, organization_id: int | None
 ) -> ProcessingRefusal | None:
@@ -196,15 +152,13 @@ def _evaluate(
     if unavailable:
         return ProcessingRefusal(REASON_DOCUMENT_UNAVAILABLE, tuple(unavailable))
 
-    missing = []
-    for doc in docs:
-        ok = False
-        if config.scope in ("user", "either"):
-            ok = _user_accepted(db, owner_user_id, doc)
-        if not ok and config.scope in ("organization", "either") and organization_id is not None:
-            ok = _org_accepted(db, organization_id, doc)
-        if not ok:
-            missing.append(doc.key)
+    accepted: set[str] = set()
+    if config.scope in ("user", "either"):
+        accepted = gate_queries.user_accepted_keys(db, owner_user_id, docs)
+    pending = [doc for doc in docs if doc.key not in accepted]
+    if pending and config.scope in ("organization", "either") and organization_id is not None:
+        accepted |= gate_queries.org_accepted_keys(db, organization_id, pending)
+    missing = [doc.key for doc in docs if doc.key not in accepted]
     if missing:
         return ProcessingRefusal(REASON_ACCEPTANCE_REQUIRED, tuple(missing))
     return None
@@ -277,11 +231,10 @@ def mark_file_refused(db: Session, file_id: int, refusal: ProcessingRefusal) -> 
     so automatic retry and recovery never pick it up again (they would only be refused again).
     """
     from app.core.enums import FileStatus
-    from app.models.media import MediaFile
     from app.utils.error_classification import ErrorCategory
     from app.utils.task_utils import update_media_file_status
 
-    media_file = db.get(MediaFile, file_id)
+    media_file = gate_queries.media_file(db, file_id)
     if media_file is None:
         return
     media_file.last_error_message = refusal.message
@@ -297,19 +250,14 @@ def refusal_for_file(
     ``None`` for a file that does not exist: the task's own not-found handling applies.
     """
     from app.db.session_utils import session_scope
-    from app.models.media import MediaFile
 
     if (file_uuid is None) == (file_id is None):
         raise TypeError("pass exactly one of file_uuid= / file_id=")
     with session_scope() as db:
-        query = db.query(MediaFile.user_id, MediaFile.organization_id)
-        if file_id is not None:
-            row = query.filter(MediaFile.id == file_id).first()
-        else:
-            row = query.filter(MediaFile.uuid == file_uuid).first()
-        if row is None:
+        owner = gate_queries.file_owner(db, file_id=file_id, file_uuid=file_uuid)
+        if owner is None:
             return None
-        return check_processing_allowed(db, owner_user_id=int(row[0]), organization_id=row[1])
+        return check_processing_allowed(db, owner_user_id=owner[0], organization_id=owner[1])
 
 
 def skipped_result(refusal: ProcessingRefusal) -> dict:

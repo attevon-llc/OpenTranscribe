@@ -1,8 +1,8 @@
-"""RedactionService — detection (cached, once per transcript) + read-time masking.
+"""RedactionService — detection, cached once per transcript.
 
 Detection runs ALL expensive detectors unconditionally and caches the spans; enabling
 /disabling, categories, style, custom words and allowlist are all applied cheaply at
-read time, so toggling never triggers a recompute.
+read time (``read_mask``), so toggling never triggers a recompute.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 
 from app.core import redaction_defaults
 from app.core.config import settings
-from app.core.redaction_config import EffectiveRedactionConfig
 from app.models.media import MediaFile
 from app.models.transcript_segment import TranscriptSegment
 from app.services.engine_roles.roles import EngineRole
@@ -33,7 +32,6 @@ from app.services.redaction.rescan_coordination import SCAN_COMING
 from app.services.redaction.rescan_coordination import finish_scan
 from app.services.redaction.rescan_coordination import lock_redaction_status
 from app.services.redaction.spans import RedactionSpan
-from app.services.redaction.spans import apply_redactions
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
 logger = logging.getLogger(__name__)
@@ -726,53 +724,3 @@ class RedactionService:
 
         cfg = resolve_effective_config(db, user_id, organization_id=organization_id)
         return "llm" in cfg.detectors
-
-    # --------------------------------------------------------------- read-time mask
-    @staticmethod
-    def mask_segment(
-        text: str,
-        cached_spans: list[dict] | None,
-        words: list[dict] | None,
-        cfg: EffectiveRedactionConfig,
-        reveal_categories: set[str] | None = None,
-    ) -> tuple[str, list[dict]]:
-        """Apply masking to one segment's text. Returns (masked_text, applied_span_dicts)."""
-        if not cfg.enabled or not text:
-            return text, []
-
-        allowset = {a.strip().lower() for a in cfg.allowlist if a.strip()}
-        spans: list = []
-
-        for raw in cached_spans or []:
-            cat = raw.get("category")
-            # Filter cached PII by the entity types the user/admin actually wants masked.
-            if cat == "pii" and raw.get("entity_type") not in cfg.pii_entities:
-                continue
-            # Allowlist (read-time) — never mask explicitly allowed words.
-            covered = text[raw.get("char_start", 0) : raw.get("char_end", 0)].strip().lower()
-            if covered and covered in allowset:
-                continue
-            spans.append(raw)
-
-        # Custom words are per-user → matched at read time.
-        if "custom" in cfg.enabled_categories and cfg.custom_words:
-            spans.extend(
-                s.model_dump()
-                for s in wordlist.find_custom_spans(text, cfg.custom_words, words, cfg.allowlist)
-            )
-
-        masked, applied = apply_redactions(
-            text,
-            spans,
-            style=cfg.style,
-            enabled_categories=cfg.enabled_categories,
-            reveal_categories=reveal_categories or set(),
-        )
-        return masked, [s.model_dump() for s in applied]
-
-    @staticmethod
-    def is_segment_toxic(toxicity: dict | None, cfg: EffectiveRedactionConfig) -> bool:
-        """Whether a segment should be flagged toxic given the user's threshold."""
-        if not toxicity or "toxicity" not in cfg.enabled_categories:
-            return False
-        return float(toxicity.get("toxic", 0.0)) >= cfg.toxicity_threshold

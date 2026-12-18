@@ -229,19 +229,3 @@ def test_a_manual_profile_move_rebuilds_the_profile_the_speaker_left(
     assert residual == []
     assert cosine(speaker_os_seams["profiles"][str(old.uuid)], VOICE_B) >= MATCH
     assert cosine(speaker_os_seams["profiles"][str(new.uuid)], VOICE_A) >= MATCH
-
-
-def test_rejecting_a_suggestion_rebuilds_the_profile_the_speaker_left(
-    client, user_token_headers, db_session, normal_user, speaker_os_seams
-):
-    profile = make_profile(db_session, normal_user)
-    _fa, _fb, sa, sb, _cl = make_pair(db_session, normal_user, speaker_os_seams)
-    sa.profile_id = sb.profile_id = profile.id
-    db_session.commit()
-
-    resp = client.post(
-        f"/api/speakers/{sa.uuid}/verify?action=reject", headers=_headers(user_token_headers)
-    )
-
-    assert resp.status_code == 200, resp.text
-    assert cosine(speaker_os_seams["profiles"][str(profile.uuid)], VOICE_B) >= MATCH

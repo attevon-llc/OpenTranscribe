@@ -655,5 +655,7 @@ def test_dispatching_one_placeholder_twice_sends_one_download(db_session, normal
     assert len(sent) == 1
     assert mf.metadata_raw is not None
     assert mf.metadata_raw["from_playlist"] is True
-    assert mf.metadata_raw[mpp.DOWNLOAD_DISPATCHED_KEY] is True
+    from app.services.media_sources.media_download_playlist import DOWNLOAD_DISPATCHED_KEY
+
+    assert mf.metadata_raw[DOWNLOAD_DISPATCHED_KEY] is True
     assert mf.status == FileStatus.QUEUED

@@ -42,15 +42,17 @@ _RETRIABLE_ERROR = "Connection timeout while downloading"
 
 
 def _fail_dispatch(monkeypatch) -> None:
-    """``_start_transcription_task`` imports ``dispatch_transcription_pipeline`` fresh
-    from ``app.tasks.transcription`` on every call — patch it there, at source."""
+    """``_start_transcription_task`` reaches ``dispatch_transcription_pipeline`` through
+    ``services.transcription.pipeline_dispatch``, which imports it fresh from
+    ``app.tasks.transcription`` on every call and passes ``file_uuid`` positionally — patch it
+    there, at source, with the real function's call shape."""
     import app.tasks.transcription as transcription_pkg
 
     monkeypatch.delenv("SKIP_CELERY", raising=False)
     monkeypatch.setattr(
         transcription_pkg,
         "dispatch_transcription_pipeline",
-        lambda **kwargs: (_ for _ in ()).throw(RuntimeError("broker down")),
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("broker down")),
     )
 
 

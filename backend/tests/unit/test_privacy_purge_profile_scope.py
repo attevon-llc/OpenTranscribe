@@ -115,20 +115,20 @@ def test_an_unknown_reason_is_refused():
 def test_speakers_are_selected_by_link_or_snapshot_and_never_from_a_protected_file():
     sql = _sql(_scope(speaker_ids=(10, 11)).speaker_filters())
     assert "speaker.profile_id IN" in sql
-    assert "speaker.id IN" in sql  # the snapshot: the link is gone once a delete or purge ran
+    assert "speaker.id = ANY" in sql  # the snapshot: the link is gone once a delete or purge ran
     assert "legal_hold" in sql and "is_quarantined" in sql  # held / quarantined files excluded
 
 
 def test_without_a_snapshot_only_the_link_selects_speakers():
     sql = _sql(_scope().speaker_filters())
     assert "speaker.profile_id IN" in sql
-    assert "speaker.id IN" not in sql
+    assert "speaker.id = ANY" not in sql
 
 
 def test_a_deleted_profile_is_still_selected_by_its_speaker_snapshot():
     scope = PurgeScope(kind="profile", profile_uuids=(PROFILE_UUID,), speaker_ids=(5,))
     sql = _sql(scope.speaker_filters())
-    assert "speaker.id IN" in sql and "speaker.profile_id" not in sql
+    assert "speaker.id = ANY" in sql and "speaker.profile_id" not in sql
     assert _sql(scope.sql_filters(SpeakerProfile)) == "SELECT 1 \nWHERE false"
 
 
@@ -155,7 +155,7 @@ def test_outside_the_scope_means_not_a_linked_speaker():
     """The cluster purge keeps a cluster that also holds an unlinked speaker."""
     sql = _sql(not_in_scope(_scope(speaker_ids=(7,)), Speaker.id))
     assert "NOT (EXISTS" in sql
-    assert "speaker_1.profile_id IN" in sql and "speaker_1.id IN" in sql
+    assert "speaker_1.profile_id IN" in sql and "speaker_1.id = ANY" in sql
 
 
 def test_protection_counts_come_from_the_files_holding_a_linked_speaker():

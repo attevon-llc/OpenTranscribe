@@ -85,7 +85,7 @@ def send_notification_via_redis(
             keeps the stage it last saw.
         duration_seconds: How long the task actually ran (issue #753's duration
             chip) — the caller's job to compute (see
-            ``task_utils.update_task_status``), never derived from
+            ``services.jobs.task_status.update_task_status``), never derived from
             ``MediaFile.duration`` (the recording's length, not processing
             time). Omitted from the payload entirely when unknown, rather
             than sent as 0 or null, so the frontend can tell "no data" apart
@@ -296,7 +296,7 @@ def send_completion_notification(
     source of truth for the task currently driving this file.
 
     ``duration_seconds`` (issue #753) must come from the caller —
-    ``task_utils.update_task_status``'s return value — because by the time
+    ``services.jobs.task_status.update_task_status``'s return value — because by the time
     this function runs, ``update_task_status`` has already cleared
     ``MediaFile.task_started_at``, which is the only record of when the
     just-finished task began.

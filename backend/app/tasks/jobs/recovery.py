@@ -25,7 +25,7 @@ from app.core.task_policy import OneShotTask
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.session_utils import session_scope
-from app.models.task import Task
+from app.services.jobs.recovery_task_queries import tasks_by_ids
 from app.services.jobs.task_detection_service import task_detection_service
 from app.services.jobs.task_recovery_service import task_recovery_service
 from app.services.jobs.task_row_supersede import resolve_superseded_task_rows
@@ -76,16 +76,14 @@ def startup_recovery_task(self: Any) -> dict[str, Any]:
             summary["abandoned_files_found"] = len(abandoned_files)
 
             # Mark stale tasks as failed (mutations separated from detection)
-            for task_id in stale_task_ids:
-                task = db.query(Task).get(task_id)
-                if task:
-                    # issue #1020: stop the dead run's message if it is ever redelivered
-                    # beside the retry dispatched below.
-                    if task.task_type == TRANSCRIPTION_TASK_TYPE:
-                        supersede_run(str(task.id))
-                    task.status = "failed"
-                    task.error_message = "Celery task lost after system restart"
-                    task.completed_at = datetime.now(UTC)
+            for task in tasks_by_ids(db, stale_task_ids):
+                # issue #1020: stop the dead run's message if it is ever redelivered
+                # beside the retry dispatched below.
+                if task.task_type == TRANSCRIPTION_TASK_TYPE:
+                    supersede_run(str(task.id))
+                task.status = "failed"
+                task.error_message = "Celery task lost after system restart"
+                task.completed_at = datetime.now(UTC)
             if stale_task_ids:
                 db.flush()
 

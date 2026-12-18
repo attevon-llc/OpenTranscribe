@@ -26,17 +26,16 @@ from typing import TypedDict
 
 import app.core.constants.media as media_constants
 from app.core.celery import celery_app
-from app.core.enums import FileStatus
 from app.core.exceptions import StorageError
 from app.core.queues import CPUPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import MediaFile
-from app.models.system_settings import SystemSettings
+from app.services.media import media_task_queries as media_queries
 from app.services.media.thumbnail import generate_thumbnail_from_url
 from app.services.storage.objects import delete_file
 from app.services.storage.objects import upload_file
 from app.services.storage.presigned import get_file_url
+from app.services.system.system_setting_queries import find_system_setting
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +55,8 @@ def one_time_pass_done(key: str) -> bool:
     A fresh read, never the settings cache: the flag is written by a worker process.
     """
     with session_scope() as db:
-        row = db.query(SystemSettings.value).filter(SystemSettings.key == key).first()
-    return row is not None and row[0] == "true"
+        row = find_system_setting(db, key)
+        return row is not None and row.value == "true"
 
 
 def _mark_pass_done(key: str, description: str) -> None:
@@ -173,18 +172,8 @@ def _load_migration_batch(batch_size: int, after_id: int = 0) -> tuple[list[dict
         ``{"id", "thumbnail_path", "storage_path"}``.
     """
     with session_scope() as db:
-        rows = (
-            db.query(MediaFile.id, MediaFile.thumbnail_path, MediaFile.storage_path)
-            .filter(
-                MediaFile.thumbnail_path.like("%.jpg"),
-                MediaFile.source_url.is_(None),  # Skip YouTube/URL downloads
-                MediaFile.status == FileStatus.COMPLETED,
-                MediaFile.id > after_id,
-            )
-            .order_by(MediaFile.id)
-            .limit(batch_size + 1)  # Get one extra to check if there's more
-            .all()
-        )
+        # One extra row tells whether there is more.
+        rows = media_queries.jpeg_thumbnail_page(db, after_id, batch_size + 1)
 
     has_more = len(rows) > batch_size
     batch = [
@@ -207,10 +196,7 @@ def _store_thumbnail_paths(new_paths: dict[int, str]) -> None:
     if not new_paths:
         return
     with session_scope() as db:
-        for file_id, new_path in new_paths.items():
-            db.query(MediaFile).filter(MediaFile.id == file_id).update(
-                {"thumbnail_path": new_path}, synchronize_session=False
-            )
+        media_queries.set_thumbnail_paths(db, new_paths)
         db.commit()
 
 
@@ -310,19 +296,7 @@ def backfill_missing_thumbnails(self: Any, after_id: int = 0, batch_size: int = 
         ``{"dispatched", "has_more", "last_id"}``.
     """
     with session_scope() as db:
-        rows = (
-            db.query(MediaFile.id, MediaFile.user_id, MediaFile.storage_path)
-            .filter(
-                MediaFile.id > after_id,
-                MediaFile.status == FileStatus.COMPLETED,
-                MediaFile.thumbnail_path.is_(None),
-                MediaFile.content_type.like("video/%"),
-                MediaFile.storage_path != "",
-            )
-            .order_by(MediaFile.id)
-            .limit(batch_size + 1)
-            .all()
-        )
+        rows = media_queries.thumbnail_less_video_page(db, after_id, batch_size + 1)
     has_more = len(rows) > batch_size
     batch = [(int(r[0]), int(r[1]), str(r[2])) for r in rows[:batch_size]]
 

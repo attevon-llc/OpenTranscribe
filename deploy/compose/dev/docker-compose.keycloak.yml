@@ -13,6 +13,7 @@
 # Neither service declares a container_name, so the compose project namespaces
 # them automatically; containers reach them by SERVICE name (keycloak, step-ca).
 
+---
 services:
   keycloak:
     # Built locally so Quarkus augmentation happens ONCE at image-build time instead of on
@@ -51,7 +52,8 @@ services:
     # `--optimized` tells Keycloak the build is already done. It REQUIRES that the build-time
     # options baked into the image (KC_DB, KC_HEALTH_ENABLED) match at run time, or startup
     # refuses rather than silently re-augmenting.
-    command: ["start", "--optimized", "--http-enabled=true", "--hostname-strict=false"]
+    command:
+      ["start", "--optimized", "--http-enabled=true", "--hostname-strict=false"]
     security_opt:
       - no-new-privileges:true
     environment:
@@ -83,7 +85,11 @@ services:
       - keycloak_data:/opt/keycloak/data
     healthcheck:
       # Probes the MANAGEMENT port (9000), not 8080 — see KC_HEALTH_ENABLED above.
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000;echo -e \"GET /health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n\" >&3;grep -q '200 OK' <&3"]
+      test:
+        [
+          "CMD-SHELL",
+          "exec 3<>/dev/tcp/127.0.0.1/9000;echo -e \"GET /health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n\" >&3;grep -q '200 OK' <&3",
+        ]
       interval: 30s
       timeout: 10s
       retries: 10

@@ -26,7 +26,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
 from app.db.list_indexes import LEGAL_ACCEPTANCE_INDEXES
-from app.legal import acceptance
+from app.legal import acceptance_queries
 from tests.fixtures.seed_cache import Seed
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -72,7 +72,7 @@ PLAN_SEED = Seed(_seed, sources=(make_user, make_org))
 
 
 def _page(db, org, cursor=None, limit=PAGE):
-    return acceptance.list_acceptances_with_email(db, org, cursor=cursor, limit=limit)
+    return acceptance_queries.list_acceptances_with_email(db, org, cursor=cursor, limit=limit)
 
 
 def test_the_instance_wide_page_reads_the_recency_index_backward_with_no_sort(

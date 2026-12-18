@@ -140,7 +140,9 @@ def test_the_curator_reviews_the_inbox_and_merges_speakers(run):
     methods = {(c.method, c.url) for c in _calls(run, "SpeakerCurator")}
 
     assert "/api/speaker-clusters/unverified/inbox" in urls
-    assert "/api/speaker-profiles/speakers/spk-1/suggestions" in urls
+    # The suggestions route went with BE-7D (owner route ruling); the speaker reads beside it stay.
+    assert "/api/speakers/spk-1/identity-history" in urls
+    assert "/api/speakers/spk-1/cross-media" in urls
     assert any(m == "POST" and "/merge/" in u for m, u in methods)
     assert any(m == "PUT" and u == "/api/speakers/spk-new" for m, u in methods)
 

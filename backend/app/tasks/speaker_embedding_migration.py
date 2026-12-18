@@ -292,22 +292,15 @@ def normalize_speaker_embeddings_task(
 
 
 def _mark_normalization_done() -> None:
-    from app.models.system_settings import SystemSettings
+    from app.services.system.system_settings_service import set_setting
 
     with session_scope() as db:
-        setting = (
-            db.query(SystemSettings).filter(SystemSettings.key == NORMALIZATION_DONE_KEY).first()
+        set_setting(
+            db,
+            NORMALIZATION_DONE_KEY,
+            "true",
+            "One-time embedding L2 normalization migration completed",
         )
-        if setting is None:
-            db.add(
-                SystemSettings(
-                    key=NORMALIZATION_DONE_KEY,
-                    value="true",
-                    description="One-time embedding L2 normalization migration completed",
-                )
-            )
-        else:
-            setting.value = "true"
     logger.info("Embedding normalization complete; it will not be dispatched again")
 
 

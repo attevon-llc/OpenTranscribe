@@ -42,9 +42,9 @@ from app.core.queues import CeleryQueues
 from app.core.queues import GPUPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.transcript_segment import TranscriptSegment
-from app.models.user import User
+from app.services.accounts.user_queries import get_user_by_id
 from app.services.diarization.engine_provider import EngineDiarizationProvider
+from app.services.diarization.rediarize_queries import recorded_asr_provider
 from app.services.diarization.types import EngineJobRef
 from app.services.files.file_provenance import record_diarization
 from app.services.jobs.task_status import create_task_record
@@ -54,6 +54,7 @@ from app.services.privacy.gates import gender_allowed
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.storage.temp_audio import cleanup_temp_audio
 from app.services.storage.temp_audio import download_temp_audio
+from app.services.transcripts.segment_task_queries import file_segments_in_order
 from app.utils import benchmark_timing
 from app.utils.task_utils import update_media_file_status
 
@@ -80,15 +81,9 @@ def _resolve_asr_provider(db: Session, file_id: int) -> str:
     pipeline); falls back to "local" when not recorded.
     """
     try:
-        from app.models.pipeline_timing import FilePipelineTiming
-
-        row = (
-            db.query(FilePipelineTiming.asr_provider)
-            .filter(FilePipelineTiming.file_id == file_id)
-            .first()
-        )
-        if row and row.asr_provider:
-            return str(row.asr_provider)
+        provider = recorded_asr_provider(db, file_id)
+        if provider:
+            return provider
     except SQLAlchemyError as e:  # best-effort provider lookup
         logger.warning(f"Could not resolve asr_provider for file {file_id}: {e}", exc_info=True)
     return "local"
@@ -104,16 +99,7 @@ def _load_segments_as_transcript(file_id: int) -> dict:
         ValueError: If no segments found.
     """
     with session_scope() as db:
-        segments = (
-            db.query(TranscriptSegment)
-            .filter(TranscriptSegment.media_file_id == file_id)
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
-        )
+        segments = file_segments_in_order(db, file_id)
 
         if not segments:
             raise ValueError(f"No transcript segments found for file {file_id}")
@@ -207,6 +193,13 @@ class _CloudDetectionFailedError(Exception):
     """A configured cloud detector failed at the vendor (non-fatal for the transcript)."""
 
 
+def _owner_uuid(db: Session, user_id: int) -> str:
+    owner = get_user_by_id(db, user_id)
+    if owner is None:
+        raise ValueError(f"Owner {user_id} of the file does not exist")
+    return str(owner.uuid)
+
+
 def _start(file_uuid: str, task_id: str, engine: str) -> dict:
     """Read phase: the file's plain metadata, the task row, PROCESSING.
 
@@ -234,7 +227,7 @@ def _start(file_uuid: str, task_id: str, engine: str) -> dict:
             "filename": str(media_file.filename),
             "audio_stream_index": media_file.audio_stream_index,
             "duration": float(media_file.duration) if media_file.duration else None,
-            "owner_uuid": str(db.query(User.uuid).filter(User.id == user_id).scalar()),
+            "owner_uuid": _owner_uuid(db, user_id),
         }
         create_task_record(db, task_id, user_id, file_id, "rediarize")
         update_task_status(db, task_id, "in_progress", progress=0.05)

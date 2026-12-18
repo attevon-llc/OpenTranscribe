@@ -532,8 +532,8 @@ GET	/api/admin/engine-settings/metrics	get_engine_metrics
 GET	/api/custom-vocabulary/domains	list_domains
 GET	/api/custom-vocabulary	list_vocabulary
 POST	/api/custom-vocabulary	create_vocabulary_term
-PUT	/api/custom-vocabulary/{term_id}	update_vocabulary_term
-DELETE	/api/custom-vocabulary/{term_id}	delete_vocabulary_term
+PUT	/api/custom-vocabulary/{term_uuid}	update_vocabulary_term
+DELETE	/api/custom-vocabulary/{term_uuid}	delete_vocabulary_term
 POST	/api/custom-vocabulary/bulk	bulk_import_vocabulary
 GET	/api/custom-vocabulary/export	export_vocabulary
 GET	/api/user-settings/recording	get_recording_settings

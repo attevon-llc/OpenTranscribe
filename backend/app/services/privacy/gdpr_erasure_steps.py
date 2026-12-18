@@ -14,9 +14,9 @@ from sqlalchemy.orm import Session
 from app.auth.audit_events import AuditOutcome
 from app.models.media import MediaFile
 from app.models.speaker import SpeakerProfile
+from app.services.chat.citation_scrub import scrub_chat_citations
 from app.services.chat.derived_message_policy import DestroyTrigger
 from app.services.files.file_cleanup_service import purge_media_file
-from app.services.files.file_cleanup_service import scrub_chat_citations
 from app.services.holds.hold_guard import held_pred
 from app.services.holds.hold_guard import unheld_file_ids
 from app.services.privacy import gdpr_erasure_queries as queries

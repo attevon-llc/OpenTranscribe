@@ -58,10 +58,10 @@ def test_quarantined_file_absent_from_task_list(
 
 
 def test_quarantined_file_task_detail_is_404(client, user_token_headers, normal_user, db_session):
-    """The legacy `task_<media_file_id>` id form must also 404 for a taken-down file."""
+    """The synthesized `task_<media_file uuid>` id form must also 404 for a taken-down file."""
     media_file = _make_media_file(db_session, normal_user, is_quarantined=True)
 
-    response = client.get(f"/api/tasks/task_{media_file.id}", headers=user_token_headers)
+    response = client.get(f"/api/tasks/task_{media_file.uuid}", headers=user_token_headers)
 
     assert response.status_code == status.HTTP_404_NOT_FOUND, response.text
     assert "tasks_quarantine_probe" not in response.text
@@ -80,9 +80,13 @@ def test_task_list_and_detail_still_work_for_a_file_that_is_not_quarantined(
     assert len(rows) == 1
     assert "tasks_quarantine_probe" in list_response.text
 
-    detail_response = client.get(f"/api/tasks/task_{media_file.id}", headers=user_token_headers)
+    detail_response = client.get(f"/api/tasks/task_{media_file.uuid}", headers=user_token_headers)
     assert detail_response.status_code == status.HTTP_200_OK, detail_response.text
     assert detail_response.json()["media_file"]["filename"] == "tasks_quarantine_probe.wav"
+    # BE-10: the synthesized id carries the file's uuid; the integer key form is refused.
+    assert detail_response.json()["id"] == f"task_{media_file.uuid}"
+    by_int = client.get(f"/api/tasks/task_{media_file.id}", headers=user_token_headers)
+    assert by_int.status_code == status.HTTP_400_BAD_REQUEST, by_int.text
 
 
 def test_an_admin_can_still_see_their_own_quarantined_files_task(
@@ -98,5 +102,5 @@ def test_an_admin_can_still_see_their_own_quarantined_files_task(
     assert list_response.status_code == status.HTTP_200_OK, list_response.text
     assert "tasks_quarantine_probe" in list_response.text
 
-    detail_response = client.get(f"/api/tasks/task_{media_file.id}", headers=admin_token_headers)
+    detail_response = client.get(f"/api/tasks/task_{media_file.uuid}", headers=admin_token_headers)
     assert detail_response.status_code == status.HTTP_200_OK, detail_response.text

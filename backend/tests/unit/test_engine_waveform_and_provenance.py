@@ -90,7 +90,7 @@ def save_seams(monkeypatch):
         core, "_validate_and_save_stage_result", lambda *a, **k: {"status": "success"}
     )
     monkeypatch.setattr(
-        engine_save, "_save_waveform_data", lambda fid, data: seen["waveforms"].append((fid, data))
+        engine_save, "save_waveform_data", lambda fid, data: seen["waveforms"].append((fid, data))
     )
     monkeypatch.setattr(
         engine_save,

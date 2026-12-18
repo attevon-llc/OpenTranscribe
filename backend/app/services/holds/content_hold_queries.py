@@ -12,6 +12,7 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement
 from sqlalchemy import exists
+from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
@@ -19,12 +20,15 @@ from sqlalchemy.orm import selectinload
 from app.db.keyset import Keyset
 from app.db.keyset import after
 from app.db.keyset import split_page
+from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.content_hold import AUTHORITY_ORGANIZATION
 from app.models.content_hold import AUTHORITY_PLATFORM
 from app.models.content_hold import ContentHold
 from app.models.content_hold import ContentHoldFile
 from app.models.media import MediaFile
+from app.models.organization import Organization
+from app.models.user import User
 from app.schemas.content_hold import HoldSummary
 from app.services.holds.hold_guard import HoldState
 from app.services.holds.hold_guard import held_file_ids
@@ -246,3 +250,137 @@ def org_files_by_uuid(db: Session, org_id: int, file_uuids: Iterable[str]) -> li
             )
         ).scalars()
     )
+
+
+#: Most covered files a single hold read lists; the list endpoint carries counts only.
+MAX_FILES_LISTED = 500
+
+
+def file_counts(db: Session, hold_ids: Iterable[int]) -> dict[int, int]:
+    """How many files each hold covers (a hold covering none is absent)."""
+    return {
+        int(hold_id): int(n)
+        for hold_id, n in db.execute(
+            select(ContentHoldFile.hold_id, func.count())
+            .where(ContentHoldFile.hold_id.in_(list(hold_ids)))
+            .group_by(ContentHoldFile.hold_id)
+        )
+    }
+
+
+def organization_uuids(db: Session, org_ids: Iterable[int]) -> dict[int, UUID]:
+    """The public uuid of each organization."""
+    return {
+        int(i): u
+        for i, u in db.execute(
+            select(Organization.id, Organization.uuid).where(Organization.id.in_(list(org_ids)))
+        )
+    }
+
+
+def covered_files_by_hold(db: Session, hold_ids: Iterable[int]) -> dict[int, list[MediaFile]]:
+    """Up to ``MAX_FILES_LISTED`` covered files per hold, lowest file id first, in ONE statement."""
+    ranked = (
+        select(
+            ContentHoldFile.hold_id.label("hold_id"),
+            ContentHoldFile.media_file_id.label("file_id"),
+            func.row_number()
+            .over(partition_by=ContentHoldFile.hold_id, order_by=ContentHoldFile.media_file_id)
+            .label("rank"),
+        )
+        .where(ContentHoldFile.hold_id.in_(list(hold_ids)))
+        .subquery()
+    )
+    out: dict[int, list[MediaFile]] = {}
+    for hold_id, media in db.execute(
+        select(ranked.c.hold_id, MediaFile)
+        .join(MediaFile, MediaFile.id == ranked.c.file_id)
+        .where(ranked.c.rank <= MAX_FILES_LISTED)
+        .order_by(ranked.c.hold_id, MediaFile.id)
+    ):
+        out.setdefault(int(hold_id), []).append(media)
+    return out
+
+
+def account_labels(db: Session, user_ids: set[int]) -> dict[int, str]:
+    """A name (or the address when there is none) for each account, for the platform screen."""
+    if not user_ids:
+        return {}
+    return {
+        int(i): str(name or email)
+        for i, name, email in db.execute(
+            select(User.id, User.full_name, User.email).where(User.id.in_(user_ids))
+        )
+    }
+
+
+def find_platform_hold(db: Session, hold_uuid: UUID) -> ContentHold | None:
+    """The platform hold with this uuid; an organization's hold is not one (``None``)."""
+    return db.execute(
+        select(ContentHold).where(
+            ContentHold.uuid == hold_uuid, ContentHold.authority == AUTHORITY_PLATFORM
+        )
+    ).scalar_one_or_none()
+
+
+def files_by_uuid(db: Session, uuids: Iterable[UUID]) -> list[MediaFile]:
+    """The files with these uuids, in ANY tenant (a platform hold's targets)."""
+    wanted = {str(u) for u in uuids}
+    if not wanted:
+        return []
+    return list(db.execute(select(MediaFile).where(MediaFile.uuid.in_(wanted))).scalars())
+
+
+def collection_by_uuid(db: Session, collection_uuid: UUID) -> Collection | None:
+    """The collection with this uuid, in ANY tenant (a platform hold's target)."""
+    return db.execute(
+        select(Collection).where(Collection.uuid == collection_uuid)
+    ).scalar_one_or_none()
+
+
+def tenant_ids_of_files(db: Session, hold_ids: list[int]) -> list[int | None]:
+    """The organizations of the files these holds cover (distinct; ``None`` for a personal file)."""
+    return list(
+        db.execute(
+            select(MediaFile.organization_id)
+            .join(ContentHoldFile, ContentHoldFile.media_file_id == MediaFile.id)
+            .where(ContentHoldFile.hold_id.in_(hold_ids))
+            .distinct()
+        ).scalars()
+    )
+
+
+def collection_member_files(db: Session, collection_id: int) -> list[MediaFile]:
+    """Every file in the collection."""
+    return list(
+        db.execute(
+            select(MediaFile)
+            .join(CollectionMember, CollectionMember.media_file_id == MediaFile.id)
+            .where(CollectionMember.collection_id == collection_id)
+        ).scalars()
+    )
+
+
+def covered_file_ids(db: Session, hold_id: int) -> list[int]:
+    """The ids of the files the hold covers."""
+    return [
+        int(i)
+        for i in db.execute(
+            select(ContentHoldFile.media_file_id).where(ContentHoldFile.hold_id == hold_id)
+        ).scalars()
+    ]
+
+
+def files_by_ids(db: Session, file_ids: Iterable[int]) -> list[MediaFile]:
+    """The files with these ids."""
+    return list(db.execute(select(MediaFile).where(MediaFile.id.in_(list(file_ids)))).scalars())
+
+
+def file_uuids_by_ids(db: Session, file_ids: Iterable[int]) -> list[str]:
+    """The public uuids of the files with these ids."""
+    return [
+        str(u)
+        for u in db.execute(
+            select(MediaFile.uuid).where(MediaFile.id.in_(list(file_ids)))
+        ).scalars()
+    ]

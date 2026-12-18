@@ -340,15 +340,16 @@ class TestASRActivation:
         # THE first config, not merely some id: `is not None` is equally satisfied by
         # a stale pointer at a config belonging to another account, which is the shape
         # `test_second_config_does_not_auto_activate` below relies on being wrong.
-        assert data["active_config_id"] == created["id"]
         assert data["active_config_uuid"] == created["uuid"]
+        # Integer keys stay on the server (BE-10): neither the config nor the pointer has one.
+        assert "id" not in created and "active_config_id" not in data
 
     def test_second_config_does_not_auto_activate(self, client, user_token_headers):
         first = _create_config(client, user_token_headers, name="First").json()
         _create_config(client, user_token_headers, name="Second")
         data = _list_configs(client, user_token_headers)
         # Active should still be the first one
-        assert data["active_config_id"] == first["id"]
+        assert data["active_config_uuid"] == first["uuid"]
 
     def test_set_active_by_uuid(self, client, user_token_headers):
         _create_config(client, user_token_headers, name="A")
@@ -369,16 +370,16 @@ class TestASRActivation:
         client.delete(f"/api/asr-settings/config/{first['uuid']}", headers=user_token_headers)
         data = _list_configs(client, user_token_headers)
         # Something should be promoted
-        assert data["active_config_id"] is not None
-        remaining_ids = [c["id"] for c in data["configs"]]
-        assert data["active_config_id"] in remaining_ids
+        assert data["active_config_uuid"] is not None
+        remaining_uuids = [c["uuid"] for c in data["configs"]]
+        assert data["active_config_uuid"] in remaining_uuids
 
     def test_delete_last_config_clears_active(self, client, user_token_headers):
         only = _create_config(client, user_token_headers, name="Only One").json()
         client.delete(f"/api/asr-settings/config/{only['uuid']}", headers=user_token_headers)
         data = _list_configs(client, user_token_headers)
         assert len(data["configs"]) == 0
-        assert data["active_config_id"] is None
+        assert data["active_config_uuid"] is None
 
     def test_factory_resolves_active_config(self, db_session, normal_user):
         """Bug 2 regression: factory must resolve a config even when is_active=False

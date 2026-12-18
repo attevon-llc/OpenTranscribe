@@ -32,17 +32,9 @@ TEST_MEDIA_DIR="${TEST_MEDIA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe
 FORCE=false
 [[ "${1:-}" == "--force" ]] && FORCE=true
 
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-RED='\033[0;31m'
-BLUE='\033[0;34m'
-NC='\033[0m'
-log() { echo -e "${BLUE}[media]${NC} $*"; }
-ok() { echo -e "${GREEN}[media] ✓${NC} $*"; }
-warn() { echo -e "${YELLOW}[media] ⚠${NC} $*" >&2; }
-die() {
-    echo -e "${RED}[media] ✗${NC} $*" >&2; exit 1
-}
+# shellcheck source=scripts/lib/log.sh
+source "$SCRIPT_DIR/../lib/log.sh"
+OT_LOG_TAG=media
 
 command -v ffmpeg >/dev/null 2>&1 || die "ffmpeg is required to derive the clips"
 
@@ -62,7 +54,7 @@ done
 [[ -n "$SOURCE" ]] || die "no real-speech source found under $REPO_ROOT/test_videos/
 Set TEST_MEDIA_DIR to a directory of your own small speech clips instead."
 
-log "source: $(basename "$SOURCE")"
+print_info "source: $(basename "$SOURCE")"
 mkdir -p "$TEST_MEDIA_DIR"
 
 # Four clips from different offsets (three audio, one video): the scenarios upload up to three, and
@@ -84,7 +76,7 @@ make_clip() {
     local out="$TEST_MEDIA_DIR/$name"
 
     if [[ -f "$out" && "$FORCE" == false ]]; then
-        ok "$name already present ($(du -h "$out" | cut -f1))"
+        print_success "$name already present ($(du -h "$out" | cut -f1))"
         return 0
     fi
 
@@ -110,12 +102,12 @@ make_clip() {
     local mean
     mean=$(mean_volume "$out")
     if [[ -z "$mean" ]]; then
-        warn "$name: could not measure volume"
+        print_warning "$name: could not measure volume"
     elif awk -v m="$mean" 'BEGIN{exit !(m+0 < -50)}' 2>/dev/null; then
         die "$name is effectively silent (mean ${mean} dB) — it would transcribe to nothing"
     fi
 
-    ok "$name  $(du -h "$out" | cut -f1)  mean ${mean:-?} dB"
+    print_success "$name  $(du -h "$out" | cut -f1)  mean ${mean:-?} dB"
 }
 
 make_clip "release-test-clip-a.mp3" 60 45
@@ -132,7 +124,7 @@ make_clip "release-test-clip-c.mp3" 300 45
 make_clip "release-test-clip-v.mp4" 110 25 video
 
 echo
-log "TEST_MEDIA_DIR=$TEST_MEDIA_DIR"
+print_info "TEST_MEDIA_DIR=$TEST_MEDIA_DIR"
 find "$TEST_MEDIA_DIR" -maxdepth 1 -type f \
     \( -iname '*.mp3' -o -iname '*.m4a' -o -iname '*.mp4' -o -iname '*.wav' \) \
     -size -5M -printf '  %f  %s bytes\n'

@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 #: The partial UNIQUE index behind "one active task row per file and step" (``v448``, issue
 #: #1185). Named here so code that must tell its violation apart from any other integrity error
-#: (``task_utils.is_active_row_conflict``) matches on one definition.
+#: (``services.jobs.task_row_supersede_queries.is_active_row_conflict``) matches on one definition.
 TASK_ACTIVE_INDEX = "uq_task_active_per_file_type"
 
 
@@ -84,6 +84,6 @@ class Task(OwnerSinceMixin, Base):
     # SQLAlchemy but made every write a mypy error, because assigning to a ClassVar
     # through an instance is a type error even though Python permits it.
     #
-    # The value is now simply RETURNED — `task_utils.update_task_status_with_duration`
+    # The value is now simply RETURNED — `task_status.update_task_status_with_duration`
     # hands back `(task, duration_seconds)`. Smuggling a computed value out on an ORM
     # object was fighting both tools because it was the wrong shape.

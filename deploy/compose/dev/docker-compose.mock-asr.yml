@@ -17,6 +17,7 @@
 # Bind-mounts the script rather than baking an image: editing a scenario is then
 # a container restart, not a rebuild. Uses the stock python image for the same
 # reason — the server is stdlib-only, so there is nothing to install.
+---
 services:
   # GladiaProvider resolves GLADIA_API_BASE_URL at construction time
   # (backend/app/services/asr/gladia_provider.py) as a fallback UNDER a per-config

@@ -49,14 +49,14 @@ def _record_export(file_id: int, user_id: int | None, fmt: str) -> None:
     attached; the event is dropped while content auditing is off, and it never raises.
     """
     from app.auth.audit_events import AuditEventType
-    from app.models.media import MediaFile
-    from app.models.user import User
+    from app.services.accounts.user_queries import get_user_by_id
     from app.services.audit.content_audit import record_file_event
+    from app.services.files.file_route_queries import get_file_by_id
 
     try:
         with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
-            user = db.query(User).filter(User.id == user_id).first() if user_id else None
+            media_file = get_file_by_id(db, file_id)
+            user = get_user_by_id(db, user_id) if user_id else None
             if media_file is None or user is None:
                 return
             record_file_event(

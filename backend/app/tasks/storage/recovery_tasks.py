@@ -32,13 +32,15 @@ from urllib3.exceptions import HTTPError as Urllib3HTTPError
 
 from app.core.celery import celery_app
 from app.core.enums import DurationSource
-from app.core.enums import FileStatus
 from app.core.queues import CPUPriority
 from app.core.task_policy import OneShotTask
 from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
+from app.services.jobs.file_job_queries import media_files_by_id
 from app.services.storage import storage_recovery_service as recovery
+from app.services.storage.recovery_queries import duration_overwrite_rows
+from app.services.storage.recovery_queries import user_files_with_duration
 
 logger = logging.getLogger(__name__)
 
@@ -176,16 +178,7 @@ def youtube_metadata_backfill(self: Any, user_id: int) -> dict:
     with session_scope() as db:
         # Rows that still have no real title (title == filename placeholder, or a
         # storage-key basename) and have a duration to match on.
-        rows = (
-            db.query(MediaFile)
-            .filter(
-                MediaFile.user_id == user_id,
-                MediaFile.duration.isnot(None),
-                # A held file's title is preserved as it was (legal-hold freeze).
-                not_held_pred(),
-            )
-            .all()
-        )
+        rows = user_files_with_duration(db, user_id, not_held_pred())
         # Only consider rows whose title still looks like the placeholder basename.
         candidates = [r for r in rows if _looks_unenriched(r)]
         summary["candidate_rows"] = len(candidates)
@@ -266,35 +259,12 @@ def _read_duration_candidates(user_id: int | None) -> list[_DurationCandidate]:
 
     Short session, no slow work inside.
     """
-    from sqlalchemy import func
-
-    from app.models.transcript_segment import TranscriptSegment
-    from app.services.files.file_availability import exclude_unavailable
     from app.services.holds.hold_guard import not_held_pred
 
     with session_scope() as db:
-        segment_max = (
-            db.query(
-                TranscriptSegment.media_file_id.label("media_file_id"),
-                func.max(TranscriptSegment.end_time).label("max_end"),
-            )
-            .group_by(TranscriptSegment.media_file_id)
-            .subquery()
+        rows = duration_overwrite_rows(
+            db, user_id, _OVERWRITE_SIGNATURE_TOLERANCE_SECONDS, not_held_pred()
         )
-        query = (
-            db.query(MediaFile)
-            .join(segment_max, segment_max.c.media_file_id == MediaFile.id)
-            .filter(
-                MediaFile.duration_source.is_(None),
-                MediaFile.status == FileStatus.COMPLETED,
-                not_held_pred(),
-                func.abs(MediaFile.duration - segment_max.c.max_end)
-                < _OVERWRITE_SIGNATURE_TOLERANCE_SECONDS,
-            )
-        )
-        query = exclude_unavailable(query)
-        if user_id is not None:
-            query = query.filter(MediaFile.user_id == user_id)
 
         return [
             _DurationCandidate(
@@ -305,7 +275,7 @@ def _read_duration_candidates(user_id: int | None) -> list[_DurationCandidate]:
                 storage_path=row.storage_path,
                 metadata_important=row.metadata_important or {},
             )
-            for row in query.all()
+            for row in rows
             if row.duration is not None  # the abs() filter above already excludes NULL
         ]
 
@@ -399,6 +369,7 @@ def media_duration_backfill(self: Any, user_id: int | None = None, dry_run: bool
     for batch_start in range(0, len(resolutions), batch_size):
         batch = resolutions[batch_start : batch_start + batch_size]
         with session_scope() as db:
+            files_by_id = media_files_by_id(db, [candidate.id for candidate, _, _ in batch])
             for candidate, new_duration, source in batch:
                 if new_duration is not None and new_duration < candidate.stored_duration:
                     summary["skipped_lower"] += 1
@@ -415,7 +386,7 @@ def media_duration_backfill(self: Any, user_id: int | None = None, dry_run: bool
                     summary["updated"] += 1
                     continue
 
-                mf = db.query(MediaFile).filter(MediaFile.id == candidate.id).first()
+                mf = files_by_id.get(candidate.id)
                 if mf is None:
                     continue
                 if new_duration is not None:

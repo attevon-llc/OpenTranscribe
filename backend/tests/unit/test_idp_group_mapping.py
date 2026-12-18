@@ -115,6 +115,10 @@ class FakeSession:
             return _Result(self.members)
         return _Result([])
 
+    def execute(self, _statement):
+        """Core reads (the group's shared-file ids for the reindex) find no rows."""
+        return iter(())
+
     def add(self, obj):
         self.added.append(obj)
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -25,8 +26,10 @@ from app.api.endpoints.auth import get_current_admin_user
 from app.db.base import get_db
 from app.models.pipeline_timing import FilePipelineTiming
 from app.models.user import User
+from app.services.accounts.user_queries import get_user_by_uuid
 from app.services.transcription.pipeline_timing_queries import get_timing_by_task_id
 from app.services.transcription.pipeline_timing_queries import list_recent_timing_rows
+from app.services.transcription.pipeline_timing_queries import timing_public_ids
 from app.services.transcription.pipeline_timing_service import build_row_payload
 from app.utils import benchmark_timing
 
@@ -35,15 +38,25 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _row_to_dict(row: FilePipelineTiming) -> dict[str, Any]:
-    """Serialize a ``FilePipelineTiming`` row into a JSON-friendly dict."""
+#: The integer foreign keys of a timing row: never on the wire, named by uuid instead (BE-10).
+_INTEGER_KEYS = frozenset({"file_id", "user_id"})
+
+
+def _row_to_dict(
+    row: FilePipelineTiming, file_uuids: dict[int, str], user_uuids: dict[int, str]
+) -> dict[str, Any]:
+    """Serialize a ``FilePipelineTiming`` row, its file and owner named by uuid."""
     data: dict[str, Any] = {}
     for column in row.__table__.columns:
+        if column.name in _INTEGER_KEYS:
+            continue
         value = getattr(row, column.name)
         if column.name == "created_at" and value is not None:
             data[column.name] = value.isoformat()
         else:
             data[column.name] = value
+    data["file_uuid"] = file_uuids.get(row.file_id)
+    data["user_uuid"] = user_uuids.get(row.user_id) if row.user_id is not None else None
     return data
 
 
@@ -81,7 +94,9 @@ def get_timing(
         "source": [],
         "markers_raw": raw,
         "derived_from_redis": build_row_payload(raw) if raw else {},
-        "persisted": _row_to_dict(persisted) if persisted else None,
+        "persisted": _row_to_dict(persisted, *timing_public_ids(db, [persisted]))
+        if persisted
+        else None,
     }
     if raw:
         response["source"].append("redis")
@@ -93,15 +108,25 @@ def get_timing(
 @router.get("/timing")
 def list_recent_timings(
     limit: int = Query(50, ge=1, le=500),
-    user_id: int | None = Query(None, description="Filter by owning user"),
+    user_uuid: UUID | None = Query(None, description="Filter by the owning user's uuid"),
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Return the most recent persisted timing rows, most-recent first."""
-    rows = list_recent_timing_rows(db, limit, user_id)
+    """Return the most recent persisted timing rows, most-recent first.
+
+    An unknown ``user_uuid`` matches nothing (an empty list, never every row).
+    """
+    if user_uuid is not None:
+        owner = get_user_by_uuid(db, user_uuid)
+        if owner is None:
+            return {"count": 0, "items": []}
+        rows = list_recent_timing_rows(db, limit, int(owner.id))
+    else:
+        rows = list_recent_timing_rows(db, limit)
+    file_uuids, user_uuids = timing_public_ids(db, rows)
     return {
         "count": len(rows),
-        "items": [_row_to_dict(r) for r in rows],
+        "items": [_row_to_dict(r, file_uuids, user_uuids) for r in rows],
     }
 
 
@@ -116,13 +141,14 @@ def list_recent_timings_summary(
     Useful for dashboards that don't need the 30+ individual markers.
     """
     rows = list_recent_timing_rows(db, limit)
+    file_uuids, user_uuids = timing_public_ids(db, rows)
     items = []
     for r in rows:
         items.append(
             {
                 "task_id": r.task_id,
-                "file_id": r.file_id,
-                "user_id": r.user_id,
+                "file_uuid": file_uuids.get(r.file_id),
+                "user_uuid": user_uuids.get(r.user_id) if r.user_id is not None else None,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
                 "audio_duration_s": r.audio_duration_s,
                 "file_size_bytes": r.file_size_bytes,

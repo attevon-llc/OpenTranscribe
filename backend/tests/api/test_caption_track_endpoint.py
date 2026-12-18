@@ -219,17 +219,6 @@ class TestDownloadsAgreeWithThePlayer:
         player = _cues(
             _get(client, user_token_headers, f"/api/files/{long_file.uuid}/captions").text
         )
-        subtitles_vtt = _cues(
-            _get(
-                client,
-                user_token_headers,
-                f"/api/files/{long_file.uuid}/export",
-                format="vtt",
-            ).text
-        )
-        subtitles_srt = _cues(
-            _get(client, user_token_headers, f"/api/files/{long_file.uuid}/export").text
-        )
         export_vtt = _cues(
             _get(
                 client, user_token_headers, f"/api/files/{long_file.uuid}/export", format="vtt"
@@ -243,7 +232,7 @@ class TestDownloadsAgreeWithThePlayer:
 
         timings = [(s, e) for s, e, _ in player]
         assert len(timings) >= 10
-        for other in (subtitles_vtt, subtitles_srt, export_vtt, export_srt):
+        for other in (export_vtt, export_srt):
             assert [(s, e) for s, e, _ in other] == timings
         assert export_srt[0][2][0] == "Alice: " + _visible(player[0][2][0]).split(": ", 1)[1]
 

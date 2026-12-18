@@ -41,7 +41,8 @@ from move_map.self_paths import depth, folder_above
 from move_map.spans import KEEP
 from move_map.tree import Names, replace_all, swap, walk
 
-_QUOTED = re.compile(r'[\'"]([^\'"/\s]+)[\'"]')
+#: A quoted string with no space: one part of a joined path, or several parts with slashes.
+_QUOTED = re.compile(r'[\'"]([^\'"\s]+)[\'"]')
 _FROM = re.compile(r'^[ \t]*from[ \t]+([.\w]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n]*)', re.M)
 _IMPORT = re.compile(r'^[ \t]*import[ \t]+([^\n]+)', re.M)
 _DOTTED = re.compile(r'[\w.]+')
@@ -385,7 +386,7 @@ def needs_tree(source: str, holder: str, moves: Moves) -> bool:
 
     Yes when an import statement could name a moved module (the text pass leaves the imports
     of a file this pass has read to this pass), or when the last two parts of a moved path are
-    both quoted strings in the file.
+    both quoted, alone or as segments of a quoted part with slashes.
     """
     for module, names in _FROM.findall(source):
         if module.startswith('.'):
@@ -400,7 +401,8 @@ def needs_tree(source: str, holder: str, moves: Moves) -> bool:
     for names in _IMPORT.findall(source):
         if any(_names_moved(name, moves) for name in _DOTTED.findall(names)):
             return True
-    quoted = set(_QUOTED.findall(source))
+    # ``"scripts" / "perf/load/tool.py"``: a part may hold several path segments.
+    quoted = {segment for text in _QUOTED.findall(source) for segment in text.split('/')}
     return any(
         folder in quoted for leaf in moves.leaves.keys() & quoted for folder in moves.leaves[leaf]
     )

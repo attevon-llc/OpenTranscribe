@@ -181,7 +181,7 @@ class TestMarkTagBoundary:
         only calls ``RedactionService.detect_segment_spans`` with ``run_profanity``/
         ``run_pii`` — there is no third call for ``custom``). Instead, custom-word masking
         happens entirely inside ``_Snippet.render()``'s per-RUN call to
-        ``RedactionService.mask_segment`` (snippet_redaction.py:114), which internally
+        ``read_mask.mask_segment`` (snippet_redaction.py:114), which internally
         re-scans with ``wordlist.find_custom_spans(text, cfg.custom_words, ...)`` using
         ONLY that run's text (service.py:483-487). A custom word whose characters are
         split across a ``<mark>`` boundary — the exact scenario this module exists to

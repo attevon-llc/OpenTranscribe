@@ -280,37 +280,6 @@ def _put_verified(actor, speaker, profile):
         return actor.put(f"/api/speakers/{speaker.uuid}", json={"verified": True})
 
 
-def _verify_accept(actor, speaker, profile):
-    other = make_profile(actor.db, actor.user, "Zed")
-    actor.db.commit()
-    with patch(_RENAME_DELAY):
-        return actor.post(
-            f"/api/speakers/{speaker.uuid}/verify",
-            params={"action": "accept", "profile_uuid": str(other.uuid)},
-        )
-
-
-def _verify_create_profile(actor, speaker, profile):
-    with patch(_RENAME_DELAY):
-        return actor.post(
-            f"/api/speakers/{speaker.uuid}/verify",
-            params={"action": "create_profile", "profile_name": "Zed"},
-        )
-
-
-def _assign_profile(actor, speaker, profile):
-    other = make_profile(actor.db, actor.user, "Zed")
-    actor.db.commit()
-    with (
-        patch(_RENAME_DELAY),
-        patch("app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"),
-    ):
-        return actor.post(
-            f"/api/speaker-profiles/speakers/{speaker.uuid}/assign-profile",
-            params={"profile_uuid": str(other.uuid)},
-        )
-
-
 def _batch(action: str, **extra: Any):
     def call(actor, speaker, profile):
         body: dict[str, Any] = {"speaker_uuids": [str(speaker.uuid)], "action": action, **extra}
@@ -328,9 +297,6 @@ _HUMAN_ACTIONS = {
     "put_display_name": _put_display_name,
     "put_profile_action": _put_profile_action,
     "put_verified": _put_verified,
-    "verify_accept": _verify_accept,
-    "verify_create_profile": _verify_create_profile,
-    "assign_profile": _assign_profile,
     "batch_accept": _batch("accept"),
     "batch_name": _batch("name", display_name="Zed"),
     "batch_assign": _batch("assign"),

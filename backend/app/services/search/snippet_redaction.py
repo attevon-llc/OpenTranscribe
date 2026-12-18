@@ -98,7 +98,7 @@ class _Snippet:
 
     def render(self, cfg: EffectiveRedactionConfig) -> str:
         """Reassemble the snippet with each run masked against the spans inside it."""
-        from app.services.redaction.service import RedactionService
+        from app.services.redaction import read_mask
 
         out: list[str] = []
         cursor = 0
@@ -116,7 +116,7 @@ class _Snippet:
                 for span in self.spans
                 if span["char_start"] < end and span["char_end"] > cursor
             ]
-            masked, applied = RedactionService.mask_segment(run, local, None, cfg, set())
+            masked, applied = read_mask.mask_segment(run, local, None, cfg, set())
             out.append(html.escape(masked) if applied else self.raw_runs[index])
             cursor = end
             if index < len(self.tags):

@@ -250,7 +250,7 @@ def update_task_status_with_duration(
 
             # Clear active task once it reaches any terminal state — completed,
             # failed, or skipped. Leaving this set after a skip would misreport
-            # the file as still busy to `is_file_safe_to_delete` and friends,
+            # the file as still busy to every reader of `active_task_id`,
             # even though nothing is running any more (issue #622).
             if status in _ROW_SETTLED_STATUSES:
                 if task.completed_at is not None and media_file.task_started_at is not None:

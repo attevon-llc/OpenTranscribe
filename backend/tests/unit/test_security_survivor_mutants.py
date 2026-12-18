@@ -188,6 +188,7 @@ import pytest
 from joserfc import jwt as _jwt
 from joserfc.jwk import OctKey
 
+from app.auth import local_login
 from app.auth import token_verify
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
@@ -333,7 +334,7 @@ class TestAuthenticateUserAllowLocalFallbackReachesTheCheck:
     def test_the_real_per_user_flag_being_true_allows_local_auth(self, db_session):
         user = self._user(db_session, allow_local_fallback=True)
 
-        result = security.authenticate_user(db_session, user.email, PROBE_PASSWORD)
+        result = local_login.authenticate_user(db_session, user.email, PROBE_PASSWORD)
 
         assert result is not None
         assert result.id == user.id
@@ -343,7 +344,7 @@ class TestAuthenticateUserAllowLocalFallbackReachesTheCheck:
         pass the test above too."""
         user = self._user(db_session, allow_local_fallback=False)
 
-        result = security.authenticate_user(db_session, user.email, PROBE_PASSWORD)
+        result = local_login.authenticate_user(db_session, user.email, PROBE_PASSWORD)
 
         assert result is None
 
@@ -519,7 +520,7 @@ class TestAuthenticateUserBeforeHashReceivesTheUser:
         )
         seen: list[object] = []
 
-        result = security.authenticate_user(
+        result = local_login.authenticate_user(
             self._db_returning(user),
             "someone@example.com",
             PROBE_PASSWORD,

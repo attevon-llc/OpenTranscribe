@@ -22,7 +22,6 @@ interface SearchHitCollection {
 
 export interface SearchHit {
   file_uuid: string;
-  file_id: number;
   title: string;
   speakers: string[];
   tags: string[];
@@ -56,7 +55,6 @@ export interface SummarySectionMatch {
 // A file-level summary search result. Mirrors `SummaryHitSchema`.
 export interface SummaryHit {
   file_uuid: string;
-  file_id: number;
   title: string;
   matches: SummarySectionMatch[];
 }

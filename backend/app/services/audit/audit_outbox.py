@@ -38,7 +38,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Any
 
-from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth.audit import audit_logger
@@ -51,6 +50,12 @@ from app.core.constants.audit import AUDIT_OUTBOX_SENT_RETENTION_DAYS
 from app.core.constants.audit import AUDIT_OUTBOX_STUCK_AFTER_SECONDS
 from app.models.audit_outbox import LAST_ERROR_MAX_LENGTH
 from app.models.audit_outbox import AuditOutbox
+from app.services.audit.audit_outbox_queries import claim_due
+from app.services.audit.audit_outbox_queries import count_stuck as stuck_count
+from app.services.audit.audit_outbox_queries import delete_sent_before
+from app.services.audit.audit_outbox_queries import mark_rejected
+from app.services.audit.audit_outbox_queries import mark_retrying
+from app.services.audit.audit_outbox_queries import mark_sent
 from app.utils.uuid7 import uuid7
 
 if TYPE_CHECKING:
@@ -63,24 +68,6 @@ _STAGED_KEY = "audit_outbox_staged"
 
 #: Most relay passes one beat tick makes; a deeper backlog continues on the next tick.
 MAX_PASSES_PER_RUN = 20
-
-_CLAIM_SQL = """
-UPDATE audit_outbox SET next_attempt_at = now() + make_interval(secs => :lease)
-WHERE id IN (
-    SELECT id FROM audit_outbox
-    WHERE status = 'pending' AND next_attempt_at <= now() {only}
-    ORDER BY id
-    LIMIT :limit
-    FOR UPDATE SKIP LOCKED
-)
-RETURNING id, event_uuid, event_type, payload, attempts, line_written
-"""
-
-_STUCK_SQL = """
-SELECT count(*) FROM audit_outbox
-WHERE status = 'rejected'
-   OR (status = 'pending' AND created_at < now() - make_interval(secs => :stuck))
-"""
 
 
 @dataclass
@@ -179,13 +166,9 @@ def _default_session_factory() -> Session:
 def _claim(
     session_factory: Callable[[], Session], only: list[str] | None, limit: int
 ) -> list[_Claimed]:
-    sql = _CLAIM_SQL.format(only="AND event_uuid = ANY(CAST(:only AS uuid[]))" if only else "")
-    params: dict[str, Any] = {"lease": AUDIT_OUTBOX_LEASE_SECONDS, "limit": limit}
-    if only:
-        params["only"] = only
     db = session_factory()
     try:
-        rows = db.execute(text(sql), params).all()
+        rows = claim_due(db, only=only, lease_seconds=AUDIT_OUTBOX_LEASE_SECONDS, limit=limit)
         db.commit()
     finally:
         db.close()
@@ -219,29 +202,11 @@ def _record(
     db = session_factory()
     try:
         if sent:
-            db.execute(
-                text(
-                    "UPDATE audit_outbox SET status = 'sent', sent_at = now(), last_error = NULL "
-                    "WHERE id = ANY(:ids)"
-                ),
-                {"ids": sent},
-            )
-        for row_id, delay, error in failed:
-            db.execute(
-                text(
-                    "UPDATE audit_outbox SET attempts = attempts + 1, last_error = :e, "
-                    "next_attempt_at = now() + make_interval(secs => :d) WHERE id = :i"
-                ),
-                {"i": row_id, "d": delay, "e": error},
-            )
-        for row_id, error in rejected:
-            db.execute(
-                text(
-                    "UPDATE audit_outbox SET status = 'rejected', attempts = attempts + 1, "
-                    "last_error = :e WHERE id = :i"
-                ),
-                {"i": row_id, "e": error},
-            )
+            mark_sent(db, sent)
+        if failed:
+            mark_retrying(db, failed)
+        if rejected:
+            mark_rejected(db, rejected)
         db.commit()
     finally:
         db.close()
@@ -326,21 +291,12 @@ def relay(
 
 def count_stuck(db: Session) -> int:
     """Rows the sink has not received in ``AUDIT_OUTBOX_STUCK_AFTER_SECONDS``, or rejected."""
-    return int(
-        db.execute(text(_STUCK_SQL), {"stuck": AUDIT_OUTBOX_STUCK_AFTER_SECONDS}).scalar() or 0
-    )
+    return stuck_count(db, AUDIT_OUTBOX_STUCK_AFTER_SECONDS)
 
 
 def prune_sent(db: Session, keep_days: int = AUDIT_OUTBOX_SENT_RETENTION_DAYS) -> int:
     """Delete ``sent`` rows older than ``keep_days`` (the sink holds them). Caller commits."""
-    result = db.execute(
-        text(
-            "DELETE FROM audit_outbox WHERE status = 'sent' "
-            "AND sent_at < now() - make_interval(days => :d)"
-        ),
-        {"d": int(keep_days)},
-    )
-    return int(getattr(result, "rowcount", 0) or 0)
+    return delete_sent_before(db, keep_days)
 
 
 _gauge_lock = threading.Lock()

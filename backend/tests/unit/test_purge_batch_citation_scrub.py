@@ -14,6 +14,7 @@ import pytest
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.models.media import MediaFile
+from app.services.chat import citation_scrub
 from app.services.files import file_cleanup_service as fcs
 from app.services.privacy import gdpr_erasure_steps
 from tests.query_budget import count_statements
@@ -94,7 +95,7 @@ def test_a_kill_between_the_deletes_and_the_scrub_is_recovered(
     db_session.expire_all()
     assert len(db_session.get(ChatMessage, message_id).citations) == 4  # still dangling
 
-    rewritten = fcs.scrub_orphaned_citations(db_session)
+    rewritten = citation_scrub.scrub_orphaned_citations(db_session)
     db_session.commit()
     db_session.expire_all()
 
@@ -103,4 +104,4 @@ def test_a_kill_between_the_deletes_and_the_scrub_is_recovered(
         {"file_uuid": str(kept.uuid), "snippet": "quoted"},
         {"snippet": "names no file"},
     ]
-    assert fcs.scrub_orphaned_citations(db_session) == 0  # idempotent
+    assert citation_scrub.scrub_orphaned_citations(db_session) == 0  # idempotent

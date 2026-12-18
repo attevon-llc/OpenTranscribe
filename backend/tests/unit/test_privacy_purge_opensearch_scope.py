@@ -468,7 +468,7 @@ def test_a_second_pass_over_a_purged_scope_deletes_nothing_and_stays_clean(
 
 def _personal_hits(index, user_id, **clause_args) -> set[str]:
     """Documents a personal-scope voiceprint search for ``user_id`` would be allowed to match."""
-    from app.services.opensearch_service.client import _speaker_org_filter_clauses
+    from app.services.opensearch_service.speaker_tenancy import _speaker_org_filter_clauses
 
     query = {
         "bool": {
@@ -485,7 +485,7 @@ def test_a_personal_search_does_not_match_an_unstamped_organization_files_voicep
     gov, index, monkeypatch
 ):
     from app.models.media import MediaFile
-    from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import speaker_tenancy
 
     org_file = gov.file(gov.alice, org=gov.org)
     personal_file = gov.file(gov.alice, org=None)
@@ -493,7 +493,7 @@ def test_a_personal_search_does_not_match_an_unstamped_organization_files_voicep
     index.add("personal-file-doc", gov.alice.id, None, media_file_id=personal_file.id)
     index.add("org-file-doc-stamped", gov.alice.id, gov.org.id, media_file_id=org_file.id)
     monkeypatch.setattr(
-        os_client,
+        speaker_tenancy,
         "_org_file_ids_of",
         lambda user_ids: [
             int(r[0])
@@ -513,10 +513,10 @@ def test_a_personal_search_does_not_match_an_unstamped_organization_files_voicep
 def test_the_personal_gate_fails_closed_when_the_organization_files_cannot_be_listed(
     gov, index, monkeypatch
 ):
-    from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import speaker_tenancy
 
     index.add("personal-file-doc", gov.alice.id, None, media_file_id=gov.file(gov.alice, None).id)
-    monkeypatch.setattr(os_client, "_org_file_ids_of", lambda user_ids: None)
+    monkeypatch.setattr(speaker_tenancy, "_org_file_ids_of", lambda user_ids: None)
 
     assert _personal_hits(index, gov.alice.id, user_ids=[gov.alice.id]) == set()
 
@@ -535,6 +535,7 @@ def recording_cluster(monkeypatch):
 
     from app.services.opensearch_service import client as os_client
     from app.services.opensearch_service import matching
+    from app.services.opensearch_service import speaker_tenancy
 
     client = MagicMock(name="opensearch")
     client.search.return_value = {"hits": {"hits": []}}
@@ -543,7 +544,7 @@ def recording_cluster(monkeypatch):
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", client)
     monkeypatch.setattr(matching, "ensure_indices_exist", lambda: None)
     monkeypatch.setattr(matching, "query_embedding_dimension_mismatch", lambda *a: False)
-    monkeypatch.setattr(os_client, "_org_file_ids_of", lambda user_ids: [901, 902])
+    monkeypatch.setattr(speaker_tenancy, "_org_file_ids_of", lambda user_ids: [901, 902])
     return client
 
 

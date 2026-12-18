@@ -76,12 +76,12 @@ UNSUPPORTED=0
 # the output would be indistinguishable from one that passed.
 LENIENT=false
 
-pass() {
+check_pass() {
     CHECKS=$((CHECKS + 1))
     echo "    ${GREEN}✓${NC} $1"
 }
-info() { echo "    ${BLUE}·${NC} $1"; }
-fail() {
+check_note() { echo "    ${BLUE}·${NC} $1"; }
+check_fail() {
     CHECKS=$((CHECKS + 1))
     if [[ "$LENIENT" == true ]]; then
         UNSUPPORTED=$((UNSUPPORTED + 1))
@@ -212,21 +212,21 @@ check_fresh_install() {
             OPENTRANSCRIBE_BRANCH='$tag' download_release_manifest_artifacts
         "
     ) >"$log" 2>&1; then
-        fail "fresh install at ${tag}: the download loop failed"
+        check_fail "fresh install at ${tag}: the download loop failed"
         if [[ "$LATEST_MODE" == true ]] && is_unsigned_release "$tag"; then
-            info "${tag} is the latest release and carries no signed metadata, so the signature-verifying"
-            info "installer cannot install it. Publish the signed release (finish) before merging it."
+            check_note "${tag} is the latest release and carries no signed metadata, so the signature-verifying"
+            check_note "installer cannot install it. Publish the signed release (finish) before merging it."
         fi
         sed 's/^/        /' "$log" | tail -15
         rm -rf "$workdir" "$log"
         return
     fi
-    pass "fresh install at ${tag}: all required artifacts downloaded"
+    check_pass "fresh install at ${tag}: all required artifacts downloaded"
     if ! is_unsigned_release "$tag"; then
         if grep -q "signature verified" "$log"; then
-            pass "fresh install at ${tag}: the release signature verified"
+            check_pass "fresh install at ${tag}: the release signature verified"
         else
-            fail "fresh install at ${tag}: installed without a verified signature"
+            check_fail "fresh install at ${tag}: installed without a verified signature"
         fi
     fi
 
@@ -240,7 +240,7 @@ check_fresh_install() {
     local manifest_borrowed=false
     if grep -q "predates release-manifest.txt" "$log"; then
         manifest_borrowed=true
-        info "used the fallback manifest (this release predates release-manifest.txt)"
+        check_note "used the fallback manifest (this release predates release-manifest.txt)"
     fi
 
     # Every non-optional manifest entry must be on disk -- unless the manifest itself was
@@ -258,9 +258,9 @@ check_fresh_install() {
     done <"$workdir/release-manifest.txt"
 
     if [[ ${#missing[@]} -eq 0 ]]; then
-        pass "fresh install at ${tag}: every required manifest path is on disk"
+        check_pass "fresh install at ${tag}: every required manifest path is on disk"
     else
-        fail "fresh install at ${tag}: required paths absent: ${missing[*]}"
+        check_fail "fresh install at ${tag}: required paths absent: ${missing[*]}"
     fi
 
     # THE pin check: bytes must match the tag, not the tip.
@@ -274,9 +274,9 @@ check_fresh_install() {
     done
 
     if [[ ${#drifted[@]} -eq 0 ]]; then
-        pass "fresh install at ${tag}: artifacts are ${tag} content (pin intact)"
+        check_pass "fresh install at ${tag}: artifacts are ${tag} content (pin intact)"
     else
-        fail "fresh install at ${tag}: NOT ${tag} content -- install is unpinned: ${drifted[*]}"
+        check_fail "fresh install at ${tag}: NOT ${tag} content -- install is unpinned: ${drifted[*]}"
     fi
 
     rm -rf "$workdir" "$log"
@@ -306,9 +306,9 @@ check_update_full_ref() {
     " 2>/dev/null)
 
     if [[ "$got" == "$tag" ]]; then
-        pass "update-full on a ${tag} install: takes config from ${tag}"
+        check_pass "update-full on a ${tag} install: takes config from ${tag}"
     else
-        fail "update-full on a ${tag} install: took config from '${got}' -- config/image mismatch"
+        check_fail "update-full on a ${tag} install: took config from '${got}' -- config/image mismatch"
     fi
     rm -rf "$workdir"
 }
@@ -341,13 +341,13 @@ check_unpinned_update_full() {
     set -e
 
     if [[ $rc -eq 0 ]] && [[ "$(tail -n 1 <<<"$out")" != "$latest" ]]; then
-        fail "update-full on ${label}: took config from '$(tail -n 1 <<<"$out")', not the latest release ${latest}"
+        check_fail "update-full on ${label}: took config from '$(tail -n 1 <<<"$out")', not the latest release ${latest}"
     elif [[ $rc -eq 0 ]] && grep -q "not pinned to a release" <<<"$out"; then
-        pass "update-full on ${label}: takes the latest release ${latest} AND warns it is unpinned"
+        check_pass "update-full on ${label}: takes the latest release ${latest} AND warns it is unpinned"
     elif [[ $rc -eq 0 ]]; then
-        fail "update-full on ${label}: took tip config with NO unpinned warning"
+        check_fail "update-full on ${label}: took tip config with NO unpinned warning"
     else
-        fail "update-full on ${label}: refused outright (rc=${rc}) -- breaks existing installs"
+        check_fail "update-full on ${label}: refused outright (rc=${rc}) -- breaks existing installs"
     fi
     rm -rf "$workdir"
 }
@@ -363,7 +363,7 @@ check_default_install_resolves_latest() {
     local expected="$1" got
     got=$(bash -c "
         set -uo pipefail
-        print_info(){ :; }; print_success(){ :; }; print_error(){ :; }; print_warning(){ :; }
+        source \"$ROOT/scripts/lib/log.sh\"
         $(extract_fn "$INSTALLER" resolve_install_ref)
         unset OPENTRANSCRIBE_VERSION OPENTRANSCRIBE_BRANCH
         resolve_install_ref >/dev/null 2>&1
@@ -371,16 +371,16 @@ check_default_install_resolves_latest() {
     " 2>/dev/null || true)
 
     if [[ "$got" == "${expected}|${expected}" ]]; then
-        pass "default 'curl | bash' resolves to ${expected} and pins images to it"
+        check_pass "default 'curl | bash' resolves to ${expected} and pins images to it"
     elif [[ -z "${got//|/}" ]]; then
         # Empty on BOTH sides means resolve_install_ref exited non-zero rather than
         # resolving something wrong -- in practice, the GitHub API call inside it failed.
         # Report that as what it is. Saying "resolved ''" invites the reader to hunt for a
         # value bug that is not there, and the real finding (a user's install dies when the
         # API blips) gets missed.
-        fail "default 'curl | bash' could not resolve a release at all — resolve_install_ref exited non-zero (GitHub API unreachable or rate-limited). A real install would fail here too."
+        check_fail "default 'curl | bash' could not resolve a release at all — resolve_install_ref exited non-zero (GitHub API unreachable or rate-limited). A real install would fail here too."
     else
-        fail "default 'curl | bash' resolved '${got}', expected '${expected}|${expected}'"
+        check_fail "default 'curl | bash' resolved '${got}', expected '${expected}|${expected}'"
     fi
 }
 

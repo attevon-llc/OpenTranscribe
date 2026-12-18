@@ -63,10 +63,8 @@ OT_SUPERSEDED_COMMIT_HOOKS="$(sed -n 's/^  SUPERSEDED_COMMIT_HOOKS: //p' .github
 [[ -n "$OT_SUPERSEDED_COMMIT_HOOKS" ]] || { echo "test-matrix: SUPERSEDED_COMMIT_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1; }
 export OT_SUPERSEDED_COMMIT_HOOKS
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
-
-err() { echo -e "${RED}error:${NC} $*" >&2; }
-info() { echo -e "$*" >&2; }
+# shellcheck source=scripts/lib/log.sh
+source "$SCRIPT_DIR/../lib/log.sh"
 
 MODE_LIST=false
 MODE_DRY_RUN=false
@@ -215,10 +213,10 @@ while [[ $# -gt 0 ]]; do
         --auto-stop-stack) AUTO_STOP_STACK=true; shift ;;
         --only) ONLY="$2"; shift 2 ;;
         --expect-head)
-            [[ $# -ge 2 ]] || { err "--expect-head needs a commit id"; exit $EXIT_MISUSE; }
+            [[ $# -ge 2 ]] || { log_error "--expect-head needs a commit id"; exit $EXIT_MISUSE; }
             EXPECT_HEAD="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
-        -*) err "unknown option: $1"; usage; exit $EXIT_MISUSE ;;
+        -*) log_error "unknown option: $1"; usage; exit $EXIT_MISUSE ;;
         *) POSITIONAL+=("$1"); shift ;;
     esac
 done
@@ -231,7 +229,7 @@ done
 # number; stage 2/3/4 legs are matched against their header anchors.
 check_doc_sync() {
     [[ -f "$DOC" ]] || {
-        err "doc missing at $DOC — anti-staleness check cannot run"
+        log_error "doc missing at $DOC — anti-staleness check cannot run"
         return $EXIT_GATE
     }
 
@@ -268,9 +266,9 @@ check_doc_sync() {
     done
 
     if [[ ${#missing_in_doc[@]} -gt 0 || ${#missing_in_script[@]} -gt 0 ]]; then
-        err "doc/script leg mismatch — anti-staleness check failed"
-        [[ ${#missing_in_doc[@]} -gt 0 ]] && err "  legs in script, not documented (or doc anchor renamed): ${missing_in_doc[*]}"
-        [[ ${#missing_in_script[@]} -gt 0 ]] && err "  legs in doc, not implemented in LEGS: ${missing_in_script[*]}"
+        log_error "doc/script leg mismatch — anti-staleness check failed"
+        [[ ${#missing_in_doc[@]} -gt 0 ]] && log_error "  legs in script, not documented (or doc anchor renamed): ${missing_in_doc[*]}"
+        [[ ${#missing_in_script[@]} -gt 0 ]] && log_error "  legs in doc, not implemented in LEGS: ${missing_in_script[*]}"
         return $EXIT_GATE
     fi
     return 0
@@ -301,11 +299,11 @@ check_stage2_precondition() {
     # The one live dev stack, resolved by compose labels (never a stock-port probe, which a
     # different stack can answer), and asserted healthy with the schema at this checkout's head.
     st_target --stock || {
-        err "Stage 2 needs the dev stack reachable — start it: ./opentr.sh start dev [overlays for the cycle]"
+        log_error "Stage 2 needs the dev stack reachable — start it: ./opentr.sh start dev [overlays for the cycle]"
         return $EXIT_PRECONDITION
     }
     st_require healthy schema-head || {
-        err "Stage 2 needs the dev stack healthy and at this checkout's schema head (see the stack-target line above)"
+        log_error "Stage 2 needs the dev stack healthy and at this checkout's schema head (see the stack-target line above)"
         return $EXIT_PRECONDITION
     }
     return 0
@@ -333,12 +331,12 @@ check_stage3_precondition() {
     # restart command is printed at the moment of stopping, not only at the end, because the
     # thing that follows takes hours.
     if [[ "$AUTO_STOP_STACK" == "true" ]] && service_reachable localhost 5174; then
-        info ""
-        info "${YELLOW}--auto-stop-stack: stopping the dev stack so stage 3 can bind the stock ports${NC}"
-        info "${YELLOW}  restart it afterwards with: ./opentr.sh start dev${NC}"
+        log_note ""
+        log_note "${YELLOW}--auto-stop-stack: stopping the dev stack so stage 3 can bind the stock ports${NC}"
+        log_note "${YELLOW}  restart it afterwards with: ./opentr.sh start dev${NC}"
         # `opentr.sh stop` returns once compose has stopped the containers, which releases their
         # published ports; the port check below judges the result, with no poll in between.
-        ./opentr.sh stop >/dev/null 2>&1 || info "  ${YELLOW}warn${NC}: ./opentr.sh stop reported a problem; continuing to the port check"
+        ./opentr.sh stop >/dev/null 2>&1 || log_note "  ${YELLOW}warn${NC}: ./opentr.sh stop reported a problem; continuing to the port check"
         STACK_WAS_STOPPED_BY_US=true
     fi
 
@@ -362,7 +360,7 @@ check_stage3_precondition() {
         # not a release-test remnant this stage created — clearing it here would be tearing down
         # something that might not be this stage's to touch.
         if [[ "$id" != "3" ]]; then
-            info "  clearing a leftover release-test stack from an earlier stage-3 leg..."
+            log_note "  clearing a leftover release-test stack from an earlier stage-3 leg..."
             # OT_RELEASE_TEST_RESET_VOLUMES=1 makes --cleanup also remove stale
             # opentranscribe_* stock volumes (lib/guardrails.sh's gr_cleanup, opt-in
             # step 3c) — not just containers. Without it, leg "3"'s named volumes
@@ -388,7 +386,7 @@ check_stage3_precondition() {
                 if ! OT_RELEASE_TEST_RESET_VOLUMES=1 \
                         "./scripts/release-tests/${_scenario}.sh" --cleanup --yes \
                         >"$_clean_log" 2>&1; then
-                    info "  ${YELLOW}warn${NC}: ${_scenario} --cleanup did not complete:"
+                    log_note "  ${YELLOW}warn${NC}: ${_scenario} --cleanup did not complete:"
                     sed 's/^/    /' "$_clean_log" >&2
                 fi
             done
@@ -396,8 +394,8 @@ check_stage3_precondition() {
             # below says they are not; no poll.
         fi
         if service_reachable localhost 5174; then
-            err "Stage 3 requires the dev stack STOPPED (it rebuilds and rehearses against prod images). Run: ./opentr.sh stop"
-            err "  (or pass --auto-stop-stack to let this script do it; it is deliberately not implied by --yes)"
+            log_error "Stage 3 requires the dev stack STOPPED (it rebuilds and rehearses against prod images). Run: ./opentr.sh stop"
+            log_error "  (or pass --auto-stop-stack to let this script do it; it is deliberately not implied by --yes)"
             return $EXIT_PRECONDITION
         fi
     fi
@@ -412,7 +410,7 @@ check_stage4_tooling() {
     command -v grype >/dev/null 2>&1 || missing+=(grype)
     command -v syft  >/dev/null 2>&1 || missing+=(syft)
     if (( ${#missing[@]} > 0 )); then
-        info "  ${YELLOW}warn${NC}: not on PATH — scan coverage reduced: ${missing[*]}"
+        log_note "  ${YELLOW}warn${NC}: not on PATH — scan coverage reduced: ${missing[*]}"
     fi
     return 0
 }
@@ -463,14 +461,14 @@ run_leg_inner() {
     if [[ -z "${cmd:-}" ]]; then
         local removed
         for removed in "${REMOVED_LEGS[@]}"; do
-            [[ "${removed%%|*}" == "$id" ]] && { err "leg $id was removed: its check runs in ${removed#*|}"; return $EXIT_MISUSE; }
+            [[ "${removed%%|*}" == "$id" ]] && { log_error "leg $id was removed: its check runs in ${removed#*|}"; return $EXIT_MISUSE; }
         done
-        err "unknown leg: $id"; return $EXIT_MISUSE
+        log_error "unknown leg: $id"; return $EXIT_MISUSE
     fi
     contract="${contract:-standard}"
 
     if [[ "$MODE_DRY_RUN" == "true" ]]; then
-        info "[dry-run] $id ($desc) [$contract]: $cmd"
+        log_note "[dry-run] $id ($desc) [$contract]: $cmd"
         return 0
     fi
 
@@ -478,18 +476,18 @@ run_leg_inner() {
         1) ;;
         2|pre) check_stage2_precondition || return $? ;;
         3)
-            [[ "$ASSUME_YES" == "true" ]] || { err "Stage 3 leg $id needs --yes (it rebuilds images and rehearses real deployments for hours)"; return $EXIT_ABORT; }
+            [[ "$ASSUME_YES" == "true" ]] || { log_error "Stage 3 leg $id needs --yes (it rebuilds images and rehearses real deployments for hours)"; return $EXIT_ABORT; }
             check_stage3_precondition "$id" || return $?
             ;;
         4) check_stage4_tooling ;;
-        *) err "leg $id has an unknown stage: $stage"; return $EXIT_MISUSE ;;
+        *) log_error "leg $id has an unknown stage: $stage"; return $EXIT_MISUSE ;;
     esac
 
     mkdir -p "$LEDGER_DIR"
     local log_file="$LEDGER_DIR/${id}.log"
     local started elapsed leg_rc=0
 
-    info "→ $id: $desc"
+    log_note "→ $id: $desc"
     started=$(date +%s)
     bash -c "$cmd" > "$log_file" 2>&1 || leg_rc=$?
     elapsed=$(( $(date +%s) - started ))
@@ -498,7 +496,7 @@ run_leg_inner() {
     if [[ $leg_rc -eq 0 ]]; then
         LEG_VERDICT=PASS
         echo "PASS  $id  $desc  (${elapsed}s)" >> "$REPORT_FILE"
-        info "  ${GREEN}PASS${NC} (${elapsed}s)"
+        log_note "  ${GREEN}PASS${NC} (${elapsed}s)"
         return 0
     fi
 
@@ -508,13 +506,13 @@ run_leg_inner() {
     if [[ "$contract" == "standard" && $leg_rc -eq 4 ]]; then
         LEG_VERDICT=ABORT
         echo "ABORT  $id  $desc  (operator abort, ${elapsed}s — see $log_file)" >> "$REPORT_FILE"
-        info "  ${YELLOW}ABORT${NC} — the leg reported an operator abort, not a failure"
+        log_note "  ${YELLOW}ABORT${NC} — the leg reported an operator abort, not a failure"
         return $EXIT_ABORT
     fi
     if [[ "$contract" == "standard" && $leg_rc -eq 3 ]]; then
         LEG_VERDICT=BLOCKED
         echo "BLOCKED  $id  $desc  (precondition unmet, ${elapsed}s — see $log_file)" >> "$REPORT_FILE"
-        info "  ${YELLOW}BLOCKED${NC} — precondition unmet inside the leg; see $log_file"
+        log_note "  ${YELLOW}BLOCKED${NC} — precondition unmet inside the leg; see $log_file"
         return $EXIT_PRECONDITION
     fi
     # Standard contract, exit 5 = NOT MEASURED. Distinct from the smoke contract's 4 for the
@@ -526,7 +524,7 @@ run_leg_inner() {
         std_reason="$(not_measured_reason "$log_file")"
         LEG_VERDICT=SKIP
         echo "SKIP  $id  $desc  — NOT MEASURED: $std_reason  (see $log_file)" >> "$REPORT_FILE"
-        info "  ${YELLOW}SKIP${NC} — NOT MEASURED: $std_reason"
+        log_note "  ${YELLOW}SKIP${NC} — NOT MEASURED: $std_reason"
         SKIP_COUNT=$((SKIP_COUNT + 1))
         SKIPPED_LEGS+=("$id: $std_reason")
         return 0
@@ -536,7 +534,7 @@ run_leg_inner() {
         reason="$(not_measured_reason "$log_file")"
         LEG_VERDICT=SKIP
         echo "SKIP  $id  $desc  — NOT MEASURED: $reason  (see $log_file)" >> "$REPORT_FILE"
-        info "  ${YELLOW}SKIP${NC} — NOT MEASURED: $reason"
+        log_note "  ${YELLOW}SKIP${NC} — NOT MEASURED: $reason"
         SKIP_COUNT=$((SKIP_COUNT + 1))
         SKIPPED_LEGS+=("$id: $reason")
         return 0
@@ -544,7 +542,7 @@ run_leg_inner() {
 
     LEG_VERDICT=FAIL
     echo "FAIL  $id  $desc  (exit $leg_rc, ${elapsed}s — see $log_file)" >> "$REPORT_FILE"
-    info "  ${RED}FAIL${NC} exit $leg_rc (${elapsed}s) — see $log_file"
+    log_note "  ${RED}FAIL${NC} exit $leg_rc (${elapsed}s) — see $log_file"
     return $EXIT_GATE
 }
 
@@ -614,11 +612,11 @@ PINNED_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 if [[ -n "$EXPECT_HEAD" ]]; then
     expected_full="$(git rev-parse --verify --quiet "${EXPECT_HEAD}^{commit}" 2>/dev/null || true)"
     if [[ -z "$expected_full" || "$expected_full" != "$PINNED_COMMIT" ]]; then
-        err "--expect-head $EXPECT_HEAD does not match HEAD ($PINNED_COMMIT); no leg was run"
+        log_error "--expect-head $EXPECT_HEAD does not match HEAD ($PINNED_COMMIT); no leg was run"
         exit $EXIT_PRECONDITION
     fi
     if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
-        err "--expect-head: the working tree is dirty, so the legs would not test commit $PINNED_COMMIT; no leg was run"
+        log_error "--expect-head: the working tree is dirty, so the legs would not test commit $PINNED_COMMIT; no leg was run"
         exit $EXIT_PRECONDITION
     fi
 fi
@@ -648,7 +646,7 @@ else
         1|2|3|4) run_stage "$STAGE_ARG" || RC=$? ;;
         all) for s in 1 2 3 4; do run_stage "$s" || RC=$?; done ;;
         pre-release) run_pre_release || RC=$? ;;
-        *) err "unknown stage: $STAGE_ARG (expected 1, 2, 3, 4, all, or pre-release)"; exit $EXIT_MISUSE ;;
+        *) log_error "unknown stage: $STAGE_ARG (expected 1, 2, 3, 4, all, or pre-release)"; exit $EXIT_MISUSE ;;
     esac
 fi
 
@@ -656,14 +654,14 @@ if [[ "$MODE_DRY_RUN" != "true" ]]; then
     # A run with skipped legs is NOT a fully measured matrix, and must not read like one.
     # Same discipline as scripts/guards/audit-tests.py's DEFERRED count.
     if (( SKIP_COUNT > 0 )); then
-        info ""
-        info "${YELLOW}${SKIP_COUNT} leg(s) reported NOT MEASURED — this run did not cover them:${NC}"
-        for s in "${SKIPPED_LEGS[@]}"; do info "  ⊘ $s"; done
-        info "${YELLOW}A green matrix with skips is not a fully measured one.${NC}"
+        log_note ""
+        log_note "${YELLOW}${SKIP_COUNT} leg(s) reported NOT MEASURED — this run did not cover them:${NC}"
+        for s in "${SKIPPED_LEGS[@]}"; do log_note "  ⊘ $s"; done
+        log_note "${YELLOW}A green matrix with skips is not a fully measured one.${NC}"
         # ...and neither is a green EXIT CODE. Only upgrade a pass: a real failure
         # (gate/precondition/abort) is the more important verdict and keeps its code.
         if (( RC == 0 )); then
-            info "${YELLOW}Exiting ${EXIT_NOT_MEASURED} (NOT MEASURED), not 0.${NC}"
+            log_note "${YELLOW}Exiting ${EXIT_NOT_MEASURED} (NOT MEASURED), not 0.${NC}"
             RC=$EXIT_NOT_MEASURED
         fi
     fi
@@ -671,11 +669,11 @@ if [[ "$MODE_DRY_RUN" != "true" ]]; then
     # stopped dev stack is the kind of side effect that gets discovered by something else
     # failing rather than by being remembered.
     if [[ "$STACK_WAS_STOPPED_BY_US" == "true" ]]; then
-        info ""
-        info "${YELLOW}--auto-stop-stack stopped your dev stack. Restart it with:${NC}"
-        info "${YELLOW}  ./opentr.sh start dev${NC}"
+        log_note ""
+        log_note "${YELLOW}--auto-stop-stack stopped your dev stack. Restart it with:${NC}"
+        log_note "${YELLOW}  ./opentr.sh start dev${NC}"
     fi
-    info "Report: $REPORT_FILE"
+    log_note "Report: $REPORT_FILE"
 fi
 
 exit "$RC"

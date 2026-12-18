@@ -794,7 +794,7 @@ class TestSummaryLegHonoursTagsAndCollections:
         collection = _collect_file(db_session, normal_user, member, "Q1 planning")
 
         total, uuids = _summary_search(
-            client, user_token_headers, "roadmap", collection_id=collection.id
+            client, user_token_headers, "roadmap", collection_uuid=str(collection.uuid)
         )
         assert uuids == [member_uuid]
         assert total == 1

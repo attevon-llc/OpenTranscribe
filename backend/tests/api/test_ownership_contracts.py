@@ -389,7 +389,7 @@ class TestCustomVocabularyOwnership:
     ):
         term = _make_vocab(db_session, normal_user)
         resp = client.put(
-            f"/api/custom-vocabulary/{term.id}",
+            f"/api/custom-vocabulary/{term.uuid}",
             headers=other_user_auth_headers,
             json={"term": "hijacked"},
         )
@@ -400,7 +400,7 @@ class TestCustomVocabularyOwnership:
         self, client, db_session, normal_user, other_user, other_user_auth_headers
     ):
         term = _make_vocab(db_session, normal_user)
-        resp = client.delete(f"/api/custom-vocabulary/{term.id}", headers=other_user_auth_headers)
+        resp = client.delete(f"/api/custom-vocabulary/{term.uuid}", headers=other_user_auth_headers)
         assert resp.status_code == 403
         assert resp.json()["detail"] == "Not authorized to delete this vocabulary term"
 
@@ -630,7 +630,7 @@ class TestOwnerStillAllowed:
     def test_owner_can_update_own_vocab(self, client, db_session, normal_user, user_token_headers):
         term = _make_vocab(db_session, normal_user)
         resp = client.put(
-            f"/api/custom-vocabulary/{term.id}",
+            f"/api/custom-vocabulary/{term.uuid}",
             headers=user_token_headers,
             json={"term": "owner-edit"},
         )

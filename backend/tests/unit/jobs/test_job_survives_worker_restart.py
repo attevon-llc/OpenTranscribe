@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core import task_replay as tr
+from app.services.jobs import lost_task_reclaim as reclaim
 from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._fake_liveness_redis import install_fake_redis
 
@@ -37,8 +38,8 @@ def redis(monkeypatch) -> FakeRedis:
     fake = install_fake_redis(monkeypatch)
     monkeypatch.setattr(tr, "_ensure_beat_thread", lambda: None)
     monkeypatch.setattr(tr, "_running", set())
-    monkeypatch.setattr(tr, "_task_row_is_terminal", lambda task_id: False)
-    monkeypatch.setattr(tr, "_mark_task_row", lambda *a: None)
+    monkeypatch.setattr(reclaim, "_task_row_is_terminal", lambda task_id: False)
+    monkeypatch.setattr(reclaim, "_mark_task_row", lambda *a: None)
     return fake
 
 
@@ -53,7 +54,7 @@ def test_an_interrupted_job_is_resent_once_runs_again_and_completes(redis):
     redis.hset(tr.REPLAY_HASH, "job-1", json.dumps(record))
 
     sent: list[tuple[str, dict]] = []
-    tr.reclaim_lost_tasks(send_task=lambda name, **kw: sent.append((name, kw)))
+    reclaim.reclaim_lost_tasks(send_task=lambda name, **kw: sent.append((name, kw)))
     assert sent == [
         (
             NAME,
@@ -74,5 +75,5 @@ def test_an_interrupted_job_is_resent_once_runs_again_and_completes(redis):
 
     assert redis.hget(tr.REPLAY_HASH, "job-1") is None, "a finished replay left its record"
     again: list[tuple[str, dict]] = []
-    summary = tr.reclaim_lost_tasks(send_task=lambda name, **kw: again.append((name, kw)))
+    summary = reclaim.reclaim_lost_tasks(send_task=lambda name, **kw: again.append((name, kw)))
     assert again == [] and summary["records"] == 0, "a completed job was replayed again"

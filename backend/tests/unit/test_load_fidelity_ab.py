@@ -6,7 +6,7 @@ import csv
 import importlib.util
 from pathlib import Path
 
-TOOL = Path(__file__).resolve().parents[3] / "scripts" / "perf/load/tools/fidelity_ab.py"
+TOOL = Path(__file__).resolve().parents[3] / "scripts" / "bench/perf/load/tools/fidelity_ab.py"
 spec = importlib.util.spec_from_file_location("fidelity_ab_under_test", TOOL)
 assert spec is not None and spec.loader is not None
 tool = importlib.util.module_from_spec(spec)

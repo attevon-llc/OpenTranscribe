@@ -175,7 +175,7 @@ authority. See `backend/app/db/CLAUDE.md`.
   owns it.
 - **`Task`: one ACTIVE row per `(media_file_id, task_type)`** (`v448`, issue #1185, partial unique index
   `TASK_ACTIVE_INDEX`; file-less rows are exempt). Four writers meet it and each takes the conflict
-  deliberately, never with a bare `except IntegrityError`: `task_utils.create_task_record` supersedes the
+  deliberately, never with a bare `except IntegrityError`: `services/jobs/task_status.create_task_record` supersedes the
   file's older active row of the step (`superseded by <new id>`) in the insert's transaction and retries a
   lost race, `update_task_status` and the false-positive reset go through
   `task_row_supersede.reopen_if_slot_free` (a finished row is not reopened beside a newer active one, nor under a newer completed one the sweep would fail again; the UPDATE runs in a SAVEPOINT so a lost race rolls back only itself), and

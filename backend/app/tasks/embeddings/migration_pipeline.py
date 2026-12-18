@@ -86,30 +86,21 @@ def prepare_file(
         file_uuid: UUID of the media file.
         include_profile: If True, include speaker profile UUIDs in extra.
     """
-    from app.models.speaker import Speaker
-    from app.models.transcript_segment import TranscriptSegment
     from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.embeddings.migration_task_queries import speakers_of_file
+    from app.services.transcripts.segment_task_queries import file_segments_in_order
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
         if not media_file:
             raise ValueError(f"Media file {file_uuid} not found")
 
-        speakers = db.query(Speaker).filter(Speaker.media_file_id == media_file.id).all()
+        speakers = speakers_of_file(db, media_file.id)
         if not speakers:
             return None
 
         # Build speaker → segments mapping
-        segments = (
-            db.query(TranscriptSegment)
-            .filter(TranscriptSegment.media_file_id == media_file.id)
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
-        )
+        segments = file_segments_in_order(db, media_file.id)
 
         speaker_segments: dict[int, list[dict[str, float]]] = {}
         for seg in segments:

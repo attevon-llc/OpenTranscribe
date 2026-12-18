@@ -28,6 +28,7 @@ from app.services.access.request_context import RequestContext
 from app.services.jobs.stuck_file_recovery import check_for_stuck_files
 from app.services.jobs.stuck_file_recovery import recover_stuck_file
 from app.services.jobs.task_cancel import cancel_active_task
+from app.services.jobs.task_endpoint_queries import file_uuids_by_id
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -291,6 +292,8 @@ def recover_stuck_files_bulk(
         }
 
         if not dry_run:
+            # The messages name a file by its uuid; the integer key stays on the server.
+            uuids = file_uuids_by_id(db, stuck_file_ids)
             for file_id in stuck_file_ids:
                 try:
                     success = recover_stuck_file(db, file_id)
@@ -301,14 +304,16 @@ def recover_stuck_files_bulk(
                     else:
                         errors_list = cleanup_results["errors"]
                         if isinstance(errors_list, list):
-                            errors_list.append(f"Failed to recover file {file_id}")
-                except Exception as e:
+                            errors_list.append(f"Failed to recover file {uuids.get(file_id)}")
+                except Exception:
                     # Per-file failure is recorded and the sweep continues; the
                     # caller reads cleanup_results["errors"].
                     logger.exception(f"Stuck-file recovery failed for file {file_id}")
                     errors_list = cleanup_results["errors"]
                     if isinstance(errors_list, list):
-                        errors_list.append(f"Error processing file {file_id}: {e!s}")
+                        # The exception text goes to the log only (no raw failure text on the
+                        # wire, #786).
+                        errors_list.append(f"Error processing file {uuids.get(file_id)}")
 
         return cleanup_results
 

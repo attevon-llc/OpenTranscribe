@@ -19,6 +19,7 @@
 #   4. Access: https://localhost:8443
 #
 
+---
 services:
   backend:
     environment:

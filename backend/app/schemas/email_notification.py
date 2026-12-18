@@ -173,9 +173,10 @@ class EmailConfigResponse(BaseModel):
 
 
 class EmailConfigsList(BaseModel):
-    """List of email notification configs."""
+    """A keyset page of email notification configs in name order; ``next_cursor`` continues it."""
 
-    configs: list[EmailConfigResponse] = []
+    items: list[EmailConfigResponse] = []
+    next_cursor: str | None = None
 
 
 class EmailTestResponse(BaseModel):

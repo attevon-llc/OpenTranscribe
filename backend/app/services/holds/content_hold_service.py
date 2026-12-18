@@ -32,12 +32,10 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.audit_events import AuditEventType
 from app.models.collection import Collection
-from app.models.collection import CollectionMember
 from app.models.content_hold import AUTHORITY_ORGANIZATION
 from app.models.content_hold import HOLD_AUTHORITIES
 from app.models.content_hold import REASON_MAX_LENGTH
@@ -51,6 +49,10 @@ from app.services.audit import audit_outbox
 from app.services.audit.content_audit import AuditedResource
 from app.services.audit.content_audit import record_content_event
 from app.services.audit.content_audit import stage_content_event
+from app.services.holds.content_hold_queries import collection_member_files
+from app.services.holds.content_hold_queries import covered_file_ids
+from app.services.holds.content_hold_queries import file_uuids_by_ids
+from app.services.holds.content_hold_queries import files_by_ids
 from app.services.holds.hold_guard import HoldState
 from app.services.holds.hold_guard import hold_states
 
@@ -178,13 +180,7 @@ def place_collection_hold(
     text = clean_reason(reason)
     if org_id is not None and collection.organization_id != org_id:
         raise HoldRequestError("not_org_collection", "Only your organization's collections.")
-    members = list(
-        db.execute(
-            select(MediaFile)
-            .join(CollectionMember, CollectionMember.media_file_id == MediaFile.id)
-            .where(CollectionMember.collection_id == collection.id)
-        ).scalars()
-    )
+    members = collection_member_files(db, int(collection.id))
     hold = ContentHold(
         authority=authority,
         organization_id=org_id,
@@ -232,36 +228,16 @@ def release_hold(
     hold.release_reason = release_reason
     db.flush()
 
-    covered = [
-        int(i)
-        for i in db.execute(
-            select(ContentHoldFile.media_file_id).where(ContentHoldFile.hold_id == hold.id)
-        ).scalars()
-    ]
+    covered = covered_file_ids(db, int(hold.id))
     still_held = hold_states(db, covered)
-    freed = (
-        list(
-            db.execute(
-                select(MediaFile).where(
-                    MediaFile.id.in_([i for i in covered if i not in still_held])
-                )
-            ).scalars()
-        )
-        if covered
-        else []
-    )
+    freed = files_by_ids(db, [i for i in covered if i not in still_held]) if covered else []
     return HoldChange(
         hold=hold,
         event=AuditEventType.CONTENT_HOLD_RELEASE,
         file_count=len(covered),
         unlock_paths=_paths(freed),
         unheld_files=freed,
-        file_uuids=[
-            str(u)
-            for u in db.execute(select(MediaFile.uuid).where(MediaFile.id.in_(covered))).scalars()
-        ]
-        if covered
-        else [],
+        file_uuids=file_uuids_by_ids(db, covered) if covered else [],
     )
 
 
@@ -389,7 +365,7 @@ def record_file_hold_refusals(
     those must not be flushed by the audit's own read.
     """
     with db.no_autoflush:
-        rows = db.query(MediaFile).filter(MediaFile.id.in_(sorted(states))).all()
+        rows = files_by_ids(db, sorted(states))
     for row in rows:
         record_hold_refusal(
             db,

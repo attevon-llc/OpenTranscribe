@@ -123,20 +123,6 @@ def test_list_clusters_foreign_cursor_422(client, user_token_headers):
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
-def test_stats_owner_200(client, user_token_headers, normal_user, db_session):
-    _make_cluster(db_session, normal_user)
-    resp = client.get(f"{PREFIX}/stats", headers=user_token_headers)
-    assert resp.status_code == status.HTTP_200_OK
-    body = resp.json()
-    for key in ("total_speakers", "clustered_speakers", "total_clusters", "coverage_pct"):
-        assert key in body
-    assert body["total_clusters"] >= 1
-
-
-def test_stats_unauthorized(client):
-    assert client.get(f"{PREFIX}/stats").status_code == status.HTTP_401_UNAUTHORIZED
-
-
 def test_inbox_envelope(client, user_token_headers):
     resp = client.get(f"{PREFIX}/unverified/inbox", headers=user_token_headers)
     assert resp.status_code == status.HTTP_200_OK

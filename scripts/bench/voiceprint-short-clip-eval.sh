@@ -38,10 +38,10 @@ dry_run=0
 extra=()
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; }
-die() {
-    echo "voiceprint-short-clip-eval.sh: $*" >&2
-    exit 2
-}
+# shellcheck source=scripts/lib/log.sh
+source "${PROJECT_ROOT}/scripts/lib/log.sh"
+OT_LOG_TAG=voiceprint-short-clip-eval.sh
+OT_DIE_EXIT=2
 
 while (($#)); do
     case "$1" in

@@ -194,6 +194,12 @@ _SETTINGS_REGISTRY_REASON = (
     "them (source badge and the system_settings fields). test_not_yet_verified_entries_are_real_"
     "routes keeps the entry honest, and it goes when the SPA calls them."
 )
+_CLIENT_DELETED_REASON = (
+    "FE-8 (7a359bdd1) deleted the SPA client function for this route because no component "
+    "called it, so the route had no real caller before either. scripts/guards/baselines/"
+    "usage.txt carries the same endpoint-no-caller finding for BE-7, which deletes the route or "
+    "wires a caller; this strict xfail goes in the same commit."
+)
 _NOT_YET_VERIFIED: dict[str, str] = {
     # --- voiceprint upgrade (v0.8.0 Wave E): LE-C2's lib/api/voiceprintUpgrade.ts now calls
     # the status, pause/resume/stop/throttle, banner and review-queue routes, so their entries
@@ -256,7 +262,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/files/{file_uuid}/thumbnail": _SUPERSEDED_OR_DUPLICATE_REASON,
     # --- unverified: no call site found, no specific alternate explanation ---
     # --- settings registry (ENV-1 s1): backend lands first, ENV-2a/ENV-2b call it ---
-    "/api/admin/settings/registry": _SETTINGS_REGISTRY_REASON,
     "/api/admin/settings/registry/{env_name}": _SETTINGS_REGISTRY_REASON,
     "/api/tasks/{task_id}": _UNVERIFIED_REASON,
     "/api/admin/users/{user_uuid}": _UNVERIFIED_REASON,
@@ -264,6 +269,10 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/files/{file_uuid}/force": _UNVERIFIED_REASON,
     "/api/files/{file_uuid}/recover": _UNVERIFIED_REASON,
     "/api/usage/me/daily": _USAGE_REASON,
+    # --- client function deleted by FE-8, route left for BE-7 (usage baseline) ---
+    "/api/files/{file_uuid}/extract": _CLIENT_DELETED_REASON,
+    "/api/speakers/{speaker_uuid}/confirm-gender": _CLIENT_DELETED_REASON,
+    "/api/user-settings/speaker-attributes/system-defaults": _CLIENT_DELETED_REASON,
 }
 
 

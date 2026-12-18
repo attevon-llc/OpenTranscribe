@@ -66,10 +66,11 @@ class _FakeIndex:
 def index(monkeypatch):
     from app.services.opensearch_service import client as os_client
     from app.services.opensearch_service import matching
+    from app.services.opensearch_service import speaker_tenancy
 
     fake = _FakeIndex([])
     monkeypatch.setattr(os_client, "opensearch_client", fake)
-    monkeypatch.setattr(os_client, "_org_file_ids_of", lambda _user_ids: [])
+    monkeypatch.setattr(speaker_tenancy, "_org_file_ids_of", lambda _user_ids: [])
     monkeypatch.setattr(matching, "ensure_indices_exist", lambda: None)
     monkeypatch.setattr(matching, "get_active_speaker_index", lambda: "speakers_test")
     monkeypatch.setattr(matching, "query_embedding_dimension_mismatch", lambda *_a: False)

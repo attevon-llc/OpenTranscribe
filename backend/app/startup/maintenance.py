@@ -28,7 +28,7 @@ def _backfill_quarantine_tags() -> None:
     raises; the caller treats a failure here as non-fatal to startup.
     """
     from app.db.base import SessionLocal
-    from app.models.media import MediaFile
+    from app.services.takedown import quarantined_file_queries
     from app.services.takedown.media_revocation import MediaSnapshot
     from app.services.takedown.media_revocation import resolve_enforcement
     from app.services.takedown.media_revocation import revoke_media
@@ -37,10 +37,7 @@ def _backfill_quarantine_tags() -> None:
     # across the tag writes.
     db = SessionLocal()
     try:
-        rows = [
-            MediaSnapshot.of(row)
-            for row in db.query(MediaFile).filter(MediaFile.is_quarantined.is_(True)).all()
-        ]
+        rows = [MediaSnapshot.of(row) for row in quarantined_file_queries.quarantined_files(db)]
     finally:
         db.close()
     if not rows:
@@ -495,12 +492,12 @@ async def _run_imohash_recompute() -> None:
         await asyncio.sleep(75)
 
         from app.db.base import SessionLocal
-        from app.models.system_settings import SystemSettings
+        from app.services.system.system_setting_queries import find_system_setting
         from app.tasks.imohash_recompute import RECOMPUTE_FLAG_KEY
 
         db = SessionLocal()
         try:
-            flag = db.query(SystemSettings).filter(SystemSettings.key == RECOMPUTE_FLAG_KEY).first()
+            flag = find_system_setting(db, RECOMPUTE_FLAG_KEY)
             if flag and flag.value == "true":
                 logger.info("imohash package recompute already completed — skipping")
                 return
@@ -540,14 +537,14 @@ async def _run_one_time_embedding_normalization() -> None:
 def _dispatch_embedding_normalization() -> None:
     """Blocking half of the startup step (DB read, Redis election, broker publish)."""
     from app.db.base import SessionLocal
-    from app.models.system_settings import SystemSettings
+    from app.services.system.system_setting_queries import find_system_setting
     from app.tasks.speaker_embedding_migration import NORMALIZATION_DONE_KEY
     from app.tasks.speaker_embedding_migration import normalize_speaker_embeddings_task
     from app.utils.boot_once import run_once_per_boot
 
     db = SessionLocal()
     try:
-        flag = db.query(SystemSettings).filter(SystemSettings.key == NORMALIZATION_DONE_KEY).first()
+        flag = find_system_setting(db, NORMALIZATION_DONE_KEY)
         done = flag is not None and flag.value == "true"
     finally:
         db.close()

@@ -44,7 +44,7 @@ class _RecordingSession:
 
     def get(self, url: str, **_kw: Any) -> _Response:
         self.calls.append(("GET", url.removeprefix(API), None))
-        return _Response({"active_configuration": {"uuid": self._active} if self._active else None})
+        return _Response({"active_configuration_id": self._active})
 
     def post(self, url: str, json: dict[str, Any] | None = None, **_kw: Any) -> _Response:
         self.calls.append(("POST", url.removeprefix(API), json))
@@ -74,7 +74,7 @@ def test_registering_creates_the_config_and_makes_it_active():
 
     assert config["uuid"] == "config-1"
     (_g, status_path, _), (_p, create_path, created), (_a, active_path, activated) = session.calls
-    assert status_path == "/llm-settings/status"
+    assert status_path == "/llm-settings"
     assert create_path == "/llm-settings"
     assert created is not None
     assert (created["provider"], created["model_name"], created["base_url"]) == (
@@ -109,7 +109,7 @@ def test_the_prior_active_config_is_read_once_before_anything_is_changed():
     register(session, API)
     register(session, API)
 
-    assert [c for c in session.calls if c[0] == "GET"] == [("GET", "/llm-settings/status", None)]
+    assert [c for c in session.calls if c[0] == "GET"] == [("GET", "/llm-settings", None)]
     assert session.calls[0][0] == "GET", "the prior state must be read before the first write"
 
 

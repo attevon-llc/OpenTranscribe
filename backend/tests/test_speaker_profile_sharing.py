@@ -498,7 +498,7 @@ class TestListProfilesAPI:
 
         response = client.get("/api/speaker-profiles/profiles", headers=headers)
         assert response.status_code == 200
-        profiles = response.json()
+        profiles = response.json()["items"]
 
         shared_profile = next(
             (p for p in profiles if p["uuid"] == str(sharing_setup["profile_a"].uuid)),
@@ -521,7 +521,7 @@ class TestListProfilesAPI:
 
         response = client.get("/api/speaker-profiles/profiles", headers=headers)
         assert response.status_code == 200
-        profiles = response.json()
+        profiles = response.json()["items"]
 
         own_profile = next(
             (p for p in profiles if p["uuid"] == str(sharing_setup["profile_a"].uuid)),
@@ -544,7 +544,7 @@ class TestListProfilesAPI:
 
         response = client.get("/api/speaker-profiles/profiles", headers=headers)
         assert response.status_code == 200
-        profiles = response.json()
+        profiles = response.json()["items"]
 
         profile_uuids = [p["uuid"] for p in profiles]
         assert str(sharing_setup["profile_a"].uuid) not in profile_uuids

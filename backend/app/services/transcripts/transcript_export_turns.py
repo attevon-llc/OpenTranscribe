@@ -78,9 +78,9 @@ def masked_segments(
             if session is not None:
                 session.expunge(seg)
             try:
-                from app.services.redaction.service import RedactionService
+                from app.services.redaction import read_mask
 
-                text, _ = RedactionService.mask_segment(
+                text, _ = read_mask.mask_segment(
                     text,
                     seg.redactions or [],
                     seg.words,

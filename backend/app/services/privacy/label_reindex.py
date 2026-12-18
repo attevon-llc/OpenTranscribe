@@ -43,26 +43,15 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 
-from sqlalchemy import exists
-from sqlalchemy import or_
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core.enums import FileStatus
-from app.models.media import MediaFile
-from app.models.speaker import Speaker
 from app.models.system_settings import SystemSettings
-from app.models.transcript_segment import TranscriptSegment
 from app.services.live import voiceprint_events
+from app.services.privacy import label_reindex_queries
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.search.chunk_index_topology import all_alias
-from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
-from app.utils.speaker_labels import DEFAULT_SUGGESTION_CONFIDENCE_THRESHOLD
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
-from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -139,40 +128,10 @@ class ScopeOutcome:
 def files_labelled_by_voiceprints(
     db: Session, scope: ResyncScope, *, after_id: int = 0, limit: int = PAGE_SIZE
 ) -> list[tuple[int, str, int]]:
-    """``(id, uuid, owner)`` of completed files with a speaker a voiceprint names, in id order.
-
-    A file is affected when a speaker's ``identity_source`` is a voiceprint one, or when a
-    voiceprint SUGGESTION decides the label (a speaker with no name of its own).
-
-    Args:
-        db: Session, read only.
-        scope: Which files to consider.
-        after_id: Return only files with a larger id (the page cursor).
-        limit: Page size.
-    """
-    voice_named = exists().where(
-        Speaker.media_file_id == MediaFile.id,
-        or_(
-            Speaker.identity_source.in_(sorted(MACHINE_IDENTITY_SOURCES)),
-            (
-                Speaker.suggestion_source.in_(sorted(EMBEDDING_SUGGESTION_SOURCES))
-                & Speaker.suggested_name.isnot(None)
-                & (Speaker.suggested_name != "")
-                & (Speaker.confidence >= DEFAULT_SUGGESTION_CONFIDENCE_THRESHOLD)
-                & or_(Speaker.display_name.is_(None), Speaker.display_name == "")
-            ),
-        ),
+    """One page of the files a voiceprint names (``label_reindex_queries`` holds the statement)."""
+    return label_reindex_queries.files_labelled_by_voiceprints(
+        db, scope, after_id=after_id, limit=limit
     )
-    query = db.query(MediaFile.id, MediaFile.uuid, MediaFile.user_id).filter(
-        MediaFile.status == FileStatus.COMPLETED, MediaFile.id > after_id, voice_named
-    )
-    if scope.kind == "user":
-        query = query.filter(MediaFile.user_id == scope.user_id)
-    elif scope.kind == "organization":
-        query = query.filter(MediaFile.organization_id == scope.organization_id)
-    return [
-        (int(r[0]), str(r[1]), int(r[2])) for r in query.order_by(MediaFile.id).limit(limit).all()
-    ]
 
 
 # --- the pending record -------------------------------------------------------------------
@@ -197,18 +156,12 @@ def _scope_of(record: dict[str, Any]) -> ResyncScope:
 
 def _lock_pending(db: Session) -> SystemSettings:
     """The pending row, created empty if absent and locked until the caller commits."""
-    db.execute(
-        pg_insert(SystemSettings)
-        .values(
-            key=PENDING_KEY,
-            value="[]",
-            description="Voiceprint switch changes whose index relabelling is not finished",
-        )
-        .on_conflict_do_nothing(index_elements=[SystemSettings.key])
+    return label_reindex_queries.lock_setting(
+        db,
+        PENDING_KEY,
+        "[]",
+        "Voiceprint switch changes whose index relabelling is not finished",
     )
-    return db.execute(
-        select(SystemSettings).where(SystemSettings.key == PENDING_KEY).with_for_update()
-    ).scalar_one()
 
 
 def _parse(raw: str | None) -> list[dict[str, Any]]:
@@ -224,10 +177,7 @@ def _parse(raw: str | None) -> list[dict[str, Any]]:
 
 def read_pending(db: Session) -> list[dict[str, Any]]:
     """The scopes whose relabelling is not finished, oldest first (read only, no lock)."""
-    raw = db.execute(
-        select(SystemSettings.value).where(SystemSettings.key == PENDING_KEY)
-    ).scalar_one_or_none()
-    return _parse(raw)
+    return _parse(label_reindex_queries.setting_value(db, PENDING_KEY))
 
 
 def _write_pending(row: SystemSettings, records: list[dict[str, Any]]) -> None:
@@ -242,9 +192,7 @@ def _write_pending(row: SystemSettings, records: list[dict[str, Any]]) -> None:
 def _actor_username(db: Session, actor_user_id: int | None) -> str | None:
     if actor_user_id is None:
         return None
-    from app.models.user import User
-
-    return db.execute(select(User.email).where(User.id == actor_user_id)).scalar_one_or_none()
+    return label_reindex_queries.user_email(db, actor_user_id)
 
 
 def _audit(
@@ -475,20 +423,7 @@ def expected_speaker_labels(
         view = PrivacyView(db)
         view.preload_files(undecided)
         decisions.update({fid: view.voiceprints(fid).enabled for fid in undecided})
-    has_segments = exists().where(TranscriptSegment.speaker_id == Speaker.id)
-    rows = (
-        db.query(
-            Speaker.media_file_id,
-            Speaker.name,
-            Speaker.display_name,
-            Speaker.suggested_name,
-            Speaker.confidence,
-            Speaker.suggestion_source,
-            Speaker.identity_source,
-        )
-        .filter(Speaker.media_file_id.in_(file_ids), has_segments)
-        .all()
-    )
+    rows = label_reindex_queries.speaker_label_rows(db, file_ids)
     expected: dict[int, set[str]] = {fid: set() for fid in file_ids}
     for row in rows:
         file_id = int(row.media_file_id)

@@ -238,7 +238,7 @@ def test_email_config_list_reports_how_many_sources_use_each_config(
     response = client.get(f"{BASE}/email-configs", headers=super_admin_token_headers)
 
     assert response.status_code == status.HTTP_200_OK
-    by_uuid = {c["uuid"]: c for c in response.json()["configs"]}
+    by_uuid = {c["uuid"]: c for c in response.json()["items"]}
     assert by_uuid[str(config.uuid)]["linked_source_count"] == 2
     assert by_uuid[str(unused.uuid)]["linked_source_count"] == 0
 

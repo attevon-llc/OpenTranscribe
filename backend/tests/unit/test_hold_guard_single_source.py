@@ -30,6 +30,7 @@ _ORG_TAKEDOWN = (
 #: ``"<path under app/>"`` (the whole module) or ``"<path>::<function>"`` -> reason.
 ALLOWED: dict[str, str] = {
     "services/holds/hold_guard.py": "The module that answers 'is this file held' reads the flag by definition.",
+    "services/holds/hold_guard_queries.py": "The guard's statements: the flag and the hold rows it answers from.",
     "services/takedown/takedown_service.py::quarantine_file": _PLATFORM_TAKEDOWN,
     "services/takedown/takedown_service.py::release_file": _PLATFORM_TAKEDOWN,
     "services/takedown/takedown_authority.py::current_origin": _PLATFORM_TAKEDOWN,

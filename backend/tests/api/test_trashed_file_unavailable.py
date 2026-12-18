@@ -218,7 +218,7 @@ def test_profile_counts_and_cluster_members_drop_a_trashed_file(
     def counts() -> tuple[int, int]:
         response = client.get("/api/speaker-profiles/profiles", headers=user_token_headers)
         assert response.status_code == status.HTTP_200_OK, response.text
-        entry = next(p for p in response.json() if str(p["uuid"]) == str(profile.uuid))
+        entry = next(p for p in response.json()["items"] if str(p["uuid"]) == str(profile.uuid))
         return entry["media_count"], entry["instance_count"]
 
     def members() -> list[dict[str, object]]:

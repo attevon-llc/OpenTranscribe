@@ -65,6 +65,7 @@ from app.services.takedown.takedown_notices import notify_owner_release
 from app.services.takedown.takedown_notices import notify_owner_takedown
 from app.services.takedown.takedown_predicates import is_review_admin
 from app.services.takedown.takedown_predicates import quarantine_exempt
+from app.services.takedown.takedown_record_queries import is_quarantined
 
 __all__ = [
     "OWNER_RELEASE_EVENT",
@@ -144,7 +145,7 @@ def _quarantined_reader(db: Session, file_id: int) -> Callable[[], bool]:
 
     def _read() -> bool:
         try:
-            return bool(db.query(MediaFile.is_quarantined).filter(MediaFile.id == file_id).scalar())
+            return is_quarantined(db, file_id)
         finally:
             db.commit()
 

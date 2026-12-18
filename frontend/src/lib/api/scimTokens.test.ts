@@ -17,11 +17,21 @@ beforeEach(() => {
 
 describe('list', () => {
   it('returns every token, never including a plaintext value', async () => {
-    mockInstance.get.mockResolvedValue({
-      data: [{ uuid: 't1', name: 'CI', revoked_at: null }],
-    });
+    mockInstance.get
+      .mockResolvedValueOnce({
+        data: { items: [{ uuid: 't2', name: 'B', revoked_at: null }], next_cursor: 'c1' },
+      })
+      .mockResolvedValueOnce({
+        data: { items: [{ uuid: 't1', name: 'CI', revoked_at: null }], next_cursor: null },
+      });
     const tokens = await ScimTokensApi.list();
-    expect(mockInstance.get).toHaveBeenCalledWith('/admin/scim-tokens');
+    expect(mockInstance.get).toHaveBeenNthCalledWith(1, '/admin/scim-tokens', {
+      params: { limit: 100 },
+    });
+    expect(mockInstance.get).toHaveBeenNthCalledWith(2, '/admin/scim-tokens', {
+      params: { limit: 100, cursor: 'c1' },
+    });
+    expect(tokens.map((t) => t.uuid)).toEqual(['t2', 't1']);
     expect(tokens[0]).not.toHaveProperty('token');
   });
 });

@@ -13,8 +13,8 @@ from app.models.media import MediaFile
 from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass
+from app.services.redaction import read_mask
 from app.services.redaction.edit_guard import echoed_mask_fragments
-from app.services.redaction.service import RedactionService
 
 from .redaction_gate import _resolve_redaction_for_request
 
@@ -39,9 +39,7 @@ def refuse_masked_text_write(
         db, db_file, current_user, bypass=bypass, redact=True, organization_id=organization_id
     )
     stored = str(segment.text)
-    _, applied = RedactionService.mask_segment(
-        stored, segment.redactions, segment.words, cfg, set()
-    )
+    _, applied = read_mask.mask_segment(stored, segment.redactions, segment.words, cfg, set())
     echoed = echoed_mask_fragments(stored, new_text, applied, str(cfg.style))
     if echoed:
         raise HTTPException(

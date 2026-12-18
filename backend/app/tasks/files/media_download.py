@@ -16,10 +16,9 @@ from app.core.celery import celery_app
 from app.core.queues import DownloadPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import MediaFile
 from app.services.files.download_events import publish_download_event
 from app.services.files.download_events import release_download_prep_guard
-from app.services.files.file_availability import exclude_unavailable
+from app.services.files.file_task_queries import download_source
 from app.services.media.audio_extraction import NoAudioTrackError
 from app.services.media.video_processing_service import VideoProcessingService
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
@@ -61,12 +60,7 @@ def prepare_media_download_task(
         # escapes: the scope closes before any MinIO/ffmpeg work starts.
         with session_scope() as db:
             review_admin = is_review_admin(db, user_id)
-            row = exclude_unavailable(
-                db.query(
-                    MediaFile.uuid, MediaFile.filename, MediaFile.storage_path, MediaFile.live
-                ).filter(MediaFile.id == file_id),
-                include_quarantined=review_admin,
-            ).first()
+            row = download_source(db, file_id, include_quarantined=review_admin)
             if not row:
                 # A quarantined file falls into this branch too — deliberately
                 # indistinguishable from a deleted one, matching `is_unavailable`'s

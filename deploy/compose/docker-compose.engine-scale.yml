@@ -39,6 +39,7 @@
 # it (environment by name, volumes by container path). The image follows OT_ENGINE_IMAGE, which
 # engine-scale.sh exports for prod stacks so every slot runs the first engine's image.
 
+---
 x-engine-slot-env: &engine-slot-env
   OT_ENGINE__GPU__PROFILE: ${OT_ENGINE_GPU_PROFILE:-auto}
   # Unset stays unset (the profile decides), as in deploy/compose/docker-compose.engine-gpu.yml.
@@ -79,7 +80,7 @@ services:
             - driver: nvidia
               capabilities: [gpu]
               # Empty unless engine-scale.sh set it: Docker then refuses the slot loudly.
-              device_ids: ['${ENGINE_GPU_B_DEVICE_ID:-}']
+              device_ids: ["${ENGINE_GPU_B_DEVICE_ID:-}"]
 
   ot-engine-c:
     <<: *engine-slot
@@ -102,7 +103,7 @@ services:
             - driver: nvidia
               capabilities: [gpu]
               # Empty unless engine-scale.sh set it: Docker then refuses the slot loudly.
-              device_ids: ['${ENGINE_GPU_C_DEVICE_ID:-}']
+              device_ids: ["${ENGINE_GPU_C_DEVICE_ID:-}"]
 
   ot-engine-d:
     <<: *engine-slot
@@ -125,7 +126,7 @@ services:
             - driver: nvidia
               capabilities: [gpu]
               # Empty unless engine-scale.sh set it: Docker then refuses the slot loudly.
-              device_ids: ['${ENGINE_GPU_D_DEVICE_ID:-}']
+              device_ids: ["${ENGINE_GPU_D_DEVICE_ID:-}"]
 
   # Every engine client routes by the registry.
   backend:

@@ -18,6 +18,7 @@ from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
 
+from app.services.privacy import migration_scope_queries
 from app.services.privacy.policy import Layer
 from app.services.privacy.redact_view import PrivacyView
 
@@ -66,27 +67,17 @@ def summarize_migration_scopes(db: Session, user_id: int | None = None) -> Migra
         The summary. A scope whose policy cannot be read counts as forbidden (the policy
         fails closed), which is what the batch itself will do.
     """
-    from sqlalchemy import func
-
-    from app.core.enums import FileStatus
-    from app.models.media import MediaFile
-
-    query = db.query(MediaFile.user_id, MediaFile.organization_id, func.count()).filter(
-        MediaFile.status == FileStatus.COMPLETED
-    )
-    if user_id is not None:
-        query = query.filter(MediaFile.user_id == user_id)
-    rows = query.group_by(MediaFile.user_id, MediaFile.organization_id).all()
+    rows = migration_scope_queries.completed_files_by_scope(db, user_id)
 
     view = PrivacyView(db)
     files_total = files_skipped = scopes_skipped = 0
     layers: list[Layer] = []
     for owner, org, count in rows:
-        files_total += int(count)
-        decision = view.voiceprints_for_scope(int(owner), int(org) if org is not None else None)
+        files_total += count
+        decision = view.voiceprints_for_scope(owner, org)
         if decision.enabled:
             continue
-        files_skipped += int(count)
+        files_skipped += count
         scopes_skipped += 1
         if decision.locked_by is not None and decision.locked_by not in layers:
             layers.append(decision.locked_by)

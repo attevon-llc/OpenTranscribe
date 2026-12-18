@@ -23,6 +23,7 @@
 # the packaged compose file always asks for exactly what was loaded, in EITHER mode.
 # This file (the repo template) is never touched; only the packaged copy is.
 
+---
 services:
   postgres:
     pull_policy: never
@@ -130,7 +131,7 @@ services:
     pull_policy: never
     ports:
       # Same bind rules as deploy/compose/docker-compose.prod.yml (issue #1332).
-      - "${FRONTEND_BIND_HOST:-0.0.0.0}:${FRONTEND_PORT:-5173}:8080"  # Production NGINX port
+      - "${FRONTEND_BIND_HOST:-0.0.0.0}:${FRONTEND_PORT:-5173}:8080" # Production NGINX port
     environment:
       - NODE_ENV=production
     healthcheck:
@@ -148,7 +149,7 @@ services:
 
   docs:
     image: davidamacey/opentranscribe-docs:latest
-    pull_policy: never  # Use pre-loaded image — no internet required
+    pull_policy: never # Use pre-loaded image — no internet required
     ports:
       - "${DOCS_BIND_HOST:-127.0.0.1}:${DOCS_PORT:-5183}:8080"
 
@@ -157,7 +158,7 @@ services:
   # This overlay only provides offline-specific settings (image, pull_policy, paths)
   celery-worker-gpu-scaled:
     image: davidamacey/opentranscribe-backend:latest
-    pull_policy: never  # Use pre-loaded images (no network access)
+    pull_policy: never # Use pre-loaded images (no network access)
     volumes:
       # Offline: Use absolute paths for airgapped systems
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface

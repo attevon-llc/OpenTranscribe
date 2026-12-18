@@ -5,7 +5,6 @@ import axiosInstance from '$lib/axios';
 import { invalidateAuthMethods } from '$stores/auth/auth';
 
 export interface AuthConfigResponse {
-  id: number;
   uuid: string;
   config_key: string;
   config_value: string | null;
@@ -32,7 +31,6 @@ export interface AuthConfigAuditPage {
 }
 
 export interface AuthConfigAuditResponse {
-  id: number;
   uuid: string;
   config_key: string;
   /** Already redacted server-side for sensitive keys — render as received. */

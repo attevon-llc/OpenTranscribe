@@ -222,6 +222,53 @@ Volumes are named after their claim kind; volumesFor emits each volume once.
       {{- end }}
 {{- end -}}
 
+{{/* The scratch keys of every pod that runs the backend image. */}}
+{{- define "opentranscribe.backendScratch" -}}
+{{- list "tmp" "apptemp" "usercache" | toJson -}}
+{{- end -}}
+
+{{/*
+Writable scratch for read-only root filesystems: one emptyDir per path, named scratch-<key>.
+Keys and the paths each image writes at runtime (evidence per key):
+  tmp         /tmp: temp files, the Celery metrics multiprocess dir (tempfile.mkdtemp), the beat schedule
+  apptemp     /app/temp: settings.TEMP_DIR of the backend image (downloads, stitched media)
+  usercache   /home/appuser/.cache: yt-dlp and library caches; the huggingface mount sits inside it
+  nginxcache  /var/cache/nginx: nginx's client-body and proxy temp paths
+  run         /run: nginx.pid (/var/run is a symlink to it)
+  nginxconf   /etc/nginx/conf.d: the official image renders its templates here at start
+  flowerauth  /etc/nginx/flower-auth: 15-flower-basic-auth.sh writes authorization.conf at start
+  pgrun       /var/run/postgresql: the Unix socket and lock file
+*/}}
+{{- define "opentranscribe.scratchPaths" -}}
+{{- dict
+  "tmp" "/tmp"
+  "apptemp" "/app/temp"
+  "usercache" "/home/appuser/.cache"
+  "nginxcache" "/var/cache/nginx"
+  "run" "/run"
+  "nginxconf" "/etc/nginx/conf.d"
+  "flowerauth" "/etc/nginx/flower-auth"
+  "pgrun" "/var/run/postgresql"
+  | toJson -}}
+{{- end -}}
+
+{{/* volumeMounts of the scratch emptyDirs for a list of keys. Context: list of keys */}}
+{{- define "opentranscribe.scratchMounts" -}}
+{{- $paths := include "opentranscribe.scratchPaths" . | fromJson -}}
+{{- range . }}
+- name: scratch-{{ . }}
+  mountPath: {{ get $paths . }}
+{{- end }}
+{{- end -}}
+
+{{/* The scratch emptyDir volumes for a list of keys. Context: list of keys */}}
+{{- define "opentranscribe.scratchVolumes" -}}
+{{- range . }}
+- name: scratch-{{ . }}
+  emptyDir: {}
+{{- end }}
+{{- end -}}
+
 {{- define "opentranscribe.secretFilesMount" -}}
 - name: secret-files
   mountPath: /run/secrets

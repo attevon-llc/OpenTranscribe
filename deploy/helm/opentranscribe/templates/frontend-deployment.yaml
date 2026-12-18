@@ -36,8 +36,12 @@ spec:
               value: {{ printf ".%s.svc.cluster.local" .Release.Namespace | quote }}
           {{- include "opentranscribe.probes" (dict "start" 30 "period" 10 "timeout" 5 "retries" 5 "handler" (dict "httpGet" (dict "path" "/" "port" "http"))) | nindent 10 }}
           securityContext:
-            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "frontend" }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          volumeMounts:
+            {{- include "opentranscribe.scratchMounts" (list "tmp" "nginxcache" "run" "nginxconf" "flowerauth") | nindent 12 }}
+      volumes:
+        {{- include "opentranscribe.scratchVolumes" (list "tmp" "nginxcache" "run" "nginxconf" "flowerauth") | nindent 8 }}

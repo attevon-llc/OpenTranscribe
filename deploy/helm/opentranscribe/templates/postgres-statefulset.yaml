@@ -47,7 +47,7 @@ spec:
               value: /var/lib/postgresql/data/pgdata
           {{- include "opentranscribe.probes" (dict "start" 60 "period" 5 "timeout" 5 "retries" 10 "handler" (dict "exec" (dict "command" (list "sh" "-c" "pg_isready -U \"$POSTGRES_USER\"")))) | nindent 10 }}
           securityContext:
-            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "postgres" }}
           resources:
             {{- toYaml . | nindent 12 }}
@@ -55,6 +55,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
+            {{- include "opentranscribe.scratchMounts" (list "tmp" "pgrun") | nindent 12 }}
+      volumes:
+        {{- include "opentranscribe.scratchVolumes" (list "tmp" "pgrun") | nindent 8 }}
   volumeClaimTemplates:
     - metadata:
         name: data

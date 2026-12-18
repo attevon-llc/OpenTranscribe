@@ -64,7 +64,13 @@ _CALLER_EXCLUDED = (
     '/perf/',
 )  # tools that test routes call nothing
 _CONST = re.compile(r'\b([A-Za-z_]\w*)\s*(?::[^=\n]+)?=\s*(["\'`])(/[^"\'`]*)\2')
-_LITERAL = re.compile(r'(["\'`])((?:\\.|(?!\1).)*)\1')
+# A quoted string stays on its line. A template may break only inside a ``${...}`` placeholder,
+# which is the one place a formatter re-wraps it.
+_LITERAL = re.compile(
+    r"""(["'])(?P<quoted>(?:\\.|(?!\1)[^\n])*)\1|`(?P<template>(?:\\.|\$\{[^`{}]*\}|[^`\n])*)`"""
+)
+_OPENERS = {')': '(', ']': '[', '}': '{'}
+_CALL_SPAN = 600  # characters of one call read on each side of its URL literal
 _PLACEHOLDER_REF = re.compile(r'\$\{(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*)\}')
 _PLACEHOLDER = re.compile(r'\$\{[^}]*\}|\$\w+|\{[^}/]*\}|<[^>/]*>|(?<=/):\w+')
 
@@ -229,13 +235,71 @@ class _Named:
         return credited
 
 
-def _literal_method(line: str, start: int) -> str | None:
-    """The HTTP verb a literal is the URL of: ``axios.get(<literal>`` or ``method: 'post'``."""
-    if m := _VERB_CALL.search(line[:start]):
-        return m[1].upper()
-    if m := _VERB_OPTION.search(line):
-        return m[1].upper()
+def _enclosing(text: str, start: int, end: int) -> str | None:
+    """The arguments of the call, or the object literal, a literal at ``start:end`` sits in."""
+    depth: list[str] = []
+    opener = -1
+    for i in range(start - 1, max(start - _CALL_SPAN, 0) - 1, -1):
+        ch = text[i]
+        if ch in _OPENERS:
+            depth.append(_OPENERS[ch])
+        elif ch in '([{':
+            if not depth:
+                opener = i
+                break
+            if depth.pop() != ch:
+                return None
+    if opener < 0:
+        return None
+    if text[opener] == '{' and text[max(opener - 80, 0) : opener].rstrip()[-1:] not in tuple(
+        '(,=:['
+    ):
+        return None  # a block of statements, not an object literal
+    close = {v: k for k, v in _OPENERS.items()}[text[opener]]
+    for i in range(end, min(end + _CALL_SPAN, len(text))):
+        ch = text[i]
+        if ch in '([{':
+            depth.append(ch)
+        elif ch in _OPENERS:
+            if not depth:
+                return text[opener:i] if ch == close else None
+            if depth.pop() != _OPENERS[ch]:
+                return None
     return None
+
+
+def _literal_method(text: str, start: int, end: int) -> str | None:
+    """The HTTP verb a literal is the URL of: ``axios.get(<literal>`` or ``method: 'post'``.
+
+    The verb is read from the whole call, which a formatter may spread over several lines.
+    """
+    if m := _VERB_CALL.search(text, max(start - _CALL_SPAN, 0), start):
+        return m[1].upper()
+    line_start = text.rfind('\n', 0, start) + 1
+    line_end = text.find('\n', end)
+    line = text[line_start : len(text) if line_end < 0 else line_end]
+    for scope in (_enclosing(text, start, end), line):
+        if scope and (m := _VERB_OPTION.search(scope)):
+            return m[1].upper()
+    return None
+
+
+def _frontend_literals(text: str, named: _Named) -> None:
+    """Record every string and template literal of one frontend file."""
+    line_consts: list[tuple[int, str, str]] = []
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        line_consts.extend((offset, m[1], m[3]) for m in _CONST.finditer(line))
+        offset += len(line)
+    consts: dict[str, list[str]] = {}
+    pending = iter(line_consts)
+    nxt = next(pending, None)
+    for lit in _LITERAL.finditer(text):
+        while nxt and nxt[0] <= lit.start():
+            consts[nxt[1]] = [nxt[2]]  # the nearest definition on this line or above it
+            nxt = next(pending, None)
+        body = lit['quoted'] if lit['template'] is None else lit['template']
+        named.add_literal(body, consts, _literal_method(text, lit.start(), lit.end()))
 
 
 def called_paths(root: Path, roots: tuple[str, ...]) -> _Named:
@@ -247,12 +311,7 @@ def called_paths(root: Path, roots: tuple[str, ...]) -> _Named:
         if 'generated' not in p.parts and '.test.' not in p.name and 'test-mocks' not in p.parts
     ]
     for path in frontend:
-        consts: dict[str, list[str]] = {}
-        for line in _read(path).splitlines():
-            for m in _CONST.finditer(line):
-                consts[m[1]] = [m[3]]  # the nearest preceding definition
-            for lit in _LITERAL.finditer(line):
-                named.add_literal(lit[2], consts, _literal_method(line, lit.start()))
+        _frontend_literals(_read(path), named)
     token = re.compile(_API_TOKEN.format(roots='|'.join(roots)))
     others = [
         p

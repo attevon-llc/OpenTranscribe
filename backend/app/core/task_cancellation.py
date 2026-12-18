@@ -203,6 +203,7 @@ def request_cancel(task_id: str, file_uuid: str) -> bool:
             CANCEL_KEY.format(task_id=task_id), _cancel_ttl_seconds(), file_uuid or "1"
         )
         return True
+    # Fails to False, and False means no cooperative stop is pending; the caller marks the file cancelled and logs that.
     except Exception as e:
         logger.error(
             "Could not arm the cooperative cancellation for task %s (file %s): %s",

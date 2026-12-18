@@ -41,10 +41,10 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
 from app.core.auth_types import AUTH_TYPE_LOCAL
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_USER
 from app.models.user import User
 from app.services.accounts.account_security_service import notify_email_changed
 from app.services.accounts.account_security_service import revoke_all_sessions

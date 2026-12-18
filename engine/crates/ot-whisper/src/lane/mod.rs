@@ -34,7 +34,7 @@ pub use device::{
 };
 pub use driver::{Advance, Done, LaneConfig, Rejected, WhisperLane};
 pub use gate::{Gate, OpenGate};
-pub use state::{LaneLayout, LaneShape};
+pub use state::LaneShape;
 
 use thiserror::Error;
 

@@ -25,12 +25,12 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.auth import service_token_format
-from app.auth.roles import ROLE_USER
 from app.core.auth_types import AUTH_TYPE_SERVICE
 from app.core.auth_types import EXTERNAL_AUTH_NO_PASSWORD
 from app.core.constants.accounts import SERVICE_TOKEN_EXPIRING_SOON_DAYS
 from app.core.exceptions import ConflictError
 from app.core.exceptions import ResourceNotFoundError
+from app.core.role_names import ROLE_USER
 from app.core.service_scopes import ServiceTokenStatus
 from app.models.service_token import ServiceToken
 from app.models.user import User

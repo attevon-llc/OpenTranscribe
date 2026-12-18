@@ -299,7 +299,10 @@ pub(crate) fn data_to_json(data: &Data) -> Value {
 /// # Errors
 ///
 /// A refused type, or an integer out of its type's range.
-pub fn data_from_contents(datatype: Datatype, c: pb::InferTensorContents) -> Result<Data, String> {
+pub(crate) fn data_from_contents(
+    datatype: Datatype,
+    c: pb::InferTensorContents,
+) -> Result<Data, String> {
     refuse_half(datatype)?;
     Ok(match datatype {
         Datatype::Bool => Data::Bool(c.bool_contents),
@@ -334,7 +337,7 @@ fn le<const N: usize>(chunk: &[u8]) -> [u8; N] {
 /// # Errors
 ///
 /// A buffer whose length is not a whole number of elements, or a malformed BYTES element.
-pub fn data_from_raw(datatype: Datatype, raw: &[u8]) -> Result<Data, String> {
+pub(crate) fn data_from_raw(datatype: Datatype, raw: &[u8]) -> Result<Data, String> {
     refuse_half(datatype)?;
     let Some(width) = datatype.width() else {
         return bytes_from_raw(raw).map(Data::Bytes);
@@ -410,7 +413,7 @@ fn bytes_from_raw(mut raw: &[u8]) -> Result<Vec<Vec<u8>>, String> {
 
 /// The typed gRPC `contents` of `data`.
 #[must_use]
-pub fn data_to_contents(datatype: Datatype, data: &Data) -> pb::InferTensorContents {
+pub(crate) fn data_to_contents(datatype: Datatype, data: &Data) -> pb::InferTensorContents {
     let mut c = pb::InferTensorContents::default();
     match data {
         Data::Bool(v) => c.bool_contents.clone_from(v),

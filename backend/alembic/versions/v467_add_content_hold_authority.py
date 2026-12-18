@@ -117,8 +117,10 @@ ALTER TABLE content_hold DROP COLUMN IF EXISTS authority;
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

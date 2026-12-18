@@ -1,6 +1,6 @@
 """Cross-recording speaker surfaces judge every occurrence by its OWN file's voiceprint switch.
 
-The cross-media list, its two admin debug twins and the speaker media preview used to match
+The cross-media list and the speaker media preview used to match
 and print the raw ``profile_id`` / ``display_name`` columns. With voiceprints off, a person's
 named speaker then listed files that only a voiceprint link connected (with the match
 confidence), and a voiceprint-named speaker showed the profile it had been linked to. Each hiding
@@ -14,12 +14,11 @@ import uuid as uuid_pkg
 import pytest
 
 import app.core.constants.privacy as privacy_constants
-from app.api.endpoints.speakers import speakers_debug
-from app.api.endpoints.speakers import speakers_merge
 from app.api.endpoints.speakers import speakers_occurrences
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
+from app.services.speakers import speaker_merge_steps
 from app.tasks.speakers import speaker_merge_task
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
@@ -218,104 +217,6 @@ def test_the_media_preview_keeps_a_persons_name_while_off(as_owner):
     assert r.json()["speaker_name"] == "Alice"
 
 
-def test_the_admin_name_debug_route_does_not_match_a_voiceprint_made_name_while_off(
-    client, admin_token_headers, db_session, admin_user
-):
-    human, machine, _, f_machine = _pair(db_session, admin_user)
-    _off(db_session, admin_user)
-
-    r = client.get(
-        "/api/speakers/debug/cross-media-by-name",
-        params={"speaker_name": "Alice"},
-        headers=_headers(admin_token_headers),
-    )
-
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["speakers_found"] == 1, "only the person-made Alice matches"
-    only = body["cross_media_results"][0]
-    assert only["speaker_id"] == human.id
-    assert {o["speaker_id"] for o in only["occurrences"]} == {human.id}
-    assert machine.id not in {o["speaker_id"] for o in only["occurrences"]}
-
-
-def test_the_admin_name_debug_route_lists_both_while_on(
-    client, admin_token_headers, db_session, admin_user
-):
-    human, machine, _, _ = _pair(db_session, admin_user)
-
-    r = client.get(
-        "/api/speakers/debug/cross-media-by-name",
-        params={"speaker_name": "Alice"},
-        headers=_headers(admin_token_headers),
-    )
-
-    body = r.json()
-    assert body["speakers_found"] == 2
-    ids = {o["speaker_id"] for res in body["cross_media_results"] for o in res["occurrences"]}
-    assert ids == {human.id, machine.id}
-
-
-def test_the_admin_data_debug_route_withholds_a_voiceprint_name_link_and_confidence_while_off(
-    client, admin_token_headers, db_session, admin_user, monkeypatch
-):
-    human, machine, _, _ = _pair(db_session, admin_user)
-    monkeypatch.setattr(speakers_debug, "_collect_index_debug_documents", lambda uid: {})
-    _off(db_session, admin_user)
-
-    r = client.get("/api/speakers/debug/cross-media-data", headers=_headers(admin_token_headers))
-
-    assert r.status_code == 200, r.text
-    by_id = {s["id"]: s for s in r.json()["speakers"]}
-    assert by_id[machine.id]["display_name"] is None
-    assert by_id[machine.id]["profile_id"] is None
-    assert by_id[machine.id]["confidence"] is None
-    assert by_id[machine.id]["verified"] is False
-    assert by_id[human.id]["display_name"] == "Alice", "a person's name stays"
-    assert by_id[human.id]["profile_id"] == human.profile_id
-
-
-def test_the_admin_data_debug_route_blanks_the_index_names_of_withheld_speakers(
-    client, admin_token_headers, db_session, admin_user, monkeypatch
-):
-    human, machine, _, _ = _pair(db_session, admin_user)
-    docs = {
-        "opensearch_speakers": [
-            {"speaker_id": machine.id, "display_name": "Alice", "profile_id": machine.profile_id},
-            {"speaker_id": human.id, "display_name": "Alice", "profile_id": human.profile_id},
-        ],
-        "opensearch_profiles": [],
-    }
-    monkeypatch.setattr(speakers_debug, "_collect_index_debug_documents", lambda uid: docs)
-    _off(db_session, admin_user)
-
-    r = client.get("/api/speakers/debug/cross-media-data", headers=_headers(admin_token_headers))
-
-    shown = {d["speaker_id"]: d for d in r.json()["opensearch_speakers"]}
-    assert shown[machine.id]["display_name"] is None and shown[machine.id]["profile_id"] is None
-    assert shown[human.id]["display_name"] == "Alice"
-
-
-def test_the_admin_data_debug_route_keeps_the_name_a_person_gave_a_machine_linked_speaker(
-    client, admin_token_headers, db_session, admin_user, monkeypatch
-):
-    _, linked, _, _ = _pair(db_session, admin_user, machine_source="voiceprint_link")
-    docs = {
-        "opensearch_speakers": [
-            {"speaker_id": linked.id, "display_name": "Alice", "profile_id": linked.profile_id}
-        ],
-        "opensearch_profiles": [],
-    }
-    monkeypatch.setattr(speakers_debug, "_collect_index_debug_documents", lambda uid: docs)
-    _off(db_session, admin_user)
-
-    r = client.get("/api/speakers/debug/cross-media-data", headers=_headers(admin_token_headers))
-
-    (doc,) = r.json()["opensearch_speakers"]
-    assert doc["display_name"] == "Alice", "the person's name stays; only the machine link goes"
-    assert doc["profile_id"] is None
-
-
 @pytest.fixture
 def merge_events(monkeypatch) -> list[dict]:
     """Stand in for everything the merge task does after reading its plan; returns the events."""
@@ -323,10 +224,10 @@ def merge_events(monkeypatch) -> list[dict]:
 
     sent: list[dict] = []
     for name in ("_clear_speaker_video_cache", "_update_opensearch_speaker_merge"):
-        monkeypatch.setattr(speakers_merge, name, lambda *a, **k: None)
-    monkeypatch.setattr(speakers_merge, "_merge_speaker_embeddings", lambda *a, **k: None)
-    monkeypatch.setattr(speakers_merge, "_reconcile_speakers_after_merge", lambda *a, **k: [])
-    monkeypatch.setattr(speakers_merge, "_refresh_analytics_after_merge", lambda *a, **k: None)
+        monkeypatch.setattr(speaker_merge_steps, name, lambda *a, **k: None)
+    monkeypatch.setattr(speaker_merge_steps, "_merge_speaker_embeddings", lambda *a, **k: None)
+    monkeypatch.setattr(speaker_merge_steps, "_reconcile_speakers_after_merge", lambda *a, **k: [])
+    monkeypatch.setattr(speaker_merge_steps, "_refresh_analytics_after_merge", lambda *a, **k: None)
     monkeypatch.setattr(
         speaker_merge_task, "session_scope", lambda: contextlib.nullcontext(object())
     )
@@ -336,7 +237,7 @@ def merge_events(monkeypatch) -> list[dict]:
         sent.append(data)
         return True
 
-    monkeypatch.setattr("app.utils.websocket_notify.send_ws_event_for_file", record)
+    monkeypatch.setattr("app.services.notifications.file_ws_event.send_ws_event_for_file", record)
     return sent
 
 

@@ -14,7 +14,6 @@ from app.services.ingest_artifacts.provenance import KIND_SEGMENT_IDS
 from app.services.ingest_artifacts.provenance import PROVENANCE_KINDS
 from app.services.ingest_artifacts.provenance import ProvenanceError
 from app.services.ingest_artifacts.provenance import char_range_provenance
-from app.services.ingest_artifacts.provenance import provenance_timespan
 from app.services.ingest_artifacts.provenance import segment_provenance
 from app.services.ingest_artifacts.provenance import validate_provenance
 
@@ -42,12 +41,13 @@ def test_the_transcript_arm_carries_real_timestamps_not_zero():
     payload = segment_provenance([4], 137.456, 149.2)
     assert payload["start_time"] == pytest.approx(137.46)
     assert payload["end_time"] == pytest.approx(149.2)
-    assert provenance_timespan(payload) == (137.46, 149.2)
 
 
-def test_the_document_arm_has_no_timespan_so_stage_4_must_not_fake_one():
-    """``None`` is the signal for a file-level citation, not a 0:00 deep link."""
-    assert provenance_timespan(char_range_provenance(100, 240, page=4)) is None
+def test_the_document_arm_carries_no_timestamp_so_a_citation_must_not_fake_one():
+    """A char_range digest has no ``start_time``: a file-level citation, not a 0:00 deep link."""
+    payload = char_range_provenance(100, 240, page=4)
+    assert "start_time" not in payload
+    assert "end_time" not in payload
 
 
 def test_page_is_omitted_rather_than_null_when_the_parser_has_none():

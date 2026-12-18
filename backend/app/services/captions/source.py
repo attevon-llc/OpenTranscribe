@@ -10,7 +10,7 @@ and every SRT/WebVTT download apply the same two rules:
   rather than falling back to the original. Nothing is written to the ORM objects: the
   masked text lives only in the returned :class:`CaptionSegment`, so a caller holding a
   committing session (both export workers) can never flush it back.
-- **Speaker names.** ``utils.speaker_labels.canonical_speaker_label_for_row``: a name a
+- **Speaker names.** ``services.privacy.redact_view.canonical_speaker_label_for_row``: a name a
   human typed or verified, else a voiceprint match at >= 0.75, else the diarizer's
   placeholder. Never an LLM guess. A placeholder (``SPEAKER_03``) can be rendered
   through a localised template (``"Speaker {number}"``) supplied by the caller.
@@ -28,7 +28,7 @@ from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.captions.model import CaptionSegment
 from app.services.privacy.redact_view import PrivacyView
-from app.utils.speaker_labels import canonical_speaker_label_for_row
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
 if TYPE_CHECKING:
     from app.core.redaction_config import EffectiveRedactionConfig

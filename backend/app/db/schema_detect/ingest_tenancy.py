@@ -2,8 +2,8 @@
 
 The erasure ledger, file facts, recorded-date provenance, redaction coverage, overlap timing,
 the super-admin link flag, tenant-owned tags/collections/names, duration provenance,
-support-access grants and the per-file transcription request. ``matches_v389`` and
-``matches_v433`` are the shared fingerprints the newer arms build on.
+support-access grants and the per-file transcription request. ``matches_v433`` is the
+shared fingerprint the newer arms build on.
 
 ``probe()`` issues this era's queries in the order the ladder always has; ``ARMS`` is this
 era's slice of the newest-first ladder (``ladder.py``).
@@ -14,12 +14,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.db.schema_detect.cloud_seams import matches_v376
+from app.db.schema_detect._chain import Step
+from app.db.schema_detect._chain import chain_arms
+from app.db.schema_detect._chain import chain_matcher
+from app.db.schema_detect.auth_identity import matches_v388
 
 if TYPE_CHECKING:
     from app.db.schema_detect.catalog import Catalog
     from app.db.schema_detect.ladder import Arm
-    from app.db.schema_detect.ladder import SchemaFacts
 
 
 @dataclass(frozen=True)
@@ -109,196 +111,38 @@ def probe(cat: Catalog, tables: list[str]) -> IngestTenancyFacts:
     )
 
 
-# v389: same as v388 plus the erasure ledger. Purely additive, so — like v388 over
-# v387 — the older arm needs no `not has_erasure_ledger` exclusion: this arm is
-# strictly more specific and the ladder returns the FIRST match.
-#
-# Bound to a name rather than inlined four times: v390-v392 are each v389's
-# fingerprint plus one more probe, and a copy-pasted 30-term conjunction is a place
-# for them to drift apart silently.
-def matches_v389(f: SchemaFacts) -> bool:
-    return (
-        matches_v376(f)
-        and f.auth.has_auth_type_check
-        and f.auth.has_user_invitation
-        and f.auth.has_group_mapping
-        and f.auth.has_membership_source
-        and not f.auth.has_legacy_oidc_config_keys
-        and f.auth.has_oidc_subject
-        and f.auth.has_oidc_user_refresh_token
-        and f.auth.has_session_id_token
-        and f.auth.has_user_approval_status
-        and f.auth.has_approval_status_check
-        and f.auth.has_scim_token
-        and f.auth.has_proxy_group_source
-        and f.auth.has_saml_subject
-        and f.auth.has_saml_auth_type_check
-        and f.auth.has_chat_reasoning_content
-        and not f.auth.has_orphan_tables
-        and f.auth.has_tag_share
-        and f.auth.has_actor_fk_set_null
-        and f.auth.has_tag_share_type_check
-        and not f.auth.has_legacy_role_check
-        and f.auth.has_user_group_org
-        and f.tenancy.has_erasure_ledger
-    )
-
-
-def matches_v433(f: SchemaFacts) -> bool:
-    return (
-        matches_v389(f)
-        and f.tenancy.has_file_facts
-        and f.tenancy.has_recorded_date_provenance
-        and f.tenancy.has_redaction_coverage
-        and f.tenancy.has_overlap_timing_columns
-        and f.tenancy.has_platform_super_admin_link_authorized
-        and f.tenancy.has_tag_org_unique
-        and f.tenancy.has_media_playback_path
-        and f.tenancy.has_collection_org_unique
-        and f.tenancy.has_speaker_profile_tenant_unique
-        and f.tenancy.has_duration_source
-        and f.tenancy.has_support_access_grant
-        and f.tenancy.has_requested_options
-    )
-
-
-ARMS: tuple[Arm, ...] = (
-    # v433: same as v432 plus the requested per-file transcription options.
-    (lambda f: matches_v433(f), "v433_add_requested_transcription_options"),
-    # v432: same as v431 plus the support-access tables.
+# Each arm is v388's fingerprint plus every step up to its own, so a step lists only what its
+# revision adds. Every revision here only adds, so the older arm needs no exclusion of the
+# newer one: the newer arm is strictly more specific and the ladder returns the FIRST match.
+_STEPS: tuple[Step, ...] = (
+    ("v389_add_erasure_ledger", (lambda f: f.tenancy.has_erasure_ledger,)),
+    ("v390_add_file_facts", (lambda f: f.tenancy.has_file_facts,)),
     (
-        lambda f: (
-            matches_v389(f)
-            and f.tenancy.has_file_facts
-            and f.tenancy.has_recorded_date_provenance
-            and f.tenancy.has_redaction_coverage
-            and f.tenancy.has_overlap_timing_columns
-            and f.tenancy.has_platform_super_admin_link_authorized
-            and f.tenancy.has_tag_org_unique
-            and f.tenancy.has_media_playback_path
-            and f.tenancy.has_collection_org_unique
-            and f.tenancy.has_speaker_profile_tenant_unique
-            and f.tenancy.has_duration_source
-            and f.tenancy.has_support_access_grant
-        ),
-        "v432_support_access_grant",
-    ),
-    # v431: same as v430 plus media_file.duration_source.
-    (
-        lambda f: (
-            matches_v389(f)
-            and f.tenancy.has_file_facts
-            and f.tenancy.has_recorded_date_provenance
-            and f.tenancy.has_redaction_coverage
-            and f.tenancy.has_overlap_timing_columns
-            and f.tenancy.has_platform_super_admin_link_authorized
-            and f.tenancy.has_tag_org_unique
-            and f.tenancy.has_media_playback_path
-            and f.tenancy.has_collection_org_unique
-            and f.tenancy.has_speaker_profile_tenant_unique
-            and f.tenancy.has_duration_source
-        ),
-        "v431_add_media_duration_provenance",
-    ),
-    # v430: same as v422 plus the per-tenant speaker/vocabulary uniqueness.
-    (
-        lambda f: (
-            matches_v389(f)
-            and f.tenancy.has_file_facts
-            and f.tenancy.has_recorded_date_provenance
-            and f.tenancy.has_redaction_coverage
-            and f.tenancy.has_overlap_timing_columns
-            and f.tenancy.has_platform_super_admin_link_authorized
-            and f.tenancy.has_tag_org_unique
-            and f.tenancy.has_media_playback_path
-            and f.tenancy.has_collection_org_unique
-            and f.tenancy.has_speaker_profile_tenant_unique
-        ),
-        "v430_per_tenant_speaker_and_vocab_names",
-    ),
-    # v422: same as v421 plus the per-tenant collection uniqueness.
-    (
-        lambda f: (
-            matches_v389(f)
-            and f.tenancy.has_file_facts
-            and f.tenancy.has_recorded_date_provenance
-            and f.tenancy.has_redaction_coverage
-            and f.tenancy.has_overlap_timing_columns
-            and f.tenancy.has_platform_super_admin_link_authorized
-            and f.tenancy.has_tag_org_unique
-            and f.tenancy.has_media_playback_path
-            and f.tenancy.has_collection_org_unique
-        ),
-        "v422_add_collection_tenancy",
-    ),
-    # v421: same as v420 plus media_file.playback_path.
-    (
-        lambda f: (
-            matches_v389(f)
-            and f.tenancy.has_file_facts
-            and f.tenancy.has_recorded_date_provenance
-            and f.tenancy.has_redaction_coverage
-            and f.tenancy.has_overlap_timing_columns
-            and f.tenancy.has_platform_super_admin_link_authorized
-            and f.tenancy.has_tag_org_unique
-            and f.tenancy.has_media_playback_path
-        ),
-        "v421_add_media_playback_path",
-    ),
-    # v420: same as v397 plus the per-tenant tag uniqueness.
-    (
-        lambda f: (
-            matches_v389(f)
-            and f.tenancy.has_file_facts
-            and f.tenancy.has_recorded_date_provenance
-            and f.tenancy.has_redaction_coverage
-            and f.tenancy.has_overlap_timing_columns
-            and f.tenancy.has_platform_super_admin_link_authorized
-            and f.tenancy.has_tag_org_unique
-        ),
-        "v420_add_tag_organization_id",
-    ),
-    # v397: same as v393 plus user.platform_super_admin_link_authorized.
-    (
-        lambda f: (
-            matches_v389(f)
-            and f.tenancy.has_file_facts
-            and f.tenancy.has_recorded_date_provenance
-            and f.tenancy.has_redaction_coverage
-            and f.tenancy.has_overlap_timing_columns
-            and f.tenancy.has_platform_super_admin_link_authorized
-        ),
-        "v397_add_platform_super_admin_link_authorized",
-    ),
-    # v393: same as v392 plus file_pipeline_timing's transcribe/diarize overlap markers.
-    (
-        lambda f: (
-            matches_v389(f)
-            and f.tenancy.has_file_facts
-            and f.tenancy.has_recorded_date_provenance
-            and f.tenancy.has_redaction_coverage
-            and f.tenancy.has_overlap_timing_columns
-        ),
-        "v393_add_overlap_timing_columns",
-    ),
-    # v392: same as v391 plus the redaction-coverage column.
-    (
-        lambda f: (
-            matches_v389(f)
-            and f.tenancy.has_file_facts
-            and f.tenancy.has_recorded_date_provenance
-            and f.tenancy.has_redaction_coverage
-        ),
-        "v392_add_redaction_coverage",
-    ),
-    # v391: same as v390 plus the recorded-date provenance rule.
-    (
-        lambda f: (
-            matches_v389(f) and f.tenancy.has_file_facts and f.tenancy.has_recorded_date_provenance
-        ),
         "v391_add_recorded_date_provenance",
+        (lambda f: f.tenancy.has_recorded_date_provenance,),
     ),
-    # v390: same as v389 plus the ingest-artifacts sidecar.
-    (lambda f: matches_v389(f) and f.tenancy.has_file_facts, "v390_add_file_facts"),
-    (lambda f: matches_v389(f), "v389_add_erasure_ledger"),
+    ("v392_add_redaction_coverage", (lambda f: f.tenancy.has_redaction_coverage,)),
+    ("v393_add_overlap_timing_columns", (lambda f: f.tenancy.has_overlap_timing_columns,)),
+    (
+        "v397_add_platform_super_admin_link_authorized",
+        (lambda f: f.tenancy.has_platform_super_admin_link_authorized,),
+    ),
+    ("v420_add_tag_organization_id", (lambda f: f.tenancy.has_tag_org_unique,)),
+    ("v421_add_media_playback_path", (lambda f: f.tenancy.has_media_playback_path,)),
+    ("v422_add_collection_tenancy", (lambda f: f.tenancy.has_collection_org_unique,)),
+    (
+        "v430_per_tenant_speaker_and_vocab_names",
+        (lambda f: f.tenancy.has_speaker_profile_tenant_unique,),
+    ),
+    ("v431_add_media_duration_provenance", (lambda f: f.tenancy.has_duration_source,)),
+    ("v432_support_access_grant", (lambda f: f.tenancy.has_support_access_grant,)),
+    (
+        "v433_add_requested_transcription_options",
+        (lambda f: f.tenancy.has_requested_options,),
+    ),
 )
+
+ARMS: tuple[Arm, ...] = chain_arms(matches_v388, _STEPS)
+
+#: The newest fingerprint of this era, the base the governance era builds on.
+matches_v433 = chain_matcher(matches_v388, _STEPS)

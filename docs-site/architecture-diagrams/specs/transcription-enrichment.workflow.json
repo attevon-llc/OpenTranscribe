@@ -3,6 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "OpenTranscribe — Post-Transcription Enrichment",
+    "output": "transcription-enrichment.html",
     "quality_profile": "showcase",
     "views": [
       { "id": "identity", "label": "Speaker identity chain", "focus": ["finalize", "voiceprint", "gender", "speaker_llm", "clustering"], "note": "Embeddings (voiceprint) -> gender/age detection -> LLM speaker-ID suggestion -> optional reclustering." },
@@ -25,7 +26,7 @@
     { "id": "finalize", "lane": "core", "col": 0, "type": "database", "label": "Finalize", "sublabel": "transcript saved", "width": 132 },
     { "id": "provenance", "lane": "core", "col": 1, "type": "database", "label": "Provenance", "sublabel": "what ran, where", "tag": "per step", "width": 132 },
     { "id": "voiceprint", "lane": "identity", "col": 1, "type": "backend", "label": "Voiceprint", "sublabel": "always this server", "tag": "inline or cpu stage", "width": 132 },
-    { "id": "indexing", "lane": "search", "col": 1, "type": "database", "label": "Indexing", "sublabel": "OpenSearch whole-doc + chunks", "width": 132 },
+    { "id": "indexing", "lane": "search", "col": 1, "type": "database", "label": "Indexing", "sublabel": "OpenSearch doc + chunks", "width": 132 },
     { "id": "summarization", "lane": "llm", "col": 1, "type": "external", "label": "Summarization", "sublabel": "LLM summary", "width": 132 },
     { "id": "gender", "lane": "identity", "col": 2, "type": "backend", "label": "Gender/Age", "sublabel": "speaker attribute detection", "width": 132 },
     { "id": "topic", "lane": "llm", "col": 2, "type": "external", "label": "Topics", "sublabel": "LLM topic extraction", "width": 132 },

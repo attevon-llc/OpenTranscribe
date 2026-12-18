@@ -34,14 +34,7 @@ use ot_engine_live::asr::streaming::StreamingBackend;
 use ot_engine_live::error::LiveError;
 use ot_engine_live::protocol::BusyReason;
 
-use super::{READY_LEAD_SAMPLES, StreamingSettings, chunk_samples};
-
-/// The registry id of the streaming model of `set` at `lookahead` encoder frames: each lookahead a
-/// session runs at is its own model on the card.
-#[must_use]
-pub(crate) fn model_id(set: &str, lookahead: usize) -> ModelId {
-    ModelId::new(&format!("{set}-lookahead-{lookahead}"))
-}
+use super::{READY_LEAD_SAMPLES, StreamingSettings, chunk_samples, model_id};
 
 /// The longest pause between two tries while a pinned model waits for room at start.
 const PINNED_LOAD_POLL: Duration = Duration::from_millis(250);
@@ -87,7 +80,7 @@ impl<M: Send + Sync + 'static> ModelLoader for StreamingLoader<M> {
 /// The streaming model of one lookahead, registered lazily with the card's registry; the
 /// [`StreamingBackend`] the live engine runs. `M` is the loaded model: scriptrs' in the server, a
 /// fake in tests.
-pub struct RegistryStreaming<M> {
+pub(crate) struct RegistryStreaming<M> {
     registry: ModelRegistry,
     id: ModelId,
     chunk: usize,
@@ -114,7 +107,7 @@ impl<M> std::fmt::Debug for RegistryStreaming<M> {
 /// # Errors
 ///
 /// The model of this lookahead is already registered, or a pinned one cannot be loaded.
-pub fn register<M: Send + Sync + 'static>(
+pub(crate) fn register<M: Send + Sync + 'static>(
     registry: &ModelRegistry,
     settings: &StreamingSettings,
     reaper: Option<Arc<IdleReaper>>,
@@ -152,7 +145,7 @@ pub fn register<M: Send + Sync + 'static>(
 }
 
 /// A session's claim on the model: it keeps the model from eviction while the session lives.
-pub struct Claim {
+pub(crate) struct Claim {
     /// When the session asked: bounds how long its first stream waits for room
     /// (`admission.load_wait_s`).
     since: Instant,
@@ -160,7 +153,7 @@ pub struct Claim {
 }
 
 /// A stream with the model it runs on, holding the model on the card while it is open.
-pub struct Held<S, M> {
+pub(crate) struct Held<S, M> {
     stream: S,
     model: M,
     handle: ModelHandle,

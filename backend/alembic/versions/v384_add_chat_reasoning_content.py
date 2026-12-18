@@ -36,8 +36,10 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("ALTER TABLE chat_message ADD COLUMN IF NOT EXISTS reasoning_content TEXT")
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("ALTER TABLE chat_message DROP COLUMN IF EXISTS reasoning_content")

@@ -63,8 +63,9 @@ from app.auth.ldap_probe import LdapDirectoryUnavailableError
 from app.auth.ldap_probe import LdapProbe
 from app.auth.ldap_probe import ldap_directory_session
 from app.auth.ldap_probe import probe_ldap_user
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_types import AUTH_TYPE_LDAP
+from app.core.db_overload import OVERLOAD_EXCEPTION_CLASSES
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.models.group import MAPPING_SOURCE_LDAP
 from app.models.user import User
 from app.services.accounts.account_security_service import revoke_all_sessions
@@ -292,6 +293,9 @@ def _reconcile(
             reason="directory_sync",
             dry_run=dry_run,
         )
+    except OVERLOAD_EXCEPTION_CLASSES:
+        # A busy database is not one bad account: every later account would fail the same way.
+        raise
     except Exception as exc:  # one bad account must not stop the sweep
         # This entry flows into DirectorySyncResultModel (extra="allow" lets the
         # dict pass through untouched) and is rendered on the directory-sync

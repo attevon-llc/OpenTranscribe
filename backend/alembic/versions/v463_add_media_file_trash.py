@@ -102,8 +102,10 @@ ALTER TABLE media_file DROP COLUMN IF EXISTS deleted_at;
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

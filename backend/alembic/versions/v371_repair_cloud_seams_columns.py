@@ -45,8 +45,11 @@ _RENAMES = (
 
 
 def _rename_sql(table: str, legacy: str, target: str) -> str:
-    """Guarded rename: rename when only the legacy column exists; if both exist
-    (half-repaired DB), backfill the target from the legacy column and drop it."""
+    """Build a guarded column rename.
+
+    Renames when only the legacy column exists; if both exist (half-repaired DB),
+    backfills the target from the legacy column and drops it.
+    """
     bare = table.strip('"')
     return f"""
     DO $$
@@ -71,6 +74,7 @@ def _rename_sql(table: str, legacy: str, target: str) -> str:
 
 
 def upgrade():
+    """Apply this revision."""
     for table, legacy, target in _RENAMES:
         op.execute(_rename_sql(table, legacy, target))
 
@@ -125,6 +129,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     # The renames are a repair toward the canonical v367 shape — reversing them
     # would recreate the broken pre-release shape, so downgrade only removes the
     # additive column.

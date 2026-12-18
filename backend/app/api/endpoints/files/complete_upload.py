@@ -286,7 +286,7 @@ def complete_upload(
     transaction — multipart assembly of a 15 GB upload included.
     """
     from app.api.endpoints.files.upload import _update_file_hash
-    from app.api.endpoints.files.upload_dispatch import dispatch_upload_pipeline_or_mark_error
+    from app.services.files.upload_dispatch import dispatch_upload_pipeline_or_mark_error
 
     benchmark_timing.mark(request.task_id, "http_request_received")
     _record_client_markers(request.task_id, request)

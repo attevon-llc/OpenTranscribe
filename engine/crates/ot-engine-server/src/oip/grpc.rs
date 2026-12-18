@@ -20,7 +20,7 @@ use crate::state::Shared;
 
 /// The service over the shared state.
 #[derive(Clone)]
-pub struct OipService {
+pub(crate) struct OipService {
     shared: Arc<Shared>,
 }
 
@@ -33,7 +33,7 @@ impl std::fmt::Debug for OipService {
 impl OipService {
     /// The service over `shared`.
     #[must_use]
-    pub const fn new(shared: Arc<Shared>) -> Self {
+    pub(crate) const fn new(shared: Arc<Shared>) -> Self {
         Self { shared }
     }
 
@@ -44,7 +44,7 @@ impl OipService {
 
 /// The gRPC status of an [`InferError`].
 #[must_use]
-pub fn status(e: &InferError) -> Status {
+pub(crate) fn status(e: &InferError) -> Status {
     let code = match e.kind {
         ErrorKind::BadRequest => Code::InvalidArgument,
         ErrorKind::NotFound => Code::NotFound,
@@ -74,7 +74,7 @@ fn shape_meta(t: &super::TensorMeta) -> pb::model_metadata_response::TensorMetad
 ///
 /// `InferError::bad` for an unknown type, contents mixed with raw buffers, a raw buffer count
 /// that is not one per input, or elements that do not match a shape.
-pub fn inputs(
+pub(crate) fn inputs(
     tensors: Vec<pb::model_infer_request::InferInputTensor>,
     raw: Vec<Vec<u8>>,
 ) -> Result<Vec<Tensor>, InferError> {

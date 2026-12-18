@@ -29,6 +29,9 @@ from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
+from app.models.column_mixins import IntIdMixin
+from app.models.column_mixins import OrganizationStampMixin
+from app.models.column_mixins import UuidMixin
 from app.utils.uuid7 import uuid7
 
 # Message roles / lifecycle states, kept as plain strings to match the VARCHAR
@@ -49,7 +52,7 @@ SOURCE_STATE_WITHDRAWN = "withdrawn"  # erasure: the text is emptied
 SOURCE_STATES = (SOURCE_STATE_DELETED, SOURCE_STATE_WITHDRAWN)
 
 
-class ChatProject(Base):
+class ChatProject(IntIdMixin, UuidMixin, OrganizationStampMixin, Base):
     """A workspace grouping conversations about one recurring subject.
 
     Carries two things a plain folder does not: a pinned transcript ``scope``
@@ -63,15 +66,8 @@ class ChatProject(Base):
 
     __tablename__ = "chat_project"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    uuid: Mapped[uuid_pkg.UUID] = mapped_column(
-        UUID(as_uuid=True), unique=True, nullable=False, default=uuid7, index=True
-    )
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=False
-    )
-    organization_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("organization.id"), nullable=True, index=True
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -121,7 +117,7 @@ class ChatProject(Base):
         return bool(s["file_uuids"] or s["collection_uuids"] or s["tag_names"])
 
 
-class ChatConversation(Base):
+class ChatConversation(IntIdMixin, UuidMixin, OrganizationStampMixin, Base):
     """One chat thread: its pinned transcript scope, settings and message list."""
 
     __tablename__ = "chat_conversation"
@@ -135,15 +131,8 @@ class ChatConversation(Base):
         ),
     )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    uuid: Mapped[uuid_pkg.UUID] = mapped_column(
-        UUID(as_uuid=True), unique=True, nullable=False, default=uuid7, index=True
-    )
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=False
-    )
-    organization_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("organization.id"), nullable=True, index=True
     )
     # NULL = ungrouped, which is every conversation created before v376.
     project_id: Mapped[int | None] = mapped_column(

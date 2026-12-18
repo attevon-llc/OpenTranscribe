@@ -48,10 +48,10 @@ from app.models.speaker import Speaker
 from app.schemas.media import MediaFile as MediaFileSchema
 from app.schemas.transcript import TranscriptSegment
 from app.services.privacy.redact_view import PrivacyView
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
 from app.utils.speaker_labels import canonical_speaker_label
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 from app.utils.time_format import format_timestamp_simple
 from app.utils.time_format import format_timestamp_with_tenths
 

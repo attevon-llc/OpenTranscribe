@@ -493,7 +493,10 @@ def _retry_after_from_window_stats(request: Request, exc: RateLimitExceeded) -> 
         reset_at, _remaining = limiter.limiter.get_window_stats(limit_item, *identifiers)
         return max(1, int(reset_at - time.time()))
     except Exception:
-        logger.debug("Could not query rate limit window stats", exc_info=True)
+        # The 429 is still answered (from the configured window), but a dead limiter store is
+        # an outage: count it where the other degraded-store paths are counted.
+        logger.warning("Could not query rate limit window stats", exc_info=True)
+        record_degradation("rate_limit", "local")
         return None
 
 

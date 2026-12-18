@@ -6,7 +6,6 @@ import re
 import uuid as uuid_pkg
 from typing import TYPE_CHECKING
 from typing import Annotated
-from typing import Any
 from typing import Literal
 
 from pydantic import BaseModel
@@ -15,8 +14,6 @@ from pydantic import Field
 from pydantic import StringConstraints
 from pydantic import field_validator
 from pydantic import model_validator
-
-from app.schemas.media_source import normalise_source_address
 
 if TYPE_CHECKING:
     from app.models.media import MediaFile
@@ -155,79 +152,6 @@ class RetentionRunResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Protected Media Sources
 # ---------------------------------------------------------------------------
-
-
-class MediaSource(BaseModel):
-    """A protected media source as the API returns it: the password is write-only."""
-
-    id: str = Field(..., description="Unique identifier for this source")
-    hostname: str = Field(
-        ...,
-        min_length=1,
-        description="Address: host[:port], or http(s)://host[:port] (default https)",
-    )
-    provider_type: str = Field(
-        default="mediacms", description="Provider plugin type (mediacms, etc.)"
-    )
-    username: str = Field(default="", description="Default username for this source")
-    has_password: bool = Field(
-        default=False, description="Whether a password is stored (it is never returned)"
-    )
-    verify_ssl: bool = Field(default=True, description="Verify SSL certificates")
-    label: str = Field(default="", description="Optional display label")
-
-    @model_validator(mode="before")
-    @classmethod
-    def derive_has_password(cls, data: Any) -> Any:
-        """Build the response from a stored record: its password becomes a flag, never a value."""
-        if isinstance(data, dict) and "password" in data:
-            data = {k: v for k, v in data.items() if k != "password"} | {
-                "has_password": bool(data["password"])
-            }
-        return data
-
-    @field_validator("hostname")
-    @classmethod
-    def validate_hostname(cls, v: str) -> str:
-        return normalise_source_address(v)
-
-
-class MediaSourceCreate(BaseModel):
-    """Schema for creating a new media source."""
-
-    hostname: str = Field(..., min_length=1)
-    provider_type: str = Field(default="mediacms")
-    username: str = Field(default="")
-    password: str = Field(default="")
-    verify_ssl: bool = Field(default=True)
-    label: str = Field(default="")
-
-    @field_validator("hostname")
-    @classmethod
-    def validate_hostname(cls, v: str) -> str:
-        return normalise_source_address(v)
-
-
-class MediaSourceUpdate(BaseModel):
-    """Schema for updating a media source."""
-
-    hostname: str | None = None
-    provider_type: str | None = None
-    username: str | None = None
-    password: str | None = None
-    verify_ssl: bool | None = None
-    label: str | None = None
-
-    @field_validator("hostname")
-    @classmethod
-    def validate_hostname(cls, v: str | None) -> str | None:
-        return None if v is None else normalise_source_address(v)
-
-
-class MediaSourcesList(BaseModel):
-    """Response schema for the list of media sources."""
-
-    sources: list[MediaSource]
 
 
 class CacheConfig(BaseModel):

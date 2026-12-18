@@ -13,14 +13,11 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
-from app.api.endpoints.speakers import speakers_debug
 from app.api.endpoints.speakers import speakers_history
 from app.api.endpoints.speakers import speakers_merge
 from app.api.endpoints.speakers import speakers_occurrences
 from app.api.endpoints.speakers import speakers_suggestions
 from app.api.endpoints.speakers.speakers_list import list_speakers
-from app.api.endpoints.speakers.speakers_profile_workflow import _get_media_file_uuid
-from app.api.endpoints.speakers.speakers_profile_workflow import _handle_profile_action
 from app.api.hold_refusal import refuse_if_frozen
 from app.api.hold_refusal import refuse_reprocess_if_held
 from app.db.base import get_db
@@ -31,12 +28,15 @@ from app.schemas.speaker import SpeakerUpdate
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import require_speaker_access
 from app.services.holds.hold_guard import DESTROY_DERIVED_REFUSAL
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.privacy.redact_view import redact_speaker_rows
 from app.services.speakers.speaker_cleanup import capture_speaker_impact
 from app.services.speakers.speaker_cleanup import raise_if_incomplete
 from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
 from app.services.speakers.speaker_status_service import SpeakerStatusService
+from app.services.speakers.speakers_profile_workflow import _get_media_file_uuid
+from app.services.speakers.speakers_profile_workflow import _handle_profile_action
 from app.utils.speaker_identity_detail import ORIGIN_CONFIRMED
 from app.utils.speaker_identity_detail import ORIGIN_CREATED
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_CREATED
@@ -44,8 +44,7 @@ from app.utils.speaker_identity_detail import ORIGIN_TYPED
 from app.utils.speaker_identity_source import after_name_cleared
 from app.utils.speaker_identity_source import clear_suggestion
 from app.utils.speaker_identity_source import record_human_identity
-from app.utils.speaker_labels import canonical_speaker_label_for_row
-from app.utils.speaker_labels import is_assigned_speaker_name
+from app.utils.speaker_name_rules import is_assigned_speaker_name
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +142,7 @@ router.get(
 # intercept requests meant for specific nested paths.
 #
 # CORRECT ORDER:
-#   1. Static routes (no parameters): /, /cleanup-orphaned-embeddings, etc.
+#   1. Static routes (no parameters): /, etc.
 #   2. Nested parameterized routes: /{uuid}/verify, /{uuid}/cross-media
 #   3. Single-param routes (catch-all): /{uuid}
 #
@@ -158,7 +157,6 @@ router.get(
 # Sub-routers are included here, in the exact original registration order. FastAPI matches
 # in definition order: static routes first, then nested parameterized routes, then the
 # single-param catch-alls (get/update/delete below). Do not reorder.
-router.include_router(speakers_debug.router)
 router.include_router(speakers_occurrences.router)
 router.include_router(speakers_suggestions.router)
 router.include_router(speakers_merge.router)

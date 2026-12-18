@@ -10,10 +10,10 @@ from app.auth.account_linking import emails_agree
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.oidc.claims import OIDCUserData
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
 from app.core.auth_types import AUTH_TYPE_OIDC
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_USER
 from app.utils.identity_email import normalize_identity_email
 
 if TYPE_CHECKING:

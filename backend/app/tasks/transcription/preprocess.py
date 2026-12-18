@@ -33,17 +33,17 @@ from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.engine_client import media as engine_media
 from app.models.media import MediaFile
+from app.services.media.metadata_extractor import update_media_file_metadata
+from app.services.media.probe_metadata import container_duration
+from app.services.media.probe_metadata import metadata_from_probe
+from app.services.media.probe_metadata import probe_source
+from app.services.notifications.transcription_notifications import send_progress_notification
 from app.utils import benchmark_timing
 from app.utils import scratch_volume
 from app.utils.task_utils import update_task_status
 
 from .audio_processor import write_wav
 from .engine_routing import engine_decodes_media
-from .metadata_extractor import update_media_file_metadata
-from .notifications import send_progress_notification
-from .probe_metadata import container_duration
-from .probe_metadata import metadata_from_probe
-from .probe_metadata import probe_source
 from .run_ownership import superseded_result
 
 #: What object storage raises: the MinIO client's own errors and urllib3's transport errors.

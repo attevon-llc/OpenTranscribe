@@ -114,8 +114,9 @@ impl DeviceWeights {
     }
 
     /// Whether any weight is INT8 (an INT8 export).
+    #[cfg(feature = "int8")]
     #[must_use]
-    pub fn has_int8(&self) -> bool {
+    pub(crate) fn has_int8(&self) -> bool {
         !self.int8.is_empty()
     }
 

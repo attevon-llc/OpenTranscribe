@@ -17,7 +17,6 @@ from typing import cast
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from app.api.endpoints.asr import asr_provider_catalog
 from app.api.endpoints.local_models import asr_local_model
 from app.core import local_asr_catalog as catalog
 from app.core.constants.asr import ASR_MODEL_REPLACEMENT_RECORD_KEY
@@ -179,12 +178,3 @@ def test_dismissing_without_a_replaced_default_writes_nothing(monkeypatch):
         lambda *_a, **_k: pytest.fail("nothing to dismiss"),
     )
     model_replacement.dismiss_notice(NO_DB)
-
-
-@pytest.mark.usefixtures("unserved_model")
-def test_the_downloaded_model_list_holds_only_offered_models(monkeypatch):
-    monkeypatch.setattr(
-        "app.services.asr.model_discovery.served_local_models", lambda: list(DISCOVERED)
-    )
-    body = asr_provider_catalog.get_local_models(current_user=cast(Any, None), db=NO_DB)
-    assert [m["short_name"] for m in body["models"]] == ["large-v3-turbo", "medium"]

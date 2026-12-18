@@ -35,13 +35,13 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.mfa_policy import user_is_mfa_protected
 from app.auth.password_policy import validate_password
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.token_service import token_service
 from app.auth.utils import local_fallback_permitted_for
 from app.auth.utils import local_password_allowed
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.config import settings
 from app.core.exceptions import InvalidInputError
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.models.user import User
 
 logger = logging.getLogger(__name__)

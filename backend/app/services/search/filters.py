@@ -7,6 +7,7 @@ clause; every reader of ``transcript_chunks`` that takes a filter list takes thi
 
 import logging
 from typing import Any
+from typing import TypedDict
 
 from sqlalchemy.orm import Session
 
@@ -179,12 +180,36 @@ def _collect_filters_applied(
     return {key: value for key, value in candidates if value is not None}
 
 
+class SearchFilterKwargs(TypedDict, total=False):
+    """The caller's selection of files: the filters every search reader accepts.
+
+    One definition for ``search_summaries``, ``search_summary_plane`` and ``count_matches``,
+    each of which takes these as keywords and forwards them to :func:`_build_filters`. Every
+    key is optional; an absent one is an unfiltered dimension.
+    """
+
+    speakers: list[str] | None
+    tags: list[str] | None
+    date_from: str | None
+    date_to: str | None
+    file_type: list[str] | None
+    collection_id: int | None
+    min_duration: float | None
+    max_duration: float | None
+    min_file_size: int | None
+    max_file_size: int | None
+    language: str | None
+    title_filter: str | None
+    file_uuid: str | None
+    exclude_file_uuids: list[str] | None
+
+
 def _build_filters(
     user_id: int,
-    speakers: list[str] | None,
-    tags: list[str] | None,
-    date_from: str | None,
-    date_to: str | None,
+    speakers: list[str] | None = None,
+    tags: list[str] | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
     file_type: list[str] | None = None,
     collection_id: int | None = None,
     min_duration: float | None = None,

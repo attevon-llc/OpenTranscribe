@@ -247,8 +247,9 @@ impl VadPool {
 
     /// Times every scan into `metrics`' `vad` stage series and every live push into its live VAD
     /// series.
+    #[cfg(any(test, feature = "whisper-cpu", feature = "native-whisper"))]
     #[must_use]
-    pub fn timed(mut self, metrics: Arc<EngineMetrics>) -> Self {
+    pub(crate) fn timed(mut self, metrics: Arc<EngineMetrics>) -> Self {
         self.metrics = Some(metrics);
         self
     }
@@ -475,8 +476,9 @@ impl Drop for LeasedVad {
 
 /// Silero v6 from the model file faster-whisper 1.2.1 ships, run natively on the CPU, or for
 /// batch scans on the card (`[vad] device = "cuda"`).
+#[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
 #[derive(Debug)]
-pub struct SileroFile {
+pub(crate) struct SileroFile {
     /// The `.onnx` file (checked against its pinned sha256 at every load).
     pub model: std::path::PathBuf,
     /// The pool each scan's encoder passes run on (the VAD's encoder pool).
@@ -488,14 +490,17 @@ pub struct SileroFile {
 }
 
 /// Silero on the card: one device copy every batch scan shares, and the lease that pays for it.
+#[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
 #[derive(Debug)]
-pub struct SileroDevice {
+pub(crate) struct SileroDevice {
     /// The device copy ([`ot_engine_vad::silero::SileroCuda`]).
     pub model: Arc<ot_engine_vad::silero::SileroCuda>,
-    /// Its share of the card's budget, held as long as the copy lives.
-    pub lease: ot_engine_gpu::governor::Lease,
+    /// Its share of the card's budget, never read: dropping it with the copy returns the bytes
+    /// (a guard field, as `_stop` in ot-engine-text's service).
+    pub _lease: ot_engine_gpu::governor::Lease,
 }
 
+#[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
 impl SileroFile {
     fn cpu(&self) -> Result<Box<dyn VadModel>, VadError> {
         Ok(Box::new(
@@ -506,6 +511,7 @@ impl SileroFile {
     }
 }
 
+#[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
 impl VadSource for SileroFile {
     fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
         match &self.device {

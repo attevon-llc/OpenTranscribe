@@ -23,6 +23,7 @@ use ot_engine_vad::regions::pad_regions;
 use ot_engine_vad::{FRAME_SAMPLES, VadFrames};
 
 use crate::backend::WindowPlanner;
+#[cfg(any(test, feature = "native"))]
 use crate::options::VadOptions;
 use crate::types::WindowSpec;
 
@@ -57,6 +58,7 @@ pub struct SpeechRules {
 
 impl SpeechRules {
     /// The rules the batched pipeline applies to a request's VAD options.
+    #[cfg(any(test, feature = "native"))]
     #[must_use]
     pub(crate) fn whisper(vad: &VadOptions) -> Self {
         Self {

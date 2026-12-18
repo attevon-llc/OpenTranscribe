@@ -719,18 +719,36 @@ def _referenced_model_names(dotted: str) -> set[str]:
     In these two functions every model mentioned is a model being deleted, so a
     mention is the right signal.
     """
-    module_name, _, func_name = dotted.rpartition(".")
+    found, called = _models_and_names_in(dotted)
+    for helper in _SHARED_DELETE_HELPERS:
+        if helper.rpartition(".")[2] in called:
+            found |= _models_and_names_in(helper)[0]
+    return found
+
+
+#: Statement sets both owner-scoped paths call instead of each repeating them. A model they
+#: touch counts as mentioned by every path that calls them, so extracting a block into one of
+#: these does not read as the path no longer deleting that model. Both paths stay separate
+#: lists: only the statements are shared.
+_SHARED_DELETE_HELPERS = ("app.services.tags.tag_queries.delete_personal_tags",)
+
+
+def _models_and_names_in(dotted: str) -> tuple[set[str], set[str]]:
+    """Mapped model names a function mentions, and every bare name it uses."""
+    module_name, _, _ = dotted.rpartition(".")
     module = importlib.import_module(module_name)
     tree = ast.parse(textwrap.dedent(_handler_source(dotted)))
 
-    found: set[str] = set()
+    models: set[str] = set()
+    names: set[str] = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.Name):
             continue
+        names.add(node.id)
         resolved = getattr(module, node.id, None)
         if isinstance(resolved, type) and hasattr(resolved, "__tablename__"):
-            found.add(resolved.__name__)
-    return found
+            models.add(resolved.__name__)
+    return models, names
 
 
 def test_every_non_cascade_fk_into_user_or_media_file_is_registered(db_session):

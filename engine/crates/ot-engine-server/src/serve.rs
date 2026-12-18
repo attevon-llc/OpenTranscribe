@@ -49,7 +49,7 @@ use crate::state::{EngineInfo, Features, Shared, UnknownFeature};
 use crate::{grpc, http};
 
 /// How long the servers get to finish in-flight calls after the drain, and the registry to stop.
-pub const CLOSE_GRACE: Duration = Duration::from_millis(500);
+pub(crate) const CLOSE_GRACE: Duration = Duration::from_millis(500);
 
 /// Why the engine could not start.
 #[derive(Debug, thiserror::Error)]

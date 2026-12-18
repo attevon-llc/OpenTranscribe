@@ -19,7 +19,7 @@ from fastapi import HTTPException
 from fastapi import Response
 
 from app.api.endpoints.auth import login as login_module
-from app.auth.roles import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.models.user import User
 
 pytestmark = pytest.mark.unit

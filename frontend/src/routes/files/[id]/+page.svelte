@@ -631,6 +631,7 @@
           {file}
           {currentProcessingStep}
           sharedPermission={myPermission ?? null}
+          on:cancelled={() => fetchFileDetails()}
           on:titleUpdated={(e) => {
             if (file) file.title = e.detail.title;
           }}

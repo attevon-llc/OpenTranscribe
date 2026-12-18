@@ -136,7 +136,8 @@ pub(crate) fn serve(args: &ServeArgs) -> ExitCode {
         Ok(s) => s,
         Err(code) => return code,
     };
-    logging::init(settings.log_format);
+    // Held to the end of `serve`: its drop flushes the last spans.
+    let _trace = logging::init(settings.log_format);
     if let WhisperLeaseSource::Unsized(why) = &loaded.whisper_lease {
         tracing::warn!(
             reason = %why,

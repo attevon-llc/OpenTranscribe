@@ -20,8 +20,6 @@ from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
-from app.models.tag import FileTag
-from app.models.tag import Tag
 from app.services.chat.derived_message_policy import DestroyTrigger
 from app.services.erasure_receipt.capture import profile_keeps_held_voice
 from app.services.files.file_cleanup_service import purge_media_file
@@ -30,6 +28,7 @@ from app.services.holds.hold_guard import held_pred
 from app.services.holds.hold_guard import unheld_file_ids
 from app.services.privacy.gdpr_voiceprint_erasure import _erase_profile_embedding
 from app.services.storage.storage_versions import UNVERIFIED_VERSIONS_ERROR
+from app.services.tags.tag_queries import delete_personal_tags
 
 logger = logging.getLogger(__name__)
 
@@ -258,16 +257,8 @@ def _delete_owner_scoped_rows(db: Session, user_id: int, summary: dict[str, Any]
             db.delete(row)
             summary[key] += 1
 
-    # Organization tags are the tenant's vocabulary and sit on colleagues' files
-    # (v420): they survive, de-attributed. Personal tags go with the account.
-    db.query(Tag).filter(Tag.user_id == user_id, Tag.organization_id.is_not(None)).update(
-        {Tag.user_id: None}, synchronize_session=False
-    )
-    tag_ids = [t.id for t in db.query(Tag.id).filter(Tag.user_id == user_id).all()]
-    if tag_ids:
-        db.query(FileTag).filter(FileTag.tag_id.in_(tag_ids)).delete(synchronize_session=False)
-        db.query(Tag).filter(Tag.user_id == user_id).delete(synchronize_session=False)
-        summary["tags_deleted"] = len(tag_ids)
+    if tags_deleted := delete_personal_tags(db, user_id):
+        summary["tags_deleted"] = tags_deleted
 
     # Whatever the subject wrote on OTHER people's files. The rows on their own
     # files are already gone via purge_media_file's ORM cascade; these are the

@@ -10,7 +10,7 @@
 # Runs ot-engine-diar's `short_clip_match` example twice from the same source (the example uses
 # speakrs directly, so the U16 recipe check of `load` does not refuse the `before` build):
 #   before  cargo run --locked                         (crates.io speakrs 0.8.1)
-#   after   scripts/lib/engine-patched-cargo.sh run   (engine/upstream patches applied)
+#   after   cargo xtask patched run            (engine/upstream patches applied)
 # and prints both summaries: per clip length, the clips, the mean cosine of each clip's centroid
 # to the speaker's reference voiceprint, and the top-1 accuracy against the meeting's speakers.
 # Reports: <out>/before.json, <out>/after.json (default .claude/tmp/voiceprint-short-clip/).
@@ -114,8 +114,7 @@ run() { # run <label> <cargo launcher...>
 }
 
 run before cargo --locked
-run after "${PROJECT_ROOT}/scripts/lib/engine-patched-cargo.sh" "${PROJECT_ROOT}/engine" \
-    "${PROJECT_ROOT}/.claude/tmp/engine-patched"
+run after cargo --locked xtask patched
 ((dry_run)) && exit 0
 
 python3 - "${out}/before.json" "${out}/after.json" <<'PY'

@@ -56,6 +56,8 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from app.schemas.chat import ChatWarningCode
+
 # Re-imported, NOT redefined (issue #545). This module used to carry its own copy, which
 # disagreed with `redaction/config.py`'s on 13 of 21 inputs. The name stays here because
 # `_classify`, `resolve_text_field_preset_for_locale` and `tests/test_chat_language_scope.py`
@@ -122,7 +124,7 @@ def supported_rag_languages(
 #: SSE ``warning`` frame code and the ``msg_metadata`` flag, mirroring
 #: ``context_dropped``: one code, set live on the frame and persisted on the row,
 #: so the notice survives a reload instead of existing only for the stream.
-WARNING_CODE = "unsupported_language"
+WARNING_CODE = ChatWarningCode.UNSUPPORTED_LANGUAGE
 
 #: ``msg_metadata`` key carrying the per-turn language diagnostics.
 METADATA_KEY = "context_languages"

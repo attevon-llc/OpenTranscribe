@@ -130,7 +130,6 @@ ROUTES: dict[str, tuple[str, str]] = {
     'admin.redaction_policy': ('GET', '/api/admin/redaction-policy'),
     'admin.takedowns': ('GET', '/api/admin/takedown-notices'),
     'admin.timing_recent': ('GET', '/api/admin/timing-summary/recent'),
-    'admin.auth_config_status': ('GET', '/api/admin/auth-config/status'),
     'admin.first_run': ('GET', '/api/admin/first-run-wizard/status'),
     'admin.group_mappings': ('GET', '/api/admin/group-mappings'),
     'admin.scim_tokens': ('GET', '/api/admin/scim-tokens'),

@@ -1,4 +1,4 @@
-"""Add unique constraint to transcript_segment to prevent duplicates
+"""Add unique constraint to transcript_segment to prevent duplicates.
 
 Revision ID: v071_add_transcript_segment_unique_constraint
 Revises: v130_add_processing_model_tracking

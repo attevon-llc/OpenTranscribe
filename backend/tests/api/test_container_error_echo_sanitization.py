@@ -62,35 +62,3 @@ def test_bulk_action_per_file_failure_does_not_echo_the_exception(
 
     # Still diagnosable.
     assert SENTINEL in caplog.text
-
-
-def test_speaker_debug_report_does_not_echo_the_opensearch_exception(
-    client, admin_token_headers, monkeypatch, caplog
-):
-    """``section`` is merged into the debug endpoint's response body.
-
-    ``section["opensearch_error"] = str(e)`` returned the opensearch-py exception
-    verbatim, which quotes the cluster URL and the failing request.
-    """
-
-    class _ExplodingClient:
-        def search(self, *args, **kwargs):
-            raise RuntimeError(f"connection refused: {SENTINEL}")
-
-    monkeypatch.setattr("app.services.opensearch_service.opensearch_client", _ExplodingClient())
-
-    with caplog.at_level(logging.ERROR):
-        response = client.get("/api/speakers/debug/cross-media-data", headers=admin_token_headers)
-
-    assert response.status_code == status.HTTP_200_OK
-    body_text = response.text
-    assert SENTINEL not in body_text
-    assert "hunter2" not in body_text
-
-    # The diagnostic contract survives: the endpoint still REPORTS that the
-    # OpenSearch half is unavailable rather than silently returning a partial
-    # document that looks complete.
-    payload = response.json()
-    assert payload["opensearch_error"] == "OpenSearch section unavailable (RuntimeError)"
-
-    assert SENTINEL in caplog.text

@@ -210,9 +210,6 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     _r("files/__init__.py::reprocess_media_file"): (
         _r("files/reprocess.py::process_file_reprocess"),
     ),
-    _r("files/management.py::retry_file_processing"): (
-        _r("files/management.py::retry_file_processing"),
-    ),
     _r("files/voiceprint_consent.py::set_file_voiceprint_consent"): (
         _r("files/voiceprint_consent.py::set_file_voiceprint_consent"),
     ),
@@ -399,9 +396,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "system/admin_settings.py::update_garbage_cleanup_configuration",
             "system/admin_settings.py::update_retention_configuration",
             "system/admin_settings.py::update_cache_configuration",
-            "system/admin_settings.py::add_media_source",
-            "system/admin_settings.py::update_media_source",
-            "system/admin_settings.py::delete_media_source",
             "system/admin_telemetry.py::set_telemetry_enabled",
             "system/alertmanager_webhook.py::alertmanager_webhook",
             "asr/asr_connection_tests.py::test_asr_connection",
@@ -655,8 +649,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
         for k in (
             "files/__init__.py::clear_video_cache",
             "files/__init__.py::refresh_analytics",
-            "files/waveform.py::generate_waveform_for_file",
-            "files/waveform.py::generate_waveforms_for_files",
             # Queues stored playback renders of the unchanged originals (a derived copy, like the
             # waveform); the original object and the file's record are never rewritten.
             "playback/admin_playback_settings.py::start_pre_render_backfill",
@@ -680,8 +672,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "search/search_spaces.py::cancel_space_run",
             "system/admin_settings.py::clear_cache_now",
             "system/admin_maintenance.py::repair_profile_embeddings",
-            "system/admin_maintenance.py::start_imohash_recompute",
-            "speakers/speakers_debug.py::cleanup_orphaned_embeddings",
             "clustering/speaker_clusters.py::trigger_recluster",
             "clustering/speaker_clusters.py::analyze_outliers",
         )
@@ -720,7 +710,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
         for k in (
             "files/management.py::cancel_file_processing",
             "files/management.py::recover_stuck_files_bulk",
-            "jobs/tasks_file_repair.py::fix_inconsistent_file",
             "jobs/tasks_file_repair.py::fix_all_inconsistent_files",
             "jobs/tasks_recovery.py::recover_all_stuck_tasks",
             "jobs/tasks_recovery.py::trigger_startup_recovery",

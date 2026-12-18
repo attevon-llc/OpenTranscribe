@@ -13,7 +13,7 @@
 //!   total and per kind). The
 //!   capacity half is exactly `AdminService.Capacity`'s answer, built by that service, so the
 //!   record and the RPC can never disagree.
-//! * **Drain.** [`Advertiser::mark_draining`] publishes `draining = true` before the server's
+//! * **Drain.** `Advertiser::mark_draining` publishes `draining = true` before the server's
 //!   admission starts refusing (`serve.rs`), so the backend stops routing new work here while
 //!   the engine still accepts what is already on its way.
 //! * **Redis.** The one under `live.redis_url` (and `live.redis_password_file`): the engine has
@@ -163,7 +163,7 @@ pub struct Record {
 
 /// What an engine says about itself that does not change while it runs.
 #[derive(Debug, Clone)]
-pub struct Identity {
+pub(crate) struct Identity {
     /// `fleet.advertise_url`.
     pub address: String,
     /// `host:port` of the gRPC listener.
@@ -179,7 +179,7 @@ pub struct Identity {
 impl Identity {
     /// The identity of an engine configured with `fleet`, whose gRPC listener is on `grpc_port`.
     #[must_use]
-    pub fn new(fleet: &FleetConfig, live_name: &str, grpc_port: u16) -> Self {
+    pub(crate) fn new(fleet: &FleetConfig, live_name: &str, grpc_port: u16) -> Self {
         let address = fleet.advertise_url.trim_end_matches('/').to_owned();
         let host = address
             .split_once("://")
@@ -199,7 +199,7 @@ impl Identity {
 }
 
 /// Writes this engine's record on a heartbeat, flips it to `draining`, and withdraws it.
-pub struct Advertiser {
+pub(crate) struct Advertiser {
     store: Arc<dyn RecordStore>,
     shared: Arc<Shared>,
     identity: Identity,
@@ -219,7 +219,11 @@ impl std::fmt::Debug for Advertiser {
 impl Advertiser {
     /// An advertiser of the engine whose state is `shared`.
     #[must_use]
-    pub fn new(store: Arc<dyn RecordStore>, shared: Arc<Shared>, identity: Identity) -> Self {
+    pub(crate) fn new(
+        store: Arc<dyn RecordStore>,
+        shared: Arc<Shared>,
+        identity: Identity,
+    ) -> Self {
         let key = format!("{KEY_PREFIX}{}", shared.info.engine_id);
         Self {
             store,
@@ -232,12 +236,12 @@ impl Advertiser {
 
     /// How often the record is refreshed: a third of its TTL.
     #[must_use]
-    pub fn period(&self) -> Duration {
+    pub(crate) fn period(&self) -> Duration {
         self.identity.ttl / 3
     }
 
     /// The record as of now.
-    pub async fn record(&self) -> Record {
+    pub(crate) async fn record(&self) -> Record {
         let s = &self.shared;
         let capacity = AdminService::new(Arc::clone(s))
             .capacity(tonic::Request::new(pb::CapacityRequest {}))
@@ -272,7 +276,7 @@ impl Advertiser {
     }
 
     /// Writes the record now; `false` (logged) when the store refused it.
-    pub async fn publish(&self) -> bool {
+    pub(crate) async fn publish(&self) -> bool {
         let record = self.record().await;
         let body = match serde_json::to_string(&record) {
             Ok(b) => b,
@@ -291,7 +295,7 @@ impl Advertiser {
     }
 
     /// Refreshes the record every [`Advertiser::period`] until `stop`.
-    pub async fn run(self: Arc<Self>, stop: CancellationToken) {
+    pub(crate) async fn run(self: Arc<Self>, stop: CancellationToken) {
         let mut beat = tokio::time::interval(self.period());
         beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
@@ -305,7 +309,7 @@ impl Advertiser {
     }
 
     /// Marks the record `draining` and writes it at once.
-    pub async fn mark_draining(&self) {
+    pub(crate) async fn mark_draining(&self) {
         self.draining.store(true, Ordering::SeqCst);
         if self.publish().await {
             tracing::info!(key = %self.key, "fleet record marked draining");
@@ -313,7 +317,7 @@ impl Advertiser {
     }
 
     /// Deletes the record (a clean stop); the TTL covers every other way out.
-    pub async fn withdraw(&self) {
+    pub(crate) async fn withdraw(&self) {
         if let Err(e) = self.store.remove(&self.key).await {
             tracing::warn!(key = %self.key, error = %e, "fleet record not deleted; it expires on its TTL");
         }

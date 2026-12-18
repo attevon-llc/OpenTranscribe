@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -121,29 +122,6 @@ def mark_many(task_id: str | None, markers: dict[str, float | str]) -> None:
         logger.debug(f"benchmark mark_many for {task_id} failed: {e}", exc_info=True)
 
 
-def pipeline_task_id(file_id: int) -> str | None:
-    """The task_id of the pipeline run this file belongs to, for enrichment tasks.
-
-    Enrichment (indexing, clustering, summary, redaction) runs in its own Celery tasks with
-    their own ids, but their timings belong to the pipeline's hash — otherwise the work that
-    happens after the user sees the transcript is invisible, which is exactly what left the
-    tail columns dead. MediaFile.active_task_id is the single source of truth for the run
-    currently driving a file.
-    """
-    if not benchmark_enabled():
-        return None
-    try:
-        from app.db.session_utils import session_scope
-        from app.models.media import MediaFile
-
-        with session_scope() as db:
-            mf = db.query(MediaFile).filter(MediaFile.id == file_id).first()
-            return str(mf.active_task_id) if mf and mf.active_task_id else None
-    except SQLAlchemyError as e:  # telemetry must never break the task it measures
-        logger.warning(f"pipeline_task_id lookup failed for file {file_id}: {e}", exc_info=True)
-        return None
-
-
 @contextmanager
 def stage(task_id: str | None, name: str) -> Iterator[None]:
     """Context manager that emits ``<name>_start`` and ``<name>_end`` markers.
@@ -167,12 +145,14 @@ def stage(task_id: str | None, name: str) -> Iterator[None]:
 def capture_queue_depth(
     task_id: str | None,
     queues: Iterable[str] | None = None,
+    in_flight_count: Callable[[], int] | None = None,
 ) -> None:
     """Snapshot the current Redis queue depths and in-flight file count.
 
     Writes ``queue_depth_at_dispatch`` (JSON) and
     ``concurrent_files_at_dispatch`` (int) into the benchmark hash. The count
-    of in-flight files includes anything currently in ``PROCESSING``.
+    of in-flight files comes from ``in_flight_count`` (the caller owns the database read,
+    ``utils`` has no models); without it only the queue depths are written.
 
     Callable from any CPU worker; tolerates Redis or DB failures silently.
     """
@@ -198,19 +178,13 @@ def capture_queue_depth(
 
         mark_many(task_id, {"queue_depth_at_dispatch": json.dumps(depths)})
 
-        # In-flight files — a separate best-effort DB count
-        try:
-            from app.db.session_utils import session_scope
-            from app.models.media import FileStatus
-            from app.models.media import MediaFile
-
-            with session_scope() as db:
-                count = (
-                    db.query(MediaFile).filter(MediaFile.status == FileStatus.PROCESSING).count()
-                )
-            mark_many(task_id, {"concurrent_files_at_dispatch": str(int(count))})
-        except SQLAlchemyError as db_err:
-            logger.debug(f"concurrent files count failed: {db_err}", exc_info=True)
+        # In-flight files: a separate best-effort count supplied by the caller.
+        if in_flight_count is not None:
+            try:
+                count = in_flight_count()
+                mark_many(task_id, {"concurrent_files_at_dispatch": str(int(count))})
+            except SQLAlchemyError as db_err:
+                logger.debug(f"concurrent files count failed: {db_err}", exc_info=True)
     except RedisError as e:
         logger.debug(f"capture_queue_depth for {task_id} failed: {e}", exc_info=True)
 

@@ -26,7 +26,7 @@ from app.api.endpoints.voiceprint_upgrade.voiceprint_upgrade_wire import Voicepr
 from app.api.endpoints.voiceprint_upgrade.voiceprint_upgrade_wire import VoiceprintUpgradeStatus
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
-from app.auth.roles import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.db.base import get_db
 from app.models.user import User
 from app.services.access.request_context import RequestContext

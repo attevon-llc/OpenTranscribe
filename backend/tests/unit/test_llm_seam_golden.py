@@ -44,6 +44,7 @@ from google.auth.credentials import Credentials
 from app.core.config import settings
 from app.core.enums import LLMProvider
 from app.services.llm import llm_vertex_auth
+from app.services.llm.bedrock_settings import public_view_of_row
 from app.services.llm.llm_types import ConnectionCheck
 
 FIXTURE = Path(__file__).parent / "fixtures" / "llm_seam_golden.json"
@@ -304,7 +305,7 @@ def _stored_row_section() -> dict[str, Any]:
             row = UserLLMSettings(provider=p.value, api_key=stored)
             out[f"{p.value}|{stored is not None}|has_api_key"] = row.has_api_key
             if stored is None:
-                out[f"{p.value}|aws_public"] = [row.aws_region, row.has_aws_credentials]
+                out[f"{p.value}|aws_public"] = list(public_view_of_row(row.provider, row.api_key))
     return out
 
 

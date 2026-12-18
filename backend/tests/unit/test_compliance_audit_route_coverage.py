@@ -201,7 +201,7 @@ def test_the_walk_does_not_confuse_two_bound_methods_that_reuse_an_address():
     short-lived bound method, so one task's callees and events were handed to an unrelated
     task whenever the allocator recycled the address. Whether that happened depended on what
     the process had allocated before: the same tree passed alone and failed in CI with
-    ``POST /api/files/waveforms/generate`` "reaching" a compliance event it cannot reach.
+    a task "reaching" a compliance event it cannot reach.
     """
     tasks = _FakeTasks()
     for _ in range(300):

@@ -12,7 +12,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from app.core.enums import TranscriptionStage
 from app.models.media import FileStatus
 from app.services.files import file_progress
-from app.tasks.transcription import notifications
+from app.services.notifications import transcription_notifications as notifications
 
 pytestmark = pytest.mark.unit
 

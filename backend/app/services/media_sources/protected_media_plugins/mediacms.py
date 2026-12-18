@@ -105,6 +105,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             if parse_qs(parsed.query).get("m"):
                 return True
             return _path_segments(parsed)[:3] == _API_PREFIX
+        # Fails to declining the URL; the yt-dlp fallback then fails visibly if nothing else handles it.
         except Exception:
             logger.debug("Could not decide whether MediaCMS handles the URL", exc_info=True)
             return False

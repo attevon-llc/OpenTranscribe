@@ -1,0 +1,3 @@
+# Bytes of binary files committed under engine/ (cargo xtask fixtures check). The number only
+# goes down: lower it with `cargo xtask fixtures tighten`, never by hand upwards.
+35336437

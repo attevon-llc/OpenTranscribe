@@ -64,9 +64,6 @@ class _CapturingProvider(ASRProvider):
     def supports_diarization(self) -> bool:
         return True
 
-    def supports_vocabulary(self) -> bool:
-        return False
-
     def validate_connection(self) -> tuple[bool, str, float]:
         return True, "", 0.0
 

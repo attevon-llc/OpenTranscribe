@@ -30,7 +30,6 @@ def _prompt(db_session, owner) -> models.SummaryPrompt:
     "path",
     [
         "/api/prompts",
-        "/api/prompts/by-content-type/general",
         "/api/prompts/active/current",
         "/api/prompts/shared/library",
     ],

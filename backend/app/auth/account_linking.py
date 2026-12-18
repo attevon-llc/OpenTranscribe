@@ -103,9 +103,9 @@ from typing import TYPE_CHECKING
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.service_accounts import is_service_account
 from app.core.exceptions import AuthenticationError
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.utils.identity_email import normalize_identity_email
 
 if TYPE_CHECKING:

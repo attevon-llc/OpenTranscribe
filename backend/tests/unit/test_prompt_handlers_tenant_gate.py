@@ -21,7 +21,6 @@ MODULES = ("prompts", "prompts_active", "prompts_sharing")
 # handler -> the gate names, any one of which must appear in its body
 GATED = {
     ("prompts", "get_prompts"): {"_shared_in_tenant"},
-    ("prompts", "get_prompts_by_content_type"): {"_shared_in_tenant"},
     ("prompts", "get_prompt"): {"_is_usable"},
     ("prompts", "clone_prompt"): {"_is_usable"},
     ("prompts_active", "get_active_prompt"): {"_usable_by"},

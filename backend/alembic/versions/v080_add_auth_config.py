@@ -1,4 +1,4 @@
-"""v0.8.0 - Add authentication configuration tables
+"""v0.8.0 - Add authentication configuration tables.
 
 Revision ID: v080_add_auth_config
 Revises: v070_pki_security

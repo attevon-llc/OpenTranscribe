@@ -33,7 +33,6 @@ from app.core.redaction_config import EffectiveRedactionConfig
 from app.db.base import get_db
 from app.models.media import MediaFile
 from app.models.user import User
-from app.schemas.media import SubtitleValidationResult
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
@@ -42,7 +41,6 @@ from app.services.audit.content_audit import record_content_event
 from app.services.audit.content_audit import record_file_event
 from app.services.captions.subtitle_service import SubtitleService
 from app.services.files.download_events import DOCUMENT_EXPORT_ERRORS
-from app.services.files.file_route_queries import segment_stats
 from app.services.redaction.export_policy import resolve_export_reveal
 from app.services.redaction.reveal_audit import audit_unredacted_reveal
 from app.utils.content_disposition import attachment_header
@@ -221,47 +219,6 @@ def get_subtitles(
     except Exception as e:
         logger.exception(f"Failed to generate {subtitle_format} subtitles for file {file_uuid}")
         raise HTTPException(status_code=500, detail="Failed to generate subtitles.") from e
-
-
-@router.get("/{file_uuid}/subtitles/validate", response_model=SubtitleValidationResult)
-def validate_subtitles(
-    file_uuid: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-) -> SubtitleValidationResult:
-    """
-    Validate subtitle timing and content for a media file.
-
-    Returns validation results including any timing issues or problems found.
-    """
-    # Get media file and check permissions (tenant-gated via ctx.org_id)
-    media_file = get_file_by_uuid_with_permission(
-        db, file_uuid, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
-    )
-    file_id = media_file.id  # Get internal ID for validation
-
-    if media_file.status != "completed":
-        raise HTTPException(status_code=400, detail="Transcription not completed yet")
-
-    try:
-        # Validate subtitle timing
-        issues = SubtitleService.validate_subtitle_timing(db, file_id)
-
-        total_segments, total_duration = segment_stats(db, file_id)
-
-        return SubtitleValidationResult(
-            is_valid=len(issues) == 0,
-            issues=issues,
-            total_segments=total_segments,
-            total_duration=float(total_duration),
-        )
-
-    except (HTTPException, DomainError):
-        raise
-    except Exception as e:
-        logger.exception(f"Failed to validate subtitles for file {file_uuid}")
-        raise HTTPException(status_code=500, detail="Failed to validate subtitles.") from e
 
 
 def _bulk_job_signature(user_id: int | None, nonce: str) -> str:
@@ -565,16 +522,3 @@ def bulk_export_stream(
             "X-Accel-Buffering": "no",
         },
     )
-
-
-@router.get("/supported-formats")
-def get_supported_formats() -> dict[str, list[str]]:
-    """
-    Get list of supported subtitle formats.
-
-    Formats:
-    - srt: SubRip Text (most compatible)
-    - webvtt: Web Video Text Tracks (web-friendly)
-    - txt: Plain text with timestamps (human-readable)
-    """
-    return {"subtitle_formats": ["srt", "webvtt", "txt"]}

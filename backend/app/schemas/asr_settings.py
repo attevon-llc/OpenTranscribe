@@ -169,6 +169,19 @@ class ASRModelInfo(BaseModel):
     max_file_size_mb: int | None = None
     # Present only where the model differs from its provider entry.
     timestamp_granularity: TimestampGranularity | None = None
+    # Local models only: whether the engine serves the model now (the pickers read this).
+    downloaded: bool | None = None
+    # Local models only: what the catalog says about the weights, the licence and the fit.
+    family: str | None = None
+    approx_bytes: int | None = None
+    vram_hint_gb: float | None = None
+    language_support: str | None = None
+    language_count: int | None = None
+    timestamp_grid_ms: int | None = None
+    commercial_use: bool | None = None
+    licence_id: str | None = None
+    licence_url: str | None = None
+    recommended_for: list[str] | None = None
 
 
 class ASRProviderInfo(BaseModel):
@@ -186,6 +199,8 @@ class ASRProviderInfo(BaseModel):
     status: str = "experimental"  # "tested", "experimental", or "coming_soon"
     status_note: str = ""  # Shown as warning when experimental
     diarization_quality: str = ""  # Quality note about built-in diarization
+    # An admin's view only: whether plain users may use this provider.
+    allowed_for_users: bool | None = None
     models: list[ASRModelInfo]
 
 
@@ -275,6 +290,7 @@ class UserASRSettingsResponse(UserASRSettingsBase):
     id: int
     uuid: UUID
     has_api_key: bool
+    has_access_key_id: bool = False
     last_tested: datetime | None = None
     test_status: str | None = None
     test_message: str | None = None

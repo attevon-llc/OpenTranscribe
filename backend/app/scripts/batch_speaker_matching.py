@@ -27,13 +27,13 @@ from app.services.embeddings.embedding_mode_service import voiceprint_model_id
 from app.services.opensearch_service import get_speaker_embedding
 from app.services.privacy.purge_file_guard import unprotected_file_pred
 from app.services.privacy.redact_view import PrivacyView
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.services.speakers.speaker_identity_rules import blocked_profile_names
 from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 from app.utils.speaker_identity_detail import ORIGIN_VOICE_MATCH
 from app.utils.speaker_identity_detail import voiceprint_detail
 from app.utils.speaker_identity_source import record_suggestion
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

@@ -155,12 +155,14 @@ impl CudaDevice {
     }
 
     /// The primary context, for code that launches work on this device.
-    pub fn context(&self) -> &Arc<CudaContext> {
+    #[cfg(feature = "kernels-sm75")]
+    pub(crate) fn context(&self) -> &Arc<CudaContext> {
         &self.context
     }
 
     /// The stream the engine's copies run on.
-    pub fn stream(&self) -> &Arc<CudaStream> {
+    #[cfg(feature = "kernels-sm75")]
+    pub(crate) fn stream(&self) -> &Arc<CudaStream> {
         &self.stream
     }
 }

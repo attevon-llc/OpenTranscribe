@@ -122,6 +122,7 @@ BACKFILL_SQL = """
 
 
 def upgrade():
+    """Apply this revision."""
     # 1. Owner column. Nullable: NULL is a first-class value here (system tag).
     op.execute("""
         DO $$
@@ -189,6 +190,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP INDEX IF EXISTS ix_tag_user_id")
     op.execute("DROP INDEX IF EXISTS uq_tag_user_name")
     op.execute("DROP INDEX IF EXISTS uq_tag_system_name")

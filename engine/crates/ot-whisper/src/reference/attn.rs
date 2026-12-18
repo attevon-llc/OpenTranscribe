@@ -3,9 +3,9 @@
 //! [`plain`] is the oracle: `super::ops::Attention` (the host model's, `softmax((q / 8) kᵀ) v` per
 //! head, checked against `transformers`) on each window of the fused QKV. `tiled` computes
 //! what the kernel computes, in the kernel's order (sums in f64, so only the order is the
-//! kernel's): keys in tiles of [`KEY_TILE`], an online
+//! kernel's): keys in tiles of `KEY_TILE`, an online
 //! softmax that rescales the running sum and output at each tile, keys past the window masked,
-//! and with [`Probabilities::Fp16`] the probabilities rounded to FP16 before `P · V` and the
+//! and with `Probabilities::Fp16` the probabilities rounded to FP16 before `P · V` and the
 //! output rounded once. Its tests pin the tiling to the plain softmax, so the kernel leg can
 //! judge the device against [`plain`] alone (tolerance class *fused*).
 
@@ -16,7 +16,8 @@ use super::ops::Attention;
 use super::ops::dot;
 
 /// Keys per tile of the kernel's online softmax.
-pub const KEY_TILE: usize = 64;
+#[cfg(test)]
+pub(crate) const KEY_TILE: usize = 64;
 
 /// Head width of every Whisper model.
 pub(crate) const HEAD_DIM: usize = 64;
@@ -33,8 +34,9 @@ pub struct EncAttention {
 }
 
 /// Whether `tiled` rounds the probabilities and the output to FP16, as the kernel does.
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Probabilities {
+pub(crate) enum Probabilities {
     /// FP16 probabilities into `P · V` and an FP16 output: the kernel's arithmetic.
     Fp16,
     /// FP32 throughout: the tiling alone, comparable with [`plain`].

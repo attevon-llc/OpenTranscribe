@@ -1,4 +1,4 @@
-"""Add QUEUED and DOWNLOADING file statuses
+"""Add QUEUED and DOWNLOADING file statuses.
 
 Revision ID: v072_add_queued_downloading_statuses
 Revises: v071_add_transcript_segment_unique_constraint
@@ -10,8 +10,7 @@ down_revision = "v071_add_transcript_segment_unique_constraint"
 
 
 def upgrade():
-    """
-    Add QUEUED and DOWNLOADING status values to FileStatus.
+    """Add QUEUED and DOWNLOADING status values to FileStatus.
 
     QUEUED: For playlist placeholders waiting for download
     DOWNLOADING: For files actively being downloaded from external sources
@@ -27,6 +26,4 @@ def upgrade():
 
 
 def downgrade():
-    """
-    No database changes to downgrade - status is a VARCHAR column.
-    """
+    """No database changes to downgrade - status is a VARCHAR column."""

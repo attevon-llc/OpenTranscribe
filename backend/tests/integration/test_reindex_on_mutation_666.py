@@ -433,8 +433,10 @@ def test_rediarize_always_dispatches_a_reindex_even_with_no_downstream_tasks_req
                 model=None,
             ),
         ),
-        patch("app.tasks.transcription.notifications.send_progress_notification"),
-        patch("app.tasks.transcription.notifications.send_completion_notification"),
+        patch("app.services.notifications.transcription_notifications.send_progress_notification"),
+        patch(
+            "app.services.notifications.transcription_notifications.send_completion_notification"
+        ),
         patch(
             "app.tasks.speakers.speaker_attribute_task._is_speaker_attribute_detection_enabled",
             return_value=False,

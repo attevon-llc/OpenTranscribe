@@ -314,7 +314,9 @@ def _skip_stage(
         if closes_pipeline:
             _complete_and_meter_parent(db, file_id, task_id, pipeline_task_id)
     try:
-        from app.tasks.transcription.notifications import send_completion_notification
+        from app.services.notifications.transcription_notifications import (
+            send_completion_notification,
+        )
 
         send_completion_notification(inputs["user_id"], file_id)
     except Exception as notify_err:  # best-effort: a failed notice must not fail the stage
@@ -413,7 +415,9 @@ def extract_speaker_embeddings_task(
 
         # Send completion notification so frontend updates with speaker labels
         try:
-            from app.tasks.transcription.notifications import send_completion_notification
+            from app.services.notifications.transcription_notifications import (
+                send_completion_notification,
+            )
 
             send_completion_notification(inputs["user_id"], inputs["file_id"])
         except Exception as notify_err:  # best-effort: a failed notice must not fail the stage

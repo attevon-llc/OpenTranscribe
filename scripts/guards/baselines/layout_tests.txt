@@ -675,7 +675,6 @@ backend/tests/unit/test_engine_model_catalog_generated.py	1	a loose test file th
 backend/tests/unit/test_engine_object_source.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_engine_object_source_leaves_integration_alone.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_engine_openai_embeddings_shape.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_engine_patched_cargo_paths.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_engine_placement.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_engine_playback_contract.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_engine_probe_rss.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty

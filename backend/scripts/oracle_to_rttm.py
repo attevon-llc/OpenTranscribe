@@ -49,9 +49,6 @@ class _Normalizer(ASRProvider):
     def supports_diarization(self) -> bool:
         return True
 
-    def supports_vocabulary(self) -> bool:
-        return False
-
     def supports_translation(self) -> bool:
         return False
 

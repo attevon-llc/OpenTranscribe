@@ -51,13 +51,13 @@ def _call(*, user, org_id):
 
 @pytest.fixture
 def _org_member(monkeypatch):
-    from app.api import deps_context
+    from app.services.organizations import org_context
 
     monkeypatch.setattr(
-        deps_context, "find_active_org_by_external_id", lambda _db, _ext: SimpleNamespace(id=ORG_ID)
+        org_context, "find_active_org_by_external_id", lambda _db, _ext: SimpleNamespace(id=ORG_ID)
     )
     monkeypatch.setattr(
-        deps_context, "find_membership", lambda _db, _org, _uid: SimpleNamespace(role="org:member")
+        org_context, "find_membership", lambda _db, _org, _uid: SimpleNamespace(role="org:member")
     )
 
 

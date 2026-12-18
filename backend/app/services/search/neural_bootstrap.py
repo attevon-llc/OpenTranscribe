@@ -285,6 +285,7 @@ def _text_only_chunk_files_count() -> int | None:
             },
         )
         return int(response.get("aggregations", {}).get("files", {}).get("value", 0))
+    # None means the count is unknown, never zero; the report tells an outage from an empty index.
     except Exception as e:
         logger.warning(f"Could not count text-only chunk files: {e}", exc_info=True)
         return None

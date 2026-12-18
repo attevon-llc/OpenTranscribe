@@ -14,6 +14,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     # --- user_llm_settings ---
     op.execute("""
         DO $$
@@ -116,6 +117,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP INDEX IF EXISTS idx_summary_prompt_tags")
     op.execute("DROP INDEX IF EXISTS ix_summary_prompt_shared")
     op.execute("DROP INDEX IF EXISTS ix_user_asr_settings_shared")

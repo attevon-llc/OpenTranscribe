@@ -144,8 +144,6 @@ def test_segment_reads_scope_to_the_file_and_order_by_time(db_session, no_commit
     assert [s.id for s in q.list_ordered_segments(db_session, media.id)] == [early.id, late.id]
     assert _id(q.get_segment_with_speaker(db_session, early.uuid, media.id)) == early.id
     assert q.get_segment_with_speaker(db_session, early.uuid, other.id) is None
-    assert q.segment_stats(db_session, media.id) == (2, 6.0)
-    assert q.segment_stats(db_session, -1) == (0, 0.0)
 
 
 def test_page_transcript_segments_pages_and_reports_the_full_total(db_session, no_commit):
@@ -229,23 +227,6 @@ def test_find_imported_duplicate_matches_url_then_legacy_keys_in_the_callers_ten
     assert find(owner, "https://nope", "vid-3").id == by_legacy.id
     assert find(owner, "https://nope", "none") is None
     assert find(other, "https://example.com/v/1", "vid-2") is None
-
-
-def test_waveform_reads_cover_only_completed_audio_and_video(db_session, no_commit):
-    owner = _user(db_session)
-    audio = _file(db_session, owner)
-    video = _file(db_session, owner, content_type="video/mp4")
-    video.waveform_data = {"peaks": []}
-    _file(db_session, owner, status=FileStatus.PENDING)
-    _file(db_session, owner, content_type="application/pdf")
-    db_session.flush()
-
-    needing = {f.id for f in q.waveform_candidates(db_session, force_regenerate=False)}
-    everything = {f.id for f in q.waveform_candidates(db_session, force_regenerate=True)}
-    assert audio.id in needing and video.id not in needing
-    assert {audio.id, video.id} <= everything
-    total, completed, with_waveform = q.waveform_counts(db_session)
-    assert completed >= 2 and with_waveform >= 1 and total >= completed
 
 
 def test_gallery_base_query_scopes_by_ownership(db_session, no_commit):

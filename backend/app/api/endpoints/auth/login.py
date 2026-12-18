@@ -35,7 +35,6 @@ from app.auth.lockout import canonical_identifier
 from app.auth.lockout import check_and_record_attempt
 from app.auth.lockout_admin import get_lockout_info
 from app.auth.refresh_token_queries import lock_active_sessions
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.session_ceiling import enforce_session_ceiling
 from app.auth.session_ceiling import lock_user_for_session_mint
 from app.core.auth_settings import DynamicAuthSettings
@@ -49,6 +48,7 @@ from app.core.db_overload import reraise_db_overload
 from app.core.env import testing_mode
 from app.core.exceptions import DirectoryUnavailableError
 from app.core.exceptions import DomainError
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import Token

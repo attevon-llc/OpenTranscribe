@@ -64,8 +64,10 @@ DOWNGRADE_SQL = "DROP TABLE IF EXISTS privacy_purge_pending;"
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

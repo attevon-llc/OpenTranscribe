@@ -244,11 +244,6 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "admin-gated per-user LLM spend (issue #790): each user's email, token counts and an "
         "estimated USD figure; no conversation, file or prompt identifiers",
     ),
-    (
-        r"^GET /api/speakers/debug/cross-media-data",
-        "self-scoped",
-        "admin-gated diagnostic that reads only the caller's own speakers (user_id filter)",
-    ),
 )
 
 #: Categories whose rows must be backed by ``audit_metadata_access`` in the handler.

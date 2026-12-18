@@ -13,25 +13,27 @@ use tonic::{Code, Request, Response, Status};
 use super::convert::{job_spec, uuid_field, wire_events};
 use super::status::{status_with_reason, to_status};
 use crate::state::{Jobs, Shared};
+use crate::trace_context;
 
 /// The stream `JobsService.Submit` answers with.
-pub type SubmitEvents = Pin<Box<dyn Stream<Item = Result<pb::SubmitResponse, Status>> + Send>>;
+pub(crate) type SubmitEvents =
+    Pin<Box<dyn Stream<Item = Result<pb::SubmitResponse, Status>> + Send>>;
 /// The stream `JobsService.Get` answers with.
-pub type GetEvents = Pin<Box<dyn Stream<Item = Result<pb::GetResponse, Status>> + Send>>;
+pub(crate) type GetEvents = Pin<Box<dyn Stream<Item = Result<pb::GetResponse, Status>> + Send>>;
 
 /// Most files one `Holdings` call may ask about.
-pub const MAX_HOLDINGS_REFS: usize = 1000;
+pub(crate) const MAX_HOLDINGS_REFS: usize = 1000;
 
 /// The `JobsService`.
 #[derive(Debug, Clone)]
-pub struct JobsService {
+pub(crate) struct JobsService {
     shared: Arc<Shared>,
 }
 
 impl JobsService {
     /// The service over the shared state.
     #[must_use]
-    pub const fn new(shared: Arc<Shared>) -> Self {
+    pub(crate) const fn new(shared: Arc<Shared>) -> Self {
         Self { shared }
     }
 
@@ -88,6 +90,7 @@ impl pb::jobs_service_server::JobsService for JobsService {
         &self,
         request: Request<pb::SubmitRequest>,
     ) -> Result<Response<SubmitEvents>, Status> {
+        let metadata = request.metadata().clone();
         let req = request.into_inner();
         self.shared.features.require(&req.required_features)?;
         let model = req.asr.as_ref().map_or("", |a| a.model.as_str());
@@ -97,6 +100,10 @@ impl pb::jobs_service_server::JobsService for JobsService {
             .map_err(|e| e.status())?;
         let spec = job_spec(&req).map_err(|e| self.status(&e))?;
         let jobs = self.jobs()?;
+        // The job's span (a child of the caller's trace when the request carries one) is the
+        // current span while the registry admits the job, so every stage run joins it.
+        let span = trace_context::job_span(&metadata, spec.id, spec.class);
+        let _entered = span.enter();
         tracing::info!(job_id = %spec.id, file_ref = %spec.file_ref, class = %spec.class, "submit");
         let sub = jobs.submit(spec, req).map_err(|e| self.status(&e))?;
         Ok(Response::new(event_stream(sub, Arc::clone(&self.shared))))

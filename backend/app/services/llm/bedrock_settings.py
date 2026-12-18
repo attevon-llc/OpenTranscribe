@@ -12,7 +12,7 @@ Everything that talks to Bedrock goes through here:
   ``AWS_REGION`` / ``AWS_DEFAULT_REGION``;
 * :func:`client_kwargs` — the ONLY builder of boto3 client keyword arguments (runtime calls,
   the connection test and the model listing all use it);
-* :func:`describe_failure` — maps a boto3 exception to a fixed sentence, never raw text.
+* :func:`classify_failure` — maps a boto3 exception to a key of ``FAILURE_MESSAGES`` (fixed sentences, never raw text).
 
 No function here touches the database, so a Celery task can resolve a connection once, close
 its session, and call Bedrock with none open.
@@ -31,6 +31,7 @@ from botocore.exceptions import BotoCoreError
 from app.core import llm_defaults
 from app.core.config import settings
 from app.core.enums import LLMTestReason
+from app.core.llm_providers import uses_aws_credentials
 from app.utils.encryption import SecretDecryptionError
 
 logger = logging.getLogger(__name__)
@@ -147,6 +148,13 @@ def public_view(encrypted: str | None) -> tuple[str | None, bool]:
         logger.warning("Stored Bedrock credentials cannot be decrypted; reporting them as unset")
         return None, False
     return connection.region, connection.has_credentials
+
+
+def public_view_of_row(provider: str, encrypted: str | None) -> tuple[str | None, bool]:
+    """:func:`public_view` for a stored configuration: ``(None, False)`` unless it is Bedrock."""
+    if not uses_aws_credentials(provider) or not encrypted:
+        return None, False
+    return public_view(str(encrypted))
 
 
 def env_region() -> str:
@@ -278,11 +286,6 @@ def classify_failure(exc: BaseException) -> str:
         if code in {"ThrottlingException", "TooManyRequestsException"}:
             return "throttled"
     return "failed"
-
-
-def describe_failure(exc: BaseException) -> str:
-    """The fixed sentence for ``exc``."""
-    return FAILURE_MESSAGES[classify_failure(exc)]
 
 
 #: botocore credential-provider ``method`` values mapped to a kind the UI can name. Anything

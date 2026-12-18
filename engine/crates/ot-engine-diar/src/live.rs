@@ -7,6 +7,7 @@
 //! with batch diarization and the voiceprints, so live centroids and stored voiceprints share
 //! one embedding space.
 
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
 use crate::error::DiarError;
 
 /// One window's local segmentation: `frames` rows of `speakers` activations, decoded from the
@@ -28,6 +29,7 @@ impl LocalActivity {
     /// # Errors
     ///
     /// [`DiarError::Inference`] when `values` is not `frames * speakers` long.
+    #[cfg(any(test, feature = "test-support", feature = "backend"))]
     pub(crate) fn new(frames: usize, speakers: usize, values: Vec<f32>) -> Result<Self, DiarError> {
         if values.len() != frames * speakers {
             return Err(DiarError::Inference(format!(
@@ -70,6 +72,7 @@ impl LocalActivity {
 }
 
 /// Local speakers of segmentation-3.0.
+#[cfg(any(test, feature = "test-support", feature = "backend"))]
 pub(crate) const LOCAL_SPEAKERS: usize = 3;
 
 /// segmentation-3.0's powerset classes in output order: the empty set, the single speakers, then
@@ -77,6 +80,7 @@ pub(crate) const LOCAL_SPEAKERS: usize = 3;
 /// `PowersetMapping::new(3, 2)` builds with its `combinations` helper (`src/powerset.rs`, 0.8.1).
 /// speakrs exports that type only under its private `_metrics` feature, so the table is stated
 /// here and checked against the class count in the tests below.
+#[cfg(any(test, feature = "backend"))]
 const POWERSET: [&[usize]; 7] = [&[], &[0], &[1], &[2], &[0, 1], &[0, 2], &[1, 2]];
 
 /// Hard-decodes one window's powerset logits (`frames` rows of 7 classes, row-major) to
@@ -86,7 +90,8 @@ const POWERSET: [&[usize]; 7] = [&[], &[0], &[1], &[2], &[0, 1], &[0, 2], &[1, 2
 /// # Errors
 ///
 /// [`DiarError::Inference`] when `logits` is not a whole number of 7-class rows.
-pub fn decode_powerset(logits: &[f32]) -> Result<LocalActivity, DiarError> {
+#[cfg(any(test, feature = "backend"))]
+pub(crate) fn decode_powerset(logits: &[f32]) -> Result<LocalActivity, DiarError> {
     let classes = POWERSET.len();
     if logits.is_empty() || !logits.len().is_multiple_of(classes) {
         return Err(DiarError::Inference(format!(

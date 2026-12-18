@@ -1,4 +1,4 @@
-"""v1.0.0 - Add composite indexes for gallery and filter query optimization
+"""v1.0.0 - Add composite indexes for gallery and filter query optimization.
 
 Revision ID: v100_optimize_query_performance
 Revises: v090_add_error_category

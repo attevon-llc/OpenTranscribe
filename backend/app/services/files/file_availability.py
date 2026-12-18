@@ -31,7 +31,7 @@ import this module.
   * :func:`is_notification_suppressed` / :func:`is_notification_suppressed_for_uuid` /
     :func:`filter_suppressed_file_uuids` - the WebSocket-push twin: an unavailable file's
     identity must not reach a recipient over a live event any more than through a read surface
-    (``utils/websocket_notify.send_ws_event_for_file`` is the required call site, issue #908).
+    (``services/notifications/file_ws_event.send_ws_event_for_file`` is the required call site, issue #908).
     A trashed file's events are dropped for everyone: its active task was cancelled at trash time.
 """
 

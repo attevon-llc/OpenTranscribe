@@ -237,7 +237,7 @@ Useful structural tests: `test_task_routes_complete.py` (routing), the `test_*_s
 2. **Register**: add the module to `include=[...]` and a `TASK_ROUTES` entry in `app/core/celery_routing.py` (and a `CeleryQueues` constant if you need a new queue)
 3. **Sessions**: follow the three-phase session rule above
 4. **Progress and errors**: report progress with `update_task_status` / `progress_tracker`; classify failures once
-5. **WebSocket events** that name a media file go through `utils/websocket_notify.send_ws_event_for_file`
+5. **WebSocket events** that name a media file go through `services/notifications/file_ws_event.send_ws_event_for_file`
 6. **Tests**: add a routing/behaviour test; run the task-route and session-lifetime tests
 
 ### Task Template

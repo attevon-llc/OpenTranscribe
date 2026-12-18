@@ -19,7 +19,6 @@ depends_on = None
 
 def upgrade() -> None:
     """Reconcile schema discrepancies across all database states."""
-
     # =========================================================================
     # CRITICAL: PKI column name reconciliation
     # init_db.sql uses pki_cert_valid_from/until, ORM uses pki_not_before/after

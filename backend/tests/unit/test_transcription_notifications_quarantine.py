@@ -1,4 +1,4 @@
-"""``app/tasks/transcription/notifications.py`` must be quarantine-aware (issue #908).
+"""``app/services/notifications/transcription_notifications.py`` must be quarantine-aware (issue #908).
 
 This is the highest-value cluster in the sweep: ~40 upstream call sites route
 through these three functions (``send_notification_via_redis`` /
@@ -30,7 +30,7 @@ import pytest
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.tasks.transcription import notifications as notif
+from app.services.notifications import transcription_notifications as notif
 from tests.unit._request_session import bridge_own_session
 
 

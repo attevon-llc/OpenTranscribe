@@ -103,7 +103,7 @@ impl CardRules {
 ///
 /// A failed driver or NVML call, or [`GpuError::UnverifiableDevice`] when NVML does not know
 /// the card CUDA reports.
-pub fn card_facts(
+pub(crate) fn card_facts(
     ordinal: u32,
     cuda: &dyn CudaIdentity,
     nvml: Option<&dyn NvmlSource>,
@@ -133,11 +133,11 @@ pub fn card_facts(
     }))
 }
 
-/// [`card_facts`] on this host: NVML first, so a host without the driver never loads CUDA.
+/// `card_facts` on this host: NVML first, so a host without the driver never loads CUDA.
 ///
 /// # Errors
 ///
-/// As [`card_facts`]; [`GpuError::Nvml`] when NVML is present but fails to start.
+/// As `card_facts`; [`GpuError::Nvml`] when NVML is present but fails to start.
 pub fn card_facts_system(ordinal: u32) -> Result<Option<GpuFacts>, GpuError> {
     let Some(nvml) = NvmlLib::load()? else {
         return Ok(None);

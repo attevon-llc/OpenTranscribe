@@ -421,7 +421,7 @@ def test_a_cold_shutdown_hands_a_running_stage_back_to_the_head_of_its_queue(
 
     monkeypatch.setattr(TaskRecoveryService, "schedule_file_retry", _record_retry)
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_progress_notification",
+        "app.services.notifications.transcription_notifications.send_progress_notification",
         lambda *_a, **_kw: None,
     )
     media_file, run = _run_row(db_session, normal_user)

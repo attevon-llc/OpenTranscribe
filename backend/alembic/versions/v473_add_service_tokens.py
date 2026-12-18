@@ -146,8 +146,10 @@ ALTER TABLE user_invitation ADD CONSTRAINT ck_user_invitation_auth_type_valid
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

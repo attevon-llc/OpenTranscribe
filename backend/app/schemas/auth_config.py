@@ -34,17 +34,6 @@ class AuthConfigBase(BaseModel):
     requires_restart: bool = False
 
 
-class AuthConfigCreate(AuthConfigBase):
-    """Schema for creating a new authentication configuration."""
-
-
-class AuthConfigUpdate(BaseModel):
-    """Schema for updating an authentication configuration."""
-
-    config_value: str | None = None
-    description: str | None = None
-
-
 class AuthConfigResponse(AuthConfigBase):
     """Schema for authentication configuration response."""
 
@@ -465,33 +454,12 @@ CATEGORY_SCHEMAS: dict[str, type[_CategoryConfig]] = {
 }
 
 
-class AuthMethodTestRequest(BaseModel):
-    """Request to test authentication method connection."""
-
-    category: str  # ldap or oidc
-    config: dict[str, Any]
-
-
 class AuthMethodTestResponse(BaseModel):
     """Response from authentication method test."""
 
     success: bool
     message: str
     details: dict[str, Any] | None = None
-
-
-class BulkConfigUpdate(BaseModel):
-    """Schema for updating multiple configuration values at once."""
-
-    category: str
-    config: dict[str, Any]
-
-
-class AuthConfigCategoryResponse(BaseModel):
-    """Response schema for a category of auth configurations."""
-
-    category: str
-    configs: dict[str, Any]
 
 
 class AuthConfigStatusResponse(BaseModel):

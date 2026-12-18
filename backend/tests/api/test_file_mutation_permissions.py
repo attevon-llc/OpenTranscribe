@@ -83,11 +83,9 @@ ROUTES = [
         status=FileStatus.PROCESSING,
         active_task_id="11111111-1111-1111-1111-111111111111",
     ),
-    Route("retry", "POST", "/api/files/{file}/retry", 200, status=FileStatus.ERROR),
     Route("recover", "POST", "/api/files/{file}/recover", ADMITTED, status=FileStatus.ERROR),
     Route("clear-cache", "DELETE", "/api/files/{file}/cache", 204),
     Route("refresh-analytics", "POST", "/api/files/{file}/analytics/refresh", ADMITTED),
-    Route("generate-waveform", "POST", "/api/files/{file}/waveform/generate", ADMITTED),
 ]
 EDITOR_ROUTES = [r for r in ROUTES if r.editor_status is not None]
 OWNER_ROUTES = [r for r in ROUTES if r.name in {"reprocess", "update"}]
@@ -337,14 +335,12 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     # (owner, org admin of the file's organization, or platform admin).
     ("files/crud.py", "update_single_transcript_segment"),
     ("files/management.py", "cancel_file_processing"),
-    ("files/management.py", "retry_file_processing"),
     ("files/management.py", "recover_file"),
     ("files/bulk_actions.py", "_process_single_file_action"),
     ("files/reprocess.py", "process_file_reprocess"),
     # The async summary routes off-load their checks to a sync helper (concurrency part 2),
     # so the call site's enclosing function is the helper, not the route.
     ("files/summary_status.py", "_retry_preconditions"),
-    ("files/waveform.py", "generate_waveform_for_file"),
     # Speaker writes: a speaker is reached through its file (``require_speaker_access``).
     ("speakers/speaker_profiles_matching.py", "assign_speaker_to_profile"),
     ("speakers/speakers.py", "create_speaker"),
@@ -363,7 +359,6 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     # Distinct from files/management.py's and files/user_files.py's same-named endpoints —
     # the module is half the key, so the three never collapse into one row.
     ("jobs/tasks_file_repair.py", "retry_file_processing"),
-    ("jobs/tasks_file_repair.py", "fix_inconsistent_file"),  # admin-only, tenant gate (#1122)
     ("summaries/topics.py", "batch_extract_topics"),
     ("summaries/topics.py", "auto_label_single_file"),
     ("summaries/topics.py", "extract_topics"),

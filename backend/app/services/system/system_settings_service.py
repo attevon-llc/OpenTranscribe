@@ -604,14 +604,3 @@ def get_system_media_sources(db: Session) -> list[dict]:
         return sources if isinstance(sources, list) else []
     except (json.JSONDecodeError, TypeError):
         return []
-
-
-def set_system_media_sources(db: Session, sources: list[dict]) -> list[dict]:
-    """Replace the full list of protected media sources."""
-    set_setting(
-        db,
-        "media_sources.list",
-        json.dumps(sources),
-        "Protected media sources configuration (hosts, credentials, providers)",
-    )
-    return sources

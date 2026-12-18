@@ -106,18 +106,31 @@ def _retire_run(db: Session, task_id: str, file_uuid: str, message: str) -> None
     db.commit()
 
 
-def _release_reservation(media_file: MediaFile, task_id: str) -> None:
-    """A run that ended without finishing still fires the completion hook (success=False)."""
+def release_reservation(
+    *,
+    file_id: int,
+    file_uuid: str,
+    user_id: int,
+    organization_id: int | None,
+    task_id: str,
+    label: str = "Failure-path",
+) -> None:
+    """A run that ended without a transcript still fires the completion hook (success=False).
+
+    ``tasks.transcription.hooks`` is the documented cloud-edition seam (``CLOUD_SEAM_VERSION``):
+    the closed edition registers its quota release there, so this edge to ``app.tasks`` is kept
+    by design, not moved.
+    """
     try:
         from app.tasks.transcription.hooks import CompletionContext
         from app.tasks.transcription.hooks import fire_transcription_complete
 
         fire_transcription_complete(
             CompletionContext(
-                file_id=int(media_file.id),
-                file_uuid=str(media_file.uuid),
-                user_id=int(media_file.user_id),
-                organization_id=media_file.organization_id,
+                file_id=file_id,
+                file_uuid=file_uuid,
+                user_id=user_id,
+                organization_id=organization_id,
                 audio_duration_s=0.0,
                 run_id=task_id,
                 provider="local",
@@ -125,7 +138,17 @@ def _release_reservation(media_file: MediaFile, task_id: str) -> None:
             )
         )
     except Exception:  # boundary: completion hooks must never fail the run
-        logger.exception("Failure-path completion hook raised (contained)")
+        logger.exception("%s completion hook raised (contained)", label)
+
+
+def _release_reservation(media_file: MediaFile, task_id: str) -> None:
+    release_reservation(
+        file_id=int(media_file.id),
+        file_uuid=str(media_file.uuid),
+        user_id=int(media_file.user_id),
+        organization_id=media_file.organization_id,
+        task_id=task_id,
+    )
 
 
 def _fail_file(
@@ -150,7 +173,7 @@ def _fail_file(
     if release:
         _release_reservation(media_file, task_id)
 
-    from app.tasks.transcription.notifications import send_error_notification
+    from app.services.notifications.transcription_notifications import send_error_notification
 
     send_error_notification(user_id, file_id, message)
     return RunOutcome.FAILED
@@ -203,7 +226,9 @@ def _retry_file(
         f", starting in {countdown}s" if countdown else "",
     )
     try:
-        from app.tasks.transcription.notifications import send_progress_notification
+        from app.services.notifications.transcription_notifications import (
+            send_progress_notification,
+        )
 
         send_progress_notification(
             int(media_file.user_id),
@@ -257,7 +282,7 @@ def finish_failed_run(task_id: str, file_id: int, failure: FailureClassification
 
 def finish_cancelled_run(task_id: str, file_id: int, file_uuid: str, user_id: int) -> dict:
     """Record a run that ended while being cancelled as cancelled (never as a failure)."""
-    from app.tasks.transcription.cancellation import finalize_cancelled_run
+    from app.services.transcription.cancelled_run import finalize_cancelled_run
 
     logger.info(
         "Run %s of file %s raised after its cancellation was requested; recording it as "

@@ -22,7 +22,7 @@ class MediaMetadataMixin:
         Returns:
             Dictionary with technical metadata (empty when nothing could be probed)
         """
-        from app.tasks.transcription.probe_metadata import technical_metadata
+        from app.services.media.probe_metadata import technical_metadata
 
         return technical_metadata(storage_path)
 

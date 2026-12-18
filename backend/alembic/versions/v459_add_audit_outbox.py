@@ -76,8 +76,10 @@ DOWNGRADE_SQL = "DROP TABLE IF EXISTS audit_outbox;"
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

@@ -17,14 +17,16 @@ from app.core import stage_timing
 from app.core.enums import TranscriptionStage
 from app.core.env import env_bool
 from app.db.session_utils import session_scope
+from app.services.notifications.transcription_notifications import send_progress_notification
+from app.services.notifications.transcription_notifications import (
+    send_transcript_ready_notification,
+)
 from app.services.privacy.gates import voiceprints_allowed
 from app.utils.task_utils import update_task_status
 
 from .context import TranscriptionContext
 from .context import plan_of
 from .embeddings import _should_use_native_embeddings
-from .notifications import send_progress_notification
-from .notifications import send_transcript_ready_notification
 from .speaker_processor import apply_sidecar_gender_for_user
 from .speaker_processor import create_speaker_mapping
 from .speaker_processor import extract_unique_speakers

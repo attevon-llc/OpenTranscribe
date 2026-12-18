@@ -261,8 +261,22 @@ def violations(
     return found
 
 
-def _servers(config: str) -> list[Server]:
-    return parse_servers((REPO_ROOT / config).read_text(encoding="utf-8"))
+#: What the official image's entrypoint (envsubst, filtered by NGINX_ENVSUBST_FILTER) fills in
+#: under compose: Docker's DNS from /etc/resolv.conf, and no namespace suffix.
+COMPOSE_ENV = {"NGINX_LOCAL_RESOLVERS": DOCKER_DNS, "OT_UPSTREAM_SUFFIX": ""}
+_TEMPLATE_VAR = re.compile(r"\$\{(NGINX_LOCAL_RESOLVERS|OT_UPSTREAM_SUFFIX)\}")
+SUFFIX = "${OT_UPSTREAM_SUFFIX}"
+TEMPLATE_DEST = "/etc/nginx/templates/default.conf.template"
+
+
+def render(text: str, env: dict[str, str] = COMPOSE_ENV) -> str:
+    """The config nginx loads: the template with the two filtered variables substituted."""
+    return _TEMPLATE_VAR.sub(lambda m: env[m[1]], text)
+
+
+def _servers(config: str, env: dict[str, str] = COMPOSE_ENV) -> list[Server]:
+    text = (REPO_ROOT / config).read_text(encoding="utf-8")
+    return parse_servers(render(text) if config != SITE_TEMPLATE else text)
 
 
 # --------------------------------------------------------------------------- #
@@ -335,6 +349,72 @@ def test_the_demo_runs_no_flower_so_the_rule_is_live():
     """Without a scaled-to-0 service the checks above would pass vacuously."""
     assert "flower" not in topology([BASE, PROD, LITE, DEMO]).running
     assert may_be_absent("flower", _every_compose_file())
+
+
+# --------------------------------------------------------------------------- #
+# Kubernetes: the resolver comes from the pod, short names get the namespace suffix
+# --------------------------------------------------------------------------- #
+
+BAKED = (FRONTEND_CONF, FRONTEND_PKI_CONF)
+
+
+@pytest.mark.parametrize("config", BAKED)
+def test_no_baked_config_hard_codes_dockers_resolver(config):
+    """127.0.0.11 is Docker's DNS; under Kubernetes it answers nothing and every proxy is a 502."""
+    code = _strip_comments((REPO_ROOT / config).read_text(encoding="utf-8"))
+
+    assert DOCKER_DNS not in code
+    assert _RESOLVER.findall(code), config
+    assert all("${NGINX_LOCAL_RESOLVERS}" in r for r in _RESOLVER.findall(code))
+
+
+@pytest.mark.parametrize("config", BAKED)
+def test_every_variable_upstream_carries_the_suffix(config):
+    """nginx's resolver ignores resolv.conf search domains, so a pod needs the full name."""
+    code = _strip_comments((REPO_ROOT / config).read_text(encoding="utf-8"))
+    hosts = [m[2].split(":", 1)[0] for m in _SET.finditer(code) if m[1].endswith("_upstream")]
+    hosts += re.findall(r"(?m)^\s*ot-engine\S*\s+(\S+?):8710;", code)
+
+    assert len(hosts) >= 5, config
+    assert [h for h in hosts if not h.endswith(SUFFIX)] == []
+
+
+@pytest.mark.parametrize("config", BAKED)
+def test_rendered_for_a_pod_uses_the_cluster_dns_and_the_suffix(config):
+    env = {"NGINX_LOCAL_RESOLVERS": "10.96.0.10", "OT_UPSTREAM_SUFFIX": ".ns.svc.cluster.local"}
+    text = render((REPO_ROOT / config).read_text(encoding="utf-8"), env)
+    code = _strip_comments(text)
+
+    assert "resolver 10.96.0.10 valid=10s;" in code
+    assert "set $docs_upstream docs.ns.svc.cluster.local:8080;" in code
+    assert "ot-engine ot-engine.ns.svc.cluster.local:8710;" in code
+    assert not _TEMPLATE_VAR.search(code)
+
+
+@pytest.mark.parametrize("config", BAKED)
+def test_the_compose_render_has_no_placeholder_left(config):
+    text = render((REPO_ROOT / config).read_text(encoding="utf-8"))
+
+    assert not _TEMPLATE_VAR.search(_strip_comments(text))
+    assert f"resolver {DOCKER_DNS} valid=10s;" in text
+
+
+def test_the_image_bakes_the_template_and_asks_for_the_local_resolver():
+    dockerfile = (REPO_ROOT / "frontend/Dockerfile.prod").read_text(encoding="utf-8")
+
+    assert f"COPY nginx.conf {TEMPLATE_DEST}" in dockerfile
+    assert "NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1" in dockerfile
+    assert "NGINX_ENVSUBST_FILTER=" in dockerfile
+    assert "conf.d/default.conf" not in re.sub(r"rm -f \S+conf\.d/default\.conf", "", dockerfile)
+
+
+@pytest.mark.parametrize("overlay", [PKI, "deploy/compose/dev/docker-compose.pki-dev.yml"])
+def test_the_pki_overlays_mount_their_config_as_the_template(overlay):
+    """A mount on conf.d/default.conf would reach nginx with its placeholders unfilled."""
+    volumes = _load(overlay)["frontend"]["volumes"]
+
+    assert f"./frontend/nginx-pki.conf:{TEMPLATE_DEST}:ro" in volumes
+    assert not [v for v in volumes if v.endswith("conf.d/default.conf:ro")]
 
 
 # --------------------------------------------------------------------------- #

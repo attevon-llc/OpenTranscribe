@@ -4,6 +4,9 @@ import datetime
 import logging
 import time
 from typing import Any
+from typing import NotRequired
+from typing import TypedDict
+from typing import Unpack
 
 from app.core.config import settings
 from app.services.ingest_artifacts import index_mapping as digest_mapping
@@ -25,6 +28,31 @@ from .pipelines import ensure_search_pipeline_exists
 from .pipelines import is_neural_pipeline_available
 
 logger = logging.getLogger(__name__)
+
+
+class TranscriptIndexArgs(TypedDict):
+    """The keyword arguments of ``index_transcript_chunks`` but ``availability``.
+
+    ``availability`` stays an explicit parameter of the callers that forward these, so the
+    AST guard in ``test_index_writers_stamp_availability`` can see it passed.
+    """
+
+    file_id: int
+    file_uuid: str
+    user_id: int
+    segments: list[dict[str, Any]]
+    title: str
+    speakers: list[str]
+    tags: list[str]
+    upload_time: NotRequired[str | None]
+    language: NotRequired[str]
+    content_type: NotRequired[str]
+    duration: NotRequired[float | None]
+    file_size: NotRequired[int | None]
+    collection_ids: NotRequired[list[int] | None]
+    accessible_user_ids: NotRequired[list[int] | None]
+    organization_id: NotRequired[int | None]
+    chunking: NotRequired[ChunkParams | None]
 
 
 class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneMixin):
@@ -348,29 +376,14 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
             raise
 
     def reindex_transcript(
-        self,
-        file_id: int,
-        file_uuid: str,
-        user_id: int,
-        segments: list[dict[str, Any]],
-        title: str,
-        speakers: list[str],
-        tags: list[str],
-        upload_time: str | None = None,
-        language: str = "en",
-        content_type: str = "",
-        duration: float | None = None,
-        file_size: int | None = None,
-        collection_ids: list[int] | None = None,
-        accessible_user_ids: list[int] | None = None,
-        organization_id: int | None = None,
-        availability: str = AVAILABLE,
-        chunking: ChunkParams | None = None,
+        self, *, availability: str = AVAILABLE, **kwargs: Unpack[TranscriptIndexArgs]
     ) -> int:
         """Re-chunk and re-index a single transcript.
 
         Args:
-            Same as index_transcript_chunks.
+            availability: As ``index_transcript_chunks`` takes it.
+            **kwargs: The rest of ``index_transcript_chunks``'s keyword arguments
+                (``TranscriptIndexArgs``).
 
         Returns:
             Number of chunks indexed.
@@ -387,27 +400,9 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
         # `tasks/search_indexing_task` calls `index_transcript_chunks` directly.
         # That method now prunes on its own zero-chunk branch, so the claim is
         # obsolete rather than merely narrow.
-        self.delete_transcript_chunks(file_uuid)
+        self.delete_transcript_chunks(kwargs["file_uuid"])
 
         # Re-index
-        result = self.index_transcript_chunks(
-            file_id=file_id,
-            file_uuid=file_uuid,
-            user_id=user_id,
-            segments=segments,
-            title=title,
-            speakers=speakers,
-            tags=tags,
-            upload_time=upload_time,
-            language=language,
-            content_type=content_type,
-            duration=duration,
-            file_size=file_size,
-            collection_ids=collection_ids,
-            accessible_user_ids=accessible_user_ids,
-            organization_id=organization_id,
-            availability=availability,
-            chunking=chunking,
-        )
+        result = self.index_transcript_chunks(availability=availability, **kwargs)
         chunk_count: int = result.get("chunk_count", 0)
         return chunk_count

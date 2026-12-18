@@ -73,8 +73,10 @@ DOWNGRADE_SQL = """
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

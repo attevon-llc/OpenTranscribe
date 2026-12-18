@@ -55,10 +55,11 @@ def own_sessions(db_session):
 
     with (
         patch("app.tasks.transcription.cancellation.session_scope", scope),
+        patch("app.services.transcription.cancelled_run.session_scope", scope),
         patch("app.tasks.transcription.pipeline_error.session_scope", scope),
         patch("app.tasks.transcription.run_ownership.session_scope", scope),
-        patch("app.tasks.transcription.notifications.send_notification_via_redis"),
-        patch("app.tasks.transcription.notifications.send_error_notification"),
+        patch("app.services.notifications.transcription_notifications.send_notification_via_redis"),
+        patch("app.services.notifications.transcription_notifications.send_error_notification"),
     ):
         yield db_session
 

@@ -128,6 +128,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     writeln!(out, "];")?;
 
+    // Read only by `StringStore::get`, which the tests alone call.
+    writeln!(out, "#[cfg(test)]")?;
     strs(&mut out, "SYMBOL_NAMES", &sym.names)?;
     let mut by_name: Vec<(&String, usize)> = sym.names.iter().zip(0..).collect();
     by_name.sort_unstable();

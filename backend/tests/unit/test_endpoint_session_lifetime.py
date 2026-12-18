@@ -453,9 +453,9 @@ def _profile_cluster_world(db, user, seams):
 def test_merge_cleanup_runs_opensearch_with_no_transaction_open(
     tracked_db, normal_user, speaker_os_seams, monkeypatch
 ):
-    from app.api.endpoints.speakers.speakers_merge import _reconcile_speakers_after_merge
     from app.models.speaker import SpeakerCluster
     from app.models.speaker import SpeakerProfile
+    from app.services.speakers.speaker_merge_steps import _reconcile_speakers_after_merge
 
     sa, sb, cluster, profile = _profile_cluster_world(tracked_db, normal_user, speaker_os_seams)
     _watch_opensearch(monkeypatch, tracked_db)

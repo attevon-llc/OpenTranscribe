@@ -203,24 +203,6 @@ def list_prompts_page(
     return _keyset_page(query, PROMPT_KEYSET, cursor, limit)
 
 
-def prompts_for_content_type(
-    db: Session, content_type: str, criterion: ColumnExpressionArgument[bool]
-) -> list[models.SummaryPrompt]:
-    """Active prompts of ``content_type`` satisfying ``criterion``, ordered by name."""
-    return (
-        db.query(models.SummaryPrompt)
-        .filter(
-            and_(
-                models.SummaryPrompt.content_type == content_type,
-                criterion,
-                models.SummaryPrompt.is_active,
-            )
-        )
-        .order_by(models.SummaryPrompt.name)
-        .all()
-    )
-
-
 def linked_collection_rows(
     db: Session, prompt_ids: list[int], user_id: int
 ) -> list[tuple[int | None, Any, str]]:

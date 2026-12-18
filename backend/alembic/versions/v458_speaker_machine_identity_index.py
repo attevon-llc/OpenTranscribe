@@ -46,4 +46,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute("DROP INDEX IF EXISTS ix_speaker_machine_identity_media_file")

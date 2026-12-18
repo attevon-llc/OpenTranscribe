@@ -307,7 +307,7 @@ impl Installer {
 
     /// The models root.
     #[must_use]
-    pub fn root(&self) -> &Path {
+    pub(crate) fn root(&self) -> &Path {
         &self.root
     }
 

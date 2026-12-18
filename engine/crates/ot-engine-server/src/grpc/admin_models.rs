@@ -22,7 +22,7 @@ use crate::state::Shared;
 /// The model a set holds, by the name a job and `loaded_models` use: a `<model>-native` set holds
 /// the checkpoint of `<model>`; any other set is named after its model.
 #[must_use]
-pub fn model_of(set: &str) -> &str {
+pub(crate) fn model_of(set: &str) -> &str {
     set.strip_suffix("-native").unwrap_or(set)
 }
 
@@ -58,7 +58,7 @@ const fn failure(f: Failure) -> pb::ModelInstallFailure {
 
 /// The wire form of a job.
 #[must_use]
-pub fn job(view: &JobView) -> pb::ModelInstallJob {
+pub(crate) fn job(view: &JobView) -> pb::ModelInstallJob {
     let (kind, message) = view.failure.as_ref().map_or(
         (pb::ModelInstallFailure::Unspecified, String::new()),
         |(k, m)| (failure(*k), m.clone()),
@@ -97,7 +97,7 @@ const fn state(s: State) -> pb::ModelSetState {
 /// # Errors
 ///
 /// `FAILED_PRECONDITION` when the engine has no installer.
-pub async fn list(shared: &Arc<Shared>) -> Result<pb::ListModelSetsResponse, Status> {
+pub(crate) async fn list(shared: &Arc<Shared>) -> Result<pb::ListModelSetsResponse, Status> {
     installer(shared)?;
     let s = Arc::clone(shared);
     tokio::task::spawn_blocking(move || list_now(&s))
@@ -148,7 +148,7 @@ fn list_now(shared: &Shared) -> Result<pb::ListModelSetsResponse, Status> {
 ///
 /// `INVALID_ARGUMENT` for an unknown set; `FAILED_PRECONDITION` with `MODEL_NOT_OFFERED`,
 /// `LICENCE_NOT_ACCEPTED` or `INSTALL_IN_PROGRESS`, or without an installer.
-pub fn install(shared: &Shared, set: &str) -> Result<pb::InstallModelSetResponse, Status> {
+pub(crate) fn install(shared: &Shared, set: &str) -> Result<pb::InstallModelSetResponse, Status> {
     let inst = installer(shared)?;
     if inst.manifest().set(set).is_ok() && !shared.catalog.offers(model_of(set)) {
         return Err(status_with_reason(
@@ -188,7 +188,7 @@ fn refused(e: &Refused) -> Status {
 /// `INVALID_ARGUMENT` for an unknown set or an unspecified precision; `FAILED_PRECONDITION` with
 /// `MODEL_NOT_OFFERED`, `MODEL_NOT_INSTALLED`, `PRECISION_UNSUPPORTED` or `INSTALL_IN_PROGRESS`,
 /// or without an installer.
-pub fn set_precision(
+pub(crate) fn set_precision(
     shared: &Shared,
     set: &str,
     wanted: pb::ModelPrecision,
@@ -222,7 +222,7 @@ pub fn set_precision(
 /// # Errors
 ///
 /// `FAILED_PRECONDITION` without an installer.
-pub fn cancel(shared: &Shared, set: &str) -> Result<pb::CancelModelInstallResponse, Status> {
+pub(crate) fn cancel(shared: &Shared, set: &str) -> Result<pb::CancelModelInstallResponse, Status> {
     Ok(pb::CancelModelInstallResponse {
         found: installer(shared)?.cancel(set),
     })
@@ -236,7 +236,7 @@ pub fn cancel(shared: &Shared, set: &str) -> Result<pb::CancelModelInstallRespon
 /// `MODEL_IN_USE`, `INSTALL_IN_PROGRESS` or `MODEL_STORE_NOT_WRITABLE` (the files cannot be
 /// removed from this store; found before the model stops being served), or without an installer;
 /// `INTERNAL` when a file could not be removed after all (the model is served again).
-pub async fn uninstall(
+pub(crate) async fn uninstall(
     shared: &Shared,
     set: &str,
 ) -> Result<pb::UninstallModelSetResponse, Status> {

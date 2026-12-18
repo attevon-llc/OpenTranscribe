@@ -33,6 +33,7 @@ import threading
 import time
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Unpack
 
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.exc import SQLAlchemyError
@@ -60,6 +61,7 @@ from app.services.search import two_phase_search
 from app.services.search.chunk_index_topology import retried_across_swap
 from app.services.search.field_options import FieldOptions
 from app.services.search.field_options import resolve_field_options
+from app.services.search.filters import SearchFilterKwargs
 from app.services.search.filters import _collect_filters_applied
 from app.services.search.fusion import FusionConfig
 from app.services.search.search_infra import _ensure_infrastructure
@@ -496,25 +498,13 @@ class HybridSearchService:
         self,
         query: str,
         user_id: int,
-        file_uuid: str | None = None,
+        *,
         organization_id: int | None = None,
         is_admin: bool = False,
         fields: list[str] | None = None,
         count_files: bool = False,
-        speakers: list[str] | None = None,
-        tags: list[str] | None = None,
-        date_from: str | None = None,
-        date_to: str | None = None,
-        file_type: list[str] | None = None,
-        collection_id: int | None = None,
-        min_duration: float | None = None,
-        max_duration: float | None = None,
-        min_file_size: int | None = None,
-        max_file_size: int | None = None,
-        language: str | None = None,
-        title_filter: str | None = None,
-        exclude_file_uuids: list[str] | None = None,
         db: "Session | None" = None,
+        **selection: Unpack[SearchFilterKwargs],
     ) -> int:
         """Count transcript chunks matching ``query`` (optionally within one file).
 
@@ -534,11 +524,6 @@ class HybridSearchService:
         Args:
             query: The search text.
             user_id: Current user id — scopes to ``accessible_user_ids``.
-            file_uuid: Optional single-file scope. Callers (``search.py``) resolve
-                this through ``get_file_by_uuid_with_permission`` BEFORE calling
-                here, which already 404s a quarantined file for anyone the per-row
-                review exemption does not reach — so a scoped count keeps that one
-                file's quarantined documents; there is nothing left for it to hide.
             organization_id: Active org id (None = personal) — tenant gate.
             is_admin: The quarantine review exemption
                 (``file_availability.unavailable_list_exempt``): quarantined files'
@@ -553,15 +538,18 @@ class HybridSearchService:
                 count files, matching what `total_files` already means elsewhere
                 on this page; the find bar's original chunk count is unchanged
                 (`count_files=False` default).
-            speakers, tags, date_from, date_to, file_type, collection_id,
-                min_duration, max_duration, min_file_size, max_file_size,
-                language, title_filter: The SAME filter set `search()` accepts —
+            selection: The SAME filter set `search()` accepts (``SearchFilterKwargs``) —
                 so a per-source pill count reflects the filters currently active
                 on the page it labels, not the whole unfiltered corpus. All
-                default to None (unfiltered), matching the find bar's original
-                behaviour when the caller passes none of them.
-            exclude_file_uuids: The caller's hidden files (issue #1102), so a pill
-                count matches the page it labels.
+                default to unfiltered, matching the find bar's original
+                behaviour when the caller passes none of them. ``exclude_file_uuids``
+                is the caller's hidden files (issue #1102), so a pill count matches
+                the page it labels. ``file_uuid`` is an optional single-file scope:
+                callers (``search.py``) resolve it through
+                ``get_file_by_uuid_with_permission`` BEFORE calling here, which already
+                404s a quarantined file for anyone the per-row review exemption does
+                not reach — so a scoped count keeps that one file's quarantined
+                documents; there is nothing left for it to hide.
 
         Returns:
             The exact matching-chunk count, or (``count_files=True``) the
@@ -584,25 +572,12 @@ class HybridSearchService:
         _ensure_infrastructure()
         filters = self._build_filters(
             user_id,
-            speakers,
-            tags,
-            date_from,
-            date_to,
-            file_type=file_type,
-            collection_id=collection_id,
-            min_duration=min_duration,
-            max_duration=max_duration,
-            min_file_size=min_file_size,
-            max_file_size=max_file_size,
-            language=language,
-            title_filter=title_filter,
-            file_uuid=file_uuid,
+            **selection,
             organization_id=organization_id,
-            exclude_file_uuids=exclude_file_uuids,
             # A file-scoped count needs no quarantine exclusion of its own: the caller's
             # permission check already refused the request unless the review exemption
             # reaches that one file.
-            include_quarantined=is_admin or bool(file_uuid),
+            include_quarantined=is_admin or bool(selection.get("file_uuid")),
             db=db,
         )
 

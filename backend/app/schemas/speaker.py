@@ -194,21 +194,3 @@ class Speaker(SpeakerBase, UUIDBaseSchema):
             split = split_attribute_confidence(data["attribute_confidence"])
             data = {**split, **data, "attribute_confidence": split["attribute_confidence"]}
         return data
-
-
-# Speaker Profile schemas
-class SpeakerProfileBase(BaseModel):
-    name: str
-    description: str | None = None
-
-
-class SpeakerProfile(SpeakerProfileBase, UUIDBaseSchema):
-    """Speaker profile with UUID as public identifier"""
-
-    user_id: UUID
-    created_at: datetime
-    updated_at: datetime
-
-    # AI-predicted attributes (consensus from linked speakers)
-    predicted_gender: str | None = None
-    predicted_age_range: str | None = None

@@ -1,4 +1,4 @@
-"""v0.23.0 - Add auto-labeling support columns and upload_batch table
+"""v0.23.0 - Add auto-labeling support columns and upload_batch table.
 
 Revision ID: v230_add_auto_labeling
 Revises: v220_add_speaker_clusters
@@ -25,7 +25,6 @@ depends_on = None
 
 def upgrade():
     """Add auto-labeling columns and upload_batch table."""
-
     # --- tag table: add source, normalized_name ---
     op.execute(
         """

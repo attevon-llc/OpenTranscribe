@@ -1,4 +1,4 @@
-"""v0.28.0 - Add upload_session table for TUS resumable uploads
+"""v0.28.0 - Add upload_session table for TUS resumable uploads.
 
 Revision ID: v280_add_upload_sessions
 Revises: v270_add_asr_provider_support
@@ -20,7 +20,6 @@ depends_on = None
 
 def upgrade():
     """Create upload_session table with indexes."""
-
     op.execute("""
         DO $$ BEGIN
             IF NOT EXISTS (

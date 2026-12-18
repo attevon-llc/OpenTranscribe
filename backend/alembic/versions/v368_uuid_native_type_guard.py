@@ -34,6 +34,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     # Discover every base table that has a column literally named "uuid" whose type
     # is not yet native ``uuid``, and convert it in place. A single DO block
     # keeps this self-contained, idempotent, and a true no-op on native schemas
@@ -63,8 +64,8 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     # Intentionally a no-op. Converting native ``uuid`` columns back to
     # ``varchar(36)`` would be a regression with no legitimate use case, and we
     # never want a downgrade to widen the type and reintroduce the old failure
     # mode. The forward migration is non-destructive (value-preserving cast).
-    pass

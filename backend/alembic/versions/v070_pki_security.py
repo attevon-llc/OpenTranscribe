@@ -1,4 +1,4 @@
-"""v0.7.0 - Add PKI security enhancements
+"""v0.7.0 - Add PKI security enhancements.
 
 Revision ID: v070_add_pki_security_enhancements
 Revises: v060_add_transcript_overlap

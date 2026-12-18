@@ -1,4 +1,4 @@
-"""v0.19.0 - Add default_summary_prompt_id to collection table
+"""v0.19.0 - Add default_summary_prompt_id to collection table.
 
 Revision ID: v190_add_collection_default_prompt
 Revises: v180_add_speaker_attributes

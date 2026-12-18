@@ -96,7 +96,7 @@ def _refuse_if_switching_off_strands_holders(
         _refuse_if_introduced(assess_asr_switch(db, holder_id, None, request=request))
 
 
-@router.get("")
+@router.get("", response_model=schemas.ASRSettingsList)
 def list_asr_settings(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
@@ -129,7 +129,7 @@ def list_asr_settings(
     }
 
 
-@router.get("/config/{config_uuid}")
+@router.get("/config/{config_uuid}", response_model=schemas.UserASRSettingsResponse)
 def get_asr_config(
     config_uuid: UUID,
     db: Session = Depends(get_db),
@@ -337,7 +337,7 @@ def _apply_sharing_update(
         _clear_asr_shared_active_references(db, config.id, exclude_user_id=user_id)
 
 
-@router.put("/config/{config_uuid}")
+@router.put("/config/{config_uuid}", response_model=schemas.UserASRSettingsResponse)
 def update_asr_config(
     request: Request,
     config_uuid: UUID,

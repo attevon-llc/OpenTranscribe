@@ -10,15 +10,11 @@ rolled back.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC
-from datetime import datetime
 from typing import Any
 
 import pytest
 from app_plan import app_explain
-from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
-from app_plan import assert_no_sort
 from app_plan import capture
 from app_plan import index_scans
 from app_plan import render
@@ -70,10 +66,3 @@ def test_the_catalog_page_lookup_is_one_statement_over_the_index(seed_session):
     plans = _plans(seed_session, lambda: q.accepted_versions(seed_session, ["plan-m1", "plan-m2"]))
     assert len(plans) == 1
     assert_no_seq_scan(plans[0])
-
-
-@pytest.mark.parametrize("after", [None, (datetime(2026, 1, 1, tzinfo=UTC), 10_000)])
-def test_the_admin_list_pages_on_the_recent_index_with_no_sort(seed_session, after):
-    plans = _plans(seed_session, lambda: q.page(seed_session, after=after, limit=50))
-    assert_index_used(plans[0], "ix_model_licence_acceptance_recent")
-    assert_no_sort(plans[0])

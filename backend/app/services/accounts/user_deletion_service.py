@@ -21,9 +21,9 @@ from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerCollectionMember
 from app.models.speaker import SpeakerProfile
 from app.models.tag import FileTag
-from app.models.tag import Tag
 from app.models.user import User
 from app.services.accounts import account_purge
+from app.services.tags.tag_queries import delete_personal_tags
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.
@@ -181,23 +181,9 @@ def _delete_user_owned_records(db: Session, user_id: int) -> None:
     if prompts_deleted:
         logger.info(f"Deleted {prompts_deleted} summary prompts for user {user_id}")
 
-    # Tags created by the user (v374). tag.user_id is a plain FK, so it must be
-    # cleared before the user row or the delete fails.
-    #   * PERSONAL tags are the user's and are deleted. The file_tag pass is belt
-    #     and braces: file_tag.tag_id IS ON DELETE CASCADE, so the database would
-    #     sweep those rows anyway — including the ones hanging off ANOTHER user's
-    #     file, which is the case worth naming.
-    #   * ORGANIZATION tags belong to the tenant (v420) and are on colleagues'
-    #     files; they survive, de-attributed (user_id → NULL, organization kept).
-    # System tags (no owner, no tenant) are shared vocabulary and never touched.
-    db.query(Tag).filter(Tag.user_id == user_id, Tag.organization_id.is_not(None)).update(
-        {Tag.user_id: None}, synchronize_session=False
-    )
-    tag_ids = [t.id for t in db.query(Tag.id).filter(Tag.user_id == user_id).all()]
-    if tag_ids:
-        db.query(FileTag).filter(FileTag.tag_id.in_(tag_ids)).delete(synchronize_session=False)
-        db.query(Tag).filter(Tag.user_id == user_id).delete(synchronize_session=False)
-        logger.info(f"Deleted {len(tag_ids)} tags for user {user_id}")
+    tags_deleted = delete_personal_tags(db, user_id)
+    if tags_deleted:
+        logger.info(f"Deleted {tags_deleted} tags for user {user_id}")
 
 
 def assert_no_held_files(db: Session, user_id: int) -> None:

@@ -41,9 +41,9 @@ from app.services.access.permission_service import file_ids_in_scope
 from app.services.holds.hold_guard import held_file_ids
 from app.services.holds.hold_guard import unheld_file_ids
 from app.services.privacy.redact_view import PrivacyView
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.utils.speaker_identity_source import hides_link
 from app.utils.speaker_identity_source import record_profile_rename
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 logger = logging.getLogger(__name__)
 

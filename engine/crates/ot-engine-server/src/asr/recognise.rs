@@ -85,8 +85,9 @@ impl ParakeetModel {
     }
 
     /// A loaded model and the provenance it is reported under.
+    #[cfg(any(test, feature = "parakeet"))]
     #[must_use]
-    pub fn new(backend: Arc<dyn AsrBackend>, served: Served) -> Self {
+    pub(crate) fn new(backend: Arc<dyn AsrBackend>, served: Served) -> Self {
         Self { backend, served }
     }
 }
@@ -277,8 +278,9 @@ impl Recogniser {
 
     /// The Parakeet models, which an install from the admin surface appends to while the engine
     /// runs (`asr::activate`).
+    #[cfg(feature = "parakeet")]
     #[must_use]
-    pub fn parakeet_models(&self) -> Arc<HotList<ParakeetModel>> {
+    pub(crate) fn parakeet_models(&self) -> Arc<HotList<ParakeetModel>> {
         Arc::clone(&self.parakeet)
     }
 

@@ -2,15 +2,12 @@ import logging
 from typing import Any
 
 from sqlalchemy import and_
-from sqlalchemy import exists
 from sqlalchemy.orm import QueryableAttribute
-from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
-from app.models.media import TranscriptSegment
 
 logger = logging.getLogger(__name__)
 
@@ -42,12 +39,3 @@ def owned_in_tenant(
     if isinstance(organization_id, _Unscoped):
         return owner
     return and_(owner, org_stamp_is(model.organization_id, organization_id))
-
-
-def file_has_transcript(db: Session, file_id: int) -> bool:
-    """Whether the file has at least one transcript segment, as one ``EXISTS``.
-
-    Not ``bool(media_file.transcript_segments)``: that lazy-loads every column of every
-    segment to answer a yes/no question (concurrency audit L7).
-    """
-    return bool(db.query(exists().where(TranscriptSegment.media_file_id == file_id)).scalar())

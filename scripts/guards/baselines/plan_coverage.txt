@@ -3,6 +3,3 @@ backend/app/db/object_key_indexes.py	5	infrastructure, K10 (BE-9c.2): post-upgra
 backend/app/db/probe_engine.py	1	infrastructure, K10 (BE-9c.2): the readiness probe on its own engine (SELECT 1 and to_regclass/information_schema schema checks); catalog only
 backend/app/db/role_check.py	1	infrastructure, K10 (BE-9c.2): the startup runtime-role audit (pg_roles, pg_class, has_table_privilege); catalog only
 backend/app/db/roles.py	1	infrastructure, K10 (BE-9c.2): ALTER ROLE/GRANT reconciliation of the runtime role; catalog and DDL only
-backend/app/services/privacy/dsr_link_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/privacy/dsr_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/privacy/export_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests

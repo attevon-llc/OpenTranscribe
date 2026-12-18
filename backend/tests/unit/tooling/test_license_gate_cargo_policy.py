@@ -49,5 +49,5 @@ def test_cargo_gate_checks_licences_in_the_hook() -> None:
     """The hook runs every ``cargo deny`` check, licences included, and fails without the tool."""
     hook = (ROOT / "scripts" / "engine" / "engine-cargo-hook.sh").read_text("utf-8")
     body = hook[hook.index("run_deny() {") :].split("\n}\n", 1)[0]
-    assert "cargo deny check\n" in body + "\n"
+    assert 'cargo deny "${global[@]}" check "${checks[@]}"' in body
     assert "exit 1" in body

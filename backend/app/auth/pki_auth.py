@@ -1,5 +1,4 @@
-"""
-PKI/X.509 certificate authentication module.
+"""PKI/X.509 certificate authentication module.
 
 Handles authentication via client certificates (mutual TLS).
 The reverse proxy (Nginx) handles TLS termination and passes
@@ -70,8 +69,7 @@ _pki_trusted_proxy_networks = _parse_pki_trusted_proxies(settings.PKI_TRUSTED_PR
 def extract_certificate_from_headers(
     request: RequestLike, cert_header: str | None = None
 ) -> str | None:
-    """
-    Extract client certificate from request headers.
+    """Extract client certificate from request headers.
 
     The reverse proxy (Nginx) must be configured to pass the
     client certificate via headers.
@@ -95,8 +93,7 @@ def extract_certificate_from_headers(
 
 
 def extract_dn_from_headers(request: RequestLike, cert_dn_header: str | None = None) -> str | None:
-    """
-    Extract Distinguished Name from headers (if Nginx provides it).
+    """Extract Distinguished Name from headers (if Nginx provides it).
 
     Args:
         request: FastAPI Request object
@@ -113,8 +110,7 @@ def extract_dn_from_headers(request: RequestLike, cert_dn_header: str | None = N
 
 
 def _is_pki_admin(subject_dn: str, admin_dns_config: str | None = None) -> bool:
-    """
-    Check if certificate DN is in the admin DNs list.
+    """Check if certificate DN is in the admin DNs list.
 
     Performs case-insensitive DN comparison with proper normalization.
 
@@ -142,8 +138,7 @@ def _is_pki_admin(subject_dn: str, admin_dns_config: str | None = None) -> bool:
 
 
 def _pki_header_source_is_trusted(request: RequestLike, networks: list | None = None) -> bool:
-    """
-    Whether the peer that delivered this request may assert PKI headers.
+    """Whether the peer that delivered this request may assert PKI headers.
 
     One rule, shared with trusted-header (``proxy``) authentication and implemented
     once in ``auth/header_trust.py``: the immediate peer must be in the configured
@@ -169,8 +164,7 @@ def _validate_pki_headers_source(
     cert_header: str | None = None,
     cert_dn_header: str | None = None,
 ) -> bool | None:
-    """
-    Validate that PKI headers come from a trusted proxy.
+    """Validate that PKI headers come from a trusted proxy.
 
     PKI headers are only meaningful when a reverse proxy terminated mTLS and vouched
     for them. An unvouched header set is just an attacker-supplied string, and a DN
@@ -204,8 +198,7 @@ def _validate_pki_headers_source(
 
 
 def _handle_revocation_check(cert: x509.Certificate | None) -> bool | None:
-    """
-    Handle certificate revocation checking if enabled.
+    """Handle certificate revocation checking if enabled.
 
     Args:
         cert: The parsed certificate (may be None)
@@ -244,8 +237,7 @@ def _extract_user_info_from_request(
     networks: list | None = None,
     cert_dn_header: str | None = None,
 ) -> tuple[str, str, str] | None:
-    """
-    Extract user info (subject_dn, common_name, email) from request.
+    """Extract user info (subject_dn, common_name, email) from request.
 
     Args:
         request: FastAPI Request object
@@ -343,8 +335,7 @@ def pki_authenticate(
     cert_header: str | None = None,
     cert_dn_header: str | None = None,
 ) -> PKIUserData | None:
-    """
-    Authenticate user via X.509 client certificate.
+    """Authenticate user via X.509 client certificate.
 
     Performs certificate validation including optional revocation checking
     via OCSP (preferred) and CRL (fallback) when PKI_VERIFY_REVOCATION is enabled.

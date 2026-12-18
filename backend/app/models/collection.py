@@ -135,6 +135,8 @@ class Collection(OwnerSinceMixin, Base):
 
 
 class CollectionMember(Base):
+    """A file's membership in a collection."""
+
     __tablename__ = "collection_member"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)

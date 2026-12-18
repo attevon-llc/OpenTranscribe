@@ -1,3 +1,5 @@
+"""File name sanitising and normalising helpers."""
+
 import re
 import unicodedata
 from pathlib import Path

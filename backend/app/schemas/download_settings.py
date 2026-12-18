@@ -1,5 +1,4 @@
-"""
-Pydantic schemas for user download quality settings.
+"""Pydantic schemas for user download quality settings.
 
 These schemas define the request/response models for user-level download
 preferences including video quality, audio-only mode, and audio bitrate.

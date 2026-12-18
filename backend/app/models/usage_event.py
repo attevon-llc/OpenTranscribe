@@ -31,6 +31,8 @@ from app.utils.uuid7 import uuid7
 
 
 class UsageEvent(Base):
+    """One metered usage event of a user and organisation, such as a recorded LLM call."""
+
     __tablename__ = "usage_event"
     __table_args__ = (
         Index("idx_usage_event_org_type_time", "organization_id", "event_type", "created_at"),

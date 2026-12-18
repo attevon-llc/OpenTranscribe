@@ -19,6 +19,8 @@ from app.schemas.user import UserBrief
 
 # Collection schemas
 class CollectionBase(BaseModel):
+    """The fields shared by every collection schema."""
+
     name: str
     description: str | None = None
     is_public: bool = False
@@ -28,6 +30,8 @@ CollectionVisibilityMode = Literal["organization", "restricted"]
 
 
 class CollectionCreate(CollectionBase):
+    """The request body that creates a collection."""
+
     default_prompt_id: UUID | None = None
     visibility: CollectionVisibilityMode = Field(
         default="organization",
@@ -46,6 +50,8 @@ class CollectionVisibilityUpdate(BaseModel):
 
 
 class CollectionUpdate(BaseModel):
+    """A change to a collection; ``None`` fields stay unchanged."""
+
     name: str | None = None
     description: str | None = None
     is_public: bool | None = None
@@ -74,6 +80,8 @@ class Collection(CollectionBase, UUIDBaseSchema):
 
 
 class CollectionWithCount(Collection):
+    """A collection with the number of files it holds."""
+
     media_count: int = 0
     is_shared: bool = False  # True if shared with (not owned by) the caller
     my_permission: str = "owner"  # caller's effective permission
@@ -93,10 +101,14 @@ class CollectionPage(BaseModel):
 
 
 class CollectionMemberAdd(BaseModel):
+    """The request body that adds files to a collection."""
+
     media_file_ids: list[UUID]  # Changed from int to UUID
 
 
 class CollectionMemberRemove(BaseModel):
+    """The request body that removes files from a collection."""
+
     media_file_ids: list[UUID]  # Changed from int to UUID
 
 

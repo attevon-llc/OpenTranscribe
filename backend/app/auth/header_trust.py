@@ -58,9 +58,12 @@ class RequestLike(Protocol):
     """
 
     @property
-    def headers(self) -> Mapping[str, str]: ...
+    def headers(self) -> Mapping[str, str]:
+        """The request headers."""
+
     @property
-    def client(self) -> object | None: ...
+    def client(self) -> object | None:
+        """The transport peer, or ``None`` when the transport exposes none."""
 
 
 #: What a parsed allowlist entry is. Single addresses are widened to /32 or /128 so

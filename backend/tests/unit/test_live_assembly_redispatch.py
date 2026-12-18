@@ -140,10 +140,10 @@ def test_nothing_listed_asks_the_database_nothing(monkeypatch) -> None:
     assert rig.asked == [] and report.examined == 0
 
 
-def test_the_uuids_are_asked_in_bounded_batches(monkeypatch) -> None:
+def test_every_listed_uuid_is_asked_in_one_call(monkeypatch) -> None:
     rig = _Rig(monkeypatch, [])
-    rig.sweep(batch=2)
-    assert [len(chunk) for chunk in rig.asked] == [2, 2, 1]
+    rig.sweep()
+    assert rig.asked == [sorted(FILES)]
 
 
 def test_the_sessions_queued_in_one_batch_are_stamped_in_one_statement(monkeypatch) -> None:

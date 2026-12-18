@@ -182,6 +182,7 @@ class SyntheticAdapter(CorpusAdapter):
         meetings: int = DEFAULT_MEETING_BUDGET,
         select_for: tuple[str, ...] = DEFAULT_SELECT_FOR,
     ) -> None:
+        """Read the synthetic corpus under ``root``, limited to ``meetings`` meetings."""
         super().__init__(locate_corpus(root))
         self.budget = int(meetings)
         self.select_for = tuple(select_for)
@@ -191,6 +192,7 @@ class SyntheticAdapter(CorpusAdapter):
 
     @cached_property
     def config(self) -> dict[str, Any]:
+        """The corpus configuration."""
         loaded: dict[str, Any] = json.loads((self.root / "config.json").read_text(encoding="utf-8"))
         return loaded
 
@@ -225,6 +227,7 @@ class SyntheticAdapter(CorpusAdapter):
 
     @cached_property
     def queries(self) -> list[dict[str, Any]]:
+        """The corpus queries."""
         text = (self.root / "queries.jsonl").read_text(encoding="utf-8")
         return [json.loads(line) for line in text.splitlines() if line.strip()]
 
@@ -245,6 +248,7 @@ class SyntheticAdapter(CorpusAdapter):
     # -------------------------------------------------------------- contract
 
     def describe(self) -> CorpusInfo:
+        """Identify this copy of the synthetic corpus."""
         config = self.config
         selection = (
             "all"
@@ -274,6 +278,7 @@ class SyntheticAdapter(CorpusAdapter):
         )
 
     def meeting_ids(self) -> list[str]:
+        """The ids of the selected meetings."""
         return sorted(self.selection)
 
     def raw_record(self, meeting_id: str) -> dict[str, Any]:
@@ -285,6 +290,7 @@ class SyntheticAdapter(CorpusAdapter):
         return record
 
     def load(self, meeting_id: str) -> MeetingDoc:
+        """Load one meeting as a document."""
         record = self.raw_record(meeting_id)
         turns = [
             Turn(

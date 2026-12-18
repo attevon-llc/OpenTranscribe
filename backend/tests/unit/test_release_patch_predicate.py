@@ -196,7 +196,7 @@ _TRIGGER_SAMPLE_PATHS: dict[str, str] = {
     "opentranscribe.sh": "opentranscribe.sh",
     "release-manifest.txt": "release-manifest.txt",
     "download-models": "scripts/download-models.py",
-    "scripts/model_download/": "scripts/model_download/nltk.py",
+    "scripts/ops/model_download/": "scripts/ops/model_download/nltk.py",
     "engine/models/manifest.toml": "engine/models/manifest.toml",
     "engine/crates/ot-engine-server/src/models": "engine/crates/ot-engine-server/src/models/convert.rs",
 }

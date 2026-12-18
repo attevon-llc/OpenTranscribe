@@ -179,7 +179,7 @@ The backend has no `nltk` dependency. Sentence splitting (`Text.Sentences`, and
 3.10.4 by the goldens under `backend/tests/fixtures/engine_*`. None of them has a Python
 fallback: with no engine the call raises `engine_client.text.TextUnavailableError`, so a result
 can never depend on which process ran it. The only thing left of NLTK on disk is `punkt_tab`,
-plain data the engine reads (`scripts/model_download/nltk.py` fetches it, pinned by sha256).
+plain data the engine reads (`scripts/ops/model_download/nltk.py` fetches it, pinned by sha256).
 
 ## Gotchas
 

@@ -194,7 +194,7 @@ if ((IMAGE_OVERRIDDEN || SCRIPT_OVERRIDDEN)) || [[ -n "${OT_RELEASE_TEST_ALLOW_S
     echo "UNVERIFIED (image or DOWNLOADER_SH override or OT_RELEASE_TEST_ALLOW_STALE_IMAGE): $DOWNLOADER_IMAGE $ENGINE_IMAGE" \
         >"$TEST_ROOT/provenance.txt"
     gr_warn "image provenance UNVERIFIED — this run can report a failure but never a pass"
-elif ! git -C "$REPO_ROOT" diff --quiet HEAD -- scripts/download-models.sh scripts/download-models.py scripts/model_download engine/models/manifest.toml 2>/dev/null; then
+elif ! git -C "$REPO_ROOT" diff --quiet HEAD -- scripts/download-models.sh scripts/download-models.py scripts/ops/model_download engine/models/manifest.toml 2>/dev/null; then
     # The working-tree copy is what runs, so an uncommitted edit would be rehearsed and recorded
     # as this commit's downloader.
     echo "UNVERIFIED (the downloader or the engine manifest differs from HEAD): $DOWNLOADER_IMAGE $ENGINE_IMAGE" \

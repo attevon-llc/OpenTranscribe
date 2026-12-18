@@ -52,7 +52,7 @@ NATIVE_DIR = 'whisper-native'
 NATIVE_FILES = ('manifest.json', 'weights.safetensors', 'tokenizer.json')
 
 #: The one NLTK data package left: punkt_tab, plain data the engine's Punkt port reads
-#: (scripts/model_download/nltk.py unpacks it; the stemmers and stopwords are in the engine).
+#: (scripts/ops/model_download/nltk.py unpacks it; the stemmers and stopwords are in the engine).
 NLTK_RESOURCES = ('tokenizers/punkt_tab',)
 
 #: The units the artifact check knows. The scenario's `provision` run produces all of them.

@@ -14,8 +14,6 @@ UPLOAD_CHUNK_SIZE = 10 * 1024 * 1024  # 10MB chunks for file uploads
 # Speaker-profile avatar ceiling. Enforced while the body streams by
 # app/middleware/upload_limit.py and again on the parsed file by the endpoint.
 MAX_AVATAR_SIZE = 2 * 1024 * 1024  # 2MB
-MAX_FILENAME_LENGTH = 255
-DEFAULT_FILE_NAME = "unnamed_file"
 
 # Thumbnail settings (WebP optimized, preserves aspect ratio)
 THUMBNAIL_MAX_DIMENSION = 1280  # Longest edge - Full HD for crisp display on any screen
@@ -60,11 +58,6 @@ TAKEDOWN_STORAGE_TIMEOUT_SECONDS = 10.0
 # Wall-clock budget for media_revocation.settle_file's re-read-and-reapply rounds.
 TAKEDOWN_SETTLE_DEADLINE_SECONDS = 60.0
 
-# Cache control settings
-CACHE_CONTROL_MEDIA_MAX_AGE = 86400  # 1 day for media files
-CACHE_CONTROL_THUMBNAILS_MAX_AGE = 86400  # 1 day for thumbnails
-CACHE_CONTROL_GENERIC_MAX_AGE = 3600  # 1 hour for other files
-
 # Recording settings defaults
 DEFAULT_RECORDING_MAX_DURATION = 120  # minutes (2 hours)
 DEFAULT_RECORDING_QUALITY = "high"
@@ -75,10 +68,6 @@ VALID_RECORDING_DURATIONS = [15, 30, 60, 120, 240, 480]
 
 # Valid recording quality options
 VALID_RECORDING_QUALITIES = ["standard", "high", "maximum"]
-
-# OpenSearch settings
-OPENSEARCH_DEFAULT_SIZE = 20
-OPENSEARCH_MAX_RESULT_WINDOW = 50000
 
 # Neural search bootstrap self-heal (issue #625). See
 # app/services/search/neural_bootstrap.py and its CLAUDE.md section for why this is a
@@ -94,7 +83,6 @@ NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS = 900
 SEARCH_DEFAULT_PAGE_SIZE = 20
 SEARCH_MAX_PAGE_SIZE = 100
 SEARCH_MAX_SNIPPETS_PER_FILE = 10  # Top occurrences per file (reduces memory/latency)
-SEARCH_MAX_SEMANTIC_SNIPPETS_PER_FILE = 2  # Display limit for card view (deprecated)
 # Semantic passage marks (#1076 SQ-H)
 SEARCH_SEMANTIC_HIGHLIGHT_BUDGET_MS = 60  # time a page may spend picking its semantic passages
 SEARCH_SEMANTIC_HIGHLIGHT_MAX_SENTENCES = 200  # sentences embedded per result page
@@ -188,10 +176,8 @@ TRANSCRIPT_REINDEX_DEBOUNCE_SECONDS = 15
 # WebSocket notification types for search
 NOTIFICATION_TYPE_REINDEX_PROGRESS = "reindex_progress"
 NOTIFICATION_TYPE_REINDEX_COMPLETE = "reindex_complete"
-NOTIFICATION_TYPE_REINDEX_STOPPED = "reindex_stopped"
 
 # WebSocket notification types for embedding migration
-NOTIFICATION_TYPE_MIGRATION_PROGRESS = "migration_progress"
 NOTIFICATION_TYPE_MIGRATION_COMPLETE = "migration_complete"
 NOTIFICATION_TYPE_MIGRATION_FINALIZED = "migration_finalized"
 
@@ -208,25 +194,6 @@ NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_COMPLETE = "attribute_migration_complete"
 NOTIFICATION_TYPE_DATA_INTEGRITY_PROGRESS = "data_integrity_progress"
 NOTIFICATION_TYPE_DATA_INTEGRITY_COMPLETE = "data_integrity_complete"
 
-# Progress tracking intervals
-PROGRESS_UPDATE_INTERVAL = 1000  # milliseconds
-DOWNLOAD_CHECK_INTERVAL = 1000  # milliseconds
-MAX_DOWNLOAD_CHECK_COUNT = 60  # seconds
-
-# HTTP status codes (for readability)
-HTTP_STATUS_PARTIAL_CONTENT = 206
-HTTP_STATUS_RANGE_NOT_SATISFIABLE = 416
-
-# File type patterns
-AUDIO_CONTENT_TYPE_PREFIX = "audio/"
-VIDEO_CONTENT_TYPE_PREFIX = "video/"
-IMAGE_CONTENT_TYPE_PREFIX = "image/"
-
-# WebSocket notification types
-NOTIFICATION_TYPE_FILE_CREATED = "file_created"
-NOTIFICATION_TYPE_TRANSCRIPTION_STATUS = "transcription_status"
-NOTIFICATION_TYPE_SUMMARIZATION_STATUS = "summarization_status"
-NOTIFICATION_TYPE_SPEAKER_MATCH = "speaker_match"
 # Per-file post-processing task states (app/services/files/post_processing_status.py).
 NOTIFICATION_TYPE_POST_PROCESSING_STATUS = "post_processing_status"
 # How long a file's post-processing states stay readable after the last report (seconds).
@@ -258,10 +225,6 @@ TOKEN_ESTIMATION_BUFFER = 1.1  # 10% buffer for safety
 # chat context-estimate `assumed_context_window` parameter so the two cannot drift.
 LLM_CONTEXT_WINDOW_MIN = 512
 LLM_CONTEXT_WINDOW_MAX = 2_000_000
-
-# Stream processing constants
-DEFAULT_CHUNK_SIZE = 16384  # 16KB default chunk size
-AUDIO_CHUNK_SIZE = 8192  # 8KB for audio streaming
 
 # Speaker analysis pipeline segment duration thresholds
 # After merging adjacent segments, only sections above these thresholds are sent to the model.
@@ -598,10 +561,6 @@ STORAGE_QUARANTINE_TAG_KEY = "ot-quarantine"
 # =============================================================================
 # Code constants, not settings, on purpose: the control constrains platform admins, so an
 # admin must not be able to widen it from the UI (separation of duties).
-SUPPORT_ACCESS_MIN_TTL_MINUTES = 15
-SUPPORT_ACCESS_MAX_TTL_MINUTES = 480
-SUPPORT_ACCESS_BREAK_GLASS_MAX_TTL_MINUTES = 240
-SUPPORT_ACCESS_DEFAULT_TTL_MINUTES = 60
 #: An undecided request lapses after this long and can no longer be approved or denied.
 SUPPORT_ACCESS_PENDING_EXPIRY_HOURS = 72
 #: Cap on a presigned URL minted under a grant. A SigV4 URL is a bearer token, not bound to
@@ -779,7 +738,6 @@ DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS = 0
 #: Comma-separated document keys the owner of a file must have accepted (current text) before
 #: any processing of that file starts. Empty = gate off.
 LEGAL_PROCESSING_REQUIRED_KEYS_KEY = "legal.processing_required_document_keys"
-DEFAULT_LEGAL_PROCESSING_REQUIRED_KEYS = ""
 #: Whose acceptance satisfies the gate: ``"user"`` (the file owner's own), ``"organization"``
 #: (an org-scope acceptance for the file's organization) or ``"either"``.
 LEGAL_PROCESSING_ACCEPTANCE_SCOPE_KEY = "legal.processing_acceptance_scope"

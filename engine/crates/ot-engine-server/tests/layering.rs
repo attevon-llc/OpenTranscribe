@@ -14,6 +14,10 @@ const CORE_BANNED_PREFIXES: [&str; 4] = ["tonic", "axum", "cudarc", "cudakit"];
 
 /// The CPU-only model crates: they never name a
 /// CUDA crate.
+/// Span export crates: the server wires the exporter, every other crate only opens `tracing`
+/// spans (no OpenTelemetry type crosses a crate boundary).
+const EXPORTER_PREFIXES: [&str; 2] = ["opentelemetry", "tracing-opentelemetry"];
+
 const CUDA_BANNED_CRATES: [&str; 6] = [
     "ot-pii",
     "ot-spacy",
@@ -237,6 +241,13 @@ fn violations(graph: &BTreeMap<String, Deps>) -> Vec<String> {
                 }
             }
         }
+        if name != "ot-engine-server" {
+            for dep in &deps.external {
+                if EXPORTER_PREFIXES.iter().any(|p| dep.starts_with(p)) {
+                    found.push(format!("{name} must not depend on the span exporter {dep}"));
+                }
+            }
+        }
         if name == "ot-engine-core" {
             for dep in &deps.external {
                 if CORE_BANNED_PREFIXES.iter().any(|p| dep.starts_with(p)) {
@@ -336,6 +347,25 @@ fn core_depending_on_tonic_is_reported() {
     edges.push(("ot-engine-core", &[], &["tonic"]));
     let found = violations(&graph_of(&edges));
     assert_eq!(found, ["ot-engine-core must not depend on tonic"]);
+}
+
+#[test]
+fn a_crate_other_than_the_server_depending_on_an_exporter_is_reported() {
+    let graph = graph_of(&[
+        ("ot-engine-core", &[], &["opentelemetry_sdk"]),
+        ("ot-engine-server", &[], &["opentelemetry-otlp"]),
+    ]);
+    let found = violations(&graph);
+    assert!(
+        found
+            .iter()
+            .any(|f| f.contains("ot-engine-core") && f.contains("opentelemetry_sdk")),
+        "{found:?}"
+    );
+    assert!(
+        !found.iter().any(|f| f.contains("ot-engine-server")),
+        "{found:?}"
+    );
 }
 
 #[test]

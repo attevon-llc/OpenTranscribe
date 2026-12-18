@@ -19,9 +19,9 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.identity_email_queries import find_other_user_by_identity_email
 from app.auth.refusal_audit import audit_user_update_refusal
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.service_accounts import refuse_service_account_target
 from app.core.auth_types import AUTH_TYPE_LOCAL
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.admin import LinkExternalIdentityRequest

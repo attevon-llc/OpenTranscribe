@@ -83,6 +83,13 @@ def test_run_mutation_tests_probes_the_observed_postgres_and_redis_ports() -> No
 
 GPU_GATE = SCRIPTS / "run-diarization-gpu-tests.sh"
 
+#: Records each call and succeeds: no unit test may build or run the engine's real tests (a
+#: real cargo here compiles the CUDA crates and puts a test process on a card).
+_FAKE_TOOL = """#!/bin/bash
+echo "$(basename "$0") $*" >> "$FAKE_TOOL_LOG"
+exit 0
+"""
+
 
 def _gpu_gate(*args: str, **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
@@ -90,6 +97,7 @@ def _gpu_gate(*args: str, **env: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         env={**os.environ, **env},
+        timeout=60,
         check=False,
     )
 
@@ -102,24 +110,61 @@ def test_the_diarization_gpu_gate_refuses_host_card_0() -> None:
 
 
 @pytest.mark.unit
-def test_the_diarization_gpu_gate_names_one_card_in_pci_order_for_every_cargo_step() -> None:
-    result = _gpu_gate("--gpu", "2", "--models-dir", "/models/speakrs/rev", "--dry-run")
+def test_the_diarization_gpu_gate_names_one_card_in_pci_order_for_every_cargo_step(
+    tmp_path: Path,
+) -> None:
+    models = tmp_path / "speakrs" / "rev"
+    models.mkdir(parents=True)
+    result = _gpu_gate("--gpu", "2", "--models-dir", str(models), "--dry-run")
     assert result.returncode == 0, result.stdout + result.stderr
     steps = [ln for ln in result.stdout.splitlines() if ln.startswith("=== ")]
-    assert [s.split(" ")[1] for s in steps] == ["real_device", "models_cuda", "models_cpu"]
-    for step in steps[:2]:
-        assert "CUDA_DEVICE_ORDER=PCI_BUS_ID" in step and "CUDA_VISIBLE_DEVICES=2" in step
+    gpu_steps = [s for s in steps if s.startswith("=== [engine-gpu] ")]
+    cpu_steps = [s for s in steps if s.startswith("=== [engine-models] ")]
+    assert len(gpu_steps) + len(cpu_steps) == len(steps)
+    assert [s.split(" ")[2] for s in gpu_steps[:2]] == ["real_device", "models_cuda"]
+    assert cpu_steps[0].split(" ")[2] == "models_cpu"
+    for step in gpu_steps:
+        assert "CUDA_DEVICE_ORDER=PCI_BUS_ID" in step and "CUDA_VISIBLE_DEVICES=2 " in step
         assert "OT_ENGINE_TEST_GPU_ORDINAL=0" in step
-    assert "OT_ENGINE_TEST_MODELS=/models/speakrs/rev" in steps[1]
-    assert "--include-ignored" in steps[1]
+    for step in cpu_steps:
+        assert "CUDA_VISIBLE_DEVICES= " in step
+    assert f"OT_ENGINE_TEST_MODELS={models} " in gpu_steps[1]
+    assert f"OT_ENGINE_TEST_MODELS={models} " in cpu_steps[0]
+    assert "--include-ignored" in gpu_steps[1]
 
 
 @pytest.mark.unit
 def test_the_diarization_gpu_gate_measures_nothing_without_a_models_directory(
     tmp_path: Path,
 ) -> None:
-    result = _gpu_gate("--models-dir", str(tmp_path / "absent"), MODEL_CACHE_DIR=str(tmp_path))
-    assert result.returncode == 3, result.stdout + result.stderr
+    """No speakrs set: its steps are NOT RUN, cargo never sees them, and the run fails."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for tool in ("cargo", "nvidia-smi"):
+        (bindir / tool).write_text(_FAKE_TOOL)
+        (bindir / tool).chmod(0o755)
+    log = tmp_path / "calls"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("OT_")}
+    env.update(
+        PATH=f"{bindir}{os.pathsep}{os.environ['PATH']}",
+        FAKE_TOOL_LOG=str(log),
+        MODEL_CACHE_DIR=str(tmp_path),
+        CARGO_TARGET_DIR=str(tmp_path / "target"),
+    )
+    result = subprocess.run(
+        ["bash", str(GPU_GATE), "--models-dir", str(tmp_path / "absent")],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    for name in ("models_cuda (ot-engine-diar)", "models_cpu (ot-engine-diar)"):
+        assert f"NOT RUN: {name} needs OT_SPEAKRS_MODEL_DIR" in result.stderr
+    calls = log.read_text() if log.exists() else ""
+    assert "cargo " in calls, "the steps that need no models must still run (here: the fake)"
+    assert "ot-engine-diar" not in calls
 
 
 @pytest.mark.unit

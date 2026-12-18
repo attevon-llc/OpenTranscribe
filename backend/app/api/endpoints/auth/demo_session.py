@@ -31,10 +31,10 @@ from app.api.rate_limit import get_auth_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.auth.audit import audit_logger
-from app.auth.roles import ROLE_USER
 from app.core.config import settings
 from app.core.demo_info import last_upgrade_at
 from app.core.demo_info import next_reset_at
+from app.core.role_names import ROLE_USER
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import DemoAttribution

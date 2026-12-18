@@ -89,11 +89,11 @@ def policy_db(db_session, monkeypatch):
 def notifications(monkeypatch) -> dict[str, list]:
     sent: dict[str, list] = {"error": [], "progress": []}
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_error_notification",
+        "app.services.notifications.transcription_notifications.send_error_notification",
         lambda user_id, file_id, message: sent["error"].append(message),
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_progress_notification",
+        "app.services.notifications.transcription_notifications.send_progress_notification",
         lambda user_id, file_id, progress, message, **_kw: sent["progress"].append(message),
     )
     return sent

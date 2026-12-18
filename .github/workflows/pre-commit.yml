@@ -506,7 +506,9 @@ jobs:
 
       - name: Run database migrations
         working-directory: backend
-        run: python -m alembic upgrade head
+        # The backend's startup step, not a bare `alembic upgrade head`: the indexes with no
+        # revision (uq_user_lower_email, trigram, keyset) are built only after the upgrade.
+        run: python -c 'from app.db.migrations import run_migrations; run_migrations()'
 
       - name: "Run this shard of the unit/API test suite"
         working-directory: backend
@@ -791,7 +793,9 @@ jobs:
 
       - name: Run database migrations
         working-directory: backend
-        run: python -m alembic upgrade head
+        # The backend's startup step, not a bare `alembic upgrade head`: the indexes with no
+        # revision (uq_user_lower_email, trigram, keyset) are built only after the upgrade.
+        run: python -c 'from app.db.migrations import run_migrations; run_migrations()'
 
       # The CI twin of run-integration-tests.sh's `Security suites (FIPS_MODE=true)` phase,
       # and it must stay a twin: same eight files, same one live variable.

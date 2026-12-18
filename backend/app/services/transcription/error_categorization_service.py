@@ -207,8 +207,8 @@ def _pipeline_refusal_messages() -> tuple[str, ...]:
     transcription provider that cannot be built, a local model the engine's GPU can never hold). Read back by exact match, so a
     stored refusal keeps its reason and its permanent retry category.
     """
+    from app.core.pipeline_constants import ISSUE_MESSAGES
     from app.services.transcription.pipeline_plan import BLOCKING_CODES
-    from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 
     return (
         *(ISSUE_MESSAGES[code] for code in BLOCKING_CODES),

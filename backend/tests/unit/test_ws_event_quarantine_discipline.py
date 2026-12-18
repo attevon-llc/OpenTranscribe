@@ -5,7 +5,7 @@ Issue #908 found 20 ``send_ws_event`` call sites that carry ``MediaFile`` identi
 existing chokepoint (``notification_service.send_task_notification`` +
 ``file_availability.is_notification_suppressed``) — so a live WebSocket push could
 still name a quarantined file to a non-admin recipient even though the same file
-404s on every read surface. ``app/utils/websocket_notify.py:send_ws_event_for_file``
+404s on every read surface. ``app/services/notifications/file_ws_event.py:send_ws_event_for_file``
 is the fix; this module is the gate that keeps a new unguarded call site from
 reintroducing the leak.
 
@@ -38,11 +38,10 @@ from pathlib import Path
 _TESTS_ROOT = Path(__file__).resolve().parents[1]
 _APP_ROOT = _TESTS_ROOT.parent / "app"
 
-#: The module that defines the two primitives. Its own internal
-#: ``send_ws_event`` call (inside ``send_ws_event_for_file``) and its own
-#: ``.publish("websocket_notifications", ...)`` call are the implementation,
-#: not a site this gate polices.
-_DEFINING_MODULE = "utils/websocket_notify.py"
+#: The modules that define the two primitives. The ``send_ws_event`` call inside
+#: ``send_ws_event_for_file`` and the ``.publish("websocket_notifications", ...)`` call are the
+#: implementation, not a site this gate polices.
+_DEFINING_MODULES = ("utils/websocket_notify.py", "services/notifications/file_ws_event.py")
 
 _RAW_CHANNEL = "websocket_notifications"
 
@@ -177,6 +176,12 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
         1,
         "watch-source scan-completion event; identifies a WatchSource, never a MediaFile",
     ),
+    "services/speaker_matching/speaker_match_notify.py::send_bulk_update_notification": (
+        1,
+        "the speakers_bulk_updated event carries a speaker display_name and a "
+        "count but no media_file_id at all: a genuinely corpus-wide bulk "
+        "operation across many speakers/files, not tied to one file",
+    ),
 }
 
 #: (expected_count, written reason) per ``"<path>::<function>"`` key, for the raw
@@ -207,13 +212,6 @@ _RAW_PUBLISH_ALLOWLIST: dict[str, tuple[int, str]] = {
         "carry file identity must come with a matching allowlist change, "
         "which is the point where a reviewer is forced to ask whether it "
         "needs the guard.",
-    ),
-    "api/websockets.py::publish_notification": (
-        1,
-        "generic publish helper; its one caller (speaker_update.py's "
-        "speakers_bulk_updated event) carries a speaker display_name and a "
-        "count but no media_file_id at all — a genuinely corpus-wide bulk "
-        "operation across many speakers/files, not tied to one file",
     ),
 }
 
@@ -305,7 +303,7 @@ def _scan() -> tuple[dict[str, list[int]], dict[str, list[int]], list[tuple[str,
 
     for path in _iter_app_modules():
         rel = _rel(path)
-        if rel == _DEFINING_MODULE:
+        if rel in _DEFINING_MODULES:
             continue
         source = path.read_text()
         if "send_ws_event" not in source and _RAW_CHANNEL not in source:

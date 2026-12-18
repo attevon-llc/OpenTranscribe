@@ -97,15 +97,15 @@ backend/app/tasks/transcription/engine_save.py	keep	keep	-	-	no	keep	domain pack
 backend/app/tasks/transcription/engine_task.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/tasks/transcription/enrich.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/tasks/transcription/finalize.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/tasks/transcription/geo_location.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/tasks/transcription/geo_location.py	backend/app/services/media/geo_location.py	move	BE-2	-	no	applied	BE-2 moved it to the services layer (0c8fbd40b2)	wavefix-2: checked against git log on hardening/phase-2
 backend/app/tasks/transcription/hooks.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/tasks/transcription/metadata_extractor.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/tasks/transcription/notifications.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/tasks/transcription/metadata_extractor.py	backend/app/services/media/metadata_extractor.py	move	BE-2	-	no	applied	BE-2 moved it to the services layer (0c8fbd40b2)	wavefix-2: checked against git log on hardening/phase-2
+backend/app/tasks/transcription/notifications.py	backend/app/services/notifications/transcription_notifications.py	move	BE-2	-	no	applied	BE-2 moved it to the services layer (0c8fbd40b2)	wavefix-2: checked against git log on hardening/phase-2
 backend/app/tasks/transcription/pipeline_error.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/tasks/transcription/pipelines.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/tasks/transcription/postprocess.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/tasks/transcription/preprocess.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/tasks/transcription/probe_metadata.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/tasks/transcription/probe_metadata.py	backend/app/services/media/probe_metadata.py	move	BE-2	-	no	applied	BE-2 moved it to the services layer (0c8fbd40b2)	wavefix-2: checked against git log on hardening/phase-2
 backend/app/tasks/transcription/requested_options.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/tasks/transcription/run_ownership.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/tasks/transcription/speaker_processor.py	keep	keep	-	-	no	keep	domain package already	confirmed (old path tracked, once in the ledger; new path unique and free)

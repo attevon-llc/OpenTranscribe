@@ -354,7 +354,7 @@ SCOPE_WIDENER_SITES: dict[str, str] = {
     "api/endpoints/speakers/speakers_list_filters.py::_get_unique_speakers_for_filter": (
         "widens a list to every user's rows; the speaker picker offers speakers of files in the active scope only"
     ),
-    "api/endpoints/speakers/speakers_profile_workflow.py::_handle_update_profile_action": (
+    "services/speakers/speakers_profile_workflow.py::_handle_update_profile_action": (
         "widens a list to every user's rows; the profile is looked up inside the tenant before the rename is applied"
     ),
     "api/endpoints/speakers/speakers_list_filters.py::_resolve_profile_filter_id": (
@@ -436,7 +436,7 @@ TENANT_MARKERS: dict[str, tuple[str, ...]] = {
     "api/endpoints/speakers/speakers_list_filters.py::_get_unique_speakers_for_filter": (
         "file_ids_in_scope",
     ),
-    "api/endpoints/speakers/speakers_profile_workflow.py::_handle_update_profile_action": (
+    "services/speakers/speakers_profile_workflow.py::_handle_update_profile_action": (
         "org_scope_pred",
     ),
     "api/endpoints/speakers/speakers_list_filters.py::_resolve_profile_filter_id": (

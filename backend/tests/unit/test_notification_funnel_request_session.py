@@ -59,7 +59,7 @@ def test_the_uuid_and_batch_checks_read_through_the_given_session(monkeypatch):
 
 def test_the_file_scoped_event_hands_its_session_to_the_availability_check(monkeypatch):
     from app.services.files import file_availability
-    from app.utils import websocket_notify
+    from app.services.notifications import file_ws_event
 
     seen: list[object] = []
 
@@ -70,14 +70,14 @@ def test_the_file_scoped_event_hands_its_session_to_the_availability_check(monke
     monkeypatch.setattr(file_availability, "is_notification_suppressed", check)
     db = MagicMock()
 
-    assert websocket_notify.send_ws_event_for_file(1, "t", {}, file_id=5, db=db) is False
+    assert file_ws_event.send_ws_event_for_file(1, "t", {}, file_id=5, db=db) is False
     assert seen == [db]
 
 
 def test_the_task_notification_reads_availability_and_metadata_through_the_session(monkeypatch):
     from app.services.files import file_availability
     from app.services.notifications import notification_service
-    from app.tasks.transcription import notifications
+    from app.services.notifications import transcription_notifications as notifications
 
     seen: dict[str, object] = {}
 
@@ -99,7 +99,7 @@ def test_the_task_notification_reads_availability_and_metadata_through_the_sessi
 
 
 def test_the_file_metadata_reads_through_the_given_session():
-    from app.tasks.transcription.notifications import get_file_metadata
+    from app.services.notifications.transcription_notifications import get_file_metadata
 
     media_file = MagicMock(uuid=uuid.uuid4(), filename="f.mp4", content_type="video/mp4")
     media_file.file_size = 9

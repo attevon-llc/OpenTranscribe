@@ -43,8 +43,9 @@ from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
 from app.services.summaries.topic_extraction_service import TopicExtractionService
 from app.services.summaries.topic_suggestion_queries import link_files_to_new_batch
 from app.services.summaries.topic_suggestion_queries import suggestion_for_file
+from app.services.transcripts.transcript_segment_queries import file_has_transcript
+from app.services.transcripts.transcript_segment_queries import files_with_transcript
 from app.tasks.summaries.topic_extraction import extract_topics_task
-from app.utils.db_helpers import file_has_transcript
 
 logger = logging.getLogger(__name__)
 
@@ -85,8 +86,7 @@ def batch_extract_topics(
     from app.tasks.summaries.topic_extraction import batch_extract_topics_task
 
     # Verify all files exist and belong to user
-    verified_uuids = []
-    verified_ids: dict[str, int] = {}
+    permitted: list[tuple[str, int]] = []
     for file_uuid in file_uuids:
         try:
             media_file = get_file_by_uuid_with_permission(
@@ -97,13 +97,19 @@ def batch_extract_topics(
                 organization_id=ctx.org_id,
                 min_permission="editor",
             )
-            if file_has_transcript(db, int(media_file.id)):
-                verified_uuids.append(file_uuid)
-                verified_ids[file_uuid] = int(media_file.id)
-            else:
-                logger.warning(f"Skipping file {file_uuid} - no transcript available")
+            permitted.append((file_uuid, int(media_file.id)))
         except (HTTPException, DomainError) as e:
             logger.warning(f"Skipping file {file_uuid} - {e.detail}")
+
+    transcribed = files_with_transcript(db, [file_id for _, file_id in permitted])
+    verified_uuids = []
+    verified_ids: dict[str, int] = {}
+    for file_uuid, file_id in permitted:
+        if file_id in transcribed:
+            verified_uuids.append(file_uuid)
+            verified_ids[file_uuid] = file_id
+        else:
+            logger.warning(f"Skipping file {file_uuid} - no transcript available")
 
     # A held file's suggestions are preserved as they were (legal-hold freeze): skipped and
     # counted, or refused outright when every file asked for is held.

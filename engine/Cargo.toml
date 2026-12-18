@@ -136,6 +136,16 @@ tonic-types = "=0.14.9"
 tower = { version = "=0.5.3", default-features = false }
 tower-http = { version = "=0.7.1", default-features = false }
 tracing-subscriber = { version = "=0.3.23", default-features = false }
+# Tracing export (OBS-3), `ot-engine-server` only: the layering test bans them from every other
+# crate. The four move together (tracing-opentelemetry 0.34 pairs with opentelemetry 0.33).
+# Docs: https://docs.rs/opentelemetry-otlp/0.33.1/opentelemetry_otlp/ (HTTP protobuf over the
+# blocking reqwest client, the OTEL_EXPORTER_OTLP_* variables, the batch processor);
+# https://docs.rs/tracing-opentelemetry/0.34.0/tracing_opentelemetry/ (the layer, `set_parent`);
+# https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/
+opentelemetry = { version = "=0.33.1", default-features = false, features = ["trace"] }
+opentelemetry_sdk = { version = "=0.33.1", default-features = false, features = ["trace"] }
+opentelemetry-otlp = { version = "=0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }
+tracing-opentelemetry = { version = "=0.34.0", default-features = false }
 # Media sources. object_store: https://docs.rs/object_store/0.14.2 (`aws` builder, GetOptions,
 # RetryConfig, ClientOptions); reqwest: https://docs.rs/reqwest/0.13.5 (redirect::Policy,
 # dns::Resolve, retry::for_host, read_timeout); cap-std: https://docs.rs/cap-std/4.0.3.

@@ -12,9 +12,9 @@ from typing import Any
 
 import pytest
 
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.utils import speaker_identity_source as ids
 from app.utils.speaker_labels import canonical_speaker_label
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 _DETAIL = {"origin": "voice_match"}
 

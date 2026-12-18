@@ -252,9 +252,7 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # --- unverified: no call site found, no specific alternate explanation ---
     "/api/tasks/{task_id}": _UNVERIFIED_REASON,
     "/api/admin/users/{user_uuid}": _UNVERIFIED_REASON,
-    "/api/custom-vocabulary/export": _UNVERIFIED_REASON,
     "/api/files/batch-extract": _UNVERIFIED_REASON,
-    "/api/files/{file_uuid}/cancel": _UNVERIFIED_REASON,
     "/api/files/{file_uuid}/force": _UNVERIFIED_REASON,
     "/api/files/{file_uuid}/recover": _UNVERIFIED_REASON,
     "/api/usage/me/daily": _USAGE_REASON,

@@ -12,12 +12,12 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
-from app.api.endpoints.speakers.speakers_profile_workflow import _get_media_file_uuid
 from app.api.hold_refusal import refuse_if_frozen
 from app.db.base import get_db
 from app.models.user import User
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import require_speaker_access
+from app.services.speakers.speakers_profile_workflow import _get_media_file_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -64,8 +64,8 @@ def confirm_speaker_gender(
 
     db.commit()
 
+    from app.services.notifications.file_ws_event import send_ws_event_for_file
     from app.utils.websocket_notify import send_ws_event
-    from app.utils.websocket_notify import send_ws_event_for_file
 
     _gender_notification_data = {
         "media_file_id": media_file_uuid,

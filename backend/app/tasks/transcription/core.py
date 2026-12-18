@@ -34,6 +34,7 @@ from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.asr.errors import ASRRateLimitedError
+from app.services.notifications.transcription_notifications import send_progress_notification
 from app.utils import benchmark_timing
 from app.utils.task_utils import update_task_status
 
@@ -51,7 +52,6 @@ from .embeddings import _process_speaker_embeddings_native
 from .embeddings import _should_use_native_embeddings
 from .embeddings import _store_native_centroids_in_v4_staging
 from .finalize import _process_and_save_critical
-from .notifications import send_progress_notification
 from .run_ownership import superseded_or_none as _superseded_or_none
 from .user_settings import _get_user_transcription_settings
 

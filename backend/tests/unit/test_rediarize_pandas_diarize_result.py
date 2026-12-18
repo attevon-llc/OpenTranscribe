@@ -136,8 +136,10 @@ def test_rediarize_completes_when_the_diarizer_returns_a_dataframe(db_session):
         patch.object(mod, "session_scope", _test_session_scope),
         patch.object(mod, "_prepare_audio", return_value=("/tmp/fake.wav", None)),  # noqa: S108 - a stand-in path string; nothing is created there
         patch.object(mod, "_build_detector", return_value=_FakeLocalEngine(diarize_df)),
-        patch("app.tasks.transcription.notifications.send_progress_notification"),
-        patch("app.tasks.transcription.notifications.send_completion_notification"),
+        patch("app.services.notifications.transcription_notifications.send_progress_notification"),
+        patch(
+            "app.services.notifications.transcription_notifications.send_completion_notification"
+        ),
         patch(
             "app.tasks.speakers.speaker_attribute_task._is_speaker_attribute_detection_enabled",
             return_value=False,

@@ -126,7 +126,9 @@ class TaskRecoveryRetryMixin:
                 )
                 task_id = yt_result.id if yt_result else None
             else:
-                from app.tasks.transcription import dispatch_transcription_pipeline
+                from app.services.transcription.pipeline_dispatch import (
+                    dispatch_transcription_pipeline,
+                )
 
                 task_id = dispatch_transcription_pipeline(
                     file_uuid=file_uuid,
@@ -350,7 +352,7 @@ class TaskRecoveryRetryMixin:
 
                     # Send notification to user about retry attempt
                     try:
-                        from app.tasks.transcription.notifications import (
+                        from app.services.notifications.transcription_notifications import (
                             send_notification_via_redis,
                         )
 

@@ -39,10 +39,9 @@ def on_pipeline_error(file_uuid: str, task_id: str) -> None:
       the file is marked COMPLETED with a warning rather than ERROR
     """
     from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.notifications.transcription_notifications import send_error_notification
     from app.services.storage.minio_service import cleanup_temp_audio
     from app.utils import benchmark_timing
-
-    from .notifications import send_error_notification
 
     logger.warning(f"Pipeline error handler triggered for file {file_uuid}")
 

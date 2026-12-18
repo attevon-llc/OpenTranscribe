@@ -341,7 +341,7 @@ scripts/guards/baselines/process_ids.txt	keep	keep	-	-	-	keep	-	confirmed (old p
 scripts/guards/baselines/query_bounds.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/raw_env.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/ruff_families.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-scripts/guards/baselines/rust_lints.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/baselines/rust_lints.txt	DELETE	DELETE	RS-4c	-	-	applied	rust_lints guard retired by RS-4c	wavefix-2: checked against git log on hardening/phase-2
 scripts/guards/baselines/rust_unused_pub.txt	keep	keep	-	-	-	keep	-	added after the inventory was written (ROOT-2 step 0); old path tracked, once in the ledger
 scripts/guards/baselines/scripts_mypy.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/shell_dead_code.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -385,7 +385,7 @@ scripts/guards/check_process_ids.py	keep	keep	-	-	y	keep	-	confirmed (old path t
 scripts/guards/check_query_bounds.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_raw_env.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_ruff_ratchet.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-scripts/guards/check_rust_lint_ratchet.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/check_rust_lint_ratchet.py	DELETE	DELETE	RS-4c	-	y	applied	rust_lints guard retired by RS-4c	wavefix-2: checked against git log on hardening/phase-2
 scripts/guards/check_scripts_mypy.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_shard_coverage.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_shell_dead_code.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -437,7 +437,7 @@ scripts/lib/dev-test-stack.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked
 scripts/lib/docker-build-push-usage.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/embeddings-overlay.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/engine-overlay.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-scripts/lib/engine-patched-cargo.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/lib/engine-patched-cargo.sh	DELETE	DELETE	RS-5	-	y	applied	replaced by cargo xtask patched (356aaa37aa)	wavefix-2: checked against git log on hardening/phase-2
 scripts/lib/engine-scale.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/engine-smoke-phase.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/env_reader.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1113,3 +1113,8 @@ windows-installer/ot-icon.ico	deploy/windows-installer/ot-icon.ico	move	ROOT-3	C
 windows-installer/preinstall.txt	deploy/windows-installer/preinstall.txt	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 windows-installer/run_opentranscribe.bat	deploy/windows-installer/run_opentranscribe.bat	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 windows-installer/uninstall_opentranscribe.bat	deploy/windows-installer/uninstall_opentranscribe.bat	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/build/generate-acknowledgements.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+scripts/dev/split-module-imports.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+scripts/engine_fixtures/write_bank_rust_fixture.sh	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+scripts/guards/allowlists/rust_unused_pub.txt	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+scripts/guards/baselines/vulture_whitelist_stale.txt	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2

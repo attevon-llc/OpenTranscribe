@@ -14,11 +14,11 @@ import uuid as uuid_pkg
 import pytest
 
 import app.core.constants.privacy as privacy_constants
-from app.api.endpoints.speakers import speakers_merge
 from app.api.endpoints.speakers import speakers_occurrences
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
+from app.services.speakers import speaker_merge_steps
 from app.tasks.speakers import speaker_merge_task
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
@@ -224,10 +224,10 @@ def merge_events(monkeypatch) -> list[dict]:
 
     sent: list[dict] = []
     for name in ("_clear_speaker_video_cache", "_update_opensearch_speaker_merge"):
-        monkeypatch.setattr(speakers_merge, name, lambda *a, **k: None)
-    monkeypatch.setattr(speakers_merge, "_merge_speaker_embeddings", lambda *a, **k: None)
-    monkeypatch.setattr(speakers_merge, "_reconcile_speakers_after_merge", lambda *a, **k: [])
-    monkeypatch.setattr(speakers_merge, "_refresh_analytics_after_merge", lambda *a, **k: None)
+        monkeypatch.setattr(speaker_merge_steps, name, lambda *a, **k: None)
+    monkeypatch.setattr(speaker_merge_steps, "_merge_speaker_embeddings", lambda *a, **k: None)
+    monkeypatch.setattr(speaker_merge_steps, "_reconcile_speakers_after_merge", lambda *a, **k: [])
+    monkeypatch.setattr(speaker_merge_steps, "_refresh_analytics_after_merge", lambda *a, **k: None)
     monkeypatch.setattr(
         speaker_merge_task, "session_scope", lambda: contextlib.nullcontext(object())
     )
@@ -237,7 +237,7 @@ def merge_events(monkeypatch) -> list[dict]:
         sent.append(data)
         return True
 
-    monkeypatch.setattr("app.utils.websocket_notify.send_ws_event_for_file", record)
+    monkeypatch.setattr("app.services.notifications.file_ws_event.send_ws_event_for_file", record)
     return sent
 
 

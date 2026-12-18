@@ -34,7 +34,6 @@ from app.api.endpoints.auth.lifecycle_gates import _enforce_banner_acknowledgmen
 from app.api.endpoints.auth.lifecycle_gates import _enforce_password_change
 from app.api.endpoints.auth.lifecycle_gates import admitted_on_optional_auth
 from app.api.endpoints.auth.service_token_auth import authenticate_service_token
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.service_token_format import looks_like_service_token
 from app.auth.token_service import token_service
 from app.core.auth_types import AUTH_TYPE_SERVICE
@@ -43,6 +42,7 @@ from app.core.config import settings
 from app.core.db_overload import reraise_db_overload
 from app.core.env import testing_mode
 from app.core.exceptions import DomainError
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.core.security import accepted_algorithms
 from app.core.service_scopes import SERVICE_TOKEN_SCOPES
 from app.db.base import get_db

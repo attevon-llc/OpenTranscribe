@@ -634,7 +634,7 @@ frontend/src/components/settings/PyannoteCredentialForm.svelte	keep	keep	-	-	-	p
 frontend/src/components/settings/PyannoteCredentialForm.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/QuarantinePanel.cells.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/QuarantinePanel.chooseFiles.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/components/settings/QuarantinePanel.dates.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/QuarantinePanel.dates.test.ts	DELETE	DELETE	FE-9	-	-	applied	merged into one suite per component by FE-9 (ledger fe-9.tsv)	wavefix-2: checked against git log on hardening/phase-2
 frontend/src/components/settings/QuarantinePanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/QuarantinePanel.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/RecoveryActionRow.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -681,7 +681,7 @@ frontend/src/components/settings/SpeakerDetectionProviderCard.pipeline.test.ts	k
 frontend/src/components/settings/SpeakerDetectionProviderCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SpeakerDetectionProviderCard.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SpeakerDetectionProviderCardTestHost.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/components/settings/SpeakerDetectionSettings.locks.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/SpeakerDetectionSettings.locks.test.ts	DELETE	DELETE	FE-9	-	-	applied	merged into one suite per component by FE-9 (ledger fe-9.tsv)	wavefix-2: checked against git log on hardening/phase-2
 frontend/src/components/settings/SpeakerDetectionSettings.pipeline.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SpeakerDetectionSettings.pyannoteKey.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SpeakerDetectionSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -702,7 +702,7 @@ frontend/src/components/settings/TakedownNoticesPanel.svelte	keep	keep	-	-	-	pro
 frontend/src/components/settings/TakedownNoticesPanel.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/TaskStatusLabel.svelte	keep	keep	-	-	-	proposed	added by FE-2 in its final folder	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/TaskStatusLabel.test.ts	keep	keep	-	-	-	proposed	added by FE-2 in its final folder	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/components/settings/TranscriptionAccuracySettings.locks.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/TranscriptionAccuracySettings.locks.test.ts	DELETE	DELETE	FE-9	-	-	applied	merged into one suite per component by FE-9 (ledger fe-9.tsv)	wavefix-2: checked against git log on hardening/phase-2
 frontend/src/components/settings/TranscriptionAccuracySettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/TranscriptionAccuracySettings.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/TranscriptionDefaultsCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -733,7 +733,7 @@ frontend/src/components/settings/asr/AsrInUseCard.svelte	keep	keep	-	-	-	propose
 frontend/src/components/settings/asr/AsrModelPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/asr/AsrPolicyPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/asr/AsrTabs.badges.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/components/settings/asr/AsrTabs.enabled.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/asr/AsrTabs.enabled.test.ts	DELETE	DELETE	FE-9	-	-	applied	merged into one suite per component by FE-9 (ledger fe-9.tsv)	wavefix-2: checked against git log on hardening/phase-2
 frontend/src/components/settings/asr/AsrTabs.inUse.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/asr/AsrTabs.localModelRole.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/asr/AsrTabs.outcome.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -2101,3 +2101,35 @@ frontend/src/test-network-guard.ts	frontend/src/test-mocks/test-network-guard.ts
 frontend/src/test-setup.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/vite-env.d.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/viteConfig.test.ts	frontend/src/build-checks/viteConfig.test.ts	move	FE-2	-	yes:own-location+relative-out	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/chat/picker/picker-list.css	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/comments/comment-fields.css	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/fileDetail/FileHeader.cancel.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/fileDetail/FileHeaderCancelTestHost.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/navbar/AboutModal.credits.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/settings/CustomVocabularySettings.export.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/settings/retentionCheckMarkRtl.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/speakers/ProfilesTab.avatarAlt.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/speakers/speaker-pagination.css	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/transcript/TranscriptSegmentList.a11y.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/ui/tabsStickyInset.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/conventions/oneHelperHome.convention.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/lib/__mocks__/axios.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/lib/api/fileProcessing.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/lib/api/live.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/lib/data/credits.json	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/lib/takedown/takedownBasis.contract.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/routes/a11y-fixtures/ui-kit/page.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/stores/__mocks__/locale.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/stores/__mocks__/toast.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/styles/sharedPanelRules.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/CLAUDE.md	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/capabilityLocks.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/chatMessageFixtures.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/galleryRowMocks.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/legalHoldMocks.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/llmSettingsMocks.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/reprocessModalMocks.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/searchPageMocks.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/shareFixtures.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/transcriptionSettingsFixtures.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/userTableFixtures.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2

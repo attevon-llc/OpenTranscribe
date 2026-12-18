@@ -90,7 +90,7 @@ def dispatched(monkeypatch) -> list[int]:
         "app.core.broker_orphans.discard_run_deliveries", lambda run_id, client=None: 0
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_progress_notification",
+        "app.services.notifications.transcription_notifications.send_progress_notification",
         lambda *a, **k: None,
     )
     return calls

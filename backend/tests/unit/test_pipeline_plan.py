@@ -16,8 +16,8 @@ import json
 
 import pytest
 
+from app.core.pipeline_constants import ISSUE_MESSAGES
 from app.core.queues import CeleryQueues
-from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 from app.services.transcription.pipeline_plan import DiarizerConfigInfo
 from app.services.transcription.pipeline_plan import PipelinePlan
 from app.services.transcription.pipeline_plan import PlanInputs

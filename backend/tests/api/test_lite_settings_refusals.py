@@ -23,9 +23,9 @@ from fastapi import status
 from fastapi.testclient import TestClient
 from fixtures.engine_served import serve
 
+from app.core.pipeline_constants import ISSUE_MESSAGES
 from app.models import UserSetting
 from app.models.user_asr_settings import UserASRSettings
-from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
 from tests.helpers import detail_dict
 
 _ASR = "/api/asr-settings"

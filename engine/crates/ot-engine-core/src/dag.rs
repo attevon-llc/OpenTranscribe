@@ -26,6 +26,7 @@ use std::sync::atomic::AtomicU64;
 use tokio::sync::{Mutex, mpsc, oneshot};
 use tokio::time::Instant;
 use tokio_util::task::TaskTracker;
+use tracing::Instrument;
 
 use crate::error::{EngineError, StageError};
 use crate::job::JobCtx;
@@ -186,7 +187,11 @@ async fn worker<S: Stage, R: Send + 'static>(
         let result = tokio::select! {
             biased;
             () = ctx.cancel.cancelled() => Err(EngineError::Cancelled),
-            r = stage.run(&ctx, payload) => r,
+            r = stage.run(&ctx, payload).instrument(tracing::info_span!(
+                parent: &ctx.span,
+                "stage",
+                stage = name.as_str(),
+            )) => r,
         };
         let secs = start.elapsed().as_secs_f64();
         inflight.dec();

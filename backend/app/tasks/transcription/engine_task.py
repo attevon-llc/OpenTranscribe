@@ -67,6 +67,7 @@ from app.services.local_models.catalog_profile import HOSTED
 from app.services.local_models.catalog_profile import catalog_profile
 from app.services.local_models.catalog_profile import require_offered
 from app.services.local_models.licence_acceptance import require_accepted
+from app.services.notifications.transcription_notifications import send_progress_notification
 from app.services.transcription.transcription_defaults import get_deployment_verbatim_fillers
 from app.utils.task_utils import update_task_status
 
@@ -77,7 +78,6 @@ from .context import is_cancelled
 from .context import plan_of
 from .context import requeue_after_abort
 from .engine_routing import EngineRoute
-from .notifications import send_progress_notification
 from .pipelines import _build_engine_config
 from .pipelines import _build_stage_overrides
 from .run_ownership import superseded_or_none as _superseded_or_none

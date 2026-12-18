@@ -102,7 +102,7 @@ class TestProfileAssignmentTriggersMatching:
         ), "a newly attached profile must re-score"
 
         with patch(
-            "app.api.endpoints.speakers.speaker_update.trigger_retroactive_matching",
+            "app.services.speakers.speaker_update.trigger_retroactive_matching",
             side_effect=fake_matching,
         ):
             result = speaker_update_task._rescore_against_profile(int(speaker.id))

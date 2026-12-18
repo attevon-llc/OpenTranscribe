@@ -79,9 +79,9 @@ def regenerate_rename_digests(
     """
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
+    from app.services.notifications.file_ws_event import send_ws_event_for_file
     from app.services.search.file_index_metadata import FileIndexMetadata
     from app.services.search.indexing_service import TranscriptIndexingService
-    from app.utils.websocket_notify import send_ws_event_for_file
 
     uuids = sorted({str(u) for u in (file_uuids or []) if u})
     if not uuids:

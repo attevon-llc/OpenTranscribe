@@ -37,8 +37,8 @@ from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 from app.services.summaries.summary_template_resolution import template_for_redispatch
 from app.services.tags.tag_bulk import BulkTagOutcome
 from app.services.tags.tag_bulk import BulkTagResult
+from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.tasks.summaries.summarization import summarize_transcript_task
-from app.utils.db_helpers import file_has_transcript
 
 logger = logging.getLogger(__name__)
 

@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 def _get_file_metadata_safe(file_id: int, db: Session | None = None) -> dict[str, Any]:
     """Fetch file metadata for notifications, returning empty dict on failure."""
     try:
-        from app.tasks.transcription.notifications import get_file_metadata
+        from app.services.notifications.transcription_notifications import get_file_metadata
 
         return get_file_metadata(file_id, db)
     except (ImportError, SQLAlchemyError) as e:
@@ -103,4 +103,32 @@ def send_file_cache_invalidation(user_id: int, file_uuid: str) -> bool:
         user_id,
         "cache_invalidate",
         {"scope": "files", "file_id": file_uuid},
+    )
+
+
+def send_topic_extraction_notification(
+    user_id: int,
+    file_id: int,
+    status: str,
+    message: str,
+    suggestion_id: str | None = None,
+    duration_seconds: float | None = None,
+    extra: dict[str, Any] | None = None,
+    db: Session | None = None,
+) -> bool:
+    """Send AI suggestion extraction status notification via WebSocket."""
+    extra = dict(extra or {})
+    if status == "completed" and suggestion_id:
+        extra["suggestion_id"] = suggestion_id
+    if duration_seconds is not None:
+        extra["duration_seconds"] = duration_seconds
+
+    return send_task_notification(
+        user_id,
+        "topic_extraction_status",
+        status=status,
+        message=message,
+        file_id=file_id,
+        extra=extra,
+        db=db,
     )

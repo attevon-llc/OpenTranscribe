@@ -13,6 +13,7 @@ use tonic::{Code, Request, Response, Status};
 use super::convert::{job_spec, uuid_field, wire_events};
 use super::status::{status_with_reason, to_status};
 use crate::state::{Jobs, Shared};
+use crate::trace_context;
 
 /// The stream `JobsService.Submit` answers with.
 pub(crate) type SubmitEvents =
@@ -89,6 +90,7 @@ impl pb::jobs_service_server::JobsService for JobsService {
         &self,
         request: Request<pb::SubmitRequest>,
     ) -> Result<Response<SubmitEvents>, Status> {
+        let metadata = request.metadata().clone();
         let req = request.into_inner();
         self.shared.features.require(&req.required_features)?;
         let model = req.asr.as_ref().map_or("", |a| a.model.as_str());
@@ -98,6 +100,10 @@ impl pb::jobs_service_server::JobsService for JobsService {
             .map_err(|e| e.status())?;
         let spec = job_spec(&req).map_err(|e| self.status(&e))?;
         let jobs = self.jobs()?;
+        // The job's span (a child of the caller's trace when the request carries one) is the
+        // current span while the registry admits the job, so every stage run joins it.
+        let span = trace_context::job_span(&metadata, spec.id, spec.class);
+        let _entered = span.enter();
         tracing::info!(job_id = %spec.id, file_ref = %spec.file_ref, class = %spec.class, "submit");
         let sub = jobs.submit(spec, req).map_err(|e| self.status(&e))?;
         Ok(Response::new(event_stream(sub, Arc::clone(&self.shared))))

@@ -3,7 +3,7 @@
 A capability resolver can lock settings the deployment owns. Each key below is
 checked where the value is actually USED, not only where the UI renders it:
 
-- ``url_ingest``: ``POST /files/process-url`` and ``GET /files/youtube/quota`` 404.
+- ``url_ingest``: ``POST /files/process-url`` 404.
 - ``transcription.model_choice``: a client ``whisper_model`` on prepare, complete
   and reprocess is ignored, so a lightweight model cannot route a file to CPU.
 - ``transcription.diarization_source`` / ``transcription.advanced``: writes are
@@ -156,7 +156,7 @@ class TestModelChoice:
             ),
             patch("app.api.endpoints.files.complete_upload._fingerprint_object", return_value=None),
             patch(
-                "app.api.endpoints.files.upload_dispatch.dispatch_upload_pipeline_or_mark_error",
+                "app.services.files.upload_dispatch.dispatch_upload_pipeline_or_mark_error",
                 dispatch,
             ),
         ):

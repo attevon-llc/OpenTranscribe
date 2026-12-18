@@ -11,6 +11,9 @@
   import { reportHoldRefusal } from '$lib/legalHold/refusal';
   import { demoMode } from '$stores/demo/demo';
   import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
+  import { cancelFileProcessing } from '$lib/api/fileProcessing';
+  import { getErrorMessage } from '$lib/utils/apiError';
   import { resolveMediaErrorI18nKey } from '$lib/i18n/mediaErrors';
 
   const dispatch = createEventDispatcher();
@@ -43,6 +46,28 @@
 
   function notify(title: string, message: string) {
     confirmDialog.request(title, message, () => {}, { confirmText: $t('common.confirm') });
+  }
+
+  // The route accepts only `processing` (not `pending`) and needs editor access.
+  $: canCancel = file?.status === 'processing' && sharedPermission !== 'viewer';
+
+  function requestCancel() {
+    const uuid = file?.uuid;
+    if (!uuid) return;
+    confirmDialog.request(
+      $t('fileDetail.cancelProcessingConfirmTitle'),
+      $t('fileDetail.cancelProcessingConfirmMessage'),
+      async () => {
+        try {
+          await cancelFileProcessing(String(uuid));
+          toastStore.success($t('fileDetail.cancelProcessingSuccess'));
+          dispatch('cancelled');
+        } catch (error) {
+          toastStore.error(getErrorMessage(error, $t('fileDetail.cancelProcessingFailed')), 5000);
+        }
+      },
+      { confirmText: $t('fileDetail.cancelProcessing'), variant: 'danger' }
+    );
   }
 
   // Helper function to determine if text should be truncated
@@ -308,6 +333,12 @@
       </div>
 
       <ProgressBar percent={file.progress || 0} ariaLabel={$t('fileDetail.processingInProgress')} />
+
+      {#if canCancel}
+        <button type="button" class="btn btn-secondary btn-sm" on:click={requestCancel}>
+          {$t('fileDetail.cancelProcessing')}
+        </button>
+      {/if}
 
       <div class="processing-stages">
         <div

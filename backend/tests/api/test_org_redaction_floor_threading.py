@@ -10,8 +10,8 @@ resolver was never actually consulted from a real request — #987's own unit te
 the resolver function works in isolation; nothing proved a real HTTP read carried an
 org id into it at all.
 
-This file drives ``GET /api/files/{uuid}/subtitles`` (``files/subtitles.py``'s
-``_resolve_subtitle_redaction``) end to end over HTTP, through the real
+This file drives ``GET /api/files/{uuid}/export`` (``files/transcript_export.py``'s
+``_resolve_export_redaction``) end to end over HTTP, through the real
 ``get_current_context`` dependency chain (``tests/api/conftest.py``'s ``org_context``
 fixture fakes only the identity-provider step, exactly as the org-admin HTTP suites
 do), with a per-org redaction floor registered that forces a category the requesting

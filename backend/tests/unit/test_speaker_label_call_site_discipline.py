@@ -53,8 +53,8 @@ _ALLOWED: dict[str, str] = {
     # the policy-aware ones (the row is an ORM instance with its own session), and the writer
     # sets `identity_source` BEFORE the "after" label is taken.
     "api/endpoints/files/reprocess_clear.py::clear_selective_data": "tracker before/after capture",
-    "api/endpoints/speakers/speaker_update.py::_apply_high_confidence_match": "tracker before/after capture",
-    "api/endpoints/speakers/speaker_update.py::_persist_match_results": "tracker before/after capture",
+    "services/speakers/speaker_update.py::_apply_high_confidence_match": "tracker before/after capture",
+    "services/speakers/speaker_update.py::_persist_match_results": "tracker before/after capture",
     "api/endpoints/speakers/speakers_suggestions.py::_reject_speaker_suggestion": "tracker before/after capture",
     "api/endpoints/speakers/speakers.py::update_speaker": "tracker before/after capture",
     "scripts/batch_speaker_matching.py::batch_process_speaker_matches": "tracker capture",

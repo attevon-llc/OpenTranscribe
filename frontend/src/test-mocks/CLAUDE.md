@@ -13,7 +13,7 @@
 - **Stubs a family of suites shares** live in one `$testMocks/<family>` module (`settingsModalMocks`,
   `transcriptionSettingsFixtures`, `llmSettingsMocks`, `asrTabsFixtures`, `reprocessModalMocks`, `legalHoldMocks`):
   `const mocks = await vi.hoisted(() => import('$testMocks/<family>'));` then
-  `vi.mock('$lib/api/x', () => mocks.xModule())`, and the suite imports the same stubs from that module to program
+  `vi.mock('$lib/api/<module>', () => mocks.<module>Module())`, and the suite imports the same stubs from that module to program
   and assert them. Such a module imports no app code: it loads before the suite's mocks are registered.
 - Two suites of one component with the same mocks are one file with a `describe` per concern; a moved test gets a
   row in `backend/tests/parity/ledger/`.

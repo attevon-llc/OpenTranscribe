@@ -143,6 +143,8 @@ def test_the_plan_the_ledger_and_the_changelog_are_never_rewritten(tree: Tree) -
         "docs/design/repo-hardening/04-plan.md": f"ROOT-3 moves {OLD}.\n",
         "CHANGELOG.md": f"- added {OLD}\n",
         "backend/tests/parity/ledger/fe-2.tsv": f"{OLD}\tmoved\n",
+        # A byte-for-byte copy of the legal repo, pinned by MANIFEST.json's sha256.
+        "backend/app/legal/documents/data-flows-annex.md": f"Source: `{OLD}`.\n",
     }
     tree.write(history)
     ledger_before = tree.read(f"{INVENTORY}/move-map.tsv")

@@ -50,6 +50,10 @@ def org_context(monkeypatch) -> Callable[..., None]:
             return org_id, org_role
 
         monkeypatch.setattr("app.api.deps_context.resolve_org_context", _fake_resolve)
+        # The pipeline preview resolves the scope through the service module, not the route's.
+        monkeypatch.setattr(
+            "app.services.organizations.org_context.resolve_org_context", _fake_resolve
+        )
 
     return _install
 

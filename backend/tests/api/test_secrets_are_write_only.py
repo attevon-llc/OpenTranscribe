@@ -21,15 +21,11 @@ _SECRETISH = re.compile(r"(api_?key|secret|password|passphrase|credential|privat
 
 # (schema, property) pairs that are legitimately secret-named but never carry a stored
 # secret back: one-time values minted by this very request, or non-secret descriptors.
+# A boolean property needs no entry: true/false cannot carry a secret (``_offenders``).
 _ALLOWED = {
     ("MFASetupResponse", "secret"): "TOTP seed minted by this setup call, shown once",
     ("BackupSettings", "passphrase_file"): "a filesystem path, not the passphrase",
-    ("AuthConfigStatusResponse", "password_policy_enabled"): "boolean flag",
-    ("InvitationAcceptResponse", "can_login_with_password"): "boolean flag",
-    ("InvitationLookupResponse", "requires_password"): "boolean flag",
-    ("User", "must_change_password"): "boolean flag",
     ("User", "password_changed_at"): "timestamp",
-    ("ProviderDefaults", "requires_api_key"): "boolean catalog flag",
     ("ProviderDefaults", "credential_kind"): "catalog enum naming the KIND (api_key/aws/none)",
     ("ProviderPolicyEntry", "shared_credentials"): "list of has_api_key flags, never values",
     ("ProtectedMediaAuthConfig", "hosts_with_stored_credentials"): "host names only",
@@ -64,19 +60,40 @@ def _response_schemas(doc: dict[str, Any]) -> set[str]:
     return seen
 
 
-def test_no_response_schema_carries_a_secret_field():
-    doc = app.openapi()
+def _offenders(doc: dict[str, Any]) -> list[str]:
     schemas = doc["components"]["schemas"]
-    offenders = sorted(
+    return sorted(
         f"{name}.{prop}"
         for name in _response_schemas(doc)
-        for prop in schemas[name].get("properties", {})
+        for prop, spec in schemas[name].get("properties", {}).items()
         if _SECRETISH.search(prop)
+        and spec.get("type") != "boolean"
         and not prop.startswith("has_")
         and not prop.endswith("_set")
         and (name, prop) not in _ALLOWED
     )
-    assert offenders == []
+
+
+def test_no_response_schema_carries_a_secret_field():
+    assert _offenders(app.openapi()) == []
+
+
+def test_a_secret_named_string_is_flagged_and_a_boolean_flag_is_not():
+    doc = {
+        "paths": {"/x": {"get": {"responses": {"200": {"$ref": "#/components/schemas/Out"}}}}},
+        "components": {
+            "schemas": {
+                "Out": {
+                    "properties": {
+                        "api_key": {"type": "string"},
+                        "client_secret": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                        "requires_api_key": {"type": "boolean"},
+                    }
+                }
+            }
+        },
+    }
+    assert _offenders(doc) == ["Out.api_key", "Out.client_secret"]
 
 
 def test_no_route_serves_a_stored_api_key():

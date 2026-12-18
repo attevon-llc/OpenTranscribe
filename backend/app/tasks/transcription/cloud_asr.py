@@ -9,11 +9,11 @@ from typing import TYPE_CHECKING
 from app.core.enums import TranscriptionStage
 from app.db.session_utils import session_scope
 from app.services.files.file_provenance import inline_speakers_by
+from app.services.notifications.transcription_notifications import send_progress_notification
 from app.services.transcription.pipeline_plan import PipelinePlan
 from app.utils.task_utils import update_task_status
 
 from .context import TranscriptionContext
-from .notifications import send_progress_notification
 from .user_settings import _get_user_language_settings
 from .user_settings import load_vocabulary_terms
 

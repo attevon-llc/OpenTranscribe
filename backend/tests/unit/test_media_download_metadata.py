@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from app.engine_client import media as engine_media
 from app.engine_client._gen import engine_pb2 as pb
+from app.services.media import probe_metadata
 from app.services.media_sources.media_download_metadata import MediaMetadataMixin
-from app.tasks.transcription import probe_metadata
 
 
 def _probe_reply() -> engine_media.ProbedMedia:

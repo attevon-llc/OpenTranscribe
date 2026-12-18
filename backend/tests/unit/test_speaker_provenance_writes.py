@@ -218,7 +218,7 @@ def test_creating_a_profile_while_renaming_records_the_profile_as_the_origin(as_
 
 def test_the_background_profile_step_keeps_the_record_the_request_made(db_session, normal_user):
     """``auto_create_or_assign_profile`` runs after the request cleared the suggestion."""
-    from app.api.endpoints.speakers.speakers_profile_workflow import auto_create_or_assign_profile
+    from app.services.speakers.speakers_profile_workflow import auto_create_or_assign_profile
     from app.utils.speaker_identity_source import clear_suggestion
     from app.utils.speaker_identity_source import record_human_identity
 
@@ -229,7 +229,7 @@ def test_the_background_profile_step_keeps_the_record_the_request_made(db_sessio
     first = (speaker.identity_source_at, dict(speaker.identity_source_detail))
     db_session.commit()
 
-    with patch("app.api.endpoints.speakers.speakers_profile_workflow._update_profile_embedding"):
+    with patch("app.services.speakers.speakers_profile_workflow._update_profile_embedding"):
         assert auto_create_or_assign_profile(speaker, "Alice", db_session, user_id=normal_user.id)
     db_session.commit()
 
@@ -630,8 +630,8 @@ def test_a_below_threshold_match_stores_no_suggestion_and_no_detail(db_session, 
 def test_retroactive_matching_records_the_speaker_a_person_labeled(
     db_session, normal_user, speaker_assignment_seams
 ):
-    from app.api.endpoints.speakers.speaker_update import RETROACTIVE_ORIGIN_TASK
-    from app.api.endpoints.speakers.speaker_update import trigger_retroactive_matching
+    from app.services.speakers.speaker_update import RETROACTIVE_ORIGIN_TASK
+    from app.services.speakers.speaker_update import trigger_retroactive_matching
 
     profile = make_profile(db_session, normal_user, "Alice")
     labelled = make_speaker(
@@ -650,8 +650,8 @@ def test_retroactive_matching_records_the_speaker_a_person_labeled(
     db_session.commit()
 
     with (
-        patch("app.api.endpoints.speakers.speaker_update._send_bulk_update_notification"),
-        patch("app.api.endpoints.speakers.speaker_update.voiceprint_model_id", return_value=_MODEL),
+        patch("app.services.speakers.speaker_update._send_bulk_update_notification"),
+        patch("app.services.speakers.speaker_update.voiceprint_model_id", return_value=_MODEL),
         patch(_RENAME_DELAY),
     ):
         result = trigger_retroactive_matching(labelled, db_session)

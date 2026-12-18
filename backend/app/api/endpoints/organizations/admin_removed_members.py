@@ -28,7 +28,7 @@ from app.api.endpoints.accounts.users_admin_edit import _enforce_update_user_pri
 from app.api.endpoints.auth import get_current_admin_user
 from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.auth.refusal_audit import audit_user_update_refusal
-from app.auth.roles import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
 from app.models.erasure import ErasureLedgerEntry

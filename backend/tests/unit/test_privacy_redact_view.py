@@ -25,7 +25,7 @@ from app.services.privacy.consent import clear_voiceprint_consent_hooks
 from app.services.privacy.consent import register_voiceprint_consent_hook
 from app.services.privacy.policy import reset_privacy_ceiling_resolver
 from app.services.privacy.redact_view import PrivacyView
-from app.utils.speaker_labels import canonical_speaker_label_for_row
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 from tests.helpers import persist_speaker_status
@@ -504,7 +504,7 @@ def _columns_row(db, speaker, *, with_identity: bool):
 def test_a_columns_only_row_that_forgot_identity_source_fails_loudly_when_off(
     db_session, normal_user
 ):
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     speaker = _identified(
         db_session, normal_user, _org(db_session, voiceprints=False), source="voiceprint"
@@ -523,7 +523,7 @@ def test_a_columns_only_row_that_forgot_identity_source_fails_loudly_when_off(
 
 
 def test_a_columns_only_row_without_identity_source_still_labels_while_on(db_session, normal_user):
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     speaker = _identified(db_session, normal_user, _org(db_session), source="voiceprint")
 
@@ -669,7 +669,7 @@ def test_a_policy_read_that_raises_reads_as_off(db_session, normal_user, monkeyp
 def test_a_row_that_did_not_select_verified_hides_its_voice_suggestion():
     from types import SimpleNamespace
 
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     row = SimpleNamespace(
         name="SPEAKER_00",

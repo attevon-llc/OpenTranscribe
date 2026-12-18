@@ -190,18 +190,18 @@ def test_schemas_sit_above_models_in_the_layer_order() -> None:
 
 
 def test_stale_ignore_fails_the_contract() -> None:
-    # app.models.user_llm_settings -> app.services.llm.bedrock_settings is an ignored edge.
-    # Removing the import in the copy makes the ignore stale, which must be an error,
-    # not a silent pass.
+    # app.models.media -> app.services.takedown.media_revocation is an ignored edge (a
+    # TYPE_CHECKING-only annotation import). Removing the import in the copy makes the ignore
+    # stale, which must be an error, not a silent pass.
     with _backend_copy() as root:
-        target = root / "app/models/user_llm_settings.py"
+        target = root / "app/models/media.py"
         source = target.read_text()
-        import_line = "from app.services.llm.bedrock_settings import public_view"
+        import_line = "from app.services.takedown.media_revocation import MediaRevocationReport"
         assert import_line in source
-        target.write_text(source.replace(import_line, "public_view = str"))
+        target.write_text(source.replace(import_line, "MediaRevocationReport = str"))
         result = _run(root)
     output = result.stdout + result.stderr
     assert result.returncode != 0, output
     flat = " ".join(output.split())  # the CLI wraps long lines
     assert "No matches for ignored import" in flat, output
-    assert "app.models.user_llm_settings -> app.services.llm.bedrock_settings" in flat, output
+    assert "app.models.media -> app.services.takedown.media_revocation" in flat, output

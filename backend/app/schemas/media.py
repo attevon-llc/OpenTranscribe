@@ -23,6 +23,42 @@ from app.schemas.transcript import GroupedTranscriptSegment
 from app.schemas.transcript import TranscriptSegment
 
 
+def provenance_from_columns(
+    *,
+    source: str | None,
+    confidence: float | None,
+    locked: bool | None,
+    candidates: list[dict[str, Any]] | None,
+) -> dict[str, Any] | None:
+    """The wire shape of a recorded-date provenance, or ``None``.
+
+    Takes the four columns rather than a row so the serialisation layer can call it
+    without importing a model, and so it is testable without a database.
+
+    ``None`` means the resolver has never run on this row — genuinely unknown, and
+    distinct from ``source='none'``, which means every source was consulted and none
+    answered. Collapsing the two would make an un-swept library indistinguishable from a
+    library of undatable recordings, and only one of those is fixable.
+
+    Shaped as :class:`~app.schemas.media.DerivedFieldProvenance`, which is deliberately
+    field-agnostic: participants, topics and titles are the same problem and reuse it.
+    """
+    if not source:
+        return None
+    stored = list(candidates or [])
+    return {
+        "source": source,
+        "confidence": confidence,
+        "locked": bool(locked),
+        # Recomputed from the stored candidates rather than kept as its own column: a
+        # conflict is a function of the candidates, and a second copy is a second thing
+        # to keep in sync with them. Compared on the calendar DAY (the ISO prefix), the
+        # same unit the resolver uses — comparing instants would flag nearly every file.
+        "conflict": len({str(c.get("date"))[:10] for c in stored if c.get("date")}) > 1,
+        "candidates": stored,
+    }
+
+
 class AudioStreamInfo(BaseModel):
     """One audio track of a container, as ffprobe described it (issue #1263)."""
 
@@ -215,8 +251,6 @@ class MediaFile(MediaFileBase, UUIDBaseSchema):
         `response_model`) shipped a date with no provenance until a test caught it.
         """
         if self.recorded_date_provenance is None:
-            from app.services.ingest_artifacts.recorded_date_service import provenance_from_columns
-
             payload = provenance_from_columns(
                 source=self.recorded_date_source,
                 confidence=self.recorded_date_confidence,

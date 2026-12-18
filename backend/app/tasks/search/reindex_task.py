@@ -67,11 +67,11 @@ def _extract_file_metadata(db: Any, media_file: Any) -> dict[str, Any] | None:
         Dict with segments, title, speakers, tags, and other metadata,
         or None if the file has no segments.
     """
-    from app.models.media import TranscriptSegment
-    from app.models.speaker import Speaker
     from app.services.access.permission_service import PermissionService
     from app.services.files.file_availability import index_availability
     from app.services.privacy.gates import voiceprints_allowed
+    from app.services.search.search_task_queries import file_segments_in_reading_order
+    from app.services.search.search_task_queries import index_speaker_rows
     from app.utils.speaker_identity_source import visible_profile_id
     from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABEL
     from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
@@ -80,16 +80,7 @@ def _extract_file_metadata(db: Any, media_file: Any) -> dict[str, Any] | None:
     file_uuid = str(media_file.uuid)
 
     # Load transcript segments
-    segments = (
-        db.query(TranscriptSegment)
-        .filter(TranscriptSegment.media_file_id == file_id)
-        .order_by(
-            TranscriptSegment.start_time,
-            TranscriptSegment.end_time,
-            TranscriptSegment.id,
-        )
-        .all()
-    )
+    segments = file_segments_in_reading_order(db, file_id)
 
     if not segments:
         logger.info(f"No segments for file {file_uuid}, skipping")
@@ -100,22 +91,7 @@ def _extract_file_metadata(db: Any, media_file: Any) -> dict[str, Any] | None:
     speakers_map: dict[int, str] = {}
     profile_map: dict[int, int | None] = {}
     if speaker_ids:
-        spk_rows = (
-            db.query(
-                Speaker.id,
-                Speaker.name,
-                Speaker.display_name,
-                Speaker.profile_id,
-                Speaker.suggested_name,
-                Speaker.confidence,
-                Speaker.suggestion_source,
-                Speaker.verified,
-                Speaker.identity_source,
-                Speaker.media_file_id,
-            )
-            .filter(Speaker.id.in_(speaker_ids))
-            .all()
-        )
+        spk_rows = index_speaker_rows(db, speaker_ids)
         # One decision for the file (unreadable = hidden), not one per speaker.
         voiceprint_names = voiceprints_allowed(file_id, db)
         speakers_map = {
@@ -216,8 +192,7 @@ def reindex_transcripts_task(
         Dict with dispatch status.
     """
     from app.db.session_utils import session_scope
-    from app.models.media import FileStatus
-    from app.models.media import MediaFile
+    from app.services.search.search_task_queries import user_completed_file_ids
 
     # The run id. `self.request.id` is absent when the task is invoked outside a
     # Celery request (eager mode, a direct call), and a `None` run id silently
@@ -277,13 +252,7 @@ def reindex_transcripts_task(
     try:
         # Snapshot file IDs
         with session_scope() as db:
-            id_query = db.query(MediaFile.id).filter(
-                MediaFile.user_id == user_id,
-                MediaFile.status == FileStatus.COMPLETED,
-            )
-            if file_uuids:
-                id_query = id_query.filter(MediaFile.uuid.in_(file_uuids))
-            all_file_ids = [int(row[0]) for row in id_query.order_by(MediaFile.id).all()]
+            all_file_ids = user_completed_file_ids(db, user_id, file_uuids)
 
         total_files = len(all_file_ids)
         if total_files == 0:
@@ -389,24 +358,12 @@ def _load_reindex_page(file_ids: list[int]) -> list[tuple[str, dict[str, Any] | 
     with no session (and therefore no transaction) open. ``None`` metadata means
     the file has no segments and should be counted as skipped.
     """
-    from sqlalchemy.orm import defer
-
-    from app.models.media import MediaFile
     from app.services.search.index_inputs import read_index_inputs
+    from app.services.search.search_task_queries import files_for_index_page
 
     page: list[tuple[str, dict[str, Any] | None]] = []
     with session_scope() as db:
-        page_files = (
-            db.query(MediaFile)
-            .options(
-                defer(MediaFile.summary_data),
-                defer(MediaFile.metadata_raw),
-                defer(MediaFile.waveform_data),
-            )
-            .filter(MediaFile.id.in_(file_ids))
-            .order_by(MediaFile.id)
-            .all()
-        )
+        page_files = files_for_index_page(db, file_ids)
         for media_file in page_files:
             # Before the metadata: see services/search/index_inputs.py.
             inputs = read_index_inputs(db, int(media_file.id))

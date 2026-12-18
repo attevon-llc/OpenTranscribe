@@ -278,32 +278,16 @@ def _dispatch_facts_backfill(
         batch_size: Cap on dispatches this tick. Parameterized so tests can exercise the
             cap without monkeypatching the module constant.
     """
-    from sqlalchemy import exists
-    from sqlalchemy import select
-
-    from app.models.file_facts import FileFacts
-    from app.models.media import FileStatus
-    from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.services.search.search_task_queries import count_files_missing_facts
+    from app.services.search.search_task_queries import files_missing_facts
     from app.tasks.ingest_artifacts.ingest_artifacts_task import dispatch_file_facts
 
-    has_segments = exists(
-        select(TranscriptSegment.id).where(TranscriptSegment.media_file_id == MediaFile.id)
-    )
-    has_facts = exists(select(FileFacts.id).where(FileFacts.media_file_id == MediaFile.id))
-
-    base_query = db.query(MediaFile.id).filter(
-        MediaFile.status == FileStatus.COMPLETED, has_segments, ~has_facts
-    )
-    # order_by(None): a COUNT does not need the ORDER BY the id list below uses.
-    stats["missing_facts_files"] = base_query.order_by(None).count()
+    stats["missing_facts_files"] = count_files_missing_facts(db)
     stats["facts_backfill_dispatched"] = 0
     if not stats["missing_facts_files"]:
         return
 
-    file_ids = [
-        int(row[0]) for row in base_query.order_by(MediaFile.id.desc()).limit(batch_size).all()
-    ]
+    file_ids = files_missing_facts(db, batch_size)
 
     for file_id in file_ids:
         # dispatch_file_facts already contains its own try/except — a broker hiccup on
@@ -367,13 +351,8 @@ def _run_search_maintenance() -> dict[str, Any]:
     Guards against redundant work:
     - Skips dispatch if a reindex is already running for any user.
     """
-    from sqlalchemy import exists
-    from sqlalchemy import select
-
     from app.db.session_utils import session_scope
-    from app.models.media import FileStatus
-    from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.services.search.search_task_queries import completed_files_with_segments
 
     stats: dict[str, int | bool | str] = {
         "total_completed_files": 0,
@@ -414,14 +393,7 @@ def _run_search_maintenance() -> dict[str, Any]:
 
         with session_scope() as db:
             # Only consider completed files that have transcript segments
-            has_segments = exists(
-                select(TranscriptSegment.id).where(TranscriptSegment.media_file_id == MediaFile.id)
-            )
-            completed_files = (
-                db.query(MediaFile.uuid, MediaFile.user_id)
-                .filter(MediaFile.status == FileStatus.COMPLETED, has_segments)
-                .all()
-            )
+            completed_files = completed_files_with_segments(db)
 
             if not completed_files:
                 logger.info("No completed files found, nothing to maintain")

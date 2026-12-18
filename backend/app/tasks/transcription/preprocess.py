@@ -33,6 +33,8 @@ from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.engine_client import media as engine_media
 from app.models.media import MediaFile
+from app.services.files.file_route_queries import get_file_by_id
+from app.services.files.file_route_queries import get_file_by_public_uuid
 from app.services.media.metadata_extractor import update_media_file_metadata
 from app.services.media.probe_metadata import container_duration
 from app.services.media.probe_metadata import metadata_from_probe
@@ -431,7 +433,7 @@ def _dispatch_waveform_if_missing(
     """
     try:
         with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+            media_file = get_file_by_id(db, file_id)
             if media_file is None or media_file.waveform_data:
                 return
         from app.tasks.media.waveform import generate_waveform_task
@@ -498,7 +500,7 @@ def _mark_pipeline_error(file_uuid: str, task_id: str, raw_error: str) -> dict |
     failure = ErrorCategorizationService.classify_failure(raw_error)
     try:
         with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+            media_file = get_file_by_public_uuid(db, file_uuid)
             file_id = int(media_file.id) if media_file else None
         if file_id is None:
             with session_scope() as db:

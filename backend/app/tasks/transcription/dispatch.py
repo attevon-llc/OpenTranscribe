@@ -28,6 +28,7 @@ from app.core.task_liveness import mark_queued
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.services.files.file_route_queries import get_file_by_public_uuid
 from app.services.jobs.task_endpoint_queries import file_status_counts
 from app.services.transcription.pipeline_plan import PipelinePlan
 from app.services.transcription.transcription_fairness import over_fair_share
@@ -133,7 +134,7 @@ def _mark_dispatch_failed(file_uuid: str, task_id: str, message: str) -> None:
             # COMPLETED for a file owning an older completed task otherwise.
             update_task_status(db, task_id, "failed", error_message=truncated, completed=True)
 
-            media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+            media_file = get_file_by_public_uuid(db, file_uuid)
             if media_file is None:
                 return
             file_id = int(media_file.id)
@@ -279,7 +280,7 @@ def dispatch_transcription_pipeline(
 
     # Create task record and set file to PROCESSING
     with session_scope() as db:
-        media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+        media_file = get_file_by_public_uuid(db, file_uuid)
         if not media_file:
             raise ValueError(f"Media file {file_uuid} not found")
 
@@ -418,7 +419,7 @@ def dispatch_batch_transcription(
             task_id = str(uuid.uuid4())
 
             with session_scope() as db:
-                media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+                media_file = get_file_by_public_uuid(db, file_uuid)
                 if not media_file:
                     logger.error(f"Media file {file_uuid} not found, skipping")
                     continue

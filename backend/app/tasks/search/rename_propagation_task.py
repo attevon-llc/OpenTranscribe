@@ -161,24 +161,11 @@ def _current_speaker_name(speaker_id: int) -> str | None:
     """
     try:
         from app.db.session_utils import session_scope
-        from app.models.speaker import Speaker
         from app.services.privacy.redact_view import canonical_speaker_label_for_row
+        from app.services.search.search_task_queries import speaker_label_row
 
         with session_scope() as db:
-            row = (
-                db.query(
-                    Speaker.name,
-                    Speaker.display_name,
-                    Speaker.suggested_name,
-                    Speaker.confidence,
-                    Speaker.suggestion_source,
-                    Speaker.verified,
-                    Speaker.identity_source,
-                    Speaker.media_file_id,
-                )
-                .filter(Speaker.id == speaker_id)
-                .first()
-            )
+            row = speaker_label_row(db, speaker_id)
             # Inside the session: the label asks the privacy policy about the row's file.
             return canonical_speaker_label_for_row(row, db) if row else None
     except SQLAlchemyError as exc:  # fall back to the dispatched name
@@ -199,20 +186,16 @@ def _file_if_voiceprints_off(file_uuid: str) -> tuple[int, int] | None:
     """
     try:
         from app.db.session_utils import session_scope
-        from app.models.media import MediaFile
         from app.services.privacy.gates import voiceprints_allowed
+        from app.services.search.search_task_queries import file_id_and_owner
 
         with session_scope() as db:
-            row = (
-                db.query(MediaFile.id, MediaFile.user_id)
-                .filter(MediaFile.uuid == file_uuid)
-                .first()
-            )
+            row = file_id_and_owner(db, file_uuid)
             if row is None:
                 return None
-            if voiceprints_allowed(int(row[0]), db):
+            if voiceprints_allowed(row[0], db):
                 return None
-            return int(row[0]), int(row[1])
+            return row
     except SQLAlchemyError:
         # Not a fallback: an unreadable policy must not default to the in-place rewrite,
         # which writes the speaker's name into the index of a file whose voiceprints may
@@ -231,14 +214,10 @@ def _current_file_title(file_uuid: str) -> str | None:
     """
     try:
         from app.db.session_utils import session_scope
-        from app.models.media import MediaFile
+        from app.services.search.search_task_queries import file_title_row
 
         with session_scope() as db:
-            row = (
-                db.query(MediaFile.title, MediaFile.filename)
-                .filter(MediaFile.uuid == file_uuid)
-                .first()
-            )
+            row = file_title_row(db, file_uuid)
     except SQLAlchemyError as exc:  # fall back to the dispatched title
         logger.warning(
             f"Could not re-resolve title for file {file_uuid} at run time: {exc}", exc_info=True

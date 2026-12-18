@@ -60,14 +60,14 @@ from app.engine_client.request_builder import EngineJobInputs
 from app.engine_client.request_builder import build_job_request
 from app.engine_client.request_builder import translation_available
 from app.engine_client.stream import consume_job
-from app.models.media import MediaFile
-from app.models.user import User
 from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
 from app.services.local_models.catalog_profile import HOSTED
 from app.services.local_models.catalog_profile import catalog_profile
 from app.services.local_models.catalog_profile import require_offered
 from app.services.local_models.licence_acceptance import require_accepted
 from app.services.notifications.transcription_notifications import send_progress_notification
+from app.services.transcription.pipeline_run_queries import require_file
+from app.services.transcription.pipeline_run_queries import user_public_uuid
 from app.services.transcription.transcription_defaults import get_deployment_verbatim_fillers
 from app.utils.task_utils import update_task_status
 
@@ -115,8 +115,8 @@ def _job_inputs(
     overrides = _build_stage_overrides(ctx, preprocess_context)
     snapshot = _build_engine_config(overrides).to_snapshot()
     with session_scope() as db:
-        media = db.query(MediaFile).filter(MediaFile.id == ctx.file_id).one()
-        owner_uuid = str(db.query(User.uuid).filter(User.id == ctx.user_id).scalar())
+        media = require_file(db, ctx.file_id)
+        owner_uuid = str(user_public_uuid(db, ctx.user_id))
         verbatim_fillers = get_deployment_verbatim_fillers(db)
         smoothing = BoundarySmoothingConfig.from_db_env(db)
         model_name = preprocess_context.get("whisper_model") or snapshot.get("model_name")

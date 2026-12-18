@@ -13544,7 +13544,10 @@ export interface components {
             /** Pipeline Issues */
             pipeline_issues: components["schemas"]["PipelineIssueOut"][];
         };
-        /** ASRConnectionTestRequest */
+        /**
+         * ASRConnectionTestRequest
+         * @description The request body that tests an ASR connection.
+         */
         ASRConnectionTestRequest: {
             /** Access Key Id */
             access_key_id?: string | null;
@@ -13584,7 +13587,10 @@ export interface components {
              */
             timestamp_granularity: "word" | "segment" | "none";
         };
-        /** ASRModelInfo */
+        /**
+         * ASRModelInfo
+         * @description One model a provider offers.
+         */
         ASRModelInfo: {
             /** Approx Bytes */
             approx_bytes?: number | null;
@@ -13657,15 +13663,22 @@ export interface components {
         };
         /**
          * ASRProvider
+         * @description The ASR providers a configuration can name.
          * @enum {string}
          */
         ASRProvider: "local" | "deepgram" | "assemblyai" | "openai" | "google" | "azure" | "aws" | "speechmatics" | "gladia" | "openai_compatible" | "pyannote";
-        /** ASRProviderCatalog */
+        /**
+         * ASRProviderCatalog
+         * @description The catalogue of ASR providers.
+         */
         ASRProviderCatalog: {
             /** Providers */
             providers: components["schemas"]["ASRProviderInfo"][];
         };
-        /** ASRProviderInfo */
+        /**
+         * ASRProviderInfo
+         * @description One ASR provider with the capabilities and requirements the client needs.
+         */
         ASRProviderInfo: {
             /** Allowed For Users */
             allowed_for_users?: boolean | null;
@@ -13724,7 +13737,10 @@ export interface components {
              */
             timestamp_granularity: "word" | "segment" | "none";
         };
-        /** ASRSettingsList */
+        /**
+         * ASRSettingsList
+         * @description The user's ASR configurations.
+         */
         ASRSettingsList: {
             /** Active Config Uuid */
             active_config_uuid?: string | null;
@@ -13736,7 +13752,10 @@ export interface components {
              */
             shared_configs: components["schemas"]["UserASRSettingsResponse"][];
         };
-        /** ASRStatusResponse */
+        /**
+         * ASRStatusResponse
+         * @description Whether the user has ASR settings and which one is active.
+         */
         ASRStatusResponse: {
             active_config?: components["schemas"]["UserASRSettingsResponse"] | null;
             /** Active Config Uuid */
@@ -13768,8 +13787,7 @@ export interface components {
         };
         /**
          * ASRSwitchResult
-         * @description Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of
-         *     deleting a config (``DELETE /asr-settings/config/{uuid}``, issue #1236).
+         * @description Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of deleting a config (``DELETE /asr-settings/config/{uuid}``, issue #1236).
          *
          *     ``pipeline_issues`` is the caller's pipeline AFTER the change: warnings, and errors the
          *     change did not introduce (a switch that would introduce a diarization-step error, or on
@@ -13786,7 +13804,7 @@ export interface components {
         };
         /**
          * ActivePromptResponse
-         * @description Schema for active prompt response
+         * @description Schema for active prompt response.
          */
         ActivePromptResponse: {
             /** @description Currently active prompt details */
@@ -13799,7 +13817,7 @@ export interface components {
         };
         /**
          * ActivePromptSelection
-         * @description Schema for selecting an active summary prompt
+         * @description Schema for selecting an active summary prompt.
          */
         ActivePromptSelection: {
             /**
@@ -14028,7 +14046,7 @@ export interface components {
         };
         /**
          * Analytics
-         * @description Analytics with UUID as public identifier
+         * @description Analytics with UUID as public identifier.
          */
         Analytics: {
             /** Computed At */
@@ -15088,7 +15106,10 @@ export interface components {
              */
             trace_enabled: boolean;
         };
-        /** ChatAdminSettingsUpdate */
+        /**
+         * ChatAdminSettingsUpdate
+         * @description A change to the deployment's chat settings; ``None`` fields stay unchanged.
+         */
         ChatAdminSettingsUpdate: {
             /** Cache Ttl Seconds */
             cache_ttl_seconds?: number | null;
@@ -15145,7 +15166,10 @@ export interface components {
             /** Trace Enabled */
             trace_enabled?: boolean | null;
         };
-        /** ChatMessageOut */
+        /**
+         * ChatMessageOut
+         * @description A chat message as returned to the client.
+         */
         ChatMessageOut: {
             /** Citations */
             citations?: components["schemas"]["Citation"][] | null;
@@ -15244,7 +15268,10 @@ export interface components {
              */
             use_context_default: boolean;
         };
-        /** ChatUserSettingsUpdate */
+        /**
+         * ChatUserSettingsUpdate
+         * @description A change to the user's chat settings; ``None`` fields stay unchanged.
+         */
         ChatUserSettingsUpdate: {
             /** Default Search Mode */
             default_search_mode?: ("hybrid" | "semantic" | "keyword") | null;
@@ -15259,8 +15286,10 @@ export interface components {
         };
         /**
          * Citation
-         * @description One retrieved excerpt the answer may reference as ``[n]`` — the FULL union
-         *     across every citation kind the RAG pipeline can produce (issue #464 amendment a).
+         * @description One retrieved excerpt the answer may reference as ``[n]``.
+         *
+         *     The FULL union across every citation kind the RAG pipeline can produce (issue #464 amendment
+         *     a).
          *
          *     ⚠️ **Widened deliberately, ALL AT ONCE, rather than kind by kind.** Pydantic
          *     v2 silently DROPS a dict key that is not a declared field on validation (no
@@ -15422,7 +15451,10 @@ export interface components {
              */
             visibility: "organization" | "restricted";
         };
-        /** CollectionCreate */
+        /**
+         * CollectionCreate
+         * @description The request body that creates a collection.
+         */
         CollectionCreate: {
             /** Default Prompt Id */
             default_prompt_id?: string | null;
@@ -15443,7 +15475,10 @@ export interface components {
              */
             visibility: "organization" | "restricted";
         };
-        /** CollectionFacetBucket */
+        /**
+         * CollectionFacetBucket
+         * @description One collection with the number of matching results.
+         */
         CollectionFacetBucket: {
             /**
              * Count
@@ -15458,12 +15493,18 @@ export interface components {
              */
             uuid: string;
         };
-        /** CollectionMemberAdd */
+        /**
+         * CollectionMemberAdd
+         * @description The request body that adds files to a collection.
+         */
         CollectionMemberAdd: {
             /** Media File Ids */
             media_file_ids: string[];
         };
-        /** CollectionMemberRemove */
+        /**
+         * CollectionMemberRemove
+         * @description The request body that removes files from a collection.
+         */
         CollectionMemberRemove: {
             /** Media File Ids */
             media_file_ids: string[];
@@ -15508,7 +15549,10 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
-        /** CollectionUpdate */
+        /**
+         * CollectionUpdate
+         * @description A change to a collection; ``None`` fields stay unchanged.
+         */
         CollectionUpdate: {
             /** Default Prompt Id */
             default_prompt_id?: string | null;
@@ -15530,7 +15574,10 @@ export interface components {
              */
             visibility: "organization" | "restricted";
         };
-        /** CollectionWithCount */
+        /**
+         * CollectionWithCount
+         * @description A collection with the number of files it holds.
+         */
         CollectionWithCount: {
             /**
              * Can Change Visibility
@@ -15600,7 +15647,7 @@ export interface components {
         };
         /**
          * Comment
-         * @description Comment with UUID as public identifier
+         * @description Comment with UUID as public identifier.
          */
         Comment: {
             /**
@@ -15629,7 +15676,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** CommentCreate */
+        /**
+         * CommentCreate
+         * @description The request body that adds a comment.
+         */
         CommentCreate: {
             /** Text */
             text: string;
@@ -15654,7 +15704,10 @@ export interface components {
             /** Timestamp */
             timestamp?: number | null;
         };
-        /** CommentUpdate */
+        /**
+         * CommentUpdate
+         * @description A change to a comment.
+         */
         CommentUpdate: {
             /** Text */
             text?: string | null;
@@ -15663,7 +15716,7 @@ export interface components {
         };
         /**
          * CommentUser
-         * @description Nested user info for comments
+         * @description Nested user info for comments.
          */
         CommentUser: {
             /** Email */
@@ -15769,13 +15822,13 @@ export interface components {
         };
         /**
          * ConnectionStatus
-         * @description Connection test status
+         * @description Connection test status.
          * @enum {string}
          */
         ConnectionStatus: "success" | "failed" | "pending" | "untested";
         /**
          * ConnectionTestRequest
-         * @description Schema for connection test requests
+         * @description Schema for connection test requests.
          */
         ConnectionTestRequest: {
             /** Api Key */
@@ -16025,7 +16078,10 @@ export interface components {
          * @enum {string}
          */
         ContextWindowStatus: "unknown" | "unsupported" | "not_found" | "unreachable" | "measured";
-        /** ConversationCreate */
+        /**
+         * ConversationCreate
+         * @description The request body that starts a conversation.
+         */
         ConversationCreate: {
             /** Llm Config Uuid */
             llm_config_uuid?: string | null;
@@ -16036,7 +16092,10 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        /** ConversationDetail */
+        /**
+         * ConversationDetail
+         * @description A conversation with its scope and settings.
+         */
         ConversationDetail: {
             /** Created At */
             created_at?: string | null;
@@ -17219,7 +17278,10 @@ export interface components {
              */
             forced_alignment_supported_languages: string[];
         };
-        /** ErasureLedgerItem */
+        /**
+         * ErasureLedgerItem
+         * @description One entry of the erasure ledger.
+         */
         ErasureLedgerItem: {
             /** Actor Kind */
             actor_kind: string;
@@ -17261,7 +17323,10 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
-        /** ErasureReceiptResponse */
+        /**
+         * ErasureReceiptResponse
+         * @description An erasure receipt as returned to the client.
+         */
         ErasureReceiptResponse: {
             /** Attempt */
             attempt: number;
@@ -17555,7 +17620,7 @@ export interface components {
         };
         /**
          * GarbageCleanupConfig
-         * @description Response schema for garbage cleanup configuration
+         * @description Response schema for garbage cleanup configuration.
          */
         GarbageCleanupConfig: {
             /** Garbage Cleanup Enabled */
@@ -17565,7 +17630,7 @@ export interface components {
         };
         /**
          * GarbageCleanupConfigUpdate
-         * @description Schema for updating garbage cleanup configuration
+         * @description Schema for updating garbage cleanup configuration.
          */
         GarbageCleanupConfigUpdate: {
             /** Garbage Cleanup Enabled */
@@ -17621,7 +17686,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** GroupCreate */
+        /**
+         * GroupCreate
+         * @description The request body that creates a group.
+         */
         GroupCreate: {
             /** Description */
             description?: string | null;
@@ -17707,7 +17775,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** GroupMappingCreate */
+        /**
+         * GroupMappingCreate
+         * @description The request body that creates an identity-provider group mapping.
+         */
         GroupMappingCreate: {
             /** Claim Value */
             claim_value: string;
@@ -17722,8 +17793,10 @@ export interface components {
         };
         /**
          * GroupMappingUpdate
-         * @description All-optional patch. ``group_uuid``/``grants_role`` can only be cleared to
-         *     ``None`` while the other half remains set — the service re-checks the pair.
+         * @description All-optional patch.
+         *
+         *     ``group_uuid``/``grants_role`` can only be cleared to ``None`` while the other half remains
+         *     set — the service re-checks the pair.
          */
         GroupMappingUpdate: {
             /** Claim Value */
@@ -17762,7 +17835,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** GroupMemberAdd */
+        /**
+         * GroupMemberAdd
+         * @description The request body that adds a user to a group.
+         */
         GroupMemberAdd: {
             /**
              * Role
@@ -17775,12 +17851,18 @@ export interface components {
              */
             user_uuid: string;
         };
-        /** GroupMemberUpdate */
+        /**
+         * GroupMemberUpdate
+         * @description The request body that changes a group member's role.
+         */
         GroupMemberUpdate: {
             /** Role */
             role: string;
         };
-        /** GroupUpdate */
+        /**
+         * GroupUpdate
+         * @description A change to a group; ``None`` fields stay unchanged.
+         */
         GroupUpdate: {
             /** Description */
             description?: string | null;
@@ -17840,7 +17922,10 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** HeldFile */
+        /**
+         * HeldFile
+         * @description A file under a content hold.
+         */
         HeldFile: {
             /** Filename */
             filename?: string | null;
@@ -17936,7 +18021,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** HoldRelease */
+        /**
+         * HoldRelease
+         * @description The request body that releases a content hold, with the reason.
+         */
         HoldRelease: {
             /**
              * Reason
@@ -17989,7 +18077,10 @@ export interface components {
              */
             voiceprint_upload_consent_required: boolean;
         };
-        /** InterruptionStats */
+        /**
+         * InterruptionStats
+         * @description Interruption counts per speaker.
+         */
         InterruptionStats: {
             /**
              * By Speaker
@@ -18198,7 +18289,7 @@ export interface components {
         LLMModelDiscovery: "openai_models" | "ollama_tags" | "anthropic_models" | "none";
         /**
          * LLMProvider
-         * @description Supported LLM providers
+         * @description Supported LLM providers.
          * @enum {string}
          */
         LLMProvider: "openai" | "vllm" | "ollama" | "anthropic" | "openrouter" | "bedrock" | "groq" | "gemini" | "vertex" | "tinfoil" | "custom" | "claude";
@@ -18261,7 +18352,10 @@ export interface components {
          * @enum {string}
          */
         LLMTestReason: "auth_failed" | "key_required" | "stored_key_unreadable" | "model_not_found" | "endpoint_not_found" | "unreachable" | "timeout" | "rate_limited" | "quota_exceeded" | "endpoint_blocked" | "adc_unavailable" | "credentials_unavailable" | "config_invalid" | "empty_response" | "provider_error" | "unknown";
-        /** LanguageCount */
+        /**
+         * LanguageCount
+         * @description The number of files in one language.
+         */
         LanguageCount: {
             /** Files */
             files: number;
@@ -18523,7 +18617,7 @@ export interface components {
         };
         /**
          * LinkedCollection
-         * @description Minimal collection info for display in prompt listings
+         * @description Minimal collection info for display in prompt listings.
          */
         LinkedCollection: {
             /** Name */
@@ -19246,7 +19340,7 @@ export interface components {
         };
         /**
          * MediaFile
-         * @description Media file with UUID as public identifier
+         * @description Media file with UUID as public identifier.
          */
         MediaFile: {
             /** Aspect Ratio */
@@ -19395,7 +19489,10 @@ export interface components {
             /** Whisper Model */
             whisper_model?: string | null;
         };
-        /** MediaFileDetail */
+        /**
+         * MediaFileDetail
+         * @description A media file with its detail-page fields.
+         */
         MediaFileDetail: {
             analytics?: components["schemas"]["Analytics"] | null;
             /** Aspect Ratio */
@@ -19638,7 +19735,7 @@ export interface components {
         };
         /**
          * MediaFileInfo
-         * @description Schema for simplified media file information that gets included in tasks
+         * @description Schema for simplified media file information that gets included in tasks.
          */
         MediaFileInfo: {
             /** Codec */
@@ -19665,7 +19762,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** MediaFileUpdate */
+        /**
+         * MediaFileUpdate
+         * @description A change to a media file; ``None`` fields stay unchanged.
+         */
         MediaFileUpdate: {
             /** Duration */
             duration?: number | null;
@@ -19800,7 +19900,10 @@ export interface components {
              */
             role: "original" | "thumbnail" | "playback" | "derived" | "bulk_export";
         };
-        /** MessageCreate */
+        /**
+         * MessageCreate
+         * @description The request body that sends one user message.
+         */
         MessageCreate: {
             /** Content */
             content: string;
@@ -19925,7 +20028,10 @@ export interface components {
             /** Value */
             value: number;
         };
-        /** MoveAccepted */
+        /**
+         * MoveAccepted
+         * @description The answer to a move request that was queued.
+         */
         MoveAccepted: {
             /**
              * Status
@@ -19936,7 +20042,10 @@ export interface components {
             /** Task Id */
             task_id: string;
         };
-        /** MoveActionAccepted */
+        /**
+         * MoveActionAccepted
+         * @description The answer to a move action that was queued or cancelled.
+         */
         MoveActionAccepted: {
             /**
              * Run Uuid
@@ -19956,7 +20065,10 @@ export interface components {
         MoveRefusal: {
             detail: components["schemas"]["MoveRefusalDetail"];
         };
-        /** MoveRefusalDetail */
+        /**
+         * MoveRefusalDetail
+         * @description The reason of a refused move and its fixed message.
+         */
         MoveRefusalDetail: {
             /** Message */
             message: string;
@@ -20331,7 +20443,10 @@ export interface components {
              */
             reason?: string | null;
         };
-        /** OrgTargetOut */
+        /**
+         * OrgTargetOut
+         * @description An organisation a support grant can target.
+         */
         OrgTargetOut: {
             /** Name */
             name: string;
@@ -20417,7 +20532,10 @@ export interface components {
              */
             is_shared?: boolean | null;
         };
-        /** OverallAnalytics */
+        /**
+         * OverallAnalytics
+         * @description Whole-recording analytics: word count and speaking totals.
+         */
         OverallAnalytics: {
             /**
              * Duration Seconds
@@ -20722,7 +20840,10 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** PipelineIssueOut */
+        /**
+         * PipelineIssueOut
+         * @description One issue found in a pipeline step.
+         */
         PipelineIssueOut: {
             /**
              * Code
@@ -20745,7 +20866,10 @@ export interface components {
              */
             step: "transcription" | "diarization" | "speaker_id" | "llm";
         };
-        /** PipelineStepOut */
+        /**
+         * PipelineStepOut
+         * @description The state of one pipeline step.
+         */
         PipelineStepOut: {
             /**
              * Adapter Billing
@@ -20799,7 +20923,10 @@ export interface components {
              */
             where: ("server" | "cloud") | null;
         };
-        /** PipelineView */
+        /**
+         * PipelineView
+         * @description The processing pipeline as the client shows it.
+         */
         PipelineView: {
             /**
              * Deployment Mode
@@ -21687,7 +21814,10 @@ export interface components {
             /** System Prompt */
             system_prompt?: string | null;
         };
-        /** ProjectDetail */
+        /**
+         * ProjectDetail
+         * @description A chat project with its system prompt.
+         */
         ProjectDetail: {
             /**
              * Conversation Count
@@ -21728,7 +21858,10 @@ export interface components {
             /** Uuid */
             uuid: string;
         };
-        /** ProjectList */
+        /**
+         * ProjectList
+         * @description The user's chat projects.
+         */
         ProjectList: {
             /** Projects */
             projects: components["schemas"]["ProjectSummary"][];
@@ -21806,7 +21939,7 @@ export interface components {
         };
         /**
          * ProviderDefaults
-         * @description Default configuration for a provider
+         * @description Default configuration for a provider.
          */
         ProviderDefaults: {
             base_url_hint: components["schemas"]["LLMBaseUrlHint"];
@@ -21883,7 +22016,10 @@ export interface components {
              */
             suggested: string[];
         };
-        /** ProviderPolicyEntry */
+        /**
+         * ProviderPolicyEntry
+         * @description One cloud ASR provider with whether users may use it.
+         */
         ProviderPolicyEntry: {
             /** Allowed For Users */
             allowed_for_users: boolean;
@@ -21894,14 +22030,20 @@ export interface components {
             /** Shared Credentials */
             shared_credentials?: components["schemas"]["SharedCredential"][];
         };
-        /** ProviderPolicyResponse */
+        /**
+         * ProviderPolicyResponse
+         * @description The cloud ASR provider policy of the deployment.
+         */
         ProviderPolicyResponse: {
             /** Providers */
             providers: components["schemas"]["ProviderPolicyEntry"][];
             /** Users May Add Own Keys */
             users_may_add_own_keys: boolean;
         };
-        /** ProviderPolicyUpdate */
+        /**
+         * ProviderPolicyUpdate
+         * @description A change to the provider policy; ``None`` fields are left as they are.
+         */
         ProviderPolicyUpdate: {
             /**
              * Allowed For Users
@@ -22271,7 +22413,10 @@ export interface components {
             /** Include */
             include?: components["schemas"]["QueryMatchItemSchema"][];
         };
-        /** QuestionStats */
+        /**
+         * QuestionStats
+         * @description Question counts per speaker.
+         */
         QuestionStats: {
             /**
              * By Speaker
@@ -22819,7 +22964,7 @@ export interface components {
         };
         /**
          * RetentionConfig
-         * @description Response schema for file retention configuration
+         * @description Response schema for file retention configuration.
          */
         RetentionConfig: {
             /** Delete Error Files */
@@ -22847,7 +22992,7 @@ export interface components {
         };
         /**
          * RetentionConfigUpdate
-         * @description Schema for updating file retention configuration
+         * @description Schema for updating file retention configuration.
          */
         RetentionConfigUpdate: {
             /** Delete Error Files */
@@ -22865,7 +23010,7 @@ export interface components {
         };
         /**
          * RetentionPreviewFile
-         * @description A single file entry in the retention preview response
+         * @description A single file entry in the retention preview response.
          */
         RetentionPreviewFile: {
             /** Age Days */
@@ -22885,7 +23030,7 @@ export interface components {
         };
         /**
          * RetentionPreviewResponse
-         * @description Response schema for retention preview (dry-run)
+         * @description Response schema for retention preview (dry-run).
          */
         RetentionPreviewResponse: {
             /** File Count */
@@ -22897,7 +23042,7 @@ export interface components {
         };
         /**
          * RetentionRunResponse
-         * @description Response schema for a manual retention run trigger
+         * @description Response schema for a manual retention run trigger.
          */
         RetentionRunResponse: {
             /** Message */
@@ -22920,7 +23065,7 @@ export interface components {
         };
         /**
          * RetryConfig
-         * @description Response schema for retry configuration
+         * @description Response schema for retry configuration.
          */
         RetryConfig: {
             /** Fair Share Threshold */
@@ -22932,7 +23077,7 @@ export interface components {
         };
         /**
          * RetryConfigUpdate
-         * @description Schema for updating retry configuration
+         * @description Schema for updating retry configuration.
          */
         RetryConfigUpdate: {
             /** Fair Share Threshold */
@@ -23338,7 +23483,10 @@ export interface components {
             /** Spaces */
             spaces: components["schemas"]["SpaceStat"][];
         };
-        /** SearchSynonymsLimits */
+        /**
+         * SearchSynonymsLimits
+         * @description The limits on synonym rules.
+         */
         SearchSynonymsLimits: {
             /** Max Rule Chars */
             max_rule_chars: number;
@@ -23347,7 +23495,10 @@ export interface components {
             /** Max Terms Per Rule */
             max_terms_per_rule: number;
         };
-        /** SearchSynonymsResponse */
+        /**
+         * SearchSynonymsResponse
+         * @description The synonym rules with their limits.
+         */
         SearchSynonymsResponse: {
             /** Enabled */
             enabled: boolean;
@@ -23384,7 +23535,10 @@ export interface components {
              */
             speaker_uuid?: string | null;
         };
-        /** SelfErasureCreate */
+        /**
+         * SelfErasureCreate
+         * @description The request body that starts self-erasure; it must carry the confirmation word.
+         */
         SelfErasureCreate: {
             /**
              * Confirm
@@ -23451,7 +23605,10 @@ export interface components {
              */
             status: "scheduled" | "cancelled";
         };
-        /** SelfErasureSettings */
+        /**
+         * SelfErasureSettings
+         * @description The deployment's self-erasure settings.
+         */
         SelfErasureSettings: {
             /** Enabled */
             enabled: boolean;
@@ -23482,7 +23639,10 @@ export interface components {
              */
             removed_member_grace_days: number;
         };
-        /** SelfErasureSettingsUpdate */
+        /**
+         * SelfErasureSettingsUpdate
+         * @description A change to the self-erasure settings; ``None`` fields stay unchanged.
+         */
         SelfErasureSettingsUpdate: {
             /** Enabled */
             enabled?: boolean | null;
@@ -23495,7 +23655,10 @@ export interface components {
             /** Removed Member Grace Days */
             removed_member_grace_days?: number | null;
         };
-        /** SelfErasureStatus */
+        /**
+         * SelfErasureStatus
+         * @description Whether self-erasure is offered to the user and its state.
+         */
         SelfErasureStatus: {
             /** Can Reauthenticate */
             can_reauthenticate: boolean;
@@ -23726,7 +23889,10 @@ export interface components {
              */
             grace_period_hours: number;
         };
-        /** SetActiveASRConfigRequest */
+        /**
+         * SetActiveASRConfigRequest
+         * @description The request body that makes one ASR configuration the active one.
+         */
         SetActiveASRConfigRequest: {
             /** Config Uuid */
             config_uuid?: string | null;
@@ -23735,7 +23901,7 @@ export interface components {
         };
         /**
          * SetActiveConfigRequest
-         * @description Request to set active LLM configuration
+         * @description Request to set active LLM configuration.
          */
         SetActiveConfigRequest: {
             /**
@@ -23795,7 +23961,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** ShareCreate */
+        /**
+         * ShareCreate
+         * @description The request body that shares a file with a user or a group.
+         */
         ShareCreate: {
             /**
              * Permission
@@ -23822,7 +23991,10 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
-        /** ShareUpdate */
+        /**
+         * ShareUpdate
+         * @description A change to the permission of a share.
+         */
         ShareUpdate: {
             /** Permission */
             permission: string;
@@ -23999,7 +24171,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** SpaceRunPage */
+        /**
+         * SpaceRunPage
+         * @description A page of search-space runs.
+         */
         SpaceRunPage: {
             /**
              * Next Cursor
@@ -24032,7 +24207,7 @@ export interface components {
         };
         /**
          * Speaker
-         * @description Speaker with UUID as public identifier
+         * @description Speaker with UUID as public identifier.
          */
         Speaker: {
             /** Attribute Confidence */
@@ -24397,7 +24572,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** SpeakerUpdate */
+        /**
+         * SpeakerUpdate
+         * @description A change to a speaker; ``None`` fields stay unchanged.
+         */
         SpeakerUpdate: {
             /** Display Name */
             display_name?: string | null;
@@ -24610,7 +24788,7 @@ export interface components {
         };
         /**
          * SuggestedCollection
-         * @description AI-suggested collection for organizing media
+         * @description AI-suggested collection for organizing media.
          *
          *     Attributes:
          *         name: Suggested collection name
@@ -24636,7 +24814,7 @@ export interface components {
         };
         /**
          * SuggestedTag
-         * @description AI-suggested tag for media file
+         * @description AI-suggested tag for media file.
          *
          *     Attributes:
          *         name: Suggested tag name
@@ -24662,7 +24840,7 @@ export interface components {
         };
         /**
          * SummaryPrompt
-         * @description Schema for summary prompt responses with UUID as public identifier
+         * @description Schema for summary prompt responses with UUID as public identifier.
          */
         SummaryPrompt: {
             /** Author Name */
@@ -24750,7 +24928,7 @@ export interface components {
         };
         /**
          * SummaryPromptCreate
-         * @description Schema for creating a new summary prompt
+         * @description Schema for creating a new summary prompt.
          */
         SummaryPromptCreate: {
             /**
@@ -24804,7 +24982,7 @@ export interface components {
         };
         /**
          * SummaryPromptShare
-         * @description Schema for toggling prompt sharing
+         * @description Schema for toggling prompt sharing.
          */
         SummaryPromptShare: {
             /** Is Shared */
@@ -24812,7 +24990,7 @@ export interface components {
         };
         /**
          * SummaryPromptUpdate
-         * @description Schema for updating an existing summary prompt
+         * @description Schema for updating an existing summary prompt.
          */
         SummaryPromptUpdate: {
             /** Content Type */
@@ -24830,7 +25008,7 @@ export interface components {
         };
         /**
          * SummaryPromptWithCollections
-         * @description Summary prompt with linked collection information
+         * @description Summary prompt with linked collection information.
          */
         SummaryPromptWithCollections: {
             /** Author Name */
@@ -24954,7 +25132,10 @@ export interface components {
              */
             template_outdated?: boolean | null;
         };
-        /** SummaryTaskRequest */
+        /**
+         * SummaryTaskRequest
+         * @description The request body that asks for a summary.
+         */
         SummaryTaskRequest: {
             /**
              * Force Regenerate
@@ -24964,7 +25145,10 @@ export interface components {
             /** Prompt Uuid */
             prompt_uuid?: string | null;
         };
-        /** SupportGrantOut */
+        /**
+         * SupportGrantOut
+         * @description A support-access grant as returned to the client.
+         */
         SupportGrantOut: {
             /**
              * Access Level
@@ -25015,7 +25199,10 @@ export interface components {
             /** Uuid */
             uuid: string;
         };
-        /** SupportGrantUseOut */
+        /**
+         * SupportGrantUseOut
+         * @description One use of a support-access grant.
+         */
         SupportGrantUseOut: {
             /** Method */
             method: string;
@@ -25035,7 +25222,7 @@ export interface components {
         };
         /**
          * SupportedProvidersResponse
-         * @description Response containing all supported providers with their defaults
+         * @description Response containing all supported providers with their defaults.
          */
         SupportedProvidersResponse: {
             /** Providers */
@@ -25558,7 +25745,7 @@ export interface components {
         TakedownNotifyEvent: "quarantined" | "released";
         /**
          * Task
-         * @description Task schema - uses Celery task ID (string), not UUID
+         * @description Task schema - uses Celery task ID (string), not UUID.
          */
         Task: {
             /** Age Category */
@@ -25635,7 +25822,10 @@ export interface components {
              */
             sending: boolean;
         };
-        /** TelemetryUpdate */
+        /**
+         * TelemetryUpdate
+         * @description The request body that turns telemetry on or off.
+         */
         TelemetryUpdate: {
             /** Enabled */
             enabled: boolean;
@@ -25660,7 +25850,10 @@ export interface components {
             /** Pct */
             pct: number;
         };
-        /** Token */
+        /**
+         * Token
+         * @description An access and refresh token pair.
+         */
         Token: {
             /** Access Token */
             access_token: string;
@@ -25681,7 +25874,7 @@ export interface components {
         };
         /**
          * TopicSuggestionResponse
-         * @description AI suggestions response for tags and collections
+         * @description AI suggestions response for tags and collections.
          *
          *     Attributes:
          *         uuid: Public identifier
@@ -25883,7 +26076,7 @@ export interface components {
         };
         /**
          * TranscriptSegment
-         * @description Transcript segment with UUID as public identifier
+         * @description Transcript segment with UUID as public identifier.
          */
         TranscriptSegment: {
             /** Confidence */
@@ -26454,7 +26647,10 @@ export interface components {
             /** Uuid */
             uuid: string;
         };
-        /** TurnTakingStats */
+        /**
+         * TurnTakingStats
+         * @description Turn-taking counts per speaker.
+         */
         TurnTakingStats: {
             /**
              * By Speaker
@@ -26615,7 +26811,10 @@ export interface components {
              */
             user_uuid?: string | null;
         };
-        /** User */
+        /**
+         * User
+         * @description A user as returned to the client.
+         */
         User: {
             /** Account Expires At */
             account_expires_at?: string | null;
@@ -26681,7 +26880,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** UserASRSettingsCreate */
+        /**
+         * UserASRSettingsCreate
+         * @description The request body that creates a user ASR configuration.
+         */
         UserASRSettingsCreate: {
             /** Access Key Id */
             access_key_id?: string | null;
@@ -26707,7 +26909,10 @@ export interface components {
             /** Region */
             region?: string | null;
         };
-        /** UserASRSettingsResponse */
+        /**
+         * UserASRSettingsResponse
+         * @description A user ASR configuration as returned to the client, without its secrets.
+         */
         UserASRSettingsResponse: {
             /** Access Key Id */
             access_key_id?: string | null;
@@ -26764,7 +26969,10 @@ export interface components {
              */
             uuid: string;
         };
-        /** UserASRSettingsUpdate */
+        /**
+         * UserASRSettingsUpdate
+         * @description The request body that changes a user ASR configuration; ``None`` fields stay unchanged.
+         */
         UserASRSettingsUpdate: {
             /** Access Key Id */
             access_key_id?: string | null;
@@ -26858,7 +27066,7 @@ export interface components {
         UserErrorReason: "file_quality" | "no_audio_track" | "empty_file" | "no_speech" | "format_issue" | "processing_error" | "interrupted" | "network_error" | "permission_error" | "diarization_not_configured" | "pipeline_not_runnable" | "live_recording_failed" | "unclassified";
         /**
          * UserLLMConfigurationsList
-         * @description Response containing all user's LLM configurations
+         * @description Response containing all user's LLM configurations.
          */
         UserLLMConfigurationsList: {
             /** Active Configuration Id */
@@ -26882,7 +27090,7 @@ export interface components {
         };
         /**
          * UserLLMSettingsCreate
-         * @description Schema for creating user LLM settings
+         * @description Schema for creating user LLM settings.
          */
         UserLLMSettingsCreate: {
             /** Api Key */
@@ -26929,7 +27137,7 @@ export interface components {
         };
         /**
          * UserLLMSettingsPublic
-         * @description Public schema that excludes sensitive information
+         * @description Public schema that excludes sensitive information.
          */
         UserLLMSettingsPublic: {
             /** Aws Region */
@@ -27019,7 +27227,7 @@ export interface components {
         };
         /**
          * UserLLMSettingsUpdate
-         * @description Schema for updating user LLM settings
+         * @description Schema for updating user LLM settings.
          */
         UserLLMSettingsUpdate: {
             /** Api Key */
@@ -27287,7 +27495,10 @@ export interface components {
              */
             user_uuid: string;
         };
-        /** UserUpdate */
+        /**
+         * UserUpdate
+         * @description A change to a user; ``None`` fields stay unchanged.
+         */
         UserUpdate: {
             /** Account Expires At */
             account_expires_at?: string | null;
@@ -28023,7 +28234,7 @@ export interface components {
         };
         /**
          * ConnectionTestResponse
-         * @description Schema for connection test results
+         * @description Schema for connection test results.
          */
         app__schemas__llm_settings__ConnectionTestResponse: {
             /** Message */

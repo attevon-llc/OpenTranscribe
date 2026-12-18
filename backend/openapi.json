@@ -46,6 +46,7 @@
         "type": "object"
       },
       "ASRConnectionTestRequest": {
+        "description": "The request body that tests an ASR connection.",
         "properties": {
           "access_key_id": {
             "anyOf": [
@@ -168,6 +169,7 @@
         "type": "object"
       },
       "ASRModelInfo": {
+        "description": "One model a provider offers.",
         "properties": {
           "approx_bytes": {
             "anyOf": [
@@ -405,6 +407,7 @@
         "type": "object"
       },
       "ASRProvider": {
+        "description": "The ASR providers a configuration can name.",
         "enum": [
           "local",
           "deepgram",
@@ -422,6 +425,7 @@
         "type": "string"
       },
       "ASRProviderCatalog": {
+        "description": "The catalogue of ASR providers.",
         "properties": {
           "providers": {
             "items": {
@@ -438,6 +442,7 @@
         "type": "object"
       },
       "ASRProviderInfo": {
+        "description": "One ASR provider with the capabilities and requirements the client needs.",
         "properties": {
           "allowed_for_users": {
             "anyOf": [
@@ -540,6 +545,7 @@
         "type": "object"
       },
       "ASRSettingsList": {
+        "description": "The user's ASR configurations.",
         "properties": {
           "active_config_uuid": {
             "anyOf": [
@@ -576,6 +582,7 @@
         "type": "object"
       },
       "ASRStatusResponse": {
+        "description": "Whether the user has ASR settings and which one is active.",
         "properties": {
           "active_config": {
             "anyOf": [
@@ -669,7 +676,7 @@
         "type": "object"
       },
       "ASRSwitchResult": {
-        "description": "Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of\ndeleting a config (``DELETE /asr-settings/config/{uuid}``, issue #1236).\n\n``pipeline_issues`` is the caller's pipeline AFTER the change: warnings, and errors the\nchange did not introduce (a switch that would introduce a diarization-step error, or on\nlite any switch onto local transcription, #1228, is refused with 409 ``{code, message}``\ninstead). ``config_uuid`` is the config active afterwards (``null``: none).",
+        "description": "Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of deleting a config (``DELETE /asr-settings/config/{uuid}``, issue #1236).\n\n``pipeline_issues`` is the caller's pipeline AFTER the change: warnings, and errors the\nchange did not introduce (a switch that would introduce a diarization-step error, or on\nlite any switch onto local transcription, #1228, is refused with 409 ``{code, message}``\ninstead). ``config_uuid`` is the config active afterwards (``null``: none).",
         "properties": {
           "config_uuid": {
             "anyOf": [
@@ -702,7 +709,7 @@
         "type": "object"
       },
       "ActivePromptResponse": {
-        "description": "Schema for active prompt response",
+        "description": "Schema for active prompt response.",
         "properties": {
           "active_prompt": {
             "anyOf": [
@@ -733,7 +740,7 @@
         "type": "object"
       },
       "ActivePromptSelection": {
-        "description": "Schema for selecting an active summary prompt",
+        "description": "Schema for selecting an active summary prompt.",
         "properties": {
           "prompt_id": {
             "description": "UUID of the summary prompt to use",
@@ -1268,7 +1275,7 @@
         "type": "object"
       },
       "Analytics": {
-        "description": "Analytics with UUID as public identifier",
+        "description": "Analytics with UUID as public identifier.",
         "properties": {
           "computed_at": {
             "anyOf": [
@@ -3584,6 +3591,7 @@
         "type": "object"
       },
       "ChatAdminSettingsUpdate": {
+        "description": "A change to the deployment's chat settings; ``None`` fields stay unchanged.",
         "properties": {
           "cache_ttl_seconds": {
             "anyOf": [
@@ -3909,6 +3917,7 @@
         "type": "object"
       },
       "ChatMessageOut": {
+        "description": "A chat message as returned to the client.",
         "properties": {
           "citations": {
             "anyOf": [
@@ -4168,6 +4177,7 @@
         "type": "object"
       },
       "ChatUserSettingsUpdate": {
+        "description": "A change to the user's chat settings; ``None`` fields stay unchanged.",
         "properties": {
           "default_search_mode": {
             "anyOf": [
@@ -4237,7 +4247,7 @@
         "type": "object"
       },
       "Citation": {
-        "description": "One retrieved excerpt the answer may reference as ``[n]`` — the FULL union\nacross every citation kind the RAG pipeline can produce (issue #464 amendment a).\n\n⚠️ **Widened deliberately, ALL AT ONCE, rather than kind by kind.** Pydantic\nv2 silently DROPS a dict key that is not a declared field on validation (no\n``extra=\"forbid\"`` here, by the repo's own no-aliases-anywhere convention) —\nand ``ChatMessageOut.citations`` validates straight from the persisted\n``chat_message.citations`` JSONB column (``models/chat.py``,\n``Mapped[list | None]``) every time a conversation is reloaded. Before this\nwidening, ``chat/citations.py.build_citation`` already put ``kind`` and\n``digest_section`` into that dict at STREAM time (`KIND_CHUNK` /\n`KIND_DIGEST`, ``chunk.source.digest_section``) and both survived the SSE\nframe — but neither field existed here, so both were silently gone the\nmoment the SAME message was read back after a reload: a digest citation the\nuser saw correctly labelled mid-stream rendered as an ordinary quote after\na refresh, with no error anywhere. Any later citation kind should reuse\nthis union rather than re-triggering the same silent-drop bug and\nre-migrating every already-persisted message a second time.\n\n``kind`` values in play: ``\"chunk\"`` (a transcript speech turn — the\ndefault, matching every citation minted before this field existed),\n``\"digest\"`` (extractive prose spanning several turns — never a quote),\n``\"summary\"`` (issue #464 — LLM-generated prose about the recording; a\nLABELLED INTERPRETATION, never a quote, and never attributed to a\nspeaker).\n\n``snippet`` is stored/returned post-masking, matching what was sent to the LLM.",
+        "description": "One retrieved excerpt the answer may reference as ``[n]``.\n\nThe FULL union across every citation kind the RAG pipeline can produce (issue #464 amendment\na).\n\n⚠️ **Widened deliberately, ALL AT ONCE, rather than kind by kind.** Pydantic\nv2 silently DROPS a dict key that is not a declared field on validation (no\n``extra=\"forbid\"`` here, by the repo's own no-aliases-anywhere convention) —\nand ``ChatMessageOut.citations`` validates straight from the persisted\n``chat_message.citations`` JSONB column (``models/chat.py``,\n``Mapped[list | None]``) every time a conversation is reloaded. Before this\nwidening, ``chat/citations.py.build_citation`` already put ``kind`` and\n``digest_section`` into that dict at STREAM time (`KIND_CHUNK` /\n`KIND_DIGEST`, ``chunk.source.digest_section``) and both survived the SSE\nframe — but neither field existed here, so both were silently gone the\nmoment the SAME message was read back after a reload: a digest citation the\nuser saw correctly labelled mid-stream rendered as an ordinary quote after\na refresh, with no error anywhere. Any later citation kind should reuse\nthis union rather than re-triggering the same silent-drop bug and\nre-migrating every already-persisted message a second time.\n\n``kind`` values in play: ``\"chunk\"`` (a transcript speech turn — the\ndefault, matching every citation minted before this field existed),\n``\"digest\"`` (extractive prose spanning several turns — never a quote),\n``\"summary\"`` (issue #464 — LLM-generated prose about the recording; a\nLABELLED INTERPRETATION, never a quote, and never attributed to a\nspeaker).\n\n``snippet`` is stored/returned post-masking, matching what was sent to the LLM.",
         "properties": {
           "chunk_index": {
             "default": 0,
@@ -4521,6 +4531,7 @@
         "type": "object"
       },
       "CollectionCreate": {
+        "description": "The request body that creates a collection.",
         "properties": {
           "default_prompt_id": {
             "anyOf": [
@@ -4572,6 +4583,7 @@
         "type": "object"
       },
       "CollectionFacetBucket": {
+        "description": "One collection with the number of matching results.",
         "properties": {
           "count": {
             "description": "Distinct matching files",
@@ -4598,6 +4610,7 @@
         "type": "object"
       },
       "CollectionMemberAdd": {
+        "description": "The request body that adds files to a collection.",
         "properties": {
           "media_file_ids": {
             "items": {
@@ -4615,6 +4628,7 @@
         "type": "object"
       },
       "CollectionMemberRemove": {
+        "description": "The request body that removes files from a collection.",
         "properties": {
           "media_file_ids": {
             "items": {
@@ -4696,6 +4710,7 @@
         "type": "object"
       },
       "CollectionUpdate": {
+        "description": "A change to a collection; ``None`` fields stay unchanged.",
         "properties": {
           "default_prompt_id": {
             "anyOf": [
@@ -4765,6 +4780,7 @@
         "type": "object"
       },
       "CollectionWithCount": {
+        "description": "A collection with the number of files it holds.",
         "properties": {
           "can_change_visibility": {
             "default": false,
@@ -4905,7 +4921,7 @@
         "type": "object"
       },
       "Comment": {
-        "description": "Comment with UUID as public identifier",
+        "description": "Comment with UUID as public identifier.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -4964,6 +4980,7 @@
         "type": "object"
       },
       "CommentCreate": {
+        "description": "The request body that adds a comment.",
         "properties": {
           "text": {
             "title": "Text",
@@ -5019,6 +5036,7 @@
         "type": "object"
       },
       "CommentUpdate": {
+        "description": "A change to a comment.",
         "properties": {
           "text": {
             "anyOf": [
@@ -5047,7 +5065,7 @@
         "type": "object"
       },
       "CommentUser": {
-        "description": "Nested user info for comments",
+        "description": "Nested user info for comments.",
         "properties": {
           "email": {
             "anyOf": [
@@ -5310,7 +5328,7 @@
         "type": "object"
       },
       "ConnectionStatus": {
-        "description": "Connection test status",
+        "description": "Connection test status.",
         "enum": [
           "success",
           "failed",
@@ -5321,7 +5339,7 @@
         "type": "string"
       },
       "ConnectionTestRequest": {
-        "description": "Schema for connection test requests",
+        "description": "Schema for connection test requests.",
         "properties": {
           "api_key": {
             "anyOf": [
@@ -5828,6 +5846,7 @@
         "type": "string"
       },
       "ConversationCreate": {
+        "description": "The request body that starts a conversation.",
         "properties": {
           "llm_config_uuid": {
             "anyOf": [
@@ -5881,6 +5900,7 @@
         "type": "object"
       },
       "ConversationDetail": {
+        "description": "A conversation with its scope and settings.",
         "properties": {
           "created_at": {
             "anyOf": [
@@ -8823,6 +8843,7 @@
         "type": "object"
       },
       "ErasureLedgerItem": {
+        "description": "One entry of the erasure ledger.",
         "properties": {
           "actor_kind": {
             "title": "Actor Kind",
@@ -8927,6 +8948,7 @@
         "type": "object"
       },
       "ErasureReceiptResponse": {
+        "description": "An erasure receipt as returned to the client.",
         "properties": {
           "attempt": {
             "title": "Attempt",
@@ -9561,7 +9583,7 @@
         "type": "object"
       },
       "GarbageCleanupConfig": {
-        "description": "Response schema for garbage cleanup configuration",
+        "description": "Response schema for garbage cleanup configuration.",
         "properties": {
           "garbage_cleanup_enabled": {
             "title": "Garbage Cleanup Enabled",
@@ -9580,7 +9602,7 @@
         "type": "object"
       },
       "GarbageCleanupConfigUpdate": {
-        "description": "Schema for updating garbage cleanup configuration",
+        "description": "Schema for updating garbage cleanup configuration.",
         "properties": {
           "garbage_cleanup_enabled": {
             "anyOf": [
@@ -9699,6 +9721,7 @@
         "type": "object"
       },
       "GroupCreate": {
+        "description": "The request body that creates a group.",
         "properties": {
           "description": {
             "anyOf": [
@@ -9878,6 +9901,7 @@
         "type": "object"
       },
       "GroupMappingCreate": {
+        "description": "The request body that creates an identity-provider group mapping.",
         "properties": {
           "claim_value": {
             "maxLength": 1024,
@@ -9935,7 +9959,7 @@
         "type": "object"
       },
       "GroupMappingUpdate": {
-        "description": "All-optional patch. ``group_uuid``/``grants_role`` can only be cleared to\n``None`` while the other half remains set — the service re-checks the pair.",
+        "description": "All-optional patch.\n\n``group_uuid``/``grants_role`` can only be cleared to ``None`` while the other half remains\nset — the service re-checks the pair.",
         "properties": {
           "claim_value": {
             "anyOf": [
@@ -10039,6 +10063,7 @@
         "type": "object"
       },
       "GroupMemberAdd": {
+        "description": "The request body that adds a user to a group.",
         "properties": {
           "role": {
             "default": "member",
@@ -10059,6 +10084,7 @@
         "type": "object"
       },
       "GroupMemberUpdate": {
+        "description": "The request body that changes a group member's role.",
         "properties": {
           "role": {
             "pattern": "^(admin|member)$",
@@ -10073,6 +10099,7 @@
         "type": "object"
       },
       "GroupUpdate": {
+        "description": "A change to a group; ``None`` fields stay unchanged.",
         "properties": {
           "description": {
             "anyOf": [
@@ -10167,6 +10194,7 @@
         "type": "object"
       },
       "HeldFile": {
+        "description": "A file under a content hold.",
         "properties": {
           "filename": {
             "anyOf": [
@@ -10447,6 +10475,7 @@
         "type": "object"
       },
       "HoldRelease": {
+        "description": "The request body that releases a content hold, with the reason.",
         "properties": {
           "reason": {
             "description": "Why the hold is being released. Kept on the hold record.",
@@ -10531,6 +10560,7 @@
         "type": "object"
       },
       "InterruptionStats": {
+        "description": "Interruption counts per speaker.",
         "properties": {
           "by_speaker": {
             "additionalProperties": {
@@ -10923,7 +10953,7 @@
         "type": "string"
       },
       "LLMProvider": {
-        "description": "Supported LLM providers",
+        "description": "Supported LLM providers.",
         "enum": [
           "openai",
           "vllm",
@@ -11075,6 +11105,7 @@
         "type": "string"
       },
       "LanguageCount": {
+        "description": "The number of files in one language.",
         "properties": {
           "files": {
             "title": "Files",
@@ -11607,7 +11638,7 @@
         "type": "object"
       },
       "LinkedCollection": {
-        "description": "Minimal collection info for display in prompt listings",
+        "description": "Minimal collection info for display in prompt listings.",
         "properties": {
           "name": {
             "title": "Name",
@@ -13102,7 +13133,7 @@
         "type": "object"
       },
       "MediaFile": {
-        "description": "Media file with UUID as public identifier",
+        "description": "Media file with UUID as public identifier.",
         "properties": {
           "aspect_ratio": {
             "anyOf": [
@@ -13788,6 +13819,7 @@
         "type": "object"
       },
       "MediaFileDetail": {
+        "description": "A media file with its detail-page fields.",
         "properties": {
           "analytics": {
             "anyOf": [
@@ -14700,7 +14732,7 @@
         "type": "object"
       },
       "MediaFileInfo": {
-        "description": "Schema for simplified media file information that gets included in tasks",
+        "description": "Schema for simplified media file information that gets included in tasks.",
         "properties": {
           "codec": {
             "anyOf": [
@@ -14809,6 +14841,7 @@
         "type": "object"
       },
       "MediaFileUpdate": {
+        "description": "A change to a media file; ``None`` fields stay unchanged.",
         "properties": {
           "duration": {
             "anyOf": [
@@ -15279,6 +15312,7 @@
         "type": "object"
       },
       "MessageCreate": {
+        "description": "The request body that sends one user message.",
         "properties": {
           "content": {
             "maxLength": 8000,
@@ -15650,6 +15684,7 @@
         "type": "object"
       },
       "MoveAccepted": {
+        "description": "The answer to a move request that was queued.",
         "properties": {
           "status": {
             "const": "queued",
@@ -15669,6 +15704,7 @@
         "type": "object"
       },
       "MoveActionAccepted": {
+        "description": "The answer to a move action that was queued or cancelled.",
         "properties": {
           "run_uuid": {
             "format": "uuid",
@@ -15705,6 +15741,7 @@
         "type": "object"
       },
       "MoveRefusalDetail": {
+        "description": "The reason of a refused move and its fixed message.",
         "properties": {
           "message": {
             "title": "Message",
@@ -16603,6 +16640,7 @@
         "type": "object"
       },
       "OrgTargetOut": {
+        "description": "An organisation a support grant can target.",
         "properties": {
           "name": {
             "title": "Name",
@@ -16748,6 +16786,7 @@
         "type": "object"
       },
       "OverallAnalytics": {
+        "description": "Whole-recording analytics: word count and speaking totals.",
         "properties": {
           "duration_seconds": {
             "default": 0.0,
@@ -17333,6 +17372,7 @@
         "type": "object"
       },
       "PipelineIssueOut": {
+        "description": "One issue found in a pipeline step.",
         "properties": {
           "code": {
             "description": "Stable code; i18n key settings.pipeline.issue.<code>",
@@ -17374,6 +17414,7 @@
         "type": "object"
       },
       "PipelineStepOut": {
+        "description": "The state of one pipeline step.",
         "properties": {
           "adapter_billing": {
             "default": false,
@@ -17515,6 +17556,7 @@
         "type": "object"
       },
       "PipelineView": {
+        "description": "The processing pipeline as the client shows it.",
         "properties": {
           "deployment_mode": {
             "enum": [
@@ -19617,6 +19659,7 @@
         "type": "object"
       },
       "ProjectDetail": {
+        "description": "A chat project with its system prompt.",
         "properties": {
           "conversation_count": {
             "default": 0,
@@ -19716,6 +19759,7 @@
         "type": "object"
       },
       "ProjectList": {
+        "description": "The user's chat projects.",
         "properties": {
           "projects": {
             "items": {
@@ -19919,7 +19963,7 @@
         "type": "object"
       },
       "ProviderDefaults": {
-        "description": "Default configuration for a provider",
+        "description": "Default configuration for a provider.",
         "properties": {
           "base_url_hint": {
             "$ref": "#/components/schemas/LLMBaseUrlHint"
@@ -20079,6 +20123,7 @@
         "type": "object"
       },
       "ProviderPolicyEntry": {
+        "description": "One cloud ASR provider with whether users may use it.",
         "properties": {
           "allowed_for_users": {
             "title": "Allowed For Users",
@@ -20109,6 +20154,7 @@
         "type": "object"
       },
       "ProviderPolicyResponse": {
+        "description": "The cloud ASR provider policy of the deployment.",
         "properties": {
           "providers": {
             "items": {
@@ -20130,6 +20176,7 @@
         "type": "object"
       },
       "ProviderPolicyUpdate": {
+        "description": "A change to the provider policy; ``None`` fields are left as they are.",
         "properties": {
           "allowed_for_users": {
             "anyOf": [
@@ -20860,6 +20907,7 @@
         "type": "object"
       },
       "QuestionStats": {
+        "description": "Question counts per speaker.",
         "properties": {
           "by_speaker": {
             "additionalProperties": {
@@ -22060,7 +22108,7 @@
         "type": "object"
       },
       "RetentionConfig": {
-        "description": "Response schema for file retention configuration",
+        "description": "Response schema for file retention configuration.",
         "properties": {
           "delete_error_files": {
             "title": "Delete Error Files",
@@ -22115,7 +22163,7 @@
         "type": "object"
       },
       "RetentionConfigUpdate": {
-        "description": "Schema for updating file retention configuration",
+        "description": "Schema for updating file retention configuration.",
         "properties": {
           "delete_error_files": {
             "anyOf": [
@@ -22192,7 +22240,7 @@
         "type": "object"
       },
       "RetentionPreviewFile": {
-        "description": "A single file entry in the retention preview response",
+        "description": "A single file entry in the retention preview response.",
         "properties": {
           "age_days": {
             "title": "Age Days",
@@ -22243,7 +22291,7 @@
         "type": "object"
       },
       "RetentionPreviewResponse": {
-        "description": "Response schema for retention preview (dry-run)",
+        "description": "Response schema for retention preview (dry-run).",
         "properties": {
           "file_count": {
             "title": "File Count",
@@ -22270,7 +22318,7 @@
         "type": "object"
       },
       "RetentionRunResponse": {
-        "description": "Response schema for a manual retention run trigger",
+        "description": "Response schema for a manual retention run trigger.",
         "properties": {
           "message": {
             "title": "Message",
@@ -22317,7 +22365,7 @@
         "type": "object"
       },
       "RetryConfig": {
-        "description": "Response schema for retry configuration",
+        "description": "Response schema for retry configuration.",
         "properties": {
           "fair_share_threshold": {
             "title": "Fair Share Threshold",
@@ -22341,7 +22389,7 @@
         "type": "object"
       },
       "RetryConfigUpdate": {
-        "description": "Schema for updating retry configuration",
+        "description": "Schema for updating retry configuration.",
         "properties": {
           "fair_share_threshold": {
             "anyOf": [
@@ -23408,6 +23456,7 @@
         "type": "object"
       },
       "SearchSynonymsLimits": {
+        "description": "The limits on synonym rules.",
         "properties": {
           "max_rule_chars": {
             "title": "Max Rule Chars",
@@ -23431,6 +23480,7 @@
         "type": "object"
       },
       "SearchSynonymsResponse": {
+        "description": "The synonym rules with their limits.",
         "properties": {
           "enabled": {
             "title": "Enabled",
@@ -23504,6 +23554,7 @@
         "type": "object"
       },
       "SelfErasureCreate": {
+        "description": "The request body that starts self-erasure; it must carry the confirmation word.",
         "properties": {
           "confirm": {
             "const": "ERASE",
@@ -23648,6 +23699,7 @@
         "type": "object"
       },
       "SelfErasureSettings": {
+        "description": "The deployment's self-erasure settings.",
         "properties": {
           "enabled": {
             "title": "Enabled",
@@ -23704,6 +23756,7 @@
         "type": "object"
       },
       "SelfErasureSettingsUpdate": {
+        "description": "A change to the self-erasure settings; ``None`` fields stay unchanged.",
         "properties": {
           "enabled": {
             "anyOf": [
@@ -23773,6 +23826,7 @@
         "type": "object"
       },
       "SelfErasureStatus": {
+        "description": "Whether self-erasure is offered to the user and its state.",
         "properties": {
           "can_reauthenticate": {
             "title": "Can Reauthenticate",
@@ -24318,6 +24372,7 @@
         "type": "object"
       },
       "SetActiveASRConfigRequest": {
+        "description": "The request body that makes one ASR configuration the active one.",
         "properties": {
           "config_uuid": {
             "anyOf": [
@@ -24348,7 +24403,7 @@
         "type": "object"
       },
       "SetActiveConfigRequest": {
-        "description": "Request to set active LLM configuration",
+        "description": "Request to set active LLM configuration.",
         "properties": {
           "configuration_id": {
             "format": "uuid",
@@ -24489,6 +24544,7 @@
         "type": "object"
       },
       "ShareCreate": {
+        "description": "The request body that shares a file with a user or a group.",
         "properties": {
           "permission": {
             "default": "viewer",
@@ -24549,6 +24605,7 @@
         "type": "object"
       },
       "ShareUpdate": {
+        "description": "A change to the permission of a share.",
         "properties": {
           "permission": {
             "pattern": "^(viewer|editor)$",
@@ -24935,6 +24992,7 @@
         "type": "object"
       },
       "SpaceRunPage": {
+        "description": "A page of search-space runs.",
         "properties": {
           "next_cursor": {
             "anyOf": [
@@ -25011,7 +25069,7 @@
         "type": "object"
       },
       "Speaker": {
-        "description": "Speaker with UUID as public identifier",
+        "description": "Speaker with UUID as public identifier.",
         "properties": {
           "attribute_confidence": {
             "anyOf": [
@@ -25976,6 +26034,7 @@
         "type": "object"
       },
       "SpeakerUpdate": {
+        "description": "A change to a speaker; ``None`` fields stay unchanged.",
         "properties": {
           "display_name": {
             "anyOf": [
@@ -26499,7 +26558,7 @@
         "type": "object"
       },
       "SuggestedCollection": {
-        "description": "AI-suggested collection for organizing media\n\nAttributes:\n    name: Suggested collection name\n    confidence: LLM confidence score (0.0-1.0)\n    rationale: Brief reasoning for this suggestion (optional)",
+        "description": "AI-suggested collection for organizing media.\n\nAttributes:\n    name: Suggested collection name\n    confidence: LLM confidence score (0.0-1.0)\n    rationale: Brief reasoning for this suggestion (optional)",
         "properties": {
           "confidence": {
             "description": "Confidence score (0.0-1.0)",
@@ -26534,7 +26593,7 @@
         "type": "object"
       },
       "SuggestedTag": {
-        "description": "AI-suggested tag for media file\n\nAttributes:\n    name: Suggested tag name\n    confidence: LLM confidence score (0.0-1.0)\n    rationale: Brief reasoning for this suggestion (optional)",
+        "description": "AI-suggested tag for media file.\n\nAttributes:\n    name: Suggested tag name\n    confidence: LLM confidence score (0.0-1.0)\n    rationale: Brief reasoning for this suggestion (optional)",
         "properties": {
           "confidence": {
             "description": "Confidence score (0.0-1.0)",
@@ -26569,7 +26628,7 @@
         "type": "object"
       },
       "SummaryPrompt": {
-        "description": "Schema for summary prompt responses with UUID as public identifier",
+        "description": "Schema for summary prompt responses with UUID as public identifier.",
         "properties": {
           "author_name": {
             "anyOf": [
@@ -26738,7 +26797,7 @@
         "type": "object"
       },
       "SummaryPromptCreate": {
-        "description": "Schema for creating a new summary prompt",
+        "description": "Schema for creating a new summary prompt.",
         "properties": {
           "content_type": {
             "anyOf": [
@@ -26842,7 +26901,7 @@
         "type": "object"
       },
       "SummaryPromptShare": {
-        "description": "Schema for toggling prompt sharing",
+        "description": "Schema for toggling prompt sharing.",
         "properties": {
           "is_shared": {
             "title": "Is Shared",
@@ -26856,7 +26915,7 @@
         "type": "object"
       },
       "SummaryPromptUpdate": {
-        "description": "Schema for updating an existing summary prompt",
+        "description": "Schema for updating an existing summary prompt.",
         "properties": {
           "content_type": {
             "anyOf": [
@@ -26933,7 +26992,7 @@
         "type": "object"
       },
       "SummaryPromptWithCollections": {
-        "description": "Summary prompt with linked collection information",
+        "description": "Summary prompt with linked collection information.",
         "properties": {
           "author_name": {
             "anyOf": [
@@ -27166,6 +27225,7 @@
         "type": "object"
       },
       "SummaryTaskRequest": {
+        "description": "The request body that asks for a summary.",
         "properties": {
           "force_regenerate": {
             "default": false,
@@ -27188,6 +27248,7 @@
         "type": "object"
       },
       "SupportGrantOut": {
+        "description": "A support-access grant as returned to the client.",
         "properties": {
           "access_level": {
             "enum": [
@@ -27378,6 +27439,7 @@
         "type": "object"
       },
       "SupportGrantUseOut": {
+        "description": "One use of a support-access grant.",
         "properties": {
           "method": {
             "title": "Method",
@@ -27439,7 +27501,7 @@
         "type": "object"
       },
       "SupportedProvidersResponse": {
-        "description": "Response containing all supported providers with their defaults",
+        "description": "Response containing all supported providers with their defaults.",
         "properties": {
           "providers": {
             "items": {
@@ -28408,7 +28470,7 @@
         "type": "string"
       },
       "Task": {
-        "description": "Task schema - uses Celery task ID (string), not UUID",
+        "description": "Task schema - uses Celery task ID (string), not UUID.",
         "properties": {
           "age_category": {
             "anyOf": [
@@ -28615,6 +28677,7 @@
         "type": "object"
       },
       "TelemetryUpdate": {
+        "description": "The request body that turns telemetry on or off.",
         "properties": {
           "enabled": {
             "title": "Enabled",
@@ -28683,6 +28746,7 @@
         "type": "object"
       },
       "Token": {
+        "description": "An access and refresh token pair.",
         "properties": {
           "access_token": {
             "title": "Access Token",
@@ -28741,7 +28805,7 @@
         "type": "object"
       },
       "TopicSuggestionResponse": {
-        "description": "AI suggestions response for tags and collections\n\nAttributes:\n    uuid: Public identifier\n    media_file_id: Reference to media file (UUID)\n    user_id: Reference to user (UUID)\n    suggested_collections: AI-suggested collections\n    suggested_tags: AI-suggested tags\n    status: Suggestion status (pending, reviewed, accepted, rejected)\n    created_at: When suggestion was created",
+        "description": "AI suggestions response for tags and collections.\n\nAttributes:\n    uuid: Public identifier\n    media_file_id: Reference to media file (UUID)\n    user_id: Reference to user (UUID)\n    suggested_collections: AI-suggested collections\n    suggested_tags: AI-suggested tags\n    status: Suggestion status (pending, reviewed, accepted, rejected)\n    created_at: When suggestion was created",
         "properties": {
           "auto_applied_collections": {
             "description": "Auto-applied collection names",
@@ -29024,7 +29088,7 @@
         "type": "object"
       },
       "TranscriptSegment": {
-        "description": "Transcript segment with UUID as public identifier",
+        "description": "Transcript segment with UUID as public identifier.",
         "properties": {
           "confidence": {
             "anyOf": [
@@ -30155,6 +30219,7 @@
         "type": "object"
       },
       "TurnTakingStats": {
+        "description": "Turn-taking counts per speaker.",
         "properties": {
           "by_speaker": {
             "additionalProperties": {
@@ -30425,6 +30490,7 @@
         "type": "object"
       },
       "User": {
+        "description": "A user as returned to the client.",
         "properties": {
           "account_expires_at": {
             "anyOf": [
@@ -30600,6 +30666,7 @@
         "type": "object"
       },
       "UserASRSettingsCreate": {
+        "description": "The request body that creates a user ASR configuration.",
         "properties": {
           "access_key_id": {
             "anyOf": [
@@ -30676,6 +30743,7 @@
         "type": "object"
       },
       "UserASRSettingsResponse": {
+        "description": "A user ASR configuration as returned to the client, without its secrets.",
         "properties": {
           "access_key_id": {
             "anyOf": [
@@ -30854,6 +30922,7 @@
         "type": "object"
       },
       "UserASRSettingsUpdate": {
+        "description": "The request body that changes a user ASR configuration; ``None`` fields stay unchanged.",
         "properties": {
           "access_key_id": {
             "anyOf": [
@@ -31095,7 +31164,7 @@
         "type": "string"
       },
       "UserLLMConfigurationsList": {
-        "description": "Response containing all user's LLM configurations",
+        "description": "Response containing all user's LLM configurations.",
         "properties": {
           "active_configuration_id": {
             "anyOf": [
@@ -31145,7 +31214,7 @@
         "type": "object"
       },
       "UserLLMSettingsCreate": {
-        "description": "Schema for creating user LLM settings",
+        "description": "Schema for creating user LLM settings.",
         "properties": {
           "api_key": {
             "anyOf": [
@@ -31268,7 +31337,7 @@
         "type": "object"
       },
       "UserLLMSettingsPublic": {
-        "description": "Public schema that excludes sensitive information",
+        "description": "Public schema that excludes sensitive information.",
         "properties": {
           "aws_region": {
             "anyOf": [
@@ -31501,7 +31570,7 @@
         "type": "object"
       },
       "UserLLMSettingsUpdate": {
-        "description": "Schema for updating user LLM settings",
+        "description": "Schema for updating user LLM settings.",
         "properties": {
           "api_key": {
             "anyOf": [
@@ -32168,6 +32237,7 @@
         "type": "object"
       },
       "UserUpdate": {
+        "description": "A change to a user; ``None`` fields stay unchanged.",
         "properties": {
           "account_expires_at": {
             "anyOf": [
@@ -34315,7 +34385,7 @@
         "type": "object"
       },
       "app__schemas__llm_settings__ConnectionTestResponse": {
-        "description": "Schema for connection test results",
+        "description": "Schema for connection test results.",
         "properties": {
           "message": {
             "title": "Message",

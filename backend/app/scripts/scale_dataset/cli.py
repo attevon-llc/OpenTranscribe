@@ -42,8 +42,14 @@ def _cmd_plan(args: Any) -> int:
     pop = Population.load()
     tier = pop.tier(args.tier) if args.tier else None
     users = tier.users if tier else args.users
-    _emit({"dataset": args.dataset, "tier": args.tier, "active_bots": tier.active_bots if tier else None,
-           "rows": plan_totals(pop, args.dataset, users)})  # fmt: skip
+    _emit(
+        {
+            "dataset": args.dataset,
+            "tier": args.tier,
+            "active_bots": tier.active_bots if tier else None,
+            "rows": plan_totals(pop, args.dataset, users),
+        }
+    )
     return 0
 
 
@@ -55,13 +61,31 @@ def _cmd_seed(args: Any) -> int:
     engine, client = _stack()
     out = args.results_dir / "seed"
     if args.command == "seed-synthetic":
-        path = seed_synthetic(engine, client, CHUNKS_ALIAS_NAME, out, args.name, owner_email=args.owner,
-                              seed=args.seed, meetings=args.meetings, data_dir=args.data_dir)  # fmt: skip
+        path = seed_synthetic(
+            engine,
+            client,
+            CHUNKS_ALIAS_NAME,
+            out,
+            args.name,
+            owner_email=args.owner,
+            seed=args.seed,
+            meetings=args.meetings,
+            data_dir=args.data_dir,
+        )
     else:
         owner_id = _owner_id(engine, args.owner) if args.owner else None
         shapes = _seed_shapes(engine, args) if args.api_url else None
-        path = export_from_stack(engine, client, CHUNKS_ALIAS_NAME, out, args.name, owner_id=owner_id,
-                                 limit=args.limit, phrasebook=args.phrasebook, shapes=shapes)  # fmt: skip
+        path = export_from_stack(
+            engine,
+            client,
+            CHUNKS_ALIAS_NAME,
+            out,
+            args.name,
+            owner_id=owner_id,
+            limit=args.limit,
+            phrasebook=args.phrasebook,
+            shapes=shapes,
+        )
     _emit({"bundle": str(path)})
     return 0
 
@@ -107,8 +131,14 @@ def _cmd_build(args: Any) -> int:
         handle = resolve(org)
         return handle.write_alias, handle.stamp
 
-    manifest = builder.run_build(ctx, engine, args.results_dir, media=args.media, tier=args.tier,
-                                 os_router=OsRouter(client, route))  # fmt: skip
+    manifest = builder.run_build(
+        ctx,
+        engine,
+        args.results_dir,
+        media=args.media,
+        tier=args.tier,
+        os_router=OsRouter(client, route),
+    )
     _emit(manifest)
     return 0
 
@@ -121,9 +151,16 @@ def _cmd_verify(args: Any) -> int:
 
     engine, client = _stack()
     bundle = SeedBundle.open(_bundle_path(args.results_dir, args.bundle)) if args.bundle else None
-    checks = run_verify(engine, client, args.results_dir, args.dataset, api_url=args.api_url,
-                        password=df.bot_password() if args.api_url else "", index=CHUNKS_ALIAS_NAME,
-                        bundle=bundle)  # fmt: skip
+    checks = run_verify(
+        engine,
+        client,
+        args.results_dir,
+        args.dataset,
+        api_url=args.api_url,
+        password=df.bot_password() if args.api_url else "",
+        index=CHUNKS_ALIAS_NAME,
+        bundle=bundle,
+    )
     _emit([c.__dict__ for c in checks])
     if any(c.status == "fail" for c in checks):
         return EXIT_FAILED
@@ -138,8 +175,14 @@ def _cmd_snapshot(args: Any) -> int:
     location = args.os_location or snap.REPO_LOCATION
     if args.command == "snapshot":
         indices = sorted(client.indices.get_alias(index=topology.all_alias()))
-        _emit({"postgres": snap.pg_snapshot(engine, args.name),
-               "opensearch": snap.os_snapshot(client, args.name, indices, location)["snapshot"]["snapshot"]})  # fmt: skip
+        _emit(
+            {
+                "postgres": snap.pg_snapshot(engine, args.name),
+                "opensearch": snap.os_snapshot(client, args.name, indices, location)["snapshot"][
+                    "snapshot"
+                ],
+            }
+        )
     else:
         # Postgres is the step that can refuse (live sessions): check it before the indices change.
         snap.pg_restore_check(engine, args.name)
@@ -167,10 +210,16 @@ def _cmd_clean(args: Any) -> int:
 
 
 _HANDLERS = {
-    "plan": _cmd_plan, "seed-synthetic": _cmd_seed, "seed-export": _cmd_seed, "build": _cmd_build,
-    "verify": _cmd_verify, "snapshot": _cmd_snapshot, "restore": _cmd_snapshot,
-    "reset-run": _cmd_clean, "clean": _cmd_clean,
-}  # fmt: skip
+    "plan": _cmd_plan,
+    "seed-synthetic": _cmd_seed,
+    "seed-export": _cmd_seed,
+    "build": _cmd_build,
+    "verify": _cmd_verify,
+    "snapshot": _cmd_snapshot,
+    "restore": _cmd_snapshot,
+    "reset-run": _cmd_clean,
+    "clean": _cmd_clean,
+}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -33,6 +33,8 @@ SCOPE_INSTANCE_MONTH: Final = "instance_month"
 
 
 class LLMTokenBudget(Base):
+    """A running count of LLM tokens used, per user and day or per instance and month."""
+
     __tablename__ = "llm_token_budget"
     __table_args__ = (
         CheckConstraint(

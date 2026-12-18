@@ -11,6 +11,8 @@ from app.core.env import env_bool
 
 
 class ProviderSettings(BaseSettings):
+    """Settings for the compute devices and external providers."""
+
     GPU_DEVICE_ID: int = 0  # Host GPU index (Docker maps to device 0)
 
     # Redaction: the default of the admin GLiNER toggle (the engine's span model adds names

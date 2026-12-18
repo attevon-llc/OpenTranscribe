@@ -1,3 +1,5 @@
+"""Password hashing and verification, with the FIPS-approved path when FIPS mode is on."""
+
 import contextlib
 import unicodedata
 
@@ -10,8 +12,7 @@ from app.core.env import testing_mode
 
 
 def _get_pbkdf2_iterations() -> int:
-    """
-    Get the appropriate PBKDF2 iteration count based on FIPS version.
+    """Get the appropriate PBKDF2 iteration count based on FIPS version.
 
     FIPS 140-3 (NIST SP 800-132 2024) recommends 600,000 iterations for SHA-256.
     FIPS 140-2 uses OWASP 2023 recommendation of 210,000 iterations.
@@ -188,8 +189,7 @@ def _bcrypt_rounds() -> int:
 
 
 def _create_password_context() -> CryptContext:
-    """
-    Create password hashing context based on FIPS mode configuration.
+    """Create password hashing context based on FIPS mode configuration.
 
     FIPS 140-3 compliant hashing uses PBKDF2-SHA256 with 600,000 iterations (NIST SP 800-132 2024).
     FIPS 140-2 compliant hashing uses PBKDF2-SHA256 with 210,000 iterations (NIST SP 800-132).
@@ -242,8 +242,7 @@ def normalize_password(password: str) -> str:
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """
-    Verify a password against a hash.
+    """Verify a password against a hash.
 
     Args:
         plain_password: The plaintext password to verify
@@ -274,8 +273,7 @@ def burn_password_verification() -> None:
 def verify_and_update_password(
     plain_password: str, hashed_password: str
 ) -> tuple[bool, str | None]:
-    """
-    Verify a password and optionally return an upgraded hash.
+    """Verify a password and optionally return an upgraded hash.
 
     This function supports automatic hash upgrade for FIPS compliance:
     - In FIPS mode: upgrades bcrypt/bcrypt_sha256 to PBKDF2-SHA256
@@ -297,7 +295,5 @@ def verify_and_update_password(
 
 
 def get_password_hash(password: str) -> str:
-    """
-    Hash a password for storing
-    """
+    """Hash a password for storing."""
     return pwd_context.hash(normalize_password(password))

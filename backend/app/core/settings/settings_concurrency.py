@@ -16,6 +16,8 @@ DEFAULT_DB_IDLE_IN_TRANSACTION_TIMEOUT_MS = 300_000
 
 
 class ConcurrencySettings(BaseSettings):
+    """Concurrency limits and database transaction timeouts."""
+
     # Server-side backstop for the "transaction held open across slow work"
     # bug class (issue #440). Postgres terminates a backend that has an OPEN
     # transaction and is running NO query for this long. It cannot interrupt a

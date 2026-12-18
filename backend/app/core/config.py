@@ -1,3 +1,5 @@
+"""Application settings assembled from the per-concern settings classes."""
+
 import json
 import logging
 import os
@@ -105,6 +107,8 @@ class Settings(
     CapacitySettings,
     ConcurrencySettings,
 ):
+    """The application settings: every per-concern settings class plus the API and path settings."""
+
     # API configuration
     API_PREFIX: str = "/api"
     PROJECT_NAME: str = "Transcription App"
@@ -323,6 +327,7 @@ class Settings(
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: str | list[str]) -> list[str]:
+        """Accept CORS origins as a list, a comma-separated string or a JSON array."""
         if isinstance(v, str):
             if v.lstrip().startswith("["):
                 parsed = json.loads(v)
@@ -442,7 +447,7 @@ class Settings(
         validate_pki_settings(self)
 
         # Warn if using the default JWT_SECRET_KEY
-        if self.JWT_SECRET_KEY == "this_should_be_changed_in_production":  # noqa: S105 - checking for default value  # nosec B105
+        if self.JWT_SECRET_KEY == "this_should_be_changed_in_production":  # noqa: S105 - checking for default value  # nosec B105 - checking for default value
             warnings.warn("SECURITY: Using default JWT_SECRET_KEY!", RuntimeWarning, stacklevel=2)
 
         # Warn if the key is too short for the algorithm this deployment SIGNS with.
@@ -497,8 +502,9 @@ class Settings(
         """Resolved temp dir for watch-source downloads (falls back to TEMP_DIR)."""
         return Path(self.WATCH_TEMP_DIR) if self.WATCH_TEMP_DIR else self.TEMP_DIR
 
-    # Initialization (CORS and directories)
+    # Initialization: CORS origins and directories
     def __init__(self, **data: Any) -> None:
+        """Build the settings and create the temporary directory."""
         super().__init__(**data)
         self.TEMP_DIR.mkdir(exist_ok=True, parents=True)
 

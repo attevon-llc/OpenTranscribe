@@ -1,5 +1,4 @@
-"""
-Pydantic schemas for AI summarization functionality
+"""Pydantic schemas for AI summarization functionality.
 
 Updated to support flexible summary structures from custom AI prompts.
 No hard-coded field requirements - accepts any valid JSON structure.
@@ -14,8 +13,7 @@ from pydantic import Field
 
 
 class SummaryData(BaseModel):
-    """
-    Flexible summary data structure that accepts ANY valid JSON structure.
+    """Flexible summary data structure that accepts ANY valid JSON structure.
 
     This schema is designed to accommodate custom AI prompts with different
     output formats. Fields from the default BLUF prompt are optional for
@@ -77,5 +75,7 @@ class SummaryResponse(BaseModel):
 
 
 class SummaryTaskRequest(BaseModel):
+    """The request body that asks for a summary."""
+
     force_regenerate: bool = False
     prompt_uuid: str | None = None

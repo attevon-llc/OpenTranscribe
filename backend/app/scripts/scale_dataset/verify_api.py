@@ -62,9 +62,11 @@ def spot_check(base_url: str, password: str, roster: list[dict[str, Any]]) -> Ch
             problems.append(f"{bot['email']}: own file answered {own.status_code}")
         if bot["own_canaries"] and search_hits(s, base_url, bot["own_canaries"][0]) < 1:
             problems.append(f"{bot['email']}: own canary not found by search")
-        for phrase in bot["foreign_canaries"]:
-            if search_hits(s, base_url, phrase) != 0:
-                problems.append(f"{bot['email']}: foreign canary {phrase} was found (cross-tenant)")
+        problems.extend(
+            f"{bot['email']}: foreign canary {phrase} was found (cross-tenant)"
+            for phrase in bot["foreign_canaries"]
+            if search_hits(s, base_url, phrase) != 0
+        )
     return Check(
         "api-spot-check",
         "fail" if problems else "pass",

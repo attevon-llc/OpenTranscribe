@@ -166,10 +166,12 @@ class WatchSource(OwnerSinceMixin, Base):
 
     @property
     def has_s3_secret_key(self) -> bool:
+        """Whether an S3 secret key is stored."""
         return bool(self.encrypted_s3_secret_key)
 
     @property
     def has_smb_password(self) -> bool:
+        """Whether an SMB password is stored."""
         return bool(self.encrypted_smb_password)
 
     @property
@@ -194,6 +196,7 @@ class WatchSource(OwnerSinceMixin, Base):
         return candidate
 
     def __repr__(self) -> str:
+        """Render the watch source without its credentials, for logs."""
         return (
             f"<WatchSource(id={self.id}, name={self.name!r}, type={self.source_type}, "
             f"enabled={self.is_enabled})>"
@@ -251,6 +254,7 @@ class WatchSourceFile(Base):
     )
 
     def __repr__(self) -> str:
+        """Render the watched file for logs."""
         return (
             f"<WatchSourceFile(id={self.id}, source={self.watch_source_id}, "
             f"path={self.remote_path!r}, status={self.status})>"

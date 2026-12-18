@@ -84,7 +84,7 @@ def _open(url: str, timeout: float) -> http.client.HTTPResponse:
     request = urllib.request.Request(  # noqa: S310 - internal service
         url, headers=engine_auth_headers()
     )
-    response: http.client.HTTPResponse = urllib.request.urlopen(request, timeout=timeout)  # noqa: S310 - internal service  # nosec B310
+    response: http.client.HTTPResponse = urllib.request.urlopen(request, timeout=timeout)  # noqa: S310 - internal service  # nosec B310 - internal service
     return response
 
 

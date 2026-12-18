@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 
 def main() -> int:
+    """Retry the YouTube authentication errors with staggered delays; return the exit code."""
     parser = argparse.ArgumentParser(description="Retry YouTube auth errors with staggered delays")
     parser.add_argument(
         "--dry-run", action="store_true", help="Show what would be done without making changes"

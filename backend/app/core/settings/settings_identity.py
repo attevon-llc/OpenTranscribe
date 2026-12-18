@@ -14,6 +14,8 @@ from app.core.legacy_auth_env import oidc_int_env
 
 
 class IdentitySettings(BaseSettings):
+    """Identity settings: LDAP, OIDC, SAML, PKI and related login methods."""
+
     # ===== LDAP / Active Directory (seed values; the admin UI's stored keys win) =====
     LDAP_ENABLED: bool = False
     LDAP_SERVER: str = ""  # host name, or an ldap:// / ldaps:// URL (the scheme wins)
@@ -217,5 +219,5 @@ class IdentitySettings(BaseSettings):
     PKI_CRL_CACHE_MAX_SIZE: int = 1000
     # Trusted proxy IPs for PKI certificate headers (comma-separated)
     # Only accept PKI certificate headers from these IPs
-    # Example: "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    # Comma-separated addresses and CIDR ranges, such as loopback plus the RFC 1918 blocks.
     PKI_TRUSTED_PROXIES: str = os.getenv("PKI_TRUSTED_PROXIES", "")

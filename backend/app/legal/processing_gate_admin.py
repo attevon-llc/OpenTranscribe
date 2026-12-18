@@ -30,6 +30,7 @@ class UnknownDocumentError(ValueError):
     """A requested key is not served by the active document provider."""
 
     def __init__(self, keys: list[str]):
+        """Name the ``keys`` that are not yet accepted."""
         super().__init__(", ".join(keys))
         self.keys = keys
 

@@ -103,7 +103,7 @@ class PostProcessingState(enum.StrEnum):
 #: this one — it is new, and the values go to the database and the wire as ``.value`` —
 #: so there is no reason to carry ``FileStatus``'s deliberate exception.
 class RecordedDateSource(enum.StrEnum):
-    """Where ``media_file.recorded_date`` came from. **Never absent when a date is set.**
+    """Where ``media_file.recorded_date`` came from. **Never absent when a date is set**.
 
     A derived date whose origin the user cannot see, or correct, is worse than no
     date — it answers "3 meetings in March" with confidence when the truth is 5 and
@@ -378,7 +378,7 @@ class LLMTestReason(enum.StrEnum):
 
 
 class LLMProvider(enum.StrEnum):
-    """Supported LLM providers"""
+    """Supported LLM providers."""
 
     OPENAI = "openai"
     VLLM = "vllm"

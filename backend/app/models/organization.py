@@ -31,6 +31,8 @@ if TYPE_CHECKING:
 
 
 class Organization(Base):
+    """A tenant organisation that owns users, groups and data."""
+
     __tablename__ = "organization"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)

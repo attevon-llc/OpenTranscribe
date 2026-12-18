@@ -12,6 +12,8 @@ from app.schemas.base import UUIDBaseSchema
 
 
 class SpeakerBase(BaseModel):
+    """The fields shared by every speaker schema."""
+
     name: str
     display_name: str | None = None
     suggested_name: str | None = None
@@ -19,6 +21,8 @@ class SpeakerBase(BaseModel):
 
 
 class SpeakerUpdate(BaseModel):
+    """A change to a speaker; ``None`` fields stay unchanged."""
+
     # Server-side enforcement of the speaker-label length cap (the frontend also
     # validates display_name <= 100 chars; the backend is the system of record).
     name: str | None = Field(default=None, max_length=100)
@@ -140,7 +144,7 @@ class SpeakerSuggestion(BaseModel):
 
 
 class Speaker(SpeakerBase, UUIDBaseSchema):
-    """Speaker with UUID as public identifier"""
+    """Speaker with UUID as public identifier."""
 
     user_id: UUID
     media_file_id: UUID

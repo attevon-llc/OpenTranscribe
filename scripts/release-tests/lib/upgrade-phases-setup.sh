@@ -209,7 +209,7 @@ phase_03_prepare_v033_compose() {
     local model_cache="$shared_cache"
     mc_prepare_shared_cache "$model_cache"
 
-    docker run --rm -v "$model_cache:/models" busybox:latest \
+    docker run --rm -v "$model_cache:/models" busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 \
         sh -c "$(mc_scoped_chown_script /models 755)" >/dev/null 2>&1 ||
         gr_warn "could not chown model cache (may need sudo)"
 

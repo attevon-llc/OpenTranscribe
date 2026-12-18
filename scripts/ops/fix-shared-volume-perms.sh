@@ -21,18 +21,20 @@ PROJECT="${COMPOSE_PROJECT_NAME:-$(basename "$(cd "$(dirname "${BASH_SOURCE[0]}"
 # this script diverged from one created fresh by the image itself (issue #580).
 UID_GID="${SHARED_VOLUME_OWNER:-1000:999}"
 
-# Pin the helper image's PLATFORM as well as its tag. This host's multi-arch build
-# work left a linux/arm64 `alpine:latest` in the local store; on this amd64 host a
-# bare `docker run alpine` selected it and every command died with
-# `exec format error` (rc=255). `alpine:3` happened to be amd64 here, so this
-# script survived by luck rather than by design. `--platform` removes the luck.
-HELPER_IMAGE="alpine:3"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lib/common.sh
+. "$SCRIPT_DIR/../lib/common.sh"
+
+# The repair runs in $OT_HELPER_IMAGE (scripts/lib/common.sh): the stack's own Redis image,
+# pinned by index digest, which every install already holds. The PLATFORM is pinned too: a
+# multi-arch build once left a linux/arm64 image in this amd64 host's store, and a bare
+# `docker run` of it died with `exec format error` (rc=255).
 HELPER_PLATFORM="$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null || true)"
 helper_run() { # helper_run <volume-spec> <cmd...>
     local mount="$1"; shift
     local args=()
     [[ -n "$HELPER_PLATFORM" && "$HELPER_PLATFORM" != "/" ]] && args=(--platform "$HELPER_PLATFORM")
-    docker run --rm "${args[@]}" -v "$mount" "$HELPER_IMAGE" "$@"
+    docker run --rm "${args[@]}" --entrypoint "" --user 0:0 -v "$mount" "$OT_HELPER_IMAGE" "$@"
 }
 
 # Issue #661 E2: the pipeline consolidated onto ONE volume, pipeline_scratch, with three

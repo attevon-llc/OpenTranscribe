@@ -209,7 +209,7 @@ phase_00_preflight() {
 }
 
 phase_01_build_lite_images() {
-    [[ -f "$REPO_ROOT/backend/Dockerfile.lite" ]] || gr_die "backend/Dockerfile.lite not found"
+    [[ -f "$REPO_ROOT/backend/Dockerfile.prod" ]] || gr_die "backend/Dockerfile.prod not found"
 
     if docker image inspect "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
         gr_ok "backend-lite image already present"
@@ -217,7 +217,8 @@ phase_01_build_lite_images() {
         gr_log "building lite backend image (no CUDA/faster-whisper; carries the ONNX export toolchain)"
         docker build \
             -t "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
-            -f "$REPO_ROOT/backend/Dockerfile.lite" \
+            -f "$REPO_ROOT/backend/Dockerfile.prod" --target lite \
+            --build-arg REQUIREMENTS=requirements-lite.txt \
             "$REPO_ROOT/backend"
     fi
     if docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
@@ -349,7 +350,7 @@ phase_03_pin_and_layer_overlays() {
     # Fail fast, before `up`: phase 07's engine wait would otherwise spend its whole budget.
     mc_require_engine_models "$model_cache_dir"
 
-    docker run --rm -v "$model_cache_dir:/m" busybox sh -c \
+    docker run --rm -v "$model_cache_dir:/m" busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 sh -c \
         "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 || \
         gr_warn "could not chown $model_cache_dir to 1000:999 (model downloads may fail)"
 

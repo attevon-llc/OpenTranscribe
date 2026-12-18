@@ -509,7 +509,7 @@ _assert_model_cache_repaired() {
     as_record FAIL "model cache is owned by UID 1000 after './opentranscribe.sh start'" \
         "first offender: $stray — opentranscribe.sh's fix_model_cache_permissions left it"
     gr_warn "repairing the model cache so the rest of the run still measures something"
-    docker run --rm -v "$cache:/m" busybox sh -c \
+    docker run --rm -v "$cache:/m" busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 sh -c \
         "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 \
         || gr_warn "repair chown failed too — model downloads will probably fail"
 }

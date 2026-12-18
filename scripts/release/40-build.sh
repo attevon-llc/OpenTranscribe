@@ -457,7 +457,7 @@ fi
 # is checked, not just `backend` (issue #680) — `all` also builds `lite` now,
 # and frontend/docs declare no APP_VERSION build-arg contract at all (frontend
 # takes its version from package.json, docs bakes OT_VERSION separately), so
-# only the two Dockerfile.prod/Dockerfile.lite-based backend images have an
+# only the two backend images (backend/Dockerfile.prod, targets cuda and lite) have an
 # APP_VERSION contract to verify. The engine has no APP_VERSION build arg either;
 # every leg `build_one_leg` builds carries the OCI label
 # org.opencontainers.image.version (build_identity_labels), which is the documented

@@ -31,6 +31,10 @@ ARG RUST_STABLE=1.97.1
 ARG LLVM_MAJOR=21
 # apt.llvm.org's exact package version; the PTX bytes depend on `llc`, so it is pinned too.
 ARG LLVM_VERSION=1:21.1.8~++20251221032922+2078da43e25a-1~exp1~20251221153059.70
+# Fingerprint of apt.llvm.org's signing key ("Sylvestre Ledru - Debian LLVM packages",
+# https://apt.llvm.org/ "Install (stable branch)"). The key file is fetched over HTTPS and then
+# checked against this value before apt trusts it, so a swapped key fails the build.
+ARG LLVM_SIGNER_FINGERPRINT=6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
 ARG PTXAS_PIN="Cuda compilation tools, release 13.0, V13.0.88"
 
 ENV RUSTUP_HOME=/opt/rust/rustup \
@@ -47,8 +51,11 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
        ca-certificates curl gnupg git build-essential pkg-config libssl-dev \
-    && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
-       | gpg --dearmor -o /usr/share/keyrings/apt.llvm.org.gpg \
+    && curl -fsSL -o /tmp/llvm-snapshot.gpg.key https://apt.llvm.org/llvm-snapshot.gpg.key \
+    && test "$(gpg --show-keys --with-colons /tmp/llvm-snapshot.gpg.key | awk -F: '/^fpr/ {print $10; exit}')" \
+       = "${LLVM_SIGNER_FINGERPRINT}" \
+    && gpg --dearmor -o /usr/share/keyrings/apt.llvm.org.gpg /tmp/llvm-snapshot.gpg.key \
+    && rm /tmp/llvm-snapshot.gpg.key \
     && echo "deb [signed-by=/usr/share/keyrings/apt.llvm.org.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-${LLVM_MAJOR} main" \
        > /etc/apt/sources.list.d/llvm-${LLVM_MAJOR}.list \
     && apt-get update \
@@ -66,8 +73,14 @@ ARG CUDA_OXIDE_REPO=https://github.com/NVIDIA/cuda-rust.git
 ARG CUDA_OXIDE_REV=32b93c104dc6e6445a9884f8e16f4862f2da951f
 ARG CUDA_OXIDE_TOOLCHAIN=1.99.1
 
-RUN curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
-       | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none \
+# rustup-init itself, pinned by version and sha256 (the `.sha256` file published beside it,
+# https://rust-lang.github.io/rustup/installation/other.html), instead of piping sh.rustup.rs
+# into sh. The image is amd64 only (nvidia/cuda devel, the kernel build host).
+ADD --checksum=sha256:dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13 \
+    https://static.rust-lang.org/rustup/archive/1.29.4/x86_64-unknown-linux-gnu/rustup-init /tmp/rustup-init
+RUN chmod 0755 /tmp/rustup-init \
+    && /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain none \
+    && rm /tmp/rustup-init \
     && rustup toolchain install "${RUST_STABLE}" --profile minimal --component rustfmt,clippy \
     && rustup toolchain install "${CUDA_OXIDE_TOOLCHAIN}" --profile minimal \
        --component rust-src,rustc-dev,llvm-tools,rustfmt,clippy \

@@ -15,9 +15,9 @@
 # and response headers, nothing behind a session.
 #
 # The scan runs inside the official ZAP image on the host network so it can reach
-# 127.0.0.1 ports of a fresh stack. Override the image with ZAP_IMAGE to pin a digest, e.g.
-#   ZAP_IMAGE=ghcr.io/zaproxy/zaproxy@sha256:<digest>
-# (the default is the moving `stable` tag; resolve and record a digest before a release).
+# 127.0.0.1 ports of a fresh stack. The default is a release pinned by its index digest
+# (`docker buildx imagetools inspect ghcr.io/zaproxy/zaproxy:<version>` reads it); override with
+#   ZAP_IMAGE=ghcr.io/zaproxy/zaproxy:<version>@sha256:<digest>
 #
 # Usage: zap-baseline.sh <base-url> <out-dir> [--allow-live-dev] [--minutes N] [--fail-on-warn]
 # Reports: <out-dir>/zap.XXXXXX/zap.json and zap.html (a fresh child per run)
@@ -27,7 +27,7 @@
 # warnings do not fail unless --fail-on-warn; 64 is a usage error or refused target.
 set -euo pipefail
 
-ZAP_IMAGE="${ZAP_IMAGE:-ghcr.io/zaproxy/zaproxy:stable}"
+ZAP_IMAGE="${ZAP_IMAGE:-ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c}"
 
 usage() {
     echo "usage: zap-baseline.sh <base-url> <out-dir> [--allow-live-dev] [--minutes N] [--fail-on-warn]" >&2

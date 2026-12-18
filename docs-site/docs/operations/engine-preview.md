@@ -142,9 +142,7 @@ and the model revision, not `native`.
 name with `--fresh <name>` (the engine publishes no port); `--dry-run` prints the command.
 `models pull` and `models lock` use a one-shot container instead.
 
-`./opentr.sh bench phase ti_solo --smoke` asserts every file was served by the engine (`ot-engine/speakrs`).
-
-Standard APIs: see [Engine standard APIs](../developer-guide/engine-standard-apis.md).
+`./opentr.sh bench phase ti_solo --smoke` asserts every file was served by the engine (`ot-engine/speakrs`). Standard APIs: see [Engine standard APIs](../developer-guide/engine-standard-apis.md).
 
 ## Deployment shapes and the CPU budget
 

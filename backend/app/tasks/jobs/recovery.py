@@ -19,6 +19,8 @@ from app.core.queues import UtilityPriority
 from app.core.task_config import task_recovery_config
 from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
 from app.core.task_liveness import supersede_run
+from app.core.task_policy import DurableTask
+from app.core.task_policy import OneShotTask
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.session_utils import session_scope
@@ -35,10 +37,9 @@ logger = logging.getLogger(__name__)
 
 @celery_app.task(
     name="system.startup_recovery",
+    base=DurableTask,
     bind=True,
     priority=UtilityPriority.EMERGENCY,
-    acks_late=True,
-    reject_on_worker_lost=True,
 )
 @with_task_lock("system_startup_recovery", timeout=900)
 def startup_recovery_task(self: Any) -> dict[str, Any]:
@@ -207,10 +208,9 @@ def _requeue_skipped_users(
 
 @celery_app.task(
     name="system.recover_user_files",
+    base=DurableTask,
     bind=True,
     priority=UtilityPriority.OPERATIONAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
 )
 def recover_user_files_task(
     self: Any,
@@ -295,6 +295,7 @@ def recover_user_files_task(
 
 @celery_app.task(
     name="system.reclaim_lost_tasks",
+    base=OneShotTask,
     bind=True,
     priority=UtilityPriority.OPERATIONAL,
     soft_time_limit=90,
@@ -317,6 +318,7 @@ def reclaim_lost_tasks_task(self: Any) -> dict[str, Any]:
 
 @celery_app.task(
     name="system.reclaim_orphaned_deliveries",
+    base=OneShotTask,
     bind=True,
     priority=UtilityPriority.OPERATIONAL,
     soft_time_limit=50,
@@ -596,10 +598,9 @@ def _log_health_check_summary(summary: dict[str, Any]) -> None:
 
 @celery_app.task(
     name="system.health_check",
+    base=DurableTask,
     bind=True,
     priority=UtilityPriority.OPERATIONAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
     soft_time_limit=task_recovery_config.HEALTH_CHECK_MAX_RUNTIME - 30,
     time_limit=task_recovery_config.HEALTH_CHECK_MAX_RUNTIME,
 )

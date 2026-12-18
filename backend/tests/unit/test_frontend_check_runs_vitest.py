@@ -40,6 +40,14 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "scripts" / "dev" / "frontend-check.sh"
+# Sourcing a process substitution makes BASH_SOURCE `/dev/fd/N`, so the script's own relative
+# `../lib/log.sh` would not resolve: point that one source line at the real library.
+_STRIP_MAIN = (
+    "sed -e 's/^main$//' "
+    '-e \'s#"$(dirname "${BASH_SOURCE\\[0\\]}")/../lib/log.sh"#"'
+    + str(REPO_ROOT / "scripts" / "lib" / "log.sh")
+    + f"\"#' {SCRIPT!s}"
+)
 
 pytestmark = pytest.mark.skipif(
     not SCRIPT.is_file(), reason="scripts/dev/frontend-check.sh not in this checkout"
@@ -130,7 +138,7 @@ def _drive_run_step(command: str) -> tuple[str, str]:
         # the gate. Everything else — set -euo pipefail, run_step, run_all_checks — is the
         # real code, which is the point: a re-implementation here would pass against a script
         # that no longer propagates failures.
-        source <(sed 's/^main$//' {SCRIPT!s})
+        source <({_STRIP_MAIN})
         # Sourcing a process substitution makes BASH_SOURCE `/dev/fd/N`, so the script's own
         # SCRIPT_DIR/FRONTEND_DIR resolution lands on `/dev/frontend`. Re-point it: run_step's
         # `cd` would otherwise fail for every command and make the must-fire case below pass
@@ -195,7 +203,7 @@ def _run_writable_check(workdir: Path) -> subprocess.CompletedProcess[str]:
     harness = textwrap.dedent(
         f"""
         set -- --no-claude --check-only
-        source <(sed 's/^main$//' {SCRIPT!s})
+        source <({_STRIP_MAIN})
         cd {workdir!s}
         check_build_output_writable dist
         """

@@ -16,6 +16,7 @@
 # The values below are written as plain literals on purpose: a `${DEMO_MODE:-true}` default
 # would be read from the project's .env, where .env.example ships DEMO_MODE=false.
 
+---
 x-demo-worker: &demo-worker
   deploy:
     replicas: ${DEMO_WORKER_REPLICAS:-0}

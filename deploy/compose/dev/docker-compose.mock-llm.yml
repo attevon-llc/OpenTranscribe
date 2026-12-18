@@ -16,6 +16,7 @@
 # Bind-mounts the script rather than baking an image: editing a scenario is then
 # a container restart, not a rebuild. Uses the stock python image for the same
 # reason — the server is stdlib-only, so there is nothing to install.
+---
 services:
   # LLMService._resolve_pinned_target's SSRF guard refuses a private-network
   # base_url unless LLM_ALLOW_PRIVATE_ENDPOINTS=true (default false — correct

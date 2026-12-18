@@ -45,7 +45,8 @@ def scratch(tmp_path: Path) -> Path:
     (root / "scripts" / "lib").mkdir(parents=True)
     (root / "scripts" / "build").mkdir()
     shutil.copy(BUILD_ALL, root / "scripts" / "build" / "build-all.sh")
-    shutil.copy(REPO_ROOT / "scripts" / "lib" / "log.sh", root / "scripts" / "lib" / "log.sh")
+    for lib in ("log.sh", "host.sh"):
+        shutil.copy(REPO_ROOT / "scripts" / "lib" / lib, root / "scripts" / "lib" / lib)
     (root / "docker-compose.yml").write_text("services: {}\n")
     (root / "VERSION").write_text("v9.8.7\n")
     # The recorder: what VERSION did the push script actually receive?

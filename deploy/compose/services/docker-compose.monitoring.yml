@@ -30,6 +30,7 @@
 # depth is covered without it; add an exporter later if per-task Celery
 # metrics (runtime, retries, success/failure) are wanted in Prometheus.
 
+---
 services:
   prometheus:
     container_name: opentranscribe-prometheus

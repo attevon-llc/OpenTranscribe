@@ -41,12 +41,9 @@
 
 set -euo pipefail
 
-# Colors
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m'
+# shellcheck source=scripts/lib/log.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
+OT_LOG_TAG=frontend-check
 
 # Script configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -91,11 +88,6 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
-
-print_info() { echo -e "${BLUE}[frontend-check]${NC} $1"; }
-print_success() { echo -e "${GREEN}[frontend-check]${NC} $1"; }
-print_error() { echo -e "${RED}[frontend-check]${NC} $1"; }
-print_warning() { echo -e "${YELLOW}[frontend-check]${NC} $1"; }
 
 # `vite build` runs with emptyOutDir, so it rmdirs `dist` before writing anything. A directory
 # a root-run container left in the bind mount makes that fail with a bare EACCES and a half-

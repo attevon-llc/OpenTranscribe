@@ -21,13 +21,10 @@ cd "$REPO_ROOT"
 # shellcheck source=../release-tests/lib/versions.sh
 source "$REPO_ROOT/scripts/release-tests/lib/versions.sh"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-BLUE='\033[0;34m'
-NC='\033[0m'
 JSON_OUT="${JSON_OUT:-false}"
-log() { echo -e "${BLUE}[bump]${NC} $*" >&2; }
-ok() { echo -e "${GREEN}[bump] ✓${NC} $*" >&2; }
+# shellcheck source=scripts/lib/log.sh
+source "$SCRIPT_DIR/../lib/log.sh"
+OT_LOG_TAG=bump
 
 # Severities from release-criteria.yaml; outcomes from here. Bidirectional — see
 # criteria-lib.sh. Exported because the consumer lives across a file boundary.
@@ -35,7 +32,7 @@ export STAGE_ID=bump
 # shellcheck source=scripts/release/criteria-lib.sh
 source "$SCRIPT_DIR/criteria-lib.sh"
 
-# `die` gains a criteria[] emission but keeps its exit code exactly: ${2:-1}, as before.
+# `bump_die` gains a criteria[] emission but keeps its exit code exactly: ${2:-1}, as before.
 # It does NOT call criteria_assert_all_checked — on an early exit the later criteria really
 # are unchecked, and the library exits 2 for that, which would rewrite a gate failure (1) or
 # a misuse (2 from the usage checks) into something else.
@@ -43,7 +40,7 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 # This stage had NO --json emitter at all, while scripts/release/release.sh's header states every
 # stage emits one with a stable shape. That gap is closed here rather than left as the one
 # stage an agent driving --json gets silence from.
-die() {
+bump_die() {
     echo -e "${RED}[bump] ✗${NC} $1" >&2
     if [[ "$JSON_OUT" == "true" ]]; then
         printf '{"stage":"bump","version":"%s","status":"fail","criteria":[%s],"next":["fix the finding above, then re-run: ./scripts/release/release.sh bump %s"]}\n' \
@@ -53,9 +50,9 @@ die() {
 }
 
 VERSION="${1:-${RELEASE_VERSION:-}}"
-[[ -n "$VERSION" ]] || die "usage: 20-bump.sh vX.Y.Z" 2
+[[ -n "$VERSION" ]] || bump_die "usage: 20-bump.sh vX.Y.Z" 2
 VERSION="$(ver_normalize "$VERSION")"
-ver_is_valid "$VERSION" || die "not a semver: $VERSION" 2
+ver_is_valid "$VERSION" || bump_die "not a semver: $VERSION" 2
 SEMVER="$(ver_semver "$VERSION")"
 NO_COMMIT="${NO_COMMIT:-false}"
 
@@ -63,14 +60,14 @@ CURRENT="$(ver_to_version)"
 if ! ver_lt "$CURRENT" "$VERSION"; then
     record version-increases fail "$CURRENT -> $VERSION is not an increase" \
         "pick a version above $CURRENT — the migration chain is one-way"
-    die "refusing to bump $CURRENT -> $VERSION (not an increase; the migration chain is one-way)"
+    bump_die "refusing to bump $CURRENT -> $VERSION (not an increase; the migration chain is one-way)"
 fi
 record version-increases pass "$CURRENT -> $VERSION"
-log "bumping $CURRENT -> $VERSION"
+tag_log "bumping $CURRENT -> $VERSION"
 
 # 1. VERSION (the root source — everything else mirrors it)
 echo "$VERSION" >VERSION
-ok "VERSION"
+tag_ok "VERSION"
 
 # 2. pyproject.toml — only the [project] version, never a dependency pin
 python3 - "$SEMVER" <<'PY'
@@ -89,7 +86,7 @@ if n != 1:
     raise SystemExit("could not locate [project].version in pyproject.toml")
 p.write_text(new, encoding="utf-8")
 PY
-ok "pyproject.toml"
+tag_ok "pyproject.toml"
 
 # 3. frontend/package.json — the top-level version only
 python3 - "$SEMVER" <<'PY'
@@ -101,7 +98,7 @@ data["version"] = semver
 # Preserve npm's 2-space formatting + trailing newline so the diff is one line.
 p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
-ok "frontend/package.json"
+tag_ok "frontend/package.json"
 
 # All three text sources are written above under `set -e`, so reaching this line means all
 # three succeeded — a failed write aborts the script rather than falling through.
@@ -111,11 +108,11 @@ record all-sources-written pass "VERSION, pyproject.toml, frontend/package.json"
 if command -v npm >/dev/null 2>&1; then
     (cd frontend && npm install --package-lock-only --silent)
     record package-lock-regenerated pass "npm install --package-lock-only"
-    ok "frontend/package-lock.json (npm install --package-lock-only)"
+    tag_ok "frontend/package-lock.json (npm install --package-lock-only)"
 else
     record package-lock-regenerated fail "npm not on PATH" \
         "install npm — package-lock.json carries the version twice and hand-editing updates only one"
-    die "npm not found — package-lock.json carries the version twice and must be regenerated"
+    bump_die "npm not found — package-lock.json carries the version twice and must be regenerated"
 fi
 
 # 5. CHANGELOG.md — promote [Unreleased] and open a fresh one
@@ -134,14 +131,14 @@ text = text.replace(
 p.write_text(text, encoding="utf-8")
 PY
     record changelog-promoted pass "[Unreleased] -> [$SEMVER]"
-    ok "CHANGELOG.md ([Unreleased] -> [$SEMVER], fresh [Unreleased] opened)"
+    tag_ok "CHANGELOG.md ([Unreleased] -> [$SEMVER], fresh [Unreleased] opened)"
 else
     # A documented no-op, and `warn` in the criteria file for that reason — 70-tag.sh is the
     # stage that actually refuses without a section for this version, so recording it as a
     # blocking failure here would move a gate the pipeline deliberately places later.
     record changelog-promoted not-measured "no [Unreleased] section to promote" \
         "add a '## [Unreleased]' section, or write '## [$SEMVER]' by hand before tagging"
-    log "no [Unreleased] section — leaving CHANGELOG.md alone"
+    tag_log "no [Unreleased] section — leaving CHANGELOG.md alone"
 fi
 
 # There is deliberately NO expected-schemas.tsv row to append. That table was
@@ -157,21 +154,21 @@ fi
 # Best-effort by design (criterion severity: warn). It needs `gh` and a reachable API,
 # and a GitHub blip must not block a release over a docs data file when the live site is
 # correct regardless.
-log "refreshing the roadmap snapshot the docs image ships"
+tag_log "refreshing the roadmap snapshot the docs image ships"
 if python3 scripts/build/generate-roadmap.py >/dev/null 2>&1; then
     record roadmap-regenerated pass "docs-site/src/data/roadmap.json refreshed from the tracker"
-    ok "roadmap.json"
+    tag_ok "roadmap.json"
 else
     record roadmap-regenerated fail "generate-roadmap.py failed — the docs image will ship the committed snapshot" \
         "gh auth status && python3 scripts/build/generate-roadmap.py"
-    log "roadmap regeneration failed — shipping the committed snapshot (see the warning above)"
+    tag_log "roadmap regeneration failed — shipping the committed snapshot (see the warning above)"
 fi
 
-log "verifying the bump before committing"
+tag_log "verifying the bump before committing"
 if ! python3 scripts/release/check-version-consistency.py --mode ci; then
     record post-bump-consistency fail "version sources still disagree after the bump" \
         "python3 scripts/release/check-version-consistency.py --mode ci"
-    die "version sources still disagree after the bump — NOT committing"
+    bump_die "version sources still disagree after the bump — NOT committing"
 fi
 record post-bump-consistency pass
 
@@ -181,7 +178,7 @@ if [[ "$NO_COMMIT" == "true" ]]; then
     record bump-committed not-measured "NO_COMMIT=true — the operator asked for files only" \
         "git add … && git commit   # or re-run without NO_COMMIT" waived
     criteria_assert_all_checked
-    ok "bump written (NO_COMMIT=true, nothing committed)"
+    tag_ok "bump written (NO_COMMIT=true, nothing committed)"
     if [[ "$JSON_OUT" == "true" ]]; then
         printf '{"stage":"bump","version":"%s","status":"pass","criteria":[%s],"next":["review the diff, then commit it yourself (NO_COMMIT=true)"]}\n' \
             "$VERSION" "$(criteria_json)"
@@ -210,7 +207,7 @@ record bump-committed pass
 # Both halves of the contract, on the path where every criterion was reached.
 criteria_assert_all_checked
 
-ok "committed"
+tag_ok "committed"
 if [[ "$JSON_OUT" == "true" ]]; then
     printf '{"stage":"bump","version":"%s","status":"pass","criteria":[%s],"next":["verify"]}\n' \
         "$VERSION" "$(criteria_json)"

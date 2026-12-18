@@ -37,13 +37,8 @@ EXIT_MISUSE=2
 EXIT_PRECONDITION=3
 EXIT_ABORT=4
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m'
-info() { echo -e "$*" >&2; }
-err() { echo -e "${RED}error:${NC} $*" >&2; }
+# shellcheck source=scripts/lib/log.sh
+source "$SCRIPT_DIR/../../lib/log.sh"
 
 ASSUME_YES=false
 KEEP_STACK=false
@@ -58,7 +53,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         --local-images)
             [[ $# -ge 2 && "${2#-}" == "$2" ]] || {
-                err "--local-images needs an image tag (e.g. v0.8.0)"; exit $EXIT_MISUSE
+                log_error "--local-images needs an image tag (e.g. v0.8.0)"; exit $EXIT_MISUSE
             }
             LOCAL_IMAGES_TAG="$2"; shift 2
             ;;
@@ -66,7 +61,7 @@ while [[ $# -gt 0 ]]; do
             sed -n '3,28p' "$0"; exit 0
             ;;
         *)
-            err "unknown option: $1"; exit $EXIT_MISUSE
+            log_error "unknown option: $1"; exit $EXIT_MISUSE
             ;;
     esac
 done
@@ -76,7 +71,7 @@ source "$REPO_ROOT/scripts/lib/stack-target.sh"
 
 VENV_PY="$REPO_ROOT/backend/venv/bin/python"
 [[ -x "$VENV_PY" ]] || {
-    err "backend/venv is missing — this leg runs pytest from it (see backend/CLAUDE.md)"
+    log_error "backend/venv is missing — this leg runs pytest from it (see backend/CLAUDE.md)"
     exit $EXIT_PRECONDITION
 }
 
@@ -97,13 +92,13 @@ VENV_PY="$REPO_ROOT/backend/venv/bin/python"
 # is started into ports that are still bound. `grep -c` consumes the whole stream.
 if [ "$(docker ps -a --format '{{.Names}}' | grep -c '^opentranscribe-')" -gt 0 ]; then
     if [[ "$ASSUME_YES" != "true" ]]; then
-        err "opentranscribe-* containers exist and --yes was not given; refusing to tear them down"
-        info "  Inspect them, then re-run with --yes, or clear them yourself:"
-        info "    ./scripts/release-tests/test-fresh-install.sh --cleanup --yes"
-        info "    ./scripts/release-tests/test-upgrade.sh --cleanup --yes"
+        log_error "opentranscribe-* containers exist and --yes was not given; refusing to tear them down"
+        log_note "  Inspect them, then re-run with --yes, or clear them yourself:"
+        log_note "    ./scripts/release-tests/test-fresh-install.sh --cleanup --yes"
+        log_note "    ./scripts/release-tests/test-upgrade.sh --cleanup --yes"
         exit $EXIT_ABORT
     fi
-    info "${YELLOW}==>${NC} clearing release-test stacks so the PKI prod stack can bind the stock names/ports"
+    log_note "${YELLOW}==>${NC} clearing release-test stacks so the PKI prod stack can bind the stock names/ports"
     ./scripts/release-tests/test-fresh-install.sh --cleanup --yes >/dev/null 2>&1 || true
     ./scripts/release-tests/test-upgrade.sh --cleanup --yes >/dev/null 2>&1 || true
     ./scripts/release-tests/test-lite-mode.sh --cleanup --yes >/dev/null 2>&1 || true
@@ -112,7 +107,7 @@ if [ "$(docker ps -a --format '{{.Names}}' | grep -c '^opentranscribe-')" -gt 0 
         sleep 2
     done
     if [ "$(docker ps -a --format '{{.Names}}' | grep -c '^opentranscribe-')" -gt 0 ]; then
-        err "opentranscribe-* containers remain after cleanup; the PKI stack cannot start"
+        log_error "opentranscribe-* containers remain after cleanup; the PKI stack cannot start"
         docker ps -a --format '  {{.Names}}\t{{.Status}}' | grep '^  opentranscribe-' >&2
         exit $EXIT_PRECONDITION
     fi
@@ -131,10 +126,10 @@ teardown_stack() {
     trap - EXIT INT TERM
     if [[ "$STACK_TOUCHED" == "true" ]]; then
         if [[ "$KEEP_STACK" != "true" ]]; then
-            info "${YELLOW}==>${NC} stopping the PKI prod stack"
+            log_note "${YELLOW}==>${NC} stopping the PKI prod stack"
             ./opentr.sh stop >/dev/null 2>&1 || true
         else
-            info "${YELLOW}==>${NC} --keep-stack: leaving the PKI prod stack up (stop it with ./opentr.sh stop)"
+            log_note "${YELLOW}==>${NC} --keep-stack: leaving the PKI prod stack up (stop it with ./opentr.sh stop)"
         fi
     fi
     exit "$rc_in"
@@ -143,9 +138,9 @@ trap teardown_stack EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-info "${BLUE}==>${NC} generating the test PKI (CA + client certs)"
+log_note "${BLUE}==>${NC} generating the test PKI (CA + client certs)"
 if ! ./scripts/ops/pki/setup-test-pki.sh; then
-    err "setup-test-pki.sh failed — no CA/client certs to authenticate with"
+    log_error "setup-test-pki.sh failed — no CA/client certs to authenticate with"
     exit $EXIT_GATE
 fi
 
@@ -153,21 +148,21 @@ fi
 # (both are gitignored, so a fresh worktree has neither; E11): compose reads FLOWER_PASSWORD at `up`
 # and nginx mounts nginx/ssl.
 st_require_prestart env:FLOWER_PASSWORD asset:nginx-ssl || {
-    err "prod+PKI prerequisites missing (see the FAIL line above)"
+    log_error "prod+PKI prerequisites missing (see the FAIL line above)"
     exit $EXIT_PRECONDITION
 }
 
 START=(./opentr.sh start prod --with-pki)
 if [[ -n "$LOCAL_IMAGES_TAG" ]]; then
     START+=(--local-images "$LOCAL_IMAGES_TAG")
-    info "${BLUE}==>${NC} starting the prod+nginx+PKI stack on the built legs :${LOCAL_IMAGES_TAG} (nothing built)"
+    log_note "${BLUE}==>${NC} starting the prod+nginx+PKI stack on the built legs :${LOCAL_IMAGES_TAG} (nothing built)"
 else
     START+=(--build)
-    info "${BLUE}==>${NC} starting the prod+nginx+PKI stack (builds prod images; several minutes)"
+    log_note "${BLUE}==>${NC} starting the prod+nginx+PKI stack (builds prod images; several minutes)"
 fi
 STACK_TOUCHED=true
 if ! "${START[@]}"; then
-    err "${START[*]} failed"
+    log_error "${START[*]} failed"
     rc=$EXIT_GATE
 fi
 
@@ -175,7 +170,7 @@ if [[ $rc -eq 0 ]]; then
     # The stack just started must be the one under test: running this checkout's built images and
     # healthy. `--stock` resolves the one live project (the field was cleared above).
     if ! st_target --stock || ! st_require code=image healthy; then
-        err "the prod+PKI stack is not this checkout's healthy build (see the FAIL line above)"
+        log_error "the prod+PKI stack is not this checkout's healthy build (see the FAIL line above)"
         rc=$EXIT_PRECONDITION
     fi
 fi
@@ -187,19 +182,19 @@ if [[ $rc -eq 0 ]]; then
     # answering now: one probe, no poll. A refusal here is a real failure.
     PKI_PORT="${PKI_HTTPS_PORT:-5182}"
     if ! curl -sk --max-time 10 "https://localhost:${PKI_PORT}/" >/dev/null 2>&1; then
-        err "https://localhost:${PKI_PORT} does not answer although the stack reported healthy"
+        log_error "https://localhost:${PKI_PORT} does not answer although the stack reported healthy"
         rc=$EXIT_GATE
     fi
 fi
 
 if [[ $rc -eq 0 ]]; then
-    info "${BLUE}==>${NC} running the PKI e2e suite"
+    log_note "${BLUE}==>${NC} running the PKI e2e suite"
     # RUN_PKI_E2E is the module-level gate on backend/tests/e2e/test_pki.py. Without it the
     # file skips wholesale and the leg would report a pass having run nothing.
     if RUN_PKI_E2E=true "$VENV_PY" -m pytest backend/tests/e2e/test_pki.py -v; then
-        info "${GREEN}==>${NC} PKI e2e passed"
+        log_note "${GREEN}==>${NC} PKI e2e passed"
     else
-        err "PKI e2e failed"
+        log_error "PKI e2e failed"
         rc=$EXIT_GATE
     fi
 fi

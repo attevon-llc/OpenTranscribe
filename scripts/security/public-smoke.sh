@@ -103,11 +103,11 @@ CURL=(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%
 [ "$INSECURE" -eq 1 ] && CURL+=(--insecure)
 
 FAILED=0
-fail() {
+check_fail() {
     echo "FAIL: $*"
     FAILED=1
 }
-pass() { echo "ok:   $*"; }
+check_pass() { echo "ok:   $*"; }
 
 # curl prints the code via --write-out even on failure ("000"), so no fallback echo here.
 status_of() { "${CURL[@]}" "$@" 2>/dev/null || true; }
@@ -116,15 +116,15 @@ expect_status() { # <label> <expected> <curl args...>
     local label="$1" want="$2" got
     shift 2
     got="$(status_of "$@")"
-    if [ "$got" = "$want" ]; then pass "$label -> $got"; else fail "$label -> $got (wanted $want)"; fi
+    if [ "$got" = "$want" ]; then check_pass "$label -> $got"; else check_fail "$label -> $got (wanted $want)"; fi
 }
 
 echo "== header and TLS checks"
 hdr_rc=0
 python3 "$SCRIPT_DIR/check-public-headers.py" "$BASE" ${HEADER_ARGS[@]+"${HEADER_ARGS[@]}"} || hdr_rc=$?
 case "$hdr_rc" in
-    0) pass "check-public-headers" ;;
-    1) fail "check-public-headers reported findings" ;;
+    0) check_pass "check-public-headers" ;;
+    1) check_fail "check-public-headers reported findings" ;;
     *)
         echo "check-public-headers could not reach $BASE (exit $hdr_rc)" >&2; exit 2
         ;;
@@ -146,14 +146,14 @@ for attempt in $(seq 1 40); do
             ;;
         400 | 401 | 422) ;;
         *)
-            fail "login probe attempt $attempt -> unexpected $code"; break
+            check_fail "login probe attempt $attempt -> unexpected $code"; break
             ;;
     esac
 done
 if [ "$limited" -gt 0 ]; then
-    pass "login limiter answered 429 after $limited attempts"
+    check_pass "login limiter answered 429 after $limited attempts"
 else
-    fail "login limiter never answered 429 in 40 attempts"
+    check_fail "login limiter never answered 429 in 40 attempts"
 fi
 
 echo "== API docs exposure"

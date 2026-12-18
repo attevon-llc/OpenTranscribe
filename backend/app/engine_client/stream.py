@@ -20,8 +20,8 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from app.core.constants import ENGINE_CANCEL_GRACE_S
-from app.core.constants import ENGINE_CONTROL_POLL_S
+from app.core.constants.engine_roles import ENGINE_CANCEL_GRACE_S
+from app.core.constants.engine_roles import ENGINE_CONTROL_POLL_S
 from app.core.task_cancellation import TranscriptionCancelledError
 from app.core.task_cancellation import cancel_requested
 from app.core.worker_shutdown import TranscriptionAbortedError

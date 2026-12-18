@@ -232,7 +232,7 @@ def stop_migration(
         clear_stop_tracker("migration", current_user.id)
 
         # Notify frontend via WebSocket
-        from app.core.constants import NOTIFICATION_TYPE_MIGRATION_COMPLETE
+        from app.core.constants.notifications import NOTIFICATION_TYPE_MIGRATION_COMPLETE
         from app.utils.websocket_notify import send_ws_event
 
         # send_ws_event logs its own failures and never raises.
@@ -379,7 +379,7 @@ def force_complete_migration(
 
     Use this for genuinely unrecoverable files (e.g., missing from MinIO).
     """
-    from app.core.constants import NOTIFICATION_TYPE_MIGRATION_COMPLETE
+    from app.core.constants.notifications import NOTIFICATION_TYPE_MIGRATION_COMPLETE
     from app.utils.websocket_notify import send_ws_event
 
     try:

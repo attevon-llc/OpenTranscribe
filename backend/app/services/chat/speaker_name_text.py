@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from app.core.constants import FUZZY_MATCH_THRESHOLD
+from app.core.constants.tags import FUZZY_MATCH_THRESHOLD
 from app.services.search.sentence_splitter import _NO_SPACE_CHAR_RE
 
 # ``FUZZY_MATCH_THRESHOLD`` (``app.core.constants``) is the `difflib.SequenceMatcher.ratio()`

@@ -9,7 +9,7 @@ from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_MEDIUM
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.models.speaker import Speaker

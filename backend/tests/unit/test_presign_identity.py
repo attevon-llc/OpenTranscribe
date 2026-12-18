@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.core.config import settings
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.services.storage import storage_presign_identity as pid
 
 

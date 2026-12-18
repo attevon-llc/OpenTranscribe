@@ -33,8 +33,8 @@ from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.sql import func
 
-from app.core.constants import SERVICE_TOKEN_MAX_CONCURRENT_JOBS
-from app.core.constants import SERVICE_TOKEN_MAX_RATE_PER_MINUTE
+from app.core.constants.accounts import SERVICE_TOKEN_MAX_CONCURRENT_JOBS
+from app.core.constants.accounts import SERVICE_TOKEN_MAX_RATE_PER_MINUTE
 from app.core.service_scopes import service_token_scopes_check_sql
 from app.db.base import Base
 from app.utils.uuid7 import uuid7

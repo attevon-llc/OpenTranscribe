@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
-from app.core import constants
+import app.core.constants.search as search_constants
 from app.db.session_utils import session_or_own
 
 logger = logging.getLogger(__name__)
@@ -28,16 +28,16 @@ logger = logging.getLogger(__name__)
 class ChunkParams:
     """Words per chunk and the overlap between the pieces of a long speaker turn."""
 
-    target_words: int = constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS
-    overlap_words: int = constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS
+    target_words: int = search_constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS
+    overlap_words: int = search_constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS
 
 
 def validate_chunk_params(target_words: int, overlap_words: int) -> str | None:
     """Why this pair is not allowed, or ``None`` when it is."""
-    lo, hi = constants.SEARCH_CHUNK_TARGET_WORDS_RANGE
+    lo, hi = search_constants.SEARCH_CHUNK_TARGET_WORDS_RANGE
     if not lo <= target_words <= hi:
         return f"chunk target must be between {lo} and {hi} words"
-    lo, hi = constants.SEARCH_CHUNK_OVERLAP_WORDS_RANGE
+    lo, hi = search_constants.SEARCH_CHUNK_OVERLAP_WORDS_RANGE
     if not lo <= overlap_words <= hi:
         return f"chunk overlap must be between {lo} and {hi} words"
     if overlap_words >= target_words:
@@ -55,13 +55,13 @@ def resolve_chunk_params(db: Session | None = None) -> ChunkParams:
     with session_or_own(db) as session:
         target = get_setting_int(
             session,
-            constants.SEARCH_CHUNK_TARGET_WORDS_KEY,
-            constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS,
+            search_constants.SEARCH_CHUNK_TARGET_WORDS_KEY,
+            search_constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS,
         )
         overlap = get_setting_int(
             session,
-            constants.SEARCH_CHUNK_OVERLAP_WORDS_KEY,
-            constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS,
+            search_constants.SEARCH_CHUNK_OVERLAP_WORDS_KEY,
+            search_constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS,
         )
     problem = validate_chunk_params(target, overlap)
     if problem:

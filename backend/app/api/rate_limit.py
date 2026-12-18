@@ -331,7 +331,7 @@ def get_login_ip_rate_limit() -> str:
     Returns:
         Rate limit string in slowapi format (e.g., "100/minute").
     """
-    from app.core.constants import LOGIN_IP_BACKSTOP_MULTIPLIER
+    from app.core.constants.auth import LOGIN_IP_BACKSTOP_MULTIPLIER
 
     return f"{settings.RATE_LIMIT_AUTH_PER_MINUTE * LOGIN_IP_BACKSTOP_MULTIPLIER}/minute"
 

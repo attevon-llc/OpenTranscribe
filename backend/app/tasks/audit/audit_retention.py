@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
 from app.core.config import settings
-from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
+from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 from app.core.queues import UtilityPriority
 from app.db.audit_protection import prunable_tables
 from app.services.audit.audit_index_retention import IndexPruneResult

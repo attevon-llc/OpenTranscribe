@@ -19,7 +19,7 @@ import pytest
 from fixtures.support_world import make_file
 from fixtures.tenant_rows import make_tag
 
-from app.core.constants import TAG_SOURCE_MANUAL
+from app.core.constants.tags import TAG_SOURCE_MANUAL
 from app.core.exceptions import DomainError
 from app.models.collection import Collection
 from app.models.collection import CollectionMember

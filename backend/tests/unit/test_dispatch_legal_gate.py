@@ -12,7 +12,7 @@ import uuid
 
 import pytest
 
-from app.core.constants import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
+from app.core.constants.accounts import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.models.system_settings import SystemSettings

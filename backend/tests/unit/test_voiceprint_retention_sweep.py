@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from sqlalchemy import text
 
-from app.core.constants import PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY
+from app.core.constants.privacy import PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
@@ -82,7 +82,7 @@ def _due(db, cutoff) -> set[int]:
 
 
 def test_off_by_default_and_at_zero(db_session):
-    from app.core.constants import DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS
+    from app.core.constants.privacy import DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS
 
     assert DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS == 0
     _set_months(db_session, "0")

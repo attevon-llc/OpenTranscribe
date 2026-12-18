@@ -16,7 +16,7 @@ from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from app.core.constants import TAG_SOURCE_MANUAL
+from app.core.constants.tags import TAG_SOURCE_MANUAL
 from app.core.exceptions import ConflictError
 from app.models.collection import Collection
 from app.models.collection import CollectionMember

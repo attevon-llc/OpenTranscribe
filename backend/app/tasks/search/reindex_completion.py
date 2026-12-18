@@ -6,8 +6,8 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
-from app.core.constants import NOTIFICATION_TYPE_REINDEX_COMPLETE
-from app.core.constants import NOTIFICATION_TYPE_REINDEX_PROGRESS
+from app.core.constants.notifications import NOTIFICATION_TYPE_REINDEX_COMPLETE
+from app.core.constants.notifications import NOTIFICATION_TYPE_REINDEX_PROGRESS
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.search.chunk_index_topology import all_alias
 from app.services.search.reindex_cancel import clear_cancel

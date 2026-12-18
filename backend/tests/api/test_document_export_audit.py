@@ -13,7 +13,7 @@ from fixtures.redaction_export_world import make_redactable_file
 from app.auth.audit import audit_logger
 from app.auth.audit_events import TENANT_SCOPE_PERSONAL
 from app.auth.audit_events import AuditEventType
-from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
 from app.services.audit import content_audit
 from app.services.system.system_settings_service import set_setting
 

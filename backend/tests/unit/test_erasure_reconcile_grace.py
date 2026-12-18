@@ -8,7 +8,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
+from app.core.constants.privacy import GDPR_SELF_ERASURE_ENABLED_KEY
 from app.services.privacy import erasure_ledger_service as ledger
 from app.services.privacy import gdpr_erasure_service
 from app.services.privacy import scheduled_erasure_service as executor

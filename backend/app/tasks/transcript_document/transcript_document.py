@@ -23,7 +23,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
-from app.core.constants import DOCUMENT_EXPORT_SOFT_TIME_LIMIT_S
+from app.core.constants.transcript_document import DOCUMENT_EXPORT_SOFT_TIME_LIMIT_S
 from app.core.queues import DownloadPriority
 from app.db.session_utils import session_scope
 from app.schemas.transcript_export import TranscriptDocumentExportRequest

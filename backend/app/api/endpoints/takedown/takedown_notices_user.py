@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.api.deps_context import get_current_context
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
-from app.core.constants import TAKEDOWN_OWNER_READ_RATE_LIMIT
+from app.core.constants.takedown import TAKEDOWN_OWNER_READ_RATE_LIMIT
 from app.db.base import get_db
 from app.schemas.takedown_notice import OwnerTakedownList
 from app.services.access.request_context import RequestContext

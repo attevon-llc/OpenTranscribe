@@ -18,7 +18,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_MEDIUM
 from app.db.base import get_db
 from app.models.media import MediaFile
 from app.models.speaker import Speaker

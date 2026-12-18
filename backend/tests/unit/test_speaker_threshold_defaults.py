@@ -15,7 +15,7 @@ import textwrap
 
 import pytest
 
-from app.core import constants
+import app.core.constants.speaker_matching as speaker_matching_constants
 
 # (module, qualified function name, parameter, pinned value, constant it must be spelled as)
 _SITES = [
@@ -73,10 +73,12 @@ _IDS = [f"{s[0].rsplit('.', 1)[-1]}.{s[1]}" for s in _SITES]
 
 
 def _constant(name: str) -> float:
-    # The profile threshold lives beside the profile kNN code, the rest in core.constants.
+    # The profile threshold lives beside the profile kNN code, the rest in core.constants.speaker_matching.
     from app.services.opensearch_service import profiles
 
-    value: float = getattr(constants if hasattr(constants, name) else profiles, name)
+    value: float = getattr(
+        speaker_matching_constants if hasattr(speaker_matching_constants, name) else profiles, name
+    )
     return value
 
 

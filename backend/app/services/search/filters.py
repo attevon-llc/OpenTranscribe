@@ -10,7 +10,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import FILE_TYPE_MIME_PREFIXES
+from app.core.constants.files import FILE_TYPE_MIME_PREFIXES
 from app.db.session_utils import end_read_transaction
 from app.db.session_utils import session_or_own
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause

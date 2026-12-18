@@ -128,7 +128,7 @@ def export_audit_logs(
     from app.auth.audit_events import AuditEventType
     from app.auth.audit_events import AuditOutcome
     from app.auth.audit_query import query_audit_logs
-    from app.core.constants import AUDIT_EXPORT_MAX_ROWS
+    from app.core.constants.audit import AUDIT_EXPORT_MAX_ROWS
     from app.middleware.audit import get_request_context
 
     if export_format not in ("csv", "json"):

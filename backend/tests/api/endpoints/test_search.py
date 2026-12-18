@@ -181,7 +181,7 @@ class TestSearchParameterContract:
     def test_a_page_size_above_the_cap_is_422(self, client, user_token_headers):
         """An unbounded page size is a cheap way to pull the whole index in one
         request; the cap is the control."""
-        from app.core.constants import SEARCH_MAX_PAGE_SIZE
+        from app.core.constants.search import SEARCH_MAX_PAGE_SIZE
 
         response = client.get(
             SEARCH_PATH,

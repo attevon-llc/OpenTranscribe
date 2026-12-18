@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.audit_events import AuditEventType
 from app.core.config import settings
-from app.core.constants import GDPR_REMOVED_MEMBER_GRACE_DAYS_KEY
+from app.core.constants.privacy import GDPR_REMOVED_MEMBER_GRACE_DAYS_KEY
 from app.models.erasure import ErasureLedgerEntry
 from app.models.media import MediaFile
 from app.models.user import User

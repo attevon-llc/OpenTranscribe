@@ -22,8 +22,8 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
-from app.core.constants import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
-from app.core.constants import DEFAULT_VIDEO_QUALITY
+from app.core.constants.media_sources import DEFAULT_VIDEO_QUALITY
+from app.core.constants.tags import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
 
 _BASE = "/api/user-settings"
 

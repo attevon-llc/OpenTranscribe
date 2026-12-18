@@ -14,6 +14,11 @@ findings are noise rather than debt. A reviewed false positive goes into
 ``[framework-dispatch]`` or ``[operator-entrypoint]`` plus a written reason (enforced by ``whitelist_problems``); that file is passed to
 vulture as an extra path so its names count as used.
 
+A whitelisted name must still be needed. A second run leaves the whitelist out, and a name in
+it that vulture then does not report (deleted, renamed, or called by now) is a stale entry,
+``scripts/guards/vulture_whitelist.py::whitelist::<name>``: delete the line. The stale names
+found when this check landed are in ``baselines/vulture_whitelist_stale.txt``.
+
 Findings that existed when the guard landed live in ``baselines/vulture.txt`` as
 ``path::kind::name``; the file can only shrink (see ``_baseline.py``). Any vulture failure,
 a version other than the pinned one, or an unparsable file fails closed (exit 2).
@@ -32,7 +37,11 @@ import _baseline
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = REPO_ROOT / 'scripts' / 'guards' / 'baselines' / 'vulture.txt'
+STALE_BASELINE_PATH = REPO_ROOT / 'scripts' / 'guards' / 'baselines' / 'vulture_whitelist_stale.txt'
 WHITELIST = 'scripts/guards/vulture_whitelist.py'
+#: The whitelist sits under the ``scripts`` target, so leaving it out takes an exclude pattern.
+WHITELIST_GLOB = '*/guards/vulture_whitelist.py'
+STALE_KIND = 'whitelist'
 TARGETS = ('backend/app', 'backend/scripts', 'scripts', '.claude/skills', 'engine/crates')
 # Generated code: grpcio-tools stubs (scripts/gen-engine-proto.sh) define servicers and
 # registration helpers that are dispatched by gRPC, never called by name in this tree.
@@ -52,7 +61,7 @@ TAGS = (
     '[operator-entrypoint]',
 )
 _MIN_REASON_CHARS = 20
-_ENTRY = re.compile(r'^\s*_\.\w+,\s*$')
+_ENTRY = re.compile(r'^\s*_\.(\w+),\s*$')
 KINDS = frozenset({'function', 'method', 'class', 'import'})
 _FINDING = re.compile(r"^(?P<path>.+?):(?P<line>\d+): unused (?P<kind>[\w ]+?) '(?P<name>.+)' \(")
 
@@ -115,13 +124,14 @@ def _tagged_reason(comment: str) -> str | None:
     return None
 
 
-def findings(root: Path) -> dict[str, int]:
-    """Map ``path::kind::name`` to its occurrence count, class-body fields excluded."""
+def _scan(root: Path, *, whitelist: bool) -> list[tuple[str, str, str]]:
+    """Every vulture finding as (path, kind, name), with or without the whitelist counted."""
     targets = [t for t in TARGETS if (root / t).is_dir()]
     if not targets:
         msg = f'none of the scan targets {TARGETS} exist under {root}'
         raise _baseline.ScanError(msg)
-    extra = [WHITELIST] if (root / WHITELIST).is_file() else []
+    extra = [WHITELIST] if whitelist and (root / WHITELIST).is_file() else []
+    exclude = EXCLUDE if whitelist else (*EXCLUDE, WHITELIST_GLOB)
     proc = _vulture(
         root,
         *targets,
@@ -131,20 +141,27 @@ def findings(root: Path) -> dict[str, int]:
         '--ignore-decorators',
         IGNORE_DECORATORS,
         '--exclude',
-        ','.join(EXCLUDE),
+        ','.join(exclude),
     )
     if proc.returncode not in (0, 3):
         msg = (
             f'vulture failed (exit {proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}'
         )
         raise _baseline.ScanError(msg)
-    found: dict[str, int] = {}
+    found: list[tuple[str, str, str]] = []
     for raw in proc.stdout.splitlines():
         match = _FINDING.match(raw)
         if match is None:
             msg = f'unrecognised vulture output: {raw!r}'
             raise _baseline.ScanError(msg)
-        path, kind, name = Path(match['path']).as_posix(), match['kind'], match['name']
+        found.append((Path(match['path']).as_posix(), match['kind'], match['name']))
+    return found
+
+
+def findings(root: Path) -> dict[str, int]:
+    """Map ``path::kind::name`` to its occurrence count, class-body fields excluded."""
+    found: dict[str, int] = {}
+    for path, kind, name in _scan(root, whitelist=True):
         if path == WHITELIST or kind not in KINDS:
             continue
         key = f'{path}::{kind}::{name}'
@@ -152,9 +169,42 @@ def findings(root: Path) -> dict[str, int]:
     return found
 
 
+def stale_whitelist(root: Path) -> dict[str, int]:
+    """Map ``<whitelist>::whitelist::<name>`` to 1 for each entry vulture no longer needs.
+
+    An entry is needed while vulture, run without the whitelist, reports its name as unused
+    (any kind: a whitelisted attribute or property counts too).
+    """
+    path = root / WHITELIST
+    if not path.is_file():
+        return {}
+    lines = path.read_text(encoding='utf-8').splitlines()
+    names = {match[1] for line in lines if (match := _ENTRY.match(line))}
+    reported = {name for _, _, name in _scan(root, whitelist=False)}
+    return {f'{WHITELIST}::{STALE_KIND}::{name}': 1 for name in sorted(names - reported)}
+
+
+def _check(
+    args: argparse.Namespace, path: Path, found: dict[str, int], unit: str
+) -> list[str] | None:
+    """Compare one set of findings with its baseline (tightened on request); None = unusable."""
+    try:
+        baseline = _baseline.load_baseline(args, path)
+    except ValueError as exc:
+        sys.stderr.write(f'ERROR: {exc}\n')
+        return None
+    errors: list[str] = _baseline.compare(found, baseline, unit=unit)
+    if args.tighten:
+        changed = _baseline.tighten(path, found, baseline) if path.exists() else 0
+        sys.stderr.write(f'tightened {changed} baseline line(s) of {path.name}\n')
+        errors = [e for e in errors if 'new violation' in e or 'grew past' in e]
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline', type=Path, default=BASELINE_PATH)
+    parser.add_argument('--stale-baseline', type=Path, default=STALE_BASELINE_PATH)
     parser.add_argument('--tighten', action='store_true', help='Lower baseline values, drop stale.')
     parser.add_argument('--root', type=Path, default=REPO_ROOT)
     _baseline.add_baseline_args(parser)
@@ -163,6 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         check_vulture_version(args.root)
         found = findings(args.root)
+        stale = stale_whitelist(args.root)
     except (_baseline.ScanError, SyntaxError, OSError) as exc:
         sys.stderr.write(f'ERROR: {exc}\n')
         return 2
@@ -176,16 +227,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.write_baseline:
         code: int = _baseline.run_write_baseline(args, args.baseline, found)
         return code
-    try:
-        baseline = _baseline.load_baseline(args, args.baseline)
-    except ValueError as exc:
-        sys.stderr.write(f'ERROR: {exc}\n')
+    errors = _check(args, args.baseline, found, 'finding(s)')
+    stale_errors = _check(args, args.stale_baseline, stale, 'stale whitelist entry')
+    if errors is None or stale_errors is None:
         return 2
-    errors = _baseline.compare(found, baseline, unit='finding(s)')
-    if args.tighten:
-        changed = _baseline.tighten(args.baseline, found, baseline) if args.baseline.exists() else 0
-        sys.stderr.write(f'tightened {changed} baseline line(s)\n')
-        errors = [e for e in errors if 'new violation' in e or 'grew past' in e]
     if errors:
         sys.stderr.write(
             'ERROR: unused code. Delete it, or if a framework calls it by name add it to '
@@ -193,8 +238,14 @@ def main(argv: list[str] | None = None) -> int:
         )
         for e in errors:
             sys.stderr.write(f'  {e}\n')
-        return 1
-    return 0
+    if stale_errors:
+        sys.stderr.write(
+            f'ERROR: stale entry in {WHITELIST}: vulture does not report the name without the '
+            'whitelist, so the line hides nothing. Delete it.\n'
+        )
+        for e in stale_errors:
+            sys.stderr.write(f'  {e}\n')
+    return 1 if errors or stale_errors else 0
 
 
 if __name__ == '__main__':

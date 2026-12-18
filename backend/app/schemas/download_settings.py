@@ -9,11 +9,11 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
-from app.core.constants import AUDIO_QUALITY_OPTIONS
-from app.core.constants import DEFAULT_AUDIO_ONLY
-from app.core.constants import DEFAULT_AUDIO_QUALITY
-from app.core.constants import DEFAULT_VIDEO_QUALITY
-from app.core.constants import VIDEO_QUALITY_OPTIONS
+from app.core.constants.media_sources import AUDIO_QUALITY_OPTIONS
+from app.core.constants.media_sources import DEFAULT_AUDIO_ONLY
+from app.core.constants.media_sources import DEFAULT_AUDIO_QUALITY
+from app.core.constants.media_sources import DEFAULT_VIDEO_QUALITY
+from app.core.constants.media_sources import VIDEO_QUALITY_OPTIONS
 
 
 class DownloadSettings(BaseModel):

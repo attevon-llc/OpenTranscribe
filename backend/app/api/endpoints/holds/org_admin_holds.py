@@ -40,7 +40,7 @@ from app.api.endpoints.organizations.org_admin import org_id_of
 from app.api.rate_limit import get_search_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
-from app.core.constants import ORG_HOLD_RATE_LIMIT
+from app.core.constants.holds import ORG_HOLD_RATE_LIMIT
 from app.db.base import get_db
 from app.models.content_hold import ContentHold
 from app.schemas.content_hold import AdminFileSearchResult

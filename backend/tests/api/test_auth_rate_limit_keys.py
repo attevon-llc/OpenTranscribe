@@ -21,7 +21,7 @@ from starlette.testclient import TestClient
 from app.api.rate_limit import limiter
 from app.auth.token_service import token_service
 from app.core.config import settings
-from app.core.constants import LOGIN_IP_BACKSTOP_MULTIPLIER
+from app.core.constants.auth import LOGIN_IP_BACKSTOP_MULTIPLIER
 
 LIMIT = settings.RATE_LIMIT_AUTH_PER_MINUTE
 

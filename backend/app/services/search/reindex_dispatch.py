@@ -40,7 +40,7 @@ import enum
 import logging
 from typing import TYPE_CHECKING
 
-from app.core.constants import TRANSCRIPT_REINDEX_DEBOUNCE_SECONDS
+from app.core.constants.search import TRANSCRIPT_REINDEX_DEBOUNCE_SECONDS
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

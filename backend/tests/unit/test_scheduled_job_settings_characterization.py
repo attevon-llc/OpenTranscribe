@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.core import constants as app_constants
+import app.core.constants.auth as auth_constants
+import app.core.constants.backup as backup_constants
+import app.core.constants.watch_sources as watch_sources_constants
 from app.services.auth import directory_sync_service
 from app.services.backup import backup_config
 from app.services.system import system_settings_service
@@ -33,19 +35,19 @@ _BOOL_SERVICES = [
     pytest.param(
         lambda db: backup_config.get_settings(db)["enabled"],
         "backup.enabled",
-        app_constants.DEFAULT_BACKUP_ENABLED,
+        backup_constants.DEFAULT_BACKUP_ENABLED,
         id="backup",
     ),
     pytest.param(
         lambda db: directory_sync_service.get_settings(db)["enabled"],
         "directory_sync.enabled",
-        app_constants.DEFAULT_DIRECTORY_SYNC_ENABLED,
+        auth_constants.DEFAULT_DIRECTORY_SYNC_ENABLED,
         id="directory_sync",
     ),
     pytest.param(
         lambda db: watch_settings_service.get_global_settings(db)["enabled"],
         "watch.enabled",
-        app_constants.DEFAULT_WATCH_ENABLED,
+        watch_sources_constants.DEFAULT_WATCH_ENABLED,
         id="watch",
     ),
 ]
@@ -54,19 +56,19 @@ _INT_SERVICES = [
     pytest.param(
         lambda db: backup_config.get_settings(db)["retention_daily"],
         "backup.retention_daily",
-        app_constants.DEFAULT_BACKUP_RETENTION_DAILY,
+        backup_constants.DEFAULT_BACKUP_RETENTION_DAILY,
         id="backup",
     ),
     pytest.param(
         lambda db: directory_sync_service.get_settings(db)["max_disables_per_run"],
         "directory_sync.max_disables_per_run",
-        app_constants.DEFAULT_DIRECTORY_SYNC_MAX_DISABLES_PER_RUN,
+        auth_constants.DEFAULT_DIRECTORY_SYNC_MAX_DISABLES_PER_RUN,
         id="directory_sync",
     ),
     pytest.param(
         lambda db: watch_settings_service.get_global_settings(db)["file_stability_seconds"],
         "watch.file_stability_seconds",
-        app_constants.DEFAULT_WATCH_FILE_STABILITY_SECONDS,
+        watch_sources_constants.DEFAULT_WATCH_FILE_STABILITY_SECONDS,
         id="watch",
     ),
 ]

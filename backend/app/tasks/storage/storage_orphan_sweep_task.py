@@ -38,7 +38,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.config import settings
-from app.core.constants import NOTIFICATION_TYPE_DATA_INTEGRITY_COMPLETE
+from app.core.constants.notifications import NOTIFICATION_TYPE_DATA_INTEGRITY_COMPLETE
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
 from app.tasks.search.opensearch_integrity_task import _exceeds_delete_ratio

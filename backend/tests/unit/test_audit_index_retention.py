@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from opensearchpy.exceptions import TransportError
 
-from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
+from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 from app.services.audit import audit_index_retention as air
 
 NOW = datetime(2026, 12, 9, tzinfo=UTC)

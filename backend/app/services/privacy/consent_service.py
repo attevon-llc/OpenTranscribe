@@ -21,7 +21,7 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.services.live import voiceprint_events
 from app.services.privacy import consent_record_queries as queries
@@ -100,7 +100,7 @@ def notice_for_file_grant(db: Session, ref: NoticeRef | None) -> Notice | None:
     settings = read_privacy_settings(db)
     if ref is not None:
         return require_current(db, str(settings.get(d.PRIVACY_UPLOAD_NOTICE_KEY_KEY)), ref)
-    if settings.get(constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY):
+    if settings.get(privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY):
         raise ConsentNoticeRequiredError(d.PRIVACY_UPLOAD_NOTICE_KEY_KEY)
     return None
 

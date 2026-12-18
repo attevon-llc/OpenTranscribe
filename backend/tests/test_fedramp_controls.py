@@ -393,7 +393,7 @@ class TestAuditLogQueryExportAU6:
         import pytest
 
         from app.core.config import Settings
-        from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
+        from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 
         assert Settings().AUDIT_LOG_RETENTION_DAYS == 0
         assert AUDIT_RETENTION_FLOOR_DAYS >= 365

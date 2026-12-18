@@ -29,8 +29,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from app.auth.roles import ELEVATED_ROLES
-from app.core.constants import ASR_CLOUD_PROVIDERS_FOR_USERS_KEY
-from app.core.constants import ASR_USERS_OWN_KEYS_KEY
+from app.core.constants.asr import ASR_CLOUD_PROVIDERS_FOR_USERS_KEY
+from app.core.constants.asr import ASR_USERS_OWN_KEYS_KEY
 from app.core.exceptions import ConflictError
 from app.services.system import system_settings_service
 

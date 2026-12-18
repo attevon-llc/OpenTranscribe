@@ -19,7 +19,7 @@ import pytest
 from fixtures.fake_tagging_store import FakeTaggingStore
 from fixtures.fake_tagging_store import install
 
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.models.media import MediaFile
 from app.services.takedown import media_revocation
 from app.services.takedown import media_revocation_cache as cache

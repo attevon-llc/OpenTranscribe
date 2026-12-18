@@ -30,8 +30,8 @@ from typing import Any
 import pytest
 import yaml
 
-from app.core.constants import AUDIT_SPOOL_MAX_OVERFLOW
-from app.core.constants import AUDIT_SPOOL_POOL_SIZE
+from app.core.constants.audit import AUDIT_SPOOL_MAX_OVERFLOW
+from app.core.constants.audit import AUDIT_SPOOL_POOL_SIZE
 
 _REPO = Path(__file__).resolve().parents[3]
 _COMPOSE = _REPO / "docker-compose.yml"

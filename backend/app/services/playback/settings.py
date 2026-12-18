@@ -14,7 +14,7 @@ from typing import cast
 
 from sqlalchemy.orm import Session
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.services.playback.decision import VideoTranscode
 from app.services.system import system_settings_service
 from app.services.system.scheduled_job_settings import int_value
@@ -38,17 +38,17 @@ class PlaybackSettings:
 
 def _video_transcode(raw: str | None) -> VideoTranscode:
     value = (raw or "").strip().lower()
-    if value in constants.PLAYBACK_VIDEO_TRANSCODE_MODES:
+    if value in playback_constants.PLAYBACK_VIDEO_TRANSCODE_MODES:
         return cast(VideoTranscode, value)
-    return cast(VideoTranscode, constants.DEFAULT_PLAYBACK_VIDEO_TRANSCODE)
+    return cast(VideoTranscode, playback_constants.DEFAULT_PLAYBACK_VIDEO_TRANSCODE)
 
 
 def _video_encoder(raw: str | None) -> str:
     value = (raw or "").strip().lower()
     return (
         value
-        if value in constants.PLAYBACK_VIDEO_ENCODERS
-        else constants.DEFAULT_PLAYBACK_VIDEO_ENCODER
+        if value in playback_constants.PLAYBACK_VIDEO_ENCODERS
+        else playback_constants.DEFAULT_PLAYBACK_VIDEO_ENCODER
     )
 
 
@@ -56,17 +56,17 @@ def _storage_mode(raw: str | None) -> str:
     value = (raw or "").strip().lower()
     return (
         value
-        if value in constants.PLAYBACK_STORAGE_MODES
-        else constants.DEFAULT_PLAYBACK_STORAGE_MODE
+        if value in playback_constants.PLAYBACK_STORAGE_MODES
+        else playback_constants.DEFAULT_PLAYBACK_STORAGE_MODE
     )
 
 
 def _max_height(vals: dict[str, str | None]) -> int:
-    height = int_value(vals, KEY_MAX_HEIGHT, constants.DEFAULT_PLAYBACK_MAX_HEIGHT)
+    height = int_value(vals, KEY_MAX_HEIGHT, playback_constants.DEFAULT_PLAYBACK_MAX_HEIGHT)
     return (
         height
-        if height in constants.PLAYBACK_MAX_HEIGHTS
-        else constants.DEFAULT_PLAYBACK_MAX_HEIGHT
+        if height in playback_constants.PLAYBACK_MAX_HEIGHTS
+        else playback_constants.DEFAULT_PLAYBACK_MAX_HEIGHT
     )
 
 
@@ -99,9 +99,9 @@ def update_settings(
             ``PLAYBACK_MAX_HEIGHTS`` / ``PLAYBACK_VIDEO_ENCODERS`` / ``PLAYBACK_STORAGE_MODES``.
     """
     if video_transcode is not None:
-        if video_transcode not in constants.PLAYBACK_VIDEO_TRANSCODE_MODES:
+        if video_transcode not in playback_constants.PLAYBACK_VIDEO_TRANSCODE_MODES:
             raise ValueError(
-                f"video_transcode must be one of {constants.PLAYBACK_VIDEO_TRANSCODE_MODES}"
+                f"video_transcode must be one of {playback_constants.PLAYBACK_VIDEO_TRANSCODE_MODES}"
             )
         system_settings_service.set_setting(
             db,
@@ -110,14 +110,16 @@ def update_settings(
             "Play videos the browser cannot decode: auto (transcode) or off (sound only)",
         )
     if max_height is not None:
-        if max_height not in constants.PLAYBACK_MAX_HEIGHTS:
-            raise ValueError(f"max_height must be one of {constants.PLAYBACK_MAX_HEIGHTS}")
+        if max_height not in playback_constants.PLAYBACK_MAX_HEIGHTS:
+            raise ValueError(f"max_height must be one of {playback_constants.PLAYBACK_MAX_HEIGHTS}")
         system_settings_service.set_setting(
             db, KEY_MAX_HEIGHT, max_height, "Tallest transcoded playback picture, in pixels"
         )
     if video_encoder is not None:
-        if video_encoder not in constants.PLAYBACK_VIDEO_ENCODERS:
-            raise ValueError(f"video_encoder must be one of {constants.PLAYBACK_VIDEO_ENCODERS}")
+        if video_encoder not in playback_constants.PLAYBACK_VIDEO_ENCODERS:
+            raise ValueError(
+                f"video_encoder must be one of {playback_constants.PLAYBACK_VIDEO_ENCODERS}"
+            )
         system_settings_service.set_setting(
             db,
             KEY_VIDEO_ENCODER,
@@ -125,8 +127,10 @@ def update_settings(
             "Playback video encoder: auto (NVENC while a hardware session is free) or cpu",
         )
     if storage_mode is not None:
-        if storage_mode not in constants.PLAYBACK_STORAGE_MODES:
-            raise ValueError(f"storage_mode must be one of {constants.PLAYBACK_STORAGE_MODES}")
+        if storage_mode not in playback_constants.PLAYBACK_STORAGE_MODES:
+            raise ValueError(
+                f"storage_mode must be one of {playback_constants.PLAYBACK_STORAGE_MODES}"
+            )
         system_settings_service.set_setting(
             db,
             KEY_STORAGE_MODE,

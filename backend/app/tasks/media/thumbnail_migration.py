@@ -24,7 +24,7 @@ from typing import Any
 from typing import NotRequired
 from typing import TypedDict
 
-from app.core import constants
+import app.core.constants.media as media_constants
 from app.core.celery import celery_app
 from app.core.exceptions import StorageError
 from app.core.queues import CPUPriority
@@ -140,7 +140,7 @@ def migrate_thumbnails_to_webp(self: Any, batch_size: int = 20, after_id: int = 
                 f"{summary['files_skipped']} skipped, {summary['files_failed']} failed."
             )
             _mark_pass_done(
-                constants.THUMBNAIL_WEBP_MIGRATION_DONE_KEY,
+                media_constants.THUMBNAIL_WEBP_MIGRATION_DONE_KEY,
                 "One-time JPEG to WebP thumbnail migration reached the end of the library",
             )
 
@@ -332,7 +332,7 @@ def backfill_missing_thumbnails(self: Any, after_id: int = 0, batch_size: int = 
         )
     else:
         _mark_pass_done(
-            constants.THUMBNAIL_BACKFILL_DONE_KEY,
+            media_constants.THUMBNAIL_BACKFILL_DONE_KEY,
             "One-time missing-thumbnail backfill reached the end of the library",
         )
     return {"dispatched": len(batch), "has_more": has_more, "last_id": last_id}

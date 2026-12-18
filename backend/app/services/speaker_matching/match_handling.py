@@ -11,7 +11,7 @@ import numpy as np
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_MEDIUM
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.embeddings import embedding_mode_service

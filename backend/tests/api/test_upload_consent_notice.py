@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from fastapi import status
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.models.media import MediaFile
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
@@ -58,7 +58,9 @@ def _records(db, file_uuid: str) -> list[VoiceprintConsentRecord]:
 
 def _require(db, on: bool) -> None:
     upsert_system_setting(
-        db, constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, "true" if on else "false"
+        db,
+        privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
+        "true" if on else "false",
     )
 
 

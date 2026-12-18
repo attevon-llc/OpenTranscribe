@@ -48,7 +48,7 @@ from starlette.types import Scope
 from starlette.types import Send
 
 from app.core.config import settings
-from app.core.constants import MAX_AVATAR_SIZE
+from app.core.constants.speakers import MAX_AVATAR_SIZE
 from app.core.exceptions import DomainError
 
 #: Allowance on top of a file ceiling for the multipart envelope: boundaries, part

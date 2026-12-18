@@ -18,8 +18,8 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from app.core.celery import celery_app
-from app.core.constants import NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_COMPLETE
-from app.core.constants import NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_PROGRESS
+from app.core.constants.notifications import NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_COMPLETE
+from app.core.constants.notifications import NOTIFICATION_TYPE_ATTRIBUTE_MIGRATION_PROGRESS
 from app.core.pipeline_constants import FILES_PER_BATCH_TASK
 from app.core.queues import CPUPriority
 from app.core.queues import GPUPriority

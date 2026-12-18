@@ -15,9 +15,9 @@ import uuid as uuid_pkg
 import pytest
 from fastapi import status
 
+import app.core.constants.privacy as privacy_constants
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
-from app.core import constants
 from app.core import redaction_defaults
 from app.core.capabilities import COMMUNITY_CAPABILITIES
 from app.core.capabilities import reset_capability_resolver
@@ -269,7 +269,7 @@ def test_a_patch_persists_and_is_partial(client, gov, db_session):
 
 
 def test_a_switch_the_operator_turned_off_cannot_be_turned_on_here(client, gov, db_session):
-    upsert_system_setting(db_session, constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
+    upsert_system_setting(db_session, privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
     db_session.commit()
     with gov.acting_as(gov.admin):
         patched = client.patch(POLICY, json={"voiceprint_matching_enabled": True})

@@ -18,7 +18,7 @@ from http import HTTPStatus
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.constants import SUPPORT_ACCESS_PENDING_EXPIRY_HOURS
+from app.core.constants.access import SUPPORT_ACCESS_PENDING_EXPIRY_HOURS
 from app.core.exceptions import DomainError
 from app.core.exceptions import domain_error_for_status
 from app.models.organization import Organization

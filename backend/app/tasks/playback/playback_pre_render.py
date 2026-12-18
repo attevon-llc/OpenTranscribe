@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
@@ -38,16 +38,18 @@ logger = logging.getLogger(__name__)
     priority=CPUPriority.MAINTENANCE,
     acks_late=True,
     reject_on_worker_lost=True,
-    max_retries=constants.PLAYBACK_PRE_RENDER_MAX_POLLS,
+    max_retries=playback_constants.PLAYBACK_PRE_RENDER_MAX_POLLS,
 )
 def pre_render_playback(self: Any, file_uuid: str) -> dict[str, Any]:
     """Take one step toward the stored render of ``file_uuid``; retry while it is pending."""
     try:
         outcome = pre_render_service.advance(file_uuid)
     except engine_playback.PlaybackUnavailableError as exc:
-        raise self.retry(countdown=constants.PLAYBACK_PRE_RENDER_POLL_SECONDS, exc=exc) from exc
+        raise self.retry(
+            countdown=playback_constants.PLAYBACK_PRE_RENDER_POLL_SECONDS, exc=exc
+        ) from exc
     if outcome.step is pre_render_service.Step.PENDING:
-        raise self.retry(countdown=constants.PLAYBACK_PRE_RENDER_POLL_SECONDS)
+        raise self.retry(countdown=playback_constants.PLAYBACK_PRE_RENDER_POLL_SECONDS)
     if outcome.step is pre_render_service.Step.FAILED:
         logger.warning("The engine could not pre-render file %s", file_uuid)
     return {"status": outcome.step.value, "segments": outcome.total}
@@ -55,7 +57,7 @@ def pre_render_playback(self: Any, file_uuid: str) -> dict[str, Any]:
 
 @celery_app.task(name="media.backfill_pre_render_playback")
 def backfill_pre_render_playback(
-    batch_size: int = constants.PLAYBACK_PRE_RENDER_BACKFILL_BATCH, after_id: int = 0
+    batch_size: int = playback_constants.PLAYBACK_PRE_RENDER_BACKFILL_BATCH, after_id: int = 0
 ) -> dict[str, int]:
     """Queue the renders of one batch of files, then chain the next batch."""
     with session_scope() as db:

@@ -26,7 +26,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
@@ -86,7 +86,7 @@ def _switch_off(db, user) -> None:
     db.add(
         UserSetting(
             user_id=user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )

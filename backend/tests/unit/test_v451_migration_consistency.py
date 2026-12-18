@@ -48,12 +48,16 @@ def test_vendor_neutral():
 
 
 def test_frozen_retention_numbers_match_the_constants():
-    from app.core import constants
+    import app.core.constants.accounts as accounts_constants
 
     m = _module()
-    assert m.DEFAULT_RETENTION_DAYS == constants.DEFAULT_LEGAL_ACCEPTANCE_RETENTION_DAYS == 2190
-    assert m.MIN_RETENTION_DAYS == constants.MIN_LEGAL_ACCEPTANCE_RETENTION_DAYS == 365
-    assert constants.LEGAL_ACCEPTANCE_RETENTION_DAYS_KEY in m.UPGRADE_SQL
+    assert (
+        m.DEFAULT_RETENTION_DAYS
+        == accounts_constants.DEFAULT_LEGAL_ACCEPTANCE_RETENTION_DAYS
+        == 2190
+    )
+    assert m.MIN_RETENTION_DAYS == accounts_constants.MIN_LEGAL_ACCEPTANCE_RETENTION_DAYS == 365
+    assert accounts_constants.LEGAL_ACCEPTANCE_RETENTION_DAYS_KEY in m.UPGRADE_SQL
 
 
 def test_live_schema_has_the_survival_rule(db_session):

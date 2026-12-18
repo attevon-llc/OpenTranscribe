@@ -15,7 +15,7 @@ import math
 import time
 import uuid
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.core.config import settings
 from app.db.session_utils import session_scope
 from app.engine_client import playback as engine_playback
@@ -36,8 +36,8 @@ def segment_bound(duration: float | None) -> int:
     between the stored and the engine's duration.
     """
     if not duration or duration <= 0:
-        return constants.PLAYBACK_UNKNOWN_DURATION_SEGMENTS
-    return math.ceil(duration / constants.PLAYBACK_SEGMENT_SECONDS) + 1
+        return playback_constants.PLAYBACK_UNKNOWN_DURATION_SEGMENTS
+    return math.ceil(duration / playback_constants.PLAYBACK_SEGMENT_SECONDS) + 1
 
 
 def _spec(token: tokens.PlaybackToken, storage_path: str) -> engine_playback.SessionSpec:

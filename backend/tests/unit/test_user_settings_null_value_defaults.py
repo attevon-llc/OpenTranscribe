@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from app.core.constants import DEFAULT_REPETITION_PENALTY
-from app.core.constants import DEFAULT_VAD_MIN_SILENCE_MS
-from app.core.constants import DEFAULT_VAD_THRESHOLD
+from app.core.constants.transcription import DEFAULT_REPETITION_PENALTY
+from app.core.constants.transcription import DEFAULT_VAD_MIN_SILENCE_MS
+from app.core.constants.transcription import DEFAULT_VAD_THRESHOLD
 from app.core.languages import DEFAULT_SOURCE_LANGUAGE
 from app.models import UserSetting
 from app.tasks.transcription.user_settings import _get_user_language_settings

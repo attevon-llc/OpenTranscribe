@@ -43,7 +43,7 @@ from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.config import settings
-from app.core.constants import SESSION_CAP_EVICTION_BATCH_LIMIT
+from app.core.constants.auth import SESSION_CAP_EVICTION_BATCH_LIMIT
 from app.core.db_overload import database_unreachable
 from app.core.db_overload import reraise_db_overload
 from app.core.env import testing_mode

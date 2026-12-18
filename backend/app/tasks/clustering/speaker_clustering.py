@@ -7,9 +7,9 @@ from typing import Any
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
-from app.core.constants import NOTIFICATION_TYPE_CLUSTERING_COMPLETE
-from app.core.constants import NOTIFICATION_TYPE_CLUSTERING_FILE_COMPLETE
-from app.core.constants import NOTIFICATION_TYPE_CLUSTERING_PROGRESS
+from app.core.constants.notifications import NOTIFICATION_TYPE_CLUSTERING_COMPLETE
+from app.core.constants.notifications import NOTIFICATION_TYPE_CLUSTERING_FILE_COMPLETE
+from app.core.constants.notifications import NOTIFICATION_TYPE_CLUSTERING_PROGRESS
 from app.core.enums import PostProcessingTask
 from app.core.queues import CPUPriority
 from app.core.queues import GPUPriority

@@ -13,8 +13,8 @@ import logging
 from typing import TYPE_CHECKING
 from typing import Any
 
-from app.core.constants import DEFAULT_DIARIZATION_SOURCE
-from app.core.constants import VALID_DIARIZATION_SOURCES
+from app.core.constants.diarization import DEFAULT_DIARIZATION_SOURCE
+from app.core.constants.diarization import VALID_DIARIZATION_SOURCES
 from app.core.request_scope import RequestScope
 from app.services.transcription.pipeline_plan import DiarizerConfigInfo
 from app.services.transcription.pipeline_plan import PipelinePlan

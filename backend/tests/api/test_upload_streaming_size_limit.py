@@ -233,7 +233,7 @@ class TestOverHttp:
 class TestAvatarStreamingLimit:
     @pytest.mark.asyncio
     async def test_an_oversized_avatar_is_cut_off_mid_stream(self):
-        from app.core.constants import MAX_AVATAR_SIZE
+        from app.core.constants.speakers import MAX_AVATAR_SIZE
 
         source = _ChunkSource(total=50 * 1024 * 1024)
         downstream, status_code = await _run(

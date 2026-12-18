@@ -15,10 +15,10 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from app.core.constants import DEFAULT_GARBAGE_CLEANUP_ENABLED
-from app.core.constants import DEFAULT_GARBAGE_CLEANUP_THRESHOLD
-from app.core.constants import DEFAULT_TRANSCRIPTION_FAIR_SHARE_THRESHOLD
-from app.core.constants import TRANSCRIPTION_FAIR_SHARE_THRESHOLD_KEY
+from app.core.constants.transcription import DEFAULT_GARBAGE_CLEANUP_ENABLED
+from app.core.constants.transcription import DEFAULT_GARBAGE_CLEANUP_THRESHOLD
+from app.core.constants.transcription import DEFAULT_TRANSCRIPTION_FAIR_SHARE_THRESHOLD
+from app.core.constants.transcription import TRANSCRIPTION_FAIR_SHARE_THRESHOLD_KEY
 from app.core.env import is_truthy
 from app.core.env import parse_bool
 from app.models.system_settings import SystemSettings
@@ -463,7 +463,7 @@ def get_retention_config(db: Session) -> dict:
         - last_run_deleted: int (files deleted in last run)
         - trash_retention_days: int (days a deleted file stays in the trash, issue #1101)
     """
-    from app.core.constants import TRASH_RETENTION_DAYS_KEY
+    from app.core.constants.trash import TRASH_RETENTION_DAYS_KEY
 
     row = _get_settings_map(
         db,
@@ -491,9 +491,9 @@ def get_retention_config(db: Session) -> dict:
 
 
 def _clamp_trash_days(raw: str | None) -> int:
-    from app.core.constants import DEFAULT_TRASH_RETENTION_DAYS
-    from app.core.constants import MAX_TRASH_RETENTION_DAYS
-    from app.core.constants import MIN_TRASH_RETENTION_DAYS
+    from app.core.constants.trash import DEFAULT_TRASH_RETENTION_DAYS
+    from app.core.constants.trash import MAX_TRASH_RETENTION_DAYS
+    from app.core.constants.trash import MIN_TRASH_RETENTION_DAYS
 
     days = _int_val(raw, DEFAULT_TRASH_RETENTION_DAYS)
     return max(MIN_TRASH_RETENTION_DAYS, min(MAX_TRASH_RETENTION_DAYS, days))
@@ -501,7 +501,7 @@ def _clamp_trash_days(raw: str | None) -> int:
 
 def get_trash_retention_days(db: Session) -> int:
     """Days a deleted file stays in the trash (issue #1101), clamped to the allowed range."""
-    from app.core.constants import TRASH_RETENTION_DAYS_KEY
+    from app.core.constants.trash import TRASH_RETENTION_DAYS_KEY
 
     return _clamp_trash_days(get_setting(db, TRASH_RETENTION_DAYS_KEY))
 
@@ -534,7 +534,7 @@ def update_retention_config(
     Returns:
         Updated retention configuration
     """
-    from app.core.constants import TRASH_RETENTION_DAYS_KEY
+    from app.core.constants.trash import TRASH_RETENTION_DAYS_KEY
 
     updates: dict[str, tuple[Any, str | None]] = {}
 

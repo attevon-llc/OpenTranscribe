@@ -38,9 +38,9 @@ from typing import TYPE_CHECKING
 from app.auth.service_accounts import is_undeliverable_address
 from app.auth.utils import mask_identifier as _mask_email
 from app.core.config import settings
-from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
-from app.core.constants import DEFAULT_AUTH_EMAIL_CONFIG_UUID
-from app.core.constants import DEFAULT_FRONTEND_URL
+from app.core.constants.auth import AUTH_EMAIL_CONFIG_SETTING_KEY
+from app.core.constants.auth import DEFAULT_AUTH_EMAIL_CONFIG_UUID
+from app.core.constants.auth import DEFAULT_FRONTEND_URL
 from app.core.exceptions import EmailDeliveryError
 from app.core.exceptions import EmailTransientError
 from app.services.watch_sources import watch_email_service

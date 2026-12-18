@@ -12,7 +12,7 @@ import contextlib
 import pytest
 from fixtures.media_rows import add_media_file
 
-from app.core.constants import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
+from app.core.constants.accounts import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
 

@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core.exceptions import DomainError
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
@@ -97,7 +97,7 @@ def test_the_owners_own_switch_turns_their_files_off_and_names_the_user_layer(
     db_session.add(
         UserSetting(
             user_id=normal_user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )
@@ -542,7 +542,7 @@ def test_machine_identity_clauses_select_exactly_the_off_scope_rows(
     db_session.add(
         UserSetting(
             user_id=normal_user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )

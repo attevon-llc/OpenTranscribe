@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.constants import DEFAULT_ASR_FAMILY
-from app.core.constants import VALID_ASR_FAMILIES
+from app.core.constants.asr import DEFAULT_ASR_FAMILY
+from app.core.constants.asr import VALID_ASR_FAMILIES
 from app.tasks.transcription.user_settings import _get_user_transcription_settings
 
 USER_URL = "/api/user-settings/transcription"

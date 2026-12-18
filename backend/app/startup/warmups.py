@@ -11,8 +11,8 @@ import logging
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
-from app.core.constants import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
-from app.core.constants import NEURAL_BOOTSTRAP_STARTUP_DELAY_SECONDS
+from app.core.constants.search import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
+from app.core.constants.search import NEURAL_BOOTSTRAP_STARTUP_DELAY_SECONDS
 
 logger = logging.getLogger(__name__)
 

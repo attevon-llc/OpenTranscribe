@@ -20,7 +20,7 @@ from unittest.mock import patch
 import pytest
 from fastapi import status
 
-from app.core.constants import FORCED_ALIGNMENT_SUPPORTED_LANGUAGES
+from app.core.constants.engine_roles import FORCED_ALIGNMENT_SUPPORTED_LANGUAGES
 from app.services.system.system_settings_service import get_setting
 
 _BASE = "/api/admin/engine-settings"

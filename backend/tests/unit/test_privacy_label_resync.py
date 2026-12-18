@@ -25,7 +25,7 @@ from typing import Any
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import CeleryQueues
@@ -406,7 +406,7 @@ def test_the_instance_switch_records_the_acting_administrator(
 
     write_privacy_settings(
         db_session,
-        {constants.PRIVACY_VOICEPRINT_MATCHING_KEY: False},
+        {privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY: False},
         actor_user_id=super_admin_user.id,
     )
     run_label_resync(db_session)

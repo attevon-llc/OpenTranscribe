@@ -5,7 +5,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
+from app.core.constants.tags import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
 from app.models.prompt import UserSetting
 from app.services.llm.auto_llm_settings import TOPIC_USER_KEY
 from app.services.llm.auto_llm_settings import resolve_auto_llm_flags

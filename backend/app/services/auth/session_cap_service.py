@@ -28,7 +28,7 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.session_ceiling import enforce_session_ceiling
 from app.core.auth_settings import get_auth_settings
-from app.core.constants import SESSION_CAP_SWEEP_MAX_PER_USER
+from app.core.constants.auth import SESSION_CAP_SWEEP_MAX_PER_USER
 from app.models.user import User
 
 logger = logging.getLogger(__name__)

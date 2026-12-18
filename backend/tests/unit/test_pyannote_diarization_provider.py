@@ -504,7 +504,7 @@ def test_validate_connection_delegates_sanitization_to_shared_helper():
 
 
 def test_default_model_is_precision_3():
-    from app.core.constants import PYANNOTE_DEFAULT_DIARIZATION_MODEL
+    from app.core.constants.diarization import PYANNOTE_DEFAULT_DIARIZATION_MODEL
 
     assert PYANNOTE_DEFAULT_DIARIZATION_MODEL == "precision-3"
     assert PyAnnoteCloudDiarizationProvider(api_key="k")._model_name == "precision-3"

@@ -8,15 +8,15 @@ record DR-4). Nothing in the backend decodes a frame.
 
 import logging
 
-from app.core.constants import THUMBNAIL_BLACK_PERCENT
-from app.core.constants import THUMBNAIL_CANDIDATE_FRAMES
-from app.core.constants import THUMBNAIL_DEFAULT_SEEK_SECONDS
-from app.core.constants import THUMBNAIL_ENGINE_TIMEOUT_S
-from app.core.constants import THUMBNAIL_MAX_DIMENSION
-from app.core.constants import THUMBNAIL_MAX_SEEK_SECONDS
-from app.core.constants import THUMBNAIL_QUALITY_WEBP
-from app.core.constants import THUMBNAIL_SAMPLE_FPS
-from app.core.constants import THUMBNAIL_SEEK_FRACTION
+from app.core.constants.media import THUMBNAIL_BLACK_PERCENT
+from app.core.constants.media import THUMBNAIL_CANDIDATE_FRAMES
+from app.core.constants.media import THUMBNAIL_DEFAULT_SEEK_SECONDS
+from app.core.constants.media import THUMBNAIL_ENGINE_TIMEOUT_S
+from app.core.constants.media import THUMBNAIL_MAX_DIMENSION
+from app.core.constants.media import THUMBNAIL_MAX_SEEK_SECONDS
+from app.core.constants.media import THUMBNAIL_QUALITY_WEBP
+from app.core.constants.media import THUMBNAIL_SAMPLE_FPS
+from app.core.constants.media import THUMBNAIL_SEEK_FRACTION
 from app.engine_client import media as engine_media
 from app.engine_client.errors import EngineError
 

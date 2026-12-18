@@ -38,7 +38,7 @@ pytestmark = [
 
 @pytest.fixture
 def index():
-    from app.core.constants import SEARCH_SYNONYMS_FILE_NAME
+    from app.core.constants.search import SEARCH_SYNONYMS_FILE_NAME
     from app.services.opensearch_service import get_opensearch_client
     from app.services.search.index_admin import create_versioned_index
     from app.services.search.index_admin import current_target_spec

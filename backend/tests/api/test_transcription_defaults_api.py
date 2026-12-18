@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.auth.audit_events import AuditEventType
-from app.core.constants import DEFAULT_VAD_MIN_SILENCE_MS
+from app.core.constants.transcription import DEFAULT_VAD_MIN_SILENCE_MS
 from app.models import UserSetting
 from app.services.transcription.transcription_defaults import get_deployment_vad_defaults
 from app.tasks.transcription.user_settings import _get_user_transcription_settings

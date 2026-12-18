@@ -15,10 +15,10 @@ import pytest
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.constants import GDPR_ORG_ERASURE_DELAY_HOURS_KEY
-from app.core.constants import GDPR_ORG_MEMBER_ERASURE_DELAY_HOURS_KEY
-from app.core.constants import MAX_GDPR_ORG_ERASURE_DELAY_HOURS
-from app.core.constants import MAX_GDPR_SELF_ERASURE_GRACE_DAYS
+from app.core.constants.privacy import GDPR_ORG_ERASURE_DELAY_HOURS_KEY
+from app.core.constants.privacy import GDPR_ORG_MEMBER_ERASURE_DELAY_HOURS_KEY
+from app.core.constants.privacy import MAX_GDPR_ORG_ERASURE_DELAY_HOURS
+from app.core.constants.privacy import MAX_GDPR_SELF_ERASURE_GRACE_DAYS
 from app.models.organization import Organization
 from app.services.audit import audit_outbox
 from app.services.privacy import gdpr_erasure_service

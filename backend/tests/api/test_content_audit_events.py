@@ -26,7 +26,7 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import TENANT_SCOPE_PERSONAL
 from app.auth.audit_events import AuditEventType
-from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
 from app.models.chat import ROLE_ASSISTANT
 from app.models.chat import ROLE_USER
 from app.models.chat import ChatConversation

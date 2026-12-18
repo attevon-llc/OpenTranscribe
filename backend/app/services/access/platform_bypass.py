@@ -122,7 +122,7 @@ class PlatformBypass:
         """
         if self.grant is None:
             return default_seconds
-        from app.core.constants import SUPPORT_ACCESS_PRESIGN_MAX_SECONDS
+        from app.core.constants.access import SUPPORT_ACCESS_PRESIGN_MAX_SECONDS
 
         remaining = int((self.grant.expires_at - datetime.now(UTC)).total_seconds())
         return max(60, min(default_seconds, SUPPORT_ACCESS_PRESIGN_MAX_SECONDS, remaining))

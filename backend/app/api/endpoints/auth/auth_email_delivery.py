@@ -35,7 +35,7 @@ from app.api.endpoints.auth import get_current_active_superuser
 from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
-from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
+from app.core.constants.auth import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.email_notification import AuthMailDesignationResponse

@@ -15,8 +15,8 @@ from pydantic import Field
 from pydantic import field_validator
 from pydantic import model_validator
 
-from app.core.constants import LLM_CONTEXT_WINDOW_MAX
-from app.core.constants import LLM_CONTEXT_WINDOW_MIN
+from app.core.constants.llm import LLM_CONTEXT_WINDOW_MAX
+from app.core.constants.llm import LLM_CONTEXT_WINDOW_MIN
 from app.core.enums import ContextWindowStatus
 from app.core.enums import LLMErrorCode
 from app.core.enums import LLMProvider

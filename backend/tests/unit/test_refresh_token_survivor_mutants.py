@@ -31,7 +31,7 @@ from app.auth.audit_events import AuditOutcome
 from app.auth.session import InMemoryStore
 from app.auth.token_service import TokenService
 from app.core.config import settings
-from app.core.constants import SESSION_CAP_EVICTION_BATCH_LIMIT
+from app.core.constants.auth import SESSION_CAP_EVICTION_BATCH_LIMIT
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 

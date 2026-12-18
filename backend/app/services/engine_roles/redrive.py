@@ -28,9 +28,9 @@ from redis.exceptions import RedisError
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.core.constants import ENGINE_ROLE_MAX_REDRIVES
-from app.core.constants import ENGINE_ROLE_REDRIVE_BATCH
-from app.core.constants import ENGINE_ROLE_REDRIVE_SPACING_S
+from app.core.constants.engine_roles import ENGINE_ROLE_MAX_REDRIVES
+from app.core.constants.engine_roles import ENGINE_ROLE_REDRIVE_BATCH
+from app.core.constants.engine_roles import ENGINE_ROLE_REDRIVE_SPACING_S
 from app.models.media import MediaFile
 from app.models.media import Task
 from app.services.engine_roles.roles import ROLE_LABELS

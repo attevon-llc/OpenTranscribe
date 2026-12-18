@@ -31,8 +31,8 @@ import uuid as uuid_pkg
 import numpy as np
 import pytest
 
-from app.core.constants import SPEAKER_CONFIDENCE_HIGH
-from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_HIGH
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_MEDIUM
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 from tests.fixtures.speaker_bank_vectors import EMBEDDING_DIMENSION

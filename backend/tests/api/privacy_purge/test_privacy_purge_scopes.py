@@ -13,8 +13,8 @@ from typing import cast
 import pytest
 from fastapi import status
 
+import app.core.constants.privacy as privacy_constants
 from app.auth.audit_events import AuditEventType
-from app.core import constants
 from app.models.media import Task
 from app.models.organization_policy import OrganizationPolicy
 from app.models.speaker import Speaker
@@ -178,7 +178,7 @@ def test_the_second_pass_catches_a_document_that_raced_the_switch(
     second_dispatch = broker[1]
     assert second_dispatch["kwargs"]["phase"] == 2 and second_dispatch["task_id"] == task_id
     # long enough for the write backstop's cache plus an in-flight write
-    assert second_dispatch["countdown"] > constants.PRIVACY_WRITE_BACKSTOP_TTL_SECONDS
+    assert second_dispatch["countdown"] > privacy_constants.PRIVACY_WRITE_BACKSTOP_TTL_SECONDS
     row = gov.db.get(Task, task_id)
     assert row.status == "in_progress", "the purge is not finished after pass 1"
 

@@ -13,7 +13,7 @@ from sqlalchemy import not_
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.core.constants import SUPPORT_ACCESS_PENDING_EXPIRY_HOURS
+from app.core.constants.access import SUPPORT_ACCESS_PENDING_EXPIRY_HOURS
 from app.db.keyset import Keyset
 from app.db.keyset import split_page
 from app.models.organization import Organization

@@ -29,14 +29,14 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Final
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.services.playback.decision import PlaybackRoute
 from app.services.storage import minio_service
 
 if TYPE_CHECKING:
     from app.services.storage.storage_versions import RemovalResult
 
-_PLAYLIST_TAIL = f"{constants.PLAYBACK_PRE_RENDER_SUFFIX}/{constants.PLAYBACK_PRE_RENDER_PLAYLIST}"
+_PLAYLIST_TAIL = f"{playback_constants.PLAYBACK_PRE_RENDER_SUFFIX}/{playback_constants.PLAYBACK_PRE_RENDER_PLAYLIST}"
 
 #: The key of the render record inside ``media_file.playback_profile``.
 RENDER_KEY: Final = "render"
@@ -51,12 +51,12 @@ _RANGE: Final = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 def prefix_of(storage_path: str) -> str:
     """The key prefix a file's stored render lives under (ends in ``/``)."""
-    return f"{storage_path}{constants.PLAYBACK_PRE_RENDER_SUFFIX}/"
+    return f"{storage_path}{playback_constants.PLAYBACK_PRE_RENDER_SUFFIX}/"
 
 
 def playlist_key(storage_path: str) -> str:
     """The stored playlist's key: the value of ``media_file.playback_path``."""
-    return f"{prefix_of(storage_path)}{constants.PLAYBACK_PRE_RENDER_PLAYLIST}"
+    return f"{prefix_of(storage_path)}{playback_constants.PLAYBACK_PRE_RENDER_PLAYLIST}"
 
 
 def is_stored_render(playback_path: str | None) -> bool:
@@ -177,6 +177,6 @@ def delete_playback_artifact(playback_path: str) -> RemovalResult:
     """Delete what ``media_file.playback_path`` points at: a stored render's whole prefix, or one object."""
     if is_stored_render(playback_path):
         return minio_service.delete_prefix(
-            playback_path[: -len(constants.PLAYBACK_PRE_RENDER_PLAYLIST)]
+            playback_path[: -len(playback_constants.PLAYBACK_PRE_RENDER_PLAYLIST)]
         )
     return minio_service.delete_file(playback_path)

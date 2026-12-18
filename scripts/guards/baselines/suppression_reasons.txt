@@ -124,7 +124,6 @@ nosec::backend/app/auth/service_token_format.py	1	suppression-reasons: sites tha
 nosec::backend/app/auth/token_service.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/core/auth_types.py	4	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/core/config.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-nosec::backend/app/core/constants.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/engine_client/health.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/initial_data.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/main.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

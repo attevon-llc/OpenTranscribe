@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.services.privacy import policy
 from app.services.privacy.policy import PrivacyCeiling
 from tests.fixtures.privacy_switches import set_instance_switch
@@ -76,7 +76,7 @@ def test_a_denial_from_a_switch_that_is_really_off_is_cached(
     assert backstop(normal_user.id) is False
 
     # ... which ends when the cache does.
-    monkeypatch.setattr(constants, "PRIVACY_WRITE_BACKSTOP_TTL_SECONDS", 0.0)
+    monkeypatch.setattr(privacy_constants, "PRIVACY_WRITE_BACKSTOP_TTL_SECONDS", 0.0)
     policy.clear_write_backstop_cache()
     assert backstop(normal_user.id) is True
 

@@ -5,7 +5,7 @@ never says what the install is used for. The report has exactly the four fields
 :func:`build_payload` returns, documented field by field in
 ``docs-site/docs/operations/telemetry.md`` (a test keeps the two equal):
 
-* ``schema_version`` - :data:`~app.core.constants.TELEMETRY_SCHEMA_VERSION`;
+* ``schema_version`` - :data:`~app.core.constants.system.TELEMETRY_SCHEMA_VERSION`;
 * ``install_id`` - a random UUID4 created when an administrator turns the report on and
   deleted when it is turned off. Never derived from the host, the network or an account;
 * ``app_version`` - the release this server runs, or ``"other"`` for a custom build string;
@@ -44,7 +44,7 @@ import httpx
 from sqlalchemy import func
 from sqlalchemy import select
 
-from app.core import constants
+import app.core.constants.system as system_constants
 from app.core.config import settings
 from app.core.env import env_bool
 from app.core.env import env_is_set
@@ -85,10 +85,10 @@ PREVIEW_INSTALL_ID = "00000000-0000-0000-0000-000000000000"
 _RELEASE_VERSION = re.compile(r"^v?\d{1,4}\.\d{1,4}\.\d{1,4}(?:[-.][0-9A-Za-z]{1,16})?$")
 
 _SETTING_KEYS = [
-    constants.TELEMETRY_ENABLED_KEY,
-    constants.TELEMETRY_INSTALL_ID_KEY,
-    constants.TELEMETRY_LAST_SENT_AT_KEY,
-    constants.TELEMETRY_LAST_ATTEMPT_AT_KEY,
+    system_constants.TELEMETRY_ENABLED_KEY,
+    system_constants.TELEMETRY_INSTALL_ID_KEY,
+    system_constants.TELEMETRY_LAST_SENT_AT_KEY,
+    system_constants.TELEMETRY_LAST_ATTEMPT_AT_KEY,
 ]
 
 
@@ -185,7 +185,7 @@ def build_payload(db: Session, install_id: str, now: datetime | None = None) -> 
     """The four reported fields, exactly. See the module docstring."""
     moment = now or datetime.now(UTC)
     return {
-        "schema_version": constants.TELEMETRY_SCHEMA_VERSION,
+        "schema_version": system_constants.TELEMETRY_SCHEMA_VERSION,
         "install_id": install_id,
         "app_version": reported_version(),
         "files_last_7d_bucket": files_bucket(_files_last_7d(db, moment)),
@@ -196,7 +196,7 @@ def build_request(db: Session, install_id: str, now: datetime | None = None) -> 
     """The request body that is sent, and that the admin preview shows."""
     return {
         "api_key": receiver_key(),
-        "event": constants.TELEMETRY_EVENT_NAME,
+        "event": system_constants.TELEMETRY_EVENT_NAME,
         "distinct_id": install_id,
         "properties": {
             **build_payload(db, install_id, now),
@@ -225,11 +225,12 @@ def read_state(db: Session) -> dict[str, Any]:
     stored = get_settings_map(db, _SETTING_KEYS)
     return {
         "enabled": parse_bool(
-            stored.get(constants.TELEMETRY_ENABLED_KEY), constants.DEFAULT_TELEMETRY_ENABLED
+            stored.get(system_constants.TELEMETRY_ENABLED_KEY),
+            system_constants.DEFAULT_TELEMETRY_ENABLED,
         ),
-        "install_id": stored.get(constants.TELEMETRY_INSTALL_ID_KEY) or None,
-        "last_sent_at": _parse_time(stored.get(constants.TELEMETRY_LAST_SENT_AT_KEY)),
-        "last_attempt_at": _parse_time(stored.get(constants.TELEMETRY_LAST_ATTEMPT_AT_KEY)),
+        "install_id": stored.get(system_constants.TELEMETRY_INSTALL_ID_KEY) or None,
+        "last_sent_at": _parse_time(stored.get(system_constants.TELEMETRY_LAST_SENT_AT_KEY)),
+        "last_attempt_at": _parse_time(stored.get(system_constants.TELEMETRY_LAST_ATTEMPT_AT_KEY)),
     }
 
 
@@ -245,8 +246,8 @@ def _delete_keys(db: Session, keys: list[str]) -> None:
 def _write_enabled(db: Session, enabled: bool) -> None:
     """Store the switch; the row is created race-free first, so ``set_setting`` only updates."""
     description = "Send the anonymous usage report"
-    insert_setting_if_absent(db, constants.TELEMETRY_ENABLED_KEY, enabled, description)
-    set_setting(db, constants.TELEMETRY_ENABLED_KEY, enabled, description)
+    insert_setting_if_absent(db, system_constants.TELEMETRY_ENABLED_KEY, enabled, description)
+    set_setting(db, system_constants.TELEMETRY_ENABLED_KEY, enabled, description)
 
 
 def set_enabled(db: Session, enabled: bool) -> None:
@@ -261,16 +262,16 @@ def set_enabled(db: Session, enabled: bool) -> None:
             raise TelemetryRefusedError(reasons)
         # Create-if-absent rather than read-then-insert: two admins turning it on at once
         # both succeed and keep whichever id was written first.
-        insert_setting_if_absent(db, constants.TELEMETRY_INSTALL_ID_KEY, str(uuid.uuid4()))
+        insert_setting_if_absent(db, system_constants.TELEMETRY_INSTALL_ID_KEY, str(uuid.uuid4()))
         _write_enabled(db, True)
         return
     _write_enabled(db, False)
     _delete_keys(
         db,
         [
-            constants.TELEMETRY_INSTALL_ID_KEY,
-            constants.TELEMETRY_LAST_SENT_AT_KEY,
-            constants.TELEMETRY_LAST_ATTEMPT_AT_KEY,
+            system_constants.TELEMETRY_INSTALL_ID_KEY,
+            system_constants.TELEMETRY_LAST_SENT_AT_KEY,
+            system_constants.TELEMETRY_LAST_ATTEMPT_AT_KEY,
         ],
     )
 
@@ -284,22 +285,22 @@ def jitter_seconds(install_id: str) -> int:
         value = uuid.UUID(install_id).int
     except ValueError:
         value = 0
-    span = 2 * constants.TELEMETRY_JITTER_SECONDS
-    return int(value % (span + 1)) - constants.TELEMETRY_JITTER_SECONDS
+    span = 2 * system_constants.TELEMETRY_JITTER_SECONDS
+    return int(value % (span + 1)) - system_constants.TELEMETRY_JITTER_SECONDS
 
 
 def is_due(install_id: str, last_attempt_at: datetime | None, now: datetime) -> bool:
     """True when no attempt was made yet, or the last one is a day (plus jitter) old."""
     if last_attempt_at is None:
         return True
-    interval = constants.TELEMETRY_INTERVAL_SECONDS + jitter_seconds(install_id)
+    interval = system_constants.TELEMETRY_INTERVAL_SECONDS + jitter_seconds(install_id)
     return (now - last_attempt_at).total_seconds() >= interval
 
 
 def _post(body: dict[str, Any]) -> bool:
     """One POST, short timeout, no retry. True when the receiver accepted it."""
     try:
-        with httpx.Client(timeout=constants.TELEMETRY_TIMEOUT_SECONDS) as client:
+        with httpx.Client(timeout=system_constants.TELEMETRY_TIMEOUT_SECONDS) as client:
             response = client.post(receiver_endpoint(), json=body)
     except httpx.HTTPError as exc:
         logger.debug("Usage report not delivered: %s", type(exc).__name__)
@@ -324,12 +325,12 @@ def send_if_due(db: Session, now: datetime | None = None) -> str:
     if not is_due(install_id, state["last_attempt_at"], moment):
         return "not_due"
     body = build_request(db, install_id, moment)
-    set_setting(db, constants.TELEMETRY_LAST_ATTEMPT_AT_KEY, moment.isoformat())
+    set_setting(db, system_constants.TELEMETRY_LAST_ATTEMPT_AT_KEY, moment.isoformat())
     if debug_enabled():
         logger.info("Usage report debug mode, NOT sent. Request body: %s", body)
         return "debug"
     if not _post(body):
         return "failed"
-    set_setting(db, constants.TELEMETRY_LAST_SENT_AT_KEY, moment.isoformat())
+    set_setting(db, system_constants.TELEMETRY_LAST_SENT_AT_KEY, moment.isoformat())
     logger.info("Anonymous usage report sent")
     return "sent"

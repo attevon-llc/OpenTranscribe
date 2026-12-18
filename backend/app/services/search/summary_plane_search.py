@@ -8,7 +8,7 @@ from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
+from app.core.constants.search import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.ingest_artifacts.index_mapping import summary_plane_clause
 from app.services.search.chunk_index_topology import retried_across_swap
 from app.services.search.semantic_clause import semantic_clause

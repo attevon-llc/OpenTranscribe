@@ -31,9 +31,9 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.auth.token_service import token_service
-from app.core.constants import DEFAULT_GDPR_REMOVED_MEMBER_GRACE_DAYS
-from app.core.constants import GDPR_REMOVED_MEMBER_GRACE_DAYS_KEY
-from app.core.constants import MAX_GDPR_SELF_ERASURE_GRACE_DAYS
+from app.core.constants.privacy import DEFAULT_GDPR_REMOVED_MEMBER_GRACE_DAYS
+from app.core.constants.privacy import GDPR_REMOVED_MEMBER_GRACE_DAYS_KEY
+from app.core.constants.privacy import MAX_GDPR_SELF_ERASURE_GRACE_DAYS
 from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User
 from app.services.accounts import user_deletion_service

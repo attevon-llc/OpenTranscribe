@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from app.api.endpoints.files import bulk_action_handlers as handlers
-from app.core.constants import TRANSCRIPTION_FAIR_SHARE_THRESHOLD_KEY
+from app.core.constants.transcription import TRANSCRIPTION_FAIR_SHARE_THRESHOLD_KEY
 from app.core.queues import DownloadPriority
 from app.core.queues import NLPPriority
 from app.models.media import MediaFile

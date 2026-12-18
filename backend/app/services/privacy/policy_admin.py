@@ -21,8 +21,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+import app.core.constants.privacy as privacy_constants
 from app.auth.audit_events import AuditOutcome
-from app.core import constants
 from app.core.env import parse_bool
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
@@ -71,10 +71,12 @@ def read_instance_policy(db: Session) -> InstancePrivacyPolicy:
     """The deployment's three switches, read through the settings registry (never cached)."""
     values = settings_registry.read_privacy_settings(db)
     return InstancePrivacyPolicy(
-        voiceprint_matching_enabled=bool(values.get(constants.PRIVACY_VOICEPRINT_MATCHING_KEY)),
-        gender_inference_enabled=bool(values.get(constants.PRIVACY_GENDER_INFERENCE_KEY)),
+        voiceprint_matching_enabled=bool(
+            values.get(privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY)
+        ),
+        gender_inference_enabled=bool(values.get(privacy_constants.PRIVACY_GENDER_INFERENCE_KEY)),
         voiceprint_upload_consent_required=bool(
-            values.get(constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY)
+            values.get(privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY)
         ),
     )
 
@@ -94,7 +96,7 @@ def read_user_switch(db: Session, user_id: int) -> bool:
     row = db.execute(
         select(UserSetting.setting_value).where(
             UserSetting.user_id == user_id,
-            UserSetting.setting_key == constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            UserSetting.setting_key == privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
         )
     ).first()
     return True if row is None else parse_bool(row[0], True)
@@ -107,14 +109,14 @@ def write_user_switch(db: Session, user_id: int, enabled: bool) -> None:
     row = db.execute(
         select(UserSetting).where(
             UserSetting.user_id == user_id,
-            UserSetting.setting_key == constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            UserSetting.setting_key == privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
         )
     ).scalar_one_or_none()
     if row is None:
         db.add(
             UserSetting(
                 user_id=user_id,
-                setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+                setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
                 setting_value=value,
             )
         )
@@ -127,7 +129,7 @@ def write_user_switch(db: Session, user_id: int, enabled: bool) -> None:
             db,
             ResyncScope("user", user_id=user_id),
             actor_user_id=user_id,
-            switch=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            switch=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             from_value=not enabled,
             to_value=enabled,
         )

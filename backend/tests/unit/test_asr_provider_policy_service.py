@@ -6,8 +6,8 @@ import copy
 
 import pytest
 
-from app.core.constants import ASR_CLOUD_PROVIDERS_FOR_USERS_KEY
-from app.core.constants import ASR_USERS_OWN_KEYS_KEY
+from app.core.constants.asr import ASR_CLOUD_PROVIDERS_FOR_USERS_KEY
+from app.core.constants.asr import ASR_USERS_OWN_KEYS_KEY
 from app.core.exceptions import ConflictError
 from app.services.asr import asr_provider_policy as policy
 from app.services.asr.catalog import ASR_PROVIDER_CATALOG

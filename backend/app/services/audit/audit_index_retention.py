@@ -38,7 +38,7 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
-from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
+from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

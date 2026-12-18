@@ -8,7 +8,7 @@ import pytest
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.orm import Session
 
-from app.core import constants
+import app.core.constants.search as search_constants
 from app.services.search import synonym_analysis
 from app.services.search import synonyms
 from app.services.search.synonym_rules import PLACEHOLDER_RULE
@@ -61,7 +61,7 @@ def saved(monkeypatch):
 
 
 def _file(tmp_path):
-    return tmp_path / constants.SEARCH_SYNONYMS_FILE_NAME
+    return tmp_path / search_constants.SEARCH_SYNONYMS_FILE_NAME
 
 
 def test_apply_writes_the_file_reloads_the_live_index_and_saves(tmp_path, saved):
@@ -74,12 +74,12 @@ def test_apply_writes_the_file_reloads_the_live_index_and_saves(tmp_path, saved)
     assert client.calls == [
         ("POST", "/_plugins/_refresh_search_analyzers/transcript_chunks_v6_0001")
     ]
-    assert json.loads(saved[constants.SEARCH_SYNONYMS_SETTING_KEY]) == {
+    assert json.loads(saved[search_constants.SEARCH_SYNONYMS_SETTING_KEY]) == {
         "enabled": True,
         "rules": ["Car, auto"],
     }
     assert stat.S_IMODE(_file(tmp_path).stat().st_mode) == 0o644
-    assert [p.name for p in tmp_path.iterdir()] == [constants.SEARCH_SYNONYMS_FILE_NAME]
+    assert [p.name for p in tmp_path.iterdir()] == [search_constants.SEARCH_SYNONYMS_FILE_NAME]
 
 
 def test_turning_synonyms_off_keeps_the_rules_but_writes_only_the_placeholder(tmp_path, saved):
@@ -237,4 +237,4 @@ def test_a_failed_cache_clear_is_a_reload_failure_that_undoes_the_file(tmp_path,
 
     assert err.value.code == synonyms.KEY_REFRESH_FAILED
     assert _file(tmp_path).read_text().splitlines() == [PLACEHOLDER_RULE]
-    assert constants.SEARCH_SYNONYMS_SETTING_KEY not in saved
+    assert search_constants.SEARCH_SYNONYMS_SETTING_KEY not in saved

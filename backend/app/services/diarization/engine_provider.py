@@ -16,7 +16,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from app.core.constants import ENGINE_STREAM_TIMEOUT_S
+from app.core.constants.engine_roles import ENGINE_STREAM_TIMEOUT_S
 from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
 from app.engine_client.errors import EnginePreconditionError

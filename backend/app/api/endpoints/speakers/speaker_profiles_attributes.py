@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.error_handlers import ErrorHandler
-from app.core.constants import MAX_AVATAR_SIZE
+from app.core.constants.speakers import MAX_AVATAR_SIZE
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User

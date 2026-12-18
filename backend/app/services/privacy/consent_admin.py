@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from typing import Any
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.db.keyset import clamp_limit
 from app.db.keyset import next_id_cursor
@@ -144,7 +144,7 @@ def my_summary(
         files=ConsentStateCounts(**counts["files"]),
         consent_required=bool(settings.get(d.PRIVACY_PROFILE_CONSENT_REQUIRED_KEY)),
         upload_consent_required=bool(
-            settings.get(constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY)
+            settings.get(privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY)
         ),
         upload_notice_key=str(settings.get(d.PRIVACY_UPLOAD_NOTICE_KEY_KEY)),
         profile_rows=consent_page(

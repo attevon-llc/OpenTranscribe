@@ -13,11 +13,11 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from app.core.constants import AUDIO_QUALITY_OPTIONS
-from app.core.constants import DEFAULT_AUDIO_ONLY
-from app.core.constants import DEFAULT_AUDIO_QUALITY
-from app.core.constants import DEFAULT_VIDEO_QUALITY
-from app.core.constants import VIDEO_QUALITY_OPTIONS
+from app.core.constants.media_sources import AUDIO_QUALITY_OPTIONS
+from app.core.constants.media_sources import DEFAULT_AUDIO_ONLY
+from app.core.constants.media_sources import DEFAULT_AUDIO_QUALITY
+from app.core.constants.media_sources import DEFAULT_VIDEO_QUALITY
+from app.core.constants.media_sources import VIDEO_QUALITY_OPTIONS
 from app.schemas.download_settings import DownloadSettings
 from app.schemas.download_settings import DownloadSettingsUpdate
 from app.schemas.download_settings import DownloadSystemDefaults

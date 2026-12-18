@@ -25,7 +25,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import MAX_VISIBLE_COLLECTION_TERMS
+from app.core.constants.search import MAX_VISIBLE_COLLECTION_TERMS
 from app.db.session_utils import end_read_transaction
 from app.db.session_utils import session_or_own
 from app.services.search.availability_field import unavailable_term

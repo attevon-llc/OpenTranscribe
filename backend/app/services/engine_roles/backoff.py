@@ -21,10 +21,10 @@ from dataclasses import dataclass
 
 from celery.utils.time import get_exponential_backoff_interval
 
-from app.core.constants import ENGINE_ROLE_MAX_RETRIES
-from app.core.constants import ENGINE_ROLE_RETRY_AFTER_MAX_S
-from app.core.constants import ENGINE_ROLE_RETRY_BASE_S
-from app.core.constants import ENGINE_ROLE_RETRY_CAP_S
+from app.core.constants.engine_roles import ENGINE_ROLE_MAX_RETRIES
+from app.core.constants.engine_roles import ENGINE_ROLE_RETRY_AFTER_MAX_S
+from app.core.constants.engine_roles import ENGINE_ROLE_RETRY_BASE_S
+from app.core.constants.engine_roles import ENGINE_ROLE_RETRY_CAP_S
 
 
 @dataclass(frozen=True)

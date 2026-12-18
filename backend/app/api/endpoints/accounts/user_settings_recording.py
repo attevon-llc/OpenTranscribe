@@ -9,11 +9,11 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.api.endpoints.auth import get_current_active_user
-from app.core.constants import DEFAULT_RECORDING_AUTO_STOP
-from app.core.constants import DEFAULT_RECORDING_MAX_DURATION
-from app.core.constants import DEFAULT_RECORDING_QUALITY
-from app.core.constants import VALID_RECORDING_DURATIONS
-from app.core.constants import VALID_RECORDING_QUALITIES
+from app.core.constants.accounts import DEFAULT_RECORDING_AUTO_STOP
+from app.core.constants.accounts import DEFAULT_RECORDING_MAX_DURATION
+from app.core.constants.accounts import DEFAULT_RECORDING_QUALITY
+from app.core.constants.accounts import VALID_RECORDING_DURATIONS
+from app.core.constants.accounts import VALID_RECORDING_QUALITIES
 from app.db.base import get_db
 from app.services.accounts.user_setting_queries import delete_user_settings
 from app.services.accounts.user_setting_queries import list_user_settings

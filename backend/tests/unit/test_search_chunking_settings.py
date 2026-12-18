@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.core import constants
+import app.core.constants.search as search_constants
 from app.core.config import Settings
 from app.services.search import chunking_settings
 from app.services.search.chunking_settings import ChunkParams
@@ -18,8 +18,8 @@ from app.services.search.chunking_settings import validate_chunk_params
 @contextmanager
 def _stored(target, overlap):
     values = {
-        constants.SEARCH_CHUNK_TARGET_WORDS_KEY: target,
-        constants.SEARCH_CHUNK_OVERLAP_WORDS_KEY: overlap,
+        search_constants.SEARCH_CHUNK_TARGET_WORDS_KEY: target,
+        search_constants.SEARCH_CHUNK_OVERLAP_WORDS_KEY: overlap,
     }
 
     def fake_get_setting_int(_db, key, default=0):
@@ -60,8 +60,8 @@ def test_validation_names_the_rule_that_fails():
 def test_the_defaults_are_inside_their_own_ranges():
     assert (
         validate_chunk_params(
-            constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS,
-            constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS,
+            search_constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS,
+            search_constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS,
         )
         is None
     )

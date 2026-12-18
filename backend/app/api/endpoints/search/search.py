@@ -28,9 +28,9 @@ from app.api.endpoints.search.search_params import search_filter_params
 from app.api.rate_limit import get_search_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
-from app.core.constants import SEARCH_DEFAULT_PAGE_SIZE
-from app.core.constants import SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS
-from app.core.constants import SEARCH_MAX_PAGE_SIZE
+from app.core.constants.search import SEARCH_DEFAULT_PAGE_SIZE
+from app.core.constants.search import SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS
+from app.core.constants.search import SEARCH_MAX_PAGE_SIZE
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User

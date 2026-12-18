@@ -4,8 +4,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from app.core.constants import VALID_AUDIO_QUALITIES
-from app.core.constants import VALID_VIDEO_QUALITIES
+from app.core.constants.media_sources import VALID_AUDIO_QUALITIES
+from app.core.constants.media_sources import VALID_VIDEO_QUALITIES
 
 logger = logging.getLogger(__name__)
 

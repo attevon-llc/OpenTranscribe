@@ -7,7 +7,7 @@ the person behind a change is named only to who may see ``identity.by``.
 
 from __future__ import annotations
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.prompt import UserSetting
 from app.utils import speaker_identity_source as ids
 from app.utils.speaker_identity_detail import ORIGIN_TYPED
@@ -73,7 +73,7 @@ def test_the_voiceprints_entry_is_withheld_while_voiceprints_are_off(
     db_session.add(
         UserSetting(
             user_id=normal_user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )

@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.core import constants
+import app.core.constants.media as media_constants
 from app.core.queues import CPUPriority
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
@@ -30,7 +30,10 @@ from app.tasks.media import thumbnail_migration as tm
 
 pytestmark = pytest.mark.unit
 
-_FLAGS = (constants.THUMBNAIL_BACKFILL_DONE_KEY, constants.THUMBNAIL_WEBP_MIGRATION_DONE_KEY)
+_FLAGS = (
+    media_constants.THUMBNAIL_BACKFILL_DONE_KEY,
+    media_constants.THUMBNAIL_WEBP_MIGRATION_DONE_KEY,
+)
 
 
 @pytest.fixture
@@ -144,7 +147,7 @@ def test_files_that_always_fail_still_end_the_pass(db_session, normal_user, worl
     db_session.expire_all()
     still_jpg = db_session.query(MediaFile).filter(MediaFile.id.in_([f.id for f in jpgs])).all()
     assert all(str(f.thumbnail_path).endswith(".jpg") for f in still_jpg)
-    assert tm.one_time_pass_done(constants.THUMBNAIL_WEBP_MIGRATION_DONE_KEY)
+    assert tm.one_time_pass_done(media_constants.THUMBNAIL_WEBP_MIGRATION_DONE_KEY)
 
 
 def test_a_pass_that_errors_is_not_marked_done(db_session, normal_user, world, monkeypatch):
@@ -156,7 +159,7 @@ def test_a_pass_that_errors_is_not_marked_done(db_session, normal_user, world, m
     summary = tm.migrate_thumbnails_to_webp(batch_size=1)
 
     assert summary["error"] == "database unavailable"
-    assert not tm.one_time_pass_done(constants.THUMBNAIL_WEBP_MIGRATION_DONE_KEY)
+    assert not tm.one_time_pass_done(media_constants.THUMBNAIL_WEBP_MIGRATION_DONE_KEY)
 
 
 def test_every_thumbnail_dispatch_runs_at_background_priority(db_session, normal_user, world):

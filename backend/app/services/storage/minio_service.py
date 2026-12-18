@@ -20,8 +20,8 @@ from minio.error import MinioException
 from minio.error import S3Error
 
 from app.core.config import settings
-from app.core.constants import DEPENDENCY_PROBE_TIMEOUT_SECONDS
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.system import DEPENDENCY_PROBE_TIMEOUT_SECONDS
 from app.core.env import env_str
 from app.core.exceptions import ResourceNotFoundError
 from app.core.exceptions import StorageError
@@ -144,7 +144,7 @@ def get_takedown_client() -> Minio:
     ``TAKEDOWN_STORAGE_TIMEOUT_SECONDS`` to connect and to read and no transport retries
     (the untag on release retries on its own, with a backoff).
     """
-    from app.core.constants import TAKEDOWN_STORAGE_TIMEOUT_SECONDS
+    from app.core.constants.takedown import TAKEDOWN_STORAGE_TIMEOUT_SECONDS
 
     bound = TAKEDOWN_STORAGE_TIMEOUT_SECONDS
     http_client = urllib3.PoolManager(

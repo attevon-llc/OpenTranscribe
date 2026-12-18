@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from app.core.celery import celery_app
-from app.core.constants import NOTIFICATION_TYPE_AUTO_LABEL_STATUS
+from app.core.constants.notifications import NOTIFICATION_TYPE_AUTO_LABEL_STATUS
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.core.queues import NLPPriority

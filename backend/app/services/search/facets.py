@@ -26,7 +26,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.constants import FILE_TYPE_MIME_PREFIXES
+from app.core.constants.files import FILE_TYPE_MIME_PREFIXES
 from app.core.exceptions import ServiceUnavailableError
 from app.services.opensearch_service import client as _client
 from app.services.search.filters import _build_filters

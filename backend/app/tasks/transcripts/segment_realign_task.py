@@ -15,7 +15,7 @@ import logging
 from typing import Any
 
 from app.core.celery import celery_app
-from app.core.constants import FORCED_ALIGNMENT_LANGUAGES_KEY
+from app.core.constants.engine_roles import FORCED_ALIGNMENT_LANGUAGES_KEY
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
 from app.engine_client.config import parse_alignment_languages

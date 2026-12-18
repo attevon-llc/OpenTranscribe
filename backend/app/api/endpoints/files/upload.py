@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.endpoints.files.upload_dispatch import dispatch_upload_pipeline_or_mark_error
 from app.api.error_handlers import ErrorHandler
-from app.core.constants import UPLOAD_CHUNK_SIZE
+from app.core.constants.files import UPLOAD_CHUNK_SIZE
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.models.media import FileStatus

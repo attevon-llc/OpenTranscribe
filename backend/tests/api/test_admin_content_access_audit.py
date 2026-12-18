@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
 from app.services.system.system_settings_service import get_setting_bool
 
 URL = "/api/admin/audit/content-access"

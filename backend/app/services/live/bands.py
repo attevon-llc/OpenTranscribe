@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.core import constants
+import app.core.constants.live as live_constants
 from app.services.speaker_matching.thresholds import ConfidenceLevel
 
 
@@ -29,10 +29,10 @@ class LiveBandValues:
 def live_bands() -> LiveBandValues:
     """The bands for a session: batch thresholds plus the live offsets."""
     return LiveBandValues(
-        high=ConfidenceLevel.HIGH + constants.LIVE_SPEAKER_BAND_HIGH_OFFSET,
-        medium=ConfidenceLevel.MEDIUM + constants.LIVE_SPEAKER_BAND_MEDIUM_OFFSET,
-        margin=constants.LIVE_SPEAKER_BAND_MARGIN,
-        hysteresis=constants.LIVE_SPEAKER_BAND_HYSTERESIS,
-        hold_ticks=constants.LIVE_SPEAKER_BAND_HOLD_TICKS,
-        min_evidence_s=constants.LIVE_SPEAKER_BAND_MIN_EVIDENCE_S,
+        high=ConfidenceLevel.HIGH + live_constants.LIVE_SPEAKER_BAND_HIGH_OFFSET,
+        medium=ConfidenceLevel.MEDIUM + live_constants.LIVE_SPEAKER_BAND_MEDIUM_OFFSET,
+        margin=live_constants.LIVE_SPEAKER_BAND_MARGIN,
+        hysteresis=live_constants.LIVE_SPEAKER_BAND_HYSTERESIS,
+        hold_ticks=live_constants.LIVE_SPEAKER_BAND_HOLD_TICKS,
+        min_evidence_s=live_constants.LIVE_SPEAKER_BAND_MIN_EVIDENCE_S,
     )

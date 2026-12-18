@@ -17,7 +17,7 @@ import uuid
 
 from redis.exceptions import RedisError
 
-from app.core.constants import TASK_SECRET_HANDOFF_TTL_SECONDS
+from app.core.constants.jobs import TASK_SECRET_HANDOFF_TTL_SECONDS
 from app.core.redis import get_request_redis
 from app.utils.encryption import EncryptionError
 from app.utils.encryption import decrypt_value

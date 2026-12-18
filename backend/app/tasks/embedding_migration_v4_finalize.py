@@ -13,7 +13,7 @@ from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
-from app.core.constants import NOTIFICATION_TYPE_MIGRATION_FINALIZED
+from app.core.constants.notifications import NOTIFICATION_TYPE_MIGRATION_FINALIZED
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.queues import UtilityPriority

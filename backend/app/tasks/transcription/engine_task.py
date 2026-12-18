@@ -33,11 +33,11 @@ from celery.utils.time import get_exponential_backoff_interval
 from app.core import local_asr_catalog
 from app.core import stage_timing
 from app.core.celery import celery_app
-from app.core.constants import ENGINE_BUSY_BACKOFF_BASE_S
-from app.core.constants import ENGINE_BUSY_JITTER_S
-from app.core.constants import ENGINE_BUSY_MAX_RETRIES
-from app.core.constants import ENGINE_BUSY_RETRY_CAP_S
-from app.core.constants import ENGINE_STREAM_TIMEOUT_S
+from app.core.constants.engine_roles import ENGINE_BUSY_BACKOFF_BASE_S
+from app.core.constants.engine_roles import ENGINE_BUSY_JITTER_S
+from app.core.constants.engine_roles import ENGINE_BUSY_MAX_RETRIES
+from app.core.constants.engine_roles import ENGINE_BUSY_RETRY_CAP_S
+from app.core.constants.engine_roles import ENGINE_STREAM_TIMEOUT_S
 from app.core.enums import TranscriptionStage
 from app.core.queues import CPUPriority
 from app.core.task_cancellation import TranscriptionCancelledError

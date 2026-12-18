@@ -24,7 +24,7 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
-from app.core.constants import DEFAULT_AI_SUMMARY_ENABLED
+from app.core.constants.summaries import DEFAULT_AI_SUMMARY_ENABLED
 from app.models.system_settings import SystemSettings
 from app.services.summaries.summary_settings import is_summary_enabled_system
 

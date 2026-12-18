@@ -20,7 +20,7 @@ from sqlalchemy.exc import OperationalError
 from app.api.endpoints.asr import asr_provider_catalog
 from app.api.endpoints.local_models import asr_local_model
 from app.core import local_asr_catalog as catalog
-from app.core.constants import ASR_MODEL_REPLACEMENT_RECORD_KEY
+from app.core.constants.asr import ASR_MODEL_REPLACEMENT_RECORD_KEY
 from app.core.exceptions import InvalidInputError
 from app.services.local_models import catalog_profile
 from app.services.local_models import model_choice

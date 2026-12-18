@@ -64,7 +64,7 @@ def _patched(fake_redis, task_mock):
 
 
 def test_first_call_claims_the_debounce_key_and_queues_the_task(fake_redis):
-    from app.core.constants import TRANSCRIPT_REINDEX_DEBOUNCE_SECONDS
+    from app.core.constants.search import TRANSCRIPT_REINDEX_DEBOUNCE_SECONDS
     from app.services.search.reindex_dispatch import dispatch_transcript_reindex
 
     task_mock = MagicMock()

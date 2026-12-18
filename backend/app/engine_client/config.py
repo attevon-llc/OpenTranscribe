@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 
-from app.core.constants import FORCED_ALIGNMENT_LANGUAGES_KEY
+from app.core.constants.engine_roles import FORCED_ALIGNMENT_LANGUAGES_KEY
 from app.core.env import env_bool
 from app.core.env import env_raw
 from app.core.env import is_truthy

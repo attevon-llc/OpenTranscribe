@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.constants import ENGINE_BUSY_JITTER_S
+from app.core.constants.engine_roles import ENGINE_BUSY_JITTER_S
 from app.engine_client import errors
 from app.tasks.transcription import engine_task
 from app.tasks.transcription.context import TranscriptionContext
@@ -136,7 +136,7 @@ def test_an_internal_error_spends_the_retry_budget(ctx, seams):
 
 def test_a_busy_answer_with_a_tiny_hint_backs_off_as_the_refusal_lasts(ctx, seams):
     """A 50 ms ``retry_after`` once made every queued file resubmit every few seconds."""
-    from app.core.constants import ENGINE_BUSY_RETRY_CAP_S
+    from app.core.constants.engine_roles import ENGINE_BUSY_RETRY_CAP_S
 
     hint = errors.engine_error_for("RESOURCE_EXHAUSTED", "NO_ROOM", "full", 50)
     waits = []

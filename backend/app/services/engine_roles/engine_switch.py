@@ -12,9 +12,9 @@ import logging
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import DEFAULT_ENGINE_FAMILIES
-from app.core.constants import ENGINE_FAMILIES_KEY
-from app.core.constants import ENGINE_FAMILY_NAMES
+from app.core.constants.engine_roles import DEFAULT_ENGINE_FAMILIES
+from app.core.constants.engine_roles import ENGINE_FAMILIES_KEY
+from app.core.constants.engine_roles import ENGINE_FAMILY_NAMES
 from app.engine_client.client import engine_registered
 from app.services.system.system_settings_service import get_settings_map
 

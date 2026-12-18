@@ -11,7 +11,7 @@ isn't cleanly reversible.
 
 The fix: presign browser-facing GETs with a dedicated, non-root MinIO **service account**
 whose inline policy Denies ``s3:GetObject`` on any object carrying the quarantine tag
-(``app.core.constants.STORAGE_QUARANTINE_TAG_KEY``). A URL minted *before* the object was
+(``app.core.constants.storage.STORAGE_QUARANTINE_TAG_KEY``). A URL minted *before* the object was
 tagged 403s the instant the tag is applied — same URL, same signature, no new mint. Removing
 the tag restores the identical pre-existing URL to 200. All measured against the repo's
 pinned MinIO image; see the module functions below for the specific constraints that were
@@ -61,7 +61,7 @@ if TYPE_CHECKING:
 from minio.error import MinioException
 
 from app.core.config import settings
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.services.storage import storage_backend
 
 logger = logging.getLogger(__name__)

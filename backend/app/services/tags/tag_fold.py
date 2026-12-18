@@ -13,9 +13,9 @@ from collections.abc import Iterable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.constants import TAG_SOURCE_AI_ACCEPTED
-from app.core.constants import TAG_SOURCE_AUTO_AI
-from app.core.constants import TAG_SOURCE_MANUAL
+from app.core.constants.tags import TAG_SOURCE_AI_ACCEPTED
+from app.core.constants.tags import TAG_SOURCE_AUTO_AI
+from app.core.constants.tags import TAG_SOURCE_MANUAL
 from app.models.sharing import TagShare
 from app.models.tag import FileTag
 from app.models.tag import Tag

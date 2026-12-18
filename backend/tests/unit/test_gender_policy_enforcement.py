@@ -21,7 +21,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.models.media import MediaFile
@@ -47,7 +47,7 @@ from tests.helpers import StoreBackedTaskLocks
 pytestmark = pytest.mark.xdist_group("privacy_system_settings")
 
 SIDECAR = {"SPEAKER_00": {"label": "female", "confidence": 0.9}}
-USER_KEY = constants.PRIVACY_USER_GENDER_DETECTION_KEY
+USER_KEY = privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY
 
 
 @contextlib.contextmanager
@@ -179,7 +179,9 @@ def test_the_users_own_switch_is_not_reported_as_a_lock(db_session, normal_user)
 def test_the_instance_switch_is_a_ceiling_not_a_default(db_session, normal_user):
     """``speaker_attribute.*`` is a default a user may override; ``privacy.*`` is a ceiling."""
     _user_on(db_session, normal_user)
-    db_session.add(SystemSettings(key=constants.PRIVACY_GENDER_INFERENCE_KEY, value="false"))
+    db_session.add(
+        SystemSettings(key=privacy_constants.PRIVACY_GENDER_INFERENCE_KEY, value="false")
+    )
     db_session.commit()
 
     flags = resolve_speaker_attribute_flags(db_session, normal_user.id)

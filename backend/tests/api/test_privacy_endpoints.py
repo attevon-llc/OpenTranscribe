@@ -12,9 +12,9 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
+import app.core.constants.privacy as privacy_constants
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
-from app.core import constants
 from app.core.capabilities import COMMUNITY_CAPABILITIES
 from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
@@ -90,7 +90,9 @@ def test_personal_scope_has_no_organization(client, gov):
     [
         (
             "instance",
-            lambda db, gov: _set_instance(db, constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false"),
+            lambda db, gov: _set_instance(
+                db, privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false"
+            ),
         ),
         (
             "organization",
@@ -99,7 +101,7 @@ def test_personal_scope_has_no_organization(client, gov):
         (
             "user",
             lambda db, gov: _set_user(
-                db, gov.alice, constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY, "false"
+                db, gov.alice, privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY, "false"
             ),
         ),
     ],
@@ -113,7 +115,7 @@ def test_locked_by_names_the_layer_that_turned_voiceprints_off(client, gov, laye
 
 
 def test_the_highest_layer_wins_the_name(client, gov):
-    _set_instance(gov.db, constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
+    _set_instance(gov.db, privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
     _org_off(gov.db, gov.org, voiceprint_matching_enabled=False)
     with gov.acting_as(gov.alice):
         assert client.get(EFFECTIVE).json()["voiceprint_matching"]["locked_by"] == "instance"
@@ -137,7 +139,7 @@ def test_a_consent_hook_that_denies_is_reported_as_consent(client, gov):
 def test_for_a_file_the_answer_is_the_files_owner_and_organization_not_the_callers(client, gov):
     """Bob views Alice's organization file; Alice's own switch applies, not Bob's."""
     f = gov.file(gov.alice)
-    _set_user(gov.db, gov.alice, constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY, "false")
+    _set_user(gov.db, gov.alice, privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY, "false")
     collection = gov.collection(gov.alice)
     gov.put(collection, f)  # an organization collection: members may read the file
     with gov.acting_as(gov.bob):
@@ -198,7 +200,7 @@ def test_the_users_own_switch_defaults_on_and_persists(client, gov):
 @pytest.mark.parametrize("layer", ["instance", "organization"])
 def test_the_switch_is_locked_while_a_layer_above_is_off(client, gov, layer):
     if layer == "instance":
-        _set_instance(gov.db, constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
+        _set_instance(gov.db, privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY, "false")
     else:
         _org_off(gov.db, gov.org, voiceprint_matching_enabled=False)
     with gov.acting_as(gov.alice):
@@ -211,7 +213,7 @@ def test_the_switch_is_locked_while_a_layer_above_is_off(client, gov, layer):
         gov.db.query(UserSetting)
         .filter(
             UserSetting.user_id == gov.alice.id,
-            UserSetting.setting_key == constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            UserSetting.setting_key == privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
         )
         .count()
     )
@@ -272,7 +274,7 @@ def test_the_instance_layer_defaults_on_and_updates_partially(
         }
     changes = [e for e in events if e["event_type"] == AuditEventType.ADMIN_SETTINGS_CHANGE]
     assert [e["details"] for e in changes] == [
-        {"setting": constants.PRIVACY_GENDER_INFERENCE_KEY, "from": True, "to": False}
+        {"setting": privacy_constants.PRIVACY_GENDER_INFERENCE_KEY, "from": True, "to": False}
     ]
 
 

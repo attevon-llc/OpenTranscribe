@@ -12,7 +12,7 @@ from kombu.exceptions import OperationalError as BrokerUnavailableError
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core.celery import celery_app
-from app.core.constants import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
+from app.core.constants.search import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
 from app.core.queues import CPUPriority
 from app.core.queues import NLPPriority
 from app.core.queues import UtilityPriority

@@ -54,7 +54,7 @@ def test_vendor_neutral():
 
 
 def test_frozen_floor_matches_the_constant():
-    from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
+    from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 
     assert _module().RETENTION_FLOOR_DAYS == AUDIT_RETENTION_FLOOR_DAYS == 365
 

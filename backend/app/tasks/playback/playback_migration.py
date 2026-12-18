@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
@@ -56,7 +56,7 @@ def _mark_done(key: str, description: str) -> None:
 
 @celery_app.task(name="media.retire_legacy_playback_renditions")
 def retire_legacy_playback_renditions(
-    batch_size: int = constants.PLAYBACK_MIGRATION_BATCH, after_id: int = 0
+    batch_size: int = playback_constants.PLAYBACK_MIGRATION_BATCH, after_id: int = 0
 ) -> dict[str, int]:
     """Retire one batch of stored renditions, then chain the next batch (or the backfill)."""
     with session_scope() as db:
@@ -86,7 +86,7 @@ def retire_legacy_playback_renditions(
         )
     else:
         _mark_done(
-            constants.PLAYBACK_LEGACY_RETIRE_DONE_KEY,
+            playback_constants.PLAYBACK_LEGACY_RETIRE_DONE_KEY,
             "One-time retirement of stored playback renditions reached the end of the library",
         )
         backfill_playback_profiles.apply_async(priority=CPUPriority.MAINTENANCE)
@@ -95,7 +95,7 @@ def retire_legacy_playback_renditions(
 
 @celery_app.task(name="media.backfill_playback_profiles")
 def backfill_playback_profiles(
-    batch_size: int = constants.PLAYBACK_MIGRATION_BATCH, after_id: int = 0
+    batch_size: int = playback_constants.PLAYBACK_MIGRATION_BATCH, after_id: int = 0
 ) -> dict[str, int]:
     """Probe one batch of files that have no playback profile, then chain the next batch."""
     with session_scope() as db:
@@ -115,7 +115,7 @@ def backfill_playback_profiles(
         )
     else:
         _mark_done(
-            constants.PLAYBACK_PROFILE_BACKFILL_DONE_KEY,
+            playback_constants.PLAYBACK_PROFILE_BACKFILL_DONE_KEY,
             "One-time playback profile backfill reached the end of the library",
         )
     return {"found": len(rows), "stored": len(stored), "failed": len(rows) - len(stored)}

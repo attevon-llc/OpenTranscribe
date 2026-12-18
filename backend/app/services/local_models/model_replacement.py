@@ -4,7 +4,7 @@ v0.7.0 runs every local model in the engine, which serves fewer models than the 
 earlier releases did. The ``v496_replace_unserved_local_models`` revision rewrote each stored
 choice naming one of the others (the deployment default, a user's local configuration, a queued
 file's request) to the default model and wrote what it changed to ``system_settings`` under
-:data:`~app.core.constants.ASR_MODEL_REPLACEMENT_RECORD_KEY`. The administrator's model panel
+:data:`~app.core.constants.asr.ASR_MODEL_REPLACEMENT_RECORD_KEY`. The administrator's model panel
 shows the replaced deployment default once, until it is dismissed or another model is picked.
 
 A value set outside the database (``WHISPER_MODEL``) is never rewritten; it is read as the
@@ -21,7 +21,7 @@ from typing import Literal
 from typing import TypedDict
 
 from app.core import local_asr_catalog
-from app.core.constants import ASR_MODEL_REPLACEMENT_RECORD_KEY
+from app.core.constants.asr import ASR_MODEL_REPLACEMENT_RECORD_KEY
 from app.services.system import system_settings_service
 
 if TYPE_CHECKING:

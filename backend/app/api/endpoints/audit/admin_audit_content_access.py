@@ -26,11 +26,11 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.capabilities import capability_enabled
-from app.core.constants import AUDIT_ACTIVE_USER_BYTES_PER_DAY_ESTIMATE
-from app.core.constants import AUDIT_CONTENT_ACCESS_DEFAULT
-from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
-from app.core.constants import AUDIT_EVENT_BYTES_ESTIMATE
-from app.core.constants import CONTENT_AUDIT_DEDUP_SECONDS
+from app.core.constants.audit import AUDIT_ACTIVE_USER_BYTES_PER_DAY_ESTIMATE
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_DEFAULT
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
+from app.core.constants.audit import AUDIT_EVENT_BYTES_ESTIMATE
+from app.core.constants.audit import CONTENT_AUDIT_DEDUP_SECONDS
 from app.db.base import get_db
 from app.services.audit.content_audit import CONTENT_ACCESS_CAPABILITY
 from app.services.system.system_settings_service import get_setting_bool

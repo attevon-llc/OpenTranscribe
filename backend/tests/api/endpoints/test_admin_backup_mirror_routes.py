@@ -35,7 +35,7 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
-from app.core import constants
+import app.core.constants.backup as backup_constants
 from app.models.system_settings import SystemSettings
 from app.services.backup import backup_config
 from app.services.backup import media_mirror_service as mm
@@ -113,12 +113,15 @@ def test_get_returns_coded_defaults_and_never_the_secret(
     body = response.json()
     assert "s3_secret_key" not in body
     assert body["s3_secret_key_set"] is False
-    assert body["enabled"] is constants.DEFAULT_BACKUP_MIRROR_ENABLED
-    assert body["schedule"] == constants.DEFAULT_BACKUP_MIRROR_SCHEDULE
-    assert body["destination_type"] == constants.DEFAULT_BACKUP_MIRROR_DESTINATION_TYPE
-    assert body["destination"] == constants.DEFAULT_BACKUP_MIRROR_DESTINATION
-    assert body["s3_prefix"] == constants.DEFAULT_BACKUP_MIRROR_S3_PREFIX
-    assert body["destination_status"]["destination"] == constants.DEFAULT_BACKUP_MIRROR_DESTINATION
+    assert body["enabled"] is backup_constants.DEFAULT_BACKUP_MIRROR_ENABLED
+    assert body["schedule"] == backup_constants.DEFAULT_BACKUP_MIRROR_SCHEDULE
+    assert body["destination_type"] == backup_constants.DEFAULT_BACKUP_MIRROR_DESTINATION_TYPE
+    assert body["destination"] == backup_constants.DEFAULT_BACKUP_MIRROR_DESTINATION
+    assert body["s3_prefix"] == backup_constants.DEFAULT_BACKUP_MIRROR_S3_PREFIX
+    assert (
+        body["destination_status"]["destination"]
+        == backup_constants.DEFAULT_BACKUP_MIRROR_DESTINATION
+    )
     assert body["s3_status"] is None
 
 
@@ -160,7 +163,7 @@ def test_put_persists_provided_fields_and_get_agrees(
     assert body["destination"] == str(tmp_path)
     assert body["destination_status"]["exists"] is True
     assert body["destination_status"]["writable"] is True
-    assert body["throttle_ms"] == constants.DEFAULT_BACKUP_MIRROR_THROTTLE_MS
+    assert body["throttle_ms"] == backup_constants.DEFAULT_BACKUP_MIRROR_THROTTLE_MS
 
     reread = client.get(BASE, headers=super_admin_token_headers)
     assert reread.status_code == status.HTTP_200_OK

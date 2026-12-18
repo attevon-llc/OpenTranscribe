@@ -45,7 +45,7 @@ from functools import partial
 from typing import TYPE_CHECKING
 from typing import Literal
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core.env import is_truthy
 from app.db.savepoint import isolated
 from app.services.privacy.consent import VoiceprintConsentRequest
@@ -182,7 +182,10 @@ def _stored_layers_many(db: Session, scopes: Iterable[Scope]) -> dict[Scope, dic
     from app.models.system_settings import SystemSettings
 
     wanted = list(dict.fromkeys(scopes))
-    keys = (constants.PRIVACY_VOICEPRINT_MATCHING_KEY, constants.PRIVACY_GENDER_INFERENCE_KEY)
+    keys = (
+        privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
+        privacy_constants.PRIVACY_GENDER_INFERENCE_KEY,
+    )
     rows = {
         str(r.key): r.value
         for r in db.query(SystemSettings.key, SystemSettings.value)
@@ -197,9 +200,11 @@ def _stored_layers_many(db: Session, scopes: Iterable[Scope]) -> dict[Scope, dic
         return rows[key] is not None and _parse(rows[key])
 
     instance_voiceprints = instance_flag(
-        keys[0], constants.DEFAULT_PRIVACY_VOICEPRINT_MATCHING_ENABLED
+        keys[0], privacy_constants.DEFAULT_PRIVACY_VOICEPRINT_MATCHING_ENABLED
     )
-    instance_gender = instance_flag(keys[1], constants.DEFAULT_PRIVACY_GENDER_INFERENCE_ENABLED)
+    instance_gender = instance_flag(
+        keys[1], privacy_constants.DEFAULT_PRIVACY_GENDER_INFERENCE_ENABLED
+    )
 
     org_ids = {o for _, o in wanted if o is not None}
     orgs: dict[int, tuple[bool, bool]] = {}
@@ -216,8 +221,8 @@ def _stored_layers_many(db: Session, scopes: Iterable[Scope]) -> dict[Scope, dic
         }
 
     user_keys = (
-        constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
-        constants.PRIVACY_USER_GENDER_DETECTION_KEY,
+        privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+        privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
     )
     user_ids = {u for u, _ in wanted if u is not None}
     user_rows: dict[int, dict[str, object]] = {}
@@ -358,11 +363,13 @@ def _consent_required(db: Session) -> bool:
 
     row = (
         db.query(SystemSettings.value)
-        .filter(SystemSettings.key == constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY)
+        .filter(
+            SystemSettings.key == privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY
+        )
         .first()
     )
     if row is None:
-        return constants.DEFAULT_PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED
+        return privacy_constants.DEFAULT_PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED
     return row[0] is not None and _parse(row[0])
 
 
@@ -710,7 +717,7 @@ def assert_voiceprint_write_allowed(
                 _write_cache.clear()
                 _denial_logged.clear()
             _write_cache[scope] = (
-                now + constants.PRIVACY_WRITE_BACKSTOP_TTL_SECONDS,
+                now + privacy_constants.PRIVACY_WRITE_BACKSTOP_TTL_SECONDS,
                 decision.enabled,
             )
         if not decision.enabled and scope not in _denial_logged:

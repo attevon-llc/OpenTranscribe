@@ -25,7 +25,7 @@ from dataclasses import field
 from typing import Any
 
 from app.core.config import settings
-from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
+from app.core.constants.speakers import SPEAKER_SHORT_SEGMENT_MIN_DURATION
 from app.engine_client.embed import EmbedFingerprint
 from app.engine_client.embed import EmbedItem
 from app.engine_client.embed import EmbedResult

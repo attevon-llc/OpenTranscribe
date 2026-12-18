@@ -38,8 +38,8 @@ from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
-from app.core.constants import SEARCH_DEFAULT_PAGE_SIZE
-from app.core.constants import SEARCH_MAX_PAGE_SIZE
+from app.core.constants.search import SEARCH_DEFAULT_PAGE_SIZE
+from app.core.constants.search import SEARCH_MAX_PAGE_SIZE
 from app.core.exceptions import ServiceUnavailableError
 from app.services.opensearch_service import get_opensearch_client
 from app.services.search import collapse_bodies

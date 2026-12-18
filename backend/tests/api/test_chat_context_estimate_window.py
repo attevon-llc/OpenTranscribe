@@ -14,8 +14,8 @@ from unittest.mock import patch
 import pytest
 
 from app.api.endpoints.chat.messages import _ESTIMATED_TOKENS_PER_FILE
-from app.core.constants import LLM_CONTEXT_WINDOW_MAX
-from app.core.constants import LLM_CONTEXT_WINDOW_MIN
+from app.core.constants.llm import LLM_CONTEXT_WINDOW_MAX
+from app.core.constants.llm import LLM_CONTEXT_WINDOW_MIN
 from app.services.llm.llm_service import LLMConfigFailure
 from app.services.llm.llm_service import LLMConfigurationError
 

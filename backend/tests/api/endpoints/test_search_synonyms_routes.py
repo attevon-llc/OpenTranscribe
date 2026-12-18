@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
-from app.core import constants
+import app.core.constants.search as search_constants
 from app.services.search import synonyms
 from app.services.search.synonym_rules import KEY_NEEDS_TERMS
 from app.services.search.synonym_rules import SynonymRuleError
@@ -44,7 +44,7 @@ def test_an_admin_reads_the_default_off_state_with_the_limits(client, admin_toke
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
     assert data["enabled"] is False
-    assert data["limits"]["max_rules"] == constants.SEARCH_SYNONYMS_MAX_RULES
+    assert data["limits"]["max_rules"] == search_constants.SEARCH_SYNONYMS_MAX_RULES
 
 
 def test_an_admin_save_reaches_the_service_and_echoes_the_state(
@@ -61,7 +61,7 @@ def test_an_admin_save_reaches_the_service_and_echoes_the_state(
 def test_more_rules_than_the_bound_is_a_422_before_the_service_runs(
     client, admin_token_headers, recorded
 ):
-    rules = [f"a{i}, b{i}" for i in range(constants.SEARCH_SYNONYMS_MAX_RULES + 1)]
+    rules = [f"a{i}, b{i}" for i in range(search_constants.SEARCH_SYNONYMS_MAX_RULES + 1)]
     response = client.put(URL, json={"enabled": True, "rules": rules}, headers=admin_token_headers)
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
     assert recorded == []

@@ -19,7 +19,7 @@ from datetime import UTC
 from datetime import datetime
 from typing import Any
 
-from app.core import constants
+import app.core.constants.live as live_constants
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
 from app.db.session_utils import session_scope
@@ -38,7 +38,7 @@ def sweep_live_sessions() -> dict[str, Any]:
     """Close the stale live sessions, a bounded batch per kind."""
     with session_scope() as db:
         abandon_after_s = get_setting_int(
-            db, constants.LIVE_ABANDON_AFTER_S_KEY, constants.DEFAULT_LIVE_ABANDON_AFTER_S
+            db, live_constants.LIVE_ABANDON_AFTER_S_KEY, live_constants.DEFAULT_LIVE_ABANDON_AFTER_S
         )
     report = sweeper.sweep(
         session_scope,

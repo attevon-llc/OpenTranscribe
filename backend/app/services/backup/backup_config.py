@@ -14,7 +14,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core import constants
+import app.core.constants.backup as backup_constants
 from app.services.backup.backup_cron import is_valid_cron
 from app.services.backup.backup_cron import max_interval
 from app.services.system import system_settings_service as sss
@@ -90,35 +90,35 @@ def get_settings(db: Session | None = None) -> dict[str, Any]:
 
         last_result = json_value(vals, KEY_LAST_RESULT)
         return {
-            "enabled": bool_value(vals, KEY_ENABLED, constants.DEFAULT_BACKUP_ENABLED),
-            "schedule": vals.get(KEY_SCHEDULE) or constants.DEFAULT_BACKUP_SCHEDULE,
-            "destination": vals.get(KEY_DESTINATION) or constants.DEFAULT_BACKUP_DESTINATION,
+            "enabled": bool_value(vals, KEY_ENABLED, backup_constants.DEFAULT_BACKUP_ENABLED),
+            "schedule": vals.get(KEY_SCHEDULE) or backup_constants.DEFAULT_BACKUP_SCHEDULE,
+            "destination": vals.get(KEY_DESTINATION) or backup_constants.DEFAULT_BACKUP_DESTINATION,
             "retention_daily": int_value(
-                vals, KEY_RETENTION_DAILY, constants.DEFAULT_BACKUP_RETENTION_DAILY
+                vals, KEY_RETENTION_DAILY, backup_constants.DEFAULT_BACKUP_RETENTION_DAILY
             ),
             "retention_weekly": int_value(
-                vals, KEY_RETENTION_WEEKLY, constants.DEFAULT_BACKUP_RETENTION_WEEKLY
+                vals, KEY_RETENTION_WEEKLY, backup_constants.DEFAULT_BACKUP_RETENTION_WEEKLY
             ),
             "retention_monthly": int_value(
-                vals, KEY_RETENTION_MONTHLY, constants.DEFAULT_BACKUP_RETENTION_MONTHLY
+                vals, KEY_RETENTION_MONTHLY, backup_constants.DEFAULT_BACKUP_RETENTION_MONTHLY
             ),
-            "encrypt": bool_value(vals, KEY_ENCRYPT, constants.DEFAULT_BACKUP_ENCRYPT),
+            "encrypt": bool_value(vals, KEY_ENCRYPT, backup_constants.DEFAULT_BACKUP_ENCRYPT),
             "passphrase_file": vals.get(KEY_PASSPHRASE_FILE)
-            or constants.DEFAULT_BACKUP_PASSPHRASE_FILE,
+            or backup_constants.DEFAULT_BACKUP_PASSPHRASE_FILE,
             "include_opensearch": bool_value(
-                vals, KEY_INCLUDE_OPENSEARCH, constants.DEFAULT_BACKUP_INCLUDE_OPENSEARCH
+                vals, KEY_INCLUDE_OPENSEARCH, backup_constants.DEFAULT_BACKUP_INCLUDE_OPENSEARCH
             ),
             "last_run_at": vals.get(KEY_LAST_RUN_AT),
             "last_result": last_result,
             "destination_type": vals.get(KEY_DESTINATION_TYPE)
-            or constants.DEFAULT_BACKUP_DESTINATION_TYPE,
+            or backup_constants.DEFAULT_BACKUP_DESTINATION_TYPE,
             "s3_endpoint_url": vals.get(KEY_S3_ENDPOINT_URL)
-            or constants.DEFAULT_BACKUP_S3_ENDPOINT_URL,
-            "s3_region": vals.get(KEY_S3_REGION) or constants.DEFAULT_BACKUP_S3_REGION,
-            "s3_bucket": vals.get(KEY_S3_BUCKET) or constants.DEFAULT_BACKUP_S3_BUCKET,
-            "s3_prefix": vals.get(KEY_S3_PREFIX) or constants.DEFAULT_BACKUP_S3_PREFIX,
+            or backup_constants.DEFAULT_BACKUP_S3_ENDPOINT_URL,
+            "s3_region": vals.get(KEY_S3_REGION) or backup_constants.DEFAULT_BACKUP_S3_REGION,
+            "s3_bucket": vals.get(KEY_S3_BUCKET) or backup_constants.DEFAULT_BACKUP_S3_BUCKET,
+            "s3_prefix": vals.get(KEY_S3_PREFIX) or backup_constants.DEFAULT_BACKUP_S3_PREFIX,
             "s3_access_key_id": vals.get(KEY_S3_ACCESS_KEY_ID)
-            or constants.DEFAULT_BACKUP_S3_ACCESS_KEY_ID,
+            or backup_constants.DEFAULT_BACKUP_S3_ACCESS_KEY_ID,
             # NEVER expose the secret — only whether one is configured.
             "s3_secret_key_set": bool(vals.get(KEY_S3_SECRET_KEY)),
         }
@@ -240,9 +240,11 @@ def stale_after_seconds(vals: Mapping[str, str | None]) -> float:
     0 when backups are disabled or the schedule is unusable, which silences
     ``BackupStale`` (a disabled or never-configured backup is not an outage).
     """
-    if not bool_value(vals, KEY_ENABLED, constants.DEFAULT_BACKUP_ENABLED):
+    if not bool_value(vals, KEY_ENABLED, backup_constants.DEFAULT_BACKUP_ENABLED):
         return 0.0
-    return _stale_after_for_schedule(vals.get(KEY_SCHEDULE) or constants.DEFAULT_BACKUP_SCHEDULE)
+    return _stale_after_for_schedule(
+        vals.get(KEY_SCHEDULE) or backup_constants.DEFAULT_BACKUP_SCHEDULE
+    )
 
 
 @functools.lru_cache(maxsize=32)

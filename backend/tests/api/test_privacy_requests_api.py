@@ -22,7 +22,7 @@ from app.auth.audit_events import AuditEventType
 from app.core.capabilities import COMMUNITY_CAPABILITIES
 from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
-from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
+from app.core.constants.privacy import GDPR_SELF_ERASURE_ENABLED_KEY
 from app.core.privacy_defaults import DSR_MAX_EXTENSION_DAYS
 from app.core.privacy_defaults import PRIVACY_EXPORT_SELF_SERVICE_ENABLED_KEY
 from app.models.speaker import SpeakerProfile

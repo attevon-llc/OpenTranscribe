@@ -29,7 +29,7 @@ from redis.lock import Lock
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
-from app.core.constants import NOTIFICATION_TYPE_REDACTION_STATUS
+from app.core.constants.notifications import NOTIFICATION_TYPE_REDACTION_STATUS
 from app.core.enums import PostProcessingTask
 from app.core.queues import RedactionPriority
 from app.core.redaction_defaults import REDACTION_MODEL_VERSION

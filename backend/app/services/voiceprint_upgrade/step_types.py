@@ -7,10 +7,10 @@ from enum import StrEnum
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD
-from app.core.constants import VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD_KEY
-from app.core.constants import VOICEPRINT_UPGRADE_QUALITY_FLOOR
-from app.core.constants import VOICEPRINT_UPGRADE_QUALITY_FLOOR_KEY
+from app.core.constants.voiceprint_upgrade import VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD
+from app.core.constants.voiceprint_upgrade import VOICEPRINT_UPGRADE_OUTLIER_THRESHOLD_KEY
+from app.core.constants.voiceprint_upgrade import VOICEPRINT_UPGRADE_QUALITY_FLOOR
+from app.core.constants.voiceprint_upgrade import VOICEPRINT_UPGRADE_QUALITY_FLOOR_KEY
 from app.services.system.system_settings_service import get_settings_map
 
 

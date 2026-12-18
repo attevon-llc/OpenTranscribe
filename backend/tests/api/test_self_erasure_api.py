@@ -6,7 +6,7 @@ import pytest
 
 from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
-from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
+from app.core.constants.privacy import GDPR_SELF_ERASURE_ENABLED_KEY
 from app.services.system.system_settings_service import set_setting
 
 URL = "/api/users/me/erasure-request"

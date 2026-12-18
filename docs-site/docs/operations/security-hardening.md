@@ -3,7 +3,7 @@ title: Security Hardening
 description: Security best practices and compliance checklist
 ---
 
-This guide covers security best practices for production OpenTranscribe deployments, including authentication hardening, network security, data protection, and compliance considerations.
+Security practice for production deployments: a checklist, authentication, network, data protection, API and container security, and audit.
 
 ## Security Checklist
 
@@ -48,23 +48,11 @@ if placeholder keys are detected.
 
 ### MFA Enforcement
 
-OpenTranscribe supports TOTP-based multi-factor authentication compatible with standard authenticator apps (Google Authenticator, Microsoft Authenticator, Authy).
+TOTP-based MFA works with standard authenticator apps. In **Settings > Authentication > Local Auth > Multi-Factor Authentication (MFA)** enable *Enable TOTP-based MFA*, then *Require MFA for all users* (high-security environments) or *Require MFA for administrators* (standard deployments); optional MFA suits development only. Backup codes (8 characters, the *Backup Codes* setting, default 10) are stored hashed (bcrypt, or PBKDF2-SHA256 when `FIPS_MODE=true`) and are single-use.
 
-**Configuration options:**
+### Password Policy and Current NIST Guidance
 
-| Setting | Description | Recommended |
-|---------|-------------|-------------|
-| MFA required for all users | Every user must enroll in MFA | High-security environments |
-| MFA required for admins only | Only admin-role users must enroll | Standard deployments |
-| MFA optional | Users can opt in | Development only |
-
-Configure in **Settings > Authentication > Local Auth > Multi-Factor Authentication (MFA)**: *Enable TOTP-based MFA*, *Require MFA for all users*, and *Require MFA for administrators*.
-
-Backup codes are generated during enrollment (8 characters each; the number is the *Backup Codes* setting, default 10). They are stored hashed (bcrypt, or PBKDF2-SHA256 when `FIPS_MODE=true`) and are single-use.
-
-### Password Policies
-
-Password rules are set by a **level** (`basic`, `standard`, `hardened`, `custom`) in **Settings > Authentication > Local Auth** or with `PASSWORD_POLICY_PROFILE`. The values, the NIST and STIG mapping and the offline blocklist are in [Password policy](../configuration/password-policy.md). Passwords are hashed with bcrypt over a SHA-256 pre-hash (which removes bcrypt's 72-byte limit); in [FIPS mode](./fips-mode.md) PBKDF2-SHA256 with 600,000 iterations is used instead.
+Rules are set by a **level** (`basic`, `standard`, `hardened`, `custom`) in **Settings > Authentication > Local Auth** or with `PASSWORD_POLICY_PROFILE`; values, the NIST and STIG mapping and the blocklist are in [Password policy](../configuration/password-policy.md). `standard` follows NIST SP 800-63B Revision 4 (long passphrases, no composition rules, no forced rotation, breached-password screening); `hardened` follows DoD STIG and FedRAMP style rules. A fresh install gets `standard`; an install without `PASSWORD_POLICY_PROFILE` keeps `hardened`.
 
 ### Account Lockout
 
@@ -77,15 +65,13 @@ ACCOUNT_LOCKOUT_PROGRESSIVE=true    # Escalate duration on repeated lockouts
 ACCOUNT_LOCKOUT_MAX_DURATION_MINUTES=1440  # Progressive lockout ceiling (24h)
 ```
 
-Lockout events are recorded in the audit log. Administrators can manually unlock accounts through the admin panel.
+Lockout events are recorded in the audit log; administrators can unlock accounts in the admin panel.
 
 ### Session Management
 
-- **Access tokens**: Short-lived JWT tokens (default 60 minutes; shorten with *Token Expiry* in **Settings > Authentication > Sessions** for high-security environments)
-- **Idle and absolute timeouts**: sessions end after 15 minutes idle (`SESSION_IDLE_TIMEOUT_MINUTES`) or 8 hours total (`SESSION_ABSOLUTE_TIMEOUT_MINUTES`)
-- **Refresh tokens**: Rotated on each use, preventing token replay (default lifetime 7 days)
-- **Session invalidation**: All sessions terminated on password change
-- **Concurrent sessions**: Optionally limit active sessions per user
+- **Access tokens**: short-lived JWTs (default 60 minutes; shorten with *Token Expiry* in **Settings > Authentication > Sessions**).
+- **Timeouts**: sessions end after 15 minutes idle (`SESSION_IDLE_TIMEOUT_MINUTES`) or 8 hours total (`SESSION_ABSOLUTE_TIMEOUT_MINUTES`).
+- **Refresh tokens** rotate on each use (default lifetime 7 days); all sessions end on password change; concurrent sessions can be limited per user.
 
 ## Network Security
 
@@ -99,18 +85,7 @@ LLM Firewall (Self-Hosted Models): see [Run a self-hosted LLM server](./self-hos
 
 ### TLS Configuration
 
-For production deployments with NGINX:
-
-```bash
-# Set NGINX_SERVER_NAME and the certificate paths in .env, then start production;
-# the NGINX overlay is added automatically (see Production Deployment).
-./opentr.sh start prod --build
-```
-
-Ensure TLS certificates are:
-- From a trusted CA (not self-signed) for public deployments
-- Renewed before expiration (automate with certbot or similar)
-- Using TLS 1.2 or higher (TLS 1.0 and 1.1 should be disabled)
+Set `NGINX_SERVER_NAME` and the certificate paths in `.env` and start production (`./opentr.sh start prod --build`); the NGINX overlay is added automatically. Certificates should come from a trusted CA for public deployments, be renewed before expiry (certbot or similar) and use TLS 1.2 or higher.
 
 ## Data Protection
 
@@ -129,15 +104,7 @@ encryption strategy must cover all of them:
 
 ### Encryption at Rest
 
-**MinIO Storage** (media files): Server-side AES-256-GCM encryption is **enabled automatically
-by the installer**, which generates `MINIO_KMS_SECRET_KEY`. `MINIO_KMS_AUTO_ENCRYPTION` is `on`
-unless `.env` turns it off, so MinIO does not start without a key. Manual configuration:
-
-```bash
-# .env configuration
-MINIO_KMS_SECRET_KEY=opentranscribe-key:$(openssl rand -base64 32)
-MINIO_KMS_AUTO_ENCRYPTION=on
-```
+**Object store** (media files): server-side AES-256-GCM encryption is on by default; the installer generates `MINIO_KMS_SECRET_KEY` and the store does not start without a key. Manual setup and key custody: [Object store security](./s3-quarantine.md#encryption-at-rest).
 
 **Database fields**: Sensitive fields (API keys, TOTP secrets, LLM provider credentials,
 watch-source passwords) are encrypted at the application layer using AES-256-GCM with:
@@ -148,23 +115,9 @@ watch-source passwords) are encrypted at the application layer using AES-256-GCM
 
 Data format: `v4:base64(salt):base64(nonce):base64(ciphertext+tag)`
 
-Secrets saved by 0.6.x and earlier are `v3:` (the same layout, key derived with PBKDF2-SHA256 at
-600,000 iterations). They still decrypt, and each process derives a `v3:` key once and keeps it
-in memory, so a stored key no longer costs a PBKDF2 run on every use. A `v3:` secret becomes
-`v4:` the next time it is saved. `ENCRYPTION_KEY` is key material, not a password: HKDF does not
-slow down guessing, so generate it (`openssl rand -hex 32`, as the installer does) and never
-type one by hand.
+Secrets saved by 0.6.x and earlier are `v3:` (the same layout, key derived with PBKDF2-SHA256, 600,000 iterations); they still decrypt and become `v4:` when next saved. `ENCRYPTION_KEY` is key material, not a password: HKDF does not slow guessing, so generate it (`openssl rand -hex 32`) and never type one by hand.
 
-**PostgreSQL and OpenSearch data directories**: Vanilla PostgreSQL and OpenSearch have **no
-built-in at-rest encryption**. The standard approach is encrypting the storage layer beneath
-them:
-
-- **Full-disk encryption**: LUKS/dm-crypt on the host (or FileVault on macOS, BitLocker on
-  Windows). Protects against stolen or improperly decommissioned disks; transparent to Docker.
-- **Encrypted volumes**: Place the Docker volume directories (`POSTGRES_DATA_PATH`,
-  `OPENSEARCH_DATA_PATH`, etc.) on an encrypted filesystem or encrypted block device.
-- **Cloud block storage**: If running on cloud VMs, enable the provider's volume encryption
-  (e.g., encrypted EBS).
+**PostgreSQL and OpenSearch data directories** have no built-in at-rest encryption; encrypt the layer beneath them: LUKS/dm-crypt (or FileVault, BitLocker) on the host, the Docker volume directories (`POSTGRES_DATA_PATH`, `OPENSEARCH_DATA_PATH`) on an encrypted filesystem, or the cloud provider's volume encryption.
 
 Note: transcript *text* in PostgreSQL/OpenSearch is intentionally **not** encrypted at the
 application layer — full-text search, semantic search, and LLM features require the backend to
@@ -174,30 +127,11 @@ audit logging. For masking PII/profanity at display and export time, see
 
 ### Encryption in Transit
 
-All inter-service communication should use TLS in production:
-
-- **Client to NGINX**: TLS 1.2+ (configured in NGINX)
-- **NGINX to backend**: Internal Docker network (trusted)
-- **Backend to PostgreSQL**: Enable `sslmode=require` in database connection string
-- **Backend to MinIO**: Configure MinIO with TLS certificates
-- **Backend to OpenSearch**: Enable HTTPS for OpenSearch
+Client to NGINX uses TLS 1.2+; NGINX to backend is the internal Docker network. Enable `sslmode=require` for the backend to PostgreSQL, TLS on MinIO, and HTTPS on OpenSearch.
 
 ### Backup Encryption
 
-Database backups contain **every user's transcripts in plaintext SQL**. Encrypt any backup
-that leaves the host:
-
-```bash
-# Encrypted backup - pg_dump is piped directly into GPG (AES-256);
-# the plaintext dump never touches disk. Prompts for a passphrase.
-./opentranscribe.sh backup --encrypt
-
-# Restore - .gpg files are detected and decrypted automatically
-./opentranscribe.sh restore backups/opentranscribe_backup_YYYYMMDD_HHMMSS.sql.gpg
-```
-
-Store the passphrase in a password manager — an encrypted backup without its passphrase is
-unrecoverable.
+Backups contain **every user's transcripts in plaintext SQL**; encrypt any that leave the host. `./opentranscribe.sh backup --encrypt` pipes `pg_dump` into GPG (AES-256, passphrase prompt) so the plaintext never touches disk; `restore` detects `.gpg` files and decrypts them. Keep the passphrase in a password manager: without it the backup is unrecoverable.
 
 ## API Security
 
@@ -211,118 +145,31 @@ from the socket peer. `.env.example` has the full list.
 
 ### CORS Configuration
 
-The SPA and API are served from the same origin, which needs no CORS entry. With
-`CORS_ORIGINS` unset, a hardened deployment allows **no** cross-origin origins (development
-defaults to the Vite dev server's origins). Set it only when a frontend is served from a
-different origin, and list exactly that origin:
-
-```bash
-# .env - only when the frontend lives on a different origin
-CORS_ORIGINS=https://transcribe.yourdomain.com
-```
-
-Never use `*` (wildcard) in production; the backend refuses to start with it. The resolved list
-is logged at startup (`CORS allowed origins: ...`). See
-[CORS Origins](../configuration/environment-variables.md#cors-origins).
+The SPA and API share an origin, so no CORS entry is needed. With `CORS_ORIGINS` unset a hardened deployment allows **no** cross-origin origins (development allows the Vite origins). Set it only when a frontend lives on a different origin, listing exactly that origin; `*` is refused at startup. The resolved list is logged at startup. See [CORS Origins](../configuration/environment-variables.md#cors-origins).
 
 ### Content Security Policy
 
-The single-page app ships its own Content Security Policy. It is generated by SvelteKit from `csp` in `frontend/kit.config.js` and emitted as a `<meta http-equiv="content-security-policy">` in the built `index.html`, in hash mode, so the inline SPA bootstrap is hashed and `script-src` needs no `'unsafe-inline'`. Key directives include:
+The single-page app ships its own CSP, generated by SvelteKit from `csp` in `frontend/kit.config.js` and emitted as a `<meta http-equiv="content-security-policy">` in hash mode, so `script-src` needs no `'unsafe-inline'`. Key directives: `default-src 'self'`; `script-src 'self' 'wasm-unsafe-eval'` plus the bootstrap hash (`wasm-unsafe-eval` is for the FFmpeg.wasm worker); `connect-src 'self'` (same-origin API and the notifications WebSocket; bare `ws:`/`wss:` sources are deliberately absent, since they would allow a socket to any host, and `npm run build` fails if one reappears); `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`.
 
-- `default-src 'self'` -- baseline restriction to same-origin resources
-- `script-src 'self' 'wasm-unsafe-eval'` -- plus the bootstrap's hash; `wasm-unsafe-eval` is for the FFmpeg.wasm worker
-- `connect-src 'self'` -- same-origin API calls and the real-time notifications WebSocket. Under CSP Level 3, `'self'` matches `ws:`/`wss:` on the page's own host, which is all the socket needs (its URL is built from the page's location). Bare `ws:`/`wss:` sources are deliberately absent: they would allow a socket to **any** host, and `npm run build` fails if one reappears.
-- `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` -- defense-in-depth directives
+`frame-ancestors` is invalid in a `<meta>` policy; `X-Frame-Options: SAMEORIGIN` covers clickjacking. The reverse-proxy overlay (`nginx/site.conf.template`) also sends a CSP **header** and the other security headers (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS); the browser enforces both, so a source must pass each. Exact values: [Production Deployment: CSP and Security Headers](./production-deployment.md#10-csp-and-security-headers). If you rewrite `connect-src` in nginx, give an explicit scheme and host (for example `wss://realtime.example.com`), never a bare scheme, and if you terminate TLS on another proxy carry the headers over.
 
-`frame-ancestors` is not valid in a `<meta>` policy; `X-Frame-Options: SAMEORIGIN` from the frontend nginx covers clickjacking. The optional reverse-proxy overlay (`nginx/site.conf.template`) additionally sends a CSP **header**; the browser enforces both, so a source must be allowed by each. The Vite dev server (`./opentr.sh start dev`) sends the same policy as a response header instead of a `<meta>` tag. Its hot-reload socket is same-host, so `'self'` covers it too.
-
-If you rewrite `connect-src` in nginx, add an explicit scheme and host (for example `wss://realtime.example.com`), never a bare scheme.
-
-The shipped NGINX configuration (`nginx/site.conf.template`) already sends a CSP and the other security headers (`X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS). The exact values are listed in [Production Deployment: CSP and Security Headers](./production-deployment.md#10-csp-and-security-headers). If you terminate TLS on a different proxy, replicate them.
-
-### Input Validation
-
-OpenTranscribe validates all inputs through Pydantic schemas on the backend. File uploads are validated for:
-- File type (allowed MIME types only)
-- File size (configurable maximum, default 15GB)
-- Filename sanitization
+OpenTranscribe validates all inputs with Pydantic schemas; uploads are checked for file type (allowed MIME types), size (configurable, default 15GB) and filename.
 
 ## Container Security
 
 ### Non-Root Execution
 
-All backend containers run as `appuser` (UID 1000, GID 999 — the Dockerfile uses `groupadd -r`), not root:
-
-- Reduces impact of container escape vulnerabilities
-- Compliant with security scanning tools (Trivy, Snyk)
-- User groups: `appuser`, `video` (for GPU access)
-
-If you encounter permission issues with model cache directories:
-
-```bash
-./scripts/ops/fix-model-permissions.sh
-```
+Backend containers run as `appuser` (UID 1000, GID 999: the Dockerfile uses `groupadd -r`) with the `video` group for GPU access, which limits the impact of a container escape. For model cache permission problems run `./scripts/ops/fix-model-permissions.sh`.
 
 ### Image Security
 
-- **Multi-stage builds**: Production images use multi-stage Dockerfiles to minimize attack surface
-- **Minimal base images**: Only necessary runtime dependencies are included
-- **No secrets in images**: All secrets are passed via environment variables or mounted files
-- **Regular updates**: Base images should be rebuilt periodically to pick up security patches
-
-### Supply chain
-
-Published images are signed with cosign and carry an SBOM attestation; see [Verify our container images](./verify-images.md).
-
-### Image Scanning
-
-Scan images before deployment:
-
-```bash
-# Using Trivy
-trivy image davidamacey/opentranscribe-backend:latest
-trivy image davidamacey/opentranscribe-frontend:latest
-
-# Using Docker Scout
-docker scout cves davidamacey/opentranscribe-backend:latest
-```
-
-#### Findings recorded as fixed or not affected (VEX)
-
-The images build FFmpeg from the upstream release (`backend/docker/ffmpeg.sh`). A fix can be
-backported to the release branch we build while the NVD version range for the CVE only names the
-later major release, and a scanner that matches by version reports it anyway; a CVE can also sit
-in a component our build does not compile (it enables only the encoders, muxers, filters and
-protocols the app uses). `security/vex/ffmpeg.openvex.json` is an [OpenVEX](https://github.com/openvex/spec)
-document that records each such CVE as `fixed` or `not_affected` for exactly the FFmpeg version we
-ship (`pkg:generic/ffmpeg@<version>`, the identifier grype assigns the libraries in
-`/opt/ffmpeg/lib`), with the upstream evidence. Today it records CVE-2026-135736 (vf_deband) and
-CVE-2026-135743 (af_dynaudnorm) as `not_affected` in FFmpeg 9.1: neither filter is compiled in,
-and both fixes are in 9.1 anyway.
-
-`scripts/security/security-scan.sh` passes every `security/vex/*.openvex.json` to grype with `--vex`, so the
-release scan applies it; grype still lists the finding under `ignoredMatches` in its JSON report.
-Apply it to your own scan the same way:
-
-```bash
-grype --vex security/vex/ffmpeg.openvex.json davidamacey/opentranscribe-backend:latest
-```
-
-A statement covers one FFmpeg version only: `backend/tests/unit/test_grype_vex.py` fails when the
-pinned version changes, so each statement is reviewed again before a new FFmpeg ships.
+Production images are multi-stage with minimal bases and no secrets baked in (secrets arrive as environment variables or mounted files); rebuild base images periodically for patches. Published images are signed with cosign and carry an SBOM attestation, and the scan reports and the OpenVEX statements for FFmpeg findings are described in [Verify our container images](./verify-images.md). Scan your own pull with `trivy image davidamacey/opentranscribe-backend:latest`.
 
 ## Audit and Compliance
 
 ### Audit Logging
 
-All authentication events are logged for security monitoring:
-
-- Login attempts (success and failure) with IP address
-- Password changes and resets
-- MFA enrollment and removal
-- Account lockouts and unlocks
-- Session creation and termination
-- Administrative actions (user management, settings changes)
+All authentication events are logged (login attempts with IP, password changes and resets, MFA enrollment and removal, lockouts, session creation and termination) together with administrative actions (user management, settings changes).
 
 Events are written to PostgreSQL first and indexed into OpenSearch in the background
 ([how](./audit-outbox.md#governance-audit-outbox)), so a slow or unavailable OpenSearch neither
@@ -332,41 +179,13 @@ Events are viewable and exportable (CSV or JSON) in **Settings > Audit Logs**; a
 
 ### Log Retention
 
-`AUDIT_LOG_RETENTION_DAYS` controls retention of the **prunable Postgres audit tables**
-(`auth_config_audit`, `support_access_use`). `0` (the default) keeps them forever; any other
-value must be at least 365 days and is enforced by the database itself. The same daily sweep
-also deletes the OpenSearch `audit-logs-YYYY.MM` indices whose month ended more than that many
-days ago (by exact index name, with `AUDIT_LOG_TO_OPENSEARCH` on), so the searchable audit trail
-follows the same value; see [Audit integrity](./audit-integrity.md#retention). The local
-fallback file is not pruned by the application: rotate it with your log tooling.
-
-Set the value to at least the minimum that your own compliance regime sets.
-
-See [Audit record integrity](audit-integrity.md) for how the database tables are protected
-from being rewritten or deleted.
+`AUDIT_LOG_RETENTION_DAYS` controls retention of the prunable Postgres audit tables (`auth_config_audit`, `support_access_use`): `0` (default) keeps them forever, any other value must be at least 365 and is enforced by the database. The daily sweep also deletes OpenSearch `audit-logs-YYYY.MM` indices whose month ended more than that many days ago (with `AUDIT_LOG_TO_OPENSEARCH` on); see [Audit integrity](./audit-integrity.md#retention). The local fallback file is not pruned: rotate it with your log tooling. Set the value to at least your compliance regime's minimum. Table protection: [Audit record integrity](audit-integrity.md).
 
 FedRAMP/NIST Controls Mapping: see [FedRAMP and NIST controls mapping](../compliance/controls-mapping.md).
 
-### Password Policy and Current NIST Guidance
+### GDPR, secrets and FIPS
 
-Password rules are set by a level (`basic`, `standard`, `hardened`, `custom`). The `standard`
-level follows NIST SP 800-63B Revision 4 (long passphrases, no composition rules, no forced
-rotation, breached-password screening); `hardened` follows DoD STIG and FedRAMP style rules. A
-fresh install gets `standard`; an install without `PASSWORD_POLICY_PROFILE` keeps `hardened`.
-Levels, values and the standards mapping are in [Password policy](../configuration/password-policy.md).
-
-### GDPR Compliance
-
-Erasure requests are recorded in a durable ledger, deferred while a legal hold applies, reconciled
-after a backup restore, and measured per store into a receipt. See
-[GDPR Erasure and Receipts](./gdpr-erasure.md).
-
-Secrets Management: see [Rotate credentials and secrets](./credential-rotation.md).
-
-## FIPS 140-3 mode
-
-For government and high-security deployments OpenTranscribe can run with FIPS 140-3 approved
-cryptographic operations. See [FIPS mode](./fips-mode.md).
+Erasure is recorded in a durable ledger, deferred under a legal hold, reconciled after a restore and receipted per store: [GDPR Erasure and Receipts](./gdpr-erasure.md). Secrets: [Rotate credentials and secrets](./credential-rotation.md). FIPS 140-3 approved cryptography: [FIPS mode](./fips-mode.md).
 
 ## Vulnerability Reporting
 

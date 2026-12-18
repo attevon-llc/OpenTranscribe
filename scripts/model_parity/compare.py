@@ -21,7 +21,7 @@ The six comparison kinds work on plain Python data, so they are unit-tested with
 
 Exit codes: 0 every comparison passed, 1 a comparison failed, 2 input error. The score file is
 ``ot-parity-score/v1``, read by ``scripts/parity_gate.py --family model`` against the ``mp.<target>.``
-rules of ``docs/benchmark-corpus/parity_thresholds.json``.
+rules of ``docs/results/benchmark-corpus/parity_thresholds.json``.
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-_CORPUS_DIR = Path(__file__).resolve().parents[3] / "docs" / "benchmark-corpus"
+_CORPUS_DIR = Path(__file__).resolve().parents[3] / "docs" / "results" / "benchmark-corpus"
 
 
 def _load(name: str) -> dict:

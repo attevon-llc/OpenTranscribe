@@ -1,6 +1,6 @@
 //! Leg C-2: the Rust clustering against scipy on the speaker bank's own vectors.
 //!
-//! `docs/benchmark-results/v080/bank/cluster_oracle_b3_*.json` hold scipy's labels, each
+//! `docs/results/benchmarks/v080/bank/cluster_oracle_b3_*.json` hold scipy's labels, each
 //! cluster's largest pairwise distance and every merge height at or under the cut for the
 //! bank's B3 recordings (`scripts/speaker_bank/cluster_oracle.py oracle`). The vectors are not in
 //! git: these tests read them from the bank by path (`OT_SPEAKER_BANK_ROOT`, default the main
@@ -47,7 +47,7 @@ struct Oracle {
 
 fn oracles() -> Vec<(PathBuf, Oracle)> {
     let dir =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/benchmark-results/v080/bank");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/results/benchmarks/v080/bank");
     let mut files: Vec<PathBuf> = fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().path())

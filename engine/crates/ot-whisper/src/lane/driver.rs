@@ -144,6 +144,15 @@ pub struct WhisperLane<D, T> {
     observer: Arc<dyn ModelObserver>,
 }
 
+impl<D, T> std::fmt::Debug for WhisperLane<D, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WhisperLane")
+            .field("groups", &self.groups.len())
+            .field("waiting", &self.waiting.len())
+            .finish_non_exhaustive()
+    }
+}
+
 impl<D: LaneDevice, T> WhisperLane<D, T> {
     /// A lane over `device`; readies one step graph per span.
     ///

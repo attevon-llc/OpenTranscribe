@@ -162,6 +162,12 @@ pub struct DecodeSession {
     pub blocks: BlockStream,
 }
 
+impl std::fmt::Debug for DecodeSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DecodeSession").finish_non_exhaustive()
+    }
+}
+
 /// Starts decodes.
 pub trait Decoder: Send + Sync {
     /// Begins decoding `source`. Must be called inside a tokio runtime. Dropping the session

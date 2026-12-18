@@ -16,7 +16,7 @@ pytestmark = pytest.mark.unit
 _REPO = Path(__file__).resolve().parents[3]
 _SCRIPT = _REPO / "scripts" / "bench_parallel" / "fairness.py"
 _GATE = _REPO / "scripts" / "parity_gate.py"
-_THRESHOLDS = _REPO / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+_THRESHOLDS = _REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
 
 _spec = importlib.util.spec_from_file_location("bench_fairness", _SCRIPT)
 assert _spec and _spec.loader

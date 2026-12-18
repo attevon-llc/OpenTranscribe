@@ -326,7 +326,7 @@ def _log_incomplete(file: MediaRef, report: MediaRevocationReport) -> None:
             f"URLs ({report.reason}; enforcement={report.enforcement}; failed objects: "
             f"{', '.join(report.failed_roles) or 'none'}{perms}). An already-issued URL keeps "
             f"working for up to {report.exposure_seconds}s. The file is quarantined in the "
-            "database regardless. See docs/abuse-and-takedown.md."
+            "database regardless. See docs/security/abuse-and-takedown.md."
         )
     else:
         logger.error(

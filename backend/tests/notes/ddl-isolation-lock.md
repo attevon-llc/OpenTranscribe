@@ -18,6 +18,7 @@ A test whose DDL and assertions use only the connection it is handed takes `ddl_
   lock in the `postgres` database, then frozen `IS_TEMPLATE true ALLOW_CONNECTIONS false`. Templates
   of other keys are dropped after 7 days. A key change costs one rebuild, on the first run after it.
 - **Clone** `ot_t_<worker>_<pid>_<n>_<hex8>`: `CREATE DATABASE ... TEMPLATE ... STRATEGY WAL_LOG`
+  (`FILE_COPY` when the template is over 128 MB, i.e. a seeded plan world: `copy_strategy`)
   when the module's first clone test starts, dropped `WITH (FORCE)` in a `finally` after its last.
   Its `COMMENT` records when it was made; `./opentr.sh test-cleanup` sweeps one a killed worker left
   once it is an hour old and idle (Tier A, `scripts/lib/test_artifact_sweep.py`).

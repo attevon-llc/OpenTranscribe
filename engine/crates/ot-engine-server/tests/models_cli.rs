@@ -95,7 +95,7 @@ const TEXT_SETS: [&str; 6] = [
 #[test]
 fn the_text_sets_pin_the_repository_revision_and_licence_the_parity_manifest_records() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../docs/benchmark-corpus/model_parity_sets.json");
+        .join("../../../docs/results/benchmark-corpus/model_parity_sets.json");
     let parity: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let models = parity["models"].as_array().unwrap();
@@ -825,7 +825,7 @@ fn status_exits_0_only_when_verified() {
 #[test]
 fn the_gender_set_is_the_revision_the_parity_sets_file_pins() {
     let parity: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../docs/benchmark-corpus/model_parity_sets.json"
+        "../../../../docs/results/benchmark-corpus/model_parity_sets.json"
     ))
     .unwrap();
     let entry = parity["models"]

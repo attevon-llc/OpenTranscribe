@@ -38,6 +38,16 @@ pub struct DiarJob<X = ()> {
     pub carry: X,
 }
 
+impl<X> std::fmt::Debug for DiarJob<X> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DiarJob")
+            .field("file_id", &self.file_id)
+            .field("detect_overlap", &self.detect_overlap)
+            .field("overlap_min_duration_s", &self.overlap_min_duration_s)
+            .finish_non_exhaustive()
+    }
+}
+
 /// What `DiarizationStage` produces; the recording rides along for the stages after it.
 pub struct DiarDone<X = ()> {
     /// The recording.
@@ -52,12 +62,24 @@ pub struct DiarDone<X = ()> {
     pub carry: X,
 }
 
+impl<X> std::fmt::Debug for DiarDone<X> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DiarDone").finish_non_exhaustive()
+    }
+}
+
 /// Diarizes one recording on the model runner.
 pub struct DiarizationStage<X = ()> {
     runner: RunnerHandle,
     metrics: Arc<EngineMetrics>,
     gender: Option<SpeakerGender>,
     _carry: PhantomData<fn(X) -> X>,
+}
+
+impl<X> std::fmt::Debug for DiarizationStage<X> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DiarizationStage").finish_non_exhaustive()
+    }
 }
 
 impl<X> DiarizationStage<X> {
@@ -199,6 +221,15 @@ pub struct EmbedJob {
     pub request_gender: bool,
 }
 
+impl std::fmt::Debug for EmbedJob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EmbedJob")
+            .field("items", &self.items.len())
+            .field("request_gender", &self.request_gender)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Why an item has no vector.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Skip {
@@ -245,6 +276,15 @@ pub struct EmbedStage {
     max_windows_per_unit: usize,
     max_windows_per_request: usize,
     gender: Option<SpeakerGender>,
+}
+
+impl std::fmt::Debug for EmbedStage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EmbedStage")
+            .field("max_windows_per_unit", &self.max_windows_per_unit)
+            .field("max_windows_per_request", &self.max_windows_per_request)
+            .finish_non_exhaustive()
+    }
 }
 
 impl EmbedStage {

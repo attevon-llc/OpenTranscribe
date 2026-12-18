@@ -33,6 +33,14 @@ pub struct LoadInputs<'a> {
     pub gpu: Option<GpuFacts>,
 }
 
+impl std::fmt::Debug for LoadInputs<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LoadInputs")
+            .field("operator_file", &self.operator_file)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A loaded, validated configuration.
 #[derive(Debug)]
 pub struct Loaded {

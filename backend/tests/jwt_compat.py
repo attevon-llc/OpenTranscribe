@@ -1,6 +1,6 @@
 """python-jose-compatible shim over joserfc, for tests only.
 
-python-jose was removed from requirements.txt/requirements-ci.txt when the app
+python-jose was removed from requirements.txt when the app
 switched to joserfc everywhere (#33/#34). A handful of tests deliberately
 encode/decode tokens with a *second*, independent JWT library rather than
 calling back into app.core.security, so a bug shared by the app's own

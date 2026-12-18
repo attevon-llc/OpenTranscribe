@@ -88,6 +88,15 @@ pub struct AudioIngest {
     verified: tokio::sync::OnceCell<Result<Verified, VerifyError>>,
 }
 
+impl std::fmt::Debug for AudioIngest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AudioIngest")
+            .field("scratch_root", &self.scratch_root)
+            .field("child_limits", &self.child_limits)
+            .finish_non_exhaustive()
+    }
+}
+
 impl AudioIngest {
     /// Builds the ingest from the engine configuration, creating the spool directory.
     ///

@@ -27,6 +27,12 @@ pub enum PcmSource<'a> {
     Host(&'a dyn PcmRead),
 }
 
+impl std::fmt::Debug for PcmSource<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PcmSource").finish_non_exhaustive()
+    }
+}
+
 /// A hold on a model's place on the card ([`AsrBackend::hold`]); dropping it lets the model be
 /// evicted again once no window of it is queued or in flight either.
 pub type ModelHold = Box<dyn Send + Sync>;

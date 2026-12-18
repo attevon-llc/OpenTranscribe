@@ -1,4 +1,4 @@
-//! The parity corpus manifests (`docs/benchmark-corpus/parity_*.json`, `corpus.json` shape).
+//! The parity corpus manifests (`docs/results/benchmark-corpus/parity_*.json`, `corpus.json` shape).
 //!
 //! `filename` is a sub-path under `--audio-dir`; `reference_rttm` (corpora with references only)
 //! is a sub-path under the same directory.

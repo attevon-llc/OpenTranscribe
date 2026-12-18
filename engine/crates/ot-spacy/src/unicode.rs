@@ -13,7 +13,8 @@ pub(crate) mod tables {
 pub const UNIDATA_VERSION: &str = tables::UNIDATA_VERSION;
 
 /// Whether `c` lies in one of the sorted, disjoint inclusive `ranges`.
-pub(crate) fn in_ranges(ranges: &[(u32, u32)], c: char) -> bool {
+#[must_use]
+pub fn in_ranges(ranges: &[(u32, u32)], c: char) -> bool {
     let cp = u32::from(c);
     ranges
         .binary_search_by(|&(lo, hi)| {

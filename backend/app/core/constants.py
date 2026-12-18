@@ -908,7 +908,7 @@ DEFAULT_ENGINE_FAMILIES: tuple[str, ...] = ENGINE_FAMILY_NAMES
 # Word re-timing by wav2vec2 CTC forced alignment on the engine path
 # (docs/design/v080_alignment_flag_plan.md): a comma separated list of ISO 639-1 codes, DB-backed
 # and edited in the admin Engine panel. Empty, the default, keeps Whisper's own word times for
-# every language; the measurement in docs/benchmark-results/v080/rf-al/README.md decides it.
+# every language; the measurement in docs/results/benchmarks/v080/rf-al/README.md decides it.
 FORCED_ALIGNMENT_LANGUAGES_KEY = "engine.forced_alignment_languages"
 #: Languages with a pinned alignment model set (``align-<code>`` in engine/models/manifest.toml).
 FORCED_ALIGNMENT_SUPPORTED_LANGUAGES: tuple[str, ...] = ("en",)

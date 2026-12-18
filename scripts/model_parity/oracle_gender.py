@@ -12,7 +12,7 @@ a 20 s ``center_window``, the ffmpeg fetch (``extract_audio_segment_np`` below),
 winning probability to its label; the confidence is that sum over the clips). A forward hook on the model records each clip's logits, so the per-clip
 probabilities (not only the top class) are in the output. The segments are the reference RTTM
 speakers of B3 (Karpathy 2, ES2004a 4, IS1009a 4 speakers), or with ``--set`` the reference
-speakers of speaker bank recording sets (``docs/benchmark-corpus/speaker_bank_sets.json``), with
+speakers of speaker bank recording sets (``docs/results/benchmark-corpus/speaker_bank_sets.json``), with
 sex from the pinned ``labels/attributes`` files (SX-1 leg SX-L1). Output ``outputs.json``:
 ``speakers: [{recording, speaker, sex (AMI participants.xml), windows, clips: [{start, end,
 samples, probs}], votes, clip_count, label, confidence}]``.

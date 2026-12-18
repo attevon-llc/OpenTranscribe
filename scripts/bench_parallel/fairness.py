@@ -5,12 +5,12 @@ Reads two finished ``benchmark_parallel.py`` runs (their ``metrics.json``): the 
 alone, then the same file inside a concurrency-8 mix. A file's speed is its audio seconds over its
 own wall seconds (``duration_s / wall_elapsed_s``); the fairness ratio is ``mix / solo``. v0.7.0
 falls to about 13% on the A6000; the gate (``fairness.short_file_ratio_min`` in
-``docs/benchmark-corpus/parity_thresholds.json``) is 0.40.
+``docs/results/benchmark-corpus/parity_thresholds.json``) is 0.40.
 
     python3 scripts/bench_parallel/fairness.py --solo RUN_A/metrics.json --mix RUN_B/metrics.json \\
         --system v080-w2-whisper --out fairness.json
     python3 scripts/parity_gate.py --scores fairness.json --family fairness \\
-        --thresholds docs/benchmark-corpus/parity_thresholds.json
+        --thresholds docs/results/benchmark-corpus/parity_thresholds.json
 
 The two runs are refused (exit 2, never a ratio) when they are not comparable: another commit or
 card, a mix that was not run at the requested concurrency, a file that did not complete, or a file

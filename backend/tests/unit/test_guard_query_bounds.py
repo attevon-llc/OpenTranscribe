@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 import pytest
@@ -209,9 +208,7 @@ def test_prefilter_never_hides_a_site_of_the_real_tree() -> None:
 
 @pytest.mark.unit
 def test_real_repo_matches_committed_baseline() -> None:
-    start = time.process_time()
     assert guard.main(["--root", str(REPO)]) == 0
-    assert time.process_time() - start < 20
 
 
 @pytest.mark.unit

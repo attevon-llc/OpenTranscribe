@@ -339,7 +339,7 @@ fn core_depending_on_tonic_is_reported() {
 }
 
 #[test]
-fn core_depending_on_an_internal_crate_other_than_config_is_reported() {
+fn core_depending_on_an_internal_crate_is_reported() {
     let mut edges = clean_edges();
     edges.retain(|(n, _, _)| *n != "ot-engine-core");
     edges.push(("ot-engine-core", &["ot-engine-gpu"], &[]));

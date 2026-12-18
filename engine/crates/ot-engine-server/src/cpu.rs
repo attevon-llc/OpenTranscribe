@@ -20,7 +20,7 @@
 //! - **The VAD's own threads.** The Silero scan is on every transcription job's critical path
 //!   (Whisper's windows wait for it) yet small, about 5 CPU-seconds per audio hour. On the one
 //!   pool at a raised niceness it waited for a CPU under host load: 22.9 s of wall for 1.5 s of
-//!   work on a 17.5-minute file at load 45 to 69 (`docs/benchmark-results/v080/gpum/README.md`).
+//!   work on a 17.5-minute file at load 45 to 69 (`docs/results/benchmarks/v080/gpum/README.md`).
 //!   [`VadThreads`] are two small pools of its own, a driver that runs each push's recurrence
 //!   and an encoder for its passes, which [`reserve_vad_threads`] builds before
 //!   [`CpuBudget::lower_priority`], so they keep the niceness the process started with (a thread

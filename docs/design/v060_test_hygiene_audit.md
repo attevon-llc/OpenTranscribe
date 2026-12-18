@@ -149,7 +149,7 @@ a LEAK if it left something behind on failure or interruption before this branch
 | `seed-fresh-deployment.sh`, `--seed-benchmark` corpus | fixture media | | KEEP (never swept; not a registered shape) |
 | `benchmark_parallel.py --upload` standalone | uploads with corpus names | | FIXED (#1222): uploads are named `bench-parallel-<hex8><ext>` (registered, Tier A), and the run deletes them in a `finally` unless `--keep-uploads` |
 | `inject-eval-corpus.sh` | `<corpus>__<meeting>.transcript` | no purge command | FIXED (#1222): `--purge [--seed S] --yes` removes one (corpus, seed, owner) namespace through `purge_media_file`; test-seeded namespaces are also swept (see below) |
-| `benchmark/results/`, `docs/engine-benchmark-results/` | results | | KEEP (retention is a separate decision) |
+| `benchmark/results/`, `docs/results/engine-benchmarks/` | results | | KEEP (retention is a separate decision) |
 
 ## Not fixable here, and why
 

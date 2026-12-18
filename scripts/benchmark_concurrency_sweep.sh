@@ -15,7 +15,7 @@
 #   - A --fresh stack the sweep may recreate (the script starts it: ./opentr.sh start dev --fresh NAME)
 #   - ENABLE_BENCHMARK_TIMING=true and ENABLE_VRAM_PROFILING=true in .env (read by opentr.sh)
 #   - backend/venv activated
-#   - docs/benchmark-corpus/corpus.json present
+#   - docs/results/benchmark-corpus/corpus.json present
 #
 # Defaults: GPU_ID=2 (slot 2 A6000), CONCURRENCY_LEVELS="1 4 8 10 12 14 16 20 24"
 # Stop criteria (the GPU concurrency soak plan, no longer kept in the tree):
@@ -28,7 +28,7 @@ set -uo pipefail
 GPU_ID=2
 PROFILE="by_duration"
 COOLDOWN=20
-CORPUS="docs/benchmark-corpus/corpus.json"
+CORPUS="docs/results/benchmark-corpus/corpus.json"
 FRESH=""
 
 # Levels to sweep. Known-stable from BENCHMARK_RESULTS.md: 1,4,8,10,12.
@@ -256,4 +256,4 @@ echo "" | tee -a "$LOG"
 echo "Next steps:" | tee -a "$LOG"
 echo "  1. Fill in result tables in docs/gpu-concurrency-soak-test-plan.md" | tee -a "$LOG"
 echo "  2. Update _auto_concurrent() formula+cap in backend/app/transcription/config.py" | tee -a "$LOG"
-echo "  3. Append new rows to docs/BENCHMARK_RESULTS.md concurrency table" | tee -a "$LOG"
+echo "  3. Append new rows to docs/results/BENCHMARK_RESULTS.md concurrency table" | tee -a "$LOG"

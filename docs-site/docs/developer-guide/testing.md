@@ -521,8 +521,8 @@ class TestMyFeature:
 ## CI/CD Integration
 
 GitHub Actions (`.github/workflows/pre-commit.yml`) runs the pre-commit hooks, the backend
-unit/API suite (job "Backend Tests (pytest)", against a fresh Postgres with the CPU-only
-`requirements-ci.txt`) and the frontend suite. The frontend suite runs once per PR, as the
+unit/API suite (job "Backend Tests (pytest)", against a fresh Postgres with
+`requirements.txt` plus `requirements-test.txt`) and the frontend suite. The frontend suite runs once per PR, as the
 push-stage `frontend-build` hook in the pre-commit job's pre-push leg (svelte-check, vitest with the
 coverage floors, both test auditors, the vite build); the required check "Frontend Unit Tests
 (Vitest)" reports that leg's result and runs nothing itself. ESLint runs once per push, in
@@ -563,7 +563,7 @@ test and every hook still runs; only the wall clock changes.
   stages), each with its own cache of the hook environments keyed on the hash of
   `.pre-commit-config.yaml` ([actions/cache](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)).
 - Runs for a superseded commit are cancelled (`concurrency`), and the pip cache is keyed on
-  `requirements-ci.txt`.
+  `requirements.txt` and `requirements-test.txt`.
 
 The fixed install and collection costs, not the tests, dominate each leg; shrinking them (a
 prebuilt CI image, a collection cache) is the next lever.

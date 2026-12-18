@@ -6,8 +6,8 @@
 # engine-startable lane, with the existing harnesses in tools/engine-spikes/ (built
 # `cargo build --release --locked`, spike-diar with `--features cuda-rtx30`) over the owner's
 # baseline-3 files (Karpathy full 3991 s, AMI ES2004a 1049 s, AMI IS1009a 839 s;
-# docs/benchmark-corpus/parity_baseline3.json) and two real videos from benchmark/test_audio/.
-# Two figures come from the repo's own VRAM study on the RTX A6000 (docs/whisper-vram-profile/,
+# docs/results/benchmark-corpus/parity_baseline3.json) and two real videos from benchmark/test_audio/.
+# Two figures come from the repo's own VRAM study on the RTX A6000 (docs/results/whisper-vram-profile/,
 # 2026-04-26) because this card was busy when their rerun was due; their
 # comments say so. Each comment names its row, the command and the figure. SHARED LOAD: every row ran under
 # a shared host lock beside other work (1-minute load 24 to 41, another stack resident on the card),
@@ -113,7 +113,7 @@ max_queue_delay_us = 0
 
 [models.whisper-large-v3-turbo.vram]
 # GPUM, 2026-12-06, measured by `[gpu] vram_budget_mb` steps over the native Whisper lane at the
-# default `native.lane.groups = 8` (docs/benchmark-results/v080/gpum/README.md, "#511: what low
+# default `native.lane.groups = 8` (docs/results/benchmarks/v080/gpum/README.md, "#511: what low
 # VRAM already delivers"): beside the pinned 4033 MiB (speakrs 2593, the PCM arena 512, headroom
 # 928) a budget of 7000 refuses the lazy load and 7200 runs, so the lane takes more than 2967 and
 # at most 3167 MiB. The two rows sum to the lane's derived lease (below). This one is the FP16 weights, the size of

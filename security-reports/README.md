@@ -166,4 +166,6 @@ Other knobs: `OUTPUT_DIR` (default `./security-reports`), `SEVERITY_THRESHOLD` (
 something, `2` could not scan (never a pass). Run `./scripts/security-scan.sh help` for the rest.
 Docker is required; the script tries to install any missing scanner (`install` does only that).
 
-For the full build-and-scan pipeline, see [docs/BUILD_PIPELINE.md](../docs/BUILD_PIPELINE.md).
+For the full build-and-scan pipeline (`scripts/build-all.sh`), see
+[scripts/README.md](../scripts/README.md#complete-build-pipeline); the release pipeline's scan stage is in
+[Releasing](../docs-site/docs/developer-guide/releasing.md).

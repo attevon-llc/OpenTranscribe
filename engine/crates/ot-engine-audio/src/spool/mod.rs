@@ -148,6 +148,12 @@ pub struct PcmSpool {
     pub(crate) shared: Arc<Shared>,
 }
 
+impl std::fmt::Debug for PcmSpool {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PcmSpool").finish_non_exhaustive()
+    }
+}
+
 impl PcmSpool {
     pub(crate) fn from_shared(shared: Arc<Shared>) -> Self {
         Self { shared }

@@ -5,7 +5,7 @@
 # Usage: scripts/wn_oracle/run-kernel-leg.sh --gpu N --out FILE.json [options]
 #
 #   --gpu N            card to measure on: an idle one, never GPU 0 (required)
-#   --out FILE         the leg's report, e.g. docs/benchmark-results/v080/wn/<leg>.json (required)
+#   --out FILE         the leg's report, e.g. docs/results/benchmarks/v080/wn/<leg>.json (required)
 #   --models LIST      turbo,large-v3 (default); a name is a directory under --models-dir
 #   --models-dir DIR   exported native weights (default: $WN_MODELS_DIR)
 #   --oracle DIR       the O-real-T output of oracle_real_transformers.py (default: $WN_ORACLE_DIR)

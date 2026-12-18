@@ -846,7 +846,7 @@ yield_wait_ms = 2000
 # (`redecode.trim_buffer_s`) every `redecode.hop_ms` (1 s), one window per launch
 # (`live_open_max_batch = 1`). A Parakeet window costs ~56 ms per 5 s at batch 1 (S14), so ~170 ms
 # for 15 s: 2 sessions take about a third of the card and leave the rest to batch jobs; Whisper
-# turbo pads every window to 30 s (~0.3-0.8 s each: S14, docs/benchmark-results/v080/preliminary-speed.md), so 1. A slower card
+# turbo pads every window to 30 s (~0.3-0.8 s each: S14, docs/results/benchmarks/v080/preliminary-speed.md), so 1. A slower card
 # (T4) still keeps up at these counts; more sessions than this are told `busy`. S6b replaces both
 # per profile.
 max_redecode_sessions = { parakeet = 2, whisper = 1 }

@@ -40,7 +40,7 @@ def _lint_imports_binary() -> str:
     found = shutil.which("lint-imports")
     if found is None:
         if os.environ.get("CI"):
-            pytest.fail("lint-imports is missing in CI; add import-linter to requirements-ci.txt")
+            pytest.fail("lint-imports is missing in CI; add import-linter to requirements-test.txt")
         pytest.skip("lint-imports is not installed (pip install -r requirements-dev.txt)")
     return found
 

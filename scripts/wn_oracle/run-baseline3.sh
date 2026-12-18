@@ -1,6 +1,6 @@
 #!/bin/bash
 # Baseline-3: the native Whisper dev loop. The three whole files of
-# docs/benchmark-corpus/parity_baseline3.json (Karpathy, AMI ES2004a, AMI IS1009a) through the
+# docs/results/benchmark-corpus/parity_baseline3.json (Karpathy, AMI ES2004a, AMI IS1009a) through the
 # v0.7.0 decode (faster-whisper 1.2.1 on CTranslate2) and through ot-whisper on the SAME windows,
 # both scored against the hand labels, one side-by-side table. Re-run it after every Rust change.
 #
@@ -127,8 +127,8 @@ if ((LEG_DRY_RUN == 0)); then
     done
 fi
 
-manifest="$LEG_REPO/docs/benchmark-corpus/parity_baseline3.json"
-corpus="$LEG_REPO/docs/benchmark-corpus"
+manifest="$LEG_REPO/docs/results/benchmark-corpus/parity_baseline3.json"
+corpus="$LEG_REPO/docs/results/benchmark-corpus"
 audio_root() {
     case "$1" in
         karpathy) echo "$main_checkout/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU" ;;

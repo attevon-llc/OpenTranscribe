@@ -19,6 +19,12 @@ pub struct SelftestCtx<'a> {
     pub settings: &'a Settings,
 }
 
+impl std::fmt::Debug for SelftestCtx<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SelftestCtx").finish_non_exhaustive()
+    }
+}
+
 /// One self-test.
 pub struct Case {
     /// Stable name (`ot-engine selftest <name>` runs only this one).
@@ -27,6 +33,15 @@ pub struct Case {
     pub about: &'static str,
     /// The check.
     pub run: fn(&SelftestCtx<'_>) -> Result<(), String>,
+}
+
+impl std::fmt::Debug for Case {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Case")
+            .field("name", &self.name)
+            .field("about", &self.about)
+            .finish_non_exhaustive()
+    }
 }
 
 fn config_resolved(ctx: &SelftestCtx<'_>) -> Result<(), String> {

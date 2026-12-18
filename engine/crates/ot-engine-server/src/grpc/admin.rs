@@ -12,7 +12,7 @@ use tonic::{Request, Response, Status};
 use crate::state::Shared;
 
 /// The `Admin` service.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct AdminService {
     shared: Arc<Shared>,
 }

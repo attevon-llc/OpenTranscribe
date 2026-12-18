@@ -508,7 +508,7 @@ Two mitigations, which can be combined:
 
 The bucket policy only enforces a tag that landed. The app's own identity must also be allowed to
 read and write object tags, or every takedown leaves issued URLs working (see the permissions
-below). See `docs/abuse-and-takedown.md` in the repository for the full takedown design.
+below). See `docs/security/abuse-and-takedown.md` in the repository for the full takedown design.
 :::
 
 #### Permissions quarantine needs on S3

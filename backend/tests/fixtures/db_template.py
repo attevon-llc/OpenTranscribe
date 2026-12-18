@@ -10,11 +10,15 @@ test on ``ddl_session`` runs in its module's own copy and needs no marker at all
   reconcile that bare ``alembic upgrade head`` skips. Then ``IS_TEMPLATE true ALLOW_CONNECTIONS
   false``: "no other sessions can be connected to the template database while it is being
   copied" (PostgreSQL 17, CREATE DATABASE, Notes), so nothing ever connects to it again.
-- **Clone** ``ot_t_<worker>_<pid>_<n>_<hex8>``: ``CREATE DATABASE ... TEMPLATE ... STRATEGY
-  WAL_LOG`` per module per xdist worker ("the most efficient strategy in cases where the template
-  database is small"; ``FILE_COPY`` would checkpoint the shared server twice per copy), dropped
-  ``WITH (FORCE)`` in a ``finally``. Its ``COMMENT`` records when it was made, which
-  ``./opentr.sh test-cleanup`` reads to sweep what a killed worker left.
+- **Clone** ``ot_t_<worker>_<pid>_<n>_<hex8>``: ``CREATE DATABASE ... TEMPLATE ... STRATEGY ...``
+  per module per xdist worker, dropped ``WITH (FORCE)`` in a ``finally``. The strategy follows the
+  template's size (``copy_strategy``; PostgreSQL 17, CREATE DATABASE, ``STRATEGY``): ``WAL_LOG``
+  for the bare template ("the most efficient strategy in cases where the template database is
+  small"; ``FILE_COPY`` would checkpoint the shared server twice per copy), ``FILE_COPY`` for a
+  large seeded one, because ``WAL_LOG`` copies "block by block and each block is separately
+  written to the write-ahead log": 14 modules copying the 392 MB library world at once spent over
+  300 s each in it on the live server (wave W0 run 5, 192 setup timeouts). Its ``COMMENT`` records
+  when it was made, which ``./opentr.sh test-cleanup`` reads to sweep what a killed worker left.
 - **Builds are serialised** by a session advisory lock taken in the ``postgres`` database, which
   every worker and checkout on the server shares (advisory locks are local to their database).
 - Templates with another key are evicted after ``EVICT_AFTER_S``.
@@ -299,6 +303,17 @@ def _evict_stale_templates(admin: AdminSql, keep: str, now: float) -> None:
                 _drop(admin, datname)
 
 
+#: A template larger than this is copied at file level. The bare migrated template is far below
+#: it; the library world (``plan_worlds.LIBRARY_SEED``) is 392 MB.
+FILE_COPY_OVER_BYTES = 128 * 1024 * 1024
+
+
+def copy_strategy(admin: AdminSql, template: str) -> str:
+    """``FILE_COPY`` for a large ``template``, else ``WAL_LOG`` (see the module docstring)."""
+    rows = admin.execute("SELECT pg_database_size(%(n)s)", {"n": template})
+    return "FILE_COPY" if rows and rows[0][0] > FILE_COPY_OVER_BYTES else "WAL_LOG"
+
+
 def clone_comment(worker: str, now: float) -> str:
     """The ``COMMENT ON DATABASE`` of a clone; ``test_artifact_sweep`` reads ``created_at``."""
     return json.dumps({"ot_test_clone": 1, "created_at": now, "worker": worker, "pid": os.getpid()})
@@ -309,9 +324,10 @@ def clone(admin: AdminSql, template: str, *, worker: str, now: float) -> Iterato
     """Copy ``template`` into a new database for the ``with`` body, then drop it."""
     slug = re.sub(r"[^a-z0-9]", "", worker.lower()) or "main"
     name = f"{CLONE_PREFIX}{slug}_{os.getpid()}_{next(_CLONE_SEQ)}_{uuid.uuid4().hex[:8]}"
+    strategy = copy_strategy(admin, template)
     try:
         admin.execute(
-            f"CREATE DATABASE {_ident(name)} TEMPLATE {_ident(template)} STRATEGY WAL_LOG"
+            f"CREATE DATABASE {_ident(name)} TEMPLATE {_ident(template)} STRATEGY {strategy}"
         )
         admin.execute(
             f"COMMENT ON DATABASE {_ident(name)} IS %(c)s", {"c": clone_comment(worker, now)}

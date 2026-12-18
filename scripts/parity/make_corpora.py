@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the parity corpus manifests under docs/benchmark-corpus/ from MANIFEST.tsv.
+"""Generate the parity corpus manifests under docs/results/benchmark-corpus/ from MANIFEST.tsv.
 
 The manifests use the ``corpus.json`` shape (``files[{uuid, filename, duration_s, size_mb,
 tier}]``) so ``benchmark_parallel.py --corpus-file <manifest> --upload --audio-dir
@@ -37,7 +37,7 @@ DEFAULT_TSV = Path('/mnt/nas/datasets/speech/MANIFEST.tsv')
 BENCHMARK = main_checkout(REPO) / 'benchmark'
 DEFAULT_LADDER = BENCHMARK / 'test_audio'
 DEFAULT_KARPATHY = BENCHMARK / 'diarization-boundary' / 'karpathy' / 'karpathy_kwSVtQ7dziU'
-DEFAULT_OUT = REPO / 'docs' / 'benchmark-corpus'
+DEFAULT_OUT = REPO / 'docs' / 'results' / 'benchmark-corpus'
 _NAMESPACE = uuid.UUID('7a1f5c84-0c3e-4b1d-9a55-6f0b2e9d3a10')
 ICSI_RULE = 'sorted by meeting_id, every 9th starting at index 0 (first 8)'
 TONIGHT_RULE = 'sorted by recording_id, every other one starting at index 0'

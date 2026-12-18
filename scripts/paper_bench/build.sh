@@ -36,7 +36,7 @@ while (($#)); do
 done
 
 py="${PAPER_PYTHON:-$repo/backend/venv/bin/python}"
-stats="$repo/docs/benchmark-results/v080/paper/stats.json"
+stats="$repo/docs/results/benchmarks/v080/paper/stats.json"
 if ((analysis)); then
     "$py" "$repo/scripts/paper_benchmark.py" stats --out "$stats"
     "$py" "$repo/scripts/paper_benchmark.py" numbers --stats "$stats" --out "$paper/numbers.tex"

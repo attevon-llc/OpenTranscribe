@@ -42,7 +42,7 @@ window is closed.
 | B-5 | Parakeet stages its model under the read-only `pipeline_scratch` mount | `ot-engine-server/src/asr/load_parakeet.rs:71`, `docker-compose.yml` | default English jobs (auto family) never finish: the C-pk arm (A-pk, T-C-pk) and the batch background of W4 (the g5 mix asks for `auto`) hang; C itself pins Whisper | engine default-family fix |
 | B-6 | speakrs community-1 takes 4.47 GB against a 2.72 GB lease in `rtx3080ti-12g` | `engine/config/profiles/rtx3080ti-12g.toml` | the governor under-counts; the 8 GB legs (W12, M-1) are invalid until fixed. H3 is unaffected (NVML per-process memory) | VRAM-governor fix |
 | B-7 | `preregistration.md` is still a draft and has open items | `docs/whitepaper/preregistration.md` "Open items before T-1" | its commit hash is what the paper quotes; it must be final before W1 | maintainer |
-| B-8 | The driver's defaults still name the excluded Karpathy recording: `ACCURACY_SETS` and the `A-Bfp16` default in `systems.py`, and `karpathy_full` in `paper_timing_t8.json` | `scripts/paper_bench/systems.py`, `docs/benchmark-corpus/paper_timing_t8.json` | a leg run without `--set` reads unlicensed audio; every T8 window (W7 to W12) and M-1 does today | code change before T-1: drop it from the defaults; replace it in T8 with the licensed two-speaker file of `datasets.md` (or drop T8 to 7 files) by a pre-T-1 amendment |
+| B-8 | The driver's defaults still name the excluded Karpathy recording: `ACCURACY_SETS` and the `A-Bfp16` default in `systems.py`, and `karpathy_full` in `paper_timing_t8.json` | `scripts/paper_bench/systems.py`, `docs/results/benchmark-corpus/paper_timing_t8.json` | a leg run without `--set` reads unlicensed audio; every T8 window (W7 to W12) and M-1 does today | code change before T-1: drop it from the defaults; replace it in T8 with the licensed two-speaker file of `datasets.md` (or drop T8 to 7 files) by a pre-T-1 amendment |
 
 Fixed: `--mint api --cookie-file` used to send only a `Cookie` header, which the CSRF
 middleware (`backend/app/middleware/csrf.py`) refuses. `mint_api` now echoes the cookie's `csrf_token`
@@ -80,7 +80,7 @@ in-process pyannote; the driver's `provenance-*` step still voids a B run whose 
 
 ## 3. Datasets (never copied; read in place)
 
-| Set | Manifest (`docs/benchmark-corpus/`) | Audio | References |
+| Set | Manifest (`docs/results/benchmark-corpus/`) | Audio | References |
 |---|---|---|---|
 | AMI test, 16 meetings, 9.06 h | `parity_ami_test16.json` | `<local media>` | rebuilt by `scripts/parity/build_word_refs.py --corpus ami` from `<local media>`, verified against `parity_refs.sha256` |
 | AMI-8 (pre-registered subset), 4.23 h | `paper_tonight_ami8.json` | same | same |
@@ -102,7 +102,7 @@ full AMI test split and ICSI s8 (pre-registration amendment A-1).
 
 The driver runs three scorers per set and dataset (`scripts/paper_bench/plan.py` `score_steps`):
 
-| File (in `docs/benchmark-results/v080/paper/<leg>/`) | Scorer | Metrics |
+| File (in `docs/results/benchmarks/v080/paper/<leg>/`) | Scorer | Metrics |
 |---|---|---|
 | `scores_<sys>_<set>_<ds>_asr.json` | `scripts/score_asr_parity.py --hyp --ref --normalizer whisper --tcpwer-collar 5` | WER (repo normaliser), `wer_whisper` (Whisper normaliser, pinned spelling map), cpWER, tcpWER (collar 5 s), WSER, word timing |
 | `scores_<sys>_<set>_<ds>_diar_words.json` | `scripts/score_diar_parity.py --hyp --ref --rttm-root --ref-turns words` | **primary** DER (collar 0 and 0.25), components, JER, against reference turns built from reference word times (BUT AMI-diarization-setup `only_words` construction, `scripts/parity/diar_metrics.py`; owner decision O-10) |
@@ -157,7 +157,7 @@ git tag -a $FT -m "paper system C freeze" <green merge commit>
   `<worktree>/tools/engine-spikes/target/release`.
 - The playback leg builds its video with the pinned ffmpeg (`backend/tests/fixtures/playback_matrix.py`
   resolves it; `PLAYBACK_FFMPEG_DIR` or the host's `/opt/ffmpeg-9.1`).
-- The driver runs from **the checkout whose `docs/benchmark-results/v080/paper/` should receive the
+- The driver runs from **the checkout whose `docs/results/benchmarks/v080/paper/` should receive the
   committed results** (for example a `paper-results` worktree of this branch); `REPO` in
   `scripts/paper_bench/systems.py` is the tree the script lives in.
 - Build every stack once **outside** the windows, so a window never pays an image build (the 2026-12-07
@@ -228,8 +228,8 @@ Outputs:
 | What | Where | Committed |
 |---|---|---|
 | hypotheses, bench metrics, sampler CSVs, refs | `$REPO_MAIN/benchmark/results/v080/paper/<leg>/<window-id>/` | no |
-| score files | `docs/benchmark-results/v080/paper/<leg>/scores_*.json` | yes |
-| run facts `ot-paper-run/v1` | `docs/benchmark-results/v080/paper/<leg>/<window-id>/run-0.json` | yes |
+| score files | `docs/results/benchmarks/v080/paper/<leg>/scores_*.json` | yes |
+| run facts `ot-paper-run/v1` | `docs/results/benchmarks/v080/paper/<leg>/<window-id>/run-0.json` | yes |
 
 ## 8. Phase B: exclusive windows (GPU 1)
 
@@ -276,7 +276,7 @@ A window command refuses to start a session whose estimate does not fit in the t
 (`--window-minutes 60`). A pass with a throttle reason or a 1-minute load above 12 is kept and
 flagged, never dropped (pre-registration "Protocol").
 
-Timed outputs: `docs/benchmark-results/v080/paper/<leg>/<window-id>/run-<pass>.json` where `<leg>` is
+Timed outputs: `docs/results/benchmarks/v080/paper/<leg>/<window-id>/run-<pass>.json` where `<leg>` is
 `T-<sys>`, `T-C-align`, `C-A`, `C-B`, `C-C`, `M-2-12g`, `M-2-8g` or `M-1` (per file:
 `wall_s`, `rtf`, `stage_s`, `pipeline_timing_s`, `peak_vram_process_mib`, energy from sampled power,
 throttle flags, `load1_max`, `result_sha256`; per pass: `concurrency` and `batch_wall_s`; per capped
@@ -286,7 +286,7 @@ The statistics (`stats`) read only the legs of the pre-registration (`T-A`, `T-B
 `T-C-pk` and the `A-*` legs); every other leg is descriptive and is read from its files directly.
 
 Tool and programme legs (`L-live`, `L-load`, `L-playback`, `K-C`, `K-B`, `U`, `B-1`) write
-`docs/benchmark-results/v080/paper/<leg>/<window-id>/aux-0.json` (`ot-paper-aux/v1`: identity, preflight,
+`docs/results/benchmarks/v080/paper/<leg>/<window-id>/aux-0.json` (`ot-paper-aux/v1`: identity, preflight,
 the commands with exit codes, digests of every output, telemetry) beside the aggregate report of the tool
 (`live-latency.json`, `load-x*.json`, `playback.json`, `cold-start.json`, `determinism.json`). Raw logs
 (the live run log carries words) stay under the main checkout's `benchmark/results/`.
@@ -294,10 +294,10 @@ the commands with exit codes, digests of every output, telemetry) beside the agg
 ## 9. Analysis and build (CPU, no lock)
 
 ```bash
-$PY scripts/paper_benchmark.py stats       # -> docs/benchmark-results/v080/paper/stats.json (ot-paper-stats/v1)
-$PY scripts/paper_benchmark.py numbers --stats docs/benchmark-results/v080/paper/stats.json
-$PY scripts/paper_benchmark.py tables --stats docs/benchmark-results/v080/paper/stats.json   # -> docs/whitepaper/tables/*.tex
-$PY scripts/paper_benchmark.py figures --stats docs/benchmark-results/v080/paper/stats.json
+$PY scripts/paper_benchmark.py stats       # -> docs/results/benchmarks/v080/paper/stats.json (ot-paper-stats/v1)
+$PY scripts/paper_benchmark.py numbers --stats docs/results/benchmarks/v080/paper/stats.json
+$PY scripts/paper_benchmark.py tables --stats docs/results/benchmarks/v080/paper/stats.json   # -> docs/whitepaper/tables/*.tex
+$PY scripts/paper_benchmark.py figures --stats docs/results/benchmarks/v080/paper/stats.json
 PAPER_PYTHON=$PY scripts/paper_bench/build.sh   # all four, then latexmk; refuses while a \todo is left
 ```
 

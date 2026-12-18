@@ -9,7 +9,7 @@ This module is the token normalizer of that score: :func:`normalize_token` lower
 punctuation so both sides are compared on attribution, not surface form. ``scripts/parity`` loads
 it by path (``parity._reuse``); the hypotheses come from ``ot-engine`` through the parity harness.
 
-Refs: issue #193, docs/DIARIZATION_BOUNDARY_FIX_PLAN.md, docs/diarization-boundary-results/.
+Refs: issue #193, docs/DIARIZATION_BOUNDARY_FIX_PLAN.md, docs/results/diarization-boundary/.
 """
 
 from __future__ import annotations

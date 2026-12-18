@@ -96,7 +96,10 @@ pub struct TuneArgs {
     #[arg(long, value_enum, value_delimiter = ',', default_values_t = [Family::Whisper, Family::Parakeet, Family::Speakrs])]
     models: Vec<Family>,
     /// The thresholds file the live bounds are read from.
-    #[arg(long, default_value = "docs/benchmark-corpus/parity_thresholds.json")]
+    #[arg(
+        long,
+        default_value = "docs/results/benchmark-corpus/parity_thresholds.json"
+    )]
     thresholds: PathBuf,
     /// A live row whose p95 must hold; repeatable. Defaults to the four rows batching moves.
     #[arg(long = "live-key")]
@@ -407,7 +410,7 @@ mod tests {
             max_passes: 2,
             models: vec![Family::Speakrs],
             thresholds: Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../../docs/benchmark-corpus/parity_thresholds.json"),
+                .join("../../../docs/results/benchmark-corpus/parity_thresholds.json"),
             live_keys: Vec::new(),
         };
         let mut stdout = Vec::new();

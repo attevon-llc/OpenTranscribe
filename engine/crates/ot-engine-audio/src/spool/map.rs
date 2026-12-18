@@ -20,6 +20,14 @@ pub struct F32Map {
     _shared: Arc<Shared>,
 }
 
+impl std::fmt::Debug for F32Map {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("F32Map")
+            .field("mapped", &self.map.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
 pub(super) fn map_f32(shared: &Arc<Shared>) -> io::Result<F32Map> {
     if shared.format != PcmFormat::F32 {
         return Err(io::Error::new(

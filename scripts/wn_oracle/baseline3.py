@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The baseline-3 dev loop's plan and side-by-side table (``run-baseline3.sh`` calls both).
 
-    python3 scripts/wn_oracle/baseline3.py plan --manifest docs/benchmark-corpus/parity_baseline3.json
+    python3 scripts/wn_oracle/baseline3.py plan --manifest docs/results/benchmark-corpus/parity_baseline3.json
     python3 scripts/wn_oracle/baseline3.py table --manifest M --out RUN_DIR
 
 ``plan`` prints one line per corpus manifest and audio root, tab separated:

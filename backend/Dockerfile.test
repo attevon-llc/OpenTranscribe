@@ -149,17 +149,16 @@ RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && env -i HOME=/nonexistent /usr/bin/python3 -c 'import yaml, fastapi'
 USER appuser
 
-# Developer tools the `test` target deliberately leaves out, each driven by a backend test:
-# pytest-cov (the gate's --coverage), import-linter (lint-imports), identify (imported by a hook
-# test), ruff / mypy / mypy-extensions / vulture (the ratchet guards' tests run the pinned tool
+# Developer tools requirements-test.txt deliberately leaves out, each driven by a backend test:
+# identify (imported by a hook test), ruff / mypy / mypy-extensions / vulture (the ratchet guards' tests run the pinned tool
 # for real and refuse any other version), grpcio-tools (gen-engine-proto's drift test) and
 # python-slugify (imported by the e2e trace-capture unit test). Their pins stay in
 # requirements-dev.txt, the one home they already have; the count check fails the build if a
 # name is ever renamed or unpinned there instead of installing something unpinned.
 COPY --chown=appuser:appuser requirements-dev.txt /tmp/requirements-dev.txt
-RUN grep -E '^(pytest-cov|import-linter|identify|ruff|mypy|mypy-extensions|vulture|grpcio-tools|python-slugify)==' \
+RUN grep -E '^(identify|ruff|mypy|mypy-extensions|vulture|grpcio-tools|python-slugify)==' \
         /tmp/requirements-dev.txt > /tmp/gate-pins.txt \
-    && test "$(wc -l < /tmp/gate-pins.txt)" -eq 9 \
+    && test "$(wc -l < /tmp/gate-pins.txt)" -eq 7 \
     && python -m pip install --user --no-cache-dir --no-warn-script-location -r /tmp/gate-pins.txt \
     && rm /tmp/requirements-dev.txt /tmp/gate-pins.txt
 

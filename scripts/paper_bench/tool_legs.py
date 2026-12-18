@@ -4,7 +4,7 @@ Each session is the same skeleton as a timing session (worktree, preflight, fres
 one tool of the repo, run unchanged:
 
 * ``L-live``     ``ot-live-sim run`` over AMI meetings, then ``scripts/score_live_latency.py``;
-* ``L-load``     ``ot-engine-bench load run`` over scaled copies of ``docs/benchmark-corpus/load_mix_g5.json``
+* ``L-load``     ``ot-engine-bench load run`` over scaled copies of ``docs/results/benchmark-corpus/load_mix_g5.json``
                  (a batch background plus live sessions), one report per step;
 * ``L-playback`` ``playback_matrix.py`` builds the long video, ``scripts/playback-load-test.py`` plays
                  viewers beside a transcription.

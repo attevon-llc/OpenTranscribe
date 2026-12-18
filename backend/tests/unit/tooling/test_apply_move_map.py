@@ -95,6 +95,30 @@ def test_under_narrows_the_rows_to_one_folder(tree: Tree) -> None:
     assert {OLD, "frontend/src/lib/a.ts"} <= tree.tracked()
 
 
+def test_under_does_not_take_a_row_that_moves_into_the_folder(tree: Tree) -> None:
+    tree.ledger({OLD: "frontend/foo.sh"})
+
+    _, printed = tree.run("--rows", ITEM, "--under", "frontend/")
+
+    assert OLD in tree.tracked()
+    assert f"{ITEM}: 0 moved" in printed
+
+
+def test_the_tool_and_its_tests_keep_their_example_paths(tree: Tree) -> None:
+    examples = {
+        "scripts/dev/move_map/refs.py": f'"""Example: {OLD}."""\n',
+        "scripts/dev/apply-move-map.py": f"# {OLD}\n",
+        "backend/tests/unit/tooling/test_apply_move_map_forms.py": f'CASE = "{OLD}"\n',
+        "backend/tests/unit/tooling/_move_map_tree.py": f'CASE = "{OLD}"\n',
+    }
+    tree.write(examples)
+
+    tree.run("--rows", ITEM)
+
+    assert {path: tree.read(path) for path in examples} == examples
+    assert tree.run("--check")[0] == 0
+
+
 def test_dry_run_prints_the_plan_and_changes_nothing(tree: Tree) -> None:
     code, printed = tree.run("--rows", ITEM, "--dry-run")
 

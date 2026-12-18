@@ -61,4 +61,4 @@ Regenerating resets the baseline to the new behavior — do it only when a chang
 `smooth_word_speakers` / `assign_speakers` is deliberate, and review the WSER delta first.
 
 See also: `benchmark/diarization-boundary/README.md` (audio + cloud-provider testing) and
-`docs/diarization-boundary-results/cloud-comparison.md` (local-vs-cloud results).
+`docs/results/diarization-boundary/cloud-comparison.md` (local-vs-cloud results).

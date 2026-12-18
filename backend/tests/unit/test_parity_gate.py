@@ -11,7 +11,11 @@ import pytest
 
 _GATE = Path(__file__).resolve().parents[3] / "scripts" / "parity_gate.py"
 _THRESHOLDS_FILE = (
-    Path(__file__).resolve().parents[3] / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+    Path(__file__).resolve().parents[3]
+    / "docs"
+    / "results"
+    / "benchmark-corpus"
+    / "parity_thresholds.json"
 )
 
 
@@ -291,7 +295,7 @@ def test_wave2_gate_keys_pass_inside_the_bound_and_fail_outside_it(
 # --------------------------------------------------------------------------------------------
 
 _REPO = Path(__file__).resolve().parents[3]
-_BANK_RESULTS = _REPO / "docs" / "benchmark-results" / "v080" / "bank"
+_BANK_RESULTS = _REPO / "docs" / "results" / "benchmarks" / "v080" / "bank"
 _CLUSTER_BASELINE = _BANK_RESULTS / "scores_cluster_b3_v070_native.json"
 _DIAR_BASELINE = _BANK_RESULTS / "scores_diar_b3_v070_native.json"
 _CLUSTER_METRICS = (

@@ -136,6 +136,14 @@ pub struct SileroV6 {
     cpu_ns: Arc<AtomicU64>,
 }
 
+impl std::fmt::Debug for SileroV6 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SileroV6")
+            .field("compute", &self.compute.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
 struct Weights {
     /// The STFT, a Hann-windowed real FFT ([`stft`]).
     stft: Stft,

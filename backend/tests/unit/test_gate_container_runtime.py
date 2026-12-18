@@ -444,9 +444,15 @@ def test_dockerfile_default_target_is_the_gate_image() -> None:
 
 
 def test_gate_dev_tools_are_exactly_pinned_in_requirements_dev() -> None:
-    text = (_BACKEND / "requirements-dev.txt").read_text(encoding="utf-8")
-    for name in ("pytest-cov", "import-linter", "identify"):
-        assert len(re.findall(rf"^{re.escape(name)}==\S+", text, re.M)) == 1, name
+    """`identify` comes from the gate stage's grep of requirements-dev.txt; pytest-cov and
+    import-linter arrive with requirements-test.txt, which every stage of the file installs."""
+    for req, name in (
+        ("requirements-dev.txt", "identify"),
+        ("requirements-test.txt", "pytest-cov"),
+        ("requirements-test.txt", "import-linter"),
+    ):
+        text = (_BACKEND / req).read_text(encoding="utf-8")
+        assert len(re.findall(rf"^{re.escape(name)}==\S+", text, re.M)) == 1, (req, name)
 
 
 def test_the_base_image_probe_container_claims_no_compose_project(tmp_path: Path) -> None:

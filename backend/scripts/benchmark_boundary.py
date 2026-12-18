@@ -29,7 +29,7 @@ Reference resolution (``--reference auto``):
 Usage (in-container)::
 
     docker compose exec backend python /app/backend/scripts/benchmark_boundary.py \\
-        --corpus /app/docs/benchmark-corpus/corpus.json \\
+        --corpus /app/docs/results/benchmark-corpus/corpus.json \\
         --models large-v3 --sample 5 --smoothing on --out /app/docs/boundary-benchmark
 
 Refs: issue #193, docs/DIARIZATION_BOUNDARY_FIX_PLAN.md.

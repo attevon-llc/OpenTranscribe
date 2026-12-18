@@ -4,7 +4,7 @@
 # Usage: scripts/speaker_bank/run-bank.sh --gpu N [--set small] [--producers LIST] [options]
 #
 #   --gpu N              card to use: idle, never GPU 0 (required)
-#   --set NAME           recording set of docs/benchmark-corpus/speaker_bank_sets.json (default small)
+#   --set NAME           recording set of docs/results/benchmark-corpus/speaker_bank_sets.json (default small)
 #   --producers LIST     reference, v070-pyannote, v070-native, rust-speakrs (default: reference)
 #   --v070-image IMAGE   the v0.7.0 backend image; required for v070-pyannote and v070-native
 #   --baseline-commit C  recorded as code_commit of the v0.7.0 producers (default a213e319d)
@@ -134,8 +134,8 @@ for p in "${plist[@]}"; do
                 ${native_models:+-v "$native_models:/bank/native-models:ro"} \
                 ${shared_dir:+-v "$shared_dir:/scratch/opentranscribe/diar"} \
                 "$image" python /bank/scripts/speaker_bank/bank.py \
-                --manifest /bank/docs/benchmark-corpus/speaker_bank.sha256 \
-                --keys /bank/docs/benchmark-corpus/speaker_bank_keys.json \
+                --manifest /bank/docs/results/benchmark-corpus/speaker_bank.sha256 \
+                --keys /bank/docs/results/benchmark-corpus/speaker_bank_keys.json \
                 export --set "$set_name" --producers "$p" --device cuda ${sidecar:+--sidecar-url "$sidecar"}
             ;;
         rust-speakrs)
@@ -156,4 +156,4 @@ done
 # Pin what is new (never an existing line), then prove the bank equals the manifest.
 leg_step 5 "${bank[@]}" verify --write-manifest
 leg_step 30 "${bank[@]}" verify
-echo "commit docs/benchmark-corpus/speaker_bank.sha256 and speaker_bank_keys.json alone: docs(benchmark): pin the speaker bank $set_name"
+echo "commit docs/results/benchmark-corpus/speaker_bank.sha256 and speaker_bank_keys.json alone: docs(benchmark): pin the speaker bank $set_name"

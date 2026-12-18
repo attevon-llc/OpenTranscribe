@@ -20,11 +20,11 @@ Usage:
     python scripts/benchmark_parallel.py [--batches 1,3,5] [--output benchmarks/]
 
     # Recommended: use fixed corpus for repeatable whitepaper-quality results
-    python scripts/benchmark_parallel.py --corpus-file docs/benchmark-corpus/corpus.json \\
+    python scripts/benchmark_parallel.py --corpus-file docs/results/benchmark-corpus/corpus.json \\
         --batches 1,4,8,10,12,16 --gpu-id 2
 
     # Duration curve (sequential, one file at a time, full corpus)
-    python scripts/benchmark_parallel.py --corpus-file docs/benchmark-corpus/corpus.json \\
+    python scripts/benchmark_parallel.py --corpus-file docs/results/benchmark-corpus/corpus.json \\
         --sequential --output benchmarks/duration_curve/
 
     # Single file first to find bottlenecks

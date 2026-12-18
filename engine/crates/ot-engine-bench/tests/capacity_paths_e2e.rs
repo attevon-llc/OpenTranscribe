@@ -37,7 +37,7 @@ fn relative_paths_reach_the_cell_runner_as_absolute_ones() {
     std::fs::write(&runner, CELL_RUNNER).unwrap();
     std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).unwrap();
     let thresholds = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../docs/benchmark-corpus/parity_thresholds.json");
+        .join("../../../docs/results/benchmark-corpus/parity_thresholds.json");
 
     let out = Command::new(RUNNER_BIN)
         .current_dir(dir.path())

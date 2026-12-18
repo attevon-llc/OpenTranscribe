@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression gate: compare an ``ot-parity-score/v1`` file with the committed baseline.
 
-Tolerances live in ``docs/benchmark-corpus/parity_thresholds.json`` (the single home). Each rule
+Tolerances live in ``docs/results/benchmark-corpus/parity_thresholds.json`` (the single home). Each rule
 names a ``metric`` read from the score file's ``aggregate``, a ``direction``, and either
 ``max_delta_abs`` (allowed move in the bad direction against the ``baseline`` file#metric), an
 absolute ``bound``, or both. A metric absent from the scores, an unreadable baseline, an unknown
@@ -10,7 +10,7 @@ schema or a family with no rules is an input error, never a pass.
 Usage::
 
     python3 scripts/parity_gate.py --scores SCORES.json \\
-        --thresholds docs/benchmark-corpus/parity_thresholds.json --family whisper [--report OUT.md]
+        --thresholds docs/results/benchmark-corpus/parity_thresholds.json --family whisper [--report OUT.md]
 
 ``--live-report LIVE.json`` gates an ``ot-live-latency/v1`` file (``scripts/score_live_latency.py``) against
 the ``live.*`` rules instead: it is ``--scores`` with that schema and ``--family live``. Its

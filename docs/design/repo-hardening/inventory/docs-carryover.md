@@ -2,7 +2,8 @@
 
 DOC-2 deleted the loose guides under `docs/`. Most were covered by a docs-site page or were
 history. The blocks below are the parts the site does not have. Each block is copied verbatim
-from the named file at commit `4bfd587b0` (`git show 4bfd587b0:<path>` gives the whole file) and sits
+from the named file at commit `4bfd587b0` (`git show 4bfd587b0:<path>` gives the whole file; the
+two blocks added in session 2 are from `9b4754aa9`) and sits
 under the docs-site section it belongs to; the phase-5 work item for that section places it.
 
 The text is copied, not checked. Before placing a block, check every setting name, command,
@@ -16,6 +17,8 @@ places it. The file is deleted when it is empty.
 | Cloud speech-to-text providers: setup and checks | `docs/ASR_CLOUD_TESTING.md` | 19-630 | Models and integrations | `features/transcription.md` |
 | Response cache: lifetimes and manual invalidation | `docs/CACHE_INVALIDATION.md` | 3-249 | Developers | `developer-guide/architecture.md` |
 | Docs site DNS records | `docs/CUSTOM_DOMAIN_SETUP.md` | 359-372 | Developers | `developer-guide/contributing.md` |
+| Pipeline timing: per-stage marker tables, queries and recipes | `docs/PIPELINE_TIMING.md` | 47-149, 174-299 | Developers | `developer-guide/performance-testing.md` ("Pipeline timing markers" has the verified part) |
+| FIPS 140-2 validated deployment: host, images, overlay, checks | `docs/FIPS_COMPLIANCE.md` | 36-609 | Operations | `operations/fips-mode.md` |
 
 Headings inside a block are pushed down two levels so this file keeps one outline.
 
@@ -1355,3 +1358,821 @@ Domain: opentranscribe.io (Squarespace)
 
 **Main site:** https://opentranscribe.io → Squarespace
 **Documentation:** https://docs.opentranscribe.io → GitHub Pages
+
+### Pipeline timing: per-stage marker tables, queries and recipes
+
+From `docs/PIPELINE_TIMING.md`. The stage tables name functions of the Python pipeline; check each
+against `backend/app/models/pipeline_timing.py` and the engine before placing it.
+
+#### Marker reference
+
+Markers are grouped by stage. Each entry lists the timestamp key in the Redis hash and the corresponding column in `file_pipeline_timing` (Redis key + `_ms`).
+
+##### Stage 0 — Client-side (frontend instrumentation, optional)
+
+| Marker | Description |
+|---|---|
+| `client_hash_start` / `client_hash_end` | SHA-256 hash compute in the browser. |
+| `client_put_start` / `client_put_end` | Browser → MinIO or browser → API PUT. |
+
+##### Stage 1-5 — API ingress
+
+The exact set of markers depends on which upload flow the client used.
+Every row-level marker is a no-op on the reprocess flow.
+
+**Legacy direct POST** (`backend/app/api/endpoints/files/upload.py::process_file_upload`)
+— the client streams bytes to the API, which then PUTs them to MinIO.
+
+| Marker | When |
+|---|---|
+| `http_request_received` | Just after the handler enters. |
+| `http_validation_end` | After streaming magic-byte validation on the first chunk. |
+| `http_read_complete` | After the remainder of the body has been buffered. |
+| `imohash_start` / `imohash_end` | Around the backend imohash computation (3×128 KiB ranged sample). |
+| `minio_put_start` / `minio_put_end` | Around the tuned `upload_file_tuned` call (64 MiB multipart parts). |
+| `db_commit_start` / `db_commit_end` | Around the single `db.commit()` that now bundles INSERT + UPDATE. |
+| `http_response_end` | Just before `return db_file`. The thumbnail generation has been deferred to a background task so this marker fires right after the commit. |
+
+**Presigned direct-to-MinIO** (`backend/app/api/endpoints/files/prepare_upload.py`
+and `complete_upload.py`) — the browser PUTs bytes directly to MinIO, the
+API only sees the prepare/complete round-trips.
+
+| Marker | When |
+|---|---|
+| `http_request_received` | Top of `complete_upload` when the browser reports the PUT is done. |
+| `prepare_upload_end` | End of `prepare_upload` — captures the presign+create-row handoff. |
+| `imohash_start` / `imohash_end` | Around the `compute_from_minio` call (three ranged reads against MinIO, no full download). |
+| `db_commit_start` / `db_commit_end` | Around the status-flip commit. |
+| `http_response_end` | Just before the pipeline is dispatched. |
+| Client-side (optional) | `client_hash_start/end`, `client_put_start/end` supplied by the frontend Web Worker + direct PUT. |
+
+**URL ingest** (`backend/app/tasks/youtube_processing.py::process_youtube_url_task`)
+— yt-dlp downloads on the CPU download worker, uploads into MinIO, then
+dispatches the same transcription pipeline.
+
+| Marker | When |
+|---|---|
+| `http_request_received` | Top of the task — captures the submission-to-processing handoff. |
+| `url_download_start` / `url_download_end` | Around the yt-dlp download in `process_media_url_sync`. |
+| `imohash_start` / `imohash_end` | Around the post-download `compute_from_stream` call against the local temp file. |
+| `minio_put_start` / `minio_put_end` | Around the tuned `upload_file_tuned` call (64 MiB multipart parts). |
+| `thumbnail_start` / `thumbnail_end` | Around `_get_thumbnail_with_fallback`. Source-supplied thumbnail (YouTube, Vimeo, …) resolves inline as a single CDN GET; the FFmpeg frame-extraction fallback is deferred to `generate_thumbnail_task`. |
+| `db_commit_start` / `db_commit_end` | Around the metadata commit. |
+| `http_response_end` | Just before `dispatch_transcription_pipeline`. |
+
+All three flows set the `http_flow` context field to `"legacy"`, `"presigned"`, or `"url"` so you can partition the data in SQL without parsing markers.
+
+##### Stage 6-10 — CPU preprocess
+
+| Marker | Where |
+|---|---|
+| `dispatch_timestamp` | `dispatch_transcription_pipeline` right after `apply_async`. |
+| `preprocess_task_prerun` | Top of the preprocess task body — captures queue pickup time. |
+| `media_download_start` / `media_download_end` | Around `download_file_to_path` when FFmpeg falls back from the presigned URL. |
+| `ffmpeg_start` / `ffmpeg_end` | Around `extract_audio_from_video` / `prepare_audio_for_transcription`. |
+| `metadata_start` / `metadata_end` | Around `_extract_metadata_best_effort`. |
+| `temp_upload_start` / `temp_upload_end` | Around `upload_temp_audio`. Disappears once the Phase 2 shared-memory handoff lands. |
+| `preprocess_end` | End of the preprocess task body (original marker, preserved). |
+
+##### Stage 11-12 — GPU (or CPU-lightweight) transcription
+
+| Marker | Notes |
+|---|---|
+| `gpu_received` | Top of `transcribe_gpu_task` / `transcribe_cpu_task` (original marker). |
+| `gpu_task_prerun` | Same position — the two should be within a few ms. |
+| `gpu_audio_load_start` / `gpu_audio_load_end` | Around `download_temp_audio`. |
+| `gpu_end` | End of the GPU task (original marker). |
+
+The `VRAMProfiler` writes a separate `gpu:profile:{task_id}` blob with per-GPU-phase sub-timings (`model_load_transcriber`, `transcription`, `diarization`, `speaker_assignment`) and VRAM deltas. Read it alongside the benchmark hash for a full GPU breakdown.
+
+##### Stage 13-15 — Postprocess + completion
+
+| Marker | Where |
+|---|---|
+| `postprocess_received` | Top of `finalize_transcription` (original marker). |
+| `postprocess_task_prerun` | Same position as above for consistency. |
+| `postprocess_end` | In the `finally:` block at the bottom. Fires on both success and error paths. |
+| `completion_notified` | Inside `send_completion_notification`, just before the WebSocket event fires. This is the **user-perceived "done"** moment. |
+
+##### Stage 17-22 — Async enrichment (fire-and-forget)
+
+These run after `completion_notified` and are what determine "fully indexed" completeness.
+
+| Marker | Where |
+|---|---|
+| `search_index_start` / `search_index_end` | Around the inline `index_transcript` call in `enrich_and_dispatch`. |
+| `search_index_chunks_start` / `search_index_chunks_end` | Around the chunk-level `TranscriptIndexingService` call in `index_transcript_search_task`. |
+| `speaker_upsert_start` / `speaker_upsert_end` | Around `extract_speaker_embeddings_task`. Cloud-ASR path only. |
+| `waveform_start` / `waveform_end` | In `generate_waveform_task` (runs in parallel with the pipeline). |
+| `clustering_start` / `clustering_end` | Around `cluster_speakers_for_file` (not yet wired — reserved). |
+| `summary_start` / `summary_end` | Around `generate_summary_task` (not yet wired — reserved, user-triggered). |
+
+
+#### Reading the data
+
+##### Live / ad-hoc
+
+```bash
+# Dump the current Redis hash for a specific task
+redis-cli -h localhost -p 6379 HGETALL benchmark:<task_id>
+
+# Dump the GPU VRAM profile blob
+redis-cli -h localhost -p 6379 GET gpu:profile:<task_id>
+```
+
+##### Via the admin API
+
+```bash
+# Full timing for one task (merges Redis + Postgres views)
+curl -H "Authorization: Bearer <admin token>" \
+     http://localhost:5174/api/admin/timing/<task_id>
+
+# Recent completed tasks (compact summary)
+curl -H "Authorization: Bearer <admin token>" \
+     "http://localhost:5174/api/admin/timing-summary/recent?limit=50"
+```
+
+##### Via SQL (Postgres)
+
+```sql
+-- p50/p95 user-perceived wall-clock over the last 24 hours
+SELECT
+    percentile_cont(0.5)  WITHIN GROUP (ORDER BY user_perceived_duration_ms) / 1000.0 AS p50_s,
+    percentile_cont(0.95) WITHIN GROUP (ORDER BY user_perceived_duration_ms) / 1000.0 AS p95_s,
+    count(*) AS n
+FROM file_pipeline_timing
+WHERE created_at > now() - interval '24 hours'
+  AND user_perceived_duration_ms IS NOT NULL;
+
+-- Preprocess vs GPU vs postprocess breakdown
+SELECT
+    count(*) AS n,
+    avg((preprocess_end_ms       - dispatch_timestamp_ms) / 1000.0) AS preprocess_s,
+    avg((gpu_received_ms         - preprocess_end_ms)     / 1000.0) AS queue_cpu_to_gpu_s,
+    avg((gpu_end_ms              - gpu_received_ms)       / 1000.0) AS gpu_s,
+    avg((postprocess_received_ms - gpu_end_ms)            / 1000.0) AS queue_gpu_to_post_s,
+    avg((postprocess_end_ms      - postprocess_received_ms) / 1000.0) AS postprocess_s
+FROM file_pipeline_timing
+WHERE completion_notified_ms IS NOT NULL
+  AND created_at > now() - interval '7 days';
+
+-- Find tasks where the HTTP ingress took > 10 s
+SELECT task_id, file_id,
+       (http_response_end_ms - http_request_received_ms) / 1000.0 AS http_total_s,
+       (minio_put_end_ms     - minio_put_start_ms)       / 1000.0 AS minio_s,
+       (thumbnail_end_ms     - thumbnail_start_ms)       / 1000.0 AS thumb_s,
+       file_size_bytes
+FROM file_pipeline_timing
+WHERE (http_response_end_ms - http_request_received_ms) > 10000
+ORDER BY http_total_s DESC
+LIMIT 20;
+
+-- Cold-start filter (drop outliers from distribution analysis)
+SELECT avg(user_perceived_duration_ms / 1000.0) AS avg_s, count(*) AS n
+FROM file_pipeline_timing
+WHERE gpu_worker_cold = 'false'
+  AND created_at > now() - interval '24 hours';
+```
+
+#### Benchmarking recipes
+
+##### Audit a single reprocess (the legacy baseline)
+
+```bash
+python scripts/benchmark_e2e.py --file-uuid <uuid> --detailed
+```
+
+Produces the same CSV + report as before, plus the extended stage columns.
+
+##### Audit a fresh upload (full ingress → indexed path)
+
+```bash
+python scripts/benchmark_e2e.py \
+    --mode upload --fixture-file /path/to/sample.mp4 \
+    --iterations 3 --detailed
+```
+
+Each iteration creates a new MediaFile. After the run you can inspect the `file_pipeline_timing` rows by their `file_uuid` (written to the CSV).
+
+##### Contention test under load
+
+```bash
+python scripts/benchmark_concurrent_uploads.py \
+    --fixture-file /path/to/sample.mp4 --n 8
+```
+
+Launches 8 uploads in parallel, waits for all to finish, then reads the DB for p50/p95 of every stage. The plan's CPU-queue head-of-line-blocking hypothesis is visible in the `queue_cpu_to_gpu` and `queue_gpu_to_post` rows.
+
+##### Regression guard
+
+Record a baseline run with the pre-change code, then after each PR rerun the same fixture and diff the two reports. Changes should move the targeted stage and leave every other stage within 10%.
+
+#### Interpretation notes
+
+- **`user_perceived_duration_ms` is the headline number.** It's what the browser user experiences.
+- **`fully_indexed_duration_ms` is the secondary number.** Search and AI enrichment may lag `completion_notified` by 1-5 s. Under heavy load the gap can be much larger.
+- **Cold starts are fine to report separately.** The first task after a worker restart carries a 3-10 s model-load penalty. Filter with `cpu_worker_cold = 'false' AND gpu_worker_cold = 'false'` for steady-state numbers.
+- **Clock skew is not a concern.** All Docker containers share the host kernel clock, so cross-process timestamps are directly subtractable.
+- **Reprocess mode is missing the HTTP stages.** `http_request_received` and its siblings are null for reprocess runs — the headline number falls back to `completion_notified - dispatch_timestamp`.
+- **`temp_upload_*` and `gpu_audio_load_*` are transient.** They disappear once the Phase 2 shared-memory handoff lands; plan queries that don't rely on those two being present indefinitely.
+
+#### Debugging
+
+- If no Redis hash exists, check that `ENABLE_BENCHMARK_TIMING=true` is set in `.env` *and* that the container you're testing has been restarted since the change.
+- If a row is missing from `file_pipeline_timing` but the Redis hash exists, check the backend logs for `Failed to persist pipeline timing row`. The usual culprit is a mismatched `file_id` (task ran before the file record was created — never happens in practice, but worth eliminating).
+- If markers are present in Redis but not in the CSV, double-check you're running the latest `scripts/benchmark_e2e.py` — `calculate_stages` was extended alongside the new markers.
+
+#### Phase 2 landings (reference)
+
+All Phase 2 PRs are now merged. Behaviour changes to be aware of:
+
+- **Presigned upload flow** (PR #2): `minio_put_*` and the `http_read_*` ingress markers drop out of the API-side hash for the presigned path. `client_hash_*`, `client_put_*`, and `prepare_upload_end` take their place. `http_flow` flips from `legacy` to `presigned`.
+- **URL ingest flow** (PR #9): adds `url_download_*`, and reuses `imohash_*`, `minio_put_*`, `thumbnail_*`, `db_commit_*`. `http_flow` is `url`. `thumbnail_*` wraps the source-thumbnail-or-defer helper — a cheap inline path or an async dispatch, not a long inline FFmpeg run.
+- **Shared-memory handoff** (PR #4): `temp_upload_*` and `gpu_audio_load_*` become sub-millisecond on same-host deployments (atomic rename + hard-link into the scratch volume). They stay larger in multi-host deployments where the MinIO fallback path is taken.
+- **Parallelization / deferral** (PR #5): `thumbnail_*` on the legacy flow is now dispatched asynchronously to `generate_thumbnail_task` — the HTTP handler returns before FFmpeg runs. `search_index_chunks_*` is the primary chunk-indexing marker; `search_index_*` wraps the full-doc index which also runs on the embedding worker now.
+- **Resilience** (PR #8): `pipeline_error_end` fires when `on_pipeline_error` runs; `retry_count` and `per_retry_timings` accumulate per Celery retry so analysis can separate first-try wall-clock from retry-inflated wall-clock.
+- **Parallel preprocess + diarizer overlap** (PR #9): `ffmpeg_start/end` and `metadata_start/end` now overlap on videos (the two subprocesses run on a `ThreadPoolExecutor`). The diarizer model load absorbs into the transcription window when diarization is enabled — this is NOT a separately-marked stage; it shows up as reduced wall-clock between `model_load_transcriber` and the next profiler snapshot.
+
+This document stays authoritative — future changes should update the tables above rather than appending version-specific notes.
+
+## Operations
+
+### FIPS 140-2 validated deployment: host, images, overlay, checks
+
+From `docs/FIPS_COMPLIANCE.md`. It names `docker-compose.fips.yml` and `scripts/verify-fips.sh`,
+which the reader is told to create; neither is in the repository.
+
+#### Full FIPS 140-2 Validated Deployment
+
+For environments requiring FIPS 140-2 validated cryptographic modules (FedRAMP High, DoD IL4+), additional configuration is needed at the host and container levels.
+
+##### Architecture Overview
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│                     FIPS Boundary                           │
+│  ┌───────────────────────────────────────────────────────┐  │
+│  │                   Host System                         │  │
+│  │  - RHEL/Rocky Linux with FIPS mode enabled           │  │
+│  │  - FIPS-validated kernel crypto modules              │  │
+│  │  - System crypto policy set to FIPS                  │  │
+│  │                                                       │  │
+│  │  ┌─────────────────────────────────────────────────┐  │  │
+│  │  │              Container Runtime                  │  │  │
+│  │  │  - Inherits FIPS mode from host                │  │  │
+│  │  │  - UBI 9 base image (FIPS-enabled)             │  │  │
+│  │  │  - OpenSSL 3.x with FIPS provider              │  │  │
+│  │  │                                                 │  │  │
+│  │  │  ┌───────────────────────────────────────────┐  │  │  │
+│  │  │  │         OpenTranscribe App               │  │  │  │
+│  │  │  │  - FIPS_MODE=true                        │  │  │  │
+│  │  │  │  - Python using system OpenSSL           │  │  │  │
+│  │  │  │  - PBKDF2-SHA256 password hashing        │  │  │  │
+│  │  │  └───────────────────────────────────────────┘  │  │  │
+│  │  └─────────────────────────────────────────────────┘  │  │
+│  └───────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+#### Step 1: Configure Host System
+
+##### Prerequisites
+
+- RHEL 8/9, Rocky Linux 8/9, or CentOS Stream 8/9
+- Root or sudo access
+- System reboot capability
+
+##### Enable FIPS Mode on Host
+
+```bash
+# Install FIPS packages
+sudo dnf install -y \
+    dracut-fips \
+    openssl \
+    crypto-policies \
+    crypto-policies-scripts
+
+# Enable FIPS mode (requires reboot)
+sudo fips-mode-setup --enable
+
+# Reboot the system
+sudo reboot
+```
+
+##### Verify FIPS Mode After Reboot
+
+```bash
+# Check FIPS status
+fips-mode-setup --check
+# Expected output: "FIPS mode is enabled."
+
+# Verify kernel parameter
+cat /proc/sys/crypto/fips_enabled
+# Expected output: 1
+
+# Check crypto policy
+update-crypto-policies --show
+# Expected output: FIPS
+```
+
+##### Set System-Wide Crypto Policy
+
+```bash
+# Set FIPS crypto policy (restricts to FIPS-approved algorithms)
+sudo update-crypto-policies --set FIPS
+
+# Verify
+update-crypto-policies --show
+```
+
+---
+
+#### Step 2: Update Container Base Images
+
+##### Option A: Red Hat Universal Base Image (Recommended)
+
+Update `backend/Dockerfile.prod`:
+
+```dockerfile
+# Use Red Hat UBI 9 with Python 3.11
+FROM registry.access.redhat.com/ubi9/python-311:latest
+
+# Set environment for FIPS
+ENV OPENSSL_FIPS=1
+
+# Rest of your Dockerfile...
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+# ... rest of configuration
+```
+
+##### Option B: Debian/Ubuntu with OpenSSL 3.x FIPS Provider
+
+If you must use Debian-based images:
+
+```dockerfile
+FROM python:3.11-slim-bookworm
+
+# Install OpenSSL 3.x (has FIPS provider)
+RUN apt-get update && apt-get install -y \
+    openssl \
+    libssl3 \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Configure OpenSSL FIPS provider
+RUN mkdir -p /etc/ssl && \
+    cat > /etc/ssl/openssl.cnf << 'EOF'
+openssl_conf = openssl_init
+
+[openssl_init]
+providers = provider_sect
+alg_section = algorithm_sect
+
+[provider_sect]
+fips = fips_sect
+base = base_sect
+
+[fips_sect]
+activate = 1
+
+[base_sect]
+activate = 1
+
+[algorithm_sect]
+default_properties = fips=yes
+EOF
+
+# Set environment
+ENV OPENSSL_FIPS=1
+ENV OPENSSL_CONF=/etc/ssl/openssl.cnf
+
+# Rest of your Dockerfile...
+```
+
+##### Frontend Nginx Container
+
+Update `frontend/Dockerfile.prod`:
+
+```dockerfile
+# Use UBI 9 with nginx
+FROM registry.access.redhat.com/ubi9/nginx-122:latest
+
+# Or for Debian with OpenSSL 3.x
+FROM nginx:1.25-bookworm
+
+# Nginx will use system OpenSSL for TLS
+```
+
+---
+
+#### Step 3: Create Docker Compose FIPS Overlay
+
+Create `docker-compose.fips.yml`:
+
+```yaml
+# FIPS 140-2 Compliance Overlay
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.fips.yml up -d
+
+version: '3.8'
+
+services:
+  backend:
+    environment:
+      # Enable application FIPS mode
+      - FIPS_MODE=true
+      - OPENSSL_FIPS=1
+      - PBKDF2_ITERATIONS=210000
+    volumes:
+      # Mount host FIPS status (read-only verification)
+      - /proc/sys/crypto/fips_enabled:/host/fips_enabled:ro
+    security_opt:
+      # May be needed for some FIPS crypto operations
+      - seccomp:unconfined
+    healthcheck:
+      test: ["CMD", "python", "-c", "import hashlib; hashlib.sha256(b'test')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  celery-worker:
+    environment:
+      - FIPS_MODE=true
+      - OPENSSL_FIPS=1
+      - PBKDF2_ITERATIONS=210000
+    volumes:
+      - /proc/sys/crypto/fips_enabled:/host/fips_enabled:ro
+    security_opt:
+      - seccomp:unconfined
+
+  celery-worker-gpu:
+    environment:
+      - FIPS_MODE=true
+      - OPENSSL_FIPS=1
+      - PBKDF2_ITERATIONS=210000
+    volumes:
+      - /proc/sys/crypto/fips_enabled:/host/fips_enabled:ro
+    security_opt:
+      - seccomp:unconfined
+
+  frontend:
+    # Nginx inherits FIPS from host for TLS operations
+    volumes:
+      - /proc/sys/crypto/fips_enabled:/host/fips_enabled:ro
+
+  postgres:
+    # PostgreSQL should use FIPS-approved TLS
+    environment:
+      - PGSSLMODE=verify-full
+    command: >
+      postgres
+      -c ssl=on
+      -c ssl_min_protocol_version=TLSv1.2
+      -c ssl_ciphers=ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384
+
+  redis:
+    # Redis TLS configuration
+    command: >
+      redis-server
+      --tls-port 6379
+      --port 0
+      --tls-cert-file /tls/redis.crt
+      --tls-key-file /tls/redis.key
+      --tls-ca-cert-file /tls/ca.crt
+      --tls-protocols "TLSv1.2 TLSv1.3"
+```
+
+---
+
+#### Step 4: Update Application Configuration
+
+##### Environment Variables
+
+Add to `.env` for FIPS 140-2 deployment:
+
+```bash
+# ============================================================================
+# FIPS 140-2 COMPLIANCE SETTINGS
+# ============================================================================
+
+# Enable FIPS-approved algorithms in application
+FIPS_MODE=true
+
+# PBKDF2 iterations (OWASP 2023 recommendation for FIPS 140-2)
+PBKDF2_ITERATIONS=210000
+
+# For FIPS 140-3, use PBKDF2_ITERATIONS_V3=600000 and FIPS_VERSION=140-3
+# See docs/FIPS_140_3_COMPLIANCE.md
+
+# Force TLS 1.2+ for all connections
+MINIO_SECURE=true
+OPENSEARCH_VERIFY_CERTS=true
+REDIS_SSL=true
+DATABASE_SSL_MODE=verify-full
+
+# Disable non-FIPS algorithms
+# (Application enforces this when FIPS_MODE=true)
+```
+
+##### Python Dependencies
+
+Ensure `requirements.txt` uses compatible versions:
+
+```text
+# Cryptography must be 41.0.0+ for OpenSSL 3.x FIPS provider support
+cryptography>=41.0.0
+
+# passlib uses hashlib which inherits FIPS from system OpenSSL
+passlib[bcrypt]>=1.7.4
+
+# PyJWT/python-jose for JWT tokens
+python-jose[cryptography]>=3.3.0
+```
+
+---
+
+#### Step 5: Verification
+
+##### Create Verification Script
+
+Create `scripts/verify-fips.sh`:
+
+```bash
+#!/bin/bash
+# FIPS 140-2 Compliance Verification Script
+
+set -e
+
+echo "========================================"
+echo "FIPS 140-2 Compliance Verification"
+echo "========================================"
+echo ""
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+pass() { echo -e "${GREEN}[PASS]${NC} $1"; }
+fail() { echo -e "${RED}[FAIL]${NC} $1"; }
+warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
+
+echo "=== Host System Checks ==="
+
+# Check host FIPS mode
+if [ -f /proc/sys/crypto/fips_enabled ]; then
+    FIPS_HOST=$(cat /proc/sys/crypto/fips_enabled)
+    if [ "$FIPS_HOST" = "1" ]; then
+        pass "Host FIPS mode: ENABLED"
+    else
+        fail "Host FIPS mode: DISABLED"
+    fi
+else
+    warn "Cannot determine host FIPS status (not Linux or no access)"
+fi
+
+# Check crypto policy
+if command -v update-crypto-policies &> /dev/null; then
+    CRYPTO_POLICY=$(update-crypto-policies --show 2>/dev/null || echo "unknown")
+    if [ "$CRYPTO_POLICY" = "FIPS" ]; then
+        pass "Crypto policy: FIPS"
+    else
+        warn "Crypto policy: $CRYPTO_POLICY (should be FIPS)"
+    fi
+fi
+
+echo ""
+echo "=== Container Checks ==="
+
+# Check backend container
+echo "Checking backend container..."
+docker compose exec -T backend python3 << 'PYTHON_SCRIPT'
+import sys
+import ssl
+import hashlib
+import os
+
+print(f"  Python version: {sys.version.split()[0]}")
+print(f"  OpenSSL version: {ssl.OPENSSL_VERSION}")
+
+# Check FIPS environment
+fips_env = os.environ.get('FIPS_MODE', 'false')
+print(f"  FIPS_MODE env: {fips_env}")
+
+# Check if FIPS algorithms work
+errors = []
+for algo in ['sha256', 'sha384', 'sha512']:
+    try:
+        h = hashlib.new(algo)
+        h.update(b'test')
+        h.hexdigest()
+    except Exception as e:
+        errors.append(f"{algo}: {e}")
+
+if errors:
+    print(f"  FIPS algorithms: FAILED")
+    for e in errors:
+        print(f"    - {e}")
+    sys.exit(1)
+else:
+    print(f"  FIPS algorithms: OK (sha256, sha384, sha512)")
+
+# Check if MD5 is blocked (strict FIPS indicator)
+try:
+    hashlib.md5(b'test', usedforsecurity=True)
+    print(f"  MD5 (security): Available (FIPS not strictly enforced)")
+except (ValueError, TypeError):
+    print(f"  MD5 (security): Blocked (FIPS strictly enforced)")
+
+# Check application config
+try:
+    from app.core.config import settings
+    print(f"  App FIPS_MODE: {settings.FIPS_MODE}")
+    print(f"  PBKDF2 iterations: {settings.PBKDF2_ITERATIONS}")
+except Exception as e:
+    print(f"  App config: Could not load ({e})")
+
+sys.exit(0)
+PYTHON_SCRIPT
+
+if [ $? -eq 0 ]; then
+    pass "Backend container FIPS checks"
+else
+    fail "Backend container FIPS checks"
+fi
+
+echo ""
+echo "=== TLS Configuration Checks ==="
+
+# Check TLS versions
+check_tls() {
+    local service=$1
+    local host=$2
+    local port=$3
+
+    if command -v openssl &> /dev/null; then
+        # Try TLS 1.2
+        if echo | openssl s_client -connect ${host}:${port} -tls1_2 2>/dev/null | grep -q "Cipher is"; then
+            pass "$service: TLS 1.2 supported"
+        fi
+
+        # Check for TLS 1.0/1.1 (should be disabled)
+        if echo | openssl s_client -connect ${host}:${port} -tls1 2>/dev/null | grep -q "Cipher is"; then
+            warn "$service: TLS 1.0 still enabled (should be disabled for FIPS)"
+        fi
+    fi
+}
+
+# Add TLS checks for your services as needed
+# check_tls "nginx" "localhost" "443"
+
+echo ""
+echo "=== Summary ==="
+echo "Review any FAIL or WARN items above."
+echo "For full FIPS 140-2 validation, ensure:"
+echo "  1. Host OS has FIPS mode enabled"
+echo "  2. Crypto policy is set to FIPS"
+echo "  3. Container base images are FIPS-enabled"
+echo "  4. Application FIPS_MODE=true"
+echo "  5. All TLS connections use TLS 1.2+"
+echo ""
+```
+
+Make executable:
+```bash
+chmod +x scripts/verify-fips.sh
+```
+
+---
+
+#### Step 6: Deployment Commands
+
+##### Deploy with FIPS Overlay
+
+```bash
+# Development with FIPS
+docker compose -f docker-compose.yml -f docker-compose.fips.yml up -d
+
+# Production with FIPS
+docker compose \
+    -f docker-compose.yml \
+    -f docker-compose.prod.yml \
+    -f docker-compose.fips.yml \
+    up -d
+
+# Verify FIPS compliance
+./scripts/verify-fips.sh
+```
+
+---
+
+#### FIPS-Approved Algorithms Reference
+
+##### Symmetric Encryption
+| Algorithm | Key Size | Status |
+|-----------|----------|--------|
+| AES | 128, 192, 256 bits | Approved |
+| 3DES | 168 bits | Deprecated (avoid) |
+
+##### Hash Functions
+| Algorithm | Output Size | Status |
+|-----------|-------------|--------|
+| SHA-1 | 160 bits | Deprecated (signatures only) |
+| SHA-224/256/384/512 | Various | Approved |
+| SHA-3 | Various | Approved |
+| MD5 | 128 bits | **NOT APPROVED** |
+
+##### Key Derivation
+| Algorithm | Status |
+|-----------|--------|
+| PBKDF2 (SHA-256) | Approved |
+| HKDF | Approved |
+| bcrypt | **NOT APPROVED** (use PBKDF2) |
+| scrypt | **NOT APPROVED** |
+| Argon2 | **NOT APPROVED** |
+
+##### Digital Signatures
+| Algorithm | Status |
+|-----------|--------|
+| RSA (2048+ bits) | Approved |
+| ECDSA (P-256, P-384, P-521) | Approved |
+| EdDSA | Not yet approved |
+
+##### TLS
+| Version | Status |
+|---------|--------|
+| TLS 1.3 | Approved |
+| TLS 1.2 | Approved |
+| TLS 1.1 | **NOT APPROVED** |
+| TLS 1.0 | **NOT APPROVED** |
+
+---
+
+#### Troubleshooting
+
+##### "FIPS mode not enabled" in container
+
+```bash
+# Verify host FIPS mode
+cat /proc/sys/crypto/fips_enabled
+
+# If 0, enable on host first
+sudo fips-mode-setup --enable
+sudo reboot
+```
+
+##### "Algorithm not available" errors
+
+```bash
+# Check if using FIPS-approved algorithm
+# Replace MD5/SHA1 with SHA-256+
+# Replace bcrypt with PBKDF2
+```
+
+##### Performance degradation
+
+PBKDF2 with 210,000 iterations is slower than bcrypt. This is expected and necessary for FIPS compliance. Consider:
+- Caching authentication tokens (already implemented)
+- Using session cookies for repeat requests
+- Async password verification
+
+##### Container image compatibility
+
+```bash
+# Test image FIPS support
+docker run --rm registry.access.redhat.com/ubi9/python-311:latest \
+    python3 -c "import hashlib; print(hashlib.algorithms_available)"
+```
+
+---
+
+#### Compliance Checklist
+
+- [ ] Host OS FIPS mode enabled (`fips-mode-setup --enable`)
+- [ ] Crypto policy set to FIPS (`update-crypto-policies --set FIPS`)
+- [ ] Container base images are FIPS-enabled (UBI 9 or similar)
+- [ ] `FIPS_MODE=true` in application `.env`
+- [ ] `PBKDF2_ITERATIONS=210000` or higher
+- [ ] TLS 1.2+ enforced for all connections
+- [ ] MD5 and SHA-1 not used for security purposes
+- [ ] bcrypt passwords migrated to PBKDF2-SHA256
+- [ ] Verification script passes all checks
+- [ ] Documentation updated in System Security Plan (SSP)
+
+---
+
+#### References
+
+- [NIST FIPS 140-2](https://csrc.nist.gov/publications/detail/fips/140/2/final)
+- [NIST SP 800-132 (PBKDF)](https://csrc.nist.gov/publications/detail/sp/800-132/final)
+- [Red Hat FIPS Documentation](https://access.redhat.com/documentation/en-us/red_hat_enterprise_linux/9/html/security_hardening/using-the-system-wide-cryptographic-policies_security-hardening)
+- [OpenSSL 3.0 FIPS Provider](https://www.openssl.org/docs/man3.0/man7/fips_module.html)
+- [FedRAMP Cryptographic Requirements](https://www.fedramp.gov/assets/resources/documents/FedRAMP_Security_Controls_Baseline.xlsx)

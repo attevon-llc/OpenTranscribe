@@ -1,0 +1,2 @@
+# RS-4: ot-engine-core may name no internal crate at all, config included (RS-3 layering)
+engine/crates/ot-engine-server/tests/layering.rs::core_depending_on_an_internal_crate_other_than_config_is_reported	engine/crates/ot-engine-server/tests/layering.rs::core_depending_on_an_internal_crate_is_reported (renamed: config is no longer an exception)

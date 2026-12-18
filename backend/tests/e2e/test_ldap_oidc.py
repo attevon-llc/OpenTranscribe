@@ -691,8 +691,7 @@ class TestOIDCConfiguration:
         # straight at that JSON endpoint: cookies are set, but the response is a JSON document
         # on the BACKEND origin and the user never returns to the app. The tests below could
         # not see it — they wrapped the whole flow in `except Exception: pass` — so the wrong
-        # value survived. `docs/OIDC_SETUP.md`, `docs/AUTH_DEPLOYMENT_GUIDE.md`,
-        # `docs-site/docs/authentication/oidc.md`, `.env.example` and `oidc.py`'s own module
+        # value survived. `docs-site/docs/authentication/oidc.md`, `.env.example` and `oidc.py`'s own module
         # docstring all say "frontend login page, NOT backend API"; this now agrees with them.
         page.fill("#oidc_callback_url", f"{base_url}/login")
 

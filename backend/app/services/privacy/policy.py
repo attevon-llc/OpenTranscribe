@@ -41,13 +41,13 @@ import time
 from collections.abc import Callable
 from collections.abc import Iterable
 from dataclasses import dataclass
-from functools import partial
 from typing import TYPE_CHECKING
 from typing import Literal
 
 import app.core.constants.privacy as privacy_constants
 from app.core.env import is_truthy
 from app.db.savepoint import isolated
+from app.services.privacy import policy_queries
 from app.services.privacy.consent import VoiceprintConsentRequest
 from app.services.privacy.consent import has_voiceprint_consent_hooks
 from app.services.privacy.consent import voiceprint_consent_granted
@@ -171,27 +171,22 @@ def _first_off(*layers: tuple[Layer, bool]) -> Decision:
 Scope = tuple[int | None, int | None]
 
 
-def _stored_layers_many(db: Session, scopes: Iterable[Scope]) -> dict[Scope, dict[str, bool]]:
-    """Instance, organization and user switches for many (user, organization) scopes.
+_VOICEPRINT_KEYS = (
+    privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
+    privacy_constants.PRIVACY_GENDER_INFERENCE_KEY,
+)
+_USER_KEYS = (
+    privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+    privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
+)
+#: ``(voiceprints on, gender on)`` of the instance layer.
+_InstanceLayer = tuple[bool, bool]
+_OrgLayer = dict[int, tuple[bool, bool]]
+_UserLayer = dict[int, dict[str, object]]
 
-    One statement per layer however many scopes are asked about (the instance row, the
-    organization rows, the user rows), read fresh from the database.
-    """
-    from app.models.organization_policy import OrganizationPolicy
-    from app.models.prompt import UserSetting
-    from app.models.system_settings import SystemSettings
 
-    wanted = list(dict.fromkeys(scopes))
-    keys = (
-        privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
-        privacy_constants.PRIVACY_GENDER_INFERENCE_KEY,
-    )
-    rows = {
-        str(r.key): r.value
-        for r in db.query(SystemSettings.key, SystemSettings.value)
-        .filter(SystemSettings.key.in_(keys))
-        .all()
-    }
+def _instance_layer(db: Session) -> _InstanceLayer:
+    rows = policy_queries.instance_switch_values(db, _VOICEPRINT_KEYS)
 
     # Absent row = coded default. A present row that is NULL or unparseable reads as off.
     def instance_flag(key: str, default: bool) -> bool:
@@ -199,66 +194,67 @@ def _stored_layers_many(db: Session, scopes: Iterable[Scope]) -> dict[Scope, dic
             return default
         return rows[key] is not None and _parse(rows[key])
 
-    instance_voiceprints = instance_flag(
-        keys[0], privacy_constants.DEFAULT_PRIVACY_VOICEPRINT_MATCHING_ENABLED
-    )
-    instance_gender = instance_flag(
-        keys[1], privacy_constants.DEFAULT_PRIVACY_GENDER_INFERENCE_ENABLED
+    return (
+        instance_flag(
+            _VOICEPRINT_KEYS[0], privacy_constants.DEFAULT_PRIVACY_VOICEPRINT_MATCHING_ENABLED
+        ),
+        instance_flag(
+            _VOICEPRINT_KEYS[1], privacy_constants.DEFAULT_PRIVACY_GENDER_INFERENCE_ENABLED
+        ),
     )
 
+
+def _org_layer(db: Session, wanted: list[Scope]) -> _OrgLayer:
     org_ids = {o for _, o in wanted if o is not None}
-    orgs: dict[int, tuple[bool, bool]] = {}
-    if org_ids:
-        orgs = {
-            int(r[0]): (bool(r[1]), bool(r[2]))
-            for r in db.query(
-                OrganizationPolicy.organization_id,
-                OrganizationPolicy.voiceprint_matching_enabled,
-                OrganizationPolicy.gender_inference_enabled,
-            )
-            .filter(OrganizationPolicy.organization_id.in_(org_ids))
-            .all()
-        }
+    return policy_queries.organization_policy_flags(db, org_ids) if org_ids else {}
 
-    user_keys = (
-        privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
-        privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
-    )
+
+def _user_layer(db: Session, wanted: list[Scope]) -> _UserLayer:
     user_ids = {u for u, _ in wanted if u is not None}
-    user_rows: dict[int, dict[str, object]] = {}
-    if user_ids:
-        for r in (
-            db.query(UserSetting.user_id, UserSetting.setting_key, UserSetting.setting_value)
-            .filter(UserSetting.user_id.in_(user_ids), UserSetting.setting_key.in_(user_keys))
-            .all()
-        ):
-            user_rows.setdefault(int(r.user_id), {})[str(r.setting_key)] = r.setting_value
+    return policy_queries.user_switch_values(db, user_ids, _USER_KEYS) if user_ids else {}
 
+
+def _compose_layers(
+    wanted: list[Scope], instance: _InstanceLayer, orgs: _OrgLayer, users: _UserLayer
+) -> dict[Scope, dict[str, bool]]:
     def user_flag(user_id: int | None, key: str) -> bool:
-        mine = user_rows.get(user_id, {}) if user_id is not None else {}
+        mine = users.get(user_id, {}) if user_id is not None else {}
         return key not in mine or (mine[key] is not None and _parse(mine[key]))
 
     out: dict[Scope, dict[str, bool]] = {}
     for user_id, organization_id in wanted:
         org = orgs.get(organization_id) if organization_id is not None else None
         out[(user_id, organization_id)] = {
-            "instance_voiceprints": instance_voiceprints,
-            "instance_gender": instance_gender,
+            "instance_voiceprints": instance[0],
+            "instance_gender": instance[1],
             "org_voiceprints": org[0] if org else True,
             "org_gender": org[1] if org else True,
-            "user_voiceprints": user_flag(user_id, user_keys[0]),
-            "user_gender": user_flag(user_id, user_keys[1]),
+            "user_voiceprints": user_flag(user_id, _USER_KEYS[0]),
+            "user_gender": user_flag(user_id, _USER_KEYS[1]),
         }
     return out
+
+
+def _stored_layers_many(db: Session, scopes: Iterable[Scope]) -> dict[Scope, dict[str, bool]]:
+    """Instance, organization and user switches for many (user, organization) scopes.
+
+    One statement per layer however many scopes are asked about (the instance row, the
+    organization rows, the user rows), read fresh from the database.
+    """
+    wanted = list(dict.fromkeys(scopes))
+    return _compose_layers(
+        wanted, _instance_layer(db), _org_layer(db, wanted), _user_layer(db, wanted)
+    )
 
 
 def _stored_layers_isolated(db: Session, wanted: list[Scope]) -> dict[Scope, dict[str, bool]]:
     """:func:`_stored_layers_many` in a savepoint; a scope missing from the result is unreadable.
 
-    When the batched read fails for several scopes, each scope is read again on its own, so a
-    failure denies exactly the scopes a one-scope read would deny: a broken
-    ``organization_policy`` table must not hide a personal scope, which never reads it. The
-    retry only runs on the error path.
+    When the batched read fails for several scopes, each LAYER is read again in its own savepoint
+    and a scope is denied exactly when a layer it reads failed (the instance layer for every scope,
+    the organization layer for a scope with an organization, the user layer for a scope with a
+    user): a broken ``organization_policy`` table must not hide a personal scope, which never
+    reads it. Three statements however many scopes; the retry only runs on the error path.
     """
     try:
         return isolated(db, lambda: _stored_layers_many(db, wanted))
@@ -266,13 +262,26 @@ def _stored_layers_isolated(db: Session, wanted: list[Scope]) -> dict[Scope, dic
         logger.exception("privacy policy read failed; denying voiceprints and gender")
     if len(wanted) < 2:
         return {}
-    out: dict[Scope, dict[str, bool]] = {}
-    for scope in wanted:
-        try:
-            out.update(isolated(db, partial(_stored_layers_many, db, [scope])))
-        except Exception:
-            logger.exception("privacy policy read failed for scope %s; denying", scope)
-    return out
+    instance = _isolated_layer(db, "instance", lambda: _instance_layer(db))
+    orgs = _isolated_layer(db, "organization", lambda: _org_layer(db, wanted))
+    users = _isolated_layer(db, "user", lambda: _user_layer(db, wanted))
+    if instance is None:
+        return {}
+    readable = [
+        scope
+        for scope in wanted
+        if (scope[1] is None or orgs is not None) and (scope[0] is None or users is not None)
+    ]
+    return _compose_layers(readable, instance, orgs or {}, users or {})
+
+
+def _isolated_layer[T](db: Session, name: str, read: Callable[[], T]) -> T | None:
+    try:
+        return isolated(db, read)
+    # Fails closed: the caller denies every scope that needs this layer.
+    except Exception:
+        logger.exception("privacy policy read failed for the %s layer; denying its scopes", name)
+        return None
 
 
 def _resolve_many(db: Session, scopes: Iterable[Scope]) -> dict[Scope, tuple[PrivacyPolicy, bool]]:
@@ -360,14 +369,8 @@ def _consent_allows(db: Session, request: VoiceprintConsentRequest | None) -> bo
 
 def _consent_required(db: Session) -> bool:
     """``privacy.voiceprint_upload_consent_required`` (absent = coded default, NULL = off)."""
-    from app.models.system_settings import SystemSettings
-
-    row = (
-        db.query(SystemSettings.value)
-        .filter(
-            SystemSettings.key == privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY
-        )
-        .first()
+    row = policy_queries.instance_setting_row(
+        db, privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY
     )
     if row is None:
         return privacy_constants.DEFAULT_PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED
@@ -381,17 +384,8 @@ def _file_consent_allows(db: Session, media_file_id: int) -> bool:
     is on. An unreadable file or setting denies. ``granted`` returns True here, which only means
     this layer does not object: the layers above have already been applied.
     """
-    from app.models.media import MediaFile
-
     try:
-        state = isolated(
-            db,
-            lambda: (
-                db.query(MediaFile.voiceprint_consent)
-                .filter(MediaFile.id == media_file_id)
-                .scalar()
-            ),
-        )
+        state = isolated(db, lambda: policy_queries.file_consent_state(db, media_file_id))
         if state is None:
             logger.warning("privacy: file %s has no consent state; denying", media_file_id)
             return False
@@ -478,17 +472,8 @@ def gender_decision(db: Session, *, user_id: int | None, organization_id: int | 
 
 def _file_scope(db: Session, file_id: int) -> tuple[int, int | None] | None:
     """(owner user id, organization id) of a file, from its row. None if unreadable."""
-    from app.models.media import MediaFile
-
     try:
-        row = isolated(
-            db,
-            lambda: (
-                db.query(MediaFile.user_id, MediaFile.organization_id)
-                .filter(MediaFile.id == file_id)
-                .first()
-            ),
-        )
+        row = isolated(db, lambda: policy_queries.file_owner_scope(db, file_id))
     # Fails closed: no scope read means the caller treats the file as denied.
     except Exception:
         logger.exception("privacy: could not read the scope of file %s; denying", file_id)
@@ -537,20 +522,11 @@ def filter_shareable_profiles(
     consent hook denies. Hooks are asked once per (owner, organization), not per profile.
     Any error drops every profile (fail closed): ownership is unknown without the read.
     """
-    from app.models.speaker import SpeakerProfile
-
     ids = list(dict.fromkeys(profile_ids))
     if not ids:
         return []
     try:
-        rows = isolated(
-            db,
-            lambda: (
-                db.query(SpeakerProfile.id, SpeakerProfile.user_id, SpeakerProfile.organization_id)
-                .filter(SpeakerProfile.id.in_(ids))
-                .all()
-            ),
-        )
+        rows = isolated(db, lambda: policy_queries.profile_owner_rows(db, ids))
     # Fails closed: an error drops every profile, so no shared profile can match.
     except Exception:
         logger.exception("privacy: profile ownership read failed; dropping shared profiles")
@@ -768,20 +744,11 @@ def declined_file_ids(db: Session, file_ids: Iterable[int | None]) -> set[int]:
     A file is excluded when its consent denies voiceprints (``declined``, or not ``granted``
     while the required setting is on). An unreadable state excludes every file asked about.
     """
-    from app.models.media import MediaFile
-
     ids = {int(i) for i in file_ids if i is not None}
     if not ids:
         return set()
     try:
-        rows = isolated(
-            db,
-            lambda: (
-                db.query(MediaFile.id, MediaFile.voiceprint_consent)
-                .filter(MediaFile.id.in_(ids))
-                .all()
-            ),
-        )
+        rows = isolated(db, lambda: policy_queries.file_consent_states(db, ids))
         required = isolated(db, lambda: _consent_required(db))
     except Exception:
         logger.exception("privacy: could not read file consent states; excluding all")

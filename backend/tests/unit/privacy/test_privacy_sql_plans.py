@@ -23,16 +23,26 @@ from app.models.speaker import SpeakerProfile
 from app.services.privacy import export_collect_queries
 from app.services.privacy import export_queries
 from app.services.privacy import migration_scope_queries
+from app.services.privacy import policy_queries
 from app.services.privacy import profile_privacy_queries
 from app.services.privacy import settings_queries
+from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.tag_world import make_user
 
 pytestmark = pytest.mark.unit
 
 #: Modules created by this lane: every public function needs a case. Functions this lane added to
 #: older modules are listed in ``_calls`` too (their older siblings are pinned elsewhere).
-_MODULES: tuple[ModuleType, ...] = (settings_queries, migration_scope_queries)
-_TABLES = ("system_settings", "speaker_profile", "user", "privacy_export", "media_file")
+_MODULES: tuple[ModuleType, ...] = (settings_queries, migration_scope_queries, policy_queries)
+_TABLES = (
+    "system_settings",
+    "speaker_profile",
+    "user",
+    "privacy_export",
+    "media_file",
+    "organization_policy",
+    "user_setting",
+)
 
 
 @pytest.fixture
@@ -41,11 +51,32 @@ def world(db_session) -> dict[str, Any]:
     profile = SpeakerProfile(uuid=uuid.uuid4(), user_id=user.id, name="privplan-p")
     db_session.add(profile)
     db_session.commit()
-    return {"user": user.id, "profile": profile.id}
+    media = make_file(db_session, user)
+    db_session.commit()
+    return {"user": user.id, "profile": profile.id, "file": media.id}
 
 
 def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
+    uid, fid = w["user"], w["file"]
     return {
+        "policy_queries.instance_switch_values": lambda: policy_queries.instance_switch_values(
+            db, ["privacy.a"]
+        ),
+        "policy_queries.instance_setting_row": lambda: policy_queries.instance_setting_row(
+            db, "privacy.a"
+        ),
+        "policy_queries.organization_policy_flags": lambda: (
+            policy_queries.organization_policy_flags(db, [1, 2])
+        ),
+        "policy_queries.user_switch_values": lambda: policy_queries.user_switch_values(
+            db, [uid], ["privacy.user_a"]
+        ),
+        "policy_queries.file_consent_state": lambda: policy_queries.file_consent_state(db, fid),
+        "policy_queries.file_owner_scope": lambda: policy_queries.file_owner_scope(db, fid),
+        "policy_queries.file_consent_states": lambda: policy_queries.file_consent_states(db, [fid]),
+        "policy_queries.profile_owner_rows": lambda: policy_queries.profile_owner_rows(
+            db, [w["profile"]]
+        ),
         "migration_scope_queries.completed_files_by_scope": lambda: (
             migration_scope_queries.completed_files_by_scope(db, w["user"])
         ),
@@ -78,7 +109,7 @@ def test_every_public_function_has_a_plan_case(db_session, world):
     assert _public_functions() <= set(_calls(db_session, world))
 
 
-@pytest.mark.parametrize("name", sorted(_calls(None, {"profile": 0})))
+@pytest.mark.parametrize("name", sorted(_calls(None, {"user": 0, "profile": 0, "file": 0})))
 def test_no_sequential_scan(db_session, world, name):
     statements = capture(db_session, _calls(db_session, world)[name])
     assert statements, f"{name} issued no statement"

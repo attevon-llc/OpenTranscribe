@@ -15,6 +15,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, resolve } from 'path';
+import { defined } from '$testMocks/defined';
 
 const SRC = resolve(__dirname, '../..');
 
@@ -44,7 +45,7 @@ const SPECIFIER_PATTERNS = [
 export function importedSpecifiers(source: string): string[] {
   const found = new Set<string>();
   for (const pattern of SPECIFIER_PATTERNS) {
-    for (const match of source.matchAll(pattern)) found.add(match[1]);
+    for (const match of source.matchAll(pattern)) found.add(defined(match[1]));
   }
   return [...found];
 }

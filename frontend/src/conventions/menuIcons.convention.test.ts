@@ -10,6 +10,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { MENU_ICONS, SORT_ICON_BY_VALUE } from '$lib/ui/menuIcons';
+import { defined } from '$testMocks/defined';
 
 const sources = import.meta.glob('/src/**/*.svelte', {
   query: '?raw',
@@ -23,7 +24,8 @@ function menuItems(source: string, isMenuItem: (openTag: string) => boolean) {
   // Attributes may hold `{...}` expressions (arrow functions contain `>`), nested up to two deep.
   const re = /<(button|a)\b((?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*)>([\s\S]*?)<\/\1>/g;
   for (const m of source.matchAll(re)) {
-    if (isMenuItem(m[2])) found.push({ open: m[2].trim().replace(/\s+/g, ' '), body: m[3] });
+    if (isMenuItem(defined(m[2])))
+      found.push({ open: defined(m[2]).trim().replace(/\s+/g, ' '), body: defined(m[3]) });
   }
   return found;
 }
@@ -58,7 +60,7 @@ describe('menu icon convention', () => {
   });
 
   it('gives every transcript Export / Download menu entry an icon', () => {
-    const src = sources['/src/components/transcript/TranscriptActionsBar.svelte'];
+    const src = defined(sources['/src/components/transcript/TranscriptActionsBar.svelte']);
     // Everything that is a <button> but not one of the three bar triggers is a menu entry.
     const entries = menuItems(
       src,
@@ -70,8 +72,8 @@ describe('menu icon convention', () => {
   });
 
   it('draws each export format with its own glyph', () => {
-    const src = sources['/src/components/transcript/TranscriptActionsBar.svelte'];
-    const used = [...src.matchAll(/<MenuIcon name="(format-[a-z]+)"/g)].map((m) => m[1]);
+    const src = defined(sources['/src/components/transcript/TranscriptActionsBar.svelte']);
+    const used = [...src.matchAll(/<MenuIcon name="(format-[a-z]+)"/g)].map((m) => defined(m[1]));
     expect(used.sort()).toEqual(
       [
         'format-csv',
@@ -97,6 +99,7 @@ describe('menu icon convention', () => {
       'file_size',
       'relevance',
     ];
-    for (const f of fields) expect(MENU_ICONS[SORT_ICON_BY_VALUE[f]].length).toBeGreaterThan(0);
+    for (const f of fields)
+      expect(MENU_ICONS[defined(SORT_ICON_BY_VALUE[f])].length).toBeGreaterThan(0);
   });
 });

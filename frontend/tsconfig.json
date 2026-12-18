@@ -11,6 +11,7 @@
     "checkJs": false,
     "isolatedModules": true,
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true

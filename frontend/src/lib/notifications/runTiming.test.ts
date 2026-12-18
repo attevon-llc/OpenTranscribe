@@ -14,6 +14,7 @@ import {
   taskStateFromStatus,
   type TaskState,
 } from './runTiming';
+import { defined } from '$testMocks/defined';
 
 const T0 = Date.UTC(2026, 9, 21, 12, 0, 0);
 
@@ -120,6 +121,6 @@ describe('advanceRunTiming', () => {
     }
     expect(state.stepLog).toHaveLength(STEP_LOG_LIMIT);
     expect(state.stepLog?.[0]).toEqual({ p: 0, at: T0 });
-    expect(state.stepLog?.[STEP_LOG_LIMIT - 1].p).toBe(STEP_LOG_LIMIT + 10);
+    expect(defined(state.stepLog?.[STEP_LOG_LIMIT - 1]).p).toBe(STEP_LOG_LIMIT + 10);
   });
 });

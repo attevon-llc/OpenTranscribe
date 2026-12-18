@@ -5,6 +5,7 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).k
 
 import SystemStatisticsPanel from './SystemStatisticsPanel.svelte';
 import { initialSystemStats, type SystemStats } from '$lib/settings/adminLoaders';
+import { defined } from '$testMocks/defined';
 
 const identity = (key: string) => key;
 
@@ -36,7 +37,7 @@ describe('SystemStatisticsPanel usage meters', () => {
       expect(m.getAttribute('aria-valuemax')).toBe('100');
     }
     expect(container.querySelector('[role="progressbar"]')).toBeNull();
-    expect(meters[2].querySelector<HTMLElement>('.meter-fill')!.style.width).toBe('88%');
+    expect(defined(meters[2]).querySelector<HTMLElement>('.meter-fill')!.style.width).toBe('88%');
   });
 
   it('reads missing or unparsable usage as 0 and clamps above 100', () => {

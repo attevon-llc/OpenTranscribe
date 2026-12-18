@@ -17,7 +17,7 @@
  *
  * That is also why the `leave` branch must NOT call `window.confirm()`: a modal dialog inside
  * a `beforeunload` handler is ignored by every modern browser, so it would be dead code that
- * *looks* like the prompt.
+ * looks* like the prompt.
  *
  * `confirm()` rather than the app's `ConfirmationModal`: `beforeNavigate` decides
  * synchronously — there is no way to await a user's answer before returning — so a custom
@@ -32,7 +32,6 @@ import { beforeNavigate } from '$app/navigation';
  * Must be called during component initialisation — `beforeNavigate` is a SvelteKit
  * lifecycle function and is torn down with the component automatically, so there is
  * nothing to unregister.
- *
  * @param isDirty Re-evaluated on every navigation, so a save that clears the flag clears
  *   the guard with it and produces no spurious prompt.
  * @param message Built lazily, so the caller can localise it against the current locale

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { discardPersistedUploads, loadPersistedUploads, persistUploads } from './persistence';
 import type { UploadItem } from './types';
+import { defined } from '$testMocks/defined';
 
 const item = (over: Partial<UploadItem>): UploadItem => ({
   id: 'x',
@@ -26,8 +27,8 @@ describe('upload persistence', () => {
     );
     const { entries, queueIds } = loadPersistedUploads();
     expect(entries.map(([id]) => id)).toEqual(['f', 'u']);
-    expect(entries[0][1]).toMatchObject({ status: 'queued', progress: 0, source: null });
-    expect(entries[0][1].error).toBeUndefined();
+    expect(defined(entries[0])[1]).toMatchObject({ status: 'queued', progress: 0, source: null });
+    expect(defined(entries[0])[1].error).toBeUndefined();
     expect(queueIds).toEqual(['u']);
   });
 

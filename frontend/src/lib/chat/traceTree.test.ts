@@ -16,6 +16,7 @@ import {
   markTruncated,
   traceNodeKey,
 } from './traceTree';
+import { defined } from '$testMocks/defined';
 
 let seq = 0;
 const frame = (over: Partial<TraceFrame> = {}): TraceFrame => ({
@@ -49,9 +50,9 @@ describe('traceTree fold', () => {
 
     const nodes = flattenTrace(state);
     expect(nodes).toHaveLength(1);
-    expect(nodes[0].stage).toBe('found');
+    expect(defined(nodes[0]).stage).toBe('found');
     // Detail from BOTH frames survives — the plane came from the start frame.
-    expect(nodes[0].detail).toEqual({ plane: 'chunk', count: 42, ms: 118 });
+    expect(defined(nodes[0]).detail).toEqual({ plane: 'chunk', count: 42, ms: 118 });
   });
 
   it('does not regress a node when a stale earlier-stage frame arrives late', () => {
@@ -61,9 +62,9 @@ describe('traceTree fold', () => {
     ]);
 
     const nodes = flattenTrace(state);
-    expect(nodes[0].stage).toBe('found');
-    expect(nodes[0].outcome).toBe('ok');
-    expect(nodes[0].detail.plane).toBe('chunk');
+    expect(defined(nodes[0]).stage).toBe('found');
+    expect(defined(nodes[0]).outcome).toBe('ok');
+    expect(defined(nodes[0]).detail.plane).toBe('chunk');
   });
 
   it('re-parents an orphan once its parent frame finally arrives', () => {
@@ -139,16 +140,16 @@ describe('traceTree fold', () => {
     ]);
 
     expect(state.roots).toHaveLength(1);
-    expect(state.roots[0].children).toHaveLength(0);
-    expect(state.roots[0].stage).toBe('presented');
+    expect(defined(state.roots[0]).children).toHaveLength(0);
+    expect(defined(state.roots[0]).stage).toBe('presented');
   });
 
   it('marks a pending node only while it has started and not resolved', () => {
     const started = foldTraceFrame(emptyTraceState(), frame({ stage: 'fanned_vector' }));
-    expect(isPending(started.roots[0])).toBe(true);
+    expect(isPending(defined(started.roots[0]))).toBe(true);
 
     const resolved = foldTraceFrame(started, frame({ stage: 'found', detail: { count: 1 } }));
-    expect(isPending(resolved.roots[0])).toBe(false);
+    expect(isPending(defined(resolved.roots[0]))).toBe(false);
   });
 
   it('records truncation without inventing a stage for it', () => {

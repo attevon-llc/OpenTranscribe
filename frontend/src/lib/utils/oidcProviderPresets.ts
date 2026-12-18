@@ -13,9 +13,11 @@ export interface OIDCProviderPreset {
   labelKey: string;
   rolesClaim: string;
   scopes: string;
-  /** Discovery URL to prefill, with a placeholder segment the admin must replace
+  /**
+   * Discovery URL to prefill, with a placeholder segment the admin must replace
    *  (tenant ID, app slug, Okta domain). Empty for providers resolved via the
-   *  realm-based fallback (Keycloak) or with no known shape (Generic). */
+   *  realm-based fallback (Keycloak) or with no known shape (Generic).
+   */
   discoveryUrlTemplate: string;
   /** i18n key for a provider-specific caveat shown once selected. */
   noteKey?: string;

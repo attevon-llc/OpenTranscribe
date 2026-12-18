@@ -12,6 +12,7 @@ import { render } from '@testing-library/svelte';
 import ChatMessageMeta from './ChatMessageMeta.svelte';
 import ChatMessageMetaDisambiguateTestHost from './ChatMessageMetaDisambiguateTestHost.svelte';
 import { assistantMessage, expandPanel } from '$testMocks/chatMessageFixtures';
+import { defined } from '$testMocks/defined';
 
 describe('ChatMessageMeta — metadata keys', () => {
   it('renders map_source when present', async () => {
@@ -98,7 +99,7 @@ describe('ChatMessageMeta — metadata keys', () => {
     });
     await expandPanel(getByTestId);
 
-    getAllByTestId('chat-speaker-disambiguation-chip')[0].dispatchEvent(
+    defined(getAllByTestId('chat-speaker-disambiguation-chip')[0]).dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     );
     expect(picked).toBe('Alice');

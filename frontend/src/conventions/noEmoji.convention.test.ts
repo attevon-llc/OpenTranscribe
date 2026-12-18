@@ -20,6 +20,7 @@
  * in them renders.
  */
 import { describe, it, expect } from 'vitest';
+import { defined } from '$testMocks/defined';
 
 const sources = import.meta.glob(
   ['/src/**/*.{svelte,ts,js,css,html}', '!/src/**/*.test.ts', '!/src/**/*.spec.ts'],
@@ -142,7 +143,8 @@ describe('no emoji or emoji-like glyph is rendered', () => {
 
   it('allowlists only unrendered text, each entry with a reason, and none stale', () => {
     for (const [key, reason] of Object.entries(ALLOWLIST)) {
-      const [path, char] = key.split('::');
+      const path = defined(key.split('::')[0]);
+      const char = defined(key.split('::')[1]);
       expect(path, key).not.toMatch(/\.svelte$|\/locales\/|\.html$/);
       expect(reason.trim().length, key).toBeGreaterThanOrEqual(20);
       const hits = findPictographs(sources[path] ?? '');

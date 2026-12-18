@@ -42,9 +42,12 @@ export type FileDetailPayload = Record<string, unknown> & {
 };
 
 /**
- * @param fromPrefetch First load of the page only. Joins (or consumes) the gallery's hover
+ * @param fileId - The file to load.
+ * @param opts - Load options.
+ * @param opts.fromPrefetch First load of the page only. Joins (or consumes) the gallery's hover
  *   prefetch of `GET /files/{id}` instead of issuing a second identical request; the entry
  *   is dropped once read so a later reload (reprocess, retry) always hits the server.
+ * @param opts.showOriginal Load the unredacted original (the owner's audited reveal).
  */
 export async function getFileDetail(
   fileId: string,

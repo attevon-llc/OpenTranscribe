@@ -10,6 +10,7 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).k
 
 import { createSpeakerLoader, type SpeakerFile } from './speakerLoader';
 import type { SpeakerItem, SpeakerNameBaseline } from './speakerNames';
+import { defined } from '$testMocks/defined';
 
 function harness(file: SpeakerFile | null) {
   const state = {
@@ -68,11 +69,11 @@ describe('createSpeakerLoader', () => {
     mockAxios.get.mockResolvedValue({ data: [{ uuid: 'a', name: 'S', display_name: 'Ann' }] });
     const { state, loader } = harness(FILE);
     await loader.loadSpeakers();
-    state.speakers[0].display_name = 'Annie';
+    defined(state.speakers[0]).display_name = 'Annie';
 
     await loader.loadSpeakers();
 
-    expect(state.speakers[0].display_name).toBe('Annie');
+    expect(defined(state.speakers[0]).display_name).toBe('Annie');
     expect(state.baseline.get('a')).toBe('Ann');
   });
 
@@ -113,7 +114,7 @@ describe('createSpeakerLoader', () => {
     await flush();
 
     expect(mockAxios.get).toHaveBeenCalledWith('/speakers/a/cross-media');
-    expect(state.speakers[0].cross_video_matches).toEqual([{ media_file_id: 'other' }]);
+    expect(defined(state.speakers[0]).cross_video_matches).toEqual([{ media_file_id: 'other' }]);
   });
 
   it('skips cross-media for a file with diarization disabled', async () => {
@@ -126,6 +127,6 @@ describe('createSpeakerLoader', () => {
     await flush();
 
     expect(mockAxios.get).toHaveBeenCalledTimes(1);
-    expect('cross_video_matches' in state.speakers[0]).toBe(false);
+    expect('cross_video_matches' in defined(state.speakers[0])).toBe(false);
   });
 });

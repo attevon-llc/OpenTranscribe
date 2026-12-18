@@ -4,6 +4,7 @@ const get = vi.fn();
 vi.mock('$lib/axios', () => ({ default: { get: (...args: unknown[]) => get(...args) } }));
 
 import { requestSummaryExport } from './requestSummaryExport';
+import { defined } from '$testMocks/defined';
 
 const LABELS = {
   title: 'AI Summary - meeting.mp4',
@@ -43,14 +44,14 @@ describe('requestSummaryExport (issue #885)', () => {
   it('defaults to format=md', async () => {
     await requestSummaryExport({ fileUuid: 'file-uuid', labels: LABELS });
 
-    const params = (get.mock.calls[0][1] as { params: Record<string, unknown> }).params;
+    const params = (defined(get.mock.calls[0])[1] as { params: Record<string, unknown> }).params;
     expect(params.format).toBe('md');
   });
 
   it('forwards the resolved i18n labels in snake_case, keeping the backend translation-free', async () => {
     await requestSummaryExport({ fileUuid: 'file-uuid', labels: LABELS });
 
-    const params = (get.mock.calls[0][1] as { params: Record<string, unknown> }).params;
+    const params = (defined(get.mock.calls[0])[1] as { params: Record<string, unknown> }).params;
     expect(params.title_label).toBe('AI Summary - meeting.mp4');
     expect(params.action_items_label).toBe('Action Items');
     expect(params.speaker_analysis_label).toBe('Speaker Analysis');
@@ -61,14 +62,14 @@ describe('requestSummaryExport (issue #885)', () => {
   it('forwards the key-participants label with its {participants} placeholder intact', async () => {
     await requestSummaryExport({ fileUuid: 'file-uuid', labels: LABELS });
 
-    const params = (get.mock.calls[0][1] as { params: Record<string, unknown> }).params;
+    const params = (defined(get.mock.calls[0])[1] as { params: Record<string, unknown> }).params;
     expect(params.key_participants_label).toBe('Key participants: {participants}');
   });
 
   it('requests text (not a blob)', async () => {
     await requestSummaryExport({ fileUuid: 'file-uuid', labels: LABELS });
 
-    expect((get.mock.calls[0][1] as { responseType: string }).responseType).toBe('text');
+    expect((defined(get.mock.calls[0])[1] as { responseType: string }).responseType).toBe('text');
   });
 
   it('returns the server payload and its content type', async () => {

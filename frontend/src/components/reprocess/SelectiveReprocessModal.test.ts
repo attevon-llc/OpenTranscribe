@@ -29,6 +29,7 @@ import SelectiveReprocessModal from './SelectiveReprocessModal.svelte';
 import { mockAxios, mockGetDefaults, mockGetSettings } from '$testMocks/reprocessModalMocks';
 import { DEFAULT_TRANSCRIPTION_SETTINGS } from '$lib/api/transcriptionSettings';
 import { ASRSettingsApi } from '$lib/api/asrSettings';
+import { defined } from '$testMocks/defined';
 
 const FILE = {
   uuid: 'file-1',
@@ -42,8 +43,8 @@ async function openOnSettingsStep(stage: 'transcription' | 'rediarize') {
   const boxes = () => Array.from(document.querySelectorAll<HTMLInputElement>('.stage-checkbox'));
   await waitFor(() => expect(boxes().length).toBeGreaterThan(0));
   const index = stage === 'transcription' ? 0 : 1;
-  await waitFor(() => expect(boxes()[index].disabled).toBe(false));
-  await fireEvent.click(boxes()[index]);
+  await waitFor(() => expect(defined(boxes()[index]).disabled).toBe(false));
+  await fireEvent.click(defined(boxes()[index]));
   await fireEvent.click(document.querySelector('.btn-primary') as HTMLElement); // -> settings
   await waitFor(() => expect(document.querySelector('.v4-info-card')).not.toBeNull());
   return view;
@@ -54,7 +55,7 @@ async function submit() {
   await waitFor(() => expect(document.querySelector('.btn-primary')).not.toBeNull());
   await fireEvent.click(document.querySelector('.btn-primary') as HTMLElement); // -> submit
   await waitFor(() => expect(mockAxios.post).toHaveBeenCalled());
-  return mockAxios.post.mock.calls[0][1] as Record<string, unknown>;
+  return defined(mockAxios.post.mock.calls[0])[1] as Record<string, unknown>;
 }
 
 beforeEach(() => {
@@ -108,7 +109,7 @@ describe('SelectiveReprocessModal with a cloud ASR provider active', () => {
     const boxes = () => Array.from(document.querySelectorAll<HTMLInputElement>('.stage-checkbox'));
     await waitFor(() => expect(boxes().length).toBeGreaterThan(1));
     await waitFor(() => expect(ASRSettingsApi.getStatus).toHaveBeenCalled());
-    await waitFor(() => expect(boxes()[1].disabled).toBe(false));
+    await waitFor(() => expect(defined(boxes()[1]).disabled).toBe(false));
     expect(document.body.textContent).not.toContain('reprocess.rediarizeCloudDisabled');
   });
 

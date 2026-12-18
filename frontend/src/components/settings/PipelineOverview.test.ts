@@ -25,6 +25,7 @@ import {
   step,
   twoVendorView,
 } from '$lib/settings/pipelineViewFixtures';
+import { defined } from '$testMocks/defined';
 
 async function renderView(view: unknown, onNavigate = vi.fn()) {
   api.getPipelineView.mockResolvedValue(view);
@@ -153,7 +154,7 @@ describe('PipelineOverview: issues, links and failure states', () => {
       row.querySelectorAll<HTMLElement>('[data-testid="pipeline-fix-link"]')
     );
     expect(links.map((l) => l.dataset.section)).toEqual(['asr-provider', 'speaker-identification']);
-    await fireEvent.click(links[0]);
+    await fireEvent.click(defined(links[0]));
     expect(onNavigate).toHaveBeenCalledWith('asr-provider');
   });
 
@@ -176,7 +177,7 @@ describe('PipelineOverview: issues, links and failure states', () => {
       'speaker-identification',
       'llm-provider',
     ]);
-    await fireEvent.click(links[3]);
+    await fireEvent.click(defined(links[3]));
     expect(onNavigate).toHaveBeenCalledWith('llm-provider');
   });
 

@@ -9,6 +9,7 @@ vi.mock('$stores/locale', async () =>
 import TagDetailPanel from './TagDetailPanel.svelte';
 import type { TagListEntry } from './TagList.svelte';
 import type { TagImpact, TaggedFile } from '$lib/types/tag';
+import { defined } from '$testMocks/defined';
 
 const UUID = '7e3a9c10-5b2d-4f68-a1c4-0d9e8b7a6f53';
 
@@ -207,7 +208,7 @@ describe('TagDetailPanel inline rename', () => {
     await fireEvent.input(input, { target: { value: '  Interview  ' } });
     await fireEvent.keyDown(input, { key: 'Enter' });
     expect(rename).toHaveBeenCalledTimes(1);
-    expect(rename.mock.calls[0][0]).toBe('Interview');
+    expect(defined(rename.mock.calls[0])[0]).toBe('Interview');
   });
 
   it('cancels on Escape without emitting rename', async () => {
@@ -385,7 +386,7 @@ describe('TagDetailPanel file list', () => {
     expect(links.map((a) => a.getAttribute('title'))).toEqual(['Standup notes', 'Roadmap call']);
     expect(links[0]).toHaveTextContent('Standup notes');
     expect(links[0]).toHaveTextContent('12:34');
-    expect(links[1].querySelector('.touches-meta')).toBeNull();
+    expect(defined(links[1]).querySelector('.touches-meta')).toBeNull();
     expect(screen.getByRole('list').className).toContain('touches-list');
   });
 

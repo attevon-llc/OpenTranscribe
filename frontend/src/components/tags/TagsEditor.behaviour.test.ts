@@ -5,7 +5,7 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 vi.mock('$lib/api/tags');
 
@@ -13,6 +13,7 @@ import TagsEditor from './TagsEditor.svelte';
 import * as tagsModule from '$lib/api/tags';
 import { looseApiMock } from '$testMocks/apiModuleMocks';
 import { toastStore } from '$stores/toast';
+import { defined } from '$testMocks/defined';
 
 const tagsApi = looseApiMock(tagsModule);
 const notify = vi.mocked(toastStore);
@@ -83,7 +84,7 @@ describe('chip remove buttons', () => {
     ]);
     expect(buttons.map((b) => b.getAttribute('type'))).toEqual(['button', 'button']);
     expect(buttons[0]).toHaveAttribute('title', 'tags.removeTag');
-    expect(buttons[0].querySelector('[aria-hidden="true"]')?.textContent).toBe('×');
+    expect(defined(buttons[0]).querySelector('[aria-hidden="true"]')?.textContent).toBe('×');
     expect(
       screen.getByRole('button', { name: 'gallery.bulk.tagModal.removeChip {"name":"Q3 plan"}' })
     ).toBe(buttons[1]);
@@ -200,7 +201,7 @@ describe('aiSuggestionAccepted fires only once the tag is on the file', () => {
     tagsApi.addTagToFile.mockResolvedValue(tag('lib-1', 'quarterly-review'));
     await fireEvent.click(screen.getByRole('button', { name: /nearMatch\.accept/ }));
     await waitFor(() => expect(aiSuggestionAccepted).toHaveBeenCalledTimes(1));
-    expect(aiSuggestionAccepted.mock.calls[0][0]).toEqual(suggestion);
+    expect(defined(aiSuggestionAccepted.mock.calls[0])[0]).toEqual(suggestion);
     expect(tagsApi.addTagToFile).toHaveBeenCalledWith(FILE, 'quarterly-review');
   });
 
@@ -286,7 +287,7 @@ describe('structured error detail', () => {
     await editor();
     await typeAndEnter('hiring');
     await waitFor(() => expect(notify.error).toHaveBeenCalledTimes(1));
-    const shown = notify.error.mock.calls[0][0] as string;
+    const shown = defined(notify.error.mock.calls[0])[0] as string;
     expect(shown).toBe(
       'tags.failedToCreateWithDetail {"detail":"String should have at most 50 characters. Value error"}'
     );

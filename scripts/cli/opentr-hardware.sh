@@ -173,9 +173,11 @@ add_gpu_overlay() {
         return
     fi
 
-    if [ -f "deploy/compose/docker-compose.gpu.yml" ]; then
-        COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.gpu.yml"
-        echo "🎯 Adding GPU overlay (deploy/compose/docker-compose.gpu.yml) for NVIDIA acceleration"
+    local gpu_file
+    overlay_file_or_die gpu_file auto:nvidia-runtime
+    if [ -f "$gpu_file" ]; then
+        COMPOSE_FILES="$COMPOSE_FILES -f $gpu_file"
+        echo "🎯 Adding GPU overlay ($gpu_file) for NVIDIA acceleration"
     fi
 }
 
@@ -192,8 +194,10 @@ add_nas_overlay() {
     if [ -z "$NAS_FLAG" ]; then
         return
     fi
-    if [ ! -f "deploy/compose/docker-compose.nas.yml" ]; then
-        echo "⚠️  --nas specified but deploy/compose/docker-compose.nas.yml not found"
+    local nas_file
+    overlay_file_or_die nas_file --nas
+    if [ ! -f "$nas_file" ]; then
+        echo "⚠️  --nas specified but $nas_file not found"
         return
     fi
     NAS_PATH="${MINIO_NAS_PATH:-/mnt/nas/opentranscribe-minio}"
@@ -206,8 +210,8 @@ add_nas_overlay() {
         echo "   Ensure NAS is mounted and set MINIO_NAS_PATH in .env"
         exit 1
     fi
-    COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.nas.yml"
-    echo "💾 Adding custom storage overlay (deploy/compose/docker-compose.nas.yml)"
+    COMPOSE_FILES="$COMPOSE_FILES -f $nas_file"
+    echo "💾 Adding custom storage overlay ($nas_file)"
     echo "   MinIO media:  $NAS_PATH"
     echo "   PostgreSQL:   $PG_PATH"
     echo "   OpenSearch:   $OS_PATH"

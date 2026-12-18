@@ -182,8 +182,14 @@ def test_every_compose_arm_applies_the_frontend_pin():
 
 def test_opentr_defaults_the_frontend_to_loopback_wherever_it_loads_the_https_overlay():
     text = opentr_text()
+    # The nginx file is read from the overlay table (`env:NGINX_SERVER_NAME` row) since CLI-1.
+    table = (REPO_ROOT / "deploy" / "compose" / "overlays.tsv").read_text(encoding="utf-8")
+    assert "\nenv:NGINX_SERVER_NAME\tdeploy/compose/docker-compose.nginx.yml\t" in table
     loads = [
-        m.start() for m in re.finditer(r"-f deploy/compose/docker-compose\.nginx\.yml\"\n", text)
+        m.start()
+        for m in re.finditer(
+            r"-f (?:deploy/compose/docker-compose\.nginx\.yml|\$nginx_file)\"\n", text
+        )
     ]
     assert loads, "opentr.sh no longer loads deploy/compose/docker-compose.nginx.yml"
     for start in loads:

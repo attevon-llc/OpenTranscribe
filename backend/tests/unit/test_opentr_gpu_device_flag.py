@@ -53,6 +53,7 @@ from tests.unit.tooling._opentr_source import opentr_text
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
+OVERLAY_TABLE = Path("deploy/compose/overlays.tsv")
 #: Where GPU_DEVICE_VARS and the --gpu-device functions live (sourced by opentr.sh).
 GPU_DEVICE_LIB = REPO_ROOT / "scripts" / "lib" / "gpu-device.sh"
 
@@ -108,6 +109,15 @@ def _composed_overlays() -> set[Path]:
                 r"-f\s+((?:deploy/compose/(?:\w+/)?)?docker-compose[\w.-]*\.yml)", assignment
             )
         )
+    # The --with-* overlays and the GPU, NAS, nginx and PKI overlays are read from the overlay
+    # table by selector; the selectors are named in the script.
+    selectors = set(re.findall(r"overlay_file_or_die \w+ (\S+)", sources))
+    selectors |= set(re.findall(r'^\s*"WITH_\w+\|(--[\w-]+)\|\w+"$', sources, re.M))
+    table = (REPO_ROOT / OVERLAY_TABLE).read_text(encoding="utf-8").splitlines()[1:]
+    for row in table:
+        flag, file = row.split("\t")[:2]
+        if selectors & set(flag.split("|")):
+            names.add(file)
     return {REPO_ROOT / name for name in names if (REPO_ROOT / name).exists()}
 
 
@@ -253,6 +263,8 @@ def sandbox(tmp_path):
     )
     (checkout / "deploy/compose/dev/docker-compose.dev.yml").write_text("services: {}\n")
     (checkout / "deploy/compose/docker-compose.gpu.yml").write_text("services: {}\n")
+    # opentr.sh reads each overlay's file from the table at run time.
+    shutil.copy(REPO_ROOT / OVERLAY_TABLE, checkout / OVERLAY_TABLE)
     # The .env that clobbers a pre-exported value — the defect being fixed.
     (checkout / ".env").write_text(f"GPU_DEVICE_ID={DOTENV_DEVICE_ID}\n")
 

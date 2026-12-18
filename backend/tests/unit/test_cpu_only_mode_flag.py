@@ -295,6 +295,10 @@ def _opentr_sandbox(tmp_path: Path) -> tuple[Path, Path]:
             dirs_exist_ok=True,
         )
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
+    # opentr.sh reads each overlay's file from the table at run time.
+    table = "deploy/compose/overlays.tsv"
+    (checkout / table).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(REPO_ROOT / table, checkout / table)
     for overlay in (
         "docker-compose.yml",
         "deploy/compose/dev/docker-compose.dev.yml",

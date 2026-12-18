@@ -48,9 +48,14 @@ def _pki_run(tmp_path: Path, dry_run: str) -> Path:
         parents=True, exist_ok=True
     )
     (tmp_path / "deploy/compose/dev/docker-compose.pki-dev.yml").write_text("services: {}\n")
-    body = _function_body(opentr_text(), "add_pki_overlay")
+    # add_pki_overlay reads its file from the overlay table through these two helpers.
+    body = "\n".join(
+        _function_body(opentr_text(), name)
+        for name in ("overlay_tsv_file", "overlay_file_or_die", "add_pki_overlay")
+    )
     script = (
         f'WITH_PKI_FLAG=--with-pki ENVIRONMENT=dev COMPOSE_FILES="" DRY_RUN_FLAG="{dry_run}"\n'
+        f'OVERLAY_TSV="{REPO_ROOT / "deploy/compose/overlays.tsv"}"\n'
         f'{body}\nadd_pki_overlay\necho "$COMPOSE_FILES"\n'
     )
     result = _run(script, tmp_path, {"PATH": "/usr/bin:/bin"})

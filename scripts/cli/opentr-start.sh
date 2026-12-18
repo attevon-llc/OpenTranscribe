@@ -314,32 +314,10 @@ start_app() {
     add_ldap_test_trust_overlay
 
     # Add Keycloak test container if requested
-    if [ -n "$WITH_KEYCLOAK_TEST_FLAG" ]; then
-        if [ -f "deploy/compose/dev/docker-compose.keycloak.yml" ]; then
-            COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/dev/docker-compose.keycloak.yml"
-            echo "🔐 Adding Keycloak test container (deploy/compose/dev/docker-compose.keycloak.yml)"
-            echo "   Keycloak URL: http://localhost:${KEYCLOAK_PORT:-8180}"
-            echo "   Admin credentials: admin / admin"
-        else
-            echo "⚠️  --with-keycloak-test specified but deploy/compose/dev/docker-compose.keycloak.yml not found"
-        fi
-    fi
+    add_flag_overlay WITH_KEYCLOAK_TEST_FLAG
 
     # Add Authentik test container if requested
-    if [ -n "$WITH_AUTHENTIK_TEST_FLAG" ]; then
-        if [ -f "deploy/compose/dev/docker-compose.authentik.yml" ]; then
-            COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/dev/docker-compose.authentik.yml"
-            echo "🔐 Adding Authentik test container (deploy/compose/dev/docker-compose.authentik.yml)"
-            echo "   Authentik URL: http://localhost:${AUTHENTIK_PORT:-9022}"
-            if [ -n "${AUTHENTIK_BOOTSTRAP_PASSWORD:-}" ]; then
-                echo "   Bootstrap credentials: ${AUTHENTIK_BOOTSTRAP_EMAIL:-admin@example.com} / (AUTHENTIK_BOOTSTRAP_PASSWORD from your environment)"
-            else
-                echo "   Bootstrap credentials: ${AUTHENTIK_BOOTSTRAP_EMAIL:-admin@example.com} / admin_password"
-            fi
-        else
-            echo "⚠️  --with-authentik-test specified but deploy/compose/dev/docker-compose.authentik.yml not found"
-        fi
-    fi
+    add_flag_overlay WITH_AUTHENTIK_TEST_FLAG
 
     # Add Watch Sources overlay if requested (mounts the host watch folder)
     if [ -n "$WITH_WATCH_FLAG" ]; then
@@ -360,25 +338,10 @@ start_app() {
     fi
 
     # Add SMB test container if requested (Samba share for watch-source testing)
-    if [ -n "$WITH_SMB_TEST_FLAG" ]; then
-        if [ -f "deploy/compose/dev/docker-compose.smb-test.yml" ]; then
-            COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/dev/docker-compose.smb-test.yml"
-            echo "🗄️  Adding SMB test container (deploy/compose/dev/docker-compose.smb-test.yml)"
-            echo "   SMB share: smb://localhost:${SMB_TEST_PORT:-4450}/media  (testuser / testpass)"
-        else
-            echo "⚠️  --with-smb-test specified but deploy/compose/dev/docker-compose.smb-test.yml not found"
-        fi
-    fi
+    add_flag_overlay WITH_SMB_TEST_FLAG
 
     # Add Monitoring overlay if requested (Prometheus + Grafana for the /metrics endpoint)
-    if [ -n "$WITH_MONITORING_FLAG" ]; then
-        if [ -f "deploy/compose/services/docker-compose.monitoring.yml" ]; then
-            COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/services/docker-compose.monitoring.yml"
-            overlay_banner monitoring
-        else
-            echo "⚠️  --with-monitoring specified but deploy/compose/services/docker-compose.monitoring.yml not found"
-        fi
-    fi
+    add_flag_overlay WITH_MONITORING_FLAG
 
     # Add Backup overlay if requested (mounts BACKUP_HOST_PATH for scheduled backups
     # and BACKUP_MIRROR_HOST_PATH for the incremental media mirror, issue #242)

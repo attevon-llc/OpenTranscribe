@@ -393,7 +393,10 @@ def embeddings_lib() -> str:
 
 def test_the_embeddings_overlay_is_isolated(source):
     assert "WITH_EMBEDDINGS_FLAG" in _isolated_flags(source)
-    assert "WITH_EMBEDDINGS_FLAG|deploy/compose/services/docker-compose.embeddings.yml|" in source
+    # The flag's row names its selector; the file comes from the overlay table at run time.
+    assert '"WITH_EMBEDDINGS_FLAG|--with-embeddings|embeddings"' in source
+    table = (OPENTR.parent / "deploy" / "compose" / "overlays.tsv").read_text(encoding="utf-8")
+    assert "\n--with-embeddings\tdeploy/compose/services/docker-compose.embeddings.yml\t" in table
 
 
 def test_every_embeddings_port_and_service_is_recorded_for_fresh(embeddings_lib):

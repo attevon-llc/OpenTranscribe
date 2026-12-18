@@ -1,34 +1,75 @@
 #!/usr/bin/env bash
-# The --with-* overlay table and the nginx and PKI overlays of opentr.sh.
+# The --with-* overlay table (files read from deploy/compose/overlays.tsv) and the nginx and PKI
+# overlays of opentr.sh.
 # Sourced by opentr.sh, never run on its own.
 
-# Flag -> overlay table for the plain "append -f <file>" --with-* overlays: the ONE place a
-# flag's compose file is named, read by start_app (add_flag_overlay) and by the --fresh aux
-# recording (overlay_file_for), so the two cannot drift. Columns: flag|file|banner (the key of
-# overlay_banner's case). Not here: pki (a computed overlay) and watch/backup/
-# scratch-tmpfs (host-dir side effects; fact-checked as exempt by test_opentr_fresh_aux_isolation).
+# The overlay table: deploy/compose/overlays.tsv names every compose overlay once (decision D2
+# item 8; columns flag, file, kind, modes, shipped), and this script reads each overlay's file
+# from it at run time, so a row change is a chain change. The `flag` column holds one or more
+# selectors separated by `|`; the first row holding the selector (and, when a mode is given,
+# listing that mode) wins.
+OVERLAY_TSV="deploy/compose/overlays.tsv"
+
+# Usage: overlay_tsv_file <selector> [mode]  -> the file of the first matching row, or nothing
+overlay_tsv_file() {
+    [ -f "$OVERLAY_TSV" ] || return 0
+    awk -F'\t' -v sel="$1" -v mode="${2:-}" '
+        NR > 1 {
+            n = split($1, selectors, "|")
+            for (i = 1; i <= n; i++) {
+                if (selectors[i] == sel && (mode == "" || index("," $4 ",", "," mode ","))) {
+                    print $2
+                    exit
+                }
+            }
+        }' "$OVERLAY_TSV"
+}
+
+# Usage: overlay_file_or_die <var> <selector> [mode]  -> sets <var> to the row's file.
+# A missing table or row is a broken checkout, not an optional overlay: stop with the cause.
+overlay_file_or_die() {
+    local found
+    found="$(overlay_tsv_file "$2" "${3:-}")"
+    if [ -z "$found" ]; then
+        if [ -f "$OVERLAY_TSV" ]; then
+            echo "❌ $OVERLAY_TSV has no row for '$2'${3:+ in mode $3}" >&2
+        else
+            echo "❌ $OVERLAY_TSV not found: opentr.sh reads the compose overlay chain from it" >&2
+        fi
+        exit 2
+    fi
+    printf -v "$1" '%s' "$found"
+}
+
+# Flag variable -> the selector its row carries in the table, and the key of overlay_banner's
+# case, for the plain "append -f <file>" --with-* overlays. Read by start_app
+# (add_flag_overlay) and by the --fresh aux recording (overlay_file_for), so the two cannot
+# drift. Columns: flag-var|selector|banner. Not here: pki (a computed overlay) and
+# watch/backup/scratch-tmpfs (host-dir side effects; fact-checked as exempt by
+# test_opentr_fresh_aux_isolation).
 OVERLAY_TABLE=(
-    "WITH_KEYCLOAK_TEST_FLAG|deploy/compose/dev/docker-compose.keycloak.yml|keycloak"
-    "WITH_AUTHENTIK_TEST_FLAG|deploy/compose/dev/docker-compose.authentik.yml|authentik"
-    "WITH_LDAP_TEST_FLAG|deploy/compose/dev/docker-compose.ldap-test.yml|ldap"
-    "WITH_MOCK_LLM_FLAG|deploy/compose/dev/docker-compose.mock-llm.yml|mock_llm"
-    "WITH_MOCK_ASR_FLAG|deploy/compose/dev/docker-compose.mock-asr.yml|mock_asr"
-    "WITH_SMB_TEST_FLAG|deploy/compose/dev/docker-compose.smb-test.yml|smb"
-    "WITH_MONITORING_FLAG|deploy/compose/services/docker-compose.monitoring.yml|monitoring"
-    "WITH_LLM_TEST_FLAG|deploy/compose/dev/docker-compose.llm-test.yml|llm_test"
-    "WITH_EMBEDDINGS_FLAG|deploy/compose/services/docker-compose.embeddings.yml|embeddings"
+    "WITH_KEYCLOAK_TEST_FLAG|--with-keycloak-test|keycloak"
+    "WITH_AUTHENTIK_TEST_FLAG|--with-authentik-test|authentik"
+    "WITH_LDAP_TEST_FLAG|--with-ldap-test|ldap"
+    "WITH_MOCK_LLM_FLAG|--with-mock-llm|mock_llm"
+    "WITH_MOCK_ASR_FLAG|--with-mock-asr|mock_asr"
+    "WITH_SMB_TEST_FLAG|--with-smb-test|smb"
+    "WITH_MONITORING_FLAG|--with-monitoring|monitoring"
+    "WITH_LLM_TEST_FLAG|--with-llm-test|llm_test"
+    "WITH_EMBEDDINGS_FLAG|--with-embeddings|embeddings"
 )
 
-# Usage: overlay_field <flag-var> <2|3>  -> the table's file (2) or banner key (3)
+# Usage: overlay_field <flag-var> <2|3>  -> the row's selector (2) or banner key (3)
 overlay_field() {
     local row
     for row in "${OVERLAY_TABLE[@]}"; do
         [ "${row%%|*}" = "$1" ] && {
-            echo "$row" | cut -d'|' -f"$2"; return
+            echo "$row" | cut -d'|' -f"$2"
+            return
         }
     done
 }
-overlay_file_for() { overlay_field "$1" 2; }
+overlay_file_for() { overlay_tsv_file "$(overlay_field "$1" 2)"; }
 
 overlay_banner() {
     case "$1" in
@@ -89,7 +130,7 @@ overlay_banner() {
 add_flag_overlay() {
     [ -n "${!1:-}" ] || return 0
     local file
-    file="$(overlay_file_for "$1")"
+    overlay_file_or_die file "$(overlay_field "$1" 2)"
     if [ -f "$file" ]; then
         COMPOSE_FILES="$COMPOSE_FILES -f $file"
         overlay_banner "$(overlay_field "$1" 3)"
@@ -102,7 +143,9 @@ add_flag_overlay() {
 # Shared by start_app and reset_and_init. Appends to COMPOSE_FILES in the calling shell.
 add_nginx_overlay() {
     if [ -n "$NGINX_SERVER_NAME" ] && [ "$ENVIRONMENT" = "prod" ]; then
-        if [ -f "deploy/compose/docker-compose.nginx.yml" ]; then
+        local nginx_file
+        overlay_file_or_die nginx_file env:NGINX_SERVER_NAME prod
+        if [ -f "$nginx_file" ]; then
             # Check for SSL certificates
             CERT_FILE="${NGINX_CERT_FILE:-./nginx/ssl/server.crt}"
             KEY_FILE="${NGINX_CERT_KEY:-./nginx/ssl/server.key}"
@@ -119,7 +162,7 @@ add_nginx_overlay() {
                 exit 1
             fi
 
-            COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.nginx.yml"
+            COMPOSE_FILES="$COMPOSE_FILES -f $nginx_file"
             # nginx is the front door, so the frontend's plain-HTTP port defaults to loopback
             # (issue #1332); FRONTEND_BIND_HOST from .env (sourced at startup) still wins. Mirrors
             # opentranscribe.sh's pin_frontend_bind_host.
@@ -128,7 +171,7 @@ add_nginx_overlay() {
             echo "   Server name: $NGINX_SERVER_NAME"
             echo "   Access URL: https://$NGINX_SERVER_NAME"
         else
-            echo "⚠️  NGINX_SERVER_NAME is set but deploy/compose/docker-compose.nginx.yml not found"
+            echo "⚠️  NGINX_SERVER_NAME is set but $nginx_file not found"
         fi
     elif [ -n "$NGINX_SERVER_NAME" ] && [ "$ENVIRONMENT" = "dev" ]; then
         echo "ℹ️  NGINX_SERVER_NAME is set but skipped in dev mode (Vite serves frontend directly)"
@@ -156,11 +199,7 @@ add_pki_overlay() {
     fi
 
     local pki_compose_file
-    if [ "$ENVIRONMENT" = "dev" ]; then
-        pki_compose_file="deploy/compose/dev/docker-compose.pki-dev.yml"
-    else
-        pki_compose_file="deploy/compose/docker-compose.pki.yml"
-    fi
+    overlay_file_or_die pki_compose_file --with-pki "$ENVIRONMENT"
 
     if [ ! -f "$pki_compose_file" ]; then
         echo "⚠️  --with-pki specified but $pki_compose_file not found"
@@ -197,7 +236,9 @@ add_pki_overlay() {
 # commands cannot drift (they had, flag by flag, before the option parser was shared).
 add_shared_stack_overlays() {
     if [ -n "$NAS_FLAG" ]; then
-        if [ -f "deploy/compose/docker-compose.nas.yml" ]; then
+        local nas_file
+        overlay_file_or_die nas_file --nas
+        if [ -f "$nas_file" ]; then
             # Validate required directories exist
             NAS_PATH="${MINIO_NAS_PATH:-/mnt/nas/opentranscribe-minio}"
             PG_PATH="${POSTGRES_DATA_PATH:-/mnt/nvm/opentranscribe/pg}"
@@ -213,13 +254,13 @@ add_shared_stack_overlays() {
                 exit 1
             fi
 
-            COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.nas.yml"
-            echo "💾 Adding custom storage overlay (deploy/compose/docker-compose.nas.yml)"
+            COMPOSE_FILES="$COMPOSE_FILES -f $nas_file"
+            echo "💾 Adding custom storage overlay ($nas_file)"
             echo "   MinIO media:  $NAS_PATH"
             echo "   PostgreSQL:   $PG_PATH"
             echo "   OpenSearch:   $OS_PATH"
         else
-            echo "⚠️  --nas specified but deploy/compose/docker-compose.nas.yml not found"
+            echo "⚠️  --nas specified but $nas_file not found"
         fi
     fi
 

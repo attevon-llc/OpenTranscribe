@@ -340,7 +340,7 @@
             </span>
             <span class="progress-percent">
               {processedIndices}/{totalIndices}
-              ({Math.round((processedIndices / totalIndices) * 100)}%)
+              (<bdi dir="ltr">{Math.round((processedIndices / totalIndices) * 100)}%</bdi>)
             </span>
           </div>
           <div class="progress-bar-container">

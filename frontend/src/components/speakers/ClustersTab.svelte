@@ -118,7 +118,8 @@
           ariaLabel={$t('speakers.clusters.reclustering')}
         />
         <span class="progress-text">
-          {clusteringProgress.message} ({Math.round(clusteringProgress.progress * 100)}%)
+          {clusteringProgress.message}
+          (<bdi dir="ltr">{Math.round(clusteringProgress.progress * 100)}%</bdi>)
         </span>
       {/if}
     </div>

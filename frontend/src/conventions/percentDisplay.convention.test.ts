@@ -23,12 +23,7 @@ export function unisolatedPercents(src: string): number[] {
     nodes.forEach((node, i) => {
       // Attribute values and script strings are not in a fragment, so only text nodes get here.
       const afterExpression = nodes[i - 1]?.type === 'ExpressionTag';
-      if (
-        node.type === 'Text' &&
-        afterExpression &&
-        /^\s?%(?![;"')\w])/.test(node.data ?? '') &&
-        !isolated
-      ) {
+      if (node.type === 'Text' && afterExpression && /^\s?%/.test(node.data ?? '') && !isolated) {
         out.push(src.slice(0, node.start).split('\n').length);
       }
       const ltr = isolated || staticText(attr(node, 'dir')) === 'ltr';
@@ -42,6 +37,7 @@ export function unisolatedPercents(src: string): number[] {
 describe('percentages in markup are isolated left-to-right', () => {
   it('flags a bare percent and accepts an isolated one', () => {
     expect(unisolatedPercents('<span>{n}%</span>')).toEqual([1]);
+    expect(unisolatedPercents('<span>({n}%)</span>')).toEqual([1]);
     expect(unisolatedPercents('<span dir="ltr">{n}%</span>')).toEqual([]);
     expect(unisolatedPercents('<p>a <bdi dir="ltr">{n}%</bdi></p>')).toEqual([]);
     expect(unisolatedPercents('<script>const s = `${n}%`;</script>')).toEqual([]);

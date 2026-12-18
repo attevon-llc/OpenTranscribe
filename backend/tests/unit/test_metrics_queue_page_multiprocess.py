@@ -12,7 +12,7 @@ _BACKEND = Path(__file__).resolve().parents[2]
 
 _SCRIPT = textwrap.dedent(
     """
-    from app.api.endpoints import metrics as page
+    from app.api.endpoints.system import metrics as page
     from app.core.metrics import celery_queue_depth, http_requests_total
 
     http_requests_total.labels(method="GET", route="/x", status="200").inc()

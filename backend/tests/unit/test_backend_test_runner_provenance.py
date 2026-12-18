@@ -121,7 +121,9 @@ def test_a_run_that_wrote_no_xml_destroys_the_stale_freshness_claim(tmp_path: Pa
 
     result = _run(out_dir, shim, "tests/unit")
 
-    assert result.returncode == 4, f"the runner must propagate pytest's status\n{result.stderr}"
+    # pytest's 4 with no failed test recorded is the harness's failure, not the code's (TST-5).
+    assert result.returncode == 70, f"a run with no evidence is a harness failure\n{result.stderr}"
+    assert "HARNESS FAILED:" in result.stderr
     assert (_ck(out_dir) / "last.xml").exists(), (
         "the previous run's XML is a real artifact and is deliberately kept; only its "
         "freshness claim dies"

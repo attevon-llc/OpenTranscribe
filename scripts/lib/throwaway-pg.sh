@@ -2,7 +2,7 @@
 # Throwaway Postgres for tests: start, migrate, export env, clean up. ONE engine, used by
 # `scripts/run-backend-tests.sh --throwaway-db`. Source it; it defines functions only.
 #
-#   tpg_provision <python> <backend_dir>   start + wait + export env + `alembic upgrade head`
+#   tpg_provision <python> <backend_dir>   start + wait + export env + the startup migration
 #                                          returns 0 · 3 precondition (docker, port, readiness)
 #                                          · 4 migration failed
 #   tpg_cleanup                            idempotent teardown; safe from EXIT/INT/TERM traps
@@ -283,7 +283,11 @@ tpg_export_env() {
 
 # tpg_provision <python> <backend_dir>
 # The migration runs from <backend_dir>, i.e. THIS checkout's alembic, so the schema matches the
-# branch under test rather than whatever the dev stack happens to run.
+# branch under test rather than whatever the dev stack happens to run. It is the backend's own
+# startup step (app.db.migrations.run_migrations), not a bare `alembic upgrade head`: several
+# indexes the models declare (uq_user_lower_email, the trigram and keyset indexes) have no
+# revision and are built only by that step after the upgrade, so a bare upgrade leaves the
+# database short of what every deployment runs.
 tpg_provision() {
     local py="$1" backend_dir="$2"
     command -v docker >/dev/null 2>&1 || {
@@ -297,10 +301,10 @@ tpg_provision() {
     tpg_export_env || {
         echo "error: cannot create a temp dir" >&2; return 3
     }
-    echo ">> ${TPG_NAME} on 127.0.0.1:${TPG_PORT}; alembic upgrade head from ${backend_dir}" >&2
-    (cd "$backend_dir" && "$py" -m alembic upgrade head >&2) ||
+    echo ">> ${TPG_NAME} on 127.0.0.1:${TPG_PORT}; startup migration from ${backend_dir}" >&2
+    (cd "$backend_dir" && "$py" -c 'from app.db.migrations import run_migrations; run_migrations()' >&2) ||
         {
-            echo "error: alembic upgrade head failed" >&2; return 4
+            echo "error: the startup migration (alembic upgrade head + post-upgrade indexes) failed" >&2; return 4
         }
 }
 

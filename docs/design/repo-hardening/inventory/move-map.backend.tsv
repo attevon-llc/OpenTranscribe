@@ -133,7 +133,7 @@ backend/app/api/endpoints/files/transcript_export.py	keep	keep	-	-	-	keep	-	conf
 backend/app/api/endpoints/files/transcript_view.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/files/trash.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/files/upload.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/api/endpoints/files/upload_dispatch.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/api/endpoints/files/upload_dispatch.py	backend/app/services/files/upload_dispatch.py	move	BE-2	-	-	applied	BE-2 moved it out of api (1e746bf35)	wavefix-2: checked against git log on hardening/phase-2
 backend/app/api/endpoints/files/url_processing.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/files/url_request.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/files/url_video_import.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -218,24 +218,24 @@ backend/app/api/endpoints/search_synonyms.py	backend/app/api/endpoints/search/se
 backend/app/api/endpoints/self_erasure.py	backend/app/api/endpoints/privacy/self_erasure.py	move	BE-6	C13	-	planned	flat module -> domain privacy	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speaker_attribute_migration.py	backend/app/api/endpoints/embeddings/speaker_attribute_migration.py	move	BE-6	C13	-	planned	flat module -> domain embeddings	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speaker_clusters.py	backend/app/api/endpoints/clustering/speaker_clusters.py	move	BE-6	C13	-	planned	flat module -> domain clustering	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/api/endpoints/speaker_match_notify.py	backend/app/api/endpoints/speaker_matching/speaker_match_notify.py	move	BE-6	C13	-	planned	flat module -> domain speaker_matching	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/api/endpoints/speaker_matching/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/api/endpoints/speaker_match_notify.py	backend/app/services/speaker_matching/speaker_match_notify.py	move	BE-6	C13	-	applied	BE-6 to api/endpoints/speaker_matching/, then BE-2 to services (7d58b68a4)	wavefix-2: checked against git log on hardening/phase-2
+backend/app/api/endpoints/speaker_matching/__init__.py	DELETE	DELETE	BE-2	-	-	applied	the package emptied when BE-2 moved speaker_match_notify to services	wavefix-2: checked against git log on hardening/phase-2
 backend/app/api/endpoints/speaker_profile_privacy.py	backend/app/api/endpoints/privacy/speaker_profile_privacy.py	move	BE-6	C13	-	planned	flat module -> domain privacy	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speaker_profiles.py	backend/app/api/endpoints/speakers/speaker_profiles.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speaker_profiles_attributes.py	backend/app/api/endpoints/speakers/speaker_profiles_attributes.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speaker_profiles_collections.py	backend/app/api/endpoints/speakers/speaker_profiles_collections.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speaker_profiles_matching.py	backend/app/api/endpoints/speakers/speaker_profiles_matching.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speaker_reviews.py	backend/app/api/endpoints/voiceprint_upgrade/speaker_reviews.py	move	BE-6	C13	-	planned	flat module -> domain voiceprint_upgrade	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/api/endpoints/speaker_update.py	backend/app/api/endpoints/speakers/speaker_update.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/api/endpoints/speaker_update.py	backend/app/services/speakers/speaker_update.py	move	BE-6	C13	-	applied	BE-6 to api/endpoints/speakers/, then BE-2 to services (7d58b68a4)	wavefix-2: checked against git log on hardening/phase-2
 backend/app/api/endpoints/speakers.py	backend/app/api/endpoints/speakers/speakers.py	move	BE-6	C13	-	planned	flat module -> domain speakers; the old module path becomes the new package path: the move tool must match the exact module, not a prefix	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speakers/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/api/endpoints/speakers_debug.py	backend/app/api/endpoints/speakers/speakers_debug.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/api/endpoints/speakers_debug.py	DELETE	DELETE	BE-7a	C13	-	applied	BE-6 moved it to api/endpoints/speakers/; BE-7a deleted the debug routes (ledger be-7a.tsv)	wavefix-2: checked against git log on hardening/phase-2
 backend/app/api/endpoints/speakers_history.py	backend/app/api/endpoints/speakers/speakers_history.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speakers_list.py	backend/app/api/endpoints/speakers/speakers_list.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speakers_list_filters.py	backend/app/api/endpoints/speakers/speakers_list_filters.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speakers_merge.py	backend/app/api/endpoints/speakers/speakers_merge.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/speakers_occurrences.py	backend/app/api/endpoints/speakers/speakers_occurrences.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/api/endpoints/speakers_profile_workflow.py	backend/app/api/endpoints/speakers/speakers_profile_workflow.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/api/endpoints/speakers_profile_workflow.py	backend/app/services/speakers/speakers_profile_workflow.py	move	BE-6	C13	-	applied	BE-6 to api/endpoints/speakers/, then BE-2 to services (7d58b68a4)	wavefix-2: checked against git log on hardening/phase-2
 backend/app/api/endpoints/speakers_suggestions.py	backend/app/api/endpoints/speakers/speakers_suggestions.py	move	BE-6	C13	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/storage/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/summaries/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -390,7 +390,7 @@ backend/app/core/chat_defaults.py	keep	keep	-	-	-	keep	-	confirmed (old path tra
 backend/app/core/chat_flag_registry.py	backend/app/services/chat/chat_flag_registry.py	move	BE-6	-	-	planned	imported only by the chat domain	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/chat_metadata_budget.py	backend/app/services/chat/chat_metadata_budget.py	move	BE-6	-	-	planned	imported only by the chat domain	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/config.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/core/constants.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/core/constants.py	DELETE	DELETE	BE-3	-	-	applied	BE-3 split it into core/constants/<domain>.py (fd8a00fe5f)	wavefix-2: checked against git log on hardening/phase-2
 backend/app/core/cookie_names.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/db_metrics.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/db_overload.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1712,3 +1712,50 @@ backend/app/utils/user_settings_helpers.py	backend/app/services/accounts/user_se
 backend/app/utils/uuid7.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/utils/uuid_parse.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/utils/websocket_notify.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/core/constants/__init__.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/access.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/accounts.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/asr.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/audit.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/auth.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/backup.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/diarization.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/engine_roles.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/erasure_receipt.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/files.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/holds.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/jobs.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/live.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/llm.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/local_models.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/media.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/media_sources.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/notifications.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/playback.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/privacy.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/search.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/speaker_matching.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/speakers.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/storage.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/summaries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/system.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/tags.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/takedown.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/transcript_document.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/transcription.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/trash.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/voiceprint_upgrade.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/constants/watch_sources.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/role_names.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/core/task_policy.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/db/schema_detect/_chain.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/models/column_mixins.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/services/notifications/file_ws_event.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/services/organizations/org_context.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/services/speakers/speaker_merge_steps.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/services/speakers/speaker_suggestion_values.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/services/tags/tag_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/services/transcription/cancelled_run.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/services/transcription/cancelled_run_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/services/transcription/pipeline_dispatch.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+backend/app/services/transcription/stage_dispatch.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2

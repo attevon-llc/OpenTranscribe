@@ -29,8 +29,10 @@ worktree-specific script. What it does:
   compose-project label of any other shape would make the sweep refuse the container;
 - refuses to start if that exact name already exists, and every docker call names only the one
   container it started (the host daemon is shared with unrelated services);
-- runs `alembic upgrade head` from **this checkout's** `backend/` (so the schema matches the
-  branch), then pytest, then removes the container and a `mktemp` dir (`ot-throwaway-db.*`) on
+- runs the backend's startup migration (`app.db.migrations.run_migrations`: `alembic upgrade
+  head` plus the post-upgrade indexes no revision builds, e.g. `uq_user_lower_email` and the
+  trigram indexes) from **this checkout's** `backend/` (so the schema matches the branch), then
+  pytest, then removes the container and a `mktemp` dir (`ot-throwaway-db.*`) on
   every exit: failure, INT and TERM included. `--keep` leaves both and prints the removal command;
 - uses `backend/venv` of the checkout, else the main checkout's (the parent of the shared git
   dir); it never installs anything;

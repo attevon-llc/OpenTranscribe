@@ -31,7 +31,8 @@ _RUST_ERRORS = _REPO / "engine/crates/ot-engine-audio/src/errors.rs"
 _CATEGORIZER = _REPO / "backend/app/services/transcription/error_categorization_service.py"
 _TRACK = _REPO / "backend/app/api/endpoints/files/audio_track.py"
 
-_RUST_CONST = re.compile(r'pub const (\w+): &str =\s*"((?:[^"\\]|\\.)*)";')
+#: ``pub`` or a restricted ``pub(crate)``: the crate narrows what no other crate names (RS-4c).
+_RUST_CONST = re.compile(r'pub(?:\([\w:]+\))? const (\w+): &str =\s*"((?:[^"\\]|\\.)*)";')
 #: Rust texts the Python unit test pins as classifying to a specific reason.
 _PINNED_NAMES = ("NO_AUDIO", "CORRUPT", "UNSUPPORTED", "DRM", "GENERIC")
 

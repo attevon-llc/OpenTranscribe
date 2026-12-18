@@ -15,13 +15,30 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-#: Request fields whose values must never be sent back.
+#: Request fields whose values must never be sent back: credentials, passwords, tokens and
+#: secrets of every request schema (a weak-password 422 used to echo the whole body).
 SENSITIVE_FIELDS = frozenset(
     {
+        "access_token",
         "api_key",
         "aws_access_key_id",
         "aws_secret_access_key",
         "aws_session_token",
+        "current_password",
+        "exchange_password",
+        "ldap_bind_password",
+        "m365_client_secret",
+        "mfa_token",
+        "new_password",
+        "oidc_client_secret",
+        "password",
+        "proxy_shared_secret",
+        "refresh_token",
+        "s3_secret_key",
+        "secret",
+        "smb_password",
+        "smtp_password",
+        "token",
     }
 )
 

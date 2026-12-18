@@ -476,6 +476,8 @@ class TestLLMServiceIntegration:
             mock_db.query.return_value.filter.return_value.first.side_effect = itertools.chain(
                 [active_setting, mock_config], itertools.repeat(None)
             )
+            # The context-window record is read with one execute (setting_values): no row.
+            mock_db.execute.return_value.all.return_value = []
             mock_session_local.return_value = mock_db
 
             from app.services.llm.llm_service import LLMService

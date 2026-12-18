@@ -171,10 +171,6 @@ ALLOWLIST: dict[str, str] = {
         "P: admin-gated bulk stuck-file recovery (plan 3.3); repairs pipeline state and "
         "returns counts, no tenant content"
     ),
-    "api/endpoints/files/reprocess_dispatch.py::_owner_ids": (
-        "P: internal re-fetch of a file the caller's chokepoint already authorized "
-        "(process_file_reprocess); not an HTTP entry point"
-    ),
     "api/endpoints/files/reprocess.py::process_file_reprocess": (
         "P: admins skip the retry ceiling, evaluated after "
         "get_file_by_uuid_with_permission(bypass=) passed"

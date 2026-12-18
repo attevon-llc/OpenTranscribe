@@ -217,7 +217,7 @@ def test_an_owner_reveal_request_cannot_bypass_the_gate(
     response = client.get(
         f"/api/files/{media_file.uuid}/export",
         headers=user_token_headers,
-        params={"redact": "false"},
+        params={"format": "srt", "redact": "false"},
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT

@@ -87,7 +87,7 @@ impl Emissions {
     /// # Errors
     ///
     /// [`CtcError::Shape`] as [`Self::new`].
-    pub fn log_softmax(logits: &[f32], width: usize) -> Result<Self, CtcError> {
+    pub(crate) fn log_softmax(logits: &[f32], width: usize) -> Result<Self, CtcError> {
         let frames = logits.len().checked_div(width).unwrap_or(0);
         let mut values = Vec::with_capacity(logits.len());
         for row in logits.chunks_exact(width.max(1)) {
@@ -102,7 +102,7 @@ impl Emissions {
     /// The same emissions with one more column: per frame, the best non-blank log-probability
     /// (WhisperX v3.8.6's wildcard, `emission[:, non_blank_mask].max(dim=1)`).
     #[must_use]
-    pub fn with_wildcard(&self, blank: u32) -> Self {
+    pub(crate) fn with_wildcard(&self, blank: u32) -> Self {
         let width = self.width + 1;
         let mut values = Vec::with_capacity(self.frames * width);
         for row in self.values.chunks_exact(self.width) {
@@ -124,13 +124,14 @@ impl Emissions {
 
     /// Frames.
     #[must_use]
-    pub const fn frames(&self) -> usize {
+    pub(crate) const fn frames(&self) -> usize {
         self.frames
     }
 
     /// Columns.
+    #[cfg(test)]
     #[must_use]
-    pub const fn width(&self) -> usize {
+    pub(crate) const fn width(&self) -> usize {
         self.width
     }
 

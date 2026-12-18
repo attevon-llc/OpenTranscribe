@@ -32,6 +32,8 @@ from pathlib import Path
 import pytest
 
 from tests.fixtures.compose_tree import compose_files
+from tests.unit.tooling._backend_targets import TARGETS
+from tests.unit.tooling._backend_targets import target_text
 
 yaml = pytest.importorskip("yaml")
 
@@ -84,7 +86,7 @@ THIRD_PARTY_OFF: dict[str, dict[str, str]] = {
 
 #: Backend Dockerfiles whose images run the API/workers directly. Dockerfile.test builds
 #: FROM the prod image and inherits its ENV.
-BACKEND_DOCKERFILES = ("Dockerfile.prod", "Dockerfile.lite")
+BACKEND_DOCKERFILES = TARGETS
 
 _INTERP = re.compile(r"^\$\{(?P<name>[A-Z0-9_]+)(?::?-(?P<default>[^}]*))?\}$")
 
@@ -250,9 +252,13 @@ def test_third_party_service_phone_home_off(service_name: str) -> None:
     assert not wrong, f"{defining.name}:{service_name} must set {wrong} off"
 
 
-def _dockerfile_final_stage_env(path: Path) -> dict[str, str]:
-    """``ENV`` keys/values of the LAST stage (the image that ships), continuation-joined."""
-    text = path.read_text().replace("\\\n", " ")
+def _dockerfile_final_stage_env(path: Path | str) -> dict[str, str]:
+    """``ENV`` keys/values of the LAST stage (the image that ships), continuation-joined.
+
+    A backend target name (``cuda``, ``lite``) reads that target of ``backend/Dockerfile.prod``.
+    """
+    raw = target_text(path) if isinstance(path, str) else path.read_text()
+    text = raw.replace("\\\n", " ")
     stages = re.split(r"(?im)^FROM\s", text)
     env: dict[str, str] = {}
     for line in stages[-1].splitlines():
@@ -266,7 +272,7 @@ def _dockerfile_final_stage_env(path: Path) -> dict[str, str]:
 
 @pytest.mark.parametrize("dockerfile", BACKEND_DOCKERFILES)
 def test_backend_dockerfile_env(dockerfile: str) -> None:
-    env = _dockerfile_final_stage_env(BACKEND_DIR / dockerfile)
+    env = _dockerfile_final_stage_env(dockerfile)
     wrong = {k: env.get(k) for k, v in BACKEND_TELEMETRY_OFF.items() if env.get(k) != v}
     assert not wrong, f"backend/{dockerfile} final stage must ENV {wrong} to the disabled value"
 

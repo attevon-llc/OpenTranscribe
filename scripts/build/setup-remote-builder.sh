@@ -218,7 +218,7 @@ test_builder() {
     local test_dir
     test_dir=$(mktemp -d)
     cat >"${test_dir}/Dockerfile" <<'EOF' # move-map: keep (a throwaway Dockerfile in a mktemp folder)
-FROM alpine:latest
+FROM alpine:3.23.3@sha256:25109184c71bdad752c8312a8623239686a9a2071e8825f20acb8f2198c3f659
 RUN echo "Platform: $(uname -m)" > /platform.txt
 CMD cat /platform.txt
 EOF

@@ -16,11 +16,14 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._backend_targets import target_text
+
 pytestmark = pytest.mark.unit
 
 BACKEND = Path(__file__).resolve().parents[2]
 SCRIPT = BACKEND / "docker" / "ffmpeg.sh"
-DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite"]
+#: The backend images: the cuda and lite targets of backend/Dockerfile.prod.
+DOCKERFILES = ["cuda", "lite"]
 
 
 @cache
@@ -50,7 +53,7 @@ def _run(*args: str) -> str:
 @cache
 def _stages(name: str) -> list[list[str]]:
     """Logical instructions (continuations joined, comments dropped), split per stage."""
-    text = re.sub(r"\\\n", " ", (BACKEND / name).read_text(encoding="utf-8"))
+    text = re.sub(r"\\\n", " ", target_text(name))
     stages: list[list[str]] = []
     for line in (ln.strip() for ln in text.splitlines()):
         if not line or line.startswith("#"):
@@ -144,7 +147,7 @@ def test_the_runtime_stage_installs_neither_ffmpeg_nor_curl(name: str) -> None:
 def test_no_backend_image_installs_pyav() -> None:
     """The backend decodes through the ``ffmpeg`` binary only; PyAV would bundle a second FFmpeg."""
     for name in DOCKERFILES:
-        text = (BACKEND / name).read_text(encoding="utf-8")
+        text = target_text(name)
         assert "--no-binary av" not in text, f"{name} builds PyAV"
         assert "AV_PIN" not in text, f"{name} reads a PyAV pin"
     for requirements in BACKEND.glob("requirements*.txt"):

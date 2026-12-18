@@ -19,10 +19,12 @@ from pathlib import Path
 import pytest
 
 from tests.fixtures.compose_tree import compose_files
+from tests.unit.tooling._backend_targets import TARGETS
+from tests.unit.tooling._backend_targets import target_text
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "backend" / "scripts" / "api-start.sh"
-DOCKERFILES = ("Dockerfile.prod", "Dockerfile.lite")
+DOCKERFILES = TARGETS
 
 #: Variables a production chain refuses to render without; values are placeholders.
 _RENDER_ENV = {"FLOWER_PASSWORD": "x", "POSTGRES_PASSWORD": "x"}
@@ -52,7 +54,7 @@ def _run_script(tmp_path: Path, **env: str) -> tuple[list[str], dict[str, str]]:
 
 @pytest.mark.parametrize("name", DOCKERFILES)
 def test_every_image_starts_through_the_script(name: str) -> None:
-    text = (REPO / "backend" / name).read_text()
+    text = target_text(name)
     assert re.search(r'^CMD \["/app/scripts/api-start\.sh"\]$', text, re.M), name
     assert re.search(r"^ENV UVICORN_WORKERS=2\b", text, re.M), name
     assert "UVICORN_TIMEOUT_WORKER_HEALTHCHECK=30" in text, name

@@ -217,7 +217,7 @@ bench_compare() {
         echo "❌ scripts/bench/compare_baseline.py not found — switch to the branch first."
         return 1
     fi
-    # shellcheck disable=SC1091
+    # shellcheck disable=SC1091 # the venv's activate script is generated at install time and is not in the checkout
     source backend/venv/bin/activate
     python3 scripts/bench/compare_baseline.py "$master_csv" "$branch_csv"
 }

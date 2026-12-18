@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # each phase function is run by name through `phase NN fn` (lib/scenario.sh), which ShellCheck cannot follow
 # Scenario A — fresh-install via the one-liner setup script.
 #
 # Validates the documented one-liner end-to-end:
@@ -106,6 +107,10 @@ DO_FORCE=0
 # --footprint <name>: installs with that footprint and writes one record to FOOTPRINT_RECORDS_FILE.
 FOOTPRINT_ARG=
 
+# Defines functions only: the usage text below needs scenario_usage_head.
+# shellcheck source=lib/scenario.sh
+source "$LIB_DIR/scenario.sh"
+
 # ─── Argument parsing ───────────────────────────────────────────────────────
 while (( $# > 0 )); do
     case "$1" in
@@ -114,12 +119,10 @@ while (( $# > 0 )); do
         --yes)       export OT_RELEASE_TEST_YES=1 ;;
         --footprint) FOOTPRINT_ARG="${2:?--footprint needs a name}"; shift ;;
         --help|-h)
+            scenario_usage_head "$0"
             cat <<EOF
-Usage: $0 [--cleanup] [--force] [--yes] [--footprint tiny|small|standard]
-
-Prerequisite: stop the live deployment first with \`./opentr.sh stop\`.
-After the test, restart it with \`./opentr.sh start dev\` (or whichever
-mode you were using).
+Option:
+  --footprint <name>     install with tiny, small or standard and record it
 
 Env:
   TEST_PROJECT_NAME      default ot-reltest-fresh  (used as label namespace)
@@ -195,8 +198,6 @@ mkdir -p "$PHASE_DIR"
 TEST_ASSERT_LEDGER="$PHASE_DIR/assertions.ledger"
 export TEST_ASSERT_LEDGER
 (( DO_FORCE == 0 )) || rm -f "$TEST_ASSERT_LEDGER"
-# shellcheck source=lib/scenario.sh
-source "$LIB_DIR/scenario.sh"
 
 # ─── Phase implementations ──────────────────────────────────────────────────
 
@@ -522,7 +523,7 @@ _assert_model_cache_repaired() {
     as_record FAIL "model cache is owned by UID 1000 after './opentranscribe.sh start'" \
         "first offender: $stray — opentranscribe.sh's fix_model_cache_permissions left it"
     gr_warn "repairing the model cache so the rest of the run still measures something"
-    docker run --rm -v "$cache:/m" busybox sh -c \
+    docker run --rm -v "$cache:/m" busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 sh -c \
         "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 \
         || gr_warn "repair chown failed too — model downloads will probably fail"
 }

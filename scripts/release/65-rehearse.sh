@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6); the interrupt handler is called only from it
 # The four release scenarios: D the model downloader from a cold cache, then A fresh
 # install, B upgrade from the previous release, and C the lite (CPU-only, cloud-ASR)
 # deployment. D runs first because A seeds its model cache from D's output.

@@ -25,11 +25,13 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import export_collect_queries
 from app.services.privacy import export_queries
+from app.services.privacy import label_reindex_queries
 from app.services.privacy import migration_scope_queries
 from app.services.privacy import policy_queries
 from app.services.privacy import profile_privacy_queries
 from app.services.privacy import redact_view_queries
 from app.services.privacy import settings_queries
+from app.services.privacy.label_reindex import ResyncScope
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.tag_world import make_user
 
@@ -68,6 +70,21 @@ def world(db_session) -> dict[str, Any]:
 def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
     uid, fid = w["user"], w["file"]
     return {
+        "label_reindex_queries.files_labelled_by_voiceprints": lambda: (
+            label_reindex_queries.files_labelled_by_voiceprints(
+                db, ResyncScope("user", user_id=uid), after_id=0, limit=500
+            )
+        ),
+        "label_reindex_queries.lock_setting": lambda: label_reindex_queries.lock_setting(
+            db, "privacy.plan_test.pending", "[]", "plan test"
+        ),
+        "label_reindex_queries.setting_value": lambda: label_reindex_queries.setting_value(
+            db, "privacy.plan_test.pending"
+        ),
+        "label_reindex_queries.user_email": lambda: label_reindex_queries.user_email(db, uid),
+        "label_reindex_queries.speaker_label_rows": lambda: (
+            label_reindex_queries.speaker_label_rows(db, [fid])
+        ),
         "redact_view_queries.file_scope_rows": lambda: redact_view_queries.file_scope_rows(
             db, [fid]
         ),

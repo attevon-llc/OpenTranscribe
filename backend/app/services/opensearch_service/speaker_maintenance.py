@@ -19,6 +19,7 @@ from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.opensearch_service.client import _is_alias
 from app.services.opensearch_service.client import _safe_index_exists
+from app.services.opensearch_service.search_sync_queries import media_file_ids_of_user
 
 logger = logging.getLogger(__name__)
 
@@ -151,13 +152,10 @@ def cleanup_orphaned_speaker_embeddings(user_id: int) -> int:
 
     try:
         from app.db.session_utils import session_scope
-        from app.models.media import MediaFile
 
         with session_scope() as db:
             # Get all existing MediaFile IDs for this user
-            existing_media_file_ids = {
-                row[0] for row in db.query(MediaFile.id).filter(MediaFile.user_id == user_id).all()
-            }
+            existing_media_file_ids = media_file_ids_of_user(db, user_id)
             logger.info(
                 f"Found {len(existing_media_file_ids)} existing MediaFiles for user {user_id}: {existing_media_file_ids}"
             )

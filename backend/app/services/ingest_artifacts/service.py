@@ -23,11 +23,12 @@ import time
 from typing import Any
 
 from sqlalchemy.orm import Session
-from sqlalchemy.orm import joinedload
 
 from app.models.file_facts import FileFacts
-from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.services.ingest_artifacts.ingest_queries import facts_of_file
+from app.services.ingest_artifacts.ingest_queries import get_media_file
+from app.services.ingest_artifacts.ingest_queries import segments_with_speaker
+from app.services.ingest_artifacts.ingest_queries import speakers_of_file
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.transcripts.transcript_builders import compute_speaker_stats
 from app.services.transcripts.transcript_builders import get_speaker_name
@@ -68,17 +69,7 @@ def load_ordered_segments(db: Session, file_id: int) -> list[dict[str, Any]]:
         testable without a database.
     """
     voiceprint_names = voiceprints_allowed(file_id, db)
-    segments = (
-        db.query(TranscriptSegment)
-        .options(joinedload(TranscriptSegment.speaker))
-        .filter(TranscriptSegment.media_file_id == file_id)
-        .order_by(
-            TranscriptSegment.start_time,
-            TranscriptSegment.end_time,
-            TranscriptSegment.id,
-        )
-        .all()
-    )
+    segments = segments_with_speaker(db, file_id)
     return [
         {
             "id": int(segment.id),
@@ -104,14 +95,13 @@ def hidden_speaker_names(db: Session, file_id: int) -> dict[str, str]:
     INDEXED. A name another speaker of the file visibly carries is left alone: masking it would
     hide a person's word. Unreadable policy = off (``voiceprints_allowed`` fails closed).
     """
-    from app.models.speaker import Speaker
     from app.services.privacy.redact_view import hides_voiceprint_suggestion
     from app.utils.speaker_identity_source import hides_name
     from app.utils.speaker_name_rules import is_assigned_speaker_name
 
     if voiceprints_allowed(file_id, db):
         return {}
-    rows = db.query(Speaker).filter(Speaker.media_file_id == file_id).all()
+    rows = speakers_of_file(db, file_id)
     masks: dict[str, str] = {}
     visible: set[str] = set()
     for row in rows:
@@ -246,7 +236,7 @@ def generate_file_artifacts(
         The persisted row, or ``None`` when the file has no segments (nothing to
         summarise — a file still in PROCESSING, or one whose transcript was cleared).
     """
-    media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+    media_file = get_media_file(db, file_id)
     if media_file is None:
         logger.warning("file_facts: media file %s not found", file_id)
         return None
@@ -257,7 +247,7 @@ def generate_file_artifacts(
         return None
 
     fingerprint = source_fingerprint(segments)
-    existing = db.query(FileFacts).filter(FileFacts.media_file_id == file_id).first()
+    existing = facts_of_file(db, file_id)
     if (
         existing is not None
         and not force
@@ -283,7 +273,7 @@ def generate_file_artifacts(
 
     digest = artifacts["digest"]
     # Re-read: the row may have been written by another task while this one built.
-    row = db.query(FileFacts).filter(FileFacts.media_file_id == file_id).first()
+    row = facts_of_file(db, file_id)
     if row is None:
         row = FileFacts(media_file_id=file_id)
         db.add(row)

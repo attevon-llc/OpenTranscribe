@@ -16,6 +16,7 @@ from app.services.opensearch_service.aliases import invalidate_active_speaker_in
 from app.services.opensearch_service.client import _is_unhealthy_index_error
 from app.services.opensearch_service.indices import ensure_indices_exist
 from app.services.opensearch_service.indices import speaker_index_body
+from app.services.opensearch_service.search_sync_queries import clustered_speakers
 from app.services.search.availability_field import AVAILABILITY_FIELD
 
 logger = logging.getLogger(__name__)
@@ -525,14 +526,12 @@ def rebuild_speaker_index(db: "Any", allow_empty_rebuild: bool = False) -> dict[
             "speakers_indexed": 0,
         }
 
-    from app.models.speaker import Speaker
-
     speaker_index = get_speaker_index()
     v4_index = f"{speaker_index}_v4"
     rebuild_index = f"{speaker_index}_rebuild"
 
     try:
-        speakers = db.query(Speaker).filter(Speaker.cluster_id.isnot(None)).all()
+        speakers = clustered_speakers(db)
         logger.info(f"Rebuild: found {len(speakers)} speakers with cluster assignments in DB")
         speaker_map = {str(s.uuid): s for s in speakers}
 

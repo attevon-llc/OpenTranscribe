@@ -20,6 +20,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join, relative } from 'path';
 import { SRC, walkSource } from './sourceTree';
+import { defined } from '$testMocks/defined';
 
 const css = readFileSync(join(__dirname, 'form-elements.css'), 'utf8');
 
@@ -47,9 +48,10 @@ export function fieldClasses(markup: string): Set<string> {
     const attrs = markup.slice(m.index + m[0].length, j);
     if (NON_TEXT.test(attrs)) continue;
     for (const c of attrs.matchAll(/class="([^"]*)"/g)) {
-      for (const name of c[1].split(/\s+/)) if (name && !name.includes('{')) classes.add(name);
+      for (const name of defined(c[1]).split(/\s+/))
+        if (name && !name.includes('{')) classes.add(name);
     }
-    for (const c of attrs.matchAll(/class:([\w-]+)/g)) classes.add(c[1]);
+    for (const c of attrs.matchAll(/class:([\w-]+)/g)) classes.add(defined(c[1]));
   }
   return classes;
 }
@@ -69,8 +71,8 @@ export function paintedFields(source: string): string[] {
   const classes = fieldClasses(markup);
   const hits: string[] = [];
   for (const rule of style.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selector = rule[1].trim().split('\n').pop()!.trim();
-    const body = rule[2];
+    const selector = defined(rule[1]).trim().split('\n').pop()!.trim();
+    const body = defined(rule[2]);
     if (selector.startsWith('@') || selector.includes('::')) continue;
     // `outline: none` on an embedded field is how it defers to its wrapper's focus ring.
     if (!PAINT.test(body.replace(/^\s*outline\s*:\s*(none|0)\s*;/gm, ''))) continue;
@@ -82,7 +84,7 @@ export function paintedFields(source: string): string[] {
       const lc = lastCompound(part);
       const tagMatch = /^(input|textarea|select)(\[[^\]]*\])?(\.[\w-]+)*$/.exec(lc);
       if (tagMatch) return !(tagMatch[2] && NON_TEXT.test(tagMatch[2]));
-      const names = /^((?:\.[\w-]+)+)$/.exec(lc)?.[1].split('.').slice(1) ?? [];
+      const names = /^((?:\.[\w-]+)+)$/.exec(lc)?.[1]?.split('.').slice(1) ?? [];
       return names.some((n) => classes.has(n));
     });
     if (targetsField) hits.push(selector);

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { UserLLMSettings } from '$lib/api/llmSettings';
-import { deleteMessage, healthView, needsAttention } from './llmConnectionView';
+import { deleteMessage, healthView } from './llmConnectionView';
 
 const cfg = (o: Partial<UserLLMSettings>) => ({ name: 'Conn', tasks: [], ...o }) as UserLLMSettings;
 const t = (key: string, options?: Record<string, unknown>) =>
@@ -44,13 +44,6 @@ describe('healthView', () => {
     for (const test_status of ['untested', 'pending', undefined] as const) {
       expect(healthView(cfg({ test_status }))).toEqual({ kind: 'notTested' });
     }
-  });
-  it('flags what needs a look and nothing that is fine', () => {
-    expect(needsAttention({ kind: 'notTested' })).toBe(true);
-    expect(needsAttention({ kind: 'testFailed', at: null })).toBe(true);
-    expect(needsAttention({ kind: 'error', code: null, at: null })).toBe(true);
-    expect(needsAttention({ kind: 'healthy', at: null })).toBe(false);
-    expect(needsAttention({ kind: 'testedOk', at: null })).toBe(false);
   });
 });
 

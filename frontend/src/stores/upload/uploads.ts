@@ -272,18 +272,6 @@ export const activeUploads = derived(uploadsStore, ($store) =>
   )
 );
 
-export const queuedUploads = derived(uploadsStore, ($store) =>
-  $store.uploads.filter((upload) => upload.status === 'queued')
-);
-
-export const completedUploads = derived(uploadsStore, ($store) =>
-  $store.uploads.filter((upload) => upload.status === 'completed')
-);
-
-export const failedUploads = derived(uploadsStore, ($store) =>
-  $store.uploads.filter((upload) => upload.status === 'failed')
-);
-
 export const uploadCount = derived(uploadsStore, ($store) => $store.uploads.length);
 
 export const activeUploadCount = derived(activeUploads, ($uploads) => $uploads.length);

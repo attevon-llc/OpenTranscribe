@@ -15,6 +15,7 @@ vi.mock('$stores/locale', async () =>
 import ChatContextBar from './ChatContextBar.svelte';
 import ChatContextBarTestHost from './ChatContextBarTestHost.svelte';
 import { emptyScope, type ChatScope, type ContextEstimate } from '$lib/types/chat';
+import { defined } from '$testMocks/defined';
 
 function scope(overrides: Partial<ChatScope> = {}): ChatScope {
   return { ...emptyScope(), ...overrides };
@@ -82,7 +83,7 @@ describe('ChatContextBar — individually dismissible speaker chips', () => {
     });
     const removeButtons = getAllByTestId('chat-scope-speaker-remove');
     expect(removeButtons).toHaveLength(2);
-    removeButtons[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    defined(removeButtons[0]).dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(removed).toBe('Dana');
   });
 

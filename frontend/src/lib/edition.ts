@@ -16,7 +16,7 @@
  *
  * NOTE: this is the *build* edition. The runtime `capabilities` store
  * (`$stores/capabilities`, fed by `GET /system/capabilities`) reflects what the
- * *backend* reports and is what feature-surface gating should use. The two should
+ * backend* reports and is what feature-surface gating should use. The two should
  * agree in a correct deployment; this constant is specifically for deciding which
  * auth machinery (hosted external vs local) the bundle wires up.
  */

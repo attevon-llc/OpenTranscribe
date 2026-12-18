@@ -16,6 +16,7 @@ import { render, fireEvent, within } from '@testing-library/svelte';
 
 import ChatSources from './ChatSources.svelte';
 import type { ChatSource } from '$lib/types/chat';
+import { defined } from '$testMocks/defined';
 
 function source(overrides: Partial<ChatSource> = {}): ChatSource {
   return {
@@ -121,7 +122,8 @@ describe('ChatSources — per-card snippet expand/collapse (#913)', () => {
       },
     });
 
-    const [toggleA, toggleB] = getAllByTestId('chat-source-snippet-toggle');
+    const toggleA = defined(getAllByTestId('chat-source-snippet-toggle')[0]);
+    const toggleB = defined(getAllByTestId('chat-source-snippet-toggle')[1]);
     await fireEvent.click(toggleA);
 
     expect(toggleA.getAttribute('aria-expanded')).toBe('true');

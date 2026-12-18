@@ -100,41 +100,9 @@ export function walkExcluding(body, stop, visit) {
  * asyncChain: 'rejects', awaited: true, args: [E] }.
  */
 export function matcherChain(expectCall) {
-  const props = [];
-  let node = expectCall;
-  let finalCall = null;
-  for (;;) {
-    const parent = node.parent;
-    if (!parent) break;
-    if (ts.isPropertyAccessExpression(parent) && parent.expression === node) {
-      props.push(parent.name.text);
-      node = parent;
-      continue;
-    }
-    if (ts.isCallExpression(parent) && parent.expression === node) {
-      finalCall = parent;
-      node = parent;
-      break;
-    }
-    break;
-  }
+  const { props, finalCall, node } = climbMemberChain(expectCall);
   const modifiers = new Set(['not', 'resolves', 'rejects', 'soft']);
   const matcher = [...props].reverse().find((p) => !modifiers.has(p)) ?? null;
-  let awaited = false;
-  let cursor = finalCall ?? node;
-  for (let depth = 0; depth < 4 && cursor?.parent; depth += 1) {
-    const parent = cursor.parent;
-    if (ts.isAwaitExpression(parent) || ts.isReturnStatement(parent)) {
-      awaited = true;
-      break;
-    }
-    // `await Promise.all([expect(a).rejects.toThrow(), ...])`
-    if (ts.isArrayLiteralExpression(parent) || ts.isCallExpression(parent)) {
-      cursor = parent;
-      continue;
-    }
-    break;
-  }
   return {
     matcher,
     negated: props.includes('not'),
@@ -143,10 +111,40 @@ export function matcherChain(expectCall) {
       : props.includes('resolves')
         ? 'resolves'
         : null,
-    awaited,
+    awaited: isAwaited(finalCall ?? node),
     args: finalCall ? [...finalCall.arguments] : [],
     node: finalCall ?? expectCall,
   };
+}
+
+/** Follow `.a.b.c(...)` up from an `expect(...)` call: the property names and the final call. */
+function climbMemberChain(expectCall) {
+  const props = [];
+  let node = expectCall;
+  for (;;) {
+    const parent = node.parent;
+    if (parent && ts.isPropertyAccessExpression(parent) && parent.expression === node) {
+      props.push(parent.name.text);
+      node = parent;
+    } else if (parent && ts.isCallExpression(parent) && parent.expression === node) {
+      return { props, finalCall: parent, node: parent };
+    } else {
+      return { props, finalCall: null, node };
+    }
+  }
+}
+
+/** Is the assertion awaited or returned, directly or inside `await Promise.all([...])`? */
+function isAwaited(start) {
+  let cursor = start;
+  for (let depth = 0; depth < 4 && cursor?.parent; depth += 1) {
+    const parent = cursor.parent;
+    if (ts.isAwaitExpression(parent) || ts.isReturnStatement(parent)) return true;
+    // `await Promise.all([expect(a).rejects.toThrow(), ...])`
+    if (!ts.isArrayLiteralExpression(parent) && !ts.isCallExpression(parent)) return false;
+    cursor = parent;
+  }
+  return false;
 }
 
 export function subjectText(expectCall) {

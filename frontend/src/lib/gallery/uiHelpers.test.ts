@@ -34,6 +34,7 @@ import { bindGalleryTriggers, listenForTrashEvents } from './galleryTriggers';
 import { listenForUploadRequests } from './uploadModalEvents';
 import { showFileErrorToast } from './fileErrorToast';
 import { hasActiveFilters } from './galleryQuery';
+import { defined } from '$testMocks/defined';
 
 const t = (key: string, o?: Record<string, unknown>) => (o ? `${key}:${JSON.stringify(o)}` : key);
 
@@ -102,9 +103,9 @@ describe('bindGalleryTriggers', () => {
     Object.values(h.store).forEach((fn, i) => fn.mockReturnValue(unsubs[i]));
     const stop = bindGalleryTriggers(hs);
     expect(Object.values(h.store).every((fn) => fn.mock.calls.length === 1)).toBe(true);
-    h.store.onUploadTrigger.mock.calls[0][0](123);
+    defined(defined(h.store.onUploadTrigger).mock.calls[0])[0](123);
     expect(hs.upload).toHaveBeenCalledWith();
-    h.store.onExportTrigger.mock.calls[0][0]('srt');
+    defined(defined(h.store.onExportTrigger).mock.calls[0])[0]('srt');
     expect(hs.exportSelected).toHaveBeenCalledWith('srt');
     stop();
     expect(unsubs.every((u) => u.mock.calls.length === 1)).toBe(true);
@@ -162,7 +163,7 @@ describe('showFileErrorToast', () => {
       } as never,
       t
     );
-    const [message, ms] = h.toast.error.mock.calls[0];
+    const [message, ms] = defined(h.toast.error.mock.calls[0]);
     expect(message).toContain(`"suggestions":${JSON.stringify('\u2022 Re-record\n\u2022 Trim')}`);
     expect(ms).toBe(10000);
   });

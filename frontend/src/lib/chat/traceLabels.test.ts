@@ -26,6 +26,7 @@ import {
   subjectLabelKey,
 } from './traceLabels';
 import type { TraceNode } from './traceTree';
+import { defined } from '$testMocks/defined';
 
 function node(
   stage: TraceStage,
@@ -54,7 +55,7 @@ describe('detailChips', () => {
     // looked" — a blank count reads as the latter.
     const chips = detailChips(node('found', { count: 0 }, 'empty'));
     expect(keys(chips)).toEqual(['chat.trace.detail.found']);
-    expect(chips[0].params).toEqual({ count: 0 });
+    expect(defined(chips[0]).params).toEqual({ count: 0 });
   });
 
   it('renders no count at all for a skipped outcome', () => {
@@ -86,7 +87,7 @@ describe('detailChips', () => {
   it('reports expansion as one widened-of-kept chip', () => {
     const chips = detailChips(node('expanded', { count: 4, kept: 12 }));
     expect(keys(chips)).toEqual(['chat.trace.detail.widened']);
-    expect(chips[0].params).toEqual({ count: 4, kept: 12 });
+    expect(defined(chips[0]).params).toEqual({ count: 4, kept: 12 });
   });
 
   it('does not render expansion through the generic kept/count pair', () => {

@@ -30,8 +30,10 @@ interface SummaryExportLabels {
   executiveSummary: string;
   briefSummary: string;
   majorTopics: string;
-  /** Carries a literal `'{participants}'` placeholder — the server substitutes the
-   * already-masked participant names into this translated label template. */
+  /**
+   * Carries a literal `'{participants}'` placeholder — the server substitutes the
+   * already-masked participant names into this translated label template.
+   */
   keyParticipants: string;
   importanceHigh: string;
   importanceMedium: string;
@@ -42,8 +44,10 @@ interface SummaryExportLabels {
   keyDecisions: string;
   speakerAnalysis: string;
   followUpItems: string;
-  /** Fully resolved (provider/model/processing-time already interpolated) — unlike every
-   * other field here, this is not a bare label. */
+  /**
+   * Fully resolved (provider/model/processing-time already interpolated) — unlike every
+   * other field here, this is not a bare label.
+   */
   disclaimer: string;
 }
 

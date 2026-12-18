@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { defined } from '$testMocks/defined';
 
 /**
  * The tag surfaces must mirror in `ar` (RTL). jsdom cannot cascade scoped CSS,
@@ -38,7 +39,7 @@ const PHYSICAL =
 function asymmetricShorthands(style: string): string[] {
   const found: string[] = [];
   for (const m of style.matchAll(/(?<![\w-])(padding|margin)\s*:\s*([^;}]+)/g)) {
-    const parts = m[2].trim().split(/\s+/);
+    const parts = defined(m[2]).trim().split(/\s+/);
     if (parts.length === 4 && parts[1] !== parts[3]) found.push(m[0].trim());
   }
   return found;

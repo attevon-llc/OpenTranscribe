@@ -44,9 +44,10 @@ vi.mock('$stores/locale', () => ({
 
 import { downloadStore } from '$stores/export/downloads';
 import { initDownloadNotifications } from './downloadNotifications';
+import { defined } from '$testMocks/defined';
 
 function lastCall() {
-  return addNotification.mock.calls[addNotification.mock.calls.length - 1][0];
+  return defined(addNotification.mock.calls[addNotification.mock.calls.length - 1])[0];
 }
 
 beforeEach(() => {

@@ -7,6 +7,7 @@ import {
   toggleItem,
   visibleDurationChips,
 } from './filterChips';
+import { defined } from '$testMocks/defined';
 
 const bounds = { min: 30, max: 900 };
 
@@ -21,8 +22,8 @@ describe('toggleItem', () => {
 
 describe('duration chips', () => {
   it('clamps a chip into the real bounds, with null max meaning the upper bound', () => {
-    expect(chipRange(DURATION_CHIPS[0], bounds)).toEqual([60, 600]);
-    expect(chipRange(DURATION_CHIPS[3], bounds)).toEqual([3600, 900]);
+    expect(chipRange(defined(DURATION_CHIPS[0]), bounds)).toEqual([60, 600]);
+    expect(chipRange(defined(DURATION_CHIPS[3]), bounds)).toEqual([3600, 900]);
   });
 
   it('hides chips that cannot match anything in this library (#744)', () => {
@@ -38,7 +39,7 @@ describe('duration chips', () => {
   });
 
   it('marks a chip active only when the range equals its clamped range', () => {
-    const chip = DURATION_CHIPS[0];
+    const chip = defined(DURATION_CHIPS[0]);
     expect(isDurationChipActive(chip, bounds, { min: 60, max: 600 })).toBe(true);
     expect(isDurationChipActive(chip, bounds, { min: 60, max: null })).toBe(false);
   });

@@ -206,8 +206,7 @@ export function mathPending(markdown: string | null | undefined): boolean {
 }
 
 /**
- * Render assistant markdown to sanitized HTML safe for `{@html}`.
- *
+ * Render assistant markdown to sanitized HTML safe for `@html`.
  * @param markdown - Raw model output (may be a partial buffer while streaming).
  * @returns Sanitized HTML. Empty string for empty input.
  */
@@ -273,4 +272,3 @@ export function citationQuery(source: CitationLinkSource): `?${string}` {
 // Time formatting lives ONLY in formatting.ts (see src/lib/utils/CLAUDE.md) —
 // re-exported here so existing chatMarkdown call sites don't need to change.
 export { formatClock } from './formatting';
-export { escapeHtml } from './sanitizeHtml';

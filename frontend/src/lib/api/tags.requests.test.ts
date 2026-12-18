@@ -11,6 +11,7 @@ const transport = vi.hoisted(() => ({
 vi.mock('$lib/axios', () => ({ default: transport }));
 
 import * as tagsApi from './tags';
+import { defined } from '$testMocks/defined';
 
 const TAG = '0f0f0f0f-1111-2222-3333-444444444444';
 const OTHER = '9e9e9e9e-5555-6666-7777-888888888888';
@@ -48,14 +49,14 @@ describe('request bodies', () => {
   it('sends confirm_merge false explicitly when a rename omits it', async () => {
     await tagsApi.renameTag(TAG, { name: 'Roadmap' });
     expect(transport.patch).toHaveBeenCalledTimes(1);
-    const [path, body] = transport.patch.mock.calls[0];
+    const [path, body] = defined(transport.patch.mock.calls[0]);
     expect(path).toBe(`/tags/${TAG}`);
     expect(body).toStrictEqual({ name: 'Roadmap', confirm_merge: false });
   });
 
   it('passes confirm_merge true through when the caller confirms the merge', async () => {
     await tagsApi.renameTag(TAG, { name: 'Roadmap', confirm_merge: true });
-    expect(transport.patch.mock.calls[0][1]).toStrictEqual({
+    expect(defined(transport.patch.mock.calls[0])[1]).toStrictEqual({
       name: 'Roadmap',
       confirm_merge: true,
     });
@@ -74,15 +75,15 @@ describe('request bodies', () => {
 describe('repeated-key query parameters', () => {
   it('asks for the impact with tag_uuids repeated per tag', async () => {
     await tagsApi.getTagImpact([TAG, OTHER]);
-    expect(transport.get.mock.calls[0][0]).toBe('/tags/impact');
+    expect(defined(transport.get.mock.calls[0])[0]).toBe('/tags/impact');
     expect(sentQuery(transport.get)).toBe(`tag_uuids=${TAG}&tag_uuids=${OTHER}`);
   });
 
   it('deletes with tag_uuids repeated per tag and no body', async () => {
     await tagsApi.deleteTags([TAG, OTHER]);
-    expect(transport.delete.mock.calls[0][0]).toBe('/tags');
+    expect(defined(transport.delete.mock.calls[0])[0]).toBe('/tags');
     expect(sentQuery(transport.delete)).toBe(`tag_uuids=${TAG}&tag_uuids=${OTHER}`);
-    expect(Object.keys(transport.delete.mock.calls[0][1]).sort()).toEqual([
+    expect(Object.keys(defined(transport.delete.mock.calls[0])[1]).sort()).toEqual([
       'params',
       'paramsSerializer',
     ]);

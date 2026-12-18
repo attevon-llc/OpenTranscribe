@@ -70,6 +70,32 @@ export default tseslint.config(
     },
   },
   {
+    // Svelte components whose <script> is plain JavaScript: their JSDoc types ARE the type system
+    // (svelte-check reads them), so jsdoc/no-types and the typed check-tag-names of the TypeScript
+    // flavour above, which call a type in a JSDoc tag redundant and which lint:fix enforces by
+    // deleting it, would strip real types. A component converted to lang="ts" leaves this list.
+    files: [
+      'src/components/comments/CommentSection.svelte',
+      'src/components/fileDetail/SpeakerStats.svelte',
+      'src/components/settings/FirstRunWizard.svelte',
+      'src/components/users/UserManagementTable.svelte',
+    ],
+    rules: {
+      ...jsdoc.configs['flat/recommended-typescript'].rules,
+      'jsdoc/no-types': 'off',
+      'jsdoc/check-tag-names': ['warn', { typed: false }],
+      'jsdoc/require-jsdoc': 'off',
+      'jsdoc/require-param': 'off',
+      'jsdoc/require-returns': 'off',
+      'jsdoc/require-param-description': 'off',
+      'jsdoc/require-returns-description': 'off',
+      'jsdoc/require-yields': 'off',
+      'jsdoc/require-property-description': 'off',
+      'jsdoc/reject-any-type': 'off',
+      'jsdoc/reject-function-type': 'off',
+    },
+  },
+  {
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },
     },

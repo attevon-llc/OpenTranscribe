@@ -3,7 +3,7 @@
    * Slim, non-intrusive banner that surfaces real-time connection loss.
    *
    * The WebSocket store reconnects on its own (exponential backoff); this component only
-   * *observes* {@link connectionStatus} and tells the user when live updates are paused so a
+   * observes* {@link connectionStatus} and tells the user when live updates are paused so a
    * silent disconnect doesn't look like a frozen app. Hidden entirely while connected.
    */
   import { connectionStatus, websocketStore } from '$stores/websocket/websocket';

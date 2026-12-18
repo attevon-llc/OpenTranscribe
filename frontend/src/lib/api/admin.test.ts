@@ -16,6 +16,7 @@ vi.mock('$lib/axios', async () =>
   (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
 );
 import { AdminApi } from './admin';
+import { defined } from '$testMocks/defined';
 
 const USER_UUID = '11111111-1111-1111-1111-111111111111';
 
@@ -63,7 +64,7 @@ describe('createUser', () => {
       auth_type: 'oidc',
       password: 'should-not-be-sent',
     });
-    const body = mockInstance.post.mock.calls[0][1];
+    const body = defined(mockInstance.post.mock.calls[0])[1];
     expect(body).not.toHaveProperty('password');
     expect(body).toEqual({
       email: 'b@example.com',
@@ -81,7 +82,7 @@ describe('createUser', () => {
       role: 'user',
       auth_type: 'local',
     });
-    const body = mockInstance.post.mock.calls[0][1];
+    const body = defined(mockInstance.post.mock.calls[0])[1];
     expect(body).not.toHaveProperty('password');
   });
 
@@ -92,7 +93,7 @@ describe('createUser', () => {
       role: 'user',
       auth_type: 'local',
     });
-    expect(mockInstance.post.mock.calls[0][1]).toMatchObject({ is_active: true });
+    expect(defined(mockInstance.post.mock.calls[0])[1]).toMatchObject({ is_active: true });
   });
 
   it('preserves an explicit is_active: false rather than falling back to true', async () => {
@@ -103,7 +104,7 @@ describe('createUser', () => {
       auth_type: 'local',
       is_active: false,
     });
-    expect(mockInstance.post.mock.calls[0][1]).toMatchObject({ is_active: false });
+    expect(defined(mockInstance.post.mock.calls[0])[1]).toMatchObject({ is_active: false });
   });
 
   it('returns the created user row from the server', async () => {
@@ -122,14 +123,14 @@ describe('createUser', () => {
 describe('resetUserPassword', () => {
   it('sends the new password in the body, not as a query param, with forceChange defaulted true', async () => {
     await AdminApi.resetUserPassword(USER_UUID, 'newpass123');
-    const [path, body] = mockInstance.post.mock.calls[0];
+    const [path, body] = defined(mockInstance.post.mock.calls[0]);
     expect(path).toBe(`/admin/users/${USER_UUID}/reset-password`);
     expect(body).toEqual({ new_password: 'newpass123', force_change: true });
   });
 
   it('passes an explicit forceChange: false through', async () => {
     await AdminApi.resetUserPassword(USER_UUID, 'newpass123', false);
-    const [path, body] = mockInstance.post.mock.calls[0];
+    const [path, body] = defined(mockInstance.post.mock.calls[0]);
     expect(path).toBe(`/admin/users/${USER_UUID}/reset-password`);
     expect(body).toEqual({ new_password: 'newpass123', force_change: false });
   });
@@ -185,7 +186,7 @@ describe('getUserSessions', () => {
 describe('changeUserRole', () => {
   it('sends the new role as a query param via PUT', async () => {
     await AdminApi.changeUserRole(USER_UUID, 'admin');
-    const [path, body, config] = mockInstance.put.mock.calls[0];
+    const [path, body, config] = defined(mockInstance.put.mock.calls[0]);
     expect(path).toBe(`/admin/users/${USER_UUID}/role`);
     expect(body).toBeNull();
     expect(config).toEqual({ params: { new_role: 'admin' } });
@@ -341,7 +342,7 @@ describe('exportAuditLogs', () => {
 
   it('sends undefined dates through when omitted', async () => {
     await AdminApi.exportAuditLogs('json');
-    const [path, config] = mockInstance.get.mock.calls[0];
+    const [path, config] = defined(mockInstance.get.mock.calls[0]);
     expect(path).toBe('/admin/audit-logs/export');
     expect(config).toEqual({
       params: { export_format: 'json', start_date: undefined, end_date: undefined },

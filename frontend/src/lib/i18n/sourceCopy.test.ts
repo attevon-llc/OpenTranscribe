@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import en from './locales/en.json';
 import de from './locales/de.json';
+import { defined } from '$testMocks/defined';
 
 const EN = en as Record<string, string>;
 const DE = de as Record<string, string>;
@@ -61,7 +62,7 @@ describe('English source copy (#1220)', () => {
   });
 
   it('does not name a status with a bare adjective', () => {
-    expect(EN['common.orphaned'].split(/\s+/).length).toBeGreaterThan(1);
+    expect(defined(EN['common.orphaned']).split(/\s+/).length).toBeGreaterThan(1);
   });
 
   it('keeps developer vocabulary out of user-facing engine prose', () => {
@@ -126,7 +127,7 @@ describe('English source copy left over from #1220 (#1222)', () => {
   it('carries the same placeholders in every locale for the rewritten keys', () => {
     const placeholders = (v: string) => (v.match(/\{\{\w+\}\}/g) ?? []).sort().join(',');
     for (const key of ['about.legal.licensedUnder', 'about.legal.thirdParty']) {
-      expect(placeholders(DE[key]), key).toBe(placeholders(EN[key]));
+      expect(placeholders(defined(DE[key])), key).toBe(placeholders(defined(EN[key])));
     }
   });
 });

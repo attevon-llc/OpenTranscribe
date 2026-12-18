@@ -8,7 +8,6 @@ import {
   languageName,
   selectableTracks,
   trackOptionLabel,
-  transcribedTrack,
   type AudioStream,
 } from '$lib/fileDetail/audioTracks';
 
@@ -32,14 +31,6 @@ describe('selectableTracks', () => {
     expect(selectableTracks([EN])).toEqual([]);
     expect(selectableTracks(null)).toEqual([]);
     expect(selectableTracks(undefined)).toEqual([]);
-  });
-});
-
-describe('transcribedTrack', () => {
-  it('is the chosen track, else the first', () => {
-    expect(transcribedTrack([EN, PT], 1)).toBe(PT);
-    expect(transcribedTrack([EN, PT], null)).toBe(EN);
-    expect(transcribedTrack(null, 1)).toBeNull();
   });
 });
 

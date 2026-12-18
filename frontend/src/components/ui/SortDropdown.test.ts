@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import SortDropdown, { type SortOption } from './SortDropdown.svelte';
+import { defined } from '$testMocks/defined';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
@@ -114,7 +115,7 @@ describe('SortDropdown: choosing a direction', () => {
     );
 
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect((onChange.mock.calls[0][0] as CustomEvent).detail).toEqual({
+    expect((defined(onChange.mock.calls[0])[0] as CustomEvent).detail).toEqual({
       sortBy: 'upload_time',
       sortOrder: 'asc',
     });
@@ -135,7 +136,7 @@ describe('SortDropdown: choosing a direction', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'gallery.sort.label' }));
     await fireEvent.click(screen.getByText('gallery.sort.filename'));
 
-    expect((onChange.mock.calls[0][0] as CustomEvent).detail).toEqual({
+    expect((defined(onChange.mock.calls[0])[0] as CustomEvent).detail).toEqual({
       sortBy: 'filename',
       sortOrder: 'asc',
     });
@@ -156,7 +157,7 @@ describe('SortDropdown: choosing a direction', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'gallery.sort.label' }));
     await fireEvent.click(screen.getByText('gallery.sort.duration'));
 
-    expect((onChange.mock.calls[0][0] as CustomEvent).detail).toEqual({
+    expect((defined(onChange.mock.calls[0])[0] as CustomEvent).detail).toEqual({
       sortBy: 'duration',
       sortOrder: 'desc',
     });
@@ -178,7 +179,7 @@ describe('SortDropdown: choosing a direction', () => {
     // Click the already-active relevance option again.
     await fireEvent.click(screen.getByText('search.sort.relevance', { selector: '.option-label' }));
 
-    expect((onChange.mock.calls[0][0] as CustomEvent).detail).toEqual({
+    expect((defined(onChange.mock.calls[0])[0] as CustomEvent).detail).toEqual({
       sortBy: 'relevance',
       sortOrder: 'desc',
     });
@@ -199,7 +200,7 @@ describe('SortDropdown: choosing a direction', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'search.sort.label' }));
     await fireEvent.click(screen.getByText('gallery.sort.uploadDate'));
 
-    expect((onChange.mock.calls[0][0] as CustomEvent).detail).toEqual({
+    expect((defined(onChange.mock.calls[0])[0] as CustomEvent).detail).toEqual({
       sortBy: 'upload_time',
       sortOrder: 'desc',
     });

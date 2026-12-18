@@ -10,6 +10,7 @@ import path from 'path';
 import UploadManager from './UploadManager.svelte';
 import { uploadsStore } from '$stores/upload/uploads';
 import type { UploadItem, UploadEvent } from '$lib/services/uploadService';
+import { defined } from '$testMocks/defined';
 
 const captured = vi.hoisted(() => ({ listener: null as ((e: UploadEvent) => void) | null }));
 let current: UploadItem[] = [];
@@ -104,11 +105,12 @@ describe('theme tokens (defects 1 and 3)', () => {
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
   };
   const ratio = (a: string, b: string) => {
-    const [hi, lo] = [lum(hex(a)), lum(hex(b))].sort((x, y) => y - x);
+    const hi = defined([lum(hex(a)), lum(hex(b))].sort((x, y) => y - x)[0]);
+    const lo = defined([lum(hex(a)), lum(hex(b))].sort((x, y) => y - x)[1]);
     return (hi + 0.05) / (lo + 0.05);
   };
   const token = (sel: string, name: string) =>
-    css.slice(css.indexOf(sel)).match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))![1];
+    defined(css.slice(css.indexOf(sel)).match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))?.[1]);
 
   for (const [theme, sel] of [
     ['light', ':root'],

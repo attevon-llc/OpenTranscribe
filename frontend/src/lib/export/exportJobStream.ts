@@ -34,7 +34,7 @@ const KNOWN_REASONS: readonly string[] = [
   'failed',
 ];
 
-export interface ExportJobResult {
+interface ExportJobResult {
   url: string;
   filename: string | null;
   exported: number;

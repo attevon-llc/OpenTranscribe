@@ -18,6 +18,7 @@ vi.mock('$lib/gallery/prefetch', () => ({ prefetchFileDetails: vi.fn(), cancelPr
 
 import SearchResultCard from './SearchResultCard.svelte';
 import { searchHit } from './searchTestFixtures';
+import { defined } from '$testMocks/defined';
 
 describe('SearchResultCard — compact result', () => {
   it('shows the title link, a muted meta line and one snippet, but not speakers, size or tags', () => {
@@ -108,7 +109,7 @@ describe('SearchResultCard — compact result', () => {
     await fireEvent.click(details);
 
     expect(toggleDetails).toHaveBeenCalledTimes(1);
-    expect(toggleDetails.mock.calls[0][0].detail).toBe('file-1');
+    expect(defined(toggleDetails.mock.calls[0])[0].detail).toBe('file-1');
     expect(queryByText('Bob')).toBeNull();
   });
 
@@ -141,7 +142,10 @@ describe('SearchResultCard — play/pause control', () => {
     await fireEvent.click(btn);
 
     expect(togglePlayback).not.toHaveBeenCalled();
-    expect(preview.mock.calls[0][0].detail).toMatchObject({ fileUuid: 'file-1', startTime: 12 });
+    expect(defined(preview.mock.calls[0])[0].detail).toMatchObject({
+      fileUuid: 'file-1',
+      startTime: 12,
+    });
   });
 
   it('playing: shows Pause (pressed) and toggles playback instead of restarting', async () => {
@@ -213,7 +217,7 @@ describe('SearchResultCard — collapsible match list', () => {
     await fireEvent.click(caret);
 
     expect(toggleMatches).toHaveBeenCalledTimes(1);
-    expect(toggleMatches.mock.calls[0][0].detail).toBe('file-1');
+    expect(defined(toggleMatches.mock.calls[0])[0].detail).toBe('file-1');
   });
 
   it('collapsed: no snippets and no "Show more", but the title, details and View transcript stay', () => {

@@ -5,11 +5,10 @@ vi.mock('$lib/axios', () => ({ default: { post: (...args: unknown[]) => post(...
 
 import {
   documentTemplateLabels,
-  requestDocumentExport,
   startDocumentExport,
   type DocumentExportRequest,
 } from './requestDocumentExport';
-import { ExportJobError } from './exportJobStream';
+import { defined } from '$testMocks/defined';
 
 class FakeSource {
   static CLOSED = 2;
@@ -76,43 +75,14 @@ describe('requestDocumentExport (issue #1278)', () => {
 
   it('omits reveal_original unless the reader is viewing the original', async () => {
     await startDocumentExport(REQUEST, factory);
-    expect('reveal_original' in (post.mock.calls[0][1] as object)).toBe(false);
+    expect('reveal_original' in (defined(post.mock.calls[0])[1] as object)).toBe(false);
     await startDocumentExport({ ...REQUEST, showOriginal: true }, factory);
-    expect((post.mock.calls[1][1] as Record<string, unknown>).reveal_original).toBe(true);
+    expect((defined(post.mock.calls[1])[1] as Record<string, unknown>).reveal_original).toBe(true);
   });
 
   it('listens on the stream for the job id the server issued', async () => {
     await startDocumentExport(REQUEST, factory);
     expect(source.jobId).toBe('j'.repeat(64));
-  });
-
-  it('resolves with the presigned URL when the job completes', async () => {
-    const pending = requestDocumentExport(REQUEST, factory);
-    await vi.waitFor(() => expect(source).toBeDefined());
-    source.fire('ready', { url: 'https://s/doc.pdf', filename: 'doc.pdf', exported: 1 });
-    await expect(pending).resolves.toMatchObject({ url: 'https://s/doc.pdf', filename: 'doc.pdf' });
-  });
-
-  it('rejects with the job reason and builds no Blob when the job fails', async () => {
-    const blob = vi.spyOn(globalThis, 'Blob');
-    const pending = requestDocumentExport(REQUEST, factory);
-    await vi.waitFor(() => expect(source).toBeDefined());
-    source.fire('error', { code: 'export_failed', reason: 'redaction_pending', message: 'x' });
-    const error = await pending.catch((e) => e);
-    expect(error).toBeInstanceOf(ExportJobError);
-    expect(error.reason).toBe('redaction_pending');
-    expect(blob).not.toHaveBeenCalled();
-    blob.mockRestore();
-  });
-
-  it('lets a refusal at dispatch (409, 503) reach the caller with no local fallback', async () => {
-    post.mockRejectedValue({ response: { status: 409 } });
-    const blob = vi.spyOn(globalThis, 'Blob');
-    await expect(requestDocumentExport(REQUEST, factory)).rejects.toMatchObject({
-      response: { status: 409 },
-    });
-    expect(blob).not.toHaveBeenCalled();
-    blob.mockRestore();
   });
 });
 

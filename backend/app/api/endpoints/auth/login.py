@@ -322,7 +322,6 @@ def _handle_lockout_check(
     Note:
         Also logs audit events for lockout and login failures.
     """
-
     # Atomic lockout check and record (prevents race conditions - CRITICAL-1 fix)
     lockout_result = check_and_record_attempt(
         lockout_identifier, success=auth_success, exempt_from_lockout=exempt_from_lockout
@@ -384,7 +383,6 @@ def _enforce_concurrent_session_limit(
     Raises:
         HTTPException: 429 when the cap is reached under the ``reject`` policy.
     """
-
     # Lock the USER row first and hold it until the new session is minted (the
     # refresh-token insert commits it). Locking only the existing session rows below
     # could not serialise two sign-ins: neither sees the row the other is about to
@@ -510,6 +508,7 @@ def login_for_access_token(
         request: FastAPI request object (for rate limiting)
         form_data: OAuth2 form data with username and password
         db: Database session
+        response: The outgoing response, for headers and cookies.
 
     Returns:
         Access token and token type

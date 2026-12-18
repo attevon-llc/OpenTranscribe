@@ -8,6 +8,8 @@ Basic Commands:
   status [--fresh [name]]                - Show container status (or a fresh deployment)
   logs [service]                         - View logs (all services by default)
   data-paths                             - Print resolved live data locations (check before deleting!)
+  footprint [set <name>]                 - Show the footprint (OT_FOOTPRINT: tiny, small, standard) or switch it
+  doctor                                 - Read-only checks: Docker, GPU, disk, ports, models, health, files
   test-cleanup (--project P|--fresh N) [--once|--background|--status|--stop] [--dry-run]
                [--interval-minutes N] [--min-age-minutes N]
                                          - Sweep test leftovers (Tier A only) from ONE stack

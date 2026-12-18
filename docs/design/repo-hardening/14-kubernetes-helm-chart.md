@@ -54,8 +54,8 @@ deployment is out of scope for this repository.
   both created by the manager. `.env` carries the rest.
 - Readiness and liveness exist: `/health/ready` and `/health/live` on the API. The production
   API does not migrate on start; `/health/ready` answers 503 until the schema is at head.
-- On the test host `helm` and `kubectl` are installed; `k3d`, `kind`, `kubeconform` and `ct`
-  are not. `trivy` is.
+- On the test host `helm` (4.3.0), `kubectl`, `k3d` (v5.9.0) and `trivy` are installed;
+  `kind`, `kubeconform` and `ct` are not (they run from pinned images).
 - `scripts/test-matrix.sh` holds its legs in one table and fails when a leg and its doc row
   disagree. Its stage 3 is `scripts/release/65-rehearse.sh`, the same script the release runs,
   so a scenario added there is run by both, once.
@@ -109,7 +109,7 @@ ever removed; no process is killed and no other project's container is touched.
 | Step | What it proves | Runs in |
 |---|---|---|
 | 1 Static | `helm lint --strict`; `helm template` for each values file into kubeconform; `values.schema.json` rejects a bad value; `ct lint`; `trivy config` with no high or critical finding; the compose parity check | Pre-commit on chart changes; CI; test-matrix leg 1.11 (legs 1.9 and 1.10 are REL-1's, plan 15) |
-| 2 CPU install | A throwaway k3d cluster; install with `--wait`; upload one short file from the licensed public test corpus through the API; it reaches completed with segments and speakers; search finds it; `helm test`; `helm uninstall` leaves no resource and no volume | Scenario H of the rehearsal; once in development; CI if K8S-1 says the runner allows |
+| 2 CPU install | A throwaway k3d cluster; install with `--wait`; upload one short file from the licensed public test corpus through the API; it reaches completed with segments and speakers; search finds it; `helm test`; `helm uninstall` with the `ci/` values (`persistence.keepOnUninstall: false`) leaves no resource and no volume; with the defaults the data claims are kept on purpose | Scenario H of the rehearsal; once in development; CI if K8S-1 says the runner allows |
 | 3 GPU install | k3d with the NVIDIA runtime image and the device plugin; the same smoke; the engine's health endpoint reports a GPU device and a lease during the job; `nvidia-smi` for the reserved GPU shows the engine process while the job runs | Scenario H of the rehearsal |
 
 **Tools.** Step 1 runs its tools from two pinned images (chart-testing, which carries Helm, and
@@ -118,11 +118,9 @@ CI and a developer run the same versions. Steps 2 and 3 need `k3d`, `kubectl` an
 host at the pinned versions; the scripts check the versions first and stop with exit 3 and the
 install line when one is missing. No script installs a tool.
 
-**Open question for the owner: may the coordinator install the pinned `k3d` on the test host
-before the phase-4 test run?** No work item may install it. Until the answer is yes, steps 2
-and 3 are conditional: step 1 (lint, template, kubeconform, schema) runs regardless and gates
-the chart; the two installs are recorded as not measured, never as a pass, and R8 is not
-proven until they have run once.
+**Closed (K8S-1 F2): `k3d` v5.9.0 is installed on the test host.** No work item installs it.
+Step 1 (lint, template, kubeconform, schema) gates the chart; the two installs are recorded as
+not measured, never as a pass, until they have run once, and R8 is not proven before then.
 
 **GPU selection is by UUID, and it is asserted.**
 

@@ -109,7 +109,7 @@ async def import_transcript(
     data = await file.read(ceiling + 1)
     if len(data) > ceiling:
         raise HTTPException(
-            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status.HTTP_413_CONTENT_TOO_LARGE,
             {
                 "reason_code": ImportReason.TOO_LARGE.value,
                 "message": f"The transcript file is larger than the {ceiling // (1024 * 1024)} MB limit.",

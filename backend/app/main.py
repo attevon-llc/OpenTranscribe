@@ -51,6 +51,7 @@ from app.core.exceptions import SearchIndexError
 from app.core.exceptions import StorageError
 from app.core.logging_config import configure_logging
 from app.core.startup_validation import _validate_production_secrets
+from app.core.tracing import setup_tracing
 from app.core.version import APP_VERSION
 from app.db.keyset import InvalidCursorError
 from app.middleware.audit import AuditMiddleware
@@ -59,6 +60,7 @@ from app.middleware.demo_readonly import DemoReadOnlyMiddleware
 from app.middleware.observability import ObservabilityMiddleware
 from app.middleware.request_deadline import RequestDeadlineMiddleware
 from app.middleware.robots import RobotsHeaderMiddleware
+from app.middleware.tracing import instrument_app
 from app.middleware.upload_limit import UploadBodyLimitMiddleware
 from app.services.holds.hold_guard import HoldRefusedError
 from app.startup.maintenance import _apply_derived_cache_policy
@@ -387,6 +389,10 @@ if settings.DEMO_MODE:
 # call_next on the shared scope) after call_next returns. Do NOT "fix" the
 # order by reordering these calls.
 app.add_middleware(ObservabilityMiddleware)
+
+# Tracing (off unless TRACING_ENABLED): the server span wraps the whole stack, so it goes last.
+if setup_tracing("opentranscribe-backend"):
+    instrument_app(app)
 
 
 # Global handler for the application exception hierarchy.

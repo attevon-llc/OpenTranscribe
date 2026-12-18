@@ -38,6 +38,7 @@ CONFIG = 'scripts/guards/config/yamllint.yaml'
 _FINDING = re.compile(r'^(?P<path>.+?):\d+:\d+: \[(?:error|warning)\] .*\((?P<rule>[a-z-]+)\)$')
 _SYNTAX = re.compile(r'^(?P<path>.+?):\d+:\d+: \[error\] syntax error: ')
 _VERSION = re.compile(r'yamllint (?P<v>\d+\.\d+\.\d+)')
+_HELM_TEMPLATE = re.compile(r'^deploy/helm/[^/]+/templates/')
 
 
 def tool_version(tool: str) -> str:
@@ -79,7 +80,9 @@ def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
         text=True,
         check=True,
     ).stdout.split('\0')
-    files = [f for f in tracked if f and (root / f).is_file()]
+    # Helm chart templates are Go templates that render to YAML, not YAML: yamllint reads
+    # `{{ ... }}` as a syntax error. The chart is linted by `helm lint --strict` (hook helm-lint).
+    files = [f for f in tracked if f and (root / f).is_file() and not _HELM_TEMPLATE.match(f)]
     if not files:
         msg = f'no tracked YAML under {root}'
         raise bl.ScanError(msg)

@@ -115,6 +115,12 @@ else
     bump_die "npm not found — package-lock.json carries the version twice and must be regenerated"
 fi
 
+# 4b. The Helm chart's appVersion (image tags are vX.Y.Z, so it carries VERSION as written)
+if [[ -f deploy/helm/opentranscribe/Chart.yaml ]]; then
+    sed -i -E "s|^appVersion:.*|appVersion: \"${VERSION}\"|" deploy/helm/opentranscribe/Chart.yaml
+    tag_ok "deploy/helm/opentranscribe/Chart.yaml (appVersion)"
+fi
+
 # 5. CHANGELOG.md — promote [Unreleased] and open a fresh one
 if grep -q '^## \[Unreleased\]' CHANGELOG.md; then
     python3 - "$SEMVER" <<'PY'
@@ -191,6 +197,7 @@ fi
 # snapshot — a criterion that measures a write nobody keeps.
 git add VERSION pyproject.toml frontend/package.json frontend/package-lock.json CHANGELOG.md \
     docs-site/src/data/roadmap.json
+if [[ -f deploy/helm/opentranscribe/Chart.yaml ]]; then git add deploy/helm/opentranscribe/Chart.yaml; fi
 git commit -m "chore(release): bump version to ${SEMVER}
 
 Written by scripts/release/20-bump.sh across every version source:

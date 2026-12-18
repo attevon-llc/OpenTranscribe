@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Ratchet guard: mypy over the tooling packages under ``scripts/`` may not gain errors.
+"""Ratchet guard: mypy over every Python file under ``scripts/`` may not gain errors.
 
 The mypy pre-commit hook only sees ``backend/``; the guards, shared libraries and audit tooling
 that decide whether a commit may land were never type-checked. This runs the pinned mypy with the
-repo config over ``scripts/{guards,lib,ops/model_download,dev/cleanup_test_data}`` (the ones
-that exist) and ratchets the ``path::error-code`` counts against
+repo config over all of ``scripts/`` and ratchets the ``path::error-code`` counts against
 ``baselines/scripts_mypy.txt``. The baseline only shrinks (``--tighten``); a mypy crash or a
 version other than the ``backend/requirements-dev.txt`` pin exits 2.
 
@@ -49,7 +48,7 @@ def _mypy_env(root: Path) -> dict[str, str]:
 
 
 def scripts_errors(root: Path) -> dict[str, int]:
-    """Run mypy over the existing tooling packages; ``path::code`` -> error count."""
+    """Run mypy over ``scripts/``; ``path::code`` -> error count."""
     hidden.check_mypy_version(root)
     targets = [f'scripts/{p}' for p in PACKAGES if (root / 'scripts' / p).is_dir()]
     if not targets:

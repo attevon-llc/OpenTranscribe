@@ -84,13 +84,13 @@ def test_llm_connection(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Test connection to LLM provider without saving settings.
-    If config_id is provided and no api_key, will use the stored API key from that config.
-    Only the caller's OWN config lends its key here: this request carries a
-    caller-chosen ``base_url``, so a shared config's key would go wherever the caller
-    pointed it. Users of a shared config test it with ``/test-config/{uuid}``, which
-    dials the endpoint stored on the config.
+    """Test connection to LLM provider without saving settings.
+
+    If config_id is provided and no api_key, will use the stored API key from that config. Only
+    the caller's OWN config lends its key here: this request carries a caller-chosen
+    ``base_url``, so a shared config's key would go wherever the caller pointed it. Users of a
+    shared config test it with ``/test-config/{uuid}``, which dials the endpoint stored on the
+    config.
 
     Rate-limited (issue #676): this handler makes a server-side outbound request to a
     caller-supplied ``base_url`` and sits behind ``get_current_active_user``, not an
@@ -252,9 +252,7 @@ def test_active_configuration(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    Test connection using current user's active LLM configuration
-    """
+    """Test connection using current user's active LLM configuration."""
     current_user = ctx.user
     # Get active configuration
     active_setting = find_user_setting(db, current_user.id, "active_llm_config_id")
@@ -300,9 +298,7 @@ def test_specific_configuration(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    Test connection for a specific LLM configuration
-    """
+    """Test connection for a specific LLM configuration."""
     current_user = ctx.user
     user_config = _get_accessible_config(db, config_uuid, ctx)
 

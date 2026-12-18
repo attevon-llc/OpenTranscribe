@@ -84,17 +84,23 @@ class StorageOrphanReport(BaseModel):
 
 
 class StorageSweepLastRun(BaseModel):
+    """Summary of the last storage-integrity sweep."""
+
     timestamp: float
     duration_seconds: float
     results: StorageOrphanReport
 
 
 class StorageSweepStatus(BaseModel):
+    """Current state of the storage-integrity sweep."""
+
     running: bool
     last_run: StorageSweepLastRun | None = None
 
 
 class StorageSweepStarted(BaseModel):
+    """Acknowledgement of a started storage-integrity sweep."""
+
     status: str
     task_id: str | None = None
     force: bool = False

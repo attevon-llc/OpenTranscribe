@@ -159,7 +159,7 @@ def get_comments_for_file(
     file_ref = media_file_id or media_file_uuid
     if not file_ref:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Query parameter 'media_file_id' is required",
         )
     media_file = _check_file_access(

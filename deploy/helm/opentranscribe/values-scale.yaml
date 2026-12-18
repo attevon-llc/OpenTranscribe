@@ -1,0 +1,14 @@
+---
+# The `scale` footprint: more API, web and worker pods. Needs ReadWriteMany storage for the
+# shared claims (sharedStorage.accessMode stays "ReadWriteMany"). Layer it over a values file:
+#   helm install ot . -f my-values.yaml -f values-scale.yaml
+replicas:
+  api: "3"
+  frontend: "2"
+  workerGpu: "2"
+  workerDownload: "2"
+  workerCpu: "3"
+  workerRedaction: "2"
+  workerCloudAsr: "2"
+  workerNlp: "2"
+  workerEmbedding: "2"

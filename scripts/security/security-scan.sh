@@ -20,7 +20,7 @@ REPO_ENGINE="${DOCKERHUB_USERNAME}/opentranscribe-engine"
 SCAN_TARGET="${1:-all}"
 OUTPUT_DIR="${OUTPUT_DIR:-./security/reports}"
 SEVERITY_THRESHOLD="${SEVERITY_THRESHOLD:-MEDIUM}"
-FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-true}"
+FAIL_ON_FIXABLE_HIGH="${FAIL_ON_FIXABLE_HIGH:-true}"
 
 # scripts/ (this file's parent folder), so the helpers under scripts/lib/ resolve regardless of the
 # caller's cwd (the release pipeline invokes it from the repo root, docker-build-push.sh from
@@ -630,10 +630,10 @@ scan_component() {
     if [ "${exit_code}" -lt "${EXIT_COULD_NOT_SCAN}" ]; then
         jq -n --arg exit_code "${exit_code}" \
             --arg severity_threshold "${SEVERITY_THRESHOLD}" \
-            --arg fail_on_critical "${FAIL_ON_CRITICAL}" \
+            --arg fail_on_fixable_high "${FAIL_ON_FIXABLE_HIGH}" \
             --arg trivy_db "$(trivy_db_version)" \
             --arg grype_db "$(grype_db_version)" --arg policy_sha "$(scan_policy_sha)" \
-            '{exit_code: $exit_code, severity_threshold: $severity_threshold, fail_on_critical: $fail_on_critical, trivy_db_updated_at: $trivy_db, grype_db_built: $grype_db, policy_sha: $policy_sha}' \
+            '{exit_code: $exit_code, severity_threshold: $severity_threshold, fail_on_fixable_high: $fail_on_fixable_high, trivy_db_updated_at: $trivy_db, grype_db_built: $grype_db, policy_sha: $policy_sha}' \
             >"${OUTPUT_DIR}/${label}-scan-verdict.json" 2>/dev/null ||
             print_warning "${label}: could not write scan-verdict.json -- a future run will re-scan rather than reuse"
     fi
@@ -695,7 +695,7 @@ Exit codes:
 Environment Variables:
     OUTPUT_DIR              Report output directory (default: ./security/reports)
     SEVERITY_THRESHOLD      Minimum severity to report (default: MEDIUM)
-    FAIL_ON_CRITICAL        Fail on HIGH and CRITICAL findings that have a published fix (default: true)
+    FAIL_ON_FIXABLE_HIGH        Fail on HIGH and CRITICAL findings that have a published fix (default: true)
     DOCKERHUB_USERNAME      Docker Hub username (default: davidamacey)
     IMAGE_TAG               Image tag to scan (default: latest). Set to a
                             release-candidate tag like 0.4.0 to scan a
@@ -713,7 +713,7 @@ Examples:
     # Scan a release-candidate tag before pushing (the release pipeline's
     # scan stage, scripts/release/50-scan.sh, does this for you):
     IMAGE_TAG=0.4.0 $0 all
-    FAIL_ON_CRITICAL=false $0 backend
+    FAIL_ON_FIXABLE_HIGH=false $0 backend
 
 Reports:
     All reports are saved to \${OUTPUT_DIR}/ with multiple formats:
@@ -774,7 +774,7 @@ main() {
     print_header "OpenTranscribe Security Scanner"
     print_info "Output directory: ${OUTPUT_DIR}"
     print_info "Severity threshold: ${SEVERITY_THRESHOLD}"
-    print_info "Fail on critical: ${FAIL_ON_CRITICAL}"
+    print_info "Fail on fixable HIGH: ${FAIL_ON_FIXABLE_HIGH}"
     echo ""
 
     case "${SCAN_TARGET}" in

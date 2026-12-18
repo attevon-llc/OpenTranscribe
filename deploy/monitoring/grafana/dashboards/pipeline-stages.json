@@ -372,6 +372,55 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "type": "row",
+      "title": "Traces",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 27
+      },
+      "id": 103,
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Slow jobs (traces over 30 s)",
+      "description": "Backend traces slower than 30 s from the Jaeger store of the monitoring profile (TRACING_ENABLED=true). Click a trace ID to open its API, task, engine-stage and database spans. Empty while tracing is off.",
+      "datasource": {
+        "type": "jaeger",
+        "uid": "jaeger"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "id": 7,
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "jaeger",
+            "uid": "jaeger"
+          },
+          "queryType": "search",
+          "service": "opentranscribe-backend",
+          "minDuration": "30s",
+          "limit": 20,
+          "refId": "A"
+        }
+      ]
     }
   ],
   "refresh": "30s",

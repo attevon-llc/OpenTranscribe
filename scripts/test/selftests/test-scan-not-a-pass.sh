@@ -632,7 +632,7 @@ scan_run() {
         set +u
         rm -rf "$SCAN_OUT" && mkdir -p "$SCAN_OUT"
         cd "$REPO_ROOT" || exit 99
-        export OUTPUT_DIR="$SCAN_OUT" FAIL_ON_CRITICAL=true
+        export OUTPUT_DIR="$SCAN_OUT" FAIL_ON_FIXABLE_HIGH=true
         "$fn" >"$TMP_ROOT/scan-case.out" 2>&1
     )
 }

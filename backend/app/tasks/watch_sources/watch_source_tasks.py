@@ -18,13 +18,14 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import os
 import shutil
 import time
 import uuid as uuid_pkg
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from pathlib import Path
+from pathlib import PurePosixPath
 from typing import Any
 
 from redis.exceptions import RedisError
@@ -504,7 +505,8 @@ def stitch_and_import(
         # when they already add up past the tenant's ceiling.
         TransferBudget(max_bytes).check_declared(sum(fi.size for fi in file_infos))
         stitched_name = multipart.generate_stitched_filename(base_name, extension)
-        first_dir = os.path.dirname(file_infos[0].path)
+        first_parent = PurePosixPath(file_infos[0].path).parent
+        first_dir = "" if str(first_parent) == "." else str(first_parent)
         stitched_remote = (first_dir + "/" if first_dir else "") + stitched_name
 
         writeback_failed = False
@@ -541,7 +543,7 @@ def stitch_and_import(
                     watch_source_id=source.id,
                     remote_path=stitched_remote,
                     filename=stitched_name,
-                    file_size=os.path.getsize(stitched_path),
+                    file_size=Path(stitched_path).stat().st_size,
                     status="importing",
                     part_group=base_name,
                 )
@@ -587,13 +589,13 @@ def stitch_and_import(
         logger.exception("stitch_and_import failed for source %s group %s", source_id, base_name)
         return {"status": "error", "error": str(e)}
     finally:
-        if stitched_path and os.path.exists(stitched_path):
+        if stitched_path:
             with contextlib.suppress(OSError):
-                os.remove(stitched_path)
+                Path(stitched_path).unlink(missing_ok=True)
         # The staged copies on the scratch volume; the local originals are never touched.
         for p in staged_parts:
             with contextlib.suppress(OSError):
-                os.remove(p)
+                Path(p).unlink()
 
 
 # --------------------------------------------------------------------------- #

@@ -30,7 +30,7 @@ SCRIPT_DIR="{ROOT / "scripts"}"
 . "{LIB}/scan-verdict.sh"
 . "{LIB}/scan-trivy.sh"
 . "{LIB}/scan-grype.sh"
-FAIL_ON_CRITICAL=true; SEVERITY_THRESHOLD=MEDIUM
+FAIL_ON_FIXABLE_HIGH=true; SEVERITY_THRESHOLD=MEDIUM
 """
 
 
@@ -131,9 +131,37 @@ def test_a_scanner_that_fails_is_could_not_scan_not_clean(tmp_path: Path) -> Non
     assert _run(tmp_path, "grype", None, _grype_call()) == 2
 
 
-def test_the_ci_action_gates_on_fixable_high_and_critical() -> None:
-    action = (ROOT / ".github" / "actions" / "trivy-report-gate" / "action.yml").read_text("utf-8")
-    gate = action[action.index("name: Fail on") :]
-    assert 'severity: "CRITICAL,HIGH"' in gate
-    assert "ignore-unfixed: true" in gate
-    assert 'exit-code: "1"' in gate
+def test_ci_scans_each_image_once_and_the_script_holds_the_gate() -> None:
+    """One Trivy scan per image: the SARIF is converted from the script's own JSON report.
+
+    Docs: ``trivy convert --format sarif RESULT_JSON``
+    (https://trivy.dev/docs/latest/guide/references/configuration/cli/trivy_convert/).
+    """
+    root = ROOT / ".github"
+    action = (root / "actions" / "trivy-report-gate" / "action.yml").read_text("utf-8")
+    workflow = (root / "workflows" / "security-scan.yml").read_text("utf-8")
+    assert "image-ref" not in action + workflow, "a Trivy action scan of the image"
+    assert "aquasecurity/trivy-action" not in action
+    assert "trivy convert" in action
+    assert "--format sarif" in action
+    assert "exit-code" not in action, "the gate decision stays in security-scan.sh"
+    scan = workflow.index('./scripts/security/security-scan.sh "$COMPONENT"')
+    assert scan < workflow.index("uses: ./.github/actions/trivy-report-gate")
+
+
+def _repo_scan_gates() -> list[str]:
+    """The ``dependency-scan`` steps that fail the job (``exit-code: "1"``), one text per step."""
+    wf = (ROOT / ".github" / "workflows" / "security-scan.yml").read_text("utf-8")
+    job = wf[wf.index("\n  dependency-scan:") : wf.index("\n  dependency-audit:")]
+    steps = job.split("\n      - name:")[1:]
+    return [s for s in steps if 'exit-code: "1"' in s]
+
+
+def test_the_repo_scan_gates_on_fixable_high_and_critical() -> None:
+    """trivy-action README: ``severity`` picks the findings, ``ignore-unfixed`` drops unfixed ones."""
+    gates = _repo_scan_gates()
+    assert len(gates) == 2, "expected one fs gate and one config gate"
+    for gate in gates:
+        assert 'severity: "CRITICAL,HIGH"' in gate, gate
+    fs_gate = next(g for g in gates if 'scan-type: "fs"' in g)
+    assert "ignore-unfixed: true" in fs_gate

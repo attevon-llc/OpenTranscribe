@@ -150,7 +150,7 @@ for component in "${components[@]}"; do
     done
     (
         SCAN_SOURCE=local \
-            FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-true}" \
+            FAIL_ON_FIXABLE_HIGH="${FAIL_ON_FIXABLE_HIGH:-true}" \
             OUTPUT_DIR="$OUT_DIR" \
             IMAGE_TAG="$VERSION" \
             exec env "${SCAN_LEG_ENV[@]}" ./scripts/security/security-scan.sh "$component"

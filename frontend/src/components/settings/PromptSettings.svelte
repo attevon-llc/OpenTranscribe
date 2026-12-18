@@ -1,18 +1,9 @@
 <script lang="ts">
-  import '$components/ui/tag-pill.css';
-  import FormField from '$components/ui/FormField.svelte';
-  import Toggle from '$components/ui/Toggle.svelte';
-  import ActivateIcon from '$components/ui/ActivateIcon.svelte';
-  import MenuIcon from '$components/ui/MenuIcon.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount } from 'svelte';
   import { PromptsApi, type SummaryPrompt } from '$lib/api/prompts';
-  import BaseModal from '$components/ui/BaseModal.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/ui/confirmDialog';
-  import Spinner from '$components/ui/Spinner.svelte';
-  import TagInput from '$components/ui/TagInput.svelte';
-  import PromptCopyButton from './PromptCopyButton.svelte';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
@@ -34,6 +25,9 @@
   } from '$lib/settings/promptForm';
   import { withShareState } from '$lib/settings/shareState';
   import EmptyState from '$components/ui/EmptyState.svelte';
+  import PromptCardList from './prompts/PromptCardList.svelte';
+  import PromptFormModal from './prompts/PromptFormModal.svelte';
+  import PromptViewModal from './prompts/PromptViewModal.svelte';
 
   export let onSettingsChange: (() => void) | null = null;
 
@@ -49,8 +43,7 @@
   let showCreateForm = false;
   let editingPrompt: SummaryPrompt | null = null;
 
-  // View prompt modal
-  let showViewModal = false;
+  // The prompt open in the view modal, or null.
   let viewingPrompt: SummaryPrompt | null = null;
 
   // Shared prompts
@@ -84,16 +77,6 @@
     { value: 'qa_panel', label: $t('prompts.contentTypeQaPanel') },
     { value: 'speaker_identification', label: $t('prompts.contentTypeSpeakerIdentification') },
   ];
-
-  // A prompt card shows its type by label; an unknown type keeps its code, an empty one is general.
-  // `types` is passed in so the template re-renders when a language switch rebuilds `contentTypes`.
-  function contentTypeLabel(
-    code: string | null | undefined,
-    types: { value: string; label: string }[]
-  ): string {
-    const value = code || 'general';
-    return types.find((c) => c.value === value)?.label ?? value;
-  }
 
   onMount(async () => {
     await loadData();
@@ -368,11 +351,9 @@
 
   function viewPrompt(prompt: SummaryPrompt) {
     viewingPrompt = prompt;
-    showViewModal = true;
   }
 
   function closeViewModal() {
-    showViewModal = false;
     viewingPrompt = null;
   }
 
@@ -380,83 +361,7 @@
 
   // Track form changes for dirty state (tags is an array, so JSON compare works)
   $: isDirty = isPromptFormDirty(formData, originalFormData);
-
-  // Function to prevent native tooltip flicker and position tooltip
-  function removeTitle(event: MouseEvent) {
-    const target = event.target as Element | null;
-    // Remove title attribute to prevent native tooltip
-    if (target?.hasAttribute('title')) {
-      target.removeAttribute('title');
-    }
-    // Check parent elements too
-    const element = target?.closest('[title]');
-    if (element) {
-      element.removeAttribute('title');
-    }
-
-    // Position the tooltip dynamically
-    const tooltip = target?.closest('.info-tooltip');
-    if (!(tooltip instanceof HTMLElement)) return;
-    const rect = tooltip.getBoundingClientRect();
-
-    tooltip.style.setProperty('--tooltip-left', `${rect.left + rect.width / 2}px`);
-    tooltip.style.setProperty('--tooltip-top', `${rect.bottom}px`);
-  }
 </script>
-
-{#snippet activateControl(prompt: SummaryPrompt)}
-  {#if selectedPromptId === prompt.uuid}
-    <div class="config-status currently-active">
-      <div class="status-indicator">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <polyline points="20,6 9,17 4,12" />
-        </svg>
-      </div>
-      <span class="status-text">{$t('prompts.currentlyActive')}</span>
-    </div>
-  {:else}
-    <button
-      class="btn btn-success activate-button"
-      on:click={() => setActivePrompt(prompt.uuid)}
-      disabled={saving}
-      title={$t('prompts.makeActive')}
-    >
-      <ActivateIcon strokeLinecap="round" />
-      {$t('prompts.activate')}
-    </button>
-  {/if}
-{/snippet}
-
-{#snippet viewButton(prompt: SummaryPrompt)}
-  <button
-    class="btn btn-secondary view-button"
-    on:click={() => viewPrompt(prompt)}
-    title={$t('prompts.viewPrompt')}
-  >
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  </button>
-{/snippet}
 
 <div class="prompt-settings provider-panel">
   {#if loading}
@@ -483,57 +388,15 @@
           </h4>
         </div>
 
-        <div class="config-list">
-          {#each systemPrompts as prompt (prompt.uuid)}
-            <div class="config-item" class:active={selectedPromptId === prompt.uuid}>
-              <div class="config-info">
-                <div class="config-name">
-                  {prompt.name}
-                  <span
-                    class="info-tooltip"
-                    role="tooltip"
-                    data-tooltip={$t('prompts.systemPromptTooltip')}
-                    on:mouseenter={removeTitle}
-                  >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <circle cx="12" cy="12" r="10" />
-                      <path d="M12 16v-4" />
-                      <path d="M12 8h.01" />
-                    </svg>
-                  </span>
-                </div>
-                <div class="config-provider">
-                  {contentTypeLabel(prompt.content_type, contentTypes)}
-                </div>
-                {#if prompt.description}
-                  <div class="config-url">{prompt.description}</div>
-                {/if}
-                {#if prompt.linked_collections && prompt.linked_collections.length > 0}
-                  <div class="linked-collections">
-                    <span class="linked-label">{$t('prompts.usedByCollections')}:</span>
-                    {#each prompt.linked_collections as col (col.uuid)}
-                      <span class="collection-tag">{col.name}</span>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
-              <div class="prompt-actions">
-                {@render activateControl(prompt)}
-
-                {@render viewButton(prompt)}
-              </div>
-            </div>
-          {/each}
-        </div>
+        <PromptCardList
+          variant="system"
+          prompts={systemPrompts}
+          {selectedPromptId}
+          {saving}
+          {contentTypes}
+          onActivate={setActivePrompt}
+          onView={viewPrompt}
+        />
       </div>
     {/if}
 
@@ -584,101 +447,18 @@
       </div>
 
       {#if userPrompts.length > 0}
-        <div class="config-list">
-          {#each userPrompts as prompt (prompt.uuid)}
-            <div class="config-item" class:active={selectedPromptId === prompt.uuid}>
-              <div class="config-info">
-                <div class="config-name">
-                  {prompt.name}
-                  {#if prompt.is_shared}<span class="share-badge">{$t('prompts.shared')}</span>{/if}
-                </div>
-                <div class="config-provider">
-                  {contentTypeLabel(prompt.content_type, contentTypes)}
-                </div>
-                {#if prompt.description}
-                  <div class="config-url">{prompt.description}</div>
-                {/if}
-                {#if prompt.tags && prompt.tags.length > 0}
-                  <div class="tag-pills">
-                    {#each prompt.tags as tag, i (i)}
-                      <span class="tag-pill">{tag}</span>
-                    {/each}
-                  </div>
-                {/if}
-                {#if prompt.linked_collections && prompt.linked_collections.length > 0}
-                  <div class="linked-collections">
-                    <span class="linked-label">{$t('prompts.usedByCollections')}:</span>
-                    {#each prompt.linked_collections as col (col.uuid)}
-                      <span class="collection-tag">{col.name}</span>
-                    {/each}
-                  </div>
-                {/if}
-                <div class="provider-share-row">
-                  <div class="toggle-label">
-                    <Toggle
-                      id="share-prompt-{prompt.uuid}"
-                      checked={!!prompt.is_shared}
-                      onchange={() => handleShareToggle(prompt)}
-                      disabled={saving}
-                    />
-                    <label class="toggle-text" for="share-prompt-{prompt.uuid}">
-                      {$t('prompts.shareGlobally')}
-                    </label>
-                  </div>
-                </div>
-              </div>
-              <div class="prompt-actions">
-                {@render activateControl(prompt)}
-
-                {@render viewButton(prompt)}
-                <button
-                  class="btn btn-secondary edit-button"
-                  on:click={() => openEditForm(prompt)}
-                  disabled={saving}
-                  title={$t('prompts.editPrompt')}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                    <path d="m18.5 2.5 a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                  </svg>
-                </button>
-                <button
-                  class="btn btn-danger-outline delete-config-button"
-                  on:click={() => confirmDeletePrompt(prompt)}
-                  disabled={saving}
-                  title={`Delete prompt: ${prompt.name}`}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <polyline points="3,6 5,6 21,6" />
-                    <path
-                      d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"
-                    />
-                    <line x1="10" y1="11" x2="10" y2="17" />
-                    <line x1="14" y1="11" x2="14" y2="17" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          {/each}
-        </div>
+        <PromptCardList
+          variant="own"
+          prompts={userPrompts}
+          {selectedPromptId}
+          {saving}
+          {contentTypes}
+          onActivate={setActivePrompt}
+          onView={viewPrompt}
+          onEdit={openEditForm}
+          onDelete={confirmDeletePrompt}
+          onShareToggle={handleShareToggle}
+        />
       {:else}
         <EmptyState
           bordered
@@ -749,269 +529,33 @@
           </h4>
         </div>
 
-        <div class="config-list">
-          {#each sharedPrompts as prompt (prompt.uuid)}
-            <div class="config-item shared" class:active={selectedPromptId === prompt.uuid}>
-              <div class="config-info">
-                <div class="config-name">
-                  {prompt.name}
-                  <span class="share-badge">{$t('prompts.shared')}</span>
-                  {#if prompt.author_role === 'admin' || prompt.author_role === 'super_admin'}
-                    <span class="admin-badge">{$t('settings.sharing.adminBadge')}</span>
-                  {/if}
-                </div>
-                <div class="config-provider">
-                  {contentTypeLabel(prompt.content_type, contentTypes)}
-                </div>
-                {#if prompt.description}
-                  <div class="config-url">{prompt.description}</div>
-                {/if}
-                {#if prompt.tags && prompt.tags.length > 0}
-                  <div class="tag-pills">
-                    {#each prompt.tags as tag, i (i)}
-                      <span class="tag-pill">{tag}</span>
-                    {/each}
-                  </div>
-                {/if}
-                {#if prompt.author_name}
-                  <div class="shared-by">
-                    {$t('prompts.sharedBy', { name: prompt.author_name })}
-                  </div>
-                {/if}
-                {#if prompt.shared_by_name && prompt.shared_by_name !== prompt.author_name}
-                  <div class="shared-by">
-                    {$t('prompts.sharedByAttribution', { admin: prompt.shared_by_name })}
-                  </div>
-                {/if}
-              </div>
-              <div class="prompt-actions">
-                {@render activateControl(prompt)}
-
-                <button
-                  class="btn btn-secondary clone-button"
-                  on:click={() => handleClone(prompt)}
-                  disabled={saving}
-                  title={$t('prompts.clone')}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                  </svg>
-                  {$t('prompts.clone')}
-                </button>
-
-                {@render viewButton(prompt)}
-              </div>
-            </div>
-          {/each}
-        </div>
+        <PromptCardList
+          variant="shared"
+          prompts={sharedPrompts}
+          {selectedPromptId}
+          {saving}
+          {contentTypes}
+          onActivate={setActivePrompt}
+          onView={viewPrompt}
+          onClone={handleClone}
+        />
       </div>
     {/if}
   {/if}
 
-  <!-- Create/Edit Form Modal -->
-  <BaseModal isOpen={showCreateForm} onClose={() => closeForm()} size="md">
-    <svelte:fragment slot="header">
-      <h2 class="modal-title">
-        {editingPrompt ? $t('prompts.editExisting') : $t('prompts.createNew')}
-      </h2>
-      {#if isDirty}
-        <span
-          class="unsaved-dot"
-          role="img"
-          aria-label={$t('prompts.unsavedChanges')}
-          title={$t('prompts.unsavedChanges')}
-        >
-          <MenuIcon name="dot" size={10} />
-        </span>
-      {/if}
-    </svelte:fragment>
-    <form id="prompt-form" on:submit|preventDefault={savePrompt} class="prompt-form">
-      <FormField id="name" label={$t('prompts.promptName')}>
-        <input
-          type="text"
-          id="name"
-          bind:value={formData.name}
-          disabled={saving}
-          class="form-control"
-          placeholder={$t('prompts.promptNamePlaceholder')}
-          required
-        />
-      </FormField>
+  <PromptFormModal
+    isOpen={showCreateForm}
+    {editingPrompt}
+    bind:formData
+    {saving}
+    {isDirty}
+    {isFormValid}
+    {contentTypes}
+    onSubmit={savePrompt}
+    onClose={() => closeForm()}
+  />
 
-      <FormField id="content_type" label={$t('prompts.contentType')}>
-        <select
-          id="content_type"
-          bind:value={formData.content_type}
-          disabled={saving}
-          class="form-control"
-        >
-          {#each contentTypes as type (type.value)}
-            <option value={type.value}>{type.label}</option>
-          {/each}
-        </select>
-      </FormField>
-
-      <FormField id="description" label={$t('common.description')}>
-        <input
-          type="text"
-          id="description"
-          bind:value={formData.description}
-          disabled={saving}
-          class="form-control"
-          placeholder={$t('prompts.descriptionPlaceholder')}
-        />
-      </FormField>
-
-      <FormField id="tags" label={$t('prompts.tags')} hint={$t('prompts.tagsHelp')} let:describedby>
-        <TagInput
-          id="tags"
-          {describedby}
-          bind:tags={formData.tags}
-          placeholder={$t('prompts.tagsPlaceholder')}
-          disabled={saving}
-        />
-      </FormField>
-
-      <!-- Share with all users -->
-      <div class="provider-share-row">
-        <div class="toggle-label">
-          <Toggle
-            id="promptsettings-toggle-1"
-            checked={formData.is_shared}
-            onchange={(v) => (formData.is_shared = v)}
-            disabled={saving}
-          />
-          <label class="toggle-text" for="promptsettings-toggle-1">
-            {$t('prompts.shareGlobally')}
-          </label>
-        </div>
-      </div>
-
-      <FormField
-        id="prompt_text"
-        label={$t('prompts.promptText')}
-        labelSize="sm"
-        hint={$t('prompts.promptTextHelp')}
-        let:describedby
-      >
-        <svelte:fragment slot="label-after">
-          {#if formData.prompt_text.trim()}
-            <PromptCopyButton text={formData.prompt_text} />
-          {/if}
-        </svelte:fragment>
-        <textarea
-          id="prompt_text"
-          aria-describedby={describedby}
-          bind:value={formData.prompt_text}
-          disabled={saving}
-          class="form-control textarea"
-          rows="8"
-          placeholder={$t('prompts.promptTextPlaceholder')}
-          required></textarea>
-        <div class="llm-hint">
-          <strong>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="tip-icon"
-            >
-              <circle cx="12" cy="12" r="5"></circle>
-              <line x1="12" y1="1" x2="12" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="23"></line>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-              <line x1="1" y1="12" x2="3" y2="12"></line>
-              <line x1="21" y1="12" x2="23" y2="12"></line>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-            </svg>
-            {$t('prompts.llmTip')}
-          </strong>
-          {$t('prompts.llmTipText')}
-        </div>
-      </FormField>
-    </form>
-    <svelte:fragment slot="footer">
-      <button
-        type="button"
-        class="btn btn-secondary"
-        on:click={() => closeForm()}
-        disabled={saving}
-      >
-        {$t('prompts.cancel')}
-      </button>
-      <button
-        type="submit"
-        form="prompt-form"
-        class="btn btn-primary"
-        disabled={saving || !isFormValid}
-      >
-        {#if saving}<Spinner size="small" color="white" />{/if}
-        {editingPrompt ? $t('prompts.updatePrompt') : $t('prompts.createPromptBtn')}
-      </button>
-    </svelte:fragment>
-  </BaseModal>
-
-  <!-- View Prompt Modal -->
-  <BaseModal
-    isOpen={showViewModal && !!viewingPrompt}
-    title={viewingPrompt?.name ?? ''}
-    onClose={closeViewModal}
-    size="lg"
-  >
-    {#if viewingPrompt}
-      <div class="prompt-details">
-        <div class="detail-row">
-          <strong>{$t('prompts.type')}</strong>
-          {viewingPrompt.content_type || $t('prompts.contentTypeGeneral')}
-        </div>
-        {#if viewingPrompt.description}
-          <div class="detail-row">
-            <strong>{$t('common.description')}:</strong>
-            {viewingPrompt.description}
-          </div>
-        {/if}
-        <div class="detail-row">
-          <strong>{$t('prompts.systemPrompt')}</strong>
-          {viewingPrompt.is_system_default ? $t('common.yes') : $t('common.no')}
-        </div>
-        {#if viewingPrompt.linked_collections && viewingPrompt.linked_collections.length > 0}
-          <div class="detail-row">
-            <strong>{$t('prompts.usedByCollections')}:</strong>
-            <div class="linked-collections-modal">
-              {#each viewingPrompt.linked_collections as col (col.uuid)}
-                <span class="collection-tag">{col.name}</span>
-              {/each}
-            </div>
-          </div>
-        {/if}
-      </div>
-      <div class="prompt-text-container">
-        <div class="prompt-text-header">
-          <strong>{$t('prompts.promptTextLabel')}:</strong>
-          <PromptCopyButton text={viewingPrompt?.prompt_text ?? ''} />
-        </div>
-        <div class="prompt-text-display">{viewingPrompt.prompt_text}</div>
-      </div>
-    {/if}
-  </BaseModal>
+  <PromptViewModal prompt={viewingPrompt} onClose={closeViewModal} />
 
   <!-- Delete and unsaved-changes confirmations -->
   <ConfirmationModal
@@ -1032,163 +576,13 @@
     max-width: 800px;
   }
 
-  .prompt-actions {
-    display: flex;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-    align-items: center;
-  }
-
-  /* New button styles to match LLM provider page */
-
   /* Additional styles to match LLM provider structure */
   .section-header h4 {
     font-size: var(--settings-card-title-size);
   }
 
-  .config-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--space-4);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--card-bg);
-    transition: all var(--duration-base) ease;
-  }
-
-  .config-name {
-    font-weight: var(--font-weight-medium);
-    color: var(--text-color);
-    font-size: var(--settings-help-size);
-    margin-bottom: var(--space-1);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .info-tooltip {
-    display: inline-flex;
-    align-items: center;
-    color: var(--text-secondary);
-    opacity: 0.6;
-    cursor: help;
-    transition: opacity var(--duration-base) ease;
-    position: relative;
-  }
-
-  .info-tooltip:hover {
-    opacity: 1;
+  .shared-section-header h4 {
     color: var(--primary-on-surface);
-  }
-
-  .info-tooltip[data-tooltip]:hover::after {
-    content: attr(data-tooltip);
-    position: fixed;
-    left: var(--tooltip-left, 50%);
-    top: var(--tooltip-top, 50%);
-    background: var(--tooltip-bg);
-    color: var(--tooltip-text);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    font-size: var(--settings-help-size);
-    font-weight: normal;
-    max-width: 320px;
-    white-space: normal;
-    z-index: var(--z-toast);
-    line-height: 1.4;
-    box-shadow: var(--shadow-lg);
-    text-align: start;
-    pointer-events: none;
-    transform: translate(-50%, 8px);
-  }
-
-  .config-url {
-    font-size: var(--settings-help-size);
-    color: var(--text-secondary);
-    max-width: 400px;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    line-height: 1.4;
-  }
-
-  .linked-collections {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1-5);
-    margin-top: var(--space-1-5);
-    font-size: var(--settings-help-size);
-  }
-
-  .linked-label {
-    color: var(--text-secondary);
-    font-size: var(--settings-help-size);
-    white-space: nowrap;
-  }
-
-  .collection-tag {
-    display: inline-flex;
-    align-items: center;
-    padding: var(--space-0-5) var(--space-2);
-    background: rgba(var(--accent-rgb), 0.1);
-    color: var(--primary-on-surface);
-    border-radius: var(--radius-xl);
-    font-size: var(--settings-badge-size);
-    font-weight: var(--font-weight-medium);
-    white-space: nowrap;
-  }
-
-  .linked-collections-modal {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: var(--space-1-5);
-    margin-top: var(--space-1);
-  }
-
-  :global([data-theme='dark']) .collection-tag {
-    background: rgba(var(--primary-color-rgb), 0.2);
-  }
-
-  .prompt-text-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--space-3);
-  }
-
-  .prompt-form {
-    padding: var(--space-6);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-  }
-
-  label {
-    font-weight: var(--font-weight-medium);
-    font-size: var(--settings-help-size);
-    color: var(--text-color);
-  }
-
-  .form-control {
-    padding: var(--space-3);
-    font-size: var(--settings-help-size);
-  }
-
-  .form-control.textarea {
-    resize: vertical;
-    font-family: Monaco, Menlo, 'Ubuntu Mono', monospace;
-    font-size: var(--settings-help-size);
-    line-height: 1.5;
-  }
-
-  .form-control:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
   }
 
   @media (max-width: 768px) {
@@ -1197,176 +591,5 @@
       align-items: stretch;
       gap: var(--space-4);
     }
-
-    .prompt-actions {
-      justify-content: flex-start;
-    }
-
-    .prompt-actions button {
-      min-height: 44px;
-    }
-  }
-
-  /* LLM Hint Styling */
-  .llm-hint {
-    margin-top: var(--space-3);
-    padding: var(--space-3);
-    background: var(--color-info-bg);
-    border: 1px solid var(--color-info-border);
-    color: var(--text-color);
-    border-radius: var(--radius-md);
-    font-size: var(--settings-help-size);
-    line-height: 1.3;
-  }
-
-  .llm-hint strong {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-bottom: var(--space-1);
-    color: var(--info-text);
-  }
-
-  .tip-icon {
-    flex-shrink: 0;
-  }
-
-  /* View Modal Styling */
-  .prompt-details {
-    margin-bottom: var(--space-6);
-  }
-
-  .detail-row {
-    margin-bottom: var(--space-3);
-    font-size: var(--settings-help-size);
-  }
-
-  .detail-row strong {
-    color: var(--primary-on-surface);
-    margin-inline-end: var(--space-2);
-  }
-
-  .prompt-text-container {
-    margin-top: var(--space-6);
-  }
-
-  .prompt-text-container strong {
-    display: block;
-    margin-bottom: var(--space-3);
-    color: var(--primary-on-surface);
-  }
-
-  .prompt-text-display {
-    font-family: Monaco, Menlo, 'Ubuntu Mono', monospace;
-    font-size: var(--settings-help-size);
-    line-height: 1.6;
-    color: var(--text-color);
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
-    background-color: var(--surface-color);
-    padding: var(--space-4);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border-color);
-    max-height: 400px;
-    overflow-y: auto;
-  }
-
-  /* Shared config styles */
-  .config-item.shared {
-    border-inline-start: 3px solid var(--info-color);
-    background: rgba(var(--accent-rgb), 0.04);
-  }
-
-  :global([data-theme='dark']) .config-item.shared {
-    background: rgba(var(--info-color-rgb), 0.06);
-  }
-
-  .share-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px var(--space-1-5);
-    border-radius: var(--radius-xl);
-    font-size: var(--settings-badge-size);
-    font-weight: var(--font-weight-semibold);
-    background: rgba(var(--accent-rgb), 0.12);
-    color: var(--primary-on-surface);
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-  }
-
-  :global([data-theme='dark']) .share-badge {
-    background: rgba(var(--info-color-rgb), 0.15);
-  }
-
-  .admin-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px var(--space-1-5);
-    border-radius: var(--radius-xl);
-    font-size: var(--settings-badge-size);
-    font-weight: var(--font-weight-semibold);
-    background: rgba(var(--warning-color-rgb), 0.12);
-    color: var(--warning-text);
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-  }
-
-  :global([data-theme='dark']) .admin-badge {
-    background: rgba(var(--warning-color-rgb), 0.2);
-  }
-
-  .shared-by {
-    font-size: var(--settings-help-size);
-    color: var(--text-secondary);
-    margin-top: var(--space-1-5);
-    font-style: italic;
-  }
-
-  .shared-section-header h4 {
-    color: var(--primary-on-surface);
-  }
-
-  /* Tag pills */
-  .tag-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    margin-top: var(--space-1-5);
-  }
-
-  :global([data-theme='dark']) .tag-pill {
-    background: rgba(var(--primary-color-rgb), 0.2);
-  }
-
-  .toggle-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-weight: var(--font-weight-regular);
-  }
-
-  .toggle-text {
-    font-size: var(--settings-help-size);
-    color: var(--text-secondary);
-  }
-
-  .modal-title {
-    margin: 0;
-    font-size: var(--font-size-xl);
-    font-weight: var(--font-weight-semibold);
-    color: var(--text-color);
-  }
-
-  .unsaved-dot {
-    display: inline-flex;
-    align-items: center;
-    color: var(--warning-text);
-    flex-shrink: 0;
-  }
-
-  button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
   }
 </style>

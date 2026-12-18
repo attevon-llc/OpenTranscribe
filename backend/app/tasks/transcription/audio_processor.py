@@ -7,6 +7,7 @@ sees (``EngineMediaError.user_message``).
 """
 
 import logging
+from pathlib import Path
 
 from app.engine_client import media as engine_media
 from app.engine_client.errors import EngineMediaError
@@ -33,7 +34,7 @@ def write_wav(source_url: str, output_path: str, *, audio_stream_index: int | No
     """
     logger.info("Decoding audio to a 16 kHz WAV in the engine")
     try:
-        with open(output_path, "wb") as out:
+        with Path(output_path).open("wb") as out:
             engine_media.render_wav(
                 engine_media.presigned_source(source_url),
                 out,

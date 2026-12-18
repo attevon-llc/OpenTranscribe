@@ -1,6 +1,4 @@
-"""
-Celery tasks for file cleanup and system maintenance.
-"""
+"""Celery tasks for file cleanup and system maintenance."""
 
 from __future__ import annotations
 
@@ -110,6 +108,7 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
     Scheduled every 15 minutes via ``celery_app.conf.beat_schedule``.
 
     Args:
+        self: The bound Celery task instance.
         max_age_minutes: Floor for the per-row window. Raise for noisy test
             environments; lower for tight dedup requirements.
 
@@ -404,8 +403,7 @@ def _purge_expired_loop(
 
 @celery_app.task(name="cleanup_expired_files", base=OneShotTask, priority=UtilityPriority.ROUTINE)
 def cleanup_expired_files(force: bool = False) -> dict[str, Any]:
-    """
-    Delete media files that have exceeded the configured retention window.
+    """Delete media files that have exceeded the configured retention window.
 
     Reads retention configuration from system settings, checks whether the
     task is scheduled to run in the current hour (unless force=True), and

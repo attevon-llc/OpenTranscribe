@@ -1,35 +1,41 @@
 import type { SidebarsConfig } from '@docusaurus/plugin-content-docs';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
+//
+// Nine sections in four sidebars, one per navbar entry (use, admin, deploy, develop). Sections are
+// sidebar groups only: page ids and paths do not follow them. scripts/guards/check_docs_pages.py
+// reads the section labels below, so keep them exactly these nine.
 
 const sidebars: SidebarsConfig = {
-  docsSidebar: [
+  useSidebar: [
     {
       type: 'category',
-      label: 'Getting Started',
+      label: 'Get started',
       items: [
         'getting-started/introduction',
         'getting-started/quick-start',
         'getting-started/first-transcription',
         'getting-started/screenshots',
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Installation',
-      items: [
         'installation/docker-compose',
         'installation/deployment-variants',
-        'installation/small-business-lan',
         'installation/hardware-requirements',
         'installation/gpu-setup',
-        'installation/offline-installation',
         'installation/troubleshooting',
+        'configuration/embedding-migration',
+        'operations/upgrading',
+        {
+          type: 'category',
+          label: 'Version notes',
+          collapsed: true,
+          items: ['operations/upgrading-to-0-7-0', 'operations/upgrading-to-0-6-x'],
+        },
+        'operations/backup-restore',
+        'faq',
       ],
     },
     {
       type: 'category',
-      label: 'User Guide',
+      label: 'Using the app',
       items: [
         'user-guide/uploading-files',
         'user-guide/live-transcription',
@@ -46,37 +52,37 @@ const sidebars: SidebarsConfig = {
         'user-guide/without-an-ai-model',
         'user-guide/notifications-and-about',
         'user-guide/erase-my-account',
-        'user-guide/admin-panel',
-        'user-guide/admin-authentication-settings',
-        'user-guide/admin-search-and-data',
-        'user-guide/legal-holds',
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Features',
-      items: [
-        'features/transcription',
-        'features/local-transcription-models',
-        'features/model-precision',
         'features/speaker-diarization',
         'features/boundary-correction',
-        'features/content-redaction',
-        'features/privacy-controls',
         'features/document-export',
-        'features/llm-integration',
-        'features/bring-your-own-model',
         'features/transcript-import',
         'features/rag-chat',
-        'features/usage-tracking',
         'features/watch-sources',
-        'features/authentication',
+        'compliance/user-guide',
+      ],
+    },
+  ],
+  adminSidebar: [
+    'operations/run-it-for-a-team',
+    {
+      type: 'category',
+      label: 'Administration',
+      items: [
+        'installation/small-business-lan',
+        'user-guide/admin-panel',
+        'user-guide/admin-search-and-data',
+        'user-guide/legal-holds',
+        'features/usage-tracking',
+        'operations/org-content-transfer',
+        'operations/support-access',
       ],
     },
     {
       type: 'category',
       label: 'Authentication',
       items: [
+        'user-guide/admin-authentication-settings',
+        'features/authentication',
         'authentication/overview',
         'authentication/ldap',
         'authentication/oidc',
@@ -91,74 +97,27 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: 'Configuration',
+      label: 'Privacy, legal and compliance',
       items: [
-        'configuration/environment-variables',
-        'configuration/nginx-setup',
-        'configuration/multi-gpu-scaling',
-        'configuration/neural-search-setup',
-        'configuration/embedding-migration',
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Operations',
-      items: [
-        'operations/production-deployment',
-        'operations/deployment-configuration',
-        'operations/upgrading',
-        {
-          type: 'category',
-          label: 'Version notes',
-          collapsed: true,
-          items: ['operations/upgrading-to-0-7-0', 'operations/upgrading-to-0-6-x'],
-        },
-        'operations/backup-restore',
-        'operations/backup-audit',
-        'operations/storage-recovery',
-        'operations/object-storage',
-        'operations/org-content-transfer',
-        'operations/monitoring',
-        'operations/embeddings-server',
-        'operations/engine-preview',
-        'operations/live-capacity',
-        'operations/embedding-spaces',
-        'operations/performance-tuning',
-        'operations/scaling-and-sizing',
-        'operations/runbooks',
-        'operations/fresh-deployments',
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Security & Compliance',
-      items: [
-        'operations/security-hardening',
+        'features/content-redaction',
+        'features/privacy-controls',
         'operations/fips-mode',
-        'operations/verify-images',
         'operations/audit-integrity',
-        'operations/support-access',
         'operations/gdpr-erasure',
         'operations/telemetry',
         'configuration/legal-processing-gate',
         'legal/legal-documents',
         'legal/third-party-licenses',
         'legal/acknowledgements',
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Compliance',
-      items: [
         'compliance/index',
         'compliance/admin-guide',
-        'compliance/user-guide',
         'compliance/data-inventory',
         'compliance/data-subject-requests',
         'compliance/presets',
         {
           type: 'category',
           label: 'Templates',
+          collapsed: true,
           items: [
             'compliance/templates/privacy-notice-template',
             'compliance/templates/retention-schedule-template',
@@ -167,37 +126,87 @@ const sidebars: SidebarsConfig = {
             'compliance/templates/consent-wording',
           ],
         },
+        'developer-guide/telemetry-receiver',
+      ],
+    },
+  ],
+  deploySidebar: [
+    {
+      type: 'category',
+      label: 'Deploy and operate',
+      items: [
+        'installation/offline-installation',
+        'configuration/nginx-setup',
+        'configuration/multi-gpu-scaling',
+        'operations/production-deployment',
+        'operations/deployment-configuration',
+        'operations/kubernetes',
+        'operations/backup-audit',
+        'operations/storage-recovery',
+        'operations/object-storage',
+        'operations/monitoring',
+        'operations/observability',
+        'operations/engine-preview',
+        'operations/live-capacity',
+        'operations/performance-tuning',
+        'operations/scaling-and-sizing',
+        'operations/runbooks',
+        'operations/security-hardening',
+        'operations/verify-images',
       ],
     },
     {
       type: 'category',
-      label: 'Developer Guide',
+      label: 'Models and integrations',
       items: [
+        'features/transcription',
+        'features/local-transcription-models',
+        'features/model-precision',
+        'features/llm-integration',
+        'features/bring-your-own-model',
+        'configuration/neural-search-setup',
+        'operations/embeddings-server',
+        'operations/embedding-spaces',
+        'developer-guide/neural-search-internals',
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Reference',
+      items: ['configuration/environment-variables'],
+    },
+  ],
+  developSidebar: [
+    {
+      type: 'category',
+      label: 'Developers',
+      items: [
+        'operations/fresh-deployments',
         'developer-guide/architecture',
         'developer-guide/contributing',
         'developer-guide/roadmap',
         {
           type: 'category',
           label: 'Subsystems',
+          collapsed: true,
           items: [
             'developer-guide/diarization-boundary-correction',
             'developer-guide/diarization-internals',
             'developer-guide/watch-sources',
             'developer-guide/rag-chat',
             'developer-guide/rag-design-and-validation',
-            'developer-guide/neural-search-internals',
             'developer-guide/speaker-index-aliases',
             'features/pipeline-optimization',
             'developer-guide/queue-map',
             'developer-guide/privacy-controls-internals',
             'developer-guide/transcript-documents',
-            'developer-guide/telemetry-receiver',
             'developer-guide/engine-kernels',
           ],
         },
         {
           type: 'category',
           label: 'Quality',
+          collapsed: true,
           items: [
             'developer-guide/testing',
             'developer-guide/code-quality',
@@ -210,6 +219,7 @@ const sidebars: SidebarsConfig = {
         {
           type: 'category',
           label: 'Release and hosting',
+          collapsed: true,
           items: [
             'developer-guide/releasing',
             'developer-guide/object-store-decision',
@@ -219,7 +229,6 @@ const sidebars: SidebarsConfig = {
         },
       ],
     },
-    'faq',
   ],
 };
 

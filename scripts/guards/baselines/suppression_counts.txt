@@ -1,14 +1,14 @@
 eslint-disable::frontend	4	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-fmt::backend/app	5	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+fmt::backend/app	3	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 fmt::backend/tests	205	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 fmt::scripts	65	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 gitleaks-allow::backend/tests	3	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 hadolint-ignore::backend/other	1	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-noqa::backend/app	71	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+noqa::backend/app	69	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 noqa::backend/other	2	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 noqa::backend/tests	54	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 noqa::scripts	4	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-nosec::backend/app	50	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+nosec::backend/app	48	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::backend/other	2	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::backend/tests	37	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::scripts	16	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
@@ -17,7 +17,7 @@ pragma-no-cover::backend/tests	4	suppression-counts: count at the rule landing, 
 rust-expect::engine/crates	130	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 rust-expect::engine/other	48	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 rust-expect::tools	5	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-shellcheck-disable::scripts	84	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+shellcheck-disable::scripts	83	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 stylelint-disable::frontend	2	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 svelte-ignore::frontend	4	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 ts-expect-error::frontend	8	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry

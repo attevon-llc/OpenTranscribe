@@ -155,7 +155,7 @@ def test_the_offline_overlay_sets_the_offline_switch_on_the_sending_worker():
 
 
 def test_the_root_telemetry_page_names_the_switches_and_every_field():
-    page = (REPO_ROOT / "TELEMETRY.md").read_text()
+    page = (REPO_ROOT / "docs-site/docs/operations/telemetry.md").read_text()
 
     needles = (*telemetry.PAYLOAD_FIELDS, "DO_NOT_TRACK", "OPENTRANSCRIBE_TELEMETRY_DEBUG")
 

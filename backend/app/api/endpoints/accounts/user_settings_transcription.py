@@ -91,8 +91,7 @@ def get_transcription_settings(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> TranscriptionSettings:
-    """
-    Get user's transcription settings.
+    """Get user's transcription settings.
 
     Returns settings with defaults for any values not customized by the user.
     Defaults fall back to deployment and application constants.
@@ -190,8 +189,7 @@ def update_transcription_settings(
     settings_data: TranscriptionSettingsUpdate,
     current_user: models.User = Depends(get_current_active_user),
 ) -> TranscriptionSettings:
-    """
-    Update user's transcription settings.
+    """Update user's transcription settings.
 
     Validates input data and updates only the provided settings.
     Creates new settings if they don't exist, updates existing ones otherwise.
@@ -200,6 +198,9 @@ def update_transcription_settings(
         settings_data: TranscriptionSettingsUpdate with optional fields:
             garbage_cleanup_enabled, garbage_cleanup_threshold,
             source_language, translate_to_english, llm_output_language
+        current_user: The authenticated user.
+        db: Database session.
+        request: The incoming request.
 
     Returns:
         Updated TranscriptionSettings with all current values
@@ -294,8 +295,7 @@ def reset_transcription_settings(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Reset user's transcription settings to defaults.
+    """Reset user's transcription settings to defaults.
 
     Deletes user-specific transcription settings from the database, causing the
     system to fall back to default values. With ``group`` only that group's
@@ -343,8 +343,7 @@ def get_transcription_system_defaults(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> TranscriptionSystemDefaults:
-    """
-    Get system-level transcription defaults.
+    """Get system-level transcription defaults.
 
     Returns the system-wide default values from environment configuration
     and application constants.

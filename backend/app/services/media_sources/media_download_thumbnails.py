@@ -19,8 +19,7 @@ _THUMBNAIL_DEADLINE_SECONDS = 60.0
 
 
 def _resolve_thumbnail_url(media_info: dict[str, Any]) -> str | None:
-    """
-    Resolve the best thumbnail URL from media metadata.
+    """Resolve the best thumbnail URL from media metadata.
 
     Args:
         media_info: Media metadata from yt-dlp
@@ -51,8 +50,7 @@ def _resolve_thumbnail_url(media_info: dict[str, Any]) -> str | None:
 
 
 def _get_fallback_thumbnail_url(video_id: str | None, extractor: str) -> str | None:
-    """
-    Try standard thumbnail URLs as fallback for known platforms.
+    """Try standard thumbnail URLs as fallback for known platforms.
 
     Args:
         video_id: Video ID
@@ -86,8 +84,7 @@ def _get_fallback_thumbnail_url(video_id: str | None, extractor: str) -> str | N
 def _download_media_thumbnail_sync(
     media_info: dict[str, Any], user_id: int, media_file_id: int
 ) -> str | None:
-    """
-    Download media thumbnail and upload to storage (synchronous version).
+    """Download media thumbnail and upload to storage (synchronous version).
 
     The object is keyed by the media file, never by the source video, so two imports of the
     same video own two distinct objects and a purge of one cannot touch the other's.

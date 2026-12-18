@@ -53,10 +53,12 @@ class ProgressState:
     updated_at: float = 0.0
 
     def to_dict(self) -> dict:
+        """Return the state as a JSON-ready dict."""
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> "ProgressState":
+        """Rebuild the state from ``to_dict`` output."""
         return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
 
 
@@ -68,6 +70,7 @@ class ProgressTracker:
     """
 
     def __init__(self, task_type: str, user_id: int, total: int):
+        """Initialize the ProgressTracker."""
         self.task_type = task_type
         self.user_id = user_id
         self.total = total

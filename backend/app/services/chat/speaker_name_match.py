@@ -34,12 +34,13 @@ def _prefix_rung(
     max_extra_chars: int | None,
     anchored: bool,
 ) -> _MatchOutcome | None:
-    """One prefix-based rung: roster entries of *script* whose normalized name
-    is a PREFIX of *norm_candidate* — or, when ``anchored`` is False, a prefix
-    starting at ANY position (equivalently, a substring). Ties break on the
-    LONGEST matching name — a longer specific match accounts for more of the
-    candidate than a coincidentally-matching shorter one — and only a genuine
-    tie at the max length is reported as ambiguous.
+    """Resolve one prefix-based rung of the name-matching ladder.
+
+    One prefix-based rung: roster entries of *script* whose normalized name is a PREFIX of
+    *norm_candidate* — or, when ``anchored`` is False, a prefix starting at ANY position
+    (equivalently, a substring). Ties break on the LONGEST matching name — a longer specific
+    match accounts for more of the candidate than a coincidentally-matching shorter one — and
+    only a genuine tie at the max length is reported as ambiguous.
 
     ``anchored=False`` is what the scriptio-continua rung needs: a run has no
     internal boundaries at all, so a name is as likely to sit mid-run ("那次
@@ -86,8 +87,10 @@ def _prefix_rung(
 
 
 def match_candidate(candidate: str, roster: Roster) -> _MatchOutcome:
-    """Run one candidate through the ladder: exact -> token-subset ->
-    grapheme-prefix (scriptio continua) -> suffix-tolerant prefix (Korean) -> fuzzy.
+    """Run one candidate through the name-matching ladder.
+
+    Run one candidate through the ladder: exact -> token-subset -> grapheme-prefix (scriptio
+    continua) -> suffix-tolerant prefix (Korean) -> fuzzy.
 
     Every rung requires a UNIQUE hit to resolve; two or more roster entries
     tying at any rung is ambiguity, not a pick between them — per the design

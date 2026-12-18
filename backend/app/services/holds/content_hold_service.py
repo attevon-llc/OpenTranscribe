@@ -68,6 +68,7 @@ class HoldRequestError(Exception):
     """A hold request that cannot be honoured. ``code`` is stable for the endpoint to map."""
 
     def __init__(self, code: str, message: str):
+        """Initialize the HoldRequestError."""
         super().__init__(message)
         self.code = code
         self.message = message

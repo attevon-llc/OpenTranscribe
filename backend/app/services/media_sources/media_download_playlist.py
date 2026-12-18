@@ -33,8 +33,7 @@ DOWNLOAD_OPTIONS_KEY = "download_options"
 def _check_existing_youtube_video(
     db: Session, user_id: int, video_id: str, organization_id: int | None = None
 ) -> MediaFile | None:
-    """
-    Check if a YouTube video already exists in the user's library in this tenant.
+    """Check if a YouTube video already exists in the user's library in this tenant.
 
     Args:
         db: Database session
@@ -90,8 +89,7 @@ def _process_playlist_videos(
     progress_callback: Callable[[int, str, dict], None] | None = None,
     organization_id: int | None = None,
 ) -> tuple[list[MediaFile], list[dict[str, Any]]]:
-    """
-    Process playlist videos and create placeholders.
+    """Process playlist videos and create placeholders.
 
     Args:
         db: Database session
@@ -184,8 +182,7 @@ def _create_playlist_video_placeholder(
     playlist_url: str,
     organization_id: int | None = None,
 ) -> MediaFile:
-    """
-    Create a placeholder MediaFile for a playlist video.
+    """Create a placeholder MediaFile for a playlist video.
 
     Args:
         db: Database session
@@ -243,11 +240,11 @@ class PlaylistMixin:
 
     if TYPE_CHECKING:
         # Provided by MediaDownloadService; declared so mypy sees the host contract.
-        def is_playlist_url(self, url: str) -> bool: ...
+        def is_playlist_url(self, url: str) -> bool:
+            """Return whether ``url`` is a playlist URL."""
 
     def extract_playlist_info(self, url: str) -> dict[str, Any]:
-        """
-        Extract playlist metadata and video list without downloading.
+        """Extract playlist metadata and video list without downloading.
 
         Args:
             url: YouTube playlist URL
@@ -321,8 +318,7 @@ class PlaylistMixin:
         progress_callback: Callable[[int, str, dict], None] | None = None,
         organization_id: int | None = None,
     ) -> dict[str, Any]:
-        """
-        Process a YouTube playlist by extracting video list and creating placeholder MediaFile records.
+        """Process a YouTube playlist by extracting video list and creating placeholder MediaFile records.
 
         This method extracts the playlist information and creates MediaFile records for each video.
         Individual video downloads are handled by separate Celery tasks for parallel processing.
@@ -332,6 +328,7 @@ class PlaylistMixin:
             db: Database session
             user: User requesting the processing
             progress_callback: Optional callback for progress updates (progress, message, data)
+            organization_id: Active tenant scope, or None for personal scope.
 
         Returns:
             Dictionary containing:

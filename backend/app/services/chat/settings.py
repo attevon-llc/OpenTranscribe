@@ -140,6 +140,7 @@ class ChatSettings:
         return digest[:12]
 
     def as_dict(self) -> dict:
+        """Return the settings as a plain dict."""
         return asdict(self)
 
 

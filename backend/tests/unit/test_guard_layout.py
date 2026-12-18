@@ -155,6 +155,18 @@ def test_frontend_convention_and_build_check_dirs_are_allowed() -> None:
     )
 
 
+def test_vitest_default_mock_folder_is_allowed_beside_a_frontend_module() -> None:
+    # Vitest loads a default mock only from ``__mocks__`` beside the mocked file; a folder with
+    # any other non-camelCase name is still a violation (the control).
+    assert guard.rule_frontend(
+        [
+            "frontend/src/lib/__mocks__/axios.ts",
+            "frontend/src/stores/__mocks__/toast.ts",
+            "frontend/src/stores/__fixtures__/toast.ts",
+        ]
+    ) == {"frontend/src/stores/__fixtures__": 1}
+
+
 def test_baselined_violation_passes_and_stale_entry_fails_and_tighten_repairs(
     tmp_path: Path,
 ) -> None:

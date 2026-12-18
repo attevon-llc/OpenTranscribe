@@ -537,6 +537,16 @@ repos:
         language: system
         pass_filenames: false
         files: ^(frontend/src/lib/data/credits\.json|scripts/build/generate-acknowledgements\.py|NOTICE|docs-site/docs/legal/acknowledgements\.md|engine/(THIRD_PARTY_LICENSES\.md|models/manifest\.toml)|security/reports/license-compliance/pinned-requirements-licenses\.csv|docker-compose\.yml)$
+      # The queue map page is generated from TASK_ROUTES, CeleryQueues and each worker's -Q in the
+      # compose files; it also fails when a queue has no consumer, or two, in a layout (JOB-3).
+      # Push stage like the other generated-artifact gates: it imports app.core.celery (~5 s).
+      - id: queue-map-current
+        name: queue map page matches the task routes and the worker -Q of every compose layout
+        entry: backend/venv/bin/python scripts/build/generate-queue-map.py --check
+        language: system
+        pass_filenames: false
+        files: ^(backend/app/.*\.py|docker-compose\.yml|deploy/compose/docker-compose\.(gpu-scale|lite)\.yml|scripts/build/generate-queue-map\.py|docs-site/docs/developer-guide/queue-map\.md)$
+        stages: [pre-push]
       - id: license-gate-pip
         name: Python dependency licences stay within the permissive-only policy
         entry: python3 scripts/security/check-licenses.py --pins-only

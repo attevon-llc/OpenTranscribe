@@ -13,12 +13,15 @@ from move_map.refs import ALIAS_CONFIGS, MIN_DOTTED_PARTS, Moves, dotted_names, 
 from move_map.text import rewrite_text
 
 #: Never rewritten and never checked: the plan, the move ledgers and the test-parity ledgers
-#: name old paths on purpose, the changelog is history, and the tool and its tests are full of example paths (some of them
-#: real files) that must stay as written.
+#: name old paths on purpose, the changelog is history, the vendored legal documents are
+#: byte-for-byte copies of the legal repo pinned by sha256 in their MANIFEST.json (a correction
+#: goes to that repo, then a re-vendor), and the tool and its tests are full of example paths
+#: (some of them real files) that must stay as written.
 EXCLUDED = (
     'docs/design/repo-hardening/',
     'CHANGELOG.md',
     'backend/tests/parity/ledger/',
+    'backend/app/legal/documents/',
     'scripts/dev/apply-move-map.py',
     'scripts/dev/move_map/',
     'backend/tests/unit/tooling/test_apply_move_map',

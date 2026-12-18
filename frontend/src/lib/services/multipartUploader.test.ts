@@ -24,6 +24,7 @@ vi.mock('$lib/utils/backoff', async () => {
 });
 
 import { uploadInParts, type MultipartPlan, type PutPart } from './multipartUploader';
+import { defined } from '$testMocks/defined';
 
 /** A part-shaped stub: only `.size` is read by the module under test. */
 function fakeBody(size: number) {
@@ -172,7 +173,7 @@ describe('uploadInParts — retry and terminal errors', () => {
 
     expect(putPart).toHaveBeenCalledTimes(2);
     // The retry must not reuse the URL that just failed.
-    expect(putPart.mock.calls[1][0]).toBe('https://bucket/part1-refreshed');
+    expect(defined(putPart.mock.calls[1])[0]).toBe('https://bucket/part1-refreshed');
     expect(result.parts).toEqual([{ part_number: 1, etag: 'etag-after-retry' }]);
 
     // The retry delay comes from the shared backoff policy (H4a), not a local

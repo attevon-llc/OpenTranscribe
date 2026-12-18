@@ -32,6 +32,7 @@ vi.mock('$stores/app/llmStatus', async () => {
 });
 
 import SummaryModal from './SummaryModal.svelte';
+import { defined } from '$testMocks/defined';
 
 const SUMMARY_DATA = {
   bluf: 'Quarterly review.',
@@ -96,7 +97,7 @@ describe('SummaryModal copy button (issue #885)', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'summary.copySummaryLabel' }));
 
     await waitFor(() => expect(requestSummaryExport).toHaveBeenCalledTimes(1));
-    const call = requestSummaryExport.mock.calls[0][0];
+    const call = defined(requestSummaryExport.mock.calls[0])[0];
     expect(call.fileUuid).toBe('file-uuid');
   });
 
@@ -110,7 +111,7 @@ describe('SummaryModal copy button (issue #885)', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'summary.copySummaryLabel' }));
 
     await waitFor(() => expect(copyToClipboard).toHaveBeenCalledTimes(1));
-    expect(copyToClipboard.mock.calls[0][0]).toBe(
+    expect(defined(copyToClipboard.mock.calls[0])[0]).toBe(
       '# AI Summary\n\n## Action Items\n- File the report'
     );
   });

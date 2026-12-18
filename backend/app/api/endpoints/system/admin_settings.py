@@ -13,6 +13,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
+from app.api.endpoints.auth import get_current_active_superuser
 from app.api.endpoints.auth import get_current_admin_user
 from app.core.exceptions import DomainError
 from app.core.queues import CeleryQueues
@@ -30,6 +31,9 @@ from app.schemas.admin import RetentionPreviewResponse
 from app.schemas.admin import RetentionRunResponse
 from app.schemas.admin import RetryConfig
 from app.schemas.admin import RetryConfigUpdate
+from app.schemas.settings_registry import RegistrySetting
+from app.schemas.settings_registry import RegistrySettingsResponse
+from app.schemas.settings_registry import RegistrySettingUpdate
 from app.services.access.platform_bypass import audit_metadata_access
 from app.services.access.request_context import RequestContext
 from app.services.accounts.user_queries import get_email_by_user_id
@@ -37,6 +41,7 @@ from app.services.files.admin_file_queries import RETENTION_PREVIEW_ROWS
 from app.services.files.admin_file_queries import retention_eligible_pred
 from app.services.files.admin_file_queries import retention_eligible_sample
 from app.services.files.admin_file_queries import retention_eligible_summary
+from app.services.system import settings_resolver
 from app.services.system import system_settings_service
 
 # No basicConfig here — this module is imported via the API router before
@@ -380,3 +385,64 @@ def get_retention_status(
 
 
 # ====== Protected Media Sources (one system-wide JSON list; user_settings has per-user rows) ======
+
+
+def _registry_item(resolved: settings_resolver.ResolvedSetting) -> RegistrySetting:
+    spec = resolved.spec
+    value = resolved.value
+    if not isinstance(value, bool | int | float | str) and value is not None:
+        value = str(value)
+    return RegistrySetting(
+        env_name=spec.env_name,
+        store=spec.store.value,
+        key=spec.key,
+        page=spec.page,
+        area=spec.area,
+        editable=spec.editable,
+        sensitive=spec.sensitive,
+        source=resolved.source.value,
+        value=None if spec.sensitive else value,
+        is_set=value not in (None, ""),
+    )
+
+
+@router.get("/settings/registry", response_model=RegistrySettingsResponse)
+def list_registry_settings(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+) -> RegistrySettingsResponse:
+    """Every setting moved from ``.env`` to the admin tier, with its source (super admin only).
+
+    ``source`` is ``database`` (a stored value wins), ``env`` (``.env`` set it and nothing is
+    stored) or ``default`` (the coded default). A secret reports only ``is_set``.
+    """
+    return RegistrySettingsResponse(
+        items=[_registry_item(r) for r in settings_resolver.resolve_settings(db)]
+    )
+
+
+@router.put("/settings/registry/{env_name}", response_model=RegistrySetting)
+def update_registry_setting(
+    env_name: str,
+    update: RegistrySettingUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+) -> RegistrySetting:
+    """Store a value for a ``system_settings`` registry setting (super admin only).
+
+    404 for an unknown name, 409 for a setting another page stores (auth config, mail), 422 for
+    a value of the wrong type. The stored value wins over ``.env`` from now on.
+    """
+    logger.info("Registry setting %s updated by admin %s", env_name, current_user.uuid)
+    return _registry_item(settings_resolver.set_registry_value(db, env_name, update.value))
+
+
+@router.delete("/settings/registry/{env_name}", response_model=RegistrySetting)
+def clear_registry_setting(
+    env_name: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+) -> RegistrySetting:
+    """Remove the stored value, so ``.env`` or the coded default applies (super admin only)."""
+    logger.info("Registry setting %s cleared by admin %s", env_name, current_user.uuid)
+    return _registry_item(settings_resolver.clear_registry_value(db, env_name))

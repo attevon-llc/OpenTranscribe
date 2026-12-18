@@ -4,7 +4,7 @@
    *
    * The middle tier between "mine alone" and "Share with everyone", which
    * publishes to the whole deployment. Sharing a tag gives the recipient the
-   * *word* — they see it, filter by it and apply it, so they use yours instead
+   * word* — they see it, filter by it and apply it, so they use yours instead
    * of coining a duplicate. Renaming, merging and deleting stay with the owner,
    * which is why there is no permission picker here (unlike collection
    * sharing, where viewer/editor is a real distinction).

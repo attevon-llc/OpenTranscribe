@@ -16,6 +16,7 @@ vi.mock('$stores/locale', async () =>
 import axiosInstance from '$lib/axios';
 import PickerSpeakersTab from './PickerSpeakersTab.svelte';
 import PickerSpeakersTabTestHost from './PickerSpeakersTabTestHost.svelte';
+import { defined } from '$testMocks/defined';
 
 const get = vi.mocked(axiosInstance.get);
 
@@ -37,7 +38,7 @@ describe('PickerSpeakersTab — server-side type-to-search', () => {
     render(PickerSpeakersTab, { props: { selected: [] } });
     await waitFor(() => expect(get).toHaveBeenCalled());
 
-    const [, config] = get.mock.calls[0];
+    const [, config] = defined(get.mock.calls[0]);
     expect(config?.params).toMatchObject({ for_filter: true, q: undefined, limit: 100 });
   });
 
@@ -63,7 +64,7 @@ describe('PickerSpeakersTab — server-side type-to-search', () => {
     expect(get).toHaveBeenCalledTimes(1);
 
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2), { timeout: 1000 });
-    const [, config] = get.mock.calls[1];
+    const [, config] = defined(get.mock.calls[1]);
     expect(config?.params).toMatchObject({ for_filter: true, q: 'pri' });
   });
 

@@ -217,7 +217,7 @@
    * Routes reachable without a session — the ONE definition.
    *
    * This list previously existed twice (an imperative copy in the onMount guard
-   * and a `{@const}` copy in the template). They drifted independently, which
+   * and a `const` copy in the template). They drifted independently, which
    * meant a route could be guarded as public and still render the "redirect in
    * flight" loading screen forever. Add new public routes here only.
    *

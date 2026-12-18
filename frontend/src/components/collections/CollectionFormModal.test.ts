@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import CollectionFormModal from './CollectionFormModal.svelte';
+import { defined } from '$testMocks/defined';
 
 describe('CollectionFormModal', () => {
   it('goes straight from the title to the name field, with no tinted intro card', () => {
@@ -56,7 +57,7 @@ describe('CollectionFormModal', () => {
     expect(radios.map((r) => r.checked)).toEqual([true, false]);
     expect(screen.getByText('collectionsPanel.visibility.restrictedHint')).toBeInTheDocument();
 
-    await fireEvent.click(radios[1]);
+    await fireEvent.click(defined(radios[1]));
 
     expect(radios.map((r) => r.checked)).toEqual([false, true]);
   });

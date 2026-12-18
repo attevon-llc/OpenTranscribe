@@ -19,7 +19,6 @@ import axiosInstance from '$lib/axios';
 import {
   openExportJobStream,
   type EventSourceFactory,
-  type ExportJobResult,
   type ExportJobStream,
 } from '$lib/export/exportJobStream';
 import type { LineNumbering, PageSize } from '$lib/export/documentExportPrefs';
@@ -72,13 +71,4 @@ export async function startDocumentExport(
     labels: request.labels,
   });
   return openExportJobStream(String(data.job_id), factory);
-}
-
-/** Queue, wait, and resolve with the presigned URL and the server's file name. */
-export async function requestDocumentExport(
-  request: DocumentExportRequest,
-  factory?: EventSourceFactory
-): Promise<ExportJobResult> {
-  const stream = await startDocumentExport(request, factory);
-  return stream.result;
 }

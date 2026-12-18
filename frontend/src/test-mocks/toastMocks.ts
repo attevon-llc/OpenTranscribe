@@ -1,8 +1,7 @@
 /**
- * Factory for the `$stores/toast` module mock. `vi.mock` is hoisted and must stay in each test
- * file; the factory body lives here:
- * `vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock())`.
- * Assert through the real import, typed as a mock: `const notify = vi.mocked(toastStore)`.
+ * The one `$stores/toast` module mock. A suite writes `vi.mock('$stores/toast')` with no factory:
+ * Vitest then loads `src/stores/__mocks__/toast.ts`, which builds its `toastStore` here. Assert
+ * through the real import, typed as a mock: `const notify = vi.mocked(toastStore)`.
  */
 import { vi } from 'vitest';
 

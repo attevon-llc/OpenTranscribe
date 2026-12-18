@@ -8,6 +8,7 @@ vi.mock('$stores/locale', async () =>
 import TagBulkSummary from './TagBulkSummary.svelte';
 import type { TagListEntry } from './TagList.svelte';
 import type { TagImpact } from '$lib/types/tag';
+import { defined } from '$testMocks/defined';
 
 const P = '0a000000-0000-4000-8000-00000000000a';
 const Q = '0b000000-0000-4000-8000-00000000000b';
@@ -37,7 +38,11 @@ const checked = () => (screen.getAllByRole('radio') as HTMLInputElement[]).find(
 
 describe('the whole selection decides which actions exist', () => {
   it('offers no merge, delete or survivor picker when one tag is not writable', () => {
-    const mixed = [writable[0], { ...writable[1], can_write: false }, writable[2]];
+    const mixed = [
+      defined(writable[0]),
+      { ...defined(writable[1]), can_write: false },
+      defined(writable[2]),
+    ];
     render(TagBulkSummary, { props: { tags: mixed, canPromote: true } });
     expect(button('tags.manager.action.merge')).toBeNull();
     expect(button('tags.manager.action.delete')).toBeNull();
@@ -53,7 +58,10 @@ describe('the whole selection decides which actions exist', () => {
   });
 
   it('offers merge and delete but no promote for a writable mixed-ownership selection', () => {
-    const mixed = [writable[0], { ...writable[1], ownership: 'shared_with_me' as const }];
+    const mixed = [
+      defined(writable[0]),
+      { ...defined(writable[1]), ownership: 'shared_with_me' as const },
+    ];
     render(TagBulkSummary, { props: { tags: mixed, canPromote: true } });
     expect(button('tags.manager.action.merge')).toBeEnabled();
     expect(button('tags.manager.action.delete')).toBeEnabled();

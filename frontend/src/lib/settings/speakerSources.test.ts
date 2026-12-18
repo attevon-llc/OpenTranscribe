@@ -8,6 +8,7 @@ import {
   transcriptionFacts,
 } from './speakerSources';
 import { fullLocalView, liteCloudView, twoVendorView } from './pipelineViewFixtures';
+import { defined } from '$testMocks/defined';
 
 const EN_KEYS = new Set(Object.keys(en));
 const hasKey = (key: string) => EN_KEYS.has(key);
@@ -216,10 +217,12 @@ describe('another provider as the speaker detector, before saving (#1243)', () =
 
   it('treats the same vendor with another model as another transcription', () => {
     expect(
-      selectionNotices('asr_config', facts, 'full', {
-        provider: 'deepgram',
-        modelName: 'nova-2',
-      })[0].code
+      defined(
+        selectionNotices('asr_config', facts, 'full', {
+          provider: 'deepgram',
+          modelName: 'nova-2',
+        })[0]
+      ).code
     ).toBe('diarizer_double_billing');
   });
 

@@ -124,8 +124,10 @@
     statsMap = Object.fromEntries(entries.filter(([, v]) => v)) as Record<string, WatchSourceStats>;
   }
 
-  /** A reload outside loadAll (scope switch, a scan event): it has no catch of its own, and a
-   *  failure must not leave the previous scope's list showing under the new scope's label. */
+  /**
+   * A reload outside loadAll (scope switch, a scan event): it has no catch of its own, and a
+   *  failure must not leave the previous scope's list showing under the new scope's label.
+   */
   async function reloadSources() {
     try {
       await loadSources();

@@ -11,6 +11,7 @@ vi.mock('$stores/locale', async () =>
 
 import axiosInstance from '$lib/axios';
 import SearchSettings from './SearchSettings.svelte';
+import { defined } from '$testMocks/defined';
 
 const get = vi.mocked(axiosInstance.get);
 
@@ -36,7 +37,7 @@ function mockRoutes(statusResponses: Array<Record<string, unknown>>) {
       return Promise.resolve({ data: { models: [], current_model_id: 'm1' } });
     }
     if (url === '/search/reindex/status') {
-      const body = statusResponses[Math.min(call, statusResponses.length - 1)];
+      const body = defined(statusResponses[Math.min(call, statusResponses.length - 1)]);
       call += 1;
       return Promise.resolve({ data: statusBody(body) });
     }

@@ -24,6 +24,7 @@ import {
   totalsAfterRemove,
   type GalleryNotification,
 } from './fileMapUpdates';
+import { defined } from '$testMocks/defined';
 
 const t = (key: string) => `T:${key}`;
 const file = (uuid: string, extra = {}) =>
@@ -207,7 +208,7 @@ describe('createNotificationBatcher', () => {
     expect(onBatch).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(onBatch).toHaveBeenCalledTimes(1);
-    expect(onBatch.mock.calls[0][0].map((n: { id: string }) => n.id)).toEqual(['1', '2']);
+    expect(defined(onBatch.mock.calls[0])[0].map((n: { id: string }) => n.id)).toEqual(['1', '2']);
     ws.set({ notifications: [{ id: '2', type: 'x' }] });
     vi.advanceTimersByTime(1000);
     expect(onBatch).toHaveBeenCalledTimes(1);

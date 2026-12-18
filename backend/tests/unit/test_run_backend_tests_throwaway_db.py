@@ -38,14 +38,14 @@ def _write(path: Path, body: str) -> None:
 
 
 def _stub_interpreter(log: Path, root: Path) -> str:
-    """A venv python/pytest stub: logs alembic and pytest calls, dumps pytest's environment."""
+    """A venv python/pytest stub: logs migration and pytest calls, dumps pytest's environment."""
     return f"""#!/bin/bash
-if [[ "$1" == "-c" ]]; then exit 0; fi
-if [[ "$*" == *alembic* ]]; then
-  echo "alembic cwd=$PWD" >> "{log}"
-  [[ -n "${{STUB_ALEMBIC_FAIL:-}}" ]] && exit 99
+if [[ "$*" == *run_migrations* ]]; then
+  echo "migrate cwd=$PWD" >> "{log}"
+  [[ -n "${{STUB_MIGRATE_FAIL:-}}" ]] && exit 99
   exit 0
 fi
+if [[ "$1" == "-c" ]]; then exit 0; fi
 echo "pytest $*" >> "{log}"
 env > "{root}/pytest-env.txt"
 if [[ -n "${{STUB_PYTEST_HANG:-}}" ]]; then
@@ -342,7 +342,7 @@ def test_exports_consistent_env_and_migrates_before_pytest(fake_repo: Path) -> N
     for var in ("DATA_DIR", "MODELS_DIR", "TEMP_DIR"):
         assert "ot-throwaway-db." in env[var], (var, env[var])
     calls = [c for c in _calls(fake_repo) if not c.startswith("docker ")]
-    assert calls[0] == f"alembic cwd={fake_repo / 'backend'}"
+    assert calls[0] == f"migrate cwd={fake_repo / 'backend'}"
     assert calls[1].startswith("pytest ")
     assert calls[1].split()[1:4] == ["tests/x.py", "-n0", "-p"]
 
@@ -378,7 +378,7 @@ def test_pytest_failure_keeps_its_exit_code_and_still_tears_down(fake_repo: Path
 
 
 def test_migration_failure_exits_4_runs_no_tests_and_tears_down(fake_repo: Path) -> None:
-    rc, out = _run(fake_repo, "--throwaway-db", "tests/x.py", STUB_ALEMBIC_FAIL="1")
+    rc, out = _run(fake_repo, "--throwaway-db", "tests/x.py", STUB_MIGRATE_FAIL="1")
     assert rc == 4, out
     assert not any(c.startswith("pytest") for c in _calls(fake_repo))
     assert f"rm -f {_name(fake_repo)}" in _docker(fake_repo)
@@ -428,8 +428,8 @@ def test_a_worktree_without_a_venv_borrows_the_main_checkouts(fake_repo: Path) -
     rc, out = _run(wt, "--throwaway-db", "tests/x.py")
     assert rc == 0, out
     assert "borrowing the main checkout's" in out
-    # alembic ran from the WORKTREE's backend dir, with the main checkout's interpreter
-    assert f"alembic cwd={wt / 'backend'}" in _calls(fake_repo)
+    # the migration ran from the WORKTREE's backend dir, with the main checkout's interpreter
+    assert f"migrate cwd={wt / 'backend'}" in _calls(fake_repo)
 
 
 # --- cleanup on every exit path -----------------------------------------------------------------

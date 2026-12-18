@@ -3,6 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "OpenTranscribe — Transcription Pipeline",
+    "output": "transcription-pipeline.html",
     "quality_profile": "showcase",
     "views": [
       { "id": "happy-path", "label": "Upload to searchable transcript", "focus": ["user", "backend", "dispatch", "preprocess", "transcribe", "postprocess", "index", "notify"], "note": "Default (local Whisper, Automatic): speakers and voiceprints come out of the transcription task itself." },
@@ -41,7 +42,7 @@
     { "id": "run-postprocess", "from": "transcribe", "to": "postprocess", "label": "transcript saved", "variant": "emphasis" },
     { "id": "post-stage", "from": "postprocess", "to": "poststage", "label": "post_stage_*", "variant": "dashed" },
     { "id": "stage-voiceprints", "from": "poststage", "to": "voiceprints", "variant": "dashed" },
-    { "id": "post-voiceprints", "from": "postprocess", "to": "voiceprints", "label": "embedding stage", "variant": "dashed" },
+    { "id": "post-voiceprints", "from": "postprocess", "to": "voiceprints", "label": "embedding stage", "variant": "dashed", "toSide": "bottom" },
     { "id": "index-transcript", "from": "postprocess", "to": "index", "label": "index for search", "variant": "dashed" },
     { "id": "notify-user", "from": "postprocess", "to": "notify", "label": "transcript ready", "variant": "dashed" }
   ],

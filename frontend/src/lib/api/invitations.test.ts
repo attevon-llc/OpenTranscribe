@@ -27,6 +27,7 @@ import {
   resendEmailVerification,
   INVITE_EXPIRY_DEFAULT_HOURS,
 } from './invitations';
+import { defined } from '$testMocks/defined';
 
 const post = vi.mocked(axiosInstance.post);
 const get = vi.mocked(axiosInstance.get);
@@ -45,7 +46,7 @@ describe('invitation token transport', () => {
 
     await lookupInvitation('raw-invite-token');
 
-    const [url, body, config] = post.mock.calls[0];
+    const [url, body, config] = defined(post.mock.calls[0]);
     expect(url).toBe('/auth/invitations/lookup');
     expect(body).toEqual({ token: 'raw-invite-token' });
     // A token in a query string or header lands in access logs, browser history
@@ -59,7 +60,7 @@ describe('invitation token transport', () => {
 
     await acceptInvitation({ token: 'raw-invite-token', full_name: 'Ada' });
 
-    const [url, body] = post.mock.calls[0];
+    const [url, body] = defined(post.mock.calls[0]);
     expect(url).toBe('/auth/invitations/accept');
     expect(body).toEqual({ token: 'raw-invite-token', full_name: 'Ada' });
     expect(body).not.toHaveProperty('password');
@@ -70,8 +71,8 @@ describe('invitation token transport', () => {
 
     await verifyEmail('raw-verify-token');
 
-    expect(post.mock.calls[0][0]).toBe('/auth/verify-email');
-    expect(post.mock.calls[0][1]).toEqual({ token: 'raw-verify-token' });
+    expect(defined(post.mock.calls[0])[0]).toBe('/auth/verify-email');
+    expect(defined(post.mock.calls[0])[1]).toEqual({ token: 'raw-verify-token' });
   });
 });
 
@@ -230,7 +231,7 @@ describe('admin invitation endpoints', () => {
       params: { include_inactive: false },
     });
     // The status is server-computed; the client must not re-derive it.
-    expect(rows[0].status).toBe('pending');
+    expect(defined(rows[0]).status).toBe('pending');
   });
 
   it('degrades to an empty list if the endpoint returns a non-array', async () => {

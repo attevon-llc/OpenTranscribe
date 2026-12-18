@@ -15,6 +15,7 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 import OrgScheduledErasuresPanel from './OrgScheduledErasuresPanel.svelte';
+import { defined } from '$testMocks/defined';
 
 const item = (over: Record<string, unknown> = {}) => ({
   ledger_uuid: 'aaaaaaaa-0000-0000-0000-000000000001',
@@ -43,10 +44,10 @@ describe('OrgScheduledErasuresPanel', () => {
 
     const rows = await screen.findAllByTestId('org-erasure-row');
     expect(rows).toHaveLength(2);
-    expect(rows[0].textContent).toContain('Whole organization');
-    expect(rows[0].textContent).toContain('Alice Owner');
-    expect(rows[1].textContent).toContain("One member's organization data");
-    expect(rows[1].textContent).toContain('A former member');
+    expect(defined(rows[0]).textContent).toContain('Whole organization');
+    expect(defined(rows[0]).textContent).toContain('Alice Owner');
+    expect(defined(rows[1]).textContent).toContain("One member's organization data");
+    expect(defined(rows[1]).textContent).toContain('A former member');
     expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(2);
   });
 

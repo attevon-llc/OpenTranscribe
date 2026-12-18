@@ -20,7 +20,7 @@ Deliberately simple, and not a full fair scheduler: a run's priority is decided 
 dispatch, so a backlog that drains later is not promoted, and many users each under the
 threshold share the normal priority FIFO as before. The threshold is the DB-backed setting
 ``transcription.fair_share_threshold`` (default
-:data:`~app.core.constants.DEFAULT_TRANSCRIPTION_FAIR_SHARE_THRESHOLD`), set in Settings >
+:data:`~app.core.constants.transcription.DEFAULT_TRANSCRIPTION_FAIR_SHARE_THRESHOLD`), set in Settings >
 File status > Recovery > Fair sharing between users (``PUT /admin/settings/retry-config``); 0 turns it off.
 """
 

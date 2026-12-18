@@ -11,7 +11,7 @@ import logging
 from typing import Any
 
 from app.core.celery import celery_app
-from app.core.constants import AUDIT_OUTBOX_BATCH_SIZE
+from app.core.constants.audit import AUDIT_OUTBOX_BATCH_SIZE
 from app.core.queues import UtilityPriority
 
 logger = logging.getLogger(__name__)

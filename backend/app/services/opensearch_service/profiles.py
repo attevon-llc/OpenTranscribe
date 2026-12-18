@@ -8,7 +8,7 @@ from opensearchpy.exceptions import NotFoundError
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core.config import settings
-from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_MEDIUM
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.embedding_models import get_speaker_index_v5

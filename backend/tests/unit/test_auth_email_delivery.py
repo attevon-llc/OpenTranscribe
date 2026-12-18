@@ -28,8 +28,8 @@ from typing import cast
 
 import pytest
 
-from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
-from app.core.constants import DEFAULT_FRONTEND_URL
+from app.core.constants.auth import AUTH_EMAIL_CONFIG_SETTING_KEY
+from app.core.constants.auth import DEFAULT_FRONTEND_URL
 from app.services.auth import email_service as mod
 from app.services.auth.email_service import EmailDeliveryError
 from app.services.auth.email_service import EmailService

@@ -7,7 +7,7 @@ from fastapi import Request
 from fastapi import status
 from sqlalchemy.orm import Session
 
-from app.core.constants import DEFAULT_DIARIZATION_SOURCE
+from app.core.constants.diarization import DEFAULT_DIARIZATION_SOURCE
 from app.core.languages import LLM_OUTPUT_LANGUAGES
 from app.core.languages import WHISPER_LANGUAGES
 from app.services.accounts.user_setting_queries import user_setting_values

@@ -18,7 +18,7 @@ from fixtures.fake_tagging_store import install
 from fixtures.fake_tagging_store import quarantine_deny_policy
 
 from app.core.config import settings
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.models.media import MediaFile
 from app.services.storage import minio_service
 from app.services.storage import storage_backend

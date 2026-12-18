@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid as uuid_pkg
 from typing import Any
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
@@ -18,12 +18,12 @@ from app.models.system_settings import SystemSettings
 from tests.fixtures.speaker_cleanup_seams import make_file
 
 _INSTANCE_KEYS = {
-    "voiceprints": constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
-    "gender": constants.PRIVACY_GENDER_INFERENCE_KEY,
+    "voiceprints": privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
+    "gender": privacy_constants.PRIVACY_GENDER_INFERENCE_KEY,
 }
 _USER_KEYS = {
-    "voiceprints": constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
-    "gender": constants.PRIVACY_USER_GENDER_DETECTION_KEY,
+    "voiceprints": privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+    "gender": privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
 }
 
 

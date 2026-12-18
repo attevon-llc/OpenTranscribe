@@ -268,7 +268,7 @@ def _shared_voiceprint_profiles(db, member, n, *, off_every: int = 3):
     Every ``off_every``-th owner has voiceprints switched off, so the scope decision is not
     the same answer everywhere and the hidden links reach the counts.
     """
-    from app.core import constants
+    import app.core.constants.privacy as privacy_constants
     from app.models.prompt import UserSetting
     from app.models.speaker import Speaker
     from app.models.speaker import SpeakerProfile
@@ -281,7 +281,7 @@ def _shared_voiceprint_profiles(db, member, n, *, off_every: int = 3):
             db.add(
                 UserSetting(
                     user_id=owner.id,
-                    setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+                    setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
                     setting_value="false",
                 )
             )

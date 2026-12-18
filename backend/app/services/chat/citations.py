@@ -12,7 +12,7 @@ import logging
 import re
 import uuid as uuid_pkg
 
-from app.core.constants import DEFAULT_SEARCH_CHUNK_TARGET_WORDS
+from app.core.constants.search import DEFAULT_SEARCH_CHUNK_TARGET_WORDS
 from app.services.chat.redactor import MaskedChunk
 from app.services.ingest_artifacts.sizing import DIGEST_SECTION_MAX_WORDS
 
@@ -26,7 +26,7 @@ _CITATION_RE = re.compile(r"\[(\d{1,3})\]")
 #: excerpt is shown, not necessarily a quote-bearing one.
 #:
 #: **Derivation (issue #913).** 10 chars/word against
-#: :data:`~app.core.constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS` — the same
+#: :data:`~app.core.constants.search.DEFAULT_SEARCH_CHUNK_TARGET_WORDS` — the same
 #: per-chunk target :func:`~app.services.search.chunking_service` builds a
 #: chunk against (``chunking_service.py``'s accumulate-until-target loop), and
 #: the same 10-chars/word estimate :data:`DIGEST_SNIPPET_CHARS` and

@@ -32,7 +32,7 @@ def test_revision_chain_has_one_head():
 
 
 def test_the_record_key_is_the_one_the_application_names():
-    from app.core.constants import EMAIL_CASE_RECORD_KEY
+    from app.core.constants.auth import EMAIL_CASE_RECORD_KEY
 
     assert load_revision_module(REVISION).RECORD_KEY == EMAIL_CASE_RECORD_KEY
 

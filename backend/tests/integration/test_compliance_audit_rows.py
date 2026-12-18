@@ -117,7 +117,7 @@ def audited(audit_index, monkeypatch, db_session):
     from app.core.capabilities import reset_capability_resolver
     from app.core.capabilities import set_capability_resolver
     from app.core.config import settings
-    from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
+    from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
     from app.db.base import SessionLocal
     from app.models.audit_outbox import AuditOutbox
     from app.services.audit import audit_outbox

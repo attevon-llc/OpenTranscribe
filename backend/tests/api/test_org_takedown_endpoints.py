@@ -835,7 +835,7 @@ class TestRouteTable:
 
 class TestRateLimit:
     def test_organization_actions_are_limited_per_user(self, world, rate_limiting_enabled):
-        from app.core.constants import ORG_TAKEDOWN_RATE_LIMIT
+        from app.core.constants.takedown import ORG_TAKEDOWN_RATE_LIMIT
 
         w = world
         budget = int(ORG_TAKEDOWN_RATE_LIMIT.split("/")[0])

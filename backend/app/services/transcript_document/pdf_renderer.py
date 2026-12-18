@@ -27,7 +27,7 @@ from fpdf import FPDF
 from fpdf.enums import MethodReturnValue
 from fpdf.enums import WrapMode
 
-from app.core.constants import DOCUMENT_EXPORT_MAX_LINES
+from app.core.constants.transcript_document import DOCUMENT_EXPORT_MAX_LINES
 from app.services.transcript_document.fonts import BASE_FAMILY
 from app.services.transcript_document.fonts import build_font_plan
 from app.services.transcript_document.fonts import count_missing_glyphs

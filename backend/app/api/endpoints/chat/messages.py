@@ -40,8 +40,8 @@ from app.api.endpoints.chat.common import resolve_use_context
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.core.config import settings
-from app.core.constants import LLM_CONTEXT_WINDOW_MAX
-from app.core.constants import LLM_CONTEXT_WINDOW_MIN
+from app.core.constants.llm import LLM_CONTEXT_WINDOW_MAX
+from app.core.constants.llm import LLM_CONTEXT_WINDOW_MIN
 from app.core.enums import LLMTask
 from app.db.base import get_db
 from app.models.chat import ROLE_USER

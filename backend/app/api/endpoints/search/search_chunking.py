@@ -12,13 +12,13 @@ from fastapi import HTTPException
 from fastapi import Request
 from sqlalchemy.orm import Session
 
+import app.core.constants.search as search_constants
 from app import models
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_admin_user
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core import constants
 from app.db.base import get_db
 from app.schemas.search import SearchChunkingSettings
 from app.schemas.search import SearchChunkingUpdate
@@ -36,12 +36,12 @@ def _current(db: Session) -> SearchChunkingSettings:
     return SearchChunkingSettings(
         target_words=params.target_words,
         overlap_words=params.overlap_words,
-        default_target_words=constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS,
-        default_overlap_words=constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS,
-        target_words_min=constants.SEARCH_CHUNK_TARGET_WORDS_RANGE[0],
-        target_words_max=constants.SEARCH_CHUNK_TARGET_WORDS_RANGE[1],
-        overlap_words_min=constants.SEARCH_CHUNK_OVERLAP_WORDS_RANGE[0],
-        overlap_words_max=constants.SEARCH_CHUNK_OVERLAP_WORDS_RANGE[1],
+        default_target_words=search_constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS,
+        default_overlap_words=search_constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS,
+        target_words_min=search_constants.SEARCH_CHUNK_TARGET_WORDS_RANGE[0],
+        target_words_max=search_constants.SEARCH_CHUNK_TARGET_WORDS_RANGE[1],
+        overlap_words_min=search_constants.SEARCH_CHUNK_OVERLAP_WORDS_RANGE[0],
+        overlap_words_max=search_constants.SEARCH_CHUNK_OVERLAP_WORDS_RANGE[1],
     )
 
 
@@ -72,13 +72,13 @@ def update_chunking(
         raise HTTPException(status_code=422, detail=problem)
     set_setting(
         db,
-        constants.SEARCH_CHUNK_TARGET_WORDS_KEY,
+        search_constants.SEARCH_CHUNK_TARGET_WORDS_KEY,
         body.target_words,
         "Transcript chunk size for search and RAG, in words",
     )
     set_setting(
         db,
-        constants.SEARCH_CHUNK_OVERLAP_WORDS_KEY,
+        search_constants.SEARCH_CHUNK_OVERLAP_WORDS_KEY,
         body.overlap_words,
         "Words shared between the pieces of a long speaker turn",
     )

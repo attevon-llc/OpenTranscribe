@@ -828,8 +828,8 @@ def scan_source(source: str, rel_path: str) -> set[tuple[str, str]]:
 
 
 #: The implementation of the gate reads its own flags by definition; the constant is declared in
-#: core/constants.py and re-exported nowhere else.
-EXCLUDED_FILES = frozenset({"services/platform_bypass.py", "core/constants.py"})
+#: core/constants/access.py and re-exported nowhere else.
+EXCLUDED_FILES = frozenset({"services/platform_bypass.py", "core/constants/access.py"})
 
 
 def scan_tree(app_root: Path = APP_ROOT) -> set[tuple[str, str]]:

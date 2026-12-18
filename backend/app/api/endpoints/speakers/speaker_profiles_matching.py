@@ -189,7 +189,7 @@ def _get_embedding_suggestions(
     organization_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Get profile suggestions based on voice embeddings (``organization_id``: tenant gate)."""
-    from app.core.constants import SPEAKER_CONFIDENCE_HIGH
+    from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_HIGH
     from app.services.opensearch_service import get_speaker_embedding
     from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
     from app.services.speakers.profile_embedding_service import ProfileEmbeddingService

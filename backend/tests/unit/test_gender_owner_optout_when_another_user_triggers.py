@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import uuid as uuid_mod
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
 from app.services.speakers.speaker_attribute_settings import (
@@ -41,7 +41,7 @@ def _gender_switch(db, user, value: bool) -> None:
     db.add(
         UserSetting(
             user_id=user.id,
-            setting_key=constants.PRIVACY_USER_GENDER_DETECTION_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
             setting_value="true" if value else "false",
         )
     )

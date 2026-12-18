@@ -39,9 +39,9 @@ from typing import Any
 from redis.exceptions import RedisError
 
 from app.core.config import settings
-from app.core.constants import NEURAL_BOOTSTRAP_ALERT_AFTER_ATTEMPTS
-from app.core.constants import NEURAL_BOOTSTRAP_BASE_BACKOFF_SECONDS
-from app.core.constants import NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS
+from app.core.constants.search import NEURAL_BOOTSTRAP_ALERT_AFTER_ATTEMPTS
+from app.core.constants.search import NEURAL_BOOTSTRAP_BASE_BACKOFF_SECONDS
+from app.core.constants.search import NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS
 from app.services.search.chunk_index_topology import read_alias
 
 logger = logging.getLogger(__name__)

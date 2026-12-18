@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.constants import FUZZY_MATCH_THRESHOLD
+from app.core.constants.tags import FUZZY_MATCH_THRESHOLD
 from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag

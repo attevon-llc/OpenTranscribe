@@ -41,8 +41,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.expression import Exists
 
 from app.core.celery import celery_app
-from app.core.constants import DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS
-from app.core.constants import PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY
+from app.core.constants.privacy import DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS
+from app.core.constants.privacy import PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY
 from app.core.queues import UtilityPriority
 
 logger = logging.getLogger(__name__)

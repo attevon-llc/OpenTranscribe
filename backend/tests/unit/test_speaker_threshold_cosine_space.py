@@ -15,8 +15,8 @@ from typing import cast
 import pytest
 from sqlalchemy.orm import Session
 
-from app.core.constants import SPEAKER_CONFIDENCE_HIGH
-from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_HIGH
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_MEDIUM
 from app.services.speakers.similarity_service import SimilarityService
 from app.utils.cosine_space import opensearch_score_from_raw_cosine
 from app.utils.cosine_space import raw_cosine_from_opensearch_score

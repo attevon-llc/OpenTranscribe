@@ -10,15 +10,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.core.constants import ASR_FAMILY_DEFAULT_KEY
-from app.core.constants import DEFAULT_ASR_FAMILY
-from app.core.constants import DEFAULT_VAD_MIN_SILENCE_MS
-from app.core.constants import DEFAULT_VAD_MIN_SPEECH_MS
-from app.core.constants import DEFAULT_VAD_SPEECH_PAD_MS
-from app.core.constants import DEFAULT_VAD_THRESHOLD
-from app.core.constants import DEFAULT_VERBATIM_FILLERS
-from app.core.constants import VALID_ASR_FAMILIES
-from app.core.constants import VERBATIM_FILLERS_KEY
+from app.core.constants.asr import ASR_FAMILY_DEFAULT_KEY
+from app.core.constants.asr import DEFAULT_ASR_FAMILY
+from app.core.constants.asr import VALID_ASR_FAMILIES
+from app.core.constants.transcription import DEFAULT_VAD_MIN_SILENCE_MS
+from app.core.constants.transcription import DEFAULT_VAD_MIN_SPEECH_MS
+from app.core.constants.transcription import DEFAULT_VAD_SPEECH_PAD_MS
+from app.core.constants.transcription import DEFAULT_VAD_THRESHOLD
+from app.core.constants.transcription import DEFAULT_VERBATIM_FILLERS
+from app.core.constants.transcription import VERBATIM_FILLERS_KEY
 from app.services.system.system_settings_service import get_setting_bool
 from app.services.system.system_settings_service import get_settings_map
 from app.services.system.system_settings_service import set_setting

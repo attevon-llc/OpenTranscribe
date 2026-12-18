@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.core import constants
+import app.core.constants.search as search_constants
 from app.services.search import synonym_rules as rules_mod
 from app.services.search.synonym_rules import SynonymRuleError
 from app.services.search.synonym_rules import render_rule_file
@@ -30,9 +30,14 @@ def test_equivalence_and_mapping_rules_are_accepted_and_normalised():
         ("a, b\x00", rules_mod.KEY_CHARACTERS),
         ("a\\, b", rules_mod.KEY_CHARACTERS),
         ("# a, b", rules_mod.KEY_CHARACTERS),
-        ("x" * (constants.SEARCH_SYNONYMS_MAX_RULE_CHARS + 1) + ", y", rules_mod.KEY_TOO_LONG),
         (
-            ", ".join(f"t{i}" for i in range(constants.SEARCH_SYNONYMS_MAX_TERMS_PER_RULE + 1)),
+            "x" * (search_constants.SEARCH_SYNONYMS_MAX_RULE_CHARS + 1) + ", y",
+            rules_mod.KEY_TOO_LONG,
+        ),
+        (
+            ", ".join(
+                f"t{i}" for i in range(search_constants.SEARCH_SYNONYMS_MAX_TERMS_PER_RULE + 1)
+            ),
             rules_mod.KEY_TOO_MANY_TERMS,
         ),
     ],
@@ -45,7 +50,7 @@ def test_a_malformed_rule_is_refused_with_its_code_and_line(rule, code):
 
 
 def test_the_rule_count_is_bounded():
-    many = [f"a{i}, b{i}" for i in range(constants.SEARCH_SYNONYMS_MAX_RULES + 1)]
+    many = [f"a{i}, b{i}" for i in range(search_constants.SEARCH_SYNONYMS_MAX_RULES + 1)]
     with pytest.raises(SynonymRuleError) as err:
         validate_rules(many)
     assert err.value.code == rules_mod.KEY_TOO_MANY_RULES

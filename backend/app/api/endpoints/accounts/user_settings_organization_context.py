@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session
 from app import models
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
-from app.core.constants import DEFAULT_ORG_CONTEXT_INCLUDE_CUSTOM_PROMPTS
-from app.core.constants import DEFAULT_ORG_CONTEXT_INCLUDE_DEFAULT_PROMPTS
-from app.core.constants import DEFAULT_ORG_CONTEXT_TEXT
+from app.core.constants.summaries import DEFAULT_ORG_CONTEXT_INCLUDE_CUSTOM_PROMPTS
+from app.core.constants.summaries import DEFAULT_ORG_CONTEXT_INCLUDE_DEFAULT_PROMPTS
+from app.core.constants.summaries import DEFAULT_ORG_CONTEXT_TEXT
 from app.db.base import get_db
 from app.schemas.organization_context import OrganizationContextSettings
 from app.schemas.organization_context import OrganizationContextUpdate

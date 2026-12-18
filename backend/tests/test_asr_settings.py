@@ -1026,7 +1026,7 @@ class TestAdminLocalModelControl:
     ):
         import json
 
-        from app.core.constants import ASR_MODEL_REPLACEMENT_RECORD_KEY
+        from app.core.constants.asr import ASR_MODEL_REPLACEMENT_RECORD_KEY
         from app.services.system import system_settings_service
 
         system_settings_service.set_setting(db_session, "asr.local_model", "large-v3-turbo")

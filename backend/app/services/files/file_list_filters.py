@@ -8,7 +8,7 @@ from sqlalchemy import cast
 from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 
-from app.core.constants import FILE_TYPE_MIME_PREFIXES
+from app.core.constants.files import FILE_TYPE_MIME_PREFIXES
 from app.core.media_origin import SOURCE_KIND_IMPORT
 from app.models.media import MediaFile
 from app.models.speaker import Speaker

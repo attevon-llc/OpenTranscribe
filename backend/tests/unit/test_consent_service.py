@@ -184,11 +184,11 @@ def test_a_file_decline_names_the_notice_on_offer_and_a_grant_the_notice_shown(
 
 
 def test_the_file_grant_check_demands_a_notice_only_while_upload_consent_is_required(db_session):
-    from app.core import constants
+    import app.core.constants.privacy as privacy_constants
 
     assert service.notice_for_file_grant(db_session, None) is None
     upsert_system_setting(
-        db_session, constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, "true"
+        db_session, privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, "true"
     )
     with pytest.raises(service.ConsentNoticeRequiredError):
         service.notice_for_file_grant(db_session, None)

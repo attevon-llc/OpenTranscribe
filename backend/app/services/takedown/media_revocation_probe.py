@@ -35,7 +35,7 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from app.core.config import settings
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.services.storage import storage_backend
 from app.services.storage import storage_presign_identity
 from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS

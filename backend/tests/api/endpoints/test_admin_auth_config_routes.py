@@ -31,7 +31,7 @@ import uuid as uuid_pkg
 import pytest
 from fastapi import status
 
-from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
+from app.core.constants.auth import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.models.auth_config import AuthConfig
 from app.models.email_notification_config import EmailNotificationConfig
 from app.models.system_settings import SystemSettings

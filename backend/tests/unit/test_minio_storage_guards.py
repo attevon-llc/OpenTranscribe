@@ -11,7 +11,7 @@ import datetime
 
 import pytest
 
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.services.storage import minio_bucket_admin
 from app.services.storage import minio_service
 from app.services.storage import storage_backend

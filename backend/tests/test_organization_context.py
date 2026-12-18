@@ -16,10 +16,10 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy.orm import Session
 
-from app.core.constants import DEFAULT_ORG_CONTEXT_INCLUDE_CUSTOM_PROMPTS
-from app.core.constants import DEFAULT_ORG_CONTEXT_INCLUDE_DEFAULT_PROMPTS
-from app.core.constants import DEFAULT_ORG_CONTEXT_TEXT
-from app.core.constants import ORG_CONTEXT_MAX_LENGTH
+from app.core.constants.summaries import DEFAULT_ORG_CONTEXT_INCLUDE_CUSTOM_PROMPTS
+from app.core.constants.summaries import DEFAULT_ORG_CONTEXT_INCLUDE_DEFAULT_PROMPTS
+from app.core.constants.summaries import DEFAULT_ORG_CONTEXT_TEXT
+from app.core.constants.summaries import ORG_CONTEXT_MAX_LENGTH
 
 
 class TestOrgContextConstants:

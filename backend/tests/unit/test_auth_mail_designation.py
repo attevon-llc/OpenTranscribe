@@ -29,7 +29,7 @@ from typing import cast
 import pytest
 from fastapi import HTTPException
 
-from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
+from app.core.constants.auth import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.models.email_notification_config import EmailNotificationConfig
 from app.services.auth import auth_mail_config_service as mod
 

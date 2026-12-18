@@ -17,7 +17,7 @@ import pytest
 from fixtures.media_rows import add_media_file
 from sqlalchemy import text
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
@@ -34,12 +34,12 @@ from tests.fixtures.privacy_switches import upsert_system_setting
 pytestmark = pytest.mark.xdist_group("privacy_system_settings")
 
 INSTANCE_KEYS = {
-    "voiceprints": constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
-    "gender": constants.PRIVACY_GENDER_INFERENCE_KEY,
+    "voiceprints": privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
+    "gender": privacy_constants.PRIVACY_GENDER_INFERENCE_KEY,
 }
 USER_KEYS = {
-    "voiceprints": constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
-    "gender": constants.PRIVACY_USER_GENDER_DETECTION_KEY,
+    "voiceprints": privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+    "gender": privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
 }
 ORG_COLUMNS = {
     "voiceprints": "voiceprint_matching_enabled",
@@ -659,7 +659,7 @@ def test_the_backstop_caches_within_the_ttl_and_rereads_after_it(
     _set_instance(db_session, "voiceprints", "false")
     assert backstop(normal_user.id, None) is True  # cached: the documented staleness window
 
-    monkeypatch.setattr(constants, "PRIVACY_WRITE_BACKSTOP_TTL_SECONDS", 0.0)
+    monkeypatch.setattr(privacy_constants, "PRIVACY_WRITE_BACKSTOP_TTL_SECONDS", 0.0)
     policy.clear_write_backstop_cache()
     assert backstop(normal_user.id, None) is False
 
@@ -683,7 +683,7 @@ def test_changing_the_ceiling_resolver_clears_the_cache(db_session, normal_user,
 
 def test_a_denied_scope_is_logged_once(db_session, normal_user, backstop, monkeypatch, caplog):
     _set_instance(db_session, "voiceprints", "false")
-    monkeypatch.setattr(constants, "PRIVACY_WRITE_BACKSTOP_TTL_SECONDS", 0.0)
+    monkeypatch.setattr(privacy_constants, "PRIVACY_WRITE_BACKSTOP_TTL_SECONDS", 0.0)
 
     with caplog.at_level(logging.WARNING, logger=policy.logger.name):
         for _ in range(3):

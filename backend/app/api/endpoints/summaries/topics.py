@@ -28,7 +28,7 @@ from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
 from app.api.hold_refusal import audit_hold_refusals
 from app.api.hold_refusal import refuse_if_frozen
-from app.core.constants import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
+from app.core.constants.tags import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file

@@ -50,7 +50,7 @@ down_revision = "v450_legal_acceptance_context_and_profile_interaction"
 branch_labels = None
 depends_on = None
 
-#: Frozen copies of ``core/constants.py`` values at the time of writing; the consistency test
+#: Frozen copies of ``core/constants/accounts.py`` values at the time of writing; the consistency test
 #: asserts they still agree.
 DEFAULT_RETENTION_DAYS = 2190
 MIN_RETENTION_DAYS = 365

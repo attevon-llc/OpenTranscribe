@@ -51,12 +51,12 @@ from typing import Literal
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.constants import DEFAULT_LLM_BUDGET_INSTANCE_MONTHLY_TOKENS
-from app.core.constants import DEFAULT_LLM_BUDGET_LOCAL_UNLIMITED
-from app.core.constants import DEFAULT_LLM_BUDGET_USER_DAILY_TOKENS
-from app.core.constants import LLM_BUDGET_INSTANCE_MONTHLY_TOKENS_KEY
-from app.core.constants import LLM_BUDGET_LOCAL_UNLIMITED_KEY
-from app.core.constants import LLM_BUDGET_USER_DAILY_TOKENS_KEY
+from app.core.constants.llm import DEFAULT_LLM_BUDGET_INSTANCE_MONTHLY_TOKENS
+from app.core.constants.llm import DEFAULT_LLM_BUDGET_LOCAL_UNLIMITED
+from app.core.constants.llm import DEFAULT_LLM_BUDGET_USER_DAILY_TOKENS
+from app.core.constants.llm import LLM_BUDGET_INSTANCE_MONTHLY_TOKENS_KEY
+from app.core.constants.llm import LLM_BUDGET_LOCAL_UNLIMITED_KEY
+from app.core.constants.llm import LLM_BUDGET_USER_DAILY_TOKENS_KEY
 from app.models.llm_token_budget import SCOPE_INSTANCE_MONTH
 from app.models.llm_token_budget import SCOPE_USER_DAY
 from app.services.llm.llm_usage import STAGE_EVENT_TYPES

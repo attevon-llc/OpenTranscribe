@@ -47,8 +47,8 @@ from celery.app.task import Task
 
 import app.services.notifications.file_created_event as file_created_event
 import app.services.notifications.notification_service as notification_service
-from app.core.constants import DEFAULT_AUDIO_QUALITY
-from app.core.constants import DEFAULT_VIDEO_QUALITY
+from app.core.constants.media_sources import DEFAULT_AUDIO_QUALITY
+from app.core.constants.media_sources import DEFAULT_VIDEO_QUALITY
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting

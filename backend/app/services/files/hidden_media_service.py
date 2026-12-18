@@ -33,7 +33,7 @@ from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.core.constants import HIDDEN_MEDIA_PER_USER_CAP
+from app.core.constants.files import HIDDEN_MEDIA_PER_USER_CAP
 from app.core.exceptions import ConflictError
 from app.models.hidden_media import UserHiddenMedia
 from app.models.media import MediaFile

@@ -37,8 +37,8 @@ from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.audit_query import query_audit_logs
-from app.core.constants import AUDIT_EXPORT_MAX_ROWS
-from app.core.constants import ORG_AUDIT_EXPORT_RATE_LIMIT
+from app.core.constants.audit import AUDIT_EXPORT_MAX_ROWS
+from app.core.constants.audit import ORG_AUDIT_EXPORT_RATE_LIMIT
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
 from app.services.access.request_context import RequestContext

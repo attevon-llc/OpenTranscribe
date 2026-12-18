@@ -25,7 +25,7 @@ import copy
 from typing import Any
 
 from app.core.config import settings
-from app.core.constants import SEARCH_SYNONYMS_FILE_NAME
+from app.core.constants.search import SEARCH_SYNONYMS_FILE_NAME
 
 SYNONYM_FILTER = "syn_graph"
 SYNONYM_SEARCH_ANALYZER = "syn_search"

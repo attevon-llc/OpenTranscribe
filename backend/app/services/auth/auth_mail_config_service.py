@@ -30,8 +30,8 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
-from app.core.constants import DEFAULT_AUTH_EMAIL_CONFIG_UUID
+from app.core.constants.auth import AUTH_EMAIL_CONFIG_SETTING_KEY
+from app.core.constants.auth import DEFAULT_AUTH_EMAIL_CONFIG_UUID
 from app.models.email_notification_config import EmailNotificationConfig
 from app.services.system.system_settings_service import get_setting
 from app.services.system.system_settings_service import set_setting

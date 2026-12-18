@@ -28,7 +28,7 @@ functions on purpose, so an import never moves to the top of the file):
 
 - ``from old import A, B as C``: one ``from new.module import ...`` per module the names went to;
 - ``from parent import old`` and ``import old as o``, then ``old.A`` at call time: the module
-  object is kept, as ``from new.parent import part as part_old`` and ``part_old.A``, so a test
+  object is kept, as ``import new.module as part_old`` and ``part_old.A``, so a test
   that patches the attribute on the module still reaches the code that reads it. The module
   as the first argument of ``setattr(old, "A", ...)``, ``getattr`` or ``patch.object`` follows;
 - ``import old`` then ``old.A``: ``import new.module`` and ``new.module.A``;
@@ -293,18 +293,17 @@ class _Planner:
                 )
             return
         self.plan.statements[node] = kept + [
-            cst.ImportFrom(
-                module=_name_or_attribute(home.rpartition('.')[0]),
+            cst.Import(
                 names=[
                     cst.ImportAlias(
-                        name=cst.Name(home.rpartition('.')[2]),
+                        name=_name_or_attribute(home),
                         asname=cst.AsName(
                             name=cst.Name(self.split.alias(home)),
                             whitespace_before_as=cst.SimpleWhitespace(' '),
                             whitespace_after_as=cst.SimpleWhitespace(' '),
                         ),
                     )
-                ],
+                ]
             )
             for home in used
         ]

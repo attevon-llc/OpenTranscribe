@@ -43,12 +43,12 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth.audit import AuditSinkUnavailableError
 from app.auth.audit import audit_logger
-from app.core.constants import AUDIT_OUTBOX_BATCH_SIZE
-from app.core.constants import AUDIT_OUTBOX_LEASE_SECONDS
-from app.core.constants import AUDIT_OUTBOX_RETRY_BASE_SECONDS
-from app.core.constants import AUDIT_OUTBOX_RETRY_MAX_SECONDS
-from app.core.constants import AUDIT_OUTBOX_SENT_RETENTION_DAYS
-from app.core.constants import AUDIT_OUTBOX_STUCK_AFTER_SECONDS
+from app.core.constants.audit import AUDIT_OUTBOX_BATCH_SIZE
+from app.core.constants.audit import AUDIT_OUTBOX_LEASE_SECONDS
+from app.core.constants.audit import AUDIT_OUTBOX_RETRY_BASE_SECONDS
+from app.core.constants.audit import AUDIT_OUTBOX_RETRY_MAX_SECONDS
+from app.core.constants.audit import AUDIT_OUTBOX_SENT_RETENTION_DAYS
+from app.core.constants.audit import AUDIT_OUTBOX_STUCK_AFTER_SECONDS
 from app.models.audit_outbox import LAST_ERROR_MAX_LENGTH
 from app.models.audit_outbox import AuditOutbox
 from app.utils.uuid7 import uuid7

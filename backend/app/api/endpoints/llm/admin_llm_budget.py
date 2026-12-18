@@ -29,7 +29,7 @@ from app.api.endpoints.auth import get_current_admin_user
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core.constants import LLM_BUDGET_MAX_TOKENS
+from app.core.constants.llm import LLM_BUDGET_MAX_TOKENS
 from app.db.base import get_db
 from app.services.chat.pricing import RATES_VERIFIED_ON
 from app.services.llm import llm_budget

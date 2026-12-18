@@ -58,34 +58,34 @@ FORMS = [
     ),
     pytest.param(
         "from app.core import consts\n\n\ndef f():\n    return consts.A + consts.B + consts.A2\n",
-        "from app.core.consts import alpha as alpha_consts\n"
-        "from app.core.consts import beta as beta_consts\n\n\n"
+        "import app.core.consts.alpha as alpha_consts\n"
+        "import app.core.consts.beta as beta_consts\n\n\n"
         "def f():\n    return alpha_consts.A + beta_consts.B + alpha_consts.A2\n",
         id="parent form: the module object is kept, one alias per part used",
     ),
     pytest.param(
         "from app.core import config, consts as c\n\nX = c.B\n",
-        "from app.core import config\nfrom app.core.consts import beta as beta_consts\n\nX = beta_consts.B\n",
+        "from app.core import config\nimport app.core.consts.beta as beta_consts\n\nX = beta_consts.B\n",
         id="parent form beside another name, under an alias",
     ),
     pytest.param(
         "def one():\n    from app.core import consts\n    return consts.A\n\n\n"
         "def two():\n    from app.core import consts\n    return consts.B\n",
-        "def one():\n    from app.core.consts import alpha as alpha_consts\n    return alpha_consts.A\n\n\n"
-        "def two():\n    from app.core.consts import beta as beta_consts\n    return beta_consts.B\n",
+        "def one():\n    import app.core.consts.alpha as alpha_consts\n    return alpha_consts.A\n\n\n"
+        "def two():\n    import app.core.consts.beta as beta_consts\n    return beta_consts.B\n",
         id="parent form in two functions: each gets only the part it reads",
     ),
     pytest.param(
         "from app.core import consts\n\n\ndef test(monkeypatch):\n"
         '    monkeypatch.setattr(consts, "B", 0)\n    return getattr(consts, "A")\n',
-        "from app.core.consts import beta as beta_consts\n"
-        "from app.core.consts import alpha as alpha_consts\n\n\ndef test(monkeypatch):\n"
+        "import app.core.consts.beta as beta_consts\n"
+        "import app.core.consts.alpha as alpha_consts\n\n\ndef test(monkeypatch):\n"
         '    monkeypatch.setattr(beta_consts, "B", 0)\n    return getattr(alpha_consts, "A")\n',
         id="the module object as the first argument of setattr and getattr",
     ),
     pytest.param(
         "import app.core.consts as k\n\nX = k.A\n",
-        "from app.core.consts import alpha as alpha_consts\n\nX = alpha_consts.A\n",
+        "import app.core.consts.alpha as alpha_consts\n\nX = alpha_consts.A\n",
         id="import of the module under an alias",
     ),
     pytest.param(
@@ -105,8 +105,8 @@ FORMS = [
         id="a docstring cross-reference; the bare module name stays",
     ),
     pytest.param(
-        "from app.core.consts.alpha import A\nfrom app.core.consts import beta as beta_consts\n",
-        "from app.core.consts.alpha import A\nfrom app.core.consts import beta as beta_consts\n",
+        "from app.core.consts.alpha import A\nimport app.core.consts.beta as beta_consts\n",
+        "from app.core.consts.alpha import A\nimport app.core.consts.beta as beta_consts\n",
         id="already rewritten: a second run changes nothing",
     ),
     pytest.param(
@@ -130,7 +130,7 @@ def test_relative_import_is_resolved_from_the_package_of_the_file() -> None:
     )
     assert new == (
         "from app.core.consts.alpha import A\n"
-        "from app.core.consts import beta as beta_consts\nX = beta_consts.B\n"
+        "import app.core.consts.beta as beta_consts\nX = beta_consts.B\n"
     )
     assert reviews == []
     untouched = "from .consts import A\n"
@@ -248,5 +248,5 @@ def test_map_file_names_modules_outside_the_old_package(tmp_path: Path) -> None:
     )
     assert tool.main(["--old", OLD, "--map", "names.tsv", "--root", str(root)]) == 0
     assert (root / "user.py").read_text() == (
-        "from app.limits import A\nfrom app import limits as limits_consts\nX = limits_consts.A\n"
+        "from app.limits import A\nimport app.limits as limits_consts\nX = limits_consts.A\n"
     )

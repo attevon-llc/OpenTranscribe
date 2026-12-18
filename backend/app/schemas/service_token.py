@@ -16,14 +16,14 @@ from pydantic import BaseModel
 from pydantic import Field
 from pydantic import field_validator
 
-from app.core.constants import SERVICE_TOKEN_DEFAULT_MAX_CONCURRENT_JOBS
-from app.core.constants import SERVICE_TOKEN_DEFAULT_RATE_PER_MINUTE
-from app.core.constants import SERVICE_TOKEN_DEFAULT_TTL_DAYS
-from app.core.constants import SERVICE_TOKEN_MAX_CONCURRENT_JOBS
-from app.core.constants import SERVICE_TOKEN_MAX_RATE_PER_MINUTE
-from app.core.constants import SERVICE_TOKEN_MAX_TTL_DAYS
-from app.core.constants import SERVICE_TOKEN_ROTATION_DEFAULT_GRACE_HOURS
-from app.core.constants import SERVICE_TOKEN_ROTATION_MAX_GRACE_HOURS
+from app.core.constants.accounts import SERVICE_TOKEN_DEFAULT_MAX_CONCURRENT_JOBS
+from app.core.constants.accounts import SERVICE_TOKEN_DEFAULT_RATE_PER_MINUTE
+from app.core.constants.accounts import SERVICE_TOKEN_DEFAULT_TTL_DAYS
+from app.core.constants.accounts import SERVICE_TOKEN_MAX_CONCURRENT_JOBS
+from app.core.constants.accounts import SERVICE_TOKEN_MAX_RATE_PER_MINUTE
+from app.core.constants.accounts import SERVICE_TOKEN_MAX_TTL_DAYS
+from app.core.constants.accounts import SERVICE_TOKEN_ROTATION_DEFAULT_GRACE_HOURS
+from app.core.constants.accounts import SERVICE_TOKEN_ROTATION_MAX_GRACE_HOURS
 from app.core.service_scopes import ServiceTokenStatus
 
 ServiceTokenScope = Literal["media:submit", "media:read", "media:delete"]

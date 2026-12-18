@@ -26,7 +26,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.core.constants import NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS
+from app.core.constants.search import NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS
 from app.services.search import neural_bootstrap as nb
 
 

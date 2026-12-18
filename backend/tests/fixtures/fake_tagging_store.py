@@ -20,7 +20,7 @@ from unittest.mock import MagicMock
 from minio.commonconfig import Tags
 from minio.error import S3Error
 
-from app.core.constants import STORAGE_QUARANTINE_TAG_KEY
+from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 
 
 def s3_error(code: str, resource: str = "/media/key") -> S3Error:

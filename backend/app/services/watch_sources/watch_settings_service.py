@@ -18,13 +18,13 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import DEFAULT_WATCH_ENABLED
-from app.core.constants import DEFAULT_WATCH_FILE_STABILITY_SECONDS
-from app.core.constants import DEFAULT_WATCH_FS_EVENTS_ENABLED
-from app.core.constants import DEFAULT_WATCH_FS_EVENTS_MODE
-from app.core.constants import DEFAULT_WATCH_FS_EVENTS_POLL_SECONDS
-from app.core.constants import DEFAULT_WATCH_MAX_IMPORTS_PER_SCAN
-from app.core.constants import WATCH_FS_EVENTS_MODES
+from app.core.constants.watch_sources import DEFAULT_WATCH_ENABLED
+from app.core.constants.watch_sources import DEFAULT_WATCH_FILE_STABILITY_SECONDS
+from app.core.constants.watch_sources import DEFAULT_WATCH_FS_EVENTS_ENABLED
+from app.core.constants.watch_sources import DEFAULT_WATCH_FS_EVENTS_MODE
+from app.core.constants.watch_sources import DEFAULT_WATCH_FS_EVENTS_POLL_SECONDS
+from app.core.constants.watch_sources import DEFAULT_WATCH_MAX_IMPORTS_PER_SCAN
+from app.core.constants.watch_sources import WATCH_FS_EVENTS_MODES
 from app.services.system import system_settings_service
 from app.services.system.scheduled_job_settings import bool_value
 from app.services.system.scheduled_job_settings import int_value

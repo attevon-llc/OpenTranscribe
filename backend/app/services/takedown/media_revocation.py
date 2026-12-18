@@ -41,7 +41,7 @@ from typing import Literal
 from typing import Protocol
 
 from app.core.config import settings
-from app.core.constants import TAKEDOWN_SETTLE_DEADLINE_SECONDS
+from app.core.constants.takedown import TAKEDOWN_SETTLE_DEADLINE_SECONDS
 from app.services.storage import storage_backend
 from app.services.storage import storage_presign_identity
 

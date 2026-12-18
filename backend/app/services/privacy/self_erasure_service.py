@@ -21,11 +21,11 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import DEFAULT_GDPR_SELF_ERASURE_ENABLED
-from app.core.constants import DEFAULT_GDPR_SELF_ERASURE_GRACE_DAYS
-from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
-from app.core.constants import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
-from app.core.constants import MAX_GDPR_SELF_ERASURE_GRACE_DAYS
+from app.core.constants.privacy import DEFAULT_GDPR_SELF_ERASURE_ENABLED
+from app.core.constants.privacy import DEFAULT_GDPR_SELF_ERASURE_GRACE_DAYS
+from app.core.constants.privacy import GDPR_SELF_ERASURE_ENABLED_KEY
+from app.core.constants.privacy import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
+from app.core.constants.privacy import MAX_GDPR_SELF_ERASURE_GRACE_DAYS
 from app.core.env import is_truthy
 from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User

@@ -16,7 +16,7 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.auth.audit_events import AuditEventType
-from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
 from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.access.platform_bypass import SupportGrantView

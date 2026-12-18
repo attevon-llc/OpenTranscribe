@@ -26,9 +26,9 @@ from typing import Any
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.orm import Session
 
-from app.core.constants import SEARCH_SYNONYMS_DIR
-from app.core.constants import SEARCH_SYNONYMS_FILE_NAME
-from app.core.constants import SEARCH_SYNONYMS_SETTING_KEY
+from app.core.constants.search import SEARCH_SYNONYMS_DIR
+from app.core.constants.search import SEARCH_SYNONYMS_FILE_NAME
+from app.core.constants.search import SEARCH_SYNONYMS_SETTING_KEY
 from app.services.search import chunk_index_topology as topology
 from app.services.search.synonym_analysis import SYNONYM_SEARCH_ANALYZER
 from app.services.search.synonym_analysis import synonyms_supported

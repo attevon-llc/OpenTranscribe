@@ -27,7 +27,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError
 
-from app.core.constants import EMAIL_CASE_RECORD_KEY
+from app.core.constants.auth import EMAIL_CASE_RECORD_KEY
 from app.db import concurrent_indexes
 from app.db.concurrent_indexes import IndexSpec
 

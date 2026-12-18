@@ -24,14 +24,14 @@ from app.api.endpoints.accounts.user_settings_transcription_validators import (
     _validate_source_language,
 )
 from app.api.endpoints.auth import get_current_active_user
-from app.core.constants import DEFAULT_DIARIZATION_SOURCE
-from app.core.constants import DEFAULT_GARBAGE_CLEANUP_ENABLED
-from app.core.constants import DEFAULT_GARBAGE_CLEANUP_THRESHOLD
-from app.core.constants import DEFAULT_HALLUCINATION_SILENCE_THRESHOLD
-from app.core.constants import DEFAULT_REPETITION_PENALTY
-from app.core.constants import TRANSCRIPTION_SETTING_GROUPS
-from app.core.constants import VALID_ASR_FAMILIES
-from app.core.constants import VALID_DIARIZATION_SOURCES
+from app.core.constants.asr import VALID_ASR_FAMILIES
+from app.core.constants.diarization import DEFAULT_DIARIZATION_SOURCE
+from app.core.constants.diarization import VALID_DIARIZATION_SOURCES
+from app.core.constants.transcription import DEFAULT_GARBAGE_CLEANUP_ENABLED
+from app.core.constants.transcription import DEFAULT_GARBAGE_CLEANUP_THRESHOLD
+from app.core.constants.transcription import DEFAULT_HALLUCINATION_SILENCE_THRESHOLD
+from app.core.constants.transcription import DEFAULT_REPETITION_PENALTY
+from app.core.constants.transcription import TRANSCRIPTION_SETTING_GROUPS
 from app.core.languages import COMMON_LANGUAGES
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.core.languages import DEFAULT_SOURCE_LANGUAGE

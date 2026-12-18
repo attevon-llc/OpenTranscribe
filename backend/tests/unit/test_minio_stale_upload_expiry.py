@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from app.core.constants import VALID_RECORDING_DURATIONS
+from app.core.constants.accounts import VALID_RECORDING_DURATIONS
 
 pytestmark = pytest.mark.unit
 

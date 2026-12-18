@@ -228,15 +228,15 @@ def test_the_backfill_never_overwrites_a_profile_a_pipeline_run_stored_meanwhile
 
 @pytest.fixture
 def startup(monkeypatch):
-    from app.core import constants
+    import app.core.constants.playback as playback_constants
 
     class Startup:
         done: set[str] = set()
         engine = True
         claimed = True
         dispatched: list[str] = []
-        retire_key = constants.PLAYBACK_LEGACY_RETIRE_DONE_KEY
-        backfill_key = constants.PLAYBACK_PROFILE_BACKFILL_DONE_KEY
+        retire_key = playback_constants.PLAYBACK_LEGACY_RETIRE_DONE_KEY
+        backfill_key = playback_constants.PLAYBACK_PROFILE_BACKFILL_DONE_KEY
 
     state = Startup()
     state.done, state.dispatched = set(), []

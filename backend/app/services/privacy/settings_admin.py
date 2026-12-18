@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from typing import Any
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.schemas.privacy_settings import LinkedBoolOut
 from app.schemas.privacy_settings import LinkedIntOut
 from app.schemas.privacy_settings import LinkedPrivacySettingsOut
@@ -39,9 +39,9 @@ if TYPE_CHECKING:
 
 #: The three top-level switches of ``InstancePrivacyPolicyUpdate`` and the keys they write.
 _TOP_LEVEL = {
-    "voiceprint_matching_enabled": constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
-    "gender_inference_enabled": constants.PRIVACY_GENDER_INFERENCE_KEY,
-    "voiceprint_upload_consent_required": constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
+    "voiceprint_matching_enabled": privacy_constants.PRIVACY_VOICEPRINT_MATCHING_KEY,
+    "gender_inference_enabled": privacy_constants.PRIVACY_GENDER_INFERENCE_KEY,
+    "voiceprint_upload_consent_required": privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY,
 }
 
 

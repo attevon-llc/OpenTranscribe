@@ -14,7 +14,7 @@ import logging
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import DEFAULT_AI_SUMMARY_ENABLED
+from app.core.constants.summaries import DEFAULT_AI_SUMMARY_ENABLED
 
 logger = logging.getLogger(__name__)
 

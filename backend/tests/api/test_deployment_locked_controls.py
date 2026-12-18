@@ -315,8 +315,8 @@ class TestTranscriptionSettingLocks:
         assert response.json()["diarization_source"] == "off"
 
     def test_advanced_writes_ignored_when_off(self, client, user_token_headers, caps_off):
-        from app.core.constants import DEFAULT_REPETITION_PENALTY
-        from app.core.constants import DEFAULT_VAD_THRESHOLD
+        from app.core.constants.transcription import DEFAULT_REPETITION_PENALTY
+        from app.core.constants.transcription import DEFAULT_VAD_THRESHOLD
 
         caps_off("transcription.advanced")
         response = client.put(
@@ -351,8 +351,8 @@ class TestTaskTimeSettingLocks:
     }
 
     def test_locked_values_fall_back_to_defaults(self, db_session, normal_user, caps_off):
-        from app.core.constants import DEFAULT_REPETITION_PENALTY
-        from app.core.constants import DEFAULT_VAD_THRESHOLD
+        from app.core.constants.transcription import DEFAULT_REPETITION_PENALTY
+        from app.core.constants.transcription import DEFAULT_VAD_THRESHOLD
         from app.services.transcription.pipeline_plan_inputs import load_plan_inputs
         from app.tasks.transcription.user_settings import _get_user_transcription_settings
 

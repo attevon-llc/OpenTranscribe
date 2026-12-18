@@ -20,7 +20,7 @@ from typing import Any
 
 from kombu.exceptions import KombuError
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
@@ -92,7 +92,7 @@ def _store(row: queries.PreRenderRow, total: int) -> None:
     # The playlist is what marks the render as complete, so it goes last.
     _upload(
         pre_render_storage.playlist_key(row.storage_path),
-        engine_playback.read_rendered(sid, constants.PLAYBACK_PRE_RENDER_PLAYLIST),
+        engine_playback.read_rendered(sid, playback_constants.PLAYBACK_PRE_RENDER_PLAYLIST),
     )
 
 

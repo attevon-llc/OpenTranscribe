@@ -44,8 +44,8 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.constants import NOTIFICATION_TYPE_POST_PROCESSING_STATUS
-from app.core.constants import POST_PROCESSING_STATUS_TTL_S
+from app.core.constants.files import POST_PROCESSING_STATUS_TTL_S
+from app.core.constants.notifications import NOTIFICATION_TYPE_POST_PROCESSING_STATUS
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.db.session_utils import session_or_own

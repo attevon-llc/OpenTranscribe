@@ -44,7 +44,7 @@ depends_on = None
 
 logger = logging.getLogger("alembic.runtime.migration")
 
-#: Mirror ``app.core.constants`` (pinned equal by the consistency test): a revision must not
+#: Mirror ``app.core.constants.search`` (pinned equal by the consistency test): a revision must not
 #: import application code that a later release changes.
 TARGET_KEY = "search.chunk_target_words"
 OVERLAP_KEY = "search.chunk_overlap_words"

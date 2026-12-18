@@ -11,9 +11,9 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
+import app.core.constants.privacy as privacy_constants
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
-from app.core import constants
 from app.core import privacy_defaults as d
 from app.services.privacy.policy import clear_write_backstop_cache
 from app.services.privacy.settings_bounds import PrivacySettingsBounds
@@ -225,4 +225,6 @@ def test_only_a_super_admin_reaches_the_settings_and_presets(
 def test_the_original_three_switches_keep_their_keys(client, super_admin_token_headers):
     body = client.get(POLICY, headers=super_admin_token_headers).json()
     assert body["voiceprint_matching_enabled"] == body["settings"]["voiceprint_matching_enabled"]
-    assert constants.PRIVACY_GENDER_INFERENCE_KEY.removeprefix("privacy.") in body["settings"]
+    assert (
+        privacy_constants.PRIVACY_GENDER_INFERENCE_KEY.removeprefix("privacy.") in body["settings"]
+    )

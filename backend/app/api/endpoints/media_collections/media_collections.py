@@ -34,7 +34,7 @@ from app.api.endpoints.media_collections.media_collections_access import _resolv
 from app.api.endpoints.media_collections.media_collections_listing import list_collections
 from app.api.hold_refusal import refuse_if_frozen
 from app.auth.audit_events import AuditEventType
-from app.core.constants import NOTIFICATION_TYPE_COLLECTION_ACCESS_CHANGED
+from app.core.constants.notifications import NOTIFICATION_TYPE_COLLECTION_ACCESS_CHANGED
 from app.db.base import get_db
 from app.models.collection import Collection
 from app.models.user import User

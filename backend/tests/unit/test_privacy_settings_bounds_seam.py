@@ -12,7 +12,7 @@ from typing import cast
 
 import pytest
 
-from app.core import constants as c
+import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.services.privacy import settings_registry as registry
 from app.services.privacy.settings_bounds import RESOLVER_FAILED_REASON
@@ -65,13 +65,15 @@ def test_a_read_is_clamped_to_the_bound_and_a_forced_value_wins():
         lambda db, org: PrivacySettingsBounds(
             by_key={
                 d.PRIVACY_EXPORT_RETENTION_HOURS_KEY: SettingBound(maximum=72, reason="tier"),
-                c.PRIVACY_GENDER_INFERENCE_KEY: SettingBound(forced=False, reason="region"),
+                privacy_constants.PRIVACY_GENDER_INFERENCE_KEY: SettingBound(
+                    forced=False, reason="region"
+                ),
             }
         )
     )
     current = registry.read_privacy_settings(_db(privacy__export_retention_hours="700"))
     assert current.get(d.PRIVACY_EXPORT_RETENTION_HOURS_KEY) == 72
-    assert current.get(c.PRIVACY_GENDER_INFERENCE_KEY) is False
+    assert current.get(privacy_constants.PRIVACY_GENDER_INFERENCE_KEY) is False
 
 
 def test_a_write_outside_the_bound_is_a_409_naming_the_key_and_reason():
@@ -102,7 +104,7 @@ def test_a_failing_resolver_forces_the_consent_requirements_on_and_nothing_else(
         assert current.get(key) is True
         assert current.bounds.by_key[key].reason == RESOLVER_FAILED_REASON
     assert current.get(d.PRIVACY_DSR_RESPONSE_DAYS_KEY) == 45
-    assert current.get(c.PRIVACY_GENDER_INFERENCE_KEY) is True
+    assert current.get(privacy_constants.PRIVACY_GENDER_INFERENCE_KEY) is True
     with pytest.raises(registry.PrivacySettingError):
         registry.check_bounds({d.PRIVACY_PROFILE_CONSENT_REQUIRED_KEY: False}, current.bounds)
 

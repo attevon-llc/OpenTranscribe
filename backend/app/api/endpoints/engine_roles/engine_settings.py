@@ -18,11 +18,11 @@ from app import models
 # Deployment configuration is the super_admin tier: this router
 # switches engine families on and off.
 from app.api.endpoints.auth import get_current_active_superuser
-from app.core.constants import DEFAULT_ENGINE_FAMILIES
-from app.core.constants import ENGINE_FAMILIES_KEY
-from app.core.constants import ENGINE_FAMILY_NAMES
-from app.core.constants import FORCED_ALIGNMENT_LANGUAGES_KEY
-from app.core.constants import FORCED_ALIGNMENT_SUPPORTED_LANGUAGES
+from app.core.constants.engine_roles import DEFAULT_ENGINE_FAMILIES
+from app.core.constants.engine_roles import ENGINE_FAMILIES_KEY
+from app.core.constants.engine_roles import ENGINE_FAMILY_NAMES
+from app.core.constants.engine_roles import FORCED_ALIGNMENT_LANGUAGES_KEY
+from app.core.constants.engine_roles import FORCED_ALIGNMENT_SUPPORTED_LANGUAGES
 from app.core.env import env_raw
 from app.core.env import is_truthy
 from app.db.base import get_db

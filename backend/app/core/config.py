@@ -17,7 +17,7 @@ from app.core.auth_settings_checks import validate_ldap_settings
 from app.core.auth_settings_checks import validate_oidc_settings
 from app.core.auth_settings_checks import validate_pki_settings
 from app.core.broker_connection import assemble_redis_url
-from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
+from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 from app.core.env import env_bool
 from app.core.settings.settings_capacity import CapacitySettings
 from app.core.settings.settings_concurrency import ConcurrencySettings

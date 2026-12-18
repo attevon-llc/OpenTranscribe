@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerMatch
@@ -40,14 +40,14 @@ def test_a_person_purges_only_their_own_data_in_the_active_scope(
     gov.db.add(
         UserSetting(
             user_id=gov.alice.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )
     gov.db.add(
         UserSetting(
             user_id=gov.alice.id,
-            setting_key=constants.PRIVACY_USER_GENDER_DETECTION_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
             setting_value="false",
         )
     )
@@ -64,8 +64,8 @@ def test_a_person_purges_only_their_own_data_in_the_active_scope(
 
 def _switch_off_for(db, user) -> None:
     for key in (
-        constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
-        constants.PRIVACY_USER_GENDER_DETECTION_KEY,
+        privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+        privacy_constants.PRIVACY_USER_GENDER_DETECTION_KEY,
     ):
         db.add(UserSetting(user_id=user.id, setting_key=key, setting_value="false"))
     db.commit()

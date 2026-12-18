@@ -22,7 +22,7 @@ from botocore.exceptions import BotoCoreError
 from botocore.exceptions import ClientError
 from sqlalchemy.orm import Session
 
-from app.core import constants
+import app.core.constants.backup as backup_constants
 from app.services.backup import backup_config
 from app.services.backup import backup_cron
 from app.services.backup import backup_s3
@@ -94,21 +94,27 @@ def get_settings(db: Session | None = None) -> dict[str, Any]:
 
         last_result = json_value(vals, KEY_LAST_RESULT)
         return {
-            "enabled": bool_value(vals, KEY_ENABLED, constants.DEFAULT_BACKUP_MIRROR_ENABLED),
-            "schedule": vals.get(KEY_SCHEDULE) or constants.DEFAULT_BACKUP_MIRROR_SCHEDULE,
+            "enabled": bool_value(
+                vals, KEY_ENABLED, backup_constants.DEFAULT_BACKUP_MIRROR_ENABLED
+            ),
+            "schedule": vals.get(KEY_SCHEDULE) or backup_constants.DEFAULT_BACKUP_MIRROR_SCHEDULE,
             "destination_type": vals.get(KEY_DESTINATION_TYPE)
-            or constants.DEFAULT_BACKUP_MIRROR_DESTINATION_TYPE,
-            "destination": vals.get(KEY_DESTINATION) or constants.DEFAULT_BACKUP_MIRROR_DESTINATION,
+            or backup_constants.DEFAULT_BACKUP_MIRROR_DESTINATION_TYPE,
+            "destination": vals.get(KEY_DESTINATION)
+            or backup_constants.DEFAULT_BACKUP_MIRROR_DESTINATION,
             "throttle_ms": int_value(
-                vals, KEY_THROTTLE_MS, constants.DEFAULT_BACKUP_MIRROR_THROTTLE_MS
+                vals, KEY_THROTTLE_MS, backup_constants.DEFAULT_BACKUP_MIRROR_THROTTLE_MS
             ),
             "s3_endpoint_url": vals.get(KEY_S3_ENDPOINT_URL)
-            or constants.DEFAULT_BACKUP_MIRROR_S3_ENDPOINT_URL,
-            "s3_region": vals.get(KEY_S3_REGION) or constants.DEFAULT_BACKUP_MIRROR_S3_REGION,
-            "s3_bucket": vals.get(KEY_S3_BUCKET) or constants.DEFAULT_BACKUP_MIRROR_S3_BUCKET,
-            "s3_prefix": vals.get(KEY_S3_PREFIX) or constants.DEFAULT_BACKUP_MIRROR_S3_PREFIX,
+            or backup_constants.DEFAULT_BACKUP_MIRROR_S3_ENDPOINT_URL,
+            "s3_region": vals.get(KEY_S3_REGION)
+            or backup_constants.DEFAULT_BACKUP_MIRROR_S3_REGION,
+            "s3_bucket": vals.get(KEY_S3_BUCKET)
+            or backup_constants.DEFAULT_BACKUP_MIRROR_S3_BUCKET,
+            "s3_prefix": vals.get(KEY_S3_PREFIX)
+            or backup_constants.DEFAULT_BACKUP_MIRROR_S3_PREFIX,
             "s3_access_key_id": vals.get(KEY_S3_ACCESS_KEY_ID)
-            or constants.DEFAULT_BACKUP_MIRROR_S3_ACCESS_KEY_ID,
+            or backup_constants.DEFAULT_BACKUP_MIRROR_S3_ACCESS_KEY_ID,
             # NEVER expose the secret — only whether one is configured.
             "s3_secret_key_set": bool(vals.get(KEY_S3_SECRET_KEY)),
             "last_run_at": vals.get(KEY_LAST_RUN_AT),

@@ -35,7 +35,7 @@ from __future__ import annotations
 import pytest
 from fastapi import status
 
-from app.core.constants import DEFAULT_VIDEO_QUALITY
+from app.core.constants.media_sources import DEFAULT_VIDEO_QUALITY
 from app.core.languages import DEFAULT_SOURCE_LANGUAGE
 
 _BASE = "/api/user-settings"

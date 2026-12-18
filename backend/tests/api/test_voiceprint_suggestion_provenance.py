@@ -15,7 +15,7 @@ from typing import cast
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
@@ -57,7 +57,7 @@ def _off(db, user) -> None:
     db.add(
         UserSetting(
             user_id=user.id,
-            setting_key=constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
+            setting_key=privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
             setting_value="false",
         )
     )

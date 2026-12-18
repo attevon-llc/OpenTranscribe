@@ -16,7 +16,7 @@ import uuid
 import pytest
 from celery.exceptions import Retry
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.engine_client import playback as engine_playback
 from app.models.media import MediaFile
 from app.services.playback import pre_render_service as service
@@ -31,7 +31,7 @@ pytestmark = pytest.mark.unit
 
 _HLS_PROFILE = {"v": 1, "route": "hls_video", "route_no_video": "hls_audio"}
 _DIRECT_PROFILE = {"v": 1, "route": "direct"}
-_HEIGHT = constants.DEFAULT_PLAYBACK_MAX_HEIGHT
+_HEIGHT = playback_constants.DEFAULT_PLAYBACK_MAX_HEIGHT
 
 
 def _rendered(route="hls_video", max_height=_HEIGHT, track=1, segments=3) -> dict:
@@ -199,7 +199,7 @@ def test_a_step_registers_the_render_a_viewer_would_get_and_reports_it_pending(
     assert sid == str(row.uuid)
     assert (spec.route, spec.max_height, spec.audio_stream_index, spec.video_encoder) == (
         "hls_video",
-        constants.DEFAULT_PLAYBACK_MAX_HEIGHT,
+        playback_constants.DEFAULT_PLAYBACK_MAX_HEIGHT,
         1,
         "auto",
     )
@@ -365,8 +365,10 @@ def test_the_task_retries_instead_of_waiting_while_the_engine_renders(
 ):
     bound = _run_task(str(row.uuid))
 
-    assert [r["countdown"] for r in bound.retries] == [constants.PLAYBACK_PRE_RENDER_POLL_SECONDS]
-    assert tasks.pre_render_playback.max_retries == constants.PLAYBACK_PRE_RENDER_MAX_POLLS
+    assert [r["countdown"] for r in bound.retries] == [
+        playback_constants.PLAYBACK_PRE_RENDER_POLL_SECONDS
+    ]
+    assert tasks.pre_render_playback.max_retries == playback_constants.PLAYBACK_PRE_RENDER_MAX_POLLS
 
 
 def test_the_task_retries_when_the_engine_is_unreachable(

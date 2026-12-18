@@ -18,7 +18,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core.auth_types import AUTH_TYPE_SERVICE
-from app.core.constants import SERVICE_TOKEN_LAST_USED_RESOLUTION_SECONDS
+from app.core.constants.accounts import SERVICE_TOKEN_LAST_USED_RESOLUTION_SECONDS
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.service_token import ServiceToken

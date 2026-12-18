@@ -20,7 +20,7 @@ from typing import Final
 
 import httpx
 
-from app.core import constants
+import app.core.constants.playback as playback_constants
 from app.engine_client import contract
 from app.engine_client.client import EngineError
 from app.engine_client.client import engine_registered
@@ -231,10 +231,10 @@ def async_client() -> httpx.AsyncClient:
     global _async_client
     if _async_client is None:
         _async_client = httpx.AsyncClient(
-            timeout=httpx.Timeout(constants.PLAYBACK_PROXY_READ_TIMEOUT_S, connect=2.0),
+            timeout=httpx.Timeout(playback_constants.PLAYBACK_PROXY_READ_TIMEOUT_S, connect=2.0),
             limits=httpx.Limits(
-                max_connections=constants.PLAYBACK_PROXY_MAX_CONNECTIONS,
-                max_keepalive_connections=constants.PLAYBACK_PROXY_MAX_CONNECTIONS // 2,
+                max_connections=playback_constants.PLAYBACK_PROXY_MAX_CONNECTIONS,
+                max_keepalive_connections=playback_constants.PLAYBACK_PROXY_MAX_CONNECTIONS // 2,
             ),
         )
     return _async_client

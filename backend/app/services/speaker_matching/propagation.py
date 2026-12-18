@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.constants import SPEAKER_CONFIDENCE_HIGH
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_HIGH
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.embeddings import embedding_mode_service

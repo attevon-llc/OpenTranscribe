@@ -35,7 +35,7 @@ from app.api.deps_context import require_org_admin
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.auth.audit_events import AuditEventType
-from app.core.constants import ORG_TAKEDOWN_RATE_LIMIT
+from app.core.constants.takedown import ORG_TAKEDOWN_RATE_LIMIT
 from app.core.enums import TakedownOrigin
 from app.core.exceptions import DomainError
 from app.db.base import get_db

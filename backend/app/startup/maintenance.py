@@ -407,7 +407,7 @@ async def _run_thumbnail_migration() -> None:
 
 def _dispatch_thumbnail_passes() -> None:
     """Blocking half of the startup step (DB read, Redis election, broker publish)."""
-    from app.core import constants
+    import app.core.constants.media as media_constants
     from app.core.queues import CPUPriority
     from app.tasks.media.thumbnail_migration import backfill_missing_thumbnails
     from app.tasks.media.thumbnail_migration import migrate_thumbnails_to_webp
@@ -418,11 +418,11 @@ def _dispatch_thumbnail_passes() -> None:
         (task, kwargs)
         for key, task, kwargs in (
             (
-                constants.THUMBNAIL_WEBP_MIGRATION_DONE_KEY,
+                media_constants.THUMBNAIL_WEBP_MIGRATION_DONE_KEY,
                 migrate_thumbnails_to_webp,
                 {"batch_size": 20},
             ),
-            (constants.THUMBNAIL_BACKFILL_DONE_KEY, backfill_missing_thumbnails, {}),
+            (media_constants.THUMBNAIL_BACKFILL_DONE_KEY, backfill_missing_thumbnails, {}),
         )
         if not one_time_pass_done(key)
     ]
@@ -453,7 +453,7 @@ def _dispatch_playback_passes() -> None:
     undecodable original until the engine serves on-demand playback, so it waits for an engine that
     reports ``playback.v1``. The profile backfill needs no engine.
     """
-    from app.core import constants
+    import app.core.constants.playback as playback_constants
     from app.core.queues import CPUPriority
     from app.engine_client.playback import playback_available
     from app.tasks.media.thumbnail_migration import one_time_pass_done
@@ -461,8 +461,8 @@ def _dispatch_playback_passes() -> None:
     from app.tasks.playback.playback_migration import retire_legacy_playback_renditions
     from app.utils.boot_once import run_once_per_boot
 
-    retire_done = one_time_pass_done(constants.PLAYBACK_LEGACY_RETIRE_DONE_KEY)
-    backfill_done = one_time_pass_done(constants.PLAYBACK_PROFILE_BACKFILL_DONE_KEY)
+    retire_done = one_time_pass_done(playback_constants.PLAYBACK_LEGACY_RETIRE_DONE_KEY)
+    backfill_done = one_time_pass_done(playback_constants.PLAYBACK_PROFILE_BACKFILL_DONE_KEY)
     if retire_done and backfill_done:
         logger.info("Playback passes already completed; nothing to dispatch")
         return

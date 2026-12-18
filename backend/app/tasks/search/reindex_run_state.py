@@ -5,7 +5,7 @@ from typing import Any
 
 from redis.exceptions import RedisError
 
-from app.core.constants import NOTIFICATION_TYPE_REINDEX_PROGRESS
+from app.core.constants.notifications import NOTIFICATION_TYPE_REINDEX_PROGRESS
 from app.core.redis import get_redis
 from app.services.search.reindex_cancel import cancel_requested
 from app.services.search.reindex_lock import REINDEX_LOCK_KEY

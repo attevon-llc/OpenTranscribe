@@ -1,8 +1,8 @@
 """Confidence bands and the origin tag shared by every matching module."""
 
-from app.core.constants import SPEAKER_CONFIDENCE_HIGH
-from app.core.constants import SPEAKER_CONFIDENCE_LOW
-from app.core.constants import SPEAKER_CONFIDENCE_MEDIUM
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_HIGH
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_LOW
+from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_MEDIUM
 
 #: ``detail.origin_task`` of everything the matcher writes: it runs inside the upload pipeline
 #: and the retroactive pass, with no person to attribute it to.

@@ -42,9 +42,9 @@ from app.auth.audit_events import TENANT_SCOPE_PERSONAL
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.capabilities import capability_enabled
-from app.core.constants import AUDIT_CONTENT_ACCESS_DEFAULT
-from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
-from app.core.constants import CONTENT_AUDIT_DEDUP_SECONDS
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_DEFAULT
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
+from app.core.constants.audit import CONTENT_AUDIT_DEDUP_SECONDS
 from app.services.audit import audit_outbox
 
 if TYPE_CHECKING:

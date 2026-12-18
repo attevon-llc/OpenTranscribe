@@ -39,7 +39,7 @@ from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import TENANT_SCOPE_PERSONAL
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core.constants import TRASH_PURGE_BATCH_SIZE
+from app.core.constants.trash import TRASH_PURGE_BATCH_SIZE
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.holds.hold_guard import not_held_pred

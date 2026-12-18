@@ -22,7 +22,7 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import get_current_active_user
-from app.core.constants import SUPPORT_ACCESS_GRANT_HEADER
+from app.core.constants.access import SUPPORT_ACCESS_GRANT_HEADER
 from app.core.request_scope import RequestScope
 from app.core.route_template import route_label
 from app.db.base import get_db

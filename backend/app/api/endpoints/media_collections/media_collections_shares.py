@@ -24,9 +24,9 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.service_accounts import refuse_service_account_target
-from app.core.constants import NOTIFICATION_TYPE_COLLECTION_SHARE_REVOKED
-from app.core.constants import NOTIFICATION_TYPE_COLLECTION_SHARE_UPDATED
-from app.core.constants import NOTIFICATION_TYPE_COLLECTION_SHARED
+from app.core.constants.notifications import NOTIFICATION_TYPE_COLLECTION_SHARE_REVOKED
+from app.core.constants.notifications import NOTIFICATION_TYPE_COLLECTION_SHARE_UPDATED
+from app.core.constants.notifications import NOTIFICATION_TYPE_COLLECTION_SHARED
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
 from app.models.collection import Collection

@@ -19,8 +19,8 @@ from typing import Any
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.orm import Session
 
-from app.core.constants import SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS
-from app.core.constants import SEARCH_DIDYOUMEAN_TIMEOUT_MS
+from app.core.constants.search import SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS
+from app.core.constants.search import SEARCH_DIDYOUMEAN_TIMEOUT_MS
 from app.services.opensearch_service import client as _client
 from app.services.search.search_infra import _chunks_index_verified
 from app.services.search.space_routing import resolve

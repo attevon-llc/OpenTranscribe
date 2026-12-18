@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.constants import TAG_SOURCE_MANUAL
+from app.core.constants.tags import TAG_SOURCE_MANUAL
 from app.core.exceptions import AccessDeniedError
 from app.db.savepoint import isolated
 from app.models.media import MediaFile

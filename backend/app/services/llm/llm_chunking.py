@@ -48,9 +48,9 @@ class LLMChunkingMixin(LLMHost):
         # Combine both methods:
         # - English averages ~4.7 characters per token
         # - But also consider word boundaries and punctuation
-        from app.core.constants import CHARS_PER_TOKEN_ESTIMATE
-        from app.core.constants import SUBWORD_TOKENIZATION_FACTOR
-        from app.core.constants import TOKEN_ESTIMATION_BUFFER
+        from app.core.constants.llm import CHARS_PER_TOKEN_ESTIMATE
+        from app.core.constants.llm import SUBWORD_TOKENIZATION_FACTOR
+        from app.core.constants.llm import TOKEN_ESTIMATION_BUFFER
 
         char_based_estimate = char_count / CHARS_PER_TOKEN_ESTIMATE
         word_based_estimate = word_count * SUBWORD_TOKENIZATION_FACTOR

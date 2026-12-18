@@ -14,8 +14,8 @@ from datetime import timedelta
 
 import pytest
 
-from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
-from app.core.constants import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
+from app.core.constants.privacy import GDPR_SELF_ERASURE_ENABLED_KEY
+from app.core.constants.privacy import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
 from app.core.security import get_password_hash
 from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User

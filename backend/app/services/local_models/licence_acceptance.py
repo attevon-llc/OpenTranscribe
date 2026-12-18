@@ -33,7 +33,7 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from app.core import local_asr_catalog as catalog
-from app.core.constants import MODEL_LICENCES_DIR
+from app.core.constants.local_models import MODEL_LICENCES_DIR
 from app.core.exceptions import ConflictError
 from app.services.local_models import licence_acceptance_queries as queries
 

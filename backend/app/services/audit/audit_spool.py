@@ -33,14 +33,14 @@ from sqlalchemy.orm import sessionmaker
 
 from app.auth.audit import audit_logger
 from app.core.config import settings
-from app.core.constants import AUDIT_OUTBOX_BATCH_SIZE
-from app.core.constants import AUDIT_SPOOL_BACKOFF_SECONDS
-from app.core.constants import AUDIT_SPOOL_CONNECT_TIMEOUT_SECONDS
-from app.core.constants import AUDIT_SPOOL_MAX_OVERFLOW
-from app.core.constants import AUDIT_SPOOL_POOL_SIZE
-from app.core.constants import AUDIT_SPOOL_SHUTDOWN_JOIN_SECONDS
-from app.core.constants import AUDIT_SPOOL_STATEMENT_TIMEOUT_MS
-from app.core.constants import AUDIT_SPOOL_TIMEOUT_SECONDS
+from app.core.constants.audit import AUDIT_OUTBOX_BATCH_SIZE
+from app.core.constants.audit import AUDIT_SPOOL_BACKOFF_SECONDS
+from app.core.constants.audit import AUDIT_SPOOL_CONNECT_TIMEOUT_SECONDS
+from app.core.constants.audit import AUDIT_SPOOL_MAX_OVERFLOW
+from app.core.constants.audit import AUDIT_SPOOL_POOL_SIZE
+from app.core.constants.audit import AUDIT_SPOOL_SHUTDOWN_JOIN_SECONDS
+from app.core.constants.audit import AUDIT_SPOOL_STATEMENT_TIMEOUT_MS
+from app.core.constants.audit import AUDIT_SPOOL_TIMEOUT_SECONDS
 from app.db.base import connect_args
 from app.db.migration_connection import install_idle_in_transaction_timeout
 from app.db.migration_connection import install_statement_timeout

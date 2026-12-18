@@ -56,8 +56,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth.audit_events import AuditEventType
-from app.core.constants import NOTIFICATION_TYPE_FILE_RESTORED
-from app.core.constants import NOTIFICATION_TYPE_FILE_TRASHED
+from app.core.constants.notifications import NOTIFICATION_TYPE_FILE_RESTORED
+from app.core.constants.notifications import NOTIFICATION_TYPE_FILE_TRASHED
 from app.models.media import MediaFile
 from app.services.audit import audit_outbox
 from app.services.audit.content_audit import AuditedResource

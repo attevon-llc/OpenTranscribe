@@ -18,7 +18,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from app.core import constants
+import app.core.constants.privacy as privacy_constants
 from app.core import privacy_defaults as d
 from app.services.privacy import consent_record_queries
 from app.services.privacy import consent_service
@@ -93,7 +93,7 @@ def test_a_recording_without_consent_gets_no_speaker_voiceprint_when_upload_cons
 
     media_file, profile, speaker = world
     upsert_system_setting(
-        db_session, constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, "true"
+        db_session, privacy_constants.PRIVACY_VOICEPRINT_UPLOAD_CONSENT_REQUIRED_KEY, "true"
     )
     db_session.commit()
 

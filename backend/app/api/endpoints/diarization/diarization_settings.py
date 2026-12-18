@@ -37,8 +37,8 @@ from app.auth.audit import audit_logger
 from app.auth.audit import request_org_id
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.core.constants import DEFAULT_DIARIZATION_SOURCE
-from app.core.constants import PYANNOTE_DEFAULT_DIARIZATION_MODEL
+from app.core.constants.diarization import DEFAULT_DIARIZATION_SOURCE
+from app.core.constants.diarization import PYANNOTE_DEFAULT_DIARIZATION_MODEL
 from app.core.locked_settings import locked_transcription_fields
 from app.db.base import get_db
 from app.middleware.audit import get_request_context

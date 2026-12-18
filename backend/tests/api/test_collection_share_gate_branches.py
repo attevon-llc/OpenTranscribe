@@ -6,8 +6,8 @@ survived the existing suites, and keeps a control so a refusal cannot be a broke
 
 from __future__ import annotations
 
-from app.core.constants import NOTIFICATION_TYPE_COLLECTION_SHARE_UPDATED
-from app.core.constants import NOTIFICATION_TYPE_COLLECTION_SHARED
+from app.core.constants.notifications import NOTIFICATION_TYPE_COLLECTION_SHARE_UPDATED
+from app.core.constants.notifications import NOTIFICATION_TYPE_COLLECTION_SHARED
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
 from app.models.sharing import CollectionShare

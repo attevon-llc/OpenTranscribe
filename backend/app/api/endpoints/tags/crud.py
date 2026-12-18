@@ -19,7 +19,7 @@ from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.tags._common import _tag_errors
 from app.api.endpoints.tags._common import router
 from app.api.hold_refusal import refuse_if_frozen
-from app.core.constants import TAG_SOURCE_MANUAL
+from app.core.constants.tags import TAG_SOURCE_MANUAL
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User

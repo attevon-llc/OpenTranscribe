@@ -35,11 +35,11 @@ from sqlalchemy import exists
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.constants import DEFAULT_LEGAL_PROCESSING_ACCEPTANCE_SCOPE
-from app.core.constants import LEGAL_PROCESSING_ACCEPTANCE_SCOPE_KEY
-from app.core.constants import LEGAL_PROCESSING_ACCEPTANCE_SCOPES
-from app.core.constants import LEGAL_PROCESSING_GATE_TTL_SECONDS
-from app.core.constants import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
+from app.core.constants.accounts import DEFAULT_LEGAL_PROCESSING_ACCEPTANCE_SCOPE
+from app.core.constants.accounts import LEGAL_PROCESSING_ACCEPTANCE_SCOPE_KEY
+from app.core.constants.accounts import LEGAL_PROCESSING_ACCEPTANCE_SCOPES
+from app.core.constants.accounts import LEGAL_PROCESSING_GATE_TTL_SECONDS
+from app.core.constants.accounts import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.core.env import testing_mode
 from app.legal import registry
 from app.models.legal_acceptance import LegalAcceptance

@@ -25,7 +25,7 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import auth_email_delivery
-from app.core.constants import AUTH_EMAIL_CONFIG_SETTING_KEY
+from app.core.constants.auth import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.models.email_notification_config import EmailNotificationConfig
 from app.models.system_settings import SystemSettings
 from app.services.auth import auth_mail_config_service as designation

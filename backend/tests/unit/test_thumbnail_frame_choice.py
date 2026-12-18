@@ -8,7 +8,7 @@ ffmpeg_media.rs``.
 
 import pytest
 
-from app.core import constants
+import app.core.constants.media as media_constants
 from app.engine_client import errors
 from app.services.media import thumbnail as thumb
 from tests.fixtures.fake_media_engine import FAKE_WEBP
@@ -24,7 +24,7 @@ from tests.fixtures.fake_media_engine import FAKE_WEBP
         (1.5, 0.75),
         (10, 1.0),
         (100, 5.0),
-        (3600, constants.THUMBNAIL_MAX_SEEK_SECONDS),
+        (3600, media_constants.THUMBNAIL_MAX_SEEK_SECONDS),
     ],
 )
 def test_seek_is_clamped(duration, expected):
@@ -40,13 +40,13 @@ def test_the_engine_gets_the_url_the_computed_seek_and_the_settings(fake_media_e
     assert request.source.presigned_url == "http://minio:9000/v.mp4?sig"
     assert request.seek_s == pytest.approx(10.0)
     assert (request.sample_fps, request.candidate_frames, request.black_percent) == (
-        constants.THUMBNAIL_SAMPLE_FPS,
-        constants.THUMBNAIL_CANDIDATE_FRAMES,
-        constants.THUMBNAIL_BLACK_PERCENT,
+        media_constants.THUMBNAIL_SAMPLE_FPS,
+        media_constants.THUMBNAIL_CANDIDATE_FRAMES,
+        media_constants.THUMBNAIL_BLACK_PERCENT,
     )
     assert (request.max_dimension, request.quality) == (
-        constants.THUMBNAIL_MAX_DIMENSION,
-        constants.THUMBNAIL_QUALITY_WEBP,
+        media_constants.THUMBNAIL_MAX_DIMENSION,
+        media_constants.THUMBNAIL_QUALITY_WEBP,
     )
 
 

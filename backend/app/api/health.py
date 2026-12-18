@@ -23,7 +23,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.pool import QueuePool
 
 from app.core.config import settings
-from app.core.constants import DEPENDENCY_PROBE_TIMEOUT_SECONDS
+from app.core.constants.system import DEPENDENCY_PROBE_TIMEOUT_SECONDS
 from app.core.version import APP_VERSION
 
 logger = logging.getLogger(__name__)

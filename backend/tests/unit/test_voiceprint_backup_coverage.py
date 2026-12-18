@@ -121,9 +121,9 @@ def test_restore_database_reports_postgres_opensearch_voiceprint_consistency() -
 
 
 def test_scheduled_backups_include_opensearch_by_default() -> None:
-    from app.core import constants
+    import app.core.constants.backup as backup_constants
 
-    assert constants.DEFAULT_BACKUP_INCLUDE_OPENSEARCH is True, (
+    assert backup_constants.DEFAULT_BACKUP_INCLUDE_OPENSEARCH is True, (
         "the in-app scheduled backup must cover OpenSearch by default: the speaker indices "
         "hold voiceprints, which are NOT derived from anything in PostgreSQL (issue #658)"
     )
@@ -137,7 +137,9 @@ def test_the_derived_rebuildable_justification_is_gone_from_the_constant() -> No
     the assignment line, so it passed against the unfixed tree. A guard whose window excludes
     the thing it guards is the #431 failure mode in miniature.
     """
-    source = (_REPO_ROOT / "backend" / "app" / "core" / "constants.py").read_text(encoding="utf-8")
+    source = (_REPO_ROOT / "backend" / "app" / "core" / "constants" / "backup.py").read_text(
+        encoding="utf-8"
+    )
     assert "OS is derived/rebuildable" not in source, (
         "the justification for excluding OpenSearch must not survive the default being fixed — "
         "the speaker indices are the sole copy of the deployment's biometric data"

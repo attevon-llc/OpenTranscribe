@@ -23,15 +23,15 @@ from sqlalchemy import text
 
 from app.core.capabilities import capability_enabled
 from app.core.config import settings
-from app.core.constants import AUDIT_CONTENT_ACCESS_DEFAULT
-from app.core.constants import AUDIT_CONTENT_ACCESS_SETTING_KEY
-from app.core.constants import GDPR_ORG_ERASURE_DELAY_HOURS_KEY
-from app.core.constants import GDPR_ORG_MEMBER_ERASURE_DELAY_HOURS_KEY
-from app.core.constants import GDPR_REMOVED_MEMBER_GRACE_DAYS_KEY
-from app.core.constants import GDPR_SELF_ERASURE_ENABLED_KEY
-from app.core.constants import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
-from app.core.constants import LEGAL_ACCEPTANCE_RETENTION_DAYS_KEY
-from app.core.constants import TRASH_RETENTION_DAYS_KEY
+from app.core.constants.accounts import LEGAL_ACCEPTANCE_RETENTION_DAYS_KEY
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_DEFAULT
+from app.core.constants.audit import AUDIT_CONTENT_ACCESS_SETTING_KEY
+from app.core.constants.privacy import GDPR_ORG_ERASURE_DELAY_HOURS_KEY
+from app.core.constants.privacy import GDPR_ORG_MEMBER_ERASURE_DELAY_HOURS_KEY
+from app.core.constants.privacy import GDPR_REMOVED_MEMBER_GRACE_DAYS_KEY
+from app.core.constants.privacy import GDPR_SELF_ERASURE_ENABLED_KEY
+from app.core.constants.privacy import GDPR_SELF_ERASURE_GRACE_DAYS_KEY
+from app.core.constants.trash import TRASH_RETENTION_DAYS_KEY
 from app.services.audit.content_audit import CONTENT_ACCESS_CAPABILITY
 from app.services.organizations import removed_member_service
 from app.services.privacy import scheduled_erasure_service

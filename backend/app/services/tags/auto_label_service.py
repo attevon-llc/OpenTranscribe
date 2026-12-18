@@ -18,9 +18,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth.audit_events import AuditEventType
-from app.core.constants import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
-from app.core.constants import TAG_SOURCE_AUTO_AI
-from app.core.constants import TAG_SOURCE_BULK_GROUP
+from app.core.constants.tags import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
+from app.core.constants.tags import TAG_SOURCE_AUTO_AI
+from app.core.constants.tags import TAG_SOURCE_BULK_GROUP
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile

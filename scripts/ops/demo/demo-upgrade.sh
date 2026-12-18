@@ -52,6 +52,9 @@ case "${1:-}" in
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# read_env_value: the shipped .env reader, which follows Compose's grammar (last match wins, quotes stripped).
+# shellcheck source=scripts/lib/common.sh
+source "$SCRIPT_DIR/../../lib/common.sh"
 INSTALL_DIR="${DEMO_INSTALL_DIR:-$PWD}"
 RELEASE_API="${DEMO_RELEASE_API:-https://api.github.com/repos/attevon-llc/OpenTranscribe/releases/latest}"
 HEALTH_TIMEOUT="${DEMO_HEALTH_TIMEOUT:-900}"
@@ -65,15 +68,9 @@ if [ ! -f .env ] || [ ! -x ./opentranscribe.sh ]; then
     echo "not an OpenTranscribe install directory: $INSTALL_DIR" >&2
     exit 2
 fi
-env_value() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | tr -d ' "'"'"; }
 
-BACKEND_PORT="$(env_value BACKEND_PORT || true)"
+BACKEND_PORT="$(read_env_value BACKEND_PORT || true)"
 HEALTH_URL="${DEMO_HEALTH_URL:-http://127.0.0.1:${BACKEND_PORT:-5174}/health}"
-
-run() {
-    echo "+ $*"
-    [ "$DRY_RUN" = 1 ] || "$@"
-}
 
 exec 9>"$INSTALL_DIR/.demo.lock"
 flock -n 9 || {
@@ -130,7 +127,7 @@ roll_back() {
     # `update` pins OT_IMAGE_TAG only after the pull and the teardown succeeded. Before that the
     # install is still on $CURRENT, and --rollback would move it to the tag an EARLIER upgrade
     # recorded, one release further back; restart it on $CURRENT instead.
-    if [ "$(env_value OT_IMAGE_TAG || true)" = "$TARGET" ]; then
+    if [ "$(read_env_value OT_IMAGE_TAG || true)" = "$TARGET" ]; then
         run ./opentranscribe.sh update --rollback
     else
         run ./opentranscribe.sh update
@@ -142,7 +139,7 @@ if ! [[ "$TARGET" =~ $TAG_RE ]]; then
     echo "refusing target tag '$TARGET' (expected vX.Y.Z)" >&2
     exit 2
 fi
-CURRENT="$(env_value OT_IMAGE_TAG || true)"
+CURRENT="$(read_env_value OT_IMAGE_TAG || true)"
 CURRENT="${CURRENT:-latest}"
 
 if [ "$TARGET" = "$CURRENT" ]; then

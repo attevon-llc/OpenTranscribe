@@ -22,7 +22,7 @@ VERSION=""
 for arg in "$@"; do
     case $arg in
         --local)
-            # shellcheck disable=SC2034
+            # shellcheck disable=SC2034 # used by sourced offline-common.sh
             USE_LOCAL_IMAGES=true
             shift
             ;;
@@ -338,7 +338,14 @@ copy_configuration() {
     # The package keeps the repo's layout under scripts/: fix-model-permissions.sh sources
     # ../lib/common.sh from its own folder, and the installer copies scripts/ as is.
     mkdir -p "${PACKAGE_DIR}/scripts/lib" "${PACKAGE_DIR}/scripts/ops"
-    cp scripts/lib/common.sh scripts/lib/log.sh scripts/lib/host.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/common.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/pg-restore.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/stack-health.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/voiceprint-backup.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/backup.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/log.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/host.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/secrets.sh "${PACKAGE_DIR}/scripts/lib/"
     # The installer tells the operator to run this when it cannot chown the models folder.
     cp scripts/ops/fix-model-permissions.sh "${PACKAGE_DIR}/scripts/ops/"
     write_layout_migration "${PACKAGE_DIR}/scripts/layout-migration.sh"

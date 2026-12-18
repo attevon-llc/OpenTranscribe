@@ -162,7 +162,7 @@ phase_03_prepare_v033_compose() {
     cp_force_pull_policy "$stage/$prod" always
     cp_pin_image_tag "$stage/$prod" backend "$FROM_VERSION"
     cp_pin_image_tag "$stage/$prod" frontend "$FROM_VERSION"
-    for svc in celery-worker celery-cpu-worker celery-nlp-worker celery-embedding-worker celery-download-worker celery-redaction celery-cloud-asr-worker celery-beat flower; do
+    for svc in celery-worker celery-cpu-worker celery-nlp-worker celery-embedding-worker celery-download-worker celery-redaction celery-cloud-asr-worker celery-beat flower internal-rpc; do
         cp_pin_image_tag "$stage/$prod" "$svc" "$FROM_VERSION" 2>/dev/null || true
     done
 

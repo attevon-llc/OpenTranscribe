@@ -45,12 +45,7 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 # checked, and the library exits 2 for that, which would turn this stage's gate failure (1)
 # into a pipeline-misuse code.
 build_fail_out() {
-    local rc="$1"
-    if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"build","version":"%s","status":"fail","criteria":[%s],"next":["fix the build, then re-run: ./scripts/release/release.sh build %s"]}\n' \
-            "$VERSION" "$(criteria_json)" "$VERSION"
-    fi
-    exit "$rc"
+    criteria_fail_out "$1" "\"fix the build, then re-run: ./scripts/release/release.sh build $VERSION\""
 }
 
 echo -e "${BLUE}Building ${VERSION} locally (nothing will be pushed)${NC}" >&2

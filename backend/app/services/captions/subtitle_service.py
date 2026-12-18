@@ -108,8 +108,8 @@ class SubtitleService:
 
         from sqlalchemy.orm import object_session
 
+        from app.services.redaction import read_mask
         from app.services.redaction.export_policy import plain_text_policy
-        from app.services.redaction.service import RedactionService
 
         cfg = plain_text_policy(redaction_cfg)
         for seg in segments:
@@ -117,7 +117,7 @@ class SubtitleService:
             if session is not None:
                 session.expunge(seg)
             try:
-                masked, _ = RedactionService.mask_segment(
+                masked, _ = read_mask.mask_segment(
                     str(seg.text or ""),
                     seg.redactions or [],
                     seg.words,

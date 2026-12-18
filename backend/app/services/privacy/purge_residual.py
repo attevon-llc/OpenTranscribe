@@ -14,19 +14,15 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 from typing import Any
 
-from sqlalchemy import func
-from sqlalchemy import or_
-from sqlalchemy import select
-
+from app.services.privacy import purge_queries
+from app.services.privacy import purge_residual_queries as q
 from app.services.privacy.measure import Residual
-from app.services.privacy.purge_voiceprints import matches_touching
 from app.services.privacy.purge_voiceprints import org_stamp_clause
-from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope
     from app.services.privacy.purge_voiceprints import VoiceprintTargets
 
 #: The measures of a voiceprint purge, in the order they are shown.
@@ -47,10 +43,6 @@ VOICEPRINT_RESIDUAL_KEYS = (
 GENDER_RESIDUAL_KEYS = ("speakers_with_inferred_gender",)
 
 
-def _count(db: Session, statement: Any) -> int:
-    return int(db.execute(statement).scalar_one() or 0)
-
-
 def measure_voiceprint_residual(
     scope: PurgeScope,
     targets: VoiceprintTargets,
@@ -59,112 +51,12 @@ def measure_voiceprint_residual(
     errors: list[dict[str, Any]],
 ) -> Residual:
     """Measure the voiceprint stores of ``scope`` after a pass."""
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerCluster
-    from app.models.speaker import SpeakerClusterMember
-    from app.models.speaker import SpeakerMatch
-    from app.models.speaker import SpeakerProfile
-    from app.models.speaker_identity_event import SpeakerIdentityEvent
     from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
-    from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
 
     result = Residual()
     db = session_factory()
     try:
-        in_scope = select(Speaker.id).where(*scope.speaker_filters())
-        unpromoted = select(SpeakerCluster.id).where(
-            SpeakerCluster.promoted_to_profile_id.is_(None)
-        )
-        result.counts["speaker_identities_machine"] = _count(
-            db,
-            select(func.count())
-            .select_from(Speaker)
-            .where(
-                *scope.speaker_filters(),
-                Speaker.identity_source.in_(sorted(MACHINE_IDENTITY_SOURCES)),
-            ),
-        )
-        # The record of how a machine identity came to be (it names the profile or speaker the
-        # voice matched): on a machine identity, or left over on a row with no identity at all.
-        result.counts["speaker_identity_provenance"] = _count(
-            db,
-            select(func.count())
-            .select_from(Speaker)
-            .where(
-                *scope.speaker_filters(),
-                or_(
-                    Speaker.identity_source.in_(sorted(MACHINE_IDENTITY_SOURCES)),
-                    Speaker.identity_source.is_(None),
-                ),
-                or_(
-                    Speaker.identity_source_at.isnot(None),
-                    Speaker.identity_source_user_id.isnot(None),
-                    Speaker.identity_source_detail.isnot(None),
-                ),
-            ),
-        )
-        result.counts["voiceprint_suggestion_details"] = _count(
-            db,
-            select(func.count())
-            .select_from(Speaker)
-            .where(
-                *scope.speaker_filters(),
-                Speaker.suggestion_detail["origin"].astext.in_(
-                    sorted(EMBEDDING_SUGGESTION_SOURCES)
-                ),
-            ),
-        )
-        # The history of what a voiceprint wrote (#1336) goes with what it wrote.
-        result.counts["voiceprint_identity_history"] = _count(
-            db,
-            select(func.count())
-            .select_from(SpeakerIdentityEvent)
-            .where(
-                SpeakerIdentityEvent.voiceprint.is_(True),
-                SpeakerIdentityEvent.speaker_id.in_(in_scope),
-            ),
-        )
-        result.counts["voiceprint_suggestions"] = _count(
-            db,
-            select(func.count())
-            .select_from(Speaker)
-            .where(
-                *scope.speaker_filters(),
-                Speaker.suggestion_source.in_(sorted(EMBEDDING_SUGGESTION_SOURCES)),
-            ),
-        )
-        result.counts["speaker_matches"] = _count(
-            db,
-            select(func.count())
-            .select_from(SpeakerMatch)
-            .where(SpeakerMatch.id.in_(matches_touching(in_scope))),
-        )
-        result.counts["unpromoted_cluster_members"] = _count(
-            db,
-            select(func.count())
-            .select_from(SpeakerClusterMember)
-            .where(
-                SpeakerClusterMember.speaker_id.in_(in_scope),
-                SpeakerClusterMember.cluster_id.in_(unpromoted),
-            ),
-        ) + _count(
-            db,
-            select(func.count())
-            .select_from(Speaker)
-            .where(*scope.speaker_filters(), Speaker.cluster_id.in_(unpromoted)),
-        )
-        result.counts["profiles_with_embeddings"] = _count(
-            db,
-            select(func.count())
-            .select_from(SpeakerProfile)
-            .where(
-                *scope.sql_filters(SpeakerProfile),
-                or_(
-                    SpeakerProfile.embedding_count > 0,
-                    SpeakerProfile.last_embedding_update.isnot(None),
-                ),
-            ),
-        )
+        result.counts.update(q.voiceprint_residual_counts(db, scope))
     finally:
         db.close()
 
@@ -190,28 +82,9 @@ def measure_gender_residual(
     scope: PurgeScope, *, session_factory: Callable[[], Session]
 ) -> Residual:
     """Speakers in scope still carrying an inferred (unconfirmed) gender."""
-    from app.models.speaker import Speaker
-
     db = session_factory()
     try:
-        remaining = _count(
-            db,
-            select(func.count())
-            .select_from(Speaker)
-            .where(
-                *scope.speaker_filters(),
-                or_(
-                    Speaker.gender_confirmed_by_user.is_(None),
-                    Speaker.gender_confirmed_by_user.is_(False),
-                ),
-                or_(
-                    Speaker.predicted_gender.isnot(None),
-                    Speaker.attribute_confidence.has_key("gender"),
-                    Speaker.attribute_confidence.has_key("alignment"),
-                    Speaker.attribute_confidence.has_key("alignment_hint"),
-                ),
-            ),
-        )
+        remaining = purge_queries.count_inferred_gender(db, scope)
     finally:
         db.close()
     return Residual(counts={"speakers_with_inferred_gender": remaining})

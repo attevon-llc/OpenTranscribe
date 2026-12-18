@@ -17,19 +17,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger
-from sqlalchemy import Boolean
-from sqlalchemy import ColumnElement
-from sqlalchemy import cast
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import models
-from app.models.llm_token_budget import SCOPE_USER_DAY
-from app.models.llm_token_budget import LLMTokenBudget
-from app.models.usage_event import UsageEvent
-from app.services.chat.pricing import LONG_PROMPT_TOKENS
 from app.services.chat.pricing import estimate_cost_usd
+from app.services.llm import llm_spend_queries as queries
 from app.services.llm.llm_budget import TOKEN_EVENT_TYPES
 from app.services.llm.llm_budget import period_bounds
 from app.services.llm.llm_budget import periods
@@ -50,26 +41,6 @@ class UserSpend:
     cost_incomplete: bool = False
 
 
-def event_tokens(key: str) -> ColumnElement[int]:
-    """One event's token count under ``event_metadata[key]``, 0 when absent."""
-    return func.coalesce(cast(UsageEvent.event_metadata[key].astext, BigInteger), 0)
-
-
-def meta_tokens(key: str) -> ColumnElement[int]:
-    """The SUM of :func:`event_tokens` over a group of events."""
-    return func.coalesce(func.sum(event_tokens(key)), 0)
-
-
-#: Whether ONE event's prompt (uncached input plus cache reads and writes) is long. The
-#: long-prompt tier is per request, so the month is grouped by it rather than letting a sum
-#: of short requests cross the line.
-LONG_PROMPT_EVENT = (
-    event_tokens("prompt_tokens")
-    + event_tokens("cache_read_tokens")
-    + event_tokens("cache_write_tokens")
-) > LONG_PROMPT_TOKENS
-
-
 def per_user_spend(db: Session, now: datetime) -> list[UserSpend]:
     """Every user with LLM activity this month, heaviest first."""
     day, month = periods(now)
@@ -82,28 +53,10 @@ def per_user_spend(db: Session, now: datetime) -> list[UserSpend]:
             rows[user_id] = UserSpend(user_uuid=_PLACEHOLDER_UUID, email="", full_name=None)
         return rows[user_id]
 
-    counters = (
-        db.query(LLMTokenBudget.user_id, LLMTokenBudget.period, LLMTokenBudget.used)
-        .filter(
-            LLMTokenBudget.scope == SCOPE_USER_DAY,
-            LLMTokenBudget.period.like(f"{month}-%"),
-        )
-        .all()
-    )
+    counters = queries.user_day_counters(db, month)
     per_day: dict[tuple[int, str], int] = {(int(u), p): int(used) for u, p, used in counters}
 
-    event_day = func.to_char(func.timezone("UTC", UsageEvent.created_at), "YYYY-MM-DD")
-    event_days = (
-        db.query(UsageEvent.user_id, event_day, func.coalesce(func.sum(UsageEvent.quantity), 0))
-        .filter(
-            UsageEvent.user_id.isnot(None),
-            UsageEvent.event_type.in_(TOKEN_EVENT_TYPES),
-            UsageEvent.created_at >= month_start,
-            UsageEvent.created_at < month_end,
-        )
-        .group_by(UsageEvent.user_id, event_day)
-        .all()
-    )
+    event_days = queries.event_day_totals(db, TOKEN_EVENT_TYPES, month_start, month_end)
     for user_id, period, total in event_days:
         per_day.setdefault((int(user_id), period), int(total))
 
@@ -113,34 +66,7 @@ def per_user_spend(db: Session, now: datetime) -> list[UserSpend]:
         if period == day:
             spend.tokens_today += used
 
-    meta = UsageEvent.event_metadata
-    groups = (
-        db.query(
-            UsageEvent.user_id,
-            meta["provider"].astext,
-            meta["model"].astext,
-            cast(meta["local"].astext, Boolean),
-            meta_tokens("prompt_tokens"),
-            meta_tokens("completion_tokens"),
-            meta_tokens("cache_read_tokens"),
-            meta_tokens("cache_write_tokens"),
-            LONG_PROMPT_EVENT,
-        )
-        .filter(
-            UsageEvent.user_id.isnot(None),
-            UsageEvent.event_type.in_(TOKEN_EVENT_TYPES),
-            UsageEvent.created_at >= month_start,
-            UsageEvent.created_at < month_end,
-        )
-        .group_by(
-            UsageEvent.user_id,
-            meta["provider"].astext,
-            meta["model"].astext,
-            cast(meta["local"].astext, Boolean),
-            LONG_PROMPT_EVENT,
-        )
-        .all()
-    )
+    groups = queries.usage_groups(db, TOKEN_EVENT_TYPES, month_start, month_end)
     for (
         user_id,
         provider,
@@ -168,8 +94,7 @@ def per_user_spend(db: Session, now: datetime) -> list[UserSpend]:
         else:
             spend.estimated_cost_usd = float((spend.estimated_cost_usd or 0) + float(cost))
 
-    users = db.query(models.User).filter(models.User.id.in_(list(rows))).all() if rows else []
-    for user in users:
+    for user in queries.users_by_ids(db, list(rows)):
         rows[user.id].user_uuid = user.uuid
         rows[user.id].email = str(user.email)
         rows[user.id].full_name = user.full_name

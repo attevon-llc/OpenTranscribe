@@ -31,9 +31,9 @@ from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.api.rate_limit import get_auth_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
-from app.auth.audit import AuditEventType
-from app.auth.audit import AuditOutcome
 from app.auth.audit import audit_logger
+from app.auth.audit_events import AuditEventType
+from app.auth.audit_events import AuditOutcome
 from app.core.constants.privacy import GDPR_ORG_ERASURE_DELAY_HOURS_KEY
 from app.core.constants.privacy import GDPR_ORG_MEMBER_ERASURE_DELAY_HOURS_KEY
 from app.core.constants.privacy import GDPR_REMOVED_MEMBER_GRACE_DAYS_KEY

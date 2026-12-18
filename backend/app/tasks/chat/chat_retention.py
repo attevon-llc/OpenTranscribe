@@ -43,9 +43,9 @@ def chat_retention_sweep(self: Any) -> dict:  # bind=True signature
     """
     from app.db.session_utils import session_scope
     from app.models.chat import ChatConversation
+    from app.services.chat.citation_scrub import scrub_orphaned_citations
     from app.services.chat.derived_message_policy import reconcile_orphaned_sources
     from app.services.chat.settings import get_chat_settings
-    from app.services.files.file_cleanup_service import scrub_orphaned_citations
 
     with session_scope() as db:
         # Recovery for the batched citation scrub: runs whether or not retention is on.

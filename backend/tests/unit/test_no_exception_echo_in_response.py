@@ -973,7 +973,7 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "a logger.warning; FanOutResult.as_metadata (:159-176) emits leg NAMES and "
         "timings, never a leg's error text",
     ),
-    "services/opensearch_service/client.py::probe_knn_health": (
+    "services/opensearch_service/knn_health.py::probe_knn_health": (
         4,
         "internal-only: KnnHealthProbe.detail is read only by logger calls in "
         "repair.py:565,571 and index_health.py:245,249; repair.py:44 reads only "
@@ -1106,19 +1106,6 @@ _CONTAINER_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "its own docstring at :297-300). The HTTP responses carry "
         "len(residual_errors) (admin.py:1034) and None (users.py:877)",
     ),
-    "services/files/file_cleanup_cycle.py::force_cleanup_orphaned_files": (
-        2,
-        "internal-only: one call site, tasks/files/cleanup.py:88 inside the "
-        "`cleanup.deep_cleanup` Celery task, which logs the errors (:98) and returns "
-        "them as the TASK result -- never read back (see "
-        "test_a_celery_result_is_never_read_into_a_response)",
-    ),
-    "services/files/file_cleanup_cycle.py::run_cleanup_cycle": (
-        2,
-        "internal-only: one call site, tasks/files/cleanup.py:49 inside the "
-        "`cleanup.periodic` Celery task; same log-and-return-as-task-result shape as "
-        "force_cleanup_orphaned_files above",
-    ),
     "services/media_sources/media_download_playlist.py::_process_playlist_videos": (
         1,
         "internal-only: `skipped_videos` is returned to process_youtube_playlist_sync "
@@ -1155,8 +1142,8 @@ def test_the_scanner_actually_finds_call_sites() -> None:
     # keys across app/api/ + app/services/, from 14 before six response-bound sites were
     # sanitized. Set ONE below deliberately, same convention as the floor above.
     container_by_key = _scan_container_returns()
-    assert len(container_by_key) >= 9, (
-        f"expected at least 9 distinct container-return-path findings under app/api/ + "
+    assert len(container_by_key) >= 8, (
+        f"expected at least 8 distinct container-return-path findings under app/api/ + "
         f"app/services/, found {len(container_by_key)} — either the scanner regressed "
         "or the codebase genuinely eliminated most of them (update this floor "
         "deliberately if so)"

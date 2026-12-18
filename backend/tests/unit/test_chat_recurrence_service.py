@@ -296,7 +296,7 @@ def test_masking_is_applied_to_every_item_when_the_policy_requires_it(db_session
             return_value=([], None),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("Call [PHONE] about the budget", []),
         ) as mask_segment,
     ):
@@ -327,7 +327,7 @@ def _gather_with_redaction_off(db_session, normal_user, *, remote_llm: bool):
             return_value=([], None),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("Call [PHONE] about the budget", []),
         ),
     ):
@@ -372,7 +372,7 @@ def _gather_with_local_provider(db_session, normal_user, *, locked: bool):
             return_value=([], None),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("Call [PHONE] about the budget", []),
         ) as mask_segment,
     ):

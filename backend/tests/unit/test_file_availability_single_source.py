@@ -56,7 +56,7 @@ ALLOWED: dict[str, str] = {
     "services/takedown/takedown_authority.py::current_origin": _TAKEDOWN_ACTION,
     "services/takedown/takedown_authority.py::origin_after_release": _TAKEDOWN_ACTION,
     "services/takedown/takedown_notice_service.py::transition_link": _TAKEDOWN_ACTION,
-    "startup/maintenance.py::_backfill_quarantine_tags": _REVOCATION,
+    "services/takedown/quarantined_file_queries.py::quarantined_files": _REVOCATION,
     "services/takedown/media_revocation_cache.py::any_quarantined": _REVOCATION,
     "api/endpoints/takedown/admin_quarantine.py::list_quarantined_files": _REVIEW,
     # The review queues' shared filter: the platform list and the organization list both select
@@ -74,6 +74,7 @@ ALLOWED: dict[str, str] = {
         "allowed to load; the decision to load it was the read rule's."
     ),
     "services/privacy/purge_file_guard.py": _DESTROY,
+    "services/privacy/purge_file_guard_queries.py": _DESTROY,
     "tasks/files/cleanup.py::retention_guard_pred": (
         "The retention sweep's (and its preview's) never-take guard: held, quarantined and "
         "trashed rows are outside retention, so it must see them to exclude them."

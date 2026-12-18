@@ -2,7 +2,7 @@
 
 Reads rows by keyset pages (``id > last ORDER BY id LIMIT n``, never ``OFFSET``), segments and
 speakers for a whole page in one query each, and the search documents with ``helpers.scan`` (one
-terms query per page). Raw SQL is allowed here: this is the dataset script's own module.
+terms query per page). The statements are in ``export_seed_queries``.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any
 
 from opensearchpy import helpers
-from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.engine import Engine
 
@@ -25,6 +24,9 @@ from app.scripts.scale_dataset.bundle import SeedSegment
 from app.scripts.scale_dataset.bundle import SeedSpeaker
 from app.scripts.scale_dataset.bundle import write_bundle
 from app.scripts.scale_dataset.dataset_files import core_sha
+from app.scripts.scale_dataset.export_seed_queries import completed_files_page
+from app.scripts.scale_dataset.export_seed_queries import segment_rows
+from app.scripts.scale_dataset.export_seed_queries import speaker_rows
 from app.scripts.scale_dataset.tables import SEED_FILE_COLUMNS
 
 logger = logging.getLogger(__name__)
@@ -34,22 +36,11 @@ PER_CLONE_FIELDS = (
     "file_id", "file_uuid", "user_id", "organization_id", "tags", "collection_ids",
     "accessible_user_ids", "upload_time", "indexed_at", "embedding_space", "loadtest_dataset",
 )  # fmt: skip
-_FILES_SQL = text(
-    "SELECT id, uuid, storage_path, " + ", ".join(f'"{c}"' for c in SEED_FILE_COLUMNS) + " "
-    "FROM media_file WHERE status = 'completed' AND deleted_at IS NULL AND id > :last "
-    "AND (CAST(:owner AS integer) IS NULL OR user_id = :owner) ORDER BY id LIMIT :n"
-)
 
 
 def _speakers(conn: Connection, ids: list[int]) -> dict[int, list[tuple[int, SeedSpeaker]]]:
-    rows = conn.execute(
-        text(
-            "SELECT id, media_file_id, name, display_name FROM speaker WHERE media_file_id = ANY(:ids) ORDER BY id"
-        ),
-        {"ids": ids},
-    )
     out: dict[int, list[tuple[int, SeedSpeaker]]] = {}
-    for sid, fid, name, display in rows:
+    for sid, fid, name, display in speaker_rows(conn, ids):
         out.setdefault(fid, []).append((sid, {"name": name, "display_name": display}))
     return out
 
@@ -57,15 +48,8 @@ def _speakers(conn: Connection, ids: list[int]) -> dict[int, list[tuple[int, See
 def _segments(
     conn: Connection, ids: list[int], labels: dict[int, str]
 ) -> dict[int, list[SeedSegment]]:
-    rows = conn.execute(
-        text(
-            "SELECT media_file_id, speaker_id, start_time, end_time, text, confidence, words "
-            "FROM transcript_segment WHERE media_file_id = ANY(:ids) ORDER BY media_file_id, start_time, id"
-        ),
-        {"ids": ids},
-    )
     out: dict[int, list[SeedSegment]] = {}
-    for fid, sid, start, end, body, conf, words in rows:
+    for fid, sid, start, end, body, conf, words in segment_rows(conn, ids):
         out.setdefault(fid, []).append(
             {
                 "speaker": labels.get(sid),
@@ -110,11 +94,7 @@ def iter_seed_files(
     last, seen = 0, 0
     while limit == 0 or seen < limit:
         with engine.connect() as conn:
-            page = (
-                conn.execute(_FILES_SQL, {"last": last, "owner": owner_id, "n": PAGE})
-                .mappings()
-                .all()
-            )
+            page = completed_files_page(conn, last, owner_id, PAGE)
             if not page:
                 return
             ids = [r["id"] for r in page]

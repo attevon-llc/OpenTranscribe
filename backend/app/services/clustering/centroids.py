@@ -7,11 +7,11 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 import numpy as np
-from sqlalchemy.orm import joinedload
 
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
+from app.services.clustering.speaker_cluster_queries import cluster_member_rows_with_speakers
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.policy import declined_file_ids
 
@@ -105,12 +105,7 @@ def update_cluster_centroid(
             may ask for it. The cluster's score columns are then written by the caller's
             own next commit, through a fresh short transaction.
     """
-    members: Sequence[Any] = (
-        self.db.query(SpeakerClusterMember)
-        .options(joinedload(SpeakerClusterMember.speaker))
-        .filter(SpeakerClusterMember.cluster_id == cluster.id)
-        .all()
-    )
+    members: Sequence[Any] = cluster_member_rows_with_speakers(self.db, cluster.id)
     cluster_uuid = str(cluster.uuid)
     cluster_label = cluster.label
     cluster_org_id = int(cluster.organization_id) if cluster.organization_id is not None else None

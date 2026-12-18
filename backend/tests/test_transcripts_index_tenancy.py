@@ -15,7 +15,6 @@ another tenant's file out of the result is the index gate under test.
 
 from __future__ import annotations
 
-import contextlib
 import os
 import uuid as uuid_pkg
 from types import SimpleNamespace
@@ -200,41 +199,6 @@ def test_the_gallery_transcript_search_returns_only_its_tenants_file(scope, db_s
     _write_through_the_writer(world)
 
     assert _gallery_hits(db_session, world, scope) == {str(world.files[scope].uuid)}
-
-
-@_needs_cluster
-@pytest.mark.xdist_group("opensearch_speaker_indices")
-def test_the_backfill_makes_a_pre_1027_org_document_visible_to_its_org(
-    db_session, world, monkeypatch
-):
-    """A document written before the stamp existed is invisible to its org's reader until
-    ``run_tenant_backfill`` stamps it — and the run does reach the transcripts index."""
-    from app.tasks import tenant_backfill_task
-
-    media_file = world.files["org_a"]
-    world.client.index(
-        index=world.index,
-        id=str(media_file.uuid),
-        body={
-            "file_id": media_file.id,
-            "file_uuid": str(media_file.uuid),
-            "user_id": world.user.id,
-            "content": f"a legacy {WORD} transcript",
-        },
-        refresh=True,
-    )
-    assert _gallery_hits(db_session, world, "org_a") == set()
-
-    @contextlib.contextmanager
-    def _this_session():
-        yield db_session
-
-    monkeypatch.setattr("app.db.session_utils.session_scope", _this_session)
-    summary = tenant_backfill_task.run_tenant_backfill()
-
-    assert summary["transcript_docs"] >= 1
-    assert _gallery_hits(db_session, world, "org_a") == {str(media_file.uuid)}
-    assert _gallery_hits(db_session, world, "personal") == set()
 
 
 # --------------------------------------------------------------------------- #

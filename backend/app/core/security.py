@@ -1,24 +1,12 @@
 import contextlib
 import unicodedata
-from collections.abc import Callable
-from typing import Any
 
-from joserfc import jwt
-from joserfc.errors import JoseError
-from joserfc.jwk import OctKey
-from joserfc.jws import extract_compact
-from joserfc.jwt import JWTClaimsRegistry
 from passlib.context import CryptContext
-from sqlalchemy.orm import Session
 
-from app.auth.utils import local_password_allowed
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.config import settings
 from app.core.env import env_str
 from app.core.env import testing_mode
-from app.core.exceptions import AuthenticationError
-from app.models.user import User
-from app.utils.identity_email import identity_email_match
 
 
 def _get_pbkdf2_iterations() -> int:
@@ -46,9 +34,9 @@ def _get_pbkdf2_iterations() -> int:
 #     ``verify_token_with_fallback`` happened to try both.
 #   * ``token_service.create_token`` duplicated the branch inline with a different
 #     (correct) gate.
-#   * ``verify_token`` below accepted HS512-first with a strict mode, while the HTTP
-#     verifiers in ``api/endpoints/auth/dependencies.py`` hardcoded
-#     ``[settings.JWT_ALGORITHM]``. Under FIPS strict that pair means HTTP requests
+#   * ``verify_token`` (now in ``auth/token_verify.py``) accepted HS512-first with a
+#     strict mode, while the HTTP verifiers in ``api/endpoints/auth/dependencies.py``
+#     hardcoded ``[settings.JWT_ALGORITHM]``. Under FIPS strict that pair means HTTP requests
 #     work and WebSocket handshakes are refused.
 #
 # The rule these two functions encode, and which ``tests/unit/
@@ -110,7 +98,7 @@ def accepted_algorithms(token_type: str = TOKEN_TYPE_ACCESS) -> list[str]:
     """Return the algorithms a *token_type* token may be signed with to be accepted.
 
     Every JWT verifier in this codebase that the algorithm decision reaches must
-    call this — ``verify_token`` below, both request-path verifiers in
+    call this — ``auth/token_verify.verify_token``, both request-path verifiers in
     ``api/endpoints/auth/dependencies.py``, and
     ``auth/token_service.verify_token_with_fallback``.
 
@@ -313,133 +301,3 @@ def get_password_hash(password: str) -> str:
     Hash a password for storing
     """
     return pwd_context.hash(normalize_password(password))
-
-
-def authenticate_user(
-    db: Session,
-    email: str,
-    password: str,
-    *,
-    before_hash: Callable[[User], None] | None = None,
-) -> User | None:
-    """
-    Authenticate a user by email and password.
-
-    ``before_hash`` runs with the user row loaded and before the password hash is computed:
-    the login path passes ``session_utils.end_read_transaction`` so no pooled connection is
-    held across PBKDF2 (the slowest step of a login). It is a parameter because ``app.core``
-    may not import ``app.db`` (``pyproject.toml`` import-linter layers).
-
-    Note: LDAP users cannot authenticate via this function - they must use
-    LDAP authentication. This function is for local users only.
-
-    The address is matched the way ``app.auth.direct_auth`` matches it, through the one
-    identity-email rule (``app.utils.identity_email``: ``lower(email)`` equals the normalised
-    address). Login tries the raw-SQL path first and falls back here, and the two once
-    disagreed (issue #431); both also lower-cased only the INPUT, so an account stored as
-    ``Mixed@Example.com`` could never log in on either (audit D9).
-    """
-    where, order_by = identity_email_match(User.email, User.id, email)
-    user = db.query(User).filter(where).order_by(*order_by).first()
-    if not user:
-        return None
-
-    # One definition of the rule, shared with the raw-SQL path in
-    # app.auth.direct_auth. This check used to be inlined here WITHOUT the LDAP
-    # hard-block that direct_auth had, so an LDAP account with
-    # allow_local_fallback set reached the password comparison below.
-    allowed, _reason = local_password_allowed(
-        str(user.auth_type), bool(getattr(user, "allow_local_fallback", False))
-    )
-    if not allowed:
-        return None
-
-    # Empty password hash means user cannot authenticate locally
-    if not user.hashed_password:
-        return None
-
-    if before_hash is not None:
-        before_hash(user)
-    if not verify_password(password, str(user.hashed_password)):
-        return None
-    return user
-
-
-def verify_token(token: str, expected_type: str | None = TOKEN_TYPE_ACCESS) -> dict[str, Any]:
-    """
-    Verify a JWT token and return its payload.
-
-    Args:
-        token: The encoded JWT.
-        expected_type: Required value of the ``type`` claim. Defaults to
-            ``access`` so a caller must opt out deliberately; pass ``None`` only
-            when the token's purpose is checked elsewhere. This is what stops an
-            MFA half-token or a refresh token from being replayed as an access
-            token — both are signed with the same key and, in non-FIPS mode, an
-            algorithm this function accepts.
-
-    The accepted algorithms come from :func:`accepted_algorithms` — the one owner of
-    that question, shared with both request-path verifiers in
-    ``api/endpoints/auth/dependencies.py`` and with
-    ``auth/token_service.verify_token_with_fallback``. This function is the
-    WebSocket and SAML verifier; when it kept its own list, a FIPS-strict deployment
-    refused every WebSocket handshake while HTTP kept working.
-
-    When a token uses the legacy algorithm but FIPS 140-3 mode is active, the
-    fallback is audited for compliance tracking — that record is how an operator
-    knows the migration window can be closed.
-    """
-    # Check token header algorithm for audit logging
-    token_algorithm = None
-    with contextlib.suppress(JoseError):  # unparseable header is handled by decode below
-        token_algorithm = extract_compact(token.encode()).headers().get("alg")
-
-    is_fips_140_3 = settings.fips_140_3_active
-    token_purpose = expected_type or TOKEN_TYPE_ACCESS
-    allowed_algorithms = accepted_algorithms(token_purpose)
-    current_algorithm = signing_algorithm(token_purpose)
-
-    try:
-        key = OctKey.import_key(settings.JWT_SECRET_KEY)
-        token_obj = jwt.decode(token, key, algorithms=allowed_algorithms)
-        # joserfc verifies the signature/algorithm only — exp is not checked
-        # automatically (unlike python-jose), so it's validated explicitly here.
-        JWTClaimsRegistry(exp={"essential": True}).validate(token_obj.claims)
-        payload: dict[str, Any] = token_obj.claims
-
-        if expected_type is not None and payload.get("type") != expected_type:
-            raise AuthenticationError(
-                "Invalid authentication credentials",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        # Audit the dual-accept fallback in FIPS 140-3 mode: a token signed with
-        # something OTHER than what this deployment currently signs with is the only
-        # thing keeping the migration window open, so it is the thing worth counting.
-        #
-        # This used to compare against the literal "HS256". On a FIPS deployment left
-        # at the default JWT_ALGORITHM=HS256 that names the CURRENT algorithm, so it
-        # fired on every single verification — an audit stream that says "legacy
-        # fallback" about every request tells an operator nothing about when the
-        # window can close, which is the one question it exists to answer.
-        if is_fips_140_3 and token_algorithm and token_algorithm != current_algorithm:
-            from app.auth.audit import audit_logger
-            from app.auth.audit_events import AuditEventType
-            from app.auth.audit_events import AuditOutcome
-
-            audit_logger.log(
-                event_type=AuditEventType.AUTH_TOKEN_VERIFY,
-                outcome=AuditOutcome.SUCCESS,
-                details={
-                    "warning": "legacy_algorithm_fallback",
-                    "used_algorithm": token_algorithm,
-                    "required_algorithm": current_algorithm,
-                },
-            )
-
-        return payload
-    except JoseError as e:
-        raise AuthenticationError(
-            "Invalid authentication credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from e

@@ -34,17 +34,9 @@ _UNSET = object()
 
 
 def _stored(db: Session, user_id: int) -> dict[str, str]:
-    from app import models
+    from app.services.accounts.user_setting_queries import user_setting_values
 
-    rows = (
-        db.query(models.UserSetting.setting_key, models.UserSetting.setting_value)
-        .filter(
-            models.UserSetting.user_id == user_id,
-            models.UserSetting.setting_key.in_([SOURCE_KEY, DIARIZER_CONFIG_KEY]),
-        )
-        .all()
-    )
-    return {str(key): str(value) for key, value in rows if value}
+    return user_setting_values(db, user_id, [SOURCE_KEY, DIARIZER_CONFIG_KEY])
 
 
 def _diarizer_config(
@@ -85,10 +77,11 @@ def _provider_policy_flags(
     detection is the catalog's ``pyannote`` provider. Admins are exempt
     (``asr_provider_policy``).
     """
-    from app import models
+    from app.services.accounts.user_queries import get_user_by_id
     from app.services.asr import asr_provider_policy as policy
 
-    role = db.query(models.User.role).filter(models.User.id == user_id).scalar()
+    account = get_user_by_id(db, user_id)
+    role = account.role if account is not None else None
     if policy.is_exempt(role):
         return True, True
     rules = policy.load_policy(db)
@@ -113,10 +106,10 @@ def _active_organization_id(db: Session, user_id: int, request: RequestScope | N
     """
     if request is None:
         return None
-    from app.models.user import User
+    from app.services.accounts.user_queries import get_user_by_id
     from app.services.organizations.org_context import resolve_org_context
 
-    user = db.get(User, user_id)
+    user = get_user_by_id(db, user_id)
     if user is None:
         return None
     return resolve_org_context(request, db, user)[0]

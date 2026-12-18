@@ -131,7 +131,7 @@ class _ExpandThenMaskDB:
 
 
 def _mask_segment_passthrough(text, spans, words, cfg, allowlist):
-    """Stand-in for ``RedactionService.mask_segment`` with no PII spans."""
+    """Stand-in for ``read_mask.mask_segment`` with no PII spans."""
     return text, []
 
 
@@ -152,7 +152,7 @@ def test_flag_off_leaves_a_content_free_fragment_content_free():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=_mask_segment_passthrough,
         ),
     ):
@@ -177,7 +177,7 @@ def test_flag_off_never_queries_for_expansion_segments():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=_mask_segment_passthrough,
         ),
     ):
@@ -209,7 +209,7 @@ def test_flag_on_expands_the_fragment_to_its_surrounding_exchange():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=_mask_segment_passthrough,
         ),
     ):
@@ -245,7 +245,7 @@ def test_flag_on_citation_covers_the_widened_span_not_the_original_fragment():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=_mask_segment_passthrough,
         ),
     ):
@@ -286,7 +286,7 @@ def test_flag_off_citation_is_byte_identical_to_before_526():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=_mask_segment_passthrough,
         ),
     ):
@@ -335,7 +335,7 @@ def test_expanded_pii_in_the_neighbouring_material_is_masked_in_the_citation_too
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=_mask_with_phone_redaction,
         ),
     ):
@@ -382,7 +382,7 @@ def test_expanded_pii_is_masked_not_just_the_original_fragment():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=_mask_with_phone_redaction,
         ),
     ):
@@ -405,7 +405,7 @@ def test_expansion_still_fails_closed_when_masking_errors():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=RuntimeError("presidio blew up"),
         ),
     ):

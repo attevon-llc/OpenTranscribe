@@ -20,6 +20,7 @@ import pytest
 
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import purge
+from app.services.privacy import purge_scope
 from app.services.privacy.policy import clear_write_backstop_cache
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
@@ -108,8 +109,8 @@ def test_a_file_purge_removes_its_voiceprints_and_recomputes_the_profile(
         assert get_speaker_embedding(str(sa.uuid)) is not None  # the seed really landed
 
         result = purge.run_purge_pass(
-            purge.PurgeScope(kind="files", file_ids=(file_a.id,)),
-            [purge.VOICEPRINTS],
+            purge_scope.PurgeScope(kind="files", file_ids=(file_a.id,)),
+            [purge_scope.VOICEPRINTS],
             session_factory=lambda: cast("Session", _KeepOpen(db)),
             reindex=lambda files: 0,
         )

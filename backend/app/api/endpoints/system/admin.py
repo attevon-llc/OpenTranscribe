@@ -12,13 +12,13 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.auth import get_current_admin_user
 from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.auth.roles import ELEVATED_ROLES
+from app.auth.user_create import UserCreate
 from app.core.exceptions import DomainError
 from app.core.role_names import ROLE_SUPER_ADMIN
 from app.core.role_names import ROLE_USER
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
-from app.schemas.user import UserCreate
 from app.schemas.user import UserPage
 from app.services.accounts.account_security_service import DeletedUser
 from app.services.accounts.account_security_service import assert_not_last_super_admin

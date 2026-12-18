@@ -278,8 +278,8 @@ def profile_knn(monkeypatch) -> dict[str, int]:
         ]
 
     monkeypatch.setattr(
-        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.calculate_profile_similarity",
-        staticmethod(similarity),
+        "app.services.speakers.profile_similarity.calculate_profile_similarity",
+        similarity,
     )
     return calls
 

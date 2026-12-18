@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 from opensearchpy.exceptions import NotFoundError
 
-from app.auth import audit as audit_module
+from app.auth import audit_sink as audit_sink_module
 from app.auth.audit import AuditLogger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
@@ -69,11 +69,11 @@ def _log(logger: AuditLogger) -> None:
 
 
 def test_index_existence_is_checked_once_per_index_not_per_document(indexing_on, monkeypatch):
-    monkeypatch.setattr(audit_module, "_audit_index_name", lambda: "audit-logs-2026.09")
+    monkeypatch.setattr(audit_sink_module, "audit_index_name", lambda: "audit-logs-2026.09")
     logger = AuditLogger()
     client = _RecordingOpenSearch()
 
-    with patch.object(logger, "_get_opensearch_client", return_value=client):
+    with patch.object(logger.sink, "_get_opensearch_client", return_value=client):
         for _ in range(5):
             _log(logger)
 
@@ -86,11 +86,11 @@ def test_a_new_month_checks_its_new_index(indexing_on, monkeypatch):
     logger = AuditLogger()
     client = _RecordingOpenSearch()
 
-    with patch.object(logger, "_get_opensearch_client", return_value=client):
-        monkeypatch.setattr(audit_module, "_audit_index_name", lambda: "audit-logs-2026.09")
+    with patch.object(logger.sink, "_get_opensearch_client", return_value=client):
+        monkeypatch.setattr(audit_sink_module, "audit_index_name", lambda: "audit-logs-2026.09")
         _log(logger)
         _log(logger)
-        monkeypatch.setattr(audit_module, "_audit_index_name", lambda: "audit-logs-2026.10")
+        monkeypatch.setattr(audit_sink_module, "audit_index_name", lambda: "audit-logs-2026.10")
         _log(logger)
 
     heads = [index for verb, index in client.requests if verb == "HEAD"]
@@ -100,13 +100,13 @@ def test_a_new_month_checks_its_new_index(indexing_on, monkeypatch):
 def test_a_failed_write_forgets_the_index_so_it_is_rechecked(indexing_on, monkeypatch):
     """If the index was deleted out from under us the next write must re-create it
     with the proper mapping, not keep trusting a stale cache entry."""
-    monkeypatch.setattr(audit_module, "_audit_index_name", lambda: "audit-logs-2026.09")
+    monkeypatch.setattr(audit_sink_module, "audit_index_name", lambda: "audit-logs-2026.09")
     logger = AuditLogger()
     client = _RecordingOpenSearch(
         index_errors=[NotFoundError(404, "index_not_found_exception"), None]
     )
 
-    with patch.object(logger, "_get_opensearch_client", return_value=client):
+    with patch.object(logger.sink, "_get_opensearch_client", return_value=client):
         _log(logger)
         _log(logger)
 
@@ -123,7 +123,7 @@ def test_an_indexing_timeout_falls_back_instead_of_failing_the_request(
     logger = AuditLogger()
     client = _RecordingOpenSearch(exists_error=TimeoutError("opensearch timed out"))
 
-    with patch.object(logger, "_get_opensearch_client", return_value=client):
+    with patch.object(logger.sink, "_get_opensearch_client", return_value=client):
         _log(logger)  # must not raise
 
     written = [json.loads(line) for line in fallback.read_text().splitlines()]
@@ -138,7 +138,7 @@ def test_the_audit_writer_client_uses_a_short_timeout_and_no_retries(indexing_on
             captured.update(kwargs)
 
     monkeypatch.setattr("opensearchpy.OpenSearch", _FakeOpenSearch)
-    AuditLogger()._get_opensearch_client()
+    AuditLogger().sink._get_opensearch_client()
 
     assert captured["timeout"] <= 3
     assert captured["max_retries"] == 0

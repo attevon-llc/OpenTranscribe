@@ -25,6 +25,7 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.services.privacy import purge
+from app.services.privacy import purge_scope
 from app.services.privacy.policy import clear_write_backstop_cache
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
@@ -140,7 +141,7 @@ def test_an_organization_purge_removes_its_unstamped_documents_and_only_its_own(
 ):
     world = _world(gov, index, speaker_os_seams)
 
-    result = _run(gov, purge.PurgeScope("organization", organization_id=gov.org.id))
+    result = _run(gov, purge_scope.PurgeScope("organization", organization_id=gov.org.id))
 
     survivors = index.ids()
     gone = _ids(world, "a1", "a2", "profile_a", "all_a")
@@ -179,7 +180,7 @@ def test_an_organization_purge_removes_stamped_documents_that_have_no_row_or_a_l
 ):
     orphans = _orphans(index, gov)
 
-    result = _run(gov, purge.PurgeScope("organization", organization_id=gov.org.id))
+    result = _run(gov, purge_scope.PurgeScope("organization", organization_id=gov.org.id))
 
     assert index.ids() == {orphans.other_org, orphans.unstamped}, (
         "every document the organization stamped goes; another organization's and one nobody "
@@ -200,9 +201,9 @@ def test_a_personal_or_member_purge_never_deletes_a_document_for_its_stamp(
     before = index.ids()
 
     for scope in (
-        purge.PurgeScope("user", user_id=gov.alice.id, organization_id=None),
-        purge.PurgeScope("user", user_id=gov.alice.id, organization_id=gov.org.id),
-        purge.PurgeScope("instance_personal"),
+        purge_scope.PurgeScope("user", user_id=gov.alice.id, organization_id=None),
+        purge_scope.PurgeScope("user", user_id=gov.alice.id, organization_id=gov.org.id),
+        purge_scope.PurgeScope("instance_personal"),
     ):
         _run(gov, scope)
 
@@ -228,8 +229,8 @@ def test_the_residual_of_an_organization_purge_sees_a_stamped_document_nothing_n
             scope, VoiceprintTargets(), session_factory=keep_open, errors=[]
         ).counts
 
-    org = measured(purge.PurgeScope("organization", organization_id=gov.org.id))
-    personal = measured(purge.PurgeScope("user", user_id=gov.alice.id, organization_id=None))
+    org = measured(purge_scope.PurgeScope("organization", organization_id=gov.org.id))
+    personal = measured(purge_scope.PurgeScope("user", user_id=gov.alice.id, organization_id=None))
 
     assert (org["speaker_docs"], org["profile_docs"], org["cluster_docs"]) == (2, 1, 1)
     assert (personal["speaker_docs"], personal["profile_docs"], personal["cluster_docs"]) == (
@@ -252,7 +253,7 @@ def test_a_stamped_document_that_will_not_delete_leaves_the_organization_residua
 
     index.delete_by_query = refuse_the_stamp_sweep
 
-    result = _run(gov, purge.PurgeScope("organization", organization_id=gov.org.id))
+    result = _run(gov, purge_scope.PurgeScope("organization", organization_id=gov.org.id))
 
     assert orphans.speaker in index.ids()
     assert not result.residual().ok
@@ -269,7 +270,7 @@ def test_a_document_named_by_id_and_by_stamp_is_counted_once_in_the_residual(
 
     index.delete_by_query = refuse
 
-    result = _run(gov, purge.PurgeScope("organization", organization_id=gov.org.id))
+    result = _run(gov, purge_scope.PurgeScope("organization", organization_id=gov.org.id))
 
     # a1 by id only (its document is unstamped), a2 by both, the stamped personal one by stamp.
     assert result.residual().counts["speaker_docs"] == 3
@@ -281,7 +282,7 @@ def test_a_members_personal_purge_does_not_reach_an_unstamped_organization_docum
 ):
     world = _world(gov, index, speaker_os_seams)
 
-    result = _run(gov, purge.PurgeScope("user", user_id=gov.alice.id, organization_id=None))
+    result = _run(gov, purge_scope.PurgeScope("user", user_id=gov.alice.id, organization_id=None))
 
     survivors = index.ids()
     assert str(world.a1.uuid) in survivors, "alice's ORGANIZATION speaker's document survives"
@@ -295,7 +296,7 @@ def test_a_cluster_holding_two_tenants_is_trimmed_not_deleted(gov, index, speake
     world = _world(gov, index, speaker_os_seams)
     cross_id, b1_id, a1_id = world.cross.id, world.b1.id, world.a1.id
 
-    result = _run(gov, purge.PurgeScope("organization", organization_id=gov.org.id))
+    result = _run(gov, purge_scope.PurgeScope("organization", organization_id=gov.org.id))
 
     gov.db.expire_all()
     members = {
@@ -324,7 +325,7 @@ def test_the_counts_are_what_the_store_reported_deleted_not_the_ids_asked_for(
     # Ask for more than exists: one of the scope's speakers has no document at all.
     index.docs = [d for d in index.docs if d["id"] != str(world.a2.uuid)]
 
-    result = _run(gov, purge.PurgeScope("organization", organization_id=gov.org.id))
+    result = _run(gov, purge_scope.PurgeScope("organization", organization_id=gov.org.id))
 
     assert result.counts()["opensearch"] == {
         # a1 by its id and the personal speaker whose document carries the organization's stamp;
@@ -350,7 +351,7 @@ def test_a_purge_never_asks_postgres_for_not_in_a_subquery(gov, index, speaker_o
     engine = gov.db.get_bind()
     event.listen(engine, "before_cursor_execute", record)
     try:
-        _run(gov, purge.PurgeScope("organization", organization_id=gov.org.id))
+        _run(gov, purge_scope.PurgeScope("organization", organization_id=gov.org.id))
     finally:
         event.remove(engine, "before_cursor_execute", record)
 
@@ -367,7 +368,7 @@ def test_the_not_in_scope_test_plans_as_an_anti_join(gov, index, speaker_os_seam
     from app.services.privacy.purge_voiceprints_queries import not_in_scope
 
     _world(gov, index, speaker_os_seams)
-    scope = purge.PurgeScope("organization", organization_id=gov.org.id)
+    scope = purge_scope.PurgeScope("organization", organization_id=gov.org.id)
     query = select(SpeakerClusterMember.cluster_id).where(
         not_in_scope(scope, SpeakerClusterMember.speaker_id)
     )
@@ -387,7 +388,7 @@ def test_not_in_scope_selects_exactly_the_members_outside_the_scope(gov, index, 
     from app.services.privacy.purge_voiceprints_queries import not_in_scope
 
     world = _world(gov, index, speaker_os_seams)
-    scope = purge.PurgeScope("organization", organization_id=gov.org.id)
+    scope = purge_scope.PurgeScope("organization", organization_id=gov.org.id)
 
     outside = {
         int(r[0])
@@ -434,7 +435,9 @@ def test_a_members_purge_deletes_an_emptied_promoted_cluster_only_if_it_is_their
     cluster_id, cluster_uuid = cluster.id, str(cluster.uuid)
     index.add(f"cluster_{cluster_uuid}", owner.id, gov.org.id, document_type="cluster")
 
-    result = _run(gov, purge.PurgeScope("user", user_id=gov.alice.id, organization_id=gov.org.id))
+    result = _run(
+        gov, purge_scope.PurgeScope("user", user_id=gov.alice.id, organization_id=gov.org.id)
+    )
 
     gov.db.expire_all()
     assert (gov.db.get(SpeakerCluster, cluster_id) is not None) is row_survives
@@ -447,7 +450,7 @@ def test_a_second_pass_over_a_purged_scope_deletes_nothing_and_stays_clean(
     gov, index, speaker_os_seams
 ):
     _world(gov, index, speaker_os_seams)
-    scope = purge.PurgeScope("organization", organization_id=gov.org.id)
+    scope = purge_scope.PurgeScope("organization", organization_id=gov.org.id)
     _run(gov, scope)
 
     again = _run(gov, scope)
@@ -465,7 +468,7 @@ def test_a_second_pass_over_a_purged_scope_deletes_nothing_and_stays_clean(
 
 def _personal_hits(index, user_id, **clause_args) -> set[str]:
     """Documents a personal-scope voiceprint search for ``user_id`` would be allowed to match."""
-    from app.services.opensearch_service.client import _speaker_org_filter_clauses
+    from app.services.opensearch_service.speaker_tenancy import _speaker_org_filter_clauses
 
     query = {
         "bool": {
@@ -482,7 +485,7 @@ def test_a_personal_search_does_not_match_an_unstamped_organization_files_voicep
     gov, index, monkeypatch
 ):
     from app.models.media import MediaFile
-    from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import speaker_tenancy
 
     org_file = gov.file(gov.alice, org=gov.org)
     personal_file = gov.file(gov.alice, org=None)
@@ -490,7 +493,7 @@ def test_a_personal_search_does_not_match_an_unstamped_organization_files_voicep
     index.add("personal-file-doc", gov.alice.id, None, media_file_id=personal_file.id)
     index.add("org-file-doc-stamped", gov.alice.id, gov.org.id, media_file_id=org_file.id)
     monkeypatch.setattr(
-        os_client,
+        speaker_tenancy,
         "_org_file_ids_of",
         lambda user_ids: [
             int(r[0])
@@ -510,10 +513,10 @@ def test_a_personal_search_does_not_match_an_unstamped_organization_files_voicep
 def test_the_personal_gate_fails_closed_when_the_organization_files_cannot_be_listed(
     gov, index, monkeypatch
 ):
-    from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import speaker_tenancy
 
     index.add("personal-file-doc", gov.alice.id, None, media_file_id=gov.file(gov.alice, None).id)
-    monkeypatch.setattr(os_client, "_org_file_ids_of", lambda user_ids: None)
+    monkeypatch.setattr(speaker_tenancy, "_org_file_ids_of", lambda user_ids: None)
 
     assert _personal_hits(index, gov.alice.id, user_ids=[gov.alice.id]) == set()
 
@@ -532,6 +535,7 @@ def recording_cluster(monkeypatch):
 
     from app.services.opensearch_service import client as os_client
     from app.services.opensearch_service import matching
+    from app.services.opensearch_service import speaker_tenancy
 
     client = MagicMock(name="opensearch")
     client.search.return_value = {"hits": {"hits": []}}
@@ -540,7 +544,7 @@ def recording_cluster(monkeypatch):
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", client)
     monkeypatch.setattr(matching, "ensure_indices_exist", lambda: None)
     monkeypatch.setattr(matching, "query_embedding_dimension_mismatch", lambda *a: False)
-    monkeypatch.setattr(os_client, "_org_file_ids_of", lambda user_ids: [901, 902])
+    monkeypatch.setattr(speaker_tenancy, "_org_file_ids_of", lambda user_ids: [901, 902])
     return client
 
 
@@ -669,7 +673,7 @@ def test_cross_scope_match_delete_plans_without_a_subplan(gov, index, speaker_os
     from app.services.privacy.purge_voiceprints_queries import scope_speaker_ids
 
     _world(gov, index, speaker_os_seams)
-    scope = purge.PurgeScope("organization", organization_id=gov.org.id)
+    scope = purge_scope.PurgeScope("organization", organization_id=gov.org.id)
     in_scope = scope_speaker_ids(scope)
 
     old_shape = delete(SpeakerMatch).where(

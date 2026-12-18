@@ -4,7 +4,7 @@ The ONE place a caption surface reads segments from the database, so the player 
 and every SRT/WebVTT download apply the same two rules:
 
 - **Masking.** The caller's resolved redaction policy is applied to each segment's
-  cached spans (``RedactionService.mask_segment``, the one masker), with ``blur``
+  cached spans (``read_mask.mask_segment``, the one masker), with ``blur``
   replaced by ``label`` because a caption has no CSS to blur with
   (``export_policy.plain_text_policy``). A masking failure withholds the segment's text
   rather than falling back to the original. Nothing is written to the ORM objects: the
@@ -75,10 +75,10 @@ def _masked_text(
     text = str(seg.text or "")
     if cfg is None or not cfg.enabled:
         return text, True
-    from app.services.redaction.service import RedactionService
+    from app.services.redaction import read_mask
 
     try:
-        masked, _ = RedactionService.mask_segment(
+        masked, _ = read_mask.mask_segment(
             text, seg.redactions or [], seg.words, cfg, reveal_categories or set()
         )
     except Exception:

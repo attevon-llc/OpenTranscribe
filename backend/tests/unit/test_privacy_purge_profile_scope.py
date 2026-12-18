@@ -17,8 +17,9 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import purge
-from app.services.privacy.purge import PurgeScope
+from app.services.privacy import purge_scope
 from app.services.privacy.purge_file_guard import scope_protection
+from app.services.privacy.purge_scope import PurgeScope
 from app.services.privacy.purge_voiceprints_queries import not_in_scope
 
 DB: Any = None
@@ -91,36 +92,43 @@ def test_audit_details_count_speakers_and_name_no_person():
 
 def test_a_switch_never_authorises_a_profile_purge():
     scope = _scope()
-    assert purge.targets_still_enabled(DB, scope, [purge.VOICEPRINTS]) == [purge.VOICEPRINTS]
+    assert purge.targets_still_enabled(DB, scope, [purge_scope.VOICEPRINTS]) == [
+        purge_scope.VOICEPRINTS
+    ]
 
 
-@pytest.mark.parametrize("reason", [purge.WITHDRAWAL, purge.PROFILE_DELETE, purge.RETENTION])
+@pytest.mark.parametrize(
+    "reason", [purge_scope.WITHDRAWAL, purge_scope.PROFILE_DELETE, purge_scope.RETENTION]
+)
 def test_the_persons_own_act_or_the_schedule_authorises_it(reason):
-    assert purge.targets_still_enabled(DB, _scope(), [purge.VOICEPRINTS], purge_reason=reason) == []
+    assert (
+        purge.targets_still_enabled(DB, _scope(), [purge_scope.VOICEPRINTS], purge_reason=reason)
+        == []
+    )
 
 
 def test_an_unknown_reason_is_refused():
     with pytest.raises(ValueError):
-        purge.targets_still_enabled(DB, _scope(), [purge.VOICEPRINTS], purge_reason="whim")
+        purge.targets_still_enabled(DB, _scope(), [purge_scope.VOICEPRINTS], purge_reason="whim")
 
 
 def test_speakers_are_selected_by_link_or_snapshot_and_never_from_a_protected_file():
     sql = _sql(_scope(speaker_ids=(10, 11)).speaker_filters())
     assert "speaker.profile_id IN" in sql
-    assert "speaker.id IN" in sql  # the snapshot: the link is gone once a delete or purge ran
+    assert "speaker.id = ANY" in sql  # the snapshot: the link is gone once a delete or purge ran
     assert "legal_hold" in sql and "is_quarantined" in sql  # held / quarantined files excluded
 
 
 def test_without_a_snapshot_only_the_link_selects_speakers():
     sql = _sql(_scope().speaker_filters())
     assert "speaker.profile_id IN" in sql
-    assert "speaker.id IN" not in sql
+    assert "speaker.id = ANY" not in sql
 
 
 def test_a_deleted_profile_is_still_selected_by_its_speaker_snapshot():
     scope = PurgeScope(kind="profile", profile_uuids=(PROFILE_UUID,), speaker_ids=(5,))
     sql = _sql(scope.speaker_filters())
-    assert "speaker.id IN" in sql and "speaker.profile_id" not in sql
+    assert "speaker.id = ANY" in sql and "speaker.profile_id" not in sql
     assert _sql(scope.sql_filters(SpeakerProfile)) == "SELECT 1 \nWHERE false"
 
 
@@ -147,7 +155,7 @@ def test_outside_the_scope_means_not_a_linked_speaker():
     """The cluster purge keeps a cluster that also holds an unlinked speaker."""
     sql = _sql(not_in_scope(_scope(speaker_ids=(7,)), Speaker.id))
     assert "NOT (EXISTS" in sql
-    assert "speaker_1.profile_id IN" in sql and "speaker_1.id IN" in sql
+    assert "speaker_1.profile_id IN" in sql and "speaker_1.id = ANY" in sql
 
 
 def test_protection_counts_come_from_the_files_holding_a_linked_speaker():
@@ -173,13 +181,13 @@ def test_protection_counts_come_from_the_files_holding_a_linked_speaker():
     assert protection.profiles_retained == 0
 
 
-@pytest.mark.parametrize("reason", [purge.WITHDRAWAL, purge.PROFILE_DELETE])
+@pytest.mark.parametrize("reason", [purge_scope.WITHDRAWAL, purge_scope.PROFILE_DELETE])
 def test_a_profile_reason_cannot_exempt_a_tenant_wide_purge(reason):
     """An exemption that fits any scope would let a person skip the switch check for a whole org."""
     with pytest.raises(ValueError):
         purge.targets_still_enabled(
             DB,
             PurgeScope(kind="organization", organization_id=1),
-            [purge.VOICEPRINTS],
+            [purge_scope.VOICEPRINTS],
             purge_reason=reason,
         )

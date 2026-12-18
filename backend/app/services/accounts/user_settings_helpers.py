@@ -5,7 +5,7 @@ import logging
 from sqlalchemy.orm import Session
 
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
-from app.models.prompt import UserSetting
+from app.services.accounts.user_setting_queries import find_user_setting
 
 logger = logging.getLogger(__name__)
 
@@ -20,14 +20,7 @@ def get_user_llm_output_language(db: Session, user_id: int) -> str:
     Returns:
         LLM output language code (default: "en").
     """
-    setting = (
-        db.query(UserSetting)
-        .filter(
-            UserSetting.user_id == user_id,
-            UserSetting.setting_key == "transcription_llm_output_language",
-        )
-        .first()
-    )
+    setting = find_user_setting(db, user_id, "transcription_llm_output_language")
 
     if setting:
         return str(setting.setting_value)

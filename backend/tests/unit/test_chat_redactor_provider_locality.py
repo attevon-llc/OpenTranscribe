@@ -132,7 +132,7 @@ def test_unmask_for_local_defaults_to_false_and_still_masks():
             return_value=_cfg(enabled=True, redact_before_llm=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("my number is [PHONE]", []),
         ),
     ):
@@ -162,7 +162,7 @@ def test_admin_force_floor_overrides_the_local_exemption():
             return_value=_cfg(enabled=True, redact_before_llm=True, redact_before_llm_locked=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("my number is [PHONE]", []),
         ) as mask_segment,
     ):
@@ -281,7 +281,7 @@ def test_mask_digests_respects_the_force_floor_too():
             return_value=_cfg(enabled=True, redact_before_llm=True, redact_before_llm_locked=True),
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("[REDACTED BUDGET SENTENCE]", []),
         ),
     ):
@@ -587,7 +587,7 @@ _PII_TEXT = "Email me at alice@example.com to confirm"
 def _real_cfg(*, redact_before_llm_locked: bool) -> EffectiveRedactionConfig:
     """A REAL ``EffectiveRedactionConfig`` (not the SimpleNamespace ``_cfg``
 
-    stand-in above) — ``RedactionService.mask_segment`` reads ``cfg.allowlist``
+    stand-in above) — ``read_mask.mask_segment`` reads ``cfg.allowlist``
     and other fields the stand-in never populated, so using it here would have
     every call fail closed to `""` regardless of masking, which proves nothing
     about genuine detection either way.

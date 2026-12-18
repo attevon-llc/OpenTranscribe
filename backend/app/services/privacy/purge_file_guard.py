@@ -12,16 +12,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from sqlalchemy import and_
-from sqlalchemy import exists
-from sqlalchemy import func
 from sqlalchemy import or_
-from sqlalchemy import select
+
+from app.services.privacy import purge_file_guard_queries as q
 
 if TYPE_CHECKING:
     from sqlalchemy import ColumnElement
     from sqlalchemy.orm import Session
 
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope
 
 
 @dataclass(frozen=True)
@@ -34,17 +33,11 @@ class FileGuardResult:
 
 
 def classify_files(db: Session, file_ids: tuple[int, ...] | list[int]) -> FileGuardResult:
-    from app.models.media import MediaFile
     from app.services.holds.hold_guard import hold_states
 
     ids = sorted({int(i) for i in file_ids})
     held = set(hold_states(db, ids))
-    quarantined = {
-        int(r[0])
-        for r in db.execute(
-            select(MediaFile.id).where(MediaFile.id.in_(ids), MediaFile.is_quarantined.is_(True))
-        )
-    }
+    quarantined = q.quarantined_file_ids(db, ids)
     return FileGuardResult(
         allowed=tuple(i for i in ids if i not in held and i not in quarantined),
         held=tuple(sorted(held)),
@@ -56,7 +49,7 @@ def guard_files_scope(db: Session, scope: PurgeScope) -> PurgeScope | None:
     """``scope`` narrowed to purgeable files; ``None`` when none remain. Other kinds pass through."""
     if scope.kind != "files":
         return scope
-    from app.services.privacy.purge import PurgeScope as _PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope as _PurgeScope
 
     allowed = classify_files(db, scope.file_ids).allowed
     if not allowed:
@@ -83,18 +76,6 @@ def unprotected_file_pred() -> ColumnElement[bool]:
     from app.services.holds.hold_guard import not_held_pred
 
     return and_(not_held_pred(), MediaFile.is_quarantined.is_(False))
-
-
-def profile_keeps_protected_voice() -> ColumnElement[bool]:
-    """EXISTS a speaker of a protected file linked to the enclosing query's ``SpeakerProfile``."""
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerProfile
-
-    return exists().where(
-        Speaker.profile_id == SpeakerProfile.id,
-        Speaker.media_file_id.in_(select(MediaFile.id).where(protected_file_pred())),
-    )
 
 
 @dataclass(frozen=True)
@@ -132,30 +113,8 @@ def scope_protection(db: Session, scope: PurgeScope) -> ScopeProtection:
     """
     if scope.kind == "files":
         return ScopeProtection()
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerProfile
-    from app.services.holds.hold_guard import held_pred
-
-    has_speaker = exists().where(Speaker.media_file_id == MediaFile.id)
-    tenant = scope.tenant_filters(MediaFile)
-
-    def files(*conditions: ColumnElement[bool]) -> int:
-        return int(
-            db.execute(
-                select(func.count()).select_from(MediaFile).where(*tenant, has_speaker, *conditions)
-            ).scalar_one()
-        )
-
-    retained = int(
-        db.execute(
-            select(func.count())
-            .select_from(SpeakerProfile)
-            .where(*scope.tenant_filters(SpeakerProfile), profile_keeps_protected_voice())
-        ).scalar_one()
-    )
     return ScopeProtection(
-        files_held=files(held_pred()),
-        files_quarantined=files(~held_pred(), MediaFile.is_quarantined.is_(True)),
-        profiles_retained=retained,
+        files_held=q.count_files_held(db, scope),
+        files_quarantined=q.count_files_quarantined(db, scope),
+        profiles_retained=q.count_profiles_retained(db, scope),
     )

@@ -37,23 +37,15 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import cast
 
 from app.services.privacy import purge_pending
 from app.services.privacy import purge_voiceprints_queries as q
-
-# Re-exported until ``purge_residual`` imports it from the queries module itself.
-from app.services.privacy.purge_voiceprints_queries import matches_touching as matches_touching
 from app.services.speakers.speaker_identity_history import forget_voiceprint_events
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import CursorResult
     from sqlalchemy.orm import Session
 
-    from app.services.privacy.purge import PurgeScope
-
-#: Ids per ``IN (...)`` list in :mod:`app.services.privacy.purge`; this module binds one array.
-_CHUNK = 5000
+    from app.services.privacy.purge_scope import PurgeScope
 
 
 @dataclass
@@ -101,10 +93,6 @@ class PostgresPurge:
     #: Speakers whose label or status may have changed (status refresh + reindex).
     cleared: list[int]
     targets: VoiceprintTargets
-
-
-def _rowcount(db: Session, statement: Any) -> int:
-    return int(cast("CursorResult[Any]", db.execute(statement)).rowcount or 0)
 
 
 def org_stamp_clause(

@@ -16,7 +16,7 @@ the separate, explicit, audited deletion, and it is irreversible by design. Thre
 * ``profile``: one speaker profile's voiceprints (issue #1132: a consent withdrawal, a profile
   delete, a profile expiry). It deletes the profile's embedding document and the voiceprint
   documents of the speakers linked to it, never the profile row (the lifecycle service deletes
-  that); see :mod:`app.services.privacy.purge_profile_scope`. Like ``files`` it is never
+  that); see :mod:`app.services.privacy.purge_profile_scope_queries`. Like ``files`` it is never
   authorised by a privacy switch, only by an explicit ``purge_reason``.
 
 Interface of the ``files`` scope (stable; the voiceprint retention sweep codes against it)::
@@ -58,11 +58,14 @@ because the layer may have been switched back on between the request and the run
 
 OpenSearch snapshots keep old documents until they rotate (``services/opensearch_snapshot.py``);
 the docs page states that window.
+
+This module runs a pass. The vocabulary (targets, reasons, ``PurgeScope``, the per-store outcome)
+is :mod:`app.services.privacy.purge_scope`; the audit events and the status record are
+:mod:`app.services.privacy.purge_report`.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable
 from collections.abc import Iterable
@@ -70,255 +73,32 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import Literal
-from typing import cast
 
-from redis.exceptions import RedisError
-from sqlalchemy import Text
-from sqlalchemy import cast as sql_cast
-from sqlalchemy import false
-from sqlalchemy import literal
-from sqlalchemy import or_
-from sqlalchemy import select
-from sqlalchemy import update
-from sqlalchemy.orm import selectinload
-
-from app.auth.audit import audit_logger
-from app.auth.audit_events import AuditEventType
-from app.auth.audit_events import AuditOutcome
 from app.services.privacy import purge_pending
+from app.services.privacy import purge_queries as q
 from app.services.privacy.measure import GroupedCounts
 from app.services.privacy.measure import Residual
-from app.services.privacy.purge_residual import GENDER_RESIDUAL_KEYS
-from app.services.privacy.purge_residual import VOICEPRINT_RESIDUAL_KEYS
 from app.services.privacy.purge_residual import measure_gender_residual
 from app.services.privacy.purge_residual import measure_voiceprint_residual
+from app.services.privacy.purge_scope import INFERRED_GENDER
+from app.services.privacy.purge_scope import OPENSEARCH
+from app.services.privacy.purge_scope import OPT_OUT
+from app.services.privacy.purge_scope import POSTGRES
+from app.services.privacy.purge_scope import PROFILE_DELETE
+from app.services.privacy.purge_scope import PURGE_REASONS
+from app.services.privacy.purge_scope import RETENTION
+from app.services.privacy.purge_scope import VOICEPRINTS
+from app.services.privacy.purge_scope import WITHDRAWAL
+from app.services.privacy.purge_scope import PurgeScope
+from app.services.privacy.purge_scope import TargetOutcome
 from app.services.privacy.purge_voiceprints import purge_voiceprint_docs
 from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
 from app.services.privacy.purge_voiceprints import rebuild_trimmed_clusters
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import CursorResult
     from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
-
-VOICEPRINTS = "voiceprints"
-INFERRED_GENDER = "inferred_gender"
-PURGE_TARGETS = (VOICEPRINTS, INFERRED_GENDER)
-
-ScopeKind = Literal["organization", "user", "instance_personal", "instance_all", "files", "profile"]
-_SCOPE_KINDS = ("organization", "user", "instance_personal", "instance_all", "files", "profile")
-
-#: ``purge_reason`` of a destruction a retention schedule decided: it runs whether or not the
-#: privacy switch is on (see :func:`targets_still_enabled`).
-RETENTION = "retention"
-#: ``purge_reason`` of an owner's per-file opt-out (issue #1356): the file's consent column, set
-#: before the purge is queued, is what stops new voiceprints, so no switch needs to be off.
-OPT_OUT = "opt_out"
-#: ``purge_reason`` of a profile's consent withdrawal and of a profile delete (issue #1132): the
-#: person's own explicit act, exempt from the "switch must be off" check like ``OPT_OUT``.
-WITHDRAWAL = "withdrawal"
-PROFILE_DELETE = "profile_delete"
-PURGE_REASONS = (RETENTION, OPT_OUT, WITHDRAWAL, PROFILE_DELETE)
-
-#: The second pass runs this long after the first. It must exceed the write backstop's cache TTL
-#: (``constants.PRIVACY_WRITE_BACKSTOP_TTL_SECONDS``, 10 s) plus an in-flight write, so a write
-#: that raced the switch-off is caught.
-SECOND_PASS_DELAY_SECONDS = 60
-
-#: Redis record of a purge, readable by the person who started it.
-_RECORD_KEY = "privacy_purge:{task_id}"
-_RECORD_TTL_SECONDS = 7 * 24 * 3600
-
-_SPEAKER_BATCH = 500
-
-
-@dataclass(frozen=True)
-class PurgeScope:
-    """Whose data a purge deletes. Built by the route from the request context, never the body."""
-
-    kind: ScopeKind
-    organization_id: int | None = None
-    user_id: int | None = None
-    #: The files of a ``files`` scope (and only of one).
-    file_ids: tuple[int, ...] = ()
-    #: A ``profile`` scope's subject: the profile (row ids still present, uuids for the
-    #: documents) and the speakers linked to it when the purge was requested. For that scope
-    #: ``organization_id`` / ``user_id`` only stamp the audit event; they select nothing.
-    profile_ids: tuple[int, ...] = ()
-    profile_uuids: tuple[str, ...] = ()
-    speaker_ids: tuple[int, ...] = ()
-
-    def __post_init__(self) -> None:
-        if self.kind not in _SCOPE_KINDS:
-            raise ValueError(f"unknown purge scope {self.kind!r}")
-        if self.kind != "profile" and (self.profile_ids or self.profile_uuids or self.speaker_ids):
-            raise ValueError("only a profile scope names profiles or speakers")
-        if self.kind == "profile":
-            if not (self.profile_ids or self.profile_uuids):
-                raise ValueError("a profile scope needs at least one profile")
-            if self.file_ids:
-                raise ValueError("only a files scope names file ids")
-            object.__setattr__(
-                self, "profile_ids", tuple(sorted({int(i) for i in self.profile_ids}))
-            )
-            object.__setattr__(
-                self, "profile_uuids", tuple(sorted({str(u) for u in self.profile_uuids}))
-            )
-            object.__setattr__(
-                self, "speaker_ids", tuple(sorted({int(i) for i in self.speaker_ids}))
-            )
-        elif self.kind == "files":
-            if not self.file_ids:
-                raise ValueError("a files scope needs at least one file id")
-            if self.organization_id is not None or self.user_id is not None:
-                raise ValueError("a files scope names no organization or user")
-            object.__setattr__(self, "file_ids", tuple(sorted({int(i) for i in self.file_ids})))
-        elif self.file_ids:
-            raise ValueError("only a files scope names file ids")
-        if self.kind == "organization" and self.organization_id is None:
-            raise ValueError("an organization scope needs an organization id")
-        if self.kind == "user" and self.user_id is None:
-            raise ValueError("a user scope needs a user id")
-        if self.kind in ("instance_personal", "instance_all") and (
-            self.organization_id is not None or self.user_id is not None
-        ):
-            raise ValueError("an instance scope names no organization or user")
-
-    def to_payload(self) -> dict[str, Any]:
-        """JSON-safe form for a Celery argument."""
-        payload: dict[str, Any] = {
-            "kind": self.kind,
-            "organization_id": self.organization_id,
-            "user_id": self.user_id,
-        }
-        if self.kind == "files":
-            payload["file_ids"] = list(self.file_ids)
-        if self.kind == "profile":
-            payload["profile_ids"] = list(self.profile_ids)
-            payload["profile_uuids"] = list(self.profile_uuids)
-            payload["speaker_ids"] = list(self.speaker_ids)
-        return payload
-
-    @classmethod
-    def from_payload(cls, payload: dict[str, Any]) -> PurgeScope:
-        return cls(
-            kind=payload["kind"],
-            organization_id=payload.get("organization_id"),
-            user_id=payload.get("user_id"),
-            file_ids=tuple(payload.get("file_ids") or ()),
-            profile_ids=tuple(payload.get("profile_ids") or ()),
-            profile_uuids=tuple(payload.get("profile_uuids") or ()),
-            speaker_ids=tuple(payload.get("speaker_ids") or ()),
-        )
-
-    def audit_details(self) -> dict[str, Any]:
-        """The ``purge_scope`` object of an audit event: kind and ids, a file COUNT, no names."""
-        details: dict[str, Any] = {
-            "kind": self.kind,
-            "organization_id": self.organization_id,
-            "user_id": self.user_id,
-        }
-        if self.kind == "files":
-            details["file_count"] = len(self.file_ids)
-        if self.kind == "profile":
-            details["profile_uuids"] = list(self.profile_uuids)
-            details["speaker_count"] = len(self.speaker_ids)
-        return details
-
-    def tenant_filters(self, model: Any) -> list[Any]:
-        """The scope's rows of a table with ``user_id`` / ``organization_id``, protection ignored.
-
-        What :meth:`sql_filters` would select if no file were held or quarantined. Used to count
-        and name what a purge LEAVES; everything that deletes goes through :meth:`sql_filters`.
-        """
-        if self.kind == "profile":
-            from app.services.privacy import purge_profile_scope
-
-            return purge_profile_scope.tenant_filters(self, model)
-        if self.kind == "files":
-            from app.models.media import MediaFile
-
-            if model is MediaFile:
-                return [or_(*(MediaFile.id.in_(c) for c in _id_chunks(self.file_ids)))]
-            return [false()]
-        if self.kind == "instance_all":
-            return []
-        if self.kind == "instance_personal":
-            return [model.organization_id.is_(None)]
-        if self.kind == "organization":
-            return [model.organization_id == self.organization_id]
-        org = (
-            model.organization_id.is_(None)
-            if self.organization_id is None
-            else model.organization_id == self.organization_id
-        )
-        return [model.user_id == self.user_id, org]
-
-    def sql_filters(self, model: Any) -> list[Any]:
-        """Conditions selecting this scope's rows of a table with ``user_id`` / ``organization_id``.
-
-        Not for ``Speaker``: production never stamps ``speaker.organization_id`` (the diarization
-        helper creates the row without it), so a speaker's tenant is its FILE's. Use
-        :meth:`speaker_filters`.
-
-        A ``files`` scope selects its own ``MediaFile`` rows and NOTHING of any other table: a
-        file purge never deletes or resets a profile (or a stamped cluster) directly.
-
-        Every scope is protection-aware, in this one place (issue: scope purges ignored holds):
-        a ``MediaFile`` under a legal hold (platform or organization) or in quarantine is NOT in
-        scope, which removes its speakers from :meth:`speaker_filters` and so from every count,
-        deletion and residual measure. For a ``files`` scope too: ``guard_files_scope`` answers
-        the requester early, but only at task start, and ``run_purge_pass`` is also called
-        directly; carrying the predicate in every statement means a hold placed after that read,
-        or a caller that never asked, still cannot have its file's voiceprints deleted. A
-        ``SpeakerProfile`` that still has a protected file's speaker linked to it is not in a
-        tenant scope either: it keeps that voiceprint, so it is neither reset nor reported as
-        purged (its embedding is recomputed from what it has left).
-        """
-        if self.kind == "profile":
-            from app.services.privacy import purge_profile_scope
-
-            return purge_profile_scope.sql_filters(self, model)
-        filters = self.tenant_filters(model)
-        from app.models.media import MediaFile
-        from app.services.privacy.purge_file_guard import unprotected_file_pred
-
-        if model is MediaFile:
-            return [*filters, unprotected_file_pred()]
-        if self.kind == "files":
-            return filters
-        from app.models.speaker import SpeakerProfile
-        from app.services.privacy.purge_file_guard import profile_keeps_protected_voice
-
-        if model is SpeakerProfile:
-            return [*filters, ~profile_keeps_protected_voice()]
-        return filters
-
-    def speaker_filters(self) -> list[Any]:
-        """Conditions selecting this scope's speakers, by the tenant of the speaker's FILE.
-
-        ``PrivacyView`` and every other reader take a speaker's tenant from
-        ``media_file.organization_id``; ``speaker.organization_id`` is NULL for every speaker the
-        pipeline created, so filtering on it matched nothing for an organization and everything
-        in the personal workspace.
-        """
-        from app.models.media import MediaFile
-        from app.models.speaker import Speaker
-
-        if self.kind == "profile":
-            from app.services.privacy import purge_profile_scope
-
-            return purge_profile_scope.speaker_clauses(self, Speaker)
-        file_ids = select(MediaFile.id).where(*self.sql_filters(MediaFile))
-        return [Speaker.media_file_id.in_(file_ids)]
-
-
-def _id_chunks(ids: tuple[int, ...]) -> list[list[int]]:
-    from app.services.privacy.purge_voiceprints import _CHUNK
-
-    return [list(ids[i : i + _CHUNK]) for i in range(0, len(ids), _CHUNK)]
 
 
 # --- Is the purge allowed? ---------------------------------------------------------------
@@ -371,39 +151,9 @@ def targets_still_enabled(
 # --- Postgres ----------------------------------------------------------------------------
 
 
-def _rowcount(db: Session, statement: Any) -> int:
-    """Execute a DML statement and return how many rows it touched."""
-    return int(cast("CursorResult[Any]", db.execute(statement)).rowcount or 0)
-
-
 def purge_inferred_gender_postgres(db: Session, scope: PurgeScope) -> dict[str, int]:
     """The relational half of an inferred-gender purge. Commits."""
-    from app.models.speaker import Speaker
-
-    def drop(key: str) -> Any:
-        return sql_cast(literal(key), Text)
-
-    inferred = (
-        or_(
-            Speaker.gender_confirmed_by_user.is_(None), Speaker.gender_confirmed_by_user.is_(False)
-        ),
-        or_(
-            Speaker.predicted_gender.isnot(None),
-            Speaker.attribute_confidence.has_key("gender"),
-            Speaker.attribute_confidence.has_key("alignment"),
-            Speaker.attribute_confidence.has_key("alignment_hint"),
-        ),
-    )
-    bag = Speaker.attribute_confidence.op("-")(drop("gender"))
-    bag = bag.op("-")(drop("alignment"))
-    bag = bag.op("-")(drop("alignment_hint"))
-    cleared = _rowcount(
-        db,
-        update(Speaker)
-        .where(*scope.speaker_filters(), *inferred)
-        .values(predicted_gender=None, attribute_confidence=bag, attributes_predicted_at=None)
-        .execution_options(synchronize_session=False),
-    )
+    cleared = q.clear_inferred_gender(db, scope)
     db.commit()
     return {"gender_speakers_cleared": cleared}
 
@@ -430,49 +180,29 @@ def refresh_cleared_speakers(
     Returns:
         ``{"statuses_refreshed", "reindex_queue_failed"}``.
     """
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
     from app.services.speakers.speaker_status_service import SpeakerStatusService
 
-    refreshed = 0
     file_ids: set[int] = set()
-    for start in range(0, len(speaker_ids), _SPEAKER_BATCH):
-        batch = speaker_ids[start : start + _SPEAKER_BATCH]
-        # selectinload: the status reads speaker.profile, a lazy load per row otherwise.
-        speakers = (
-            db.query(Speaker)
-            .options(selectinload(Speaker.profile))
-            .filter(Speaker.id.in_(batch))
-            .all()
+    updates: list[dict[str, Any]] = []
+    for speaker in q.speakers_with_profile(db, speaker_ids):
+        # Persisted status describes the data; hiding is decided per read (#1280 D5).
+        status = SpeakerStatusService.compute_speaker_status(speaker, voiceprint_names=True)
+        updates.append(
+            {
+                "id": speaker.id,
+                "computed_status": status["computed_status"],
+                "status_text": status["status_text"],
+                "status_color": status["status_color"],
+                "resolved_display_name": status["resolved_display_name"],
+            }
         )
-        updates: list[dict[str, Any]] = []
-        for speaker in speakers:
-            # Persisted status describes the data; hiding is decided per read (#1280 D5).
-            status = SpeakerStatusService.compute_speaker_status(speaker, voiceprint_names=True)
-            updates.append(
-                {
-                    "id": speaker.id,
-                    "computed_status": status["computed_status"],
-                    "status_text": status["status_text"],
-                    "status_color": status["status_color"],
-                    "resolved_display_name": status["resolved_display_name"],
-                }
-            )
-            file_ids.add(int(speaker.media_file_id))
-            refreshed += 1
-        # One executemany by primary key per batch, not a flush of dirty ORM rows.
-        if updates:
-            db.execute(update(Speaker), updates)
-        db.commit()
+        file_ids.add(int(speaker.media_file_id))
+    q.update_speaker_statuses(db, updates)
+    db.commit()
 
-    files = [
-        (int(row[0]), str(row[1]), int(row[2]))
-        for row in db.query(MediaFile.id, MediaFile.uuid, MediaFile.user_id)
-        .filter(MediaFile.id.in_(sorted(file_ids)))
-        .all()
-    ]
+    files = q.file_triples(db, file_ids) if file_ids else []
     failed = (reindex or _queue_reindexes)(files) if files else 0
-    return {"statuses_refreshed": refreshed, "reindex_queue_failed": failed}
+    return {"statuses_refreshed": len(updates), "reindex_queue_failed": failed}
 
 
 def _queue_reindexes(files: list[tuple[int, str, int]]) -> int:
@@ -489,17 +219,6 @@ def _queue_reindexes(files: list[tuple[int, str, int]]) -> int:
 
 
 # --- One pass ----------------------------------------------------------------------------
-
-POSTGRES = "postgres"
-OPENSEARCH = "opensearch"
-
-
-@dataclass
-class TargetOutcome:
-    """What one target's pass removed (counts per store) and what it measured afterwards."""
-
-    counts: GroupedCounts = field(default_factory=lambda: {POSTGRES: {}, OPENSEARCH: {}})
-    residual: Residual = field(default_factory=Residual)
 
 
 @dataclass
@@ -527,6 +246,7 @@ class PassResult:
         return merged
 
     def residual(self) -> Residual:
+        """All targets' residuals, merged."""
         merged = Residual()
         for outcome in self.outcomes.values():
             merged.merge(outcome.residual)
@@ -659,7 +379,6 @@ def recompute_profiles(
         How many profiles were recomputed (0 when they had to be erased); failures land in
         ``errors``.
     """
-    from app.models.speaker import SpeakerProfile
     from app.services.privacy.gdpr_voiceprint_erasure import count_speaker_docs_by_ids
     from app.services.speakers.speaker_cleanup import SpeakerImpact
     from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
@@ -673,13 +392,8 @@ def recompute_profiles(
         if remaining == 0:
             impact = SpeakerImpact(profile_ids=set(ids))
         else:
-            uuids = {
-                str(r[0])
-                for r in db.query(SpeakerProfile.uuid).filter(SpeakerProfile.id.in_(ids)).all()
-            }
-            db.query(SpeakerProfile).filter(SpeakerProfile.id.in_(ids)).update(
-                {SpeakerProfile.embedding_count: 0}, synchronize_session=False
-            )
+            uuids = q.profile_uuids(db, ids)
+            q.zero_profile_embedding_counts(db, ids)
             db.commit()
             impact = SpeakerImpact(erase_profile_uuids=uuids)
         for residue in reconcile_speaker_impact(db, impact):
@@ -687,128 +401,3 @@ def recompute_profiles(
     finally:
         db.close()
     return len(ids) if remaining == 0 else 0
-
-
-# --- Audit and status record -------------------------------------------------------------
-
-_EVENT_FOR_TARGET = {
-    VOICEPRINTS: AuditEventType.PRIVACY_VOICEPRINT_PURGE,
-    INFERRED_GENDER: AuditEventType.PRIVACY_GENDER_PURGE,
-}
-
-#: Residual measures per target, for the status response's fixed shape.
-RESIDUAL_KEYS = {VOICEPRINTS: VOICEPRINT_RESIDUAL_KEYS, INFERRED_GENDER: GENDER_RESIDUAL_KEYS}
-
-
-def audit_purge(
-    *,
-    scope: PurgeScope,
-    targets: Iterable[str],
-    phase: str,
-    actor_user_id: int | None,
-    actor_username: str | None,
-    outcome: AuditOutcome = AuditOutcome.SUCCESS,
-    source_ip: str | None = None,
-    user_agent: str | None = None,
-    task_id: str | None = None,
-    outcomes: dict[str, TargetOutcome] | None = None,
-    reason: str | None = None,
-    purge_reason: str | None = None,
-) -> None:
-    """One audit event per target, org-stamped, so an administrator can verify a purge from it.
-
-    ``details`` hold the task id, phase, the purge's targets, the ``purge_scope`` (kind and ids;
-    a ``files`` scope gives a ``file_count``), ``purge_reason`` when one was given (``retention``),
-    and, for a pass that ran, that target's exact counts per store plus the residual it measured
-    and whether it was all zero. ``reason`` is the OUTCOME's reason (``residual``, ``error``...),
-    a different thing. Counts and ids of the scope only; never a name.
-    """
-    wanted = list(dict.fromkeys(targets))
-    for target in wanted:
-        details: dict[str, Any] = {
-            "task_id": task_id,
-            "phase": phase,
-            "targets": wanted,
-            # NOT "scope": content holds and the org audit export index `details.scope` as a
-            # string, and OpenSearch rejects an object under a text-typed field (mapper_parsing_
-            # exception). The rejected purge event fell to the fallback file and was unsearchable,
-            # which the v0.6.0 rehearsal's audit check found.
-            "purge_scope": scope.audit_details(),
-        }
-        if purge_reason is not None:
-            details["purge_reason"] = purge_reason
-        measured = (outcomes or {}).get(target)
-        if measured is not None:
-            details["counts"] = measured.counts
-            details["residual"] = measured.residual.counts
-            details["residual_unverified"] = sorted(set(measured.residual.unverified))
-            details["residual_ok"] = measured.residual.ok
-        if reason is not None:
-            details["reason"] = reason
-        audit_logger.log(
-            event_type=_EVENT_FOR_TARGET[target],
-            outcome=outcome,
-            user_id=actor_user_id,
-            username=actor_username,
-            source_ip=source_ip,
-            user_agent=user_agent,
-            details=details,
-            organization_id=scope.organization_id,
-            target_user_id=scope.user_id if scope.user_id != actor_user_id else None,
-        )
-
-
-def purge_audit_event_types(targets: Iterable[str] | None) -> list[AuditEventType]:
-    """The audit event type of each target, in order (what the status response points at)."""
-    return [_EVENT_FOR_TARGET[t] for t in dict.fromkeys(targets or []) if t in _EVENT_FOR_TARGET]
-
-
-def write_record(
-    task_id: str,
-    user_id: int | None,
-    counts: GroupedCounts | dict[str, Any],
-    *,
-    targets: list[str] | None = None,
-    residual: dict[str, int] | None = None,
-    residual_ok: bool | None = None,
-    residual_unverified: list[str] | None = None,
-    reason: str | None = None,
-) -> None:
-    """Remember a purge's initiator, running counts and residual, for ``GET /privacy/purge/{id}``.
-
-    ``reason`` is a neutral code for a purge that ended without running (``files_protected``).
-    """
-    try:
-        from app.core.redis import get_request_redis
-
-        record: dict[str, Any] = {"user_id": user_id, "counts": counts}
-        if targets is not None:
-            record["targets"] = list(targets)
-        if residual is not None:
-            record["residual"] = residual
-            record["residual_ok"] = bool(residual_ok)
-            record["residual_unverified"] = list(residual_unverified or [])
-        if reason is not None:
-            record["reason"] = reason
-        get_request_redis().set(
-            _RECORD_KEY.format(task_id=task_id), json.dumps(record), ex=_RECORD_TTL_SECONDS
-        )
-    except (RedisError, TypeError, ValueError):
-        logger.warning(
-            "privacy purge: could not store the status record for %s", task_id, exc_info=True
-        )
-
-
-def read_record(task_id: str) -> dict[str, Any] | None:
-    """The record written by :func:`write_record`, or ``None`` (unknown, expired or no Redis)."""
-    try:
-        from app.core.redis import get_request_redis
-
-        raw = get_request_redis().get(_RECORD_KEY.format(task_id=task_id))
-        record = json.loads(raw) if raw else None
-    except (RedisError, ValueError):
-        logger.warning(
-            "privacy purge: could not read the status record for %s", task_id, exc_info=True
-        )
-        return None
-    return record if isinstance(record, dict) else None

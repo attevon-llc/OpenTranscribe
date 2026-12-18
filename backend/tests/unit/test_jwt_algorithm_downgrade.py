@@ -45,11 +45,11 @@ import time
 
 import pytest
 
+from app.auth.token_verify import verify_token
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.auth_types import TOKEN_TYPE_MFA
 from app.core.config import settings
 from app.core.exceptions import AuthenticationError
-from app.core.security import verify_token
 from tests.jwt_compat import jwt
 
 #: HS512 wants a 64-byte key, and ``config.py`` warns when ``JWT_SECRET_KEY`` is shorter.

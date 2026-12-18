@@ -42,7 +42,7 @@ def _pending(n: int, *, ended_ago_s: float, **archive) -> aq.PendingAssembly:
 class _Rig:
     def __init__(self, monkeypatch, pending: list[aq.PendingAssembly]) -> None:
         self.queued: list[str] = []
-        self.merged: list[tuple[int, dict]] = []
+        self.merged: list[tuple[list[int], dict]] = []
         self.asked: list[list[uuid_pkg.UUID]] = []
         self.fail_for: set[str] = set()
 
@@ -52,7 +52,9 @@ class _Rig:
 
         monkeypatch.setattr(aq, "pending_assemblies", pending_of)
         monkeypatch.setattr(
-            aq, "merge_archive", lambda _db, i, fields: self.merged.append((i, fields))
+            aq,
+            "merge_archive_many",
+            lambda _db, ids, fields: self.merged.append((list(ids), fields)),
         )
 
     def _assemble(self, session_uuid: str) -> str:
@@ -81,7 +83,7 @@ def test_an_assembly_nobody_ran_for_a_while_is_queued_again(monkeypatch) -> None
 def test_the_queue_time_is_remembered_so_the_next_tick_leaves_it_alone(monkeypatch) -> None:
     rig = _Rig(monkeypatch, [_pending(1, ended_ago_s=rd.STALE_AFTER_S + 60)])
     rig.sweep()
-    assert rig.merged == [(1, {rd.QUEUED_AT: NOW.isoformat()})]
+    assert rig.merged == [([1], {rd.QUEUED_AT: NOW.isoformat()})]
 
 
 def test_an_assembly_that_ended_a_moment_ago_is_left_to_its_own_task(monkeypatch) -> None:
@@ -123,7 +125,7 @@ def test_one_failed_queueing_does_not_stop_the_others(monkeypatch) -> None:
     report = rig.sweep()
     assert rig.queued == [str(uuid_pkg.UUID(int=102))]
     assert (report.queued, report.failed) == (1, 1)
-    assert [i for i, _ in rig.merged] == [2]
+    assert [i for ids, _ in rig.merged for i in ids] == [2]
 
 
 def test_a_tick_queues_at_most_max_queued(monkeypatch) -> None:
@@ -142,3 +144,9 @@ def test_the_uuids_are_asked_in_bounded_batches(monkeypatch) -> None:
     rig = _Rig(monkeypatch, [])
     rig.sweep(batch=2)
     assert [len(chunk) for chunk in rig.asked] == [2, 2, 1]
+
+
+def test_the_sessions_queued_in_one_batch_are_stamped_in_one_statement(monkeypatch) -> None:
+    rig = _Rig(monkeypatch, [_pending(n, ended_ago_s=9999) for n in range(1, 4)])
+    rig.sweep()
+    assert rig.merged == [([1, 2, 3], {rd.QUEUED_AT: NOW.isoformat()})]

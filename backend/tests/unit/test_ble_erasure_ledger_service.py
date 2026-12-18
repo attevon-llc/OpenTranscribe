@@ -13,15 +13,17 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy.exc import OperationalError
 
+from app.auth.audit_events import AuditOutcome
 from app.models.erasure import ErasureLedgerEntry
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
+from app.services.privacy import ledger_journal
 
 
-def _traceback_records(caplog, level=logging.WARNING):
+def _traceback_records(caplog, level=logging.WARNING, module=ledger):
     return [
         r
         for r in caplog.records
-        if r.name == ledger.logger.name and r.levelno >= level and r.exc_info
+        if r.name == module.logger.name and r.levelno >= level and r.exc_info
     ]
 
 
@@ -43,25 +45,27 @@ def test_journal_append_failure_is_logged_with_traceback(tmp_path, monkeypatch, 
     blocker = tmp_path / "not-a-directory"
     blocker.write_text("", encoding="utf-8")
     monkeypatch.setattr(settings, "DATA_DIR", blocker)
-    monkeypatch.setattr(ledger, "_journal_record", lambda entry: {"uuid": "x"})
+    monkeypatch.setattr(ledger_journal, "_journal_record", lambda entry: {"uuid": "x"})
 
-    with caplog.at_level(logging.ERROR, logger=ledger.logger.name):
-        ledger._append_journal(_entry())
+    with caplog.at_level(logging.ERROR, logger=ledger_journal.logger.name):
+        ledger_journal.append_journal(_entry())
 
-    assert _traceback_records(caplog, logging.ERROR), "journal outage logged without traceback"
+    assert _traceback_records(caplog, logging.ERROR, ledger_journal), (
+        "journal outage logged without traceback"
+    )
 
 
 def test_unreadable_journal_is_none_and_logged_with_traceback(tmp_path, monkeypatch, caplog):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
-    ledger.journal_path().mkdir(parents=True)  # a directory where the file should be
+    ledger_journal.journal_path().mkdir(parents=True)  # a directory where the file should be
 
-    with caplog.at_level(logging.ERROR, logger=ledger.logger.name):
-        result = ledger._file_journal_records()
+    with caplog.at_level(logging.ERROR, logger=ledger_journal.logger.name):
+        result = ledger_journal.file_journal_records()
 
     assert result is None, "unreadable must stay distinguishable from an empty journal"
-    assert _traceback_records(caplog, logging.ERROR)
+    assert _traceback_records(caplog, logging.ERROR, ledger_journal)
 
 
 def test_reopen_entry_db_outage_rolls_back_and_logs_traceback(caplog):
@@ -102,7 +106,7 @@ def test_audit_sink_failure_never_breaks_the_erasure_but_logs_traceback(monkeypa
     boom = MagicMock(side_effect=RuntimeError("sink down"))
     monkeypatch.setattr(ledger.audit_logger, "log", boom)
     with caplog.at_level(logging.WARNING, logger=ledger.logger.name):
-        ledger._audit(_entry(), action="x", outcome=ledger.AuditOutcome.SUCCESS)
+        ledger._audit(_entry(), action="x", outcome=AuditOutcome.SUCCESS)
     boom.assert_called_once()
     assert _traceback_records(caplog)
 

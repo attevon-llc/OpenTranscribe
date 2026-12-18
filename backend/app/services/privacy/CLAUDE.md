@@ -14,8 +14,19 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
 - `policy_admin.py` — the org layer, the user switch and starting a purge; its
   `read_instance_policy` is a thin caller of `settings_registry` (the instance write path is
   `settings_registry.write_privacy_settings`, through `settings_admin`).
-- `purge.py`, `purge_voiceprints.py` (its SQL is `purge_voiceprints_queries.py`: session first, never commits, id lists bound as one `ANY(array)`; plan tests `tests/unit/privacy/test_purge_voiceprints_plans.py`), `purge_residual.py`, `purge_pending.py`, `purge_file_guard.py`,
-  `measure.py`, `label_reindex.py`, `identity_reverify.py`, `migration_scope.py`.
+- `purge.py` (one pass), `purge_scope.py` (targets, reasons, `PurgeScope`, per-store outcome; a
+  leaf), `purge_report.py` (audit events and the status record), `purge_voiceprints.py` (its SQL is
+  `purge_voiceprints_queries.py`: session first, never commits, id lists bound as one
+  `ANY(array)`; plan tests `tests/unit/privacy/test_purge_voiceprints_plans.py`),
+  `purge_residual.py`, `purge_pending.py`, `purge_file_guard.py`, `measure.py`, `label_reindex.py`,
+  `identity_reverify.py`, `migration_scope.py`. The rest of the purge's SQL is repository modules
+  (session first, never commits, ids bound as one `ANY(array)`): `purge_queries.py` (also the one
+  `rowcount` and `id_in` every purge repository uses), `purge_residual_queries.py`,
+  `purge_pending_queries.py`, `purge_file_guard_queries.py`, `purge_scope_queries.py`; plans:
+  `tests/unit/privacy/test_purge_queries_plans.py`, statement counts:
+  `test_purge_queries_statement_count.py`.
+- The GDPR erasure ledger: `ledger.py` (the only writer of `erasure_ledger` rows),
+  `ledger_journal.py` (the journal outside the database), `ledger_queries.py` (its reads).
 
 ## Settings layer (#1132, L1)
 
@@ -55,7 +66,7 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
 
 ## Profile lifecycle, retention and the access log (#1132, L2)
 
-- `purge_profile_scope.py` — the `profile` purge scope's SQL (`PurgeScope(kind="profile")`: the
+- `purge_profile_scope_queries.py` — the `profile` purge scope's SQL (`PurgeScope(kind="profile")`: the
   profile, plus the speakers linked to it as snapshotted at request time; held and quarantined files
   excluded). Reasons: `withdrawal`, `profile_delete`, `retention`; a switch never authorises it.
 - `profile_lifecycle.py` — `withdraw` (state + append-only record in one transaction, then the purge;

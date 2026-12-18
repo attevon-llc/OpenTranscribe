@@ -146,13 +146,11 @@ def _dispatch_redaction(
     """
     try:
         from app.db.session_utils import session_scope
-        from app.models.media import MediaFile
         from app.services.redaction.config import resolve_effective_config
+        from app.services.transcription.pipeline_run_queries import file_organization_id
 
         with session_scope() as db:
-            organization_id = (
-                db.query(MediaFile.organization_id).filter(MediaFile.id == file_id).scalar()
-            )
+            organization_id = file_organization_id(db, file_id)
             cfg = resolve_effective_config(db, user_id, organization_id=organization_id)
         if not cfg.enabled:
             logger.info(f"Redaction off for owner of file {file_id}; skipping detection")

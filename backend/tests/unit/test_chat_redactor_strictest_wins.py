@@ -9,7 +9,7 @@ mandate. The fix (``union_effective_config`` in
 if EITHER side's policy says to, resolved PER FILE, never once for the whole
 turn.
 
-Most tests here drive REAL Postgres and the REAL ``RedactionService.mask_segment``
+Most tests here drive REAL Postgres and the REAL ``read_mask.mask_segment``
 against pre-cached ``TranscriptSegment.redactions`` spans — no Presidio cold load,
 and no mocking of ``resolve_effective_config`` — every user's policy is a genuine
 ``UserSetting`` row read exactly the way production reads it. This is deliberate:
@@ -321,7 +321,7 @@ def test_the_union_masks_both_categories_not_just_the_stricter_sides_own():
     )
     effective = union_effective_config(requester_cfg, owner_cfg)
 
-    from app.services.redaction.service import RedactionService
+    from app.services.redaction import read_mask
 
     spans = [
         {
@@ -337,7 +337,7 @@ def test_the_union_masks_both_categories_not_just_the_stricter_sides_own():
             "entity_type": "PROFANITY",
         },
     ]
-    masked_text, _applied = RedactionService.mask_segment(CONTENT, spans, None, effective, set())
+    masked_text, _applied = read_mask.mask_segment(CONTENT, spans, None, effective, set())
 
     assert PHONE not in masked_text, "owner's pii category must survive the union"
     assert PROFANITY_WORD not in masked_text, (
@@ -505,7 +505,7 @@ def test_mock_mixed_cell_strict_owner_permissive_requester_masks():
     """DB-free twin of the T-matrix's #402 cell — no Postgres required.
 
     Owner (999) is strict; requester (1) is fully permissive. Real cached
-    ``pii``/``PHONE`` span, real ``RedactionService.mask_segment`` (not
+    ``pii``/``PHONE`` span, real ``read_mask.mask_segment`` (not
     mocked): strictest-wins must still mask, closing the exact hole issue #402
     shipped (a permissive requester reading PII a stricter owner hides).
     """
@@ -584,7 +584,7 @@ def test_fail_closed_when_the_owners_policy_read_raises():
     the requester's (permissive) policy, which would look identical to "the
     owner permits it".
 
-    Drives the CACHED-SPAN path (real ``RedactionService.mask_segment``, not
+    Drives the CACHED-SPAN path (real ``read_mask.mask_segment``, not
     mocked): the segment already carries the real ``pii``/``PHONE`` span most
     ``most_restrictive_config()`` would mask, so the assertion is on genuine
     masked output text, not on a mock having been called.
@@ -633,7 +633,7 @@ def test_fail_closed_when_the_owner_cannot_be_identified_at_all():
     The missing scan row also means the cached-span path declines, so this
     drives the INLINE fallback: the (fast, controlled) detector stand-in
     reports a real ``pii``/``PHONE`` span and the REAL
-    ``RedactionService.mask_segment`` applies it — genuine masked text, not a
+    ``read_mask.mask_segment`` applies it — genuine masked text, not a
     mocked one.
     """
     requester_permissive = SimpleNamespace(

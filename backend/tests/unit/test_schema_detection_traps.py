@@ -117,9 +117,11 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # index probes, asked of every schema. v502 asks for its record row
     # (``auth.email_case_normalisation``) only where system_settings exists, the v496 shape:
     # one more for a head schema, none for an empty one. v503 asks for its record row
-    # (``settings.registry_seed_check``) the same way: one more for a head schema.
-    assert len(head.calls) == 145
-    assert len(empty.calls) == 125
+    # (``settings.registry_seed_check``) the same way: one more for a head schema. v523 asks for
+    # its two erasure-ledger indexes (after v505, which asks for one more index in every schema); the second is asked only once the first exists (the ``and``
+    # short-circuits), so a head schema gets two more probes and an empty one gets one.
+    assert len(head.calls) == 148
+    assert len(empty.calls) == 127
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

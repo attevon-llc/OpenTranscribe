@@ -45,10 +45,18 @@ from app.models.user import User
 from app.services.jobs.task_status import update_task_status
 from app.services.privacy import purge
 from app.services.privacy import purge_pending
+from app.services.privacy import purge_report
 from app.services.privacy.measure import GroupedCounts
 from app.services.privacy.measure import merge_grouped
 from app.services.privacy.purge_file_guard import PROTECTION_COUNT_KEYS
 from app.services.privacy.purge_file_guard import guard_files_scope
+from app.services.privacy.purge_scope import OPENSEARCH
+from app.services.privacy.purge_scope import POSTGRES
+from app.services.privacy.purge_scope import PURGE_TARGETS
+from app.services.privacy.purge_scope import SECOND_PASS_DELAY_SECONDS
+from app.services.privacy.purge_scope import VOICEPRINTS
+from app.services.privacy.purge_scope import PurgeScope
+from app.services.privacy.purge_scope import TargetOutcome
 from app.utils.task_lock import task_lock_manager
 from app.utils.task_utils import TASK_STATUS_COMPLETED
 from app.utils.task_utils import TASK_STATUS_FAILED
@@ -85,16 +93,16 @@ def _end_without_a_pass(
     the final pass would: dropped when it owes no centroid document, else kept with exactly
     those ids for the re-verify to delete (their cluster rows are already gone).
     """
-    previous = purge.read_record(task_id) if final else None
+    previous = purge_report.read_record(task_id) if final else None
     counts = previous.get("counts") if previous else None
-    purge.write_record(
+    purge_report.write_record(
         task_id,
         actor_user_id,
         counts if isinstance(counts, dict) else {},
         targets=wanted,
         reason="files_protected",
     )
-    if final and purge.VOICEPRINTS in wanted:
+    if final and VOICEPRINTS in wanted:
         with session_scope() as db:
             owed = purge_pending.cluster_uuids(db, task_id)
         purge_pending.settle(SessionLocal, task_id, owed, final=True)
@@ -115,13 +123,13 @@ def privacy_purge_task(
     Args:
         scope: ``PurgeScope.to_payload()``. Built by the route from the request context, so it
             can never name a tenant the caller does not administer.
-        targets: Subset of ``purge.PURGE_TARGETS``.
+        targets: Subset of ``purge_scope.PURGE_TARGETS``.
         actor_user_id: Who asked. Only the id travels through the broker; the audit username is
             looked up here. ``None`` for a scheduled destruction (no person asked).
         phase: 1 for the first pass; the task schedules phase 2 itself.
         carried_cluster_uuids: Centroid ids handed over in the message by a pass 1 queued before
             v461; a current pass 1 leaves them in ``privacy_purge_pending`` instead.
-        purge_reason: ``purge.RETENTION`` for a destruction a retention schedule decided (the
+        purge_reason: ``purge_scope.RETENTION`` for a destruction a retention schedule decided (the
             ``files`` scope): allowed whatever the privacy switches say, and recorded in the
             audit event as ``purge_reason``. ``None`` for a privacy purge.
 
@@ -129,8 +137,8 @@ def privacy_purge_task(
         ``{"status": "completed" | "aborted" | "failed", ...}`` with this pass's counts.
     """
     task_id = str(self.request.id)
-    purge_scope = purge.PurgeScope.from_payload(scope)
-    wanted = [t for t in dict.fromkeys(targets) if t in purge.PURGE_TARGETS]
+    purge_scope = PurgeScope.from_payload(scope)
+    wanted = [t for t in dict.fromkeys(targets) if t in PURGE_TARGETS]
 
     with session_scope() as db:
         blocked = purge.targets_still_enabled(db, purge_scope, wanted, purge_reason=purge_reason)
@@ -142,10 +150,10 @@ def privacy_purge_task(
     def audit(
         phase_name: str,
         outcome: AuditOutcome,
-        outcomes: dict[str, purge.TargetOutcome] | None = None,
+        outcomes: dict[str, TargetOutcome] | None = None,
         reason: str | None = None,
     ) -> None:
-        purge.audit_purge(
+        purge_report.audit_purge(
             scope=purge_scope,
             targets=wanted,
             phase=phase_name,
@@ -190,20 +198,20 @@ def privacy_purge_task(
         return {"status": "failed", "reason": "error"}
 
     final = phase > 1
-    if purge.VOICEPRINTS in wanted:
+    if VOICEPRINTS in wanted:
         purge_pending.settle(SessionLocal, task_id, result.unfinished_cluster_uuids, final=final)
     counts = result.counts()
     if final:
         # The second pass sees the same protected files; the total must not count them twice.
         for key in PROTECTION_COUNT_KEYS:
-            counts[purge.POSTGRES].pop(key, None)
+            counts[POSTGRES].pop(key, None)
     residual = result.residual()
-    previous = purge.read_record(task_id) if final else None
-    total: GroupedCounts = {purge.POSTGRES: {}, purge.OPENSEARCH: {}}
+    previous = purge_report.read_record(task_id) if final else None
+    total: GroupedCounts = {POSTGRES: {}, OPENSEARCH: {}}
     if previous and isinstance(previous.get("counts"), dict):
         merge_grouped(total, previous["counts"])
     merge_grouped(total, counts)
-    purge.write_record(
+    purge_report.write_record(
         task_id,
         actor_user_id,
         total,
@@ -235,7 +243,7 @@ def privacy_purge_task(
                     "purge_reason": purge_reason,
                 },
                 task_id=task_id,
-                countdown=purge.SECOND_PASS_DELAY_SECONDS,
+                countdown=SECOND_PASS_DELAY_SECONDS,
             )
         except Exception:
             # The first pass stands; say so rather than leave the row in progress for ever.

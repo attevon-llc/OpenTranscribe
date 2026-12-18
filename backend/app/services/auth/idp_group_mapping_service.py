@@ -58,6 +58,8 @@ from app.models.group import GroupMapping
 from app.models.group import UserGroupMember
 from app.services.access.group_file_index_service import reindex_group_shared_files
 from app.services.accounts.account_security_service import revoke_all_sessions
+from app.services.auth.group_mapping_queries import list_mappings_for_source
+from app.services.auth.group_mapping_queries import list_memberships_of_user
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -147,7 +149,7 @@ def resolve_grants(db: Session, source: str, claim_values: object) -> DirectoryG
         return DirectoryGrants(source=source)
 
     index: dict[str, list[GroupMapping]] = {}
-    for mapping in db.query(GroupMapping).filter(GroupMapping.source == source).all():
+    for mapping in list_mappings_for_source(db, source):
         index.setdefault(normalize_claim_value(source, str(mapping.claim_value)), []).append(
             mapping
         )
@@ -234,7 +236,7 @@ def _reconcile_memberships(
     Returns:
         ``(added_group_ids, removed_group_ids)``.
     """
-    existing = db.query(UserGroupMember).filter(UserGroupMember.user_id == user.id).all()
+    existing = list_memberships_of_user(db, int(user.id))
     protected_group_ids = {
         int(m.group_id) for m in existing if str(m.source) in MEMBERSHIP_SOURCES_PROTECTED
     }

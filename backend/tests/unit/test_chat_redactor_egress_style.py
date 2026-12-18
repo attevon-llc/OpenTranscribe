@@ -7,7 +7,7 @@ what was hidden without full disclosure. Both are correct for a display
 surface and both are a LEAK when the "surface" is a prompt sent to a remote
 LLM provider: ``redaction/spans.py::placeholder`` embeds the ORIGINAL,
 UNMASKED text inside the ``blur`` markup, and ``chat/redactor.py`` used to
-pass ``cfg.style`` straight through to ``RedactionService.mask_segment`` on
+pass ``cfg.style`` straight through to ``read_mask.mask_segment`` on
 every egress path — so a user who set their redaction style to ``blur``
 (a user-settable preference, see ``api/endpoints/redaction/redaction_settings.py``) had
 100% of "masked" chunk/digest text sent to a third-party provider verbatim.
@@ -163,7 +163,7 @@ def test_mask_from_spans_label_is_unaffected():
 
 # --------------------------------------------------------------------------- #
 # mask_chunks / mask_digests, end to end — mocked DB, REAL EffectiveRedactionConfig,
-# REAL RedactionService.mask_segment (not mocked): the actual egress boundary.
+# REAL read_mask.mask_segment (not mocked): the actual egress boundary.
 # --------------------------------------------------------------------------- #
 
 

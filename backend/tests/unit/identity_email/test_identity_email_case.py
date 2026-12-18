@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from app.schemas.user import UserCreate
+from app.auth.user_create import UserCreate
 from app.schemas.user import UserUpdate
 from app.utils.identity_email import normalize_identity_email
 

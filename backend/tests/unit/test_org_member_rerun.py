@@ -13,8 +13,8 @@ from sqlalchemy import text
 from app.models.erasure import ErasureLedgerEntry
 from app.models.organization import Organization
 from app.models.prompt import UserSetting
-from app.services.privacy import erasure_ledger_service as ledger
 from app.services.privacy import gdpr_erasure_service
+from app.services.privacy import ledger
 from app.services.privacy.erasure_org_member_rerun import ORG_MEMBER_RERUN_UNTIMED
 from app.services.privacy.erasure_org_member_rerun import TIMED_TABLES
 from app.services.privacy.erasure_org_member_rerun import cutoff_of

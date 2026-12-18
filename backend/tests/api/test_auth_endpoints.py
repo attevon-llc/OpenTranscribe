@@ -171,6 +171,62 @@ class TestRegister:
 
 
 # --------------------------------------------------------------------------- #
+# Weak password: the exact 422 body, on both routes that take a UserCreate body
+# --------------------------------------------------------------------------- #
+class TestWeakPasswordBody:
+    """The whole 422 body for a policy failure, not just its status.
+
+    The policy check runs while the body is parsed, so the error is pydantic's
+    model-level ``value_error`` at ``loc == ["body"]``. Moving the check (it left
+    ``app.schemas`` for the auth layer) must not change one key of this body.
+    """
+
+    _WEAK_PW = "short1A!"
+
+    def _expected(self, body: dict) -> dict:
+        from app.auth.password_policy import validate_password
+
+        result = validate_password(
+            password=body["password"], email=body["email"], full_name=body["full_name"]
+        )
+        assert not result.is_valid
+        message = "; ".join(result.errors)
+        return {
+            "detail": [
+                {
+                    "type": "value_error",
+                    "loc": ["body"],
+                    "msg": f"Value error, Password does not meet policy requirements: {message}",
+                    "input": body,
+                    "ctx": {"error": {}},
+                }
+            ]
+        }
+
+    def _body(self) -> dict:
+        import uuid
+
+        return {
+            "email": f"weak_{uuid.uuid4().hex[:10]}@example.com",
+            "full_name": "Weak",
+            "password": self._WEAK_PW,
+        }
+
+    def test_register(self, client):
+        body = self._body()
+        resp = client.post("/api/auth/register", json=body)
+        assert resp.status_code == 422
+        assert resp.json() == self._expected(body)
+
+    def test_admin_create_user(self, client, admin_token_headers):
+        body = self._body()
+        headers = {k: v for k, v in admin_token_headers.items() if not k.startswith("_")}
+        resp = client.post("/api/admin/users", headers=headers, json=body)
+        assert resp.status_code == 422
+        assert resp.json() == self._expected(body)
+
+
+# --------------------------------------------------------------------------- #
 # /api/auth/session — frontend probe, must be 200 either way
 # --------------------------------------------------------------------------- #
 class TestSessionProbe:

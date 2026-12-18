@@ -195,7 +195,7 @@ def get_current_user(
         key = OctKey.import_key(settings.JWT_SECRET_KEY)
         # ONE owner for "which algorithms are accepted" — core.security.
         # accepted_algorithms — shared with get_optional_current_user below,
-        # core.security.verify_token (the WebSocket/SAML verifier) and
+        # auth.token_verify.verify_token (the WebSocket/SAML verifier) and
         # token_service.verify_token_with_fallback. This site used to hardcode
         # [settings.JWT_ALGORITHM] while verify_token ran its own FIPS-aware list, so
         # a FIPS-strict deployment authenticated HTTP requests and refused every

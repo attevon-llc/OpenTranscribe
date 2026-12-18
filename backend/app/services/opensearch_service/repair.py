@@ -11,11 +11,12 @@ from app.core.config import settings
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.services.opensearch_service import client as _client
+from app.services.opensearch_service import knn_health
 from app.services.opensearch_service.aliases import get_speaker_embedding_dimension
 from app.services.opensearch_service.aliases import invalidate_active_speaker_index_cache
-from app.services.opensearch_service.client import _is_unhealthy_index_error
 from app.services.opensearch_service.indices import ensure_indices_exist
 from app.services.opensearch_service.indices import speaker_index_body
+from app.services.opensearch_service.knn_health import _is_unhealthy_index_error
 from app.services.opensearch_service.search_sync_queries import clustered_speakers
 from app.services.search.availability_field import AVAILABILITY_FIELD
 
@@ -47,7 +48,7 @@ def _verify_index_queryable(index_name: str) -> bool:
         return False
 
     if _client._supports_ann_search(index_name):
-        return _client.probe_knn_health(index_name).is_serviceable
+        return knn_health.probe_knn_health(index_name).is_serviceable
 
     _client.opensearch_client.search(index=index_name, body={"query": {"match_all": {}}, "size": 0})
     return True
@@ -139,7 +140,7 @@ def reopen_index(index_name: str) -> bool:
     if isinstance(health, dict) and health.get("timed_out"):
         return False
     if _verify_index_queryable(index_name):
-        _client.reset_knn_health_cache()
+        knn_health.reset_knn_health_cache()
         return True
     return False
 
@@ -204,7 +205,7 @@ def _repair_index(index_name: str, db: "Any | None" = None) -> bool:
         _client.opensearch_client.indices.forcemerge(index=index_name, max_num_segments=1)
         if _verify_index_queryable(index_name):
             logger.info(f"Index {index_name} repaired via force merge")
-            _client.reset_knn_health_cache()
+            knn_health.reset_knn_health_cache()
             return True
         logger.warning(f"Force merge left {index_name} still unable to answer a kNN query")
     except OpenSearchException as e:
@@ -661,7 +662,7 @@ def check_and_repair_indices() -> list[str]:
         # matches. Probing it would report a healthy index as corrupt and
         # rebuild it on every tick.
         if _client._supports_ann_search(index_name):
-            probe = _client.probe_knn_health(index_name)
+            probe = knn_health.probe_knn_health(index_name)
             if probe.is_serviceable:
                 logger.info(f"kNN health check passed: {index_name} ({probe.status})")
                 continue

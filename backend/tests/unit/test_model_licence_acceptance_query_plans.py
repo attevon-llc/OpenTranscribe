@@ -66,3 +66,37 @@ def test_the_catalog_page_lookup_is_one_statement_over_the_index(seed_session):
     plans = _plans(seed_session, lambda: q.accepted_versions(seed_session, ["plan-m1", "plan-m2"]))
     assert len(plans) == 1
     assert_no_seq_scan(plans[0])
+
+
+def _rows(n: int, tag: str) -> list[dict[str, object]]:
+    from datetime import UTC
+    from datetime import datetime
+    from uuid import uuid4
+
+    return [
+        {
+            "uuid": uuid4(),
+            "model_id": f"{tag}-{i}",
+            "licence_id": "lic",
+            "licence_sha256": "a" * 64,
+            "accepted_at": datetime(2026, 12, 5, tzinfo=UTC),
+            "accepted_by_kind": "os_user",
+            "accepted_by_user_uuid": None,
+            "accepted_by_os_user": "ops",
+            "accepted_by_host": "box",
+            "method": "flag",
+            "tool_version": "0.8.0",
+            "line_sha256": f"{i:02x}".ljust(64, "b"),
+        }
+        for i in range(n)
+    ]
+
+
+def test_an_import_of_many_lines_is_one_statement_and_skips_known_ones(seed_session):
+    """Red against the per-line INSERT: one statement per line."""
+    rows = _rows(25, "bulk")
+    captured = capture(seed_session, lambda: q.insert_new(seed_session, rows))
+    assert len(captured) == 1, [c.statement[:60] for c in captured]
+    assert_no_seq_scan(app_explain(seed_session, captured[0], forced=True))
+    assert q.insert_new(seed_session, rows) == set(), "a repeat inserts nothing"
+    assert q.insert_new(seed_session, []) == set()

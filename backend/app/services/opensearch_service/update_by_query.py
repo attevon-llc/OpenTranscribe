@@ -1,8 +1,7 @@
 """One in-place document rewrite: the ``update_by_query`` call the stamping paths share.
 
-Used by the tenant backfill (``tasks/tenant_backfill_task``, which logs and counts a failure)
-and by the trash availability stamp (``search/availability_stamp``, which must SEE one so it
-can schedule a retry). Both rewrite fields in place, so both want the same three options
+Used by the trash availability stamp (``search/availability_stamp``, which must SEE one so it
+can schedule a retry). It rewrites fields in place, so it wants these three options
 (OpenSearch docs, "Update by query"):
 
 * ``refresh=True`` - the rewritten documents are searchable when the call returns, so a

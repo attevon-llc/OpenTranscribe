@@ -54,6 +54,8 @@ from typing import Any
 
 import pytest
 
+from app.auth import password_aging as aging_module
+from app.auth import password_history as history_module
 from app.auth import password_policy as policy_module
 
 #: A password-change timestamp far enough from the real clock that any mutation
@@ -115,7 +117,7 @@ class TestTheWrappersForwardTheCallersClock:
         30 days into a 90-day policy leaves exactly 60. Substituting the real
         clock for either operand puts the answer thousands of days away.
         """
-        assert policy_module.get_days_until_expiration(CHANGED_AT, THIRTY_DAYS_LATER) == 60
+        assert aging_module.get_days_until_expiration(CHANGED_AT, THIRTY_DAYS_LATER) == 60
 
     def test_is_password_expired_judges_against_the_supplied_clock(self, expiry_after_90_days):
         """Both verdicts, from the same change date — the clock is what separates them.
@@ -124,14 +126,12 @@ class TestTheWrappersForwardTheCallersClock:
         dropped, a 2020 password is judged against today and every answer becomes
         ``True``.
         """
-        assert policy_module.is_password_expired(CHANGED_AT, THIRTY_DAYS_LATER) is False
-        assert (
-            policy_module.is_password_expired(CHANGED_AT, CHANGED_AT + timedelta(days=91)) is True
-        )
+        assert aging_module.is_password_expired(CHANGED_AT, THIRTY_DAYS_LATER) is False
+        assert aging_module.is_password_expired(CHANGED_AT, CHANGED_AT + timedelta(days=91)) is True
 
     def test_password_expiry_cutoff_is_derived_from_the_supplied_clock(self, expiry_after_90_days):
         """The SQL-side half of the same rule; query builders filter on this value."""
-        assert policy_module.password_expiry_cutoff(THIRTY_DAYS_LATER) == datetime(
+        assert aging_module.password_expiry_cutoff(THIRTY_DAYS_LATER) == datetime(
             2019, 11, 2, 12, 0, tzinfo=UTC
         )
 
@@ -153,7 +153,7 @@ class TestExpiryCutoff:
         """
         _publish(password_policy_enabled=True, password_max_age_days=1)
 
-        assert policy_module.password_expiry_cutoff(THIRTY_DAYS_LATER) == datetime(
+        assert aging_module.password_expiry_cutoff(THIRTY_DAYS_LATER) == datetime(
             2020, 1, 30, 12, 0, tzinfo=UTC
         )
 
@@ -167,7 +167,7 @@ class TestExpiryCutoff:
         """
         naive_now = datetime(2020, 1, 31, 12, 0)  # deliberately no tzinfo
 
-        cutoff = policy_module.password_expiry_cutoff(naive_now)
+        cutoff = aging_module.password_expiry_cutoff(naive_now)
 
         assert cutoff == datetime(2019, 11, 2, 12, 0, tzinfo=UTC)
         assert cutoff.tzinfo is not None, "a naive cutoff raises against the aware column"
@@ -184,7 +184,7 @@ class TestExpiryCutoff:
         contract that matters, and it is the only assertion on the default path.
         """
         before = datetime.now(UTC)
-        cutoff = policy_module.password_expiry_cutoff()
+        cutoff = aging_module.password_expiry_cutoff()
         after = datetime.now(UTC)
 
         assert cutoff is not None, "a 90-day policy must produce a cutoff"
@@ -206,7 +206,7 @@ class TestIsPasswordExpired:
         ``return False`` and every account with a NULL ``password_changed_at``
         would quietly stop being asked to rotate.
         """
-        assert policy_module.is_password_expired(None) is True
+        assert aging_module.is_password_expired(None) is True
 
     def test_a_password_exactly_at_the_cutoff_is_expired(self, expiry_after_90_days):
         """``<=``, not ``<``: 90 days old under a 90-day policy has expired.
@@ -218,9 +218,9 @@ class TestIsPasswordExpired:
         now = THIRTY_DAYS_LATER
         exactly_90 = now - timedelta(days=90)
 
-        assert policy_module.is_password_expired(exactly_90, current_time=now) is True
+        assert aging_module.is_password_expired(exactly_90, current_time=now) is True
         assert (
-            policy_module.is_password_expired(exactly_90 + timedelta(seconds=1), current_time=now)
+            aging_module.is_password_expired(exactly_90 + timedelta(seconds=1), current_time=now)
             is False
         )
 
@@ -236,8 +236,8 @@ class TestIsPasswordExpired:
         naive_old = datetime(2019, 1, 1, 12, 0)
         naive_fresh = datetime(2020, 1, 30, 12, 0)
 
-        assert policy_module.is_password_expired(naive_old, current_time=now) is True
-        assert policy_module.is_password_expired(naive_fresh, current_time=now) is False
+        assert aging_module.is_password_expired(naive_old, current_time=now) is True
+        assert aging_module.is_password_expired(naive_fresh, current_time=now) is False
 
 
 # ── get_days_until_expiration: the countdown the UI renders ──────────────────────
@@ -254,25 +254,25 @@ class TestGetDaysUntilExpiration:
         opposite of the state it encodes — and ``-2`` is a different day count on
         the same screen.
         """
-        assert policy_module.get_days_until_expiration(None) == -1
+        assert aging_module.get_days_until_expiration(None) == -1
 
     def test_the_smallest_nonzero_max_age_still_reports_a_countdown(self):
         """``max_age_days <= 0`` is the off switch here too, and 1 is not 0."""
         _publish(password_policy_enabled=True, password_max_age_days=1)
 
-        assert policy_module.get_days_until_expiration(CHANGED_AT, CHANGED_AT) == 1
+        assert aging_module.get_days_until_expiration(CHANGED_AT, CHANGED_AT) == 1
 
     def test_a_naive_change_date_is_read_as_utc(self, expiry_after_90_days):
         """Kills the three ``password_changed_at`` normalisation mutants (TypeError)."""
         naive_changed_at = datetime(2020, 1, 1, 12, 0)
 
-        assert policy_module.get_days_until_expiration(naive_changed_at, THIRTY_DAYS_LATER) == 60
+        assert aging_module.get_days_until_expiration(naive_changed_at, THIRTY_DAYS_LATER) == 60
 
     def test_a_naive_clock_is_read_as_utc(self, expiry_after_90_days):
         """The other side of the subtraction, with its own normalisation branch."""
         naive_now = datetime(2020, 1, 31, 12, 0)
 
-        assert policy_module.get_days_until_expiration(CHANGED_AT, naive_now) == 60
+        assert aging_module.get_days_until_expiration(CHANGED_AT, naive_now) == 60
 
     def test_a_password_hours_from_expiry_reports_zero_whole_days(self, expiry_after_90_days):
         """Whole days, floored — and the only assertion on the default clock.
@@ -286,7 +286,7 @@ class TestGetDaysUntilExpiration:
         """
         changed_at = datetime.now(UTC) - timedelta(days=90) + timedelta(hours=22)
 
-        assert policy_module.get_days_until_expiration(changed_at) == 0
+        assert aging_module.get_days_until_expiration(changed_at) == 0
 
 
 # ── The reuse window of one ──────────────────────────────────────────────────────
@@ -307,7 +307,7 @@ class TestAHistoryWindowOfOne:
 
         _publish(password_policy_enabled=True, password_history_count=1)
 
-        allowed = policy_module.check_password_history(
+        allowed = history_module.check_password_history(
             "Reused-Pass-9", ["hash::Reused-Pass-9"], verify
         )
 

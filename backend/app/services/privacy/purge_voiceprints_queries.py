@@ -15,16 +15,11 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import cast
 
-from sqlalchemy import ARRAY
-from sqlalchemy import Integer
 from sqlalchemy import and_
-from sqlalchemy import any_
 from sqlalchemy import delete
 from sqlalchemy import exists
 from sqlalchemy import func
-from sqlalchemy import literal
 from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy import update
@@ -36,6 +31,8 @@ from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerMatch
 from app.models.speaker import SpeakerProfile
+from app.services.privacy.purge_queries import id_in
+from app.services.privacy.purge_queries import rowcount
 from app.services.speakers.speaker_identity_history import record_bulk_identity_events
 from app.services.speakers.speaker_suggestion_values import cleared_suggestion_values
 from app.utils.speaker_identity_history import ORIGIN_PURGE
@@ -46,24 +43,14 @@ from app.utils.speaker_identity_source import cleared_provenance_values
 from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import CursorResult
     from sqlalchemy.orm import Session
 
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope
 
 #: The origin records of the history rows a purge appends (#1336): no values, only what happened.
 _PURGE_DETAIL_REVERTED = {"origin": ORIGIN_PURGE, "reverted": "identity"}
 _PURGE_DETAIL_UNLINKED = {"origin": ORIGIN_PURGE, "reverted": "link"}
 _PURGE_DETAIL_SUGGESTION = {"origin": ORIGIN_PURGE, "reverted": "suggestion"}
-
-
-def _rowcount(db: Session, statement: Any) -> int:
-    return int(cast("CursorResult[Any]", db.execute(statement)).rowcount or 0)
-
-
-def _in(column: Any, ids: Iterable[int]) -> Any:
-    """``column = ANY(array of ids)``: one bind parameter whatever the length of ``ids``."""
-    return column == any_(literal(sorted(set(ids)), ARRAY(Integer)))
 
 
 def _voice_suggestion() -> Any:
@@ -99,7 +86,7 @@ def not_in_scope(scope: PurgeScope, speaker_id_column: Any) -> Any:
     """
     inner = aliased(Speaker)
     if scope.kind == "profile":
-        from app.services.privacy.purge_profile_scope import speaker_clauses
+        from app.services.privacy.purge_profile_scope_queries import speaker_clauses
 
         return ~exists(
             select(1)
@@ -139,7 +126,7 @@ def profile_ids_and_uuids_in_scope(db: Session, scope: PurgeScope) -> list[tuple
 
 def profile_ids_keeping_protected_voice(db: Session, scope: PurgeScope) -> list[int]:
     """Tenant profiles that still hold a voiceprint of a held or quarantined file."""
-    from app.services.privacy.purge_file_guard import profile_keeps_protected_voice
+    from app.services.privacy.purge_file_guard_queries import profile_keeps_protected_voice
 
     return sorted(
         int(r[0])
@@ -315,7 +302,7 @@ def promoted_clusters_of_speakers(db: Session, speaker_ids: Iterable[int]) -> se
         int(r[0])
         for r in db.execute(
             select(Speaker.cluster_id).where(
-                _in(Speaker.id, speaker_ids),
+                id_in(Speaker.id, speaker_ids),
                 Speaker.cluster_id.isnot(None),
                 Speaker.cluster_id.in_(_promoted()),
             )
@@ -330,7 +317,7 @@ def delete_promoted_memberships(db: Session, speaker_ids: Iterable[int]) -> list
         for r in db.execute(
             delete(SpeakerClusterMember)
             .where(
-                _in(SpeakerClusterMember.speaker_id, speaker_ids),
+                id_in(SpeakerClusterMember.speaker_id, speaker_ids),
                 SpeakerClusterMember.cluster_id.in_(_promoted()),
             )
             .returning(SpeakerClusterMember.cluster_id)
@@ -342,7 +329,7 @@ def unlink_speakers_from_promoted_clusters(db: Session, speaker_ids: Iterable[in
     """Clear ``speaker.cluster_id`` where it points at a promoted cluster."""
     db.execute(
         update(Speaker)
-        .where(_in(Speaker.id, speaker_ids), Speaker.cluster_id.in_(_promoted()))
+        .where(id_in(Speaker.id, speaker_ids), Speaker.cluster_id.in_(_promoted()))
         .values(cluster_id=None)
         .execution_options(synchronize_session=False)
     )
@@ -361,7 +348,7 @@ def recount_clusters(db: Session, cluster_ids: Iterable[int]) -> None:
     """Set ``member_count`` of each cluster to its membership rows."""
     db.execute(
         update(SpeakerCluster)
-        .where(_in(SpeakerCluster.id, cluster_ids))
+        .where(id_in(SpeakerCluster.id, cluster_ids))
         .values(member_count=_member_count_now())
         .execution_options(synchronize_session=False)
     )
@@ -379,7 +366,7 @@ def cluster_summaries(
                 SpeakerCluster.uuid,
                 SpeakerCluster.member_count,
                 SpeakerCluster.promoted_to_profile_id,
-            ).where(_in(SpeakerCluster.id, cluster_ids))
+            ).where(id_in(SpeakerCluster.id, cluster_ids))
         )
     ]
 
@@ -390,7 +377,7 @@ def cluster_owner_ids(db: Session, cluster_ids: Iterable[int]) -> dict[int, int]
         int(r[0]): int(r[1])
         for r in db.execute(
             select(SpeakerCluster.id, SpeakerCluster.user_id).where(
-                _in(SpeakerCluster.id, cluster_ids)
+                id_in(SpeakerCluster.id, cluster_ids)
             )
         )
     }
@@ -398,7 +385,7 @@ def cluster_owner_ids(db: Session, cluster_ids: Iterable[int]) -> dict[int, int]
 
 def delete_clusters(db: Session, cluster_ids: Iterable[int]) -> int:
     """Delete the cluster rows; how many went."""
-    return _rowcount(db, delete(SpeakerCluster).where(_in(SpeakerCluster.id, cluster_ids)))
+    return rowcount(db, delete(SpeakerCluster).where(id_in(SpeakerCluster.id, cluster_ids)))
 
 
 def cluster_uuids_promoted_to(db: Session, profile_ids: Iterable[int]) -> list[str]:
@@ -407,7 +394,7 @@ def cluster_uuids_promoted_to(db: Session, profile_ids: Iterable[int]) -> list[s
         str(r[0])
         for r in db.execute(
             select(SpeakerCluster.uuid).where(
-                _in(SpeakerCluster.promoted_to_profile_id, profile_ids)
+                id_in(SpeakerCluster.promoted_to_profile_id, profile_ids)
             )
         )
     ]
@@ -449,11 +436,11 @@ def clusters_with_outside_speakers(
 ) -> set[int]:
     """The clusters among ``cluster_ids`` that also hold a speaker of another scope."""
     by_membership = select(SpeakerClusterMember.cluster_id).where(
-        _in(SpeakerClusterMember.cluster_id, cluster_ids),
+        id_in(SpeakerClusterMember.cluster_id, cluster_ids),
         not_in_scope(scope, SpeakerClusterMember.speaker_id),
     )
     by_column = select(Speaker.cluster_id).where(
-        _in(Speaker.cluster_id, cluster_ids), not_in_scope(scope, Speaker.id)
+        id_in(Speaker.cluster_id, cluster_ids), not_in_scope(scope, Speaker.id)
     )
     return {int(r[0]) for r in db.execute(by_membership)} | {
         int(r[0]) for r in db.execute(by_column)
@@ -464,7 +451,9 @@ def cluster_uuids(db: Session, cluster_ids: Iterable[int]) -> list[str]:
     """Uuids of the clusters."""
     return [
         str(r[0])
-        for r in db.execute(select(SpeakerCluster.uuid).where(_in(SpeakerCluster.id, cluster_ids)))
+        for r in db.execute(
+            select(SpeakerCluster.uuid).where(id_in(SpeakerCluster.id, cluster_ids))
+        )
     ]
 
 
@@ -474,7 +463,7 @@ def cluster_uuids_and_owners(db: Session, cluster_ids: Iterable[int]) -> list[tu
         (str(r[0]), int(r[1]))
         for r in db.execute(
             select(SpeakerCluster.uuid, SpeakerCluster.user_id).where(
-                _in(SpeakerCluster.id, cluster_ids)
+                id_in(SpeakerCluster.id, cluster_ids)
             )
         )
     ]
@@ -492,17 +481,17 @@ def owners_of_cluster_uuids(db: Session, cluster_uuids_: list[str]) -> set[int]:
 
 def delete_cluster_members(db: Session, cluster_ids: Iterable[int]) -> int:
     """Delete every membership row of the clusters; how many went."""
-    return _rowcount(
-        db, delete(SpeakerClusterMember).where(_in(SpeakerClusterMember.cluster_id, cluster_ids))
+    return rowcount(
+        db, delete(SpeakerClusterMember).where(id_in(SpeakerClusterMember.cluster_id, cluster_ids))
     )
 
 
 def unlink_speakers_from_clusters(db: Session, cluster_ids: Iterable[int]) -> int:
     """Clear ``speaker.cluster_id`` for every speaker of the clusters; how many changed."""
-    return _rowcount(
+    return rowcount(
         db,
         update(Speaker)
-        .where(_in(Speaker.cluster_id, cluster_ids))
+        .where(id_in(Speaker.cluster_id, cluster_ids))
         .values(cluster_id=None)
         .execution_options(synchronize_session=False),
     )
@@ -510,10 +499,10 @@ def unlink_speakers_from_clusters(db: Session, cluster_ids: Iterable[int]) -> in
 
 def delete_in_scope_members(db: Session, scope: PurgeScope, cluster_ids: Iterable[int]) -> int:
     """Delete only the in-scope speakers' membership rows of the clusters; how many went."""
-    return _rowcount(
+    return rowcount(
         db,
         delete(SpeakerClusterMember).where(
-            _in(SpeakerClusterMember.cluster_id, cluster_ids),
+            id_in(SpeakerClusterMember.cluster_id, cluster_ids),
             SpeakerClusterMember.speaker_id.in_(scope_speaker_ids(scope)),
         ),
     )
@@ -521,10 +510,10 @@ def delete_in_scope_members(db: Session, scope: PurgeScope, cluster_ids: Iterabl
 
 def unlink_in_scope_speakers(db: Session, scope: PurgeScope, cluster_ids: Iterable[int]) -> int:
     """Clear ``cluster_id`` of the in-scope speakers of the clusters; how many changed."""
-    return _rowcount(
+    return rowcount(
         db,
         update(Speaker)
-        .where(_in(Speaker.cluster_id, cluster_ids), Speaker.id.in_(scope_speaker_ids(scope)))
+        .where(id_in(Speaker.cluster_id, cluster_ids), Speaker.id.in_(scope_speaker_ids(scope)))
         .values(cluster_id=None)
         .execution_options(synchronize_session=False),
     )
@@ -537,7 +526,7 @@ def delete_matches_inside_scope(db: Session, scope: PurgeScope) -> int:
     """Delete ``speaker_match`` rows with BOTH sides in scope; how many went."""
     in_scope = scope_speaker_ids(scope)
     both = and_(SpeakerMatch.speaker1_id.in_(in_scope), SpeakerMatch.speaker2_id.in_(in_scope))
-    return _rowcount(
+    return rowcount(
         db, delete(SpeakerMatch).where(both).execution_options(synchronize_session=False)
     )
 
@@ -549,7 +538,7 @@ def delete_matches_touching_scope(db: Session, scope: PurgeScope) -> int:
     scope's: voice-derived data of the purged scope. The other side's speaker row is never
     modified.
     """
-    return _rowcount(
+    return rowcount(
         db,
         delete(SpeakerMatch)
         .where(SpeakerMatch.id.in_(matches_touching(scope_speaker_ids(scope))))
@@ -559,7 +548,7 @@ def delete_matches_touching_scope(db: Session, scope: PurgeScope) -> int:
 
 def reset_profile_embedding_counters(db: Session, scope: PurgeScope) -> int:
     """Zero the embedding counters of the in-scope profiles that have any; how many changed."""
-    return _rowcount(
+    return rowcount(
         db,
         update(SpeakerProfile)
         .where(

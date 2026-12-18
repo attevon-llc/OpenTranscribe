@@ -52,10 +52,7 @@ backend/tests/unit/chat/test_chat_output_redaction.py	2	pre-existing duplicated 
 backend/tests/unit/chat/test_chat_overview_diagnostics.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/chat/test_chat_redactor_context_expansion.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/chat/test_chat_retrieval_failed.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/chat/test_chat_session_phases.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/chat/test_chat_speaker_resolver_wiring.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/chat/test_chat_stream_keepalive.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/chat/test_chat_trace_frames.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/tooling/test_check_public_headers.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/tooling/test_check_public_headers_tls.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/models/test_collection_visibility_discipline.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

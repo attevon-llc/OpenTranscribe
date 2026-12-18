@@ -192,10 +192,8 @@ log_ok() { echo -e "${GREEN}  ✓ $1${NC}"; }
 log_warn() { echo -e "${YELLOW}  ⚠ $1${NC}"; }
 log_err() { echo -e "${RED}  ✗ $1${NC}"; }
 
-port_open() {
-    local host="${2:-localhost}"
-    timeout 2 bash -c "cat < /dev/null > /dev/tcp/$host/$1" 2>/dev/null
-}
+# shellcheck source=scripts/lib/port.sh
+source "$SCRIPT_DIR/../lib/port.sh"
 
 wait_for_port() {
     local port=$1 max_wait=$2 label=$3

@@ -182,7 +182,7 @@ class TestFailedFilesAreCleared:
         self, db_session, normal_user, fake_redis
     ):
         """``update_task_status(failed)`` re-derives the file status from its tasks."""
-        from app.utils.task_utils import update_task_status
+        from app.services.jobs.task_status import update_task_status
 
         media_file, task_id = _requeued_run(db_session, normal_user)
 
@@ -261,8 +261,8 @@ class TestTheGaugeIgnoresTerminalFiles:
     ):
         """A stale entry (written before this fix, or by a path that slipped past the clear)
         must not hold the poison alert up once its file has finished."""
-        from app.core import celery_metrics
         from app.core.metrics import transcription_files_infra_requeued
+        from app.services.jobs.lease_metrics import update_transcription_lease_metrics
 
         monkeypatch.setenv("TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD", "3")
 
@@ -273,7 +273,7 @@ class TestTheGaugeIgnoresTerminalFiles:
             stale.append(media_file)
         below_threshold, _ = _requeued_run(db_session, normal_user, requeues=1)
 
-        celery_metrics.update_transcription_lease_metrics(db_session)
+        update_transcription_lease_metrics(db_session)
 
         assert transcription_files_infra_requeued._value.get() == 1
         assert {_requeues(fake_redis, m) for m in stale} == {4}, "the gauge is read-only"

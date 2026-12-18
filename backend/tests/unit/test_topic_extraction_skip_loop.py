@@ -184,8 +184,8 @@ def test_two_sweeps_without_llm_credentials_dispatch_no_llm_work(
 def test_a_recent_topic_extraction_attempt_is_not_re_dispatched(
     db_session, normal_user, system_llm
 ):
-    from app.utils.task_utils import create_task_record
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import create_task_record
+    from app.services.jobs.task_status import update_task_status
 
     system_llm(LLM_PROVIDER="anthropic", ANTHROPIC_API_KEY="sk-test-not-real")
     media_file = _completed_file(db_session, normal_user)

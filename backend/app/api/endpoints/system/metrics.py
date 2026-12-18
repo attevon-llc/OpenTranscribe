@@ -36,7 +36,6 @@ from starlette.responses import Response
 
 from app.core import metrics_multiprocess
 from app.core.celery_metrics import update_queue_depths
-from app.core.celery_metrics import update_transcription_lease_metrics
 from app.core.metrics import celery_queue_depth
 from app.core.metrics import celery_queue_oldest_message_age_seconds
 from app.core.metrics import celery_queue_oldest_unacked_age_seconds
@@ -45,6 +44,7 @@ from app.core.metrics import celery_queue_reserved
 from app.db.base import get_db
 from app.engine_client.fleet_metrics import refresh_fleet_metrics
 from app.services.audit.audit_outbox import refresh_stuck_gauge
+from app.services.jobs.lease_metrics import update_transcription_lease_metrics
 from app.services.system.backup_metrics import refresh_job_metrics
 
 router = APIRouter()

@@ -12,7 +12,7 @@ from app.core.env import env_bool
 from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.services.jobs import task_row_queries
 from app.utils.task_utils import TASK_STATUS_FAILED
 from app.utils.task_utils import update_media_file_status
 
@@ -27,7 +27,7 @@ def _finalize_unconfirmed_cancellation(db: Session, media_file: MediaFile, task_
     the file ``CANCELLING`` then would wedge it until the reconciliation task ran, for a stop
     that was never actually requested of the worker.
     """
-    task = db.query(Task).filter(Task.id == task_id).first()
+    task = task_row_queries.get_task(db, task_id)
     if task:
         task.status = TASK_STATUS_FAILED
         task.error_message = "Task cancelled by user"

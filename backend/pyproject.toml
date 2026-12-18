@@ -161,7 +161,6 @@ ignore_imports = [
   "app.core.capabilities -> app.models.user",  # type-checking only: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.redaction.detector_probe",  # upward import, function level: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.watch_sources.fs_events",  # upward import, function level: removal planned (layering)
-  "app.core.celery_metrics -> app.models.media",  # upward import, function level: removal planned (layering)
   "app.core.infra_requeue_reset -> app.models.media",  # upward import, function level: removal planned (layering)
   "app.core.process_auth_settings -> app.services.auth.auth_config_service",  # upward import, function level: removal planned (layering)
   "app.core.security -> app.auth.audit",  # upward import, function level: removal planned (layering)
@@ -169,7 +168,6 @@ ignore_imports = [
   "app.core.security -> app.auth.utils",  # upward import, module level: removal planned (layering)
   "app.core.security -> app.models.user",  # upward import, module level: removal planned (layering)
   "app.core.settings.settings_cache -> app.services.system.system_settings_service",  # upward import, function level: removal planned (layering)
-  "app.core.task_replay -> app.models.media",  # upward import, function level: removal planned (layering)
   "app.models.media -> app.services.takedown.media_revocation",  # TYPE_CHECKING-only annotation import (v0.6.1 revocation report): no runtime edge
   "app.schemas.user -> app.auth.password_policy",  # upward import, function level: removal planned (layering)
   "app.services.tags.auto_label_service -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
@@ -202,7 +200,6 @@ ignore_imports = [
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
   "app.utils.task_utils -> app.models.media",  # upward import, module level: removal planned (layering)
   "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
-  "app.utils.task_utils -> app.services.jobs.task_row_supersede",  # upward import, module level: removal planned (layering)
 ]
 
 [[tool.importlinter.contracts]]
@@ -227,7 +224,6 @@ ignore_imports = [
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
   "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
-  "app.utils.task_utils -> app.services.jobs.task_row_supersede",  # upward import, module level: removal planned (layering)
 ]
 
 [tool.pytest.ini_options]

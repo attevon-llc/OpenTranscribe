@@ -19,9 +19,11 @@ from app.core.task_config import TaskRecoveryConfig
 from app.db.session_utils import end_read_transaction
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.services.jobs import file_job_queries
+from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.system import system_settings_service
+from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
@@ -47,23 +49,15 @@ class TaskRecoveryRetryMixin:
         Returns:
             True if transcription is complete, False otherwise
         """
-        from app.models.media import TranscriptSegment
-
-        segment_count = (
-            db.query(TranscriptSegment)
-            .filter(TranscriptSegment.media_file_id == media_file_id)
-            .count()
-        )
-
-        if segment_count == 0:
+        if not file_has_transcript(db, media_file_id):
             return False
 
-        media_file = db.query(MediaFile).filter(MediaFile.id == media_file_id).first()
+        media_file = file_job_queries.get_media_file(db, media_file_id)
         if not media_file or not media_file.completed_at:
             return False
 
         logger.info(
-            f"File {media_file_id} has {segment_count} segments and completed_at={media_file.completed_at} - transcription is complete"
+            f"File {media_file_id} has segments and completed_at={media_file.completed_at} - transcription is complete"
         )
         return True
 
@@ -101,10 +95,8 @@ class TaskRecoveryRetryMixin:
             bool: True if retry was scheduled successfully
         """
         try:
-            from app.models.media import MediaFile
-
             with self._session_scope() as db:
-                media_file = db.query(MediaFile).filter(MediaFile.id == media_file_id).first()
+                media_file = file_job_queries.get_media_file(db, media_file_id)
                 if not media_file:
                     logger.error(f"File {media_file_id} not found for retry")
                     return False
@@ -177,6 +169,9 @@ class TaskRecoveryRetryMixin:
         """
         stats = {"files_recovered": 0, "tasks_retried": 0, "files_completed": 0}
 
+        active_task_counts = task_row_queries.active_task_counts(
+            db, [int(f.id) for f in problem_files]
+        )
         for media_file in problem_files:
             try:
                 # Check if retry is allowed based on system settings
@@ -189,14 +184,7 @@ class TaskRecoveryRetryMixin:
                     )
                     continue
 
-                active_tasks = (
-                    db.query(Task)
-                    .filter(
-                        Task.media_file_id == media_file.id,
-                        Task.status.in_(["pending", "in_progress"]),
-                    )
-                    .count()
-                )
+                active_tasks = active_task_counts.get(int(media_file.id), 0)
 
                 # `upload_time` is nullable: its server_default only applies to an INSERT
                 # that omits the column, so a backfill or an explicit UPDATE can leave NULL.
@@ -400,6 +388,7 @@ class TaskRecoveryRetryMixin:
         """
         stats = {"files_checked": 0, "files_retried": 0, "files_failed": 0}
 
+        tasks_by_file = task_row_queries.tasks_of_files(db, [int(f.id) for f in error_files])
         for media_file in error_files:
             stats["files_checked"] += 1
 
@@ -417,7 +406,7 @@ class TaskRecoveryRetryMixin:
                 media_file.last_recovery_attempt = datetime.now(UTC)
 
                 # Clear old task records and reset to PENDING
-                stale_tasks = db.query(Task).filter(Task.media_file_id == media_file.id).all()
+                stale_tasks = tasks_by_file.get(int(media_file.id), [])
                 for task in stale_tasks:
                     task.status = "failed"
                     task.error_message = "Reset for automatic retry"

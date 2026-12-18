@@ -103,7 +103,7 @@ def _handle_no_llm_configured(
     file_id: int, user_id: int, filename: str, task_id: str
 ) -> dict[str, Any]:
     """Handle case when no LLM provider is configured."""
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import update_task_status
 
     logger.info("No LLM provider configured - skipping AI summary generation")
 
@@ -398,7 +398,7 @@ def _persist_summary(
     ``task_utils.update_task_status``'s docstring for why it must be read
     here rather than reconstructed later.
     """
-    from app.utils.task_utils import update_task_status_with_duration
+    from app.services.jobs.task_status import update_task_status_with_duration
 
     with session_scope() as db:
         media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
@@ -443,7 +443,7 @@ def _handle_task_error(
 ) -> dict[str, Any]:
     """Handle task-level errors in a short session of its own."""
     from app.services.access.uuid_helpers import get_file_by_uuid
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import update_task_status
 
     refusal = refusal_of(e)
     error_msg = refusal.code if refusal is not None else task_error_text(e)

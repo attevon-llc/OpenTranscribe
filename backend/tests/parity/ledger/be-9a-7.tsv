@@ -1,0 +1,2 @@
+# BE-9a.7: a test renamed to say what it now proves.
+backend/tests/unit/test_task_row_supersede.py::test_a_reopen_the_index_refuses_does_not_undo_the_resets_staged_before_it	backend/tests/unit/test_task_row_supersede.py::test_a_reopen_the_index_refuses_leaves_the_sweeps_other_writes_alone (the false-positive reset now reopens its rows in one statement, so the index refusing it rolls back that statement only; the earlier staged write is still asserted kept)

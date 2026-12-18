@@ -39,7 +39,7 @@ from app.services.engine_roles.targets import RedriveTarget
 from app.services.engine_roles.waiting import WaitingState
 from app.services.engine_roles.waiting import parse_waiting
 from app.services.engine_roles.waiting import waiting_message
-from app.services.jobs.task_row_supersede import reopen_if_slot_free
+from app.services.jobs.task_row_supersede_queries import reopen_if_slot_free
 from app.utils.task_utils import TASK_STATUS_FAILED
 from app.utils.task_utils import TASK_STATUS_PENDING
 from app.utils.task_utils import TASK_STATUS_WAITING

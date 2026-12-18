@@ -74,7 +74,7 @@ def seams(privacy_world, monkeypatch):
         monkeypatch.setattr(module, "session_scope", scope)
     for module in (embeddings, postprocess):
         monkeypatch.setattr(module, "update_task_status", lambda *a, **k: None)
-    monkeypatch.setattr("app.utils.task_utils.update_task_status", lambda *a, **k: None)
+    monkeypatch.setattr("app.services.jobs.task_status.update_task_status", lambda *a, **k: None)
 
     matching = MagicMock(name="SpeakerMatchingService")
     monkeypatch.setattr(embeddings, "SpeakerMatchingService", matching)

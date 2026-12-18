@@ -29,6 +29,7 @@ from app.core.task_config import TaskRecoveryConfig
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
+from app.services.jobs import lost_task_reclaim as reclaim
 from app.services.jobs.task_detection_service import TaskDetectionService
 from tests.unit._fake_liveness_redis import BrokenRedis
 from tests.unit._fake_liveness_redis import FakeRedis
@@ -146,15 +147,15 @@ def test_the_sweep_is_scheduled_on_the_utility_queue():
 
 
 def test_a_dead_run_is_replayed_once_under_its_own_id(fake_redis, monkeypatch):
-    monkeypatch.setattr(tr, "_task_row_is_terminal", lambda task_id: False)
+    monkeypatch.setattr(reclaim, "_task_row_is_terminal", lambda task_id: False)
     marked: list[tuple[str, str]] = []
-    monkeypatch.setattr(tr, "_mark_task_row", lambda t, s, m: marked.append((t, s)))
+    monkeypatch.setattr(reclaim, "_mark_task_row", lambda t, s, m: marked.append((t, s)))
     tr.on_task_start(_task("detect_speaker_attributes", priority=4), "dead", ["f-uuid", 3], {})
     tr.on_task_start(_task("speaker.cluster_for_file", priority=2), "alive", ["g-uuid", 3], {})
     _die(fake_redis, "dead")
     sent = _Sent()
 
-    summary = tr.reclaim_lost_tasks(send_task=sent)
+    summary = reclaim.reclaim_lost_tasks(send_task=sent)
 
     assert sent.calls == [
         (
@@ -167,17 +168,17 @@ def test_a_dead_run_is_replayed_once_under_its_own_id(fake_redis, monkeypatch):
     assert marked == [("dead", "pending")]
 
     again = _Sent()
-    tr.reclaim_lost_tasks(send_task=again)
+    reclaim.reclaim_lost_tasks(send_task=again)
     assert again.calls == [], "a second sweep inside the claim window re-sent the same run"
 
 
 def test_the_replay_keeps_its_attempt_count_when_it_starts(fake_redis, monkeypatch):
-    monkeypatch.setattr(tr, "_task_row_is_terminal", lambda task_id: False)
-    monkeypatch.setattr(tr, "_mark_task_row", lambda *a: None)
+    monkeypatch.setattr(reclaim, "_task_row_is_terminal", lambda task_id: False)
+    monkeypatch.setattr(reclaim, "_mark_task_row", lambda *a: None)
     task = _task("detect_speaker_attributes")
     tr.on_task_start(task, "p", ["f", 1], {})
     _die(fake_redis, "p")
-    tr.reclaim_lost_tasks(send_task=_Sent())
+    reclaim.reclaim_lost_tasks(send_task=_Sent())
 
     tr.on_task_start(task, "p", ["f", 1], {})  # the replay starts on another worker
 
@@ -185,9 +186,9 @@ def test_the_replay_keeps_its_attempt_count_when_it_starts(fake_redis, monkeypat
 
 
 def test_a_poison_task_stops_after_the_attempt_limit(fake_redis, monkeypatch):
-    monkeypatch.setattr(tr, "_task_row_is_terminal", lambda task_id: False)
+    monkeypatch.setattr(reclaim, "_task_row_is_terminal", lambda task_id: False)
     marked: list[tuple[str, str]] = []
-    monkeypatch.setattr(tr, "_mark_task_row", lambda t, s, m: marked.append((t, s)))
+    monkeypatch.setattr(reclaim, "_mark_task_row", lambda t, s, m: marked.append((t, s)))
     monkeypatch.setattr(tr.task_recovery_config, "TASK_REPLAY_MAX_ATTEMPTS", 2)
     task = _task("detect_speaker_attributes")
     sent = _Sent()
@@ -196,7 +197,7 @@ def test_a_poison_task_stops_after_the_attempt_limit(fake_redis, monkeypatch):
         tr.on_task_start(task, "poison", ["f", 1], {})
         _die(fake_redis, "poison")
         fake_redis.lapse(tr.CLAIM_KEY.format(task_id="poison"))
-        tr.reclaim_lost_tasks(send_task=sent)
+        reclaim.reclaim_lost_tasks(send_task=sent)
 
     assert len(sent.calls) == 2
     assert marked[-1] == ("poison", "failed")
@@ -206,17 +207,17 @@ def test_a_poison_task_stops_after_the_attempt_limit(fake_redis, monkeypatch):
 def test_an_unreadable_redis_replays_nothing(monkeypatch):
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: BrokenRedis())
     sent = _Sent()
-    summary = tr.reclaim_lost_tasks(send_task=sent)
+    summary = reclaim.reclaim_lost_tasks(send_task=sent)
     assert sent.calls == [] and summary.get("error") == 1
 
 
 def test_a_record_whose_task_already_finished_is_dropped(fake_redis, monkeypatch):
-    monkeypatch.setattr(tr, "_task_row_is_terminal", lambda task_id: True)
+    monkeypatch.setattr(reclaim, "_task_row_is_terminal", lambda task_id: True)
     tr.on_task_start(_task("analytics.analyze_transcript"), "done", ["f"], {})
     _die(fake_redis, "done")
     sent = _Sent()
 
-    summary = tr.reclaim_lost_tasks(send_task=sent)
+    summary = reclaim.reclaim_lost_tasks(send_task=sent)
 
     assert sent.calls == [] and summary["dropped"] == 1
     assert fake_redis.hget(tr.REPLAY_HASH, "done") is None
@@ -273,7 +274,7 @@ def test_the_sweep_moves_the_lost_row_back_to_pending_then_fails_it_when_exhaust
 
     tr.on_task_start(task, task_id, ["f", normal_user.id], {})
     _die(fake_redis, task_id)
-    tr.reclaim_lost_tasks(send_task=_Sent())
+    reclaim.reclaim_lost_tasks(send_task=_Sent())
     db_session.expire_all()
     assert db_session.get(Task, task_id).status == "pending"
 
@@ -281,7 +282,7 @@ def test_the_sweep_moves_the_lost_row_back_to_pending_then_fails_it_when_exhaust
     _mark_in_progress(db_session, task_id)
     _die(fake_redis, task_id)
     fake_redis.lapse(tr.CLAIM_KEY.format(task_id=task_id))
-    tr.reclaim_lost_tasks(send_task=_Sent())
+    reclaim.reclaim_lost_tasks(send_task=_Sent())
     db_session.expire_all()
     row = db_session.get(Task, task_id)
     assert row.status == "failed"

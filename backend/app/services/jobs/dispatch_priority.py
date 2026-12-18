@@ -21,23 +21,13 @@ Like transcription fairness, a priority is decided once, at dispatch.
 
 from __future__ import annotations
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.enums import FileStatus
 from app.core.queues import DownloadPriority
 from app.core.queues import NLPPriority
-from app.models.media import MediaFile
+from app.services.jobs import file_job_queries
 from app.services.transcription.transcription_fairness import fair_share_threshold
 from app.services.transcription.transcription_fairness import over_fair_share
-
-#: A URL import still downloading or being processed.
-_IN_FLIGHT_URL_STATUSES = (
-    FileStatus.PENDING,
-    FileStatus.QUEUED,
-    FileStatus.DOWNLOADING,
-    FileStatus.PROCESSING,
-)
 
 
 def nlp_priority(db: Session, user_id: int | None, *, base: int, bulk: bool = False) -> int:
@@ -59,14 +49,7 @@ def nlp_priority(db: Session, user_id: int | None, *, base: int, bulk: bool = Fa
 
 def active_url_imports(db: Session, user_id: int, *, excluding_file_id: int | None = None) -> int:
     """How many of ``user_id``'s URL imports are still downloading or processing."""
-    query = db.query(func.count(MediaFile.id)).filter(
-        MediaFile.user_id == user_id,
-        MediaFile.source_url.isnot(None),
-        MediaFile.status.in_(_IN_FLIGHT_URL_STATUSES),
-    )
-    if excluding_file_id is not None:
-        query = query.filter(MediaFile.id != excluding_file_id)
-    return int(query.scalar() or 0)
+    return file_job_queries.count_active_url_imports(db, user_id, excluding_file_id)
 
 
 def download_priority(db: Session, user_id: int, *, new_file_id: int | None = None) -> int:

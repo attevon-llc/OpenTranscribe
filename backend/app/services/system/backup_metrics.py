@@ -201,7 +201,7 @@ def update_task_row_metrics(db: Session) -> None:
     """Refresh ``task_rows_superseded_active`` from the database (#1185)."""
     try:
         from app.core.metrics import task_rows_superseded_active
-        from app.services.jobs.task_row_supersede import count_superseded_active_rows
+        from app.services.jobs.task_row_supersede_queries import count_superseded_active_rows
 
         count = count_superseded_active_rows(db)
         task_rows_superseded_active.set(count)

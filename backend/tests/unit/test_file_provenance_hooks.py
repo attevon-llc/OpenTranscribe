@@ -89,7 +89,7 @@ def voiceprint_seams(monkeypatch, scope_of):
     monkeypatch.setattr("app.services.privacy.gates.session_scope", scope_of)
     for module in (embeddings, postprocess):
         monkeypatch.setattr(module, "update_task_status", lambda *a, **k: None)
-    monkeypatch.setattr("app.utils.task_utils.update_task_status", lambda *a, **k: None)
+    monkeypatch.setattr("app.services.jobs.task_status.update_task_status", lambda *a, **k: None)
     monkeypatch.setattr(embeddings, "SpeakerMatchingService", MagicMock())
     monkeypatch.setattr(
         "app.services.speaker_matching.speaker_matching_service.SpeakerMatchingService", MagicMock()
@@ -129,7 +129,8 @@ def summary_seams(monkeypatch, scope_of):
     monkeypatch.setattr(summarization, "send_summary_notification", lambda *a, **k: None)
     monkeypatch.setattr(summarization, "_send_completion_notification", lambda *a, **k: None)
     monkeypatch.setattr(
-        "app.utils.task_utils.update_task_status_with_duration", lambda *a, **k: (None, None)
+        "app.services.jobs.task_status.update_task_status_with_duration",
+        lambda *a, **k: (None, None),
     )
 
 

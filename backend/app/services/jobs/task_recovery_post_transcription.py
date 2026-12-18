@@ -10,11 +10,12 @@ from datetime import datetime
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+import app.services.jobs.file_job_queries as file_job_queries
 from app.core.task_config import RECOVERY_ATTEMPT_MARKER
 from app.core.task_config import TaskRecoveryConfig
 from app.models.media import Task
 from app.services.jobs.task_recovery_stuck import _recovery_attempts
-from app.services.jobs.task_row_supersede import reopen_if_slot_free
+from app.services.jobs.task_row_supersede_queries import reopen_pending_if_slot_free
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,9 @@ class TaskRecoveryPostTranscriptionMixin:
             "dispatch_errors": 0,
         }
 
+        summary_files = file_job_queries.media_files_by_id(
+            db, [i.media_file_id for i in incomplete_files if i.missing_summary]
+        )
         for incomplete in incomplete_files:
             stats["files_processed"] += 1
             file_uuid = incomplete.file_uuid
@@ -103,13 +107,12 @@ class TaskRecoveryPostTranscriptionMixin:
             # 3. Summarization
             if incomplete.missing_summary:
                 try:
-                    from app.models.media import MediaFile
                     from app.services.summaries.summary_template_resolution import (
                         template_for_redispatch,
                     )
                     from app.tasks.summaries.summarization import summarize_transcript_task
 
-                    media_file = db.get(MediaFile, incomplete.media_file_id)
+                    media_file = summary_files.get(incomplete.media_file_id)
                     result = summarize_transcript_task.delay(
                         file_uuid=file_uuid,
                         prompt_uuid=(
@@ -260,6 +263,9 @@ class TaskRecoveryPostTranscriptionMixin:
         """
         stats = {"tasks_reset": 0}
 
+        candidates: dict[str, Task] = {}
+        messages: dict[str, str] = {}
+        claimed_steps: set[tuple[int | None, str]] = set()
         for task in false_positive_tasks:
             try:
                 logger.info(
@@ -280,29 +286,41 @@ class TaskRecoveryPostTranscriptionMixin:
                     )
                     continue
 
-                # A newer run of this step may hold the file's one active slot (v448, issue
-                # #1185) or may have completed already; then this old row is simply not
-                # reopened (the supersede sweep would only fail it again).
-                if not reopen_if_slot_free(
-                    db,
-                    task,
-                    {
-                        "status": "pending",
-                        "error_message": f"{RECOVERY_ATTEMPT_MARKER}{current_attempts + 1}_reset",
-                        "completed_at": None,
-                        "updated_at": datetime.now(UTC),
-                    },
-                ):
+                # One row per file and step: the first reopens, a later one would only find
+                # the slot taken.
+                step = (task.media_file_id, str(task.task_type))
+                if task.media_file_id is not None and step in claimed_steps:
                     logger.info(
-                        f"Not resetting task {task.id} ({task.task_type}): a newer run of the "
-                        f"same step is active or has completed for file {task.media_file_id}"
+                        f"Not resetting task {task.id} ({task.task_type}): another row of the "
+                        f"same step is being reset for file {task.media_file_id}"
                     )
                     continue
-                stats["tasks_reset"] += 1
+                claimed_steps.add(step)
+                candidates[str(task.id)] = task
+                messages[str(task.id)] = f"{RECOVERY_ATTEMPT_MARKER}{current_attempts + 1}_reset"
 
             except Exception as e:  # boundary: per-item isolation in the recovery sweep
                 logger.exception(f"Error resetting false-positive task {task.id}: {e}")
                 db.rollback()
+
+        # A newer run of a step may hold the file's one active slot (v448, issue #1185) or may
+        # have completed already; then that old row is simply not reopened (the supersede
+        # sweep would only fail it again).
+        try:
+            reopened = reopen_pending_if_slot_free(db, messages)
+        except Exception as e:  # boundary: the sweep goes on to its commit
+            logger.exception(f"Error resetting false-positive tasks: {e}")
+            db.rollback()
+            reopened = set()
+        for task_id, task in candidates.items():
+            if task_id in reopened:
+                db.expire(task)
+                stats["tasks_reset"] += 1
+            else:
+                logger.info(
+                    f"Not resetting task {task_id} ({task.task_type}): a newer run of the "
+                    f"same step is active or has completed for file {task.media_file_id}"
+                )
 
         try:
             db.commit()

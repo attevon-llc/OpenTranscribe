@@ -69,8 +69,8 @@ def mark_waiting(db: Session, task_id: str, unavailable: RoleUnavailable) -> Wai
     Returns:
         The state written.
     """
+    from app.services.jobs.task_status import update_task_status
     from app.utils.task_utils import TASK_STATUS_WAITING
-    from app.utils.task_utils import update_task_status
 
     state = WaitingState(unavailable.role, unavailable.reason)
     update_task_status(db, task_id, TASK_STATUS_WAITING, error_message=waiting_message(state))

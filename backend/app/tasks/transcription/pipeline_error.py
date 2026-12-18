@@ -16,8 +16,8 @@ from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.services.jobs.task_status import update_task_status
 from app.utils.task_utils import update_media_file_status
-from app.utils.task_utils import update_task_status
 
 logger = logging.getLogger(__name__)
 

@@ -29,18 +29,18 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app.core.task_config import RECOVERED_AFTER_STUCK
+from app.core.task_config import RECOVERY_ATTEMPT_MARKER
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.services.jobs import task_row_supersede
+from app.services.jobs import task_row_supersede_queries
 from app.services.jobs.task_recovery_service import TaskRecoveryService
-from app.services.jobs.task_row_supersede import count_superseded_active_rows
-from app.services.jobs.task_row_supersede import is_active_row_conflict
 from app.services.jobs.task_row_supersede import resolve_superseded_task_rows
-from app.services.jobs.task_row_supersede import superseded_active_rows
-from app.utils import task_utils
-from app.utils.task_utils import create_task_record
-from app.utils.task_utils import update_task_status
+from app.services.jobs.task_row_supersede_queries import count_superseded_active_rows
+from app.services.jobs.task_row_supersede_queries import is_active_row_conflict
+from app.services.jobs.task_row_supersede_queries import superseded_active_rows
+from app.services.jobs.task_status import create_task_record
+from app.services.jobs.task_status import update_task_status
 from tests.conftest import engine
 from tests.user_owned_rows import make_media_file
 from tests.user_owned_rows import make_user
@@ -191,7 +191,7 @@ def test_a_row_finished_between_the_read_and_the_write_is_not_clobbered(db_sessi
 
     # the sweep read it as active, then its own task finished it
     with patch.object(
-        task_row_supersede,
+        task_row_supersede_queries,
         "superseded_active_rows",
         return_value=[(row.id, "summarization", "someone-newer")],
     ):
@@ -334,14 +334,16 @@ def test_a_creator_that_loses_the_race_supersedes_the_winner_and_lands(committed
     s = _Real()
     try:
         create_task_record(s, "sup-rival", user_id, file_id, "summarization")
-        real = task_utils.supersede_active_siblings
+        real = task_row_supersede_queries.supersede_active_siblings
         calls: list[int] = []
 
         def blind_first_time(*args, **kwargs):
             calls.append(1)
             return [] if len(calls) == 1 else real(*args, **kwargs)
 
-        with patch.object(task_utils, "supersede_active_siblings", side_effect=blind_first_time):
+        with patch.object(
+            task_row_supersede_queries, "supersede_active_siblings", side_effect=blind_first_time
+        ):
             create_task_record(s, "sup-late", user_id, file_id, "summarization")
     finally:
         s.close()
@@ -357,7 +359,7 @@ def test_a_conflict_that_never_clears_is_raised_not_swallowed(committed_world):
     try:
         create_task_record(s, "sup-holder", user_id, file_id, "summarization")
 
-        with patch.object(task_utils, "supersede_active_siblings", return_value=[]):
+        with patch.object(task_row_supersede_queries, "supersede_active_siblings", return_value=[]):
             with pytest.raises(IntegrityError) as err:
                 create_task_record(s, "sup-never", user_id, file_id, "summarization")
     finally:
@@ -411,13 +413,13 @@ def test_two_reopens_racing_give_way_instead_of_crashing(db_session, normal_user
 
     # Neutralise the slot check so the UPDATE is exactly what a racing writer issues: it runs
     # while the other run is not yet visible to it. Only the index is left to refuse it.
-    real_select = task_row_supersede.select
+    real_select = task_row_supersede_queries.select
 
     def slot_check_that_sees_nothing(*args, **kwargs):
         return real_select(Task.id).where(Task.id == "no-such-task")
 
-    with patch.object(task_row_supersede, "select", slot_check_that_sees_nothing):
-        reopened = task_row_supersede.reopen_if_slot_free(
+    with patch.object(task_row_supersede_queries, "select", slot_check_that_sees_nothing):
+        reopened = task_row_supersede_queries.reopen_if_slot_free(
             db_session, row, {"status": "in_progress", "updated_at": datetime.now(UTC)}
         )
 
@@ -509,29 +511,31 @@ def _false_positive(db, user, media_file, day, other=None):
     return row
 
 
-def test_a_reopen_the_index_refuses_does_not_undo_the_resets_staged_before_it(
-    db_session, normal_user
-):
-    """The batch is one transaction: the loser's rollback must take only its own UPDATE."""
-    eligible = _false_positive(db_session, normal_user, _file(db_session, normal_user), 0)
+def test_a_reopen_the_index_refuses_leaves_the_sweeps_other_writes_alone(db_session, normal_user):
+    """The batch is one statement in a SAVEPOINT: the index refusing it rolls back that statement
+    only, so what the sweep staged before it (a row marked permanently failed) still commits and
+    the refused rows wait for the next sweep."""
+    exhausted = _false_positive(db_session, normal_user, _file(db_session, normal_user), 0)
+    exhausted.error_message = f"{RECOVERY_ATTEMPT_MARKER}2_reset"
+    db_session.commit()
     raced_file = _file(db_session, normal_user)
     raced = _false_positive(db_session, normal_user, raced_file, 0)
     _task(db_session, normal_user, raced_file, "summarization", "in_progress", 1)
 
     # The slot check sees nothing, as it does when the other run is not yet visible to it; only
-    # the unique index is left to refuse the second reopen (as in the racing-reopens test).
-    real_select = task_row_supersede.select
+    # the unique index is left to refuse the reopen (as in the racing-reopens test).
+    real_select = task_row_supersede_queries.select
 
     def slot_check_that_sees_nothing(*args, **kwargs):
         return real_select(Task.id).where(Task.id == "no-such-task")
 
-    with patch.object(task_row_supersede, "select", slot_check_that_sees_nothing):
+    with patch.object(task_row_supersede_queries, "select", slot_check_that_sees_nothing):
         stats = TaskRecoveryService().recover_false_positive_failed_tasks(
-            db_session, [eligible, raced]
+            db_session, [exhausted, raced]
         )
 
-    assert stats == {"tasks_reset": 1}
-    assert _status(db_session, eligible.id)[0] == "pending", "the earlier reset was rolled back"
+    assert stats == {"tasks_reset": 0}
+    assert (_status(db_session, exhausted.id)[1] or "").startswith("Permanently failed"), "kept"
     assert _status(db_session, raced.id)[0] == "failed"
 
 

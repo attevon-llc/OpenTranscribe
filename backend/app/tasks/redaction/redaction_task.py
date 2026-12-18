@@ -83,7 +83,7 @@ def _mark_redaction_task(
     path in this module (the WebSocket notification below).
     """
     from app.db.session_utils import session_scope
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import update_task_status
 
     try:
         with session_scope() as db:
@@ -184,9 +184,9 @@ def redaction_detect_task(
     from app.legal.processing_gate import skipped_result
     from app.models.media import MediaFile
     from app.services.holds.hold_guard import is_frozen
+    from app.services.jobs.task_status import create_task_record
+    from app.services.jobs.task_status import update_task_status
     from app.services.redaction.service import RedactionService
-    from app.utils.task_utils import create_task_record
-    from app.utils.task_utils import update_task_status
 
     task_id = self.request.id
     logger.info("Redaction detection task %s started for file %s", task_id, file_id)

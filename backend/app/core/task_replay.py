@@ -45,7 +45,6 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Callable
 from collections.abc import Iterable
 from typing import Any
 
@@ -127,7 +126,8 @@ def is_replayable(task_name: str | None) -> bool:
     )
 
 
-def _decode(raw: bytes | str | None) -> str | None:
+def decode_field(raw: bytes | str | None) -> str | None:
+    """A Redis hash field as text; ``None`` stays ``None``."""
     if raw is None:
         return None
     return raw.decode() if isinstance(raw, bytes) else raw
@@ -193,7 +193,7 @@ def on_task_start(task: Any, task_id: str, args: Iterable | None, kwargs: dict |
     queue, priority = _delivery_route(task)
     try:
         client = redis_core.get_request_redis()
-        existing = _decode(client.hget(REPLAY_HASH, task_id))
+        existing = decode_field(client.hget(REPLAY_HASH, task_id))
         # A replay (or a Celery retry) of the same id keeps the attempt count the sweep gave
         # it, which is what bounds a poison message.
         attempt = json.loads(existing).get("attempt", 0) if existing else 0
@@ -276,129 +276,3 @@ def replay_tracked_ids(task_ids: Iterable[str]) -> set[str]:
         logger.warning("Could not read replay state for %d task(s): %s", len(ids), e, exc_info=True)
         return set()
     return {t for t, beat, rec in zip(ids, beats, recorded, strict=True) if beat or rec}
-
-
-# --- the sweep -----------------------------------------------------------------------------
-
-
-def _mark_task_row(task_id: str, status: str, message: str | None) -> None:
-    """Move a non-terminal Task row (if the task keeps one under this id) to ``status``."""
-    from app.db.session_utils import session_scope
-    from app.models.media import Task
-    from app.utils.task_utils import update_task_status
-
-    with session_scope() as db:
-        row = db.query(Task).filter(Task.id == task_id).first()
-        if row is None or row.status not in ("pending", "in_progress"):
-            return
-        update_task_status(
-            db,
-            task_id,
-            status,
-            error_message=message,
-            completed=status == "failed",
-        )
-
-
-def _task_row_is_terminal(task_id: str) -> bool:
-    from app.db.session_utils import session_scope
-    from app.models.media import Task
-
-    with session_scope() as db:
-        row = db.query(Task.status).filter(Task.id == task_id).first()
-        return row is not None and row[0] not in ("pending", "in_progress")
-
-
-def reclaim_lost_tasks(send_task: Callable[..., Any] | None = None) -> dict[str, int]:
-    """Re-send every recorded run whose heartbeat has lapsed. Returns counts by outcome.
-
-    ``send_task`` defaults to ``celery_app.send_task`` and is injectable for tests.
-    """
-    summary = {"records": 0, "alive": 0, "replayed": 0, "exhausted": 0, "dropped": 0}
-    try:
-        client = redis_core.get_request_redis()
-        records = client.hgetall(REPLAY_HASH)
-    except (redis.RedisError, OSError) as e:  # conclude nothing from an unreadable Redis
-        logger.warning("Lost-task sweep skipped, Redis unreadable: %s", e, exc_info=True)
-        summary["error"] = 1
-        return summary
-    if not records:
-        return summary
-
-    if send_task is None:
-        from app.core.celery import celery_app
-
-        send_task = celery_app.send_task
-
-    decoded = {_decode(k): _decode(v) for k, v in records.items()}
-    ids = [t for t in decoded if t]
-    summary["records"] = len(ids)
-    try:
-        beats = client.mget([HEARTBEAT_KEY.format(task_id=t) for t in ids])
-    except (redis.RedisError, OSError) as e:
-        logger.warning("Lost-task sweep skipped, heartbeats unreadable: %s", e, exc_info=True)
-        summary["error"] = 1
-        return summary
-
-    config = task_recovery_config
-    now = time.time()
-    for task_id, beat in zip(ids, beats, strict=True):
-        if beat is not None:
-            summary["alive"] += 1
-            continue
-        try:
-            record = json.loads(decoded[task_id] or "{}")
-        except ValueError:
-            record = {}
-        recorded_at = float(record.get("recorded_at") or 0)
-        if now - recorded_at < config.TASK_HEARTBEAT_TTL:
-            # Recorded and beaten in one pipeline, so this is only a clock-skew guard.
-            summary["alive"] += 1
-            continue
-        # One sweep acts on a given run at a time.
-        if not client.set(
-            CLAIM_KEY.format(task_id=task_id), "1", nx=True, ex=config.TASK_HEARTBEAT_TTL
-        ):
-            continue
-
-        name = record.get("name")
-        attempt = int(record.get("attempt") or 0)
-        too_old = now - recorded_at > config.TASK_REPLAY_MAX_AGE
-        if not is_replayable(name) or too_old or _task_row_is_terminal(task_id):
-            client.hdel(REPLAY_HASH, task_id)
-            summary["dropped"] += 1
-            continue
-        if attempt >= config.TASK_REPLAY_MAX_ATTEMPTS:
-            client.hdel(REPLAY_HASH, task_id)
-            logger.error(
-                "%s[%s] lost its worker %d time(s); not replaying it again",
-                name,
-                task_id,
-                attempt + 1,
-            )
-            _mark_task_row(
-                task_id,
-                "failed",
-                f"Worker lost {attempt + 1} time(s) while running this task (e.g. out of memory)",
-            )
-            summary["exhausted"] += 1
-            continue
-
-        record["attempt"] = attempt + 1
-        client.hset(REPLAY_HASH, task_id, json.dumps(record))
-        options: dict[str, Any] = {"task_id": task_id}
-        if record.get("queue"):
-            options["queue"] = record["queue"]
-        if record.get("priority") is not None:
-            options["priority"] = record["priority"]
-        send_task(name, args=record.get("args") or [], kwargs=record.get("kwargs") or {}, **options)
-        _mark_task_row(task_id, "pending", None)
-        logger.warning(
-            "Replayed %s[%s] after its worker was lost (replay %d of %d)",
-            name,
-            task_id,
-            attempt + 1,
-            config.TASK_REPLAY_MAX_ATTEMPTS,
-        )
-        summary["replayed"] += 1
-    return summary

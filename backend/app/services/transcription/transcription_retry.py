@@ -51,6 +51,7 @@ from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
+from app.services.jobs.task_status import update_task_status
 from app.services.system import system_settings_service
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.services.transcription.error_categorization_service import FailureClassification
@@ -59,7 +60,6 @@ from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import is_transient
 from app.utils.error_classification import transient_retry_delay
 from app.utils.task_utils import update_media_file_status
-from app.utils.task_utils import update_task_status
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

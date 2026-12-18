@@ -302,7 +302,7 @@ def test_same_task_id_across_two_sessions_does_not_duplicate_task_row():
 
     from app.db.base import SessionLocal
     from app.models.user import User
-    from app.utils.task_utils import create_task_record
+    from app.services.jobs.task_status import create_task_record
 
     setup_session = SessionLocal()
     user_id: int | None = None

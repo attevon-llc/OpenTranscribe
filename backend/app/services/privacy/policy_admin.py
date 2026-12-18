@@ -295,11 +295,11 @@ def start_purge(
     """
     import uuid
 
+    from app.services.jobs.task_status import create_task_record
+    from app.services.jobs.task_status import update_task_status
     from app.tasks.privacy.privacy_purge_task import TASK_TYPE
     from app.tasks.privacy.privacy_purge_task import privacy_purge_task
     from app.utils.task_utils import TASK_STATUS_FAILED
-    from app.utils.task_utils import create_task_record
-    from app.utils.task_utils import update_task_status
 
     blocked = targets_still_enabled(db, scope, targets, purge_reason=purge_reason)
     if blocked:

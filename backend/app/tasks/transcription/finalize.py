@@ -17,12 +17,12 @@ from app.core import stage_timing
 from app.core.enums import TranscriptionStage
 from app.core.env import env_bool
 from app.db.session_utils import session_scope
+from app.services.jobs.task_status import update_task_status
 from app.services.notifications.transcription_notifications import send_progress_notification
 from app.services.notifications.transcription_notifications import (
     send_transcript_ready_notification,
 )
 from app.services.privacy.gates import voiceprints_allowed
-from app.utils.task_utils import update_task_status
 
 from .context import TranscriptionContext
 from .context import plan_of

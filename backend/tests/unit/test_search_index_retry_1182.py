@@ -238,8 +238,8 @@ def _task_harness(*, retries: int, index_error: Exception):
         with (
             patch("app.db.session_utils.session_scope", fake_scope),
             patch("app.db.session_utils.get_refreshed_object", return_value=MagicMock()),
-            patch("app.utils.task_utils.create_task_record"),
-            patch("app.utils.task_utils.update_task_status", side_effect=fake_update),
+            patch("app.services.jobs.task_status.create_task_record"),
+            patch("app.services.jobs.task_status.update_task_status", side_effect=fake_update),
             patch.object(FileIndexMetadata, "from_media_file", return_value=meta),
             patch(
                 "app.services.search.indexing_service.TranscriptIndexingService",

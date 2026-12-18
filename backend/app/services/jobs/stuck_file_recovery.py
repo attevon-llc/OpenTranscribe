@@ -9,19 +9,18 @@ from datetime import timedelta
 from celery.result import AsyncResult
 from kombu.exceptions import OperationalError as KombuOperationalError
 from redis.exceptions import RedisError
-from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 
 from app.core.env import env_bool
 from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import exclude_open_live_files
+from app.services.jobs import file_job_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_cancel import cancel_active_task
 from app.services.system import system_settings_service
+from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.utils.error_classification import ErrorCategory
 
 _LEGAL_REFUSAL_CATEGORY = ErrorCategory.LEGAL_ACCEPTANCE_REQUIRED.value
@@ -32,43 +31,13 @@ logger = logging.getLogger(__name__)
 _STUCK_STATES = frozenset({"FAILURE", "REVOKED", "RETRY"})
 
 
-def _candidates(db: Session, stuck_threshold_hours: float) -> Query[MediaFile]:
-    """Files that may be stuck: the query both the scan and the one-file read start from."""
-    from sqlalchemy.orm import load_only
-
+def _candidates(
+    db: Session, stuck_threshold_hours: float, file_id: int | None = None
+) -> list[MediaFile]:
+    """Files that may be stuck, or the one named: what both the scan and the one-file read use."""
     threshold_time = datetime.now(UTC) - timedelta(hours=stuck_threshold_hours)
-    return (
-        db.query(MediaFile)
-        .options(
-            load_only(
-                MediaFile.id,
-                MediaFile.status,
-                MediaFile.active_task_id,
-                MediaFile.retry_count,
-                # Read by apply_processing_status when a SUCCESS is promoted.
-                MediaFile.is_quarantined,
-            )
-        )
-        .filter(
-            or_(
-                # Stuck processing files
-                (MediaFile.status == FileStatus.PROCESSING)
-                & or_(
-                    MediaFile.task_last_update < threshold_time,
-                    MediaFile.task_last_update.is_(None),
-                ),
-                # Stuck pending files
-                (MediaFile.status == FileStatus.PENDING) & (MediaFile.upload_time < threshold_time),
-                # Failed files (filter retryable ones in Python — needs system settings)
-                MediaFile.status == FileStatus.ERROR,
-                # Orphaned files
-                MediaFile.status == FileStatus.ORPHANED,
-            ),
-            # A file the legal processing gate refused would only be refused again.
-            MediaFile.error_category.is_distinct_from(_LEGAL_REFUSAL_CATEGORY),
-            # A live recording belongs to the live sweeper until its session has ended.
-            exclude_open_live_files(),
-        )
+    return file_job_queries.stuck_file_candidates(
+        db, threshold_time, _LEGAL_REFUSAL_CATEGORY, file_id
     )
 
 
@@ -86,12 +55,7 @@ def _celery_state(file: MediaFile) -> str | None:
 
 
 def _has_transcript(db: Session, file_id: int) -> bool:
-    from sqlalchemy import exists
-    from sqlalchemy import select
-
-    from app.models.media import TranscriptSegment
-
-    return bool(db.scalar(select(exists().where(TranscriptSegment.media_file_id == file_id))))
+    return file_has_transcript(db, file_id)
 
 
 def _retry_exhausted(db: Session, file: MediaFile) -> bool:
@@ -116,7 +80,7 @@ def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> li
         List of file IDs that appear stuck
     """
     stuck_file_ids: list[int] = []
-    for file in _candidates(db, stuck_threshold_hours).all():
+    for file in _candidates(db, stuck_threshold_hours):
         if _retry_exhausted(db, file):
             continue
         if not file.active_task_id:
@@ -168,7 +132,6 @@ def _start_transcription_task(file_uuid: str, file_id: int, task_description: st
         file_id: ID of the media file (for logging)
         task_description: Description of the task type (e.g., "pending", "failed", "orphaned")
     """
-
     if not env_bool("SKIP_CELERY"):
         from app.services.transcription.pipeline_dispatch import dispatch_transcription_pipeline
 

@@ -417,8 +417,12 @@ class _ActiveTaskCount:
     def filter(self, *_args):
         return self
 
-    def count(self) -> int:
-        return self._count
+    def group_by(self, *_args):
+        return self
+
+    def all(self) -> list[tuple[int, int]]:
+        """The per-file counts ``task_row_queries.active_task_counts`` reads (file 41)."""
+        return [(41, self._count)] if self._count else []
 
 
 class _InMemoryLocks:

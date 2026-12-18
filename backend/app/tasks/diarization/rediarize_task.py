@@ -47,15 +47,15 @@ from app.models.user import User
 from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.types import EngineJobRef
 from app.services.files.file_provenance import record_diarization
+from app.services.jobs.task_status import create_task_record
+from app.services.jobs.task_status import update_task_status
 from app.services.media.temp_audio_probe import temp_audio_available
 from app.services.privacy.gates import gender_allowed
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.storage.minio_service import cleanup_temp_audio
 from app.services.storage.minio_service import download_temp_audio
 from app.utils import benchmark_timing
-from app.utils.task_utils import create_task_record
 from app.utils.task_utils import update_media_file_status
-from app.utils.task_utils import update_task_status
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

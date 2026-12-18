@@ -15,11 +15,11 @@ from app.core.embedding_models import get_speaker_index_v5
 from app.core.env import env_bool
 from app.db.session_utils import session_scope
 from app.services.files.file_provenance import record_inline_voiceprints
+from app.services.jobs.task_status import update_task_status
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
-from app.utils.task_utils import update_task_status
 
 from .context import TranscriptionContext
 

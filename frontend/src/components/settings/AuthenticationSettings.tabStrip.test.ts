@@ -1,45 +1,43 @@
 /**
- * The attention dot on the "Auth Email" tab (issue #1240).
+ * What the Authentication tab strip shows about tabs the admin has not opened.
  *
- * The tab's panel is a lazy chunk that only loads when it is opened, so a dot that waited
- * for the panel would not appear until the admin had already clicked into the problem. The
- * strip therefore reads the readiness itself on mount, and takes the panel's own saves
- * back through `on:change` so the dot clears the moment it is fixed.
- */
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+ * The attention dot on the "Auth Email" tab (issue #1240): the tab's panel is a lazy chunk that
+ * only loads when it is opened, so a dot that waited for the panel would not appear until the
+ * admin had already clicked into the problem. The strip therefore reads the readiness itself on
+ * mount, and takes the panel's own saves back through `on:change` so the dot clears the moment
+ * it is fixed.
+ *
+ * The ".env supplies this" note under the tabs: it lists the registry settings of the open tab
+ * whose effective value comes from `.env`, and nothing else.
+ */ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$lib/api/authConfig', () => ({
-  AuthConfigApi: {
-    getAllConfigs: vi.fn(),
-    updateCategory: vi.fn(),
-    testConnection: vi.fn(),
-    getAuthMailReadiness: vi.fn(),
-    getAuthMailDesignation: vi.fn(),
-    setAuthMailDesignation: vi.fn(),
-  },
-}));
+const authSettings = await vi.hoisted(() => import('$testMocks/authSettingsMocks'));
 
-vi.mock('$lib/api/registrySettings', () => ({
-  listRegistrySettings: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('$lib/api/watchSourcesApi', () => ({
-  getEmailConfigs: vi.fn(),
-}));
+vi.mock('$lib/api/authConfig', () => authSettings.authConfigApiMock());
 
-vi.mock('$lib/auth/passwordPolicy', () => ({
-  fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
-}));
+vi.mock('$lib/api/registrySettings', () => authSettings.emptyRegistrySettingsMock());
+vi.mock('$lib/api/watchSourcesApi', () => authSettings.emailConfigsMock());
+
+vi.mock('$lib/auth/passwordPolicy', () => authSettings.offlinePasswordPolicyMock());
 
 vi.mock('$stores/toast');
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import { AuthConfigApi } from '$lib/api/authConfig';
+import { listRegistrySettings } from '$lib/api/registrySettings';
 import { getEmailConfigs } from '$lib/api/watchSourcesApi';
 import AuthenticationSettings from './AuthenticationSettings.svelte';
 import { clearSectionData } from '$lib/settings/sectionData';
 import { authTabLoaders } from '$lib/settings/sectionLoaders';
+
+const item = (env_name: string, page: string, source: 'env' | 'database' | 'default') => ({
+  env_name,
+  page,
+  area: 'authentication',
+  source,
+});
 
 const UUID = '019ec90a-1b2c-7def-8000-00000000ee01';
 const DOT = { name: 'authMailNotice.tabAttention' };
@@ -124,5 +122,42 @@ describe('Auth Email tab attention dot', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
 
     await waitFor(() => expect(screen.queryByRole('img', DOT)).toBeNull());
+  });
+});
+
+describe('Authentication .env note', () => {
+  beforeAll(async () => {
+    await authTabLoaders.local();
+    await authTabLoaders.ldap();
+  }, 120_000);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearSectionData();
+    vi.mocked(AuthConfigApi.getAllConfigs).mockResolvedValue({ local: [] } as never);
+    vi.mocked(AuthConfigApi.getAuthMailReadiness).mockRejectedValue(new Error('x'));
+    vi.mocked(getEmailConfigs).mockResolvedValue([]);
+    vi.mocked(listRegistrySettings).mockResolvedValue([
+      item('MFA_ENABLED', 'authentication/mfa', 'env'),
+      item('LDAP_SERVER', 'authentication/ldap', 'env'),
+      item('LDAP_PORT', 'authentication/ldap', 'database'),
+    ] as never);
+  });
+
+  it("names only the open tab's .env-supplied settings", async () => {
+    render(AuthenticationSettings);
+    const note = await screen.findByTestId('env-supplied-note');
+    expect(note.textContent).toContain('settings.authentication.envSuppliedNote');
+    await fireEvent.click(screen.getByRole('tab', { name: 'settings.authentication.tab.ldap' }));
+    await waitFor(() => expect(screen.getByTestId('env-supplied-note')).toBeTruthy());
+  });
+
+  it('shows no note when nothing on the tab comes from .env', async () => {
+    vi.mocked(listRegistrySettings).mockResolvedValue([
+      item('MFA_ENABLED', 'authentication/mfa', 'database'),
+    ] as never);
+    render(AuthenticationSettings);
+    await waitFor(() => expect(listRegistrySettings).toHaveBeenCalled());
+    expect(screen.queryByTestId('env-supplied-note')).toBeNull();
   });
 });

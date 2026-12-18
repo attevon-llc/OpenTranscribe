@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 import pytest
 import yaml
 
+from tests.unit.test_nginx_upstreams_exist_in_every_mode import render
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -38,8 +40,13 @@ def _strip_comments(text: str) -> str:
     return "\n".join(line.split("#", 1)[0] if "#" in line else line for line in text.splitlines())
 
 
+def _config(relative: str) -> str:
+    """The config as nginx loads it under compose (the image's envsubst step filled in)."""
+    return _strip_comments(render((REPO_ROOT / relative).read_text(encoding="utf-8")))
+
+
 def _found(relative: str) -> list[str]:
-    text = _strip_comments((REPO_ROOT / relative).read_text(encoding="utf-8"))
+    text = _config(relative)
     bodies = []
     for match in LOCATION.finditer(text):
         depth, i = 1, match.end()
@@ -69,10 +76,6 @@ LOCATIONS = [(relative, i) for relative, count in CONFIGS for i in range(count)]
 
 def _location(relative: str, index: int) -> str:
     return _bodies(relative)[index]
-
-
-def _config(relative: str) -> str:
-    return _strip_comments((REPO_ROOT / relative).read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(("relative", "index"), LOCATIONS)

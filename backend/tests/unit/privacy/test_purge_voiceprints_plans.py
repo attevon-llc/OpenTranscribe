@@ -3,7 +3,7 @@
 Each function of ``purge_voiceprints_queries`` is called on a seeded world, every statement it
 issued is EXPLAINed as the request role with ``enable_seqscan = off``, and a plan that still reads
 one of the purge's tables sequentially has no usable index (``tests/app_plan.py``). Needs
-Postgres: run with ``scripts/run-backend-tests.sh --throwaway-db``.
+Postgres: run with ``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations

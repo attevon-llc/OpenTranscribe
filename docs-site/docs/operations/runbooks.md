@@ -94,7 +94,7 @@ recreated), or `./opentr.sh stop` then `./opentr.sh start dev|prod` in a checkou
   in "Processing" and is **not** a stuck task: recovery only acts on a transcription whose worker
   stopped heartbeating or whose queue message is gone
 - Recovery thresholds are environment variables — see
-  [Task Recovery](../configuration/environment-variables.md#task-recovery)
+  [Task Recovery](task-recovery.md)
 - Monitor the Flower dashboard regularly for long-running tasks
 
 ---

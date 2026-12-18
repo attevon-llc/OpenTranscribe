@@ -266,7 +266,7 @@ type. Starting a step again supersedes the file's older active row of that step.
 
 The governance audit outbox (how audit events reach OpenSearch, and its two metrics) is described in [Audit record integrity](./audit-integrity.md#governance-audit-outbox).
 
-Recovery behaviour and its settings: [Environment variables → Task Recovery](../configuration/environment-variables.md#task-recovery).
+Recovery behaviour and its settings: [How task recovery works](task-recovery.md).
 
 **OpenTranscribe — Product & Usage** (`product.json`, mixed datasources):
 

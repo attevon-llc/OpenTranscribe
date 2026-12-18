@@ -98,6 +98,7 @@ fails when it is stale.
 | `scripts/build/gen-engine-proto.sh` | Generate (or drift-check) the Python stubs of the ot-engine contract. |
 | `scripts/build/generate-acknowledgements.py` | Generate the acknowledgements page and the NOTICE block from ``credits.json``, and check them. |
 | `scripts/build/generate-architecture-diagrams.sh` | Regenerate the interactive architecture diagrams shown at /architecture on the docs site from their checked-in specs. |
+| `scripts/build/generate-cli-reference.py` | Generate the command line reference page, and check that it is current. |
 | `scripts/build/generate-engine-model-catalog.py` | Generate or verify ``engine/config/models.gen.json``, the engine's model descriptors. |
 | `scripts/build/generate-env-reference.py` | Generate the environment variable reference from the code (plan 04 ENV-3). |
 | `scripts/build/generate-footprints-page.py` | Generate the deployment footprints page, and check that it is current. |

@@ -225,7 +225,9 @@ def _patched(provider: MediacmsProvider):
 
 def test_pin_media_url_refuses_a_private_target():
     with pytest.raises((HTTPException, InvalidInputError)) as exc:
-        media_origin._pin_media_url("http://169.254.169.254/latest", purpose="test")
+        media_origin.pin_media_target(
+            "http://169.254.169.254/latest", purpose="test", allow_private=False
+        )
     _assert_refusal(exc.value, 400, _BAD_URL, InvalidInputError)
 
 

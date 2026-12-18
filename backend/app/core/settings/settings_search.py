@@ -12,6 +12,7 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 from app.core.env import env_bool
+from app.core.env import env_str
 
 
 class SearchSettings(BaseSettings):
@@ -184,7 +185,7 @@ class SearchSettings(BaseSettings):
     #             download nothing; OPENSEARCH_NEURAL_MODEL_ID names the model to use.
     # A managed OpenSearch domain rejects the "local" path outright: registering a model
     # from a file:// or arbitrary https:// URL needs cluster settings AWS does not expose.
-    OPENSEARCH_EMBEDDING_MODE: str = os.getenv("OPENSEARCH_EMBEDDING_MODE", "local")
+    OPENSEARCH_EMBEDDING_MODE: str = env_str("OPENSEARCH_EMBEDDING_MODE", "local")
     # Pre-registered ML Commons model id, used when OPENSEARCH_EMBEDDING_MODE=managed.
     OPENSEARCH_NEURAL_MODEL_ID: str = os.getenv("OPENSEARCH_NEURAL_MODEL_ID", "")
 

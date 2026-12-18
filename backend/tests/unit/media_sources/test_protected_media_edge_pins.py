@@ -59,7 +59,7 @@ def _provider(monkeypatch, hostname: str = "m.example.com") -> tuple[MediacmsPro
     row = {"hostname": hostname, "username": "u", "password": "p"}
     monkeypatch.setattr(provider, "_get_all_sources", lambda user_id=None: [row])
     wire = _Wire()
-    monkeypatch.setattr(mediacms, "_pin_media_url", wire.pin)
+    monkeypatch.setattr(mediacms, "pin_media_url", wire.pin)
     monkeypatch.setattr(mediacms, "pinned_requests_session", wire.open)
     return provider, wire
 
@@ -94,7 +94,7 @@ def test_progress_messages_and_the_twenty_percent_report_precedes_the_download_p
         events.append("pin")
         raise InvalidInputError("refused")
 
-    monkeypatch.setattr(mediacms, "_pin_media_url", _refuse)
+    monkeypatch.setattr(mediacms, "pin_media_url", _refuse)
     reports: list[tuple[int, str]] = []
 
     def _progress(pct: int, msg: str) -> None:
@@ -113,7 +113,7 @@ def test_download_progress_messages(monkeypatch, tmp_path):
     monkeypatch.setattr(provider, "_login_and_get_info", lambda *a, **k: ("vid1", BASE, _INFO, "t"))
     monkeypatch.setattr(provider, "_get_verify_ssl_for_host", lambda *a, **k: True)
     wire = _Wire()
-    monkeypatch.setattr(mediacms, "_pin_media_url", wire.pin)
+    monkeypatch.setattr(mediacms, "pin_media_url", wire.pin)
     monkeypatch.setattr(mediacms, "pinned_requests_session", wire.open)
     wire.session.get.return_value = _stream([b"ab", b"cd"], "4")
     reports: list[tuple[int, str]] = []
@@ -186,7 +186,7 @@ def test_a_non_string_original_media_url_is_stringified_before_resolution(monkey
     monkeypatch.setattr(provider, "_login_and_get_info", lambda *a, **k: ("vid1", BASE, info, "t"))
     monkeypatch.setattr(provider, "_get_verify_ssl_for_host", lambda *a, **k: True)
     wire = _Wire()
-    monkeypatch.setattr(mediacms, "_pin_media_url", wire.pin)
+    monkeypatch.setattr(mediacms, "pin_media_url", wire.pin)
     monkeypatch.setattr(mediacms, "pinned_requests_session", wire.open)
     wire.session.get.return_value = _stream([b"x"], None)
 

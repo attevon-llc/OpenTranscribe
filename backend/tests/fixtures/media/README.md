@@ -40,7 +40,7 @@ derived fixtures. Regenerate from the same source if a fixture ever needs to cha
 ## How they were made
 
 The exact ffmpeg commands and the provenance of each `sample_transcript.json` shape are in the
-[testing guide](../../../../docs-site/docs/developer-guide/testing.md#available-fixtures)
+[testing guide](../../../../docs-site/docs/developer-guide/testing.md#writing-tests)
 ("How the media fixtures were made" and "How the transcript fixture shapes were chosen").
 `-map_metadata -1` keeps source container tags out of every committed fixture.
 

@@ -26,7 +26,7 @@ from prometheus_client import REGISTRY
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-from app.core.settings import settings_cache
+from app.services.system import settings_cache
 
 
 class _SessionSpy:
@@ -68,9 +68,7 @@ def test_testing_bypass_is_airtight(monkeypatch):
     assert settings_cache._bypass() is True
 
     spy = _SessionSpy("hello")
-    monkeypatch.setattr(
-        "app.services.system.system_settings_service._db_get_setting", _fake_db_get(spy)
-    )
+    monkeypatch.setattr("app.services.system.settings_cache._db_get_setting", _fake_db_get(spy))
     # Two reads both hit the DB — nothing is cached.
     assert settings_cache.cached_get(None, "k", "d") == "hello"
     assert settings_cache.cached_get(None, "k", "d") == "hello"
@@ -89,9 +87,7 @@ def test_ttl_zero_bypasses(monkeypatch):
 def test_miss_then_hit_no_second_db_call(active_cache, monkeypatch):
     """First read hits the DB (miss); second is served from cache (hit)."""
     spy = _SessionSpy("v1")
-    monkeypatch.setattr(
-        "app.services.system.system_settings_service._db_get_setting", _fake_db_get(spy)
-    )
+    monkeypatch.setattr("app.services.system.settings_cache._db_get_setting", _fake_db_get(spy))
 
     miss_before = _metric("settings", "miss")
     hit_before = _metric("settings", "hit")
@@ -109,9 +105,7 @@ def test_miss_then_hit_no_second_db_call(active_cache, monkeypatch):
 def test_default_applied_for_missing_key(active_cache, monkeypatch):
     """A None DB value is cached but the caller still gets their default."""
     spy = _SessionSpy(None)
-    monkeypatch.setattr(
-        "app.services.system.system_settings_service._db_get_setting", _fake_db_get(spy)
-    )
+    monkeypatch.setattr("app.services.system.settings_cache._db_get_setting", _fake_db_get(spy))
     assert settings_cache.cached_get(None, "absent", "fallback") == "fallback"
     # Second call still returns default, without re-hitting the DB.
     assert settings_cache.cached_get(None, "absent", "fallback") == "fallback"
@@ -121,9 +115,7 @@ def test_default_applied_for_missing_key(active_cache, monkeypatch):
 def test_invalidate_busts_key(active_cache, monkeypatch):
     """invalidate(key) forces the next read back to the DB."""
     spy = _SessionSpy("first")
-    monkeypatch.setattr(
-        "app.services.system.system_settings_service._db_get_setting", _fake_db_get(spy)
-    )
+    monkeypatch.setattr("app.services.system.settings_cache._db_get_setting", _fake_db_get(spy))
     assert settings_cache.cached_get(None, "k", None) == "first"
     assert spy.calls == 1
 
@@ -141,9 +133,7 @@ def test_ttl_expiry(monkeypatch):
     monkeypatch.setattr(settings_cache, "_bypass", lambda: False)
 
     spy = _SessionSpy("a")
-    monkeypatch.setattr(
-        "app.services.system.system_settings_service._db_get_setting", _fake_db_get(spy)
-    )
+    monkeypatch.setattr("app.services.system.settings_cache._db_get_setting", _fake_db_get(spy))
     assert settings_cache.cached_get(None, "k", None) == "a"
     assert spy.calls == 1
 
@@ -164,7 +154,7 @@ def test_set_setting_busts_cache(active_cache, monkeypatch):
     from app.services.system import system_settings_service
 
     spy = _SessionSpy("old")
-    monkeypatch.setattr(system_settings_service, "_db_get_setting", _fake_db_get(spy))
+    monkeypatch.setattr(settings_cache, "_db_get_setting", _fake_db_get(spy))
 
     # Warm the cache.
     assert settings_cache.cached_get(None, "engine.x", None) == "old"

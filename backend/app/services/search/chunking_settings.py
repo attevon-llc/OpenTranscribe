@@ -1,8 +1,8 @@
 """The transcript chunk size and overlap: DB-backed settings with coded defaults (#566).
 
 ``SystemSettings`` rows ``search.chunk_target_words`` / ``search.chunk_overlap_words`` are read
-through the settings cache (``app.core.settings.settings_cache``), so an admin edit applies without a
-restart. A value outside its range, or an overlap that is not below the target, is never used:
+through the settings cache (``app.services.system.settings_cache``), so an admin edit applies
+without a restart. A value outside its range, or an overlap that is not below the target, is never used:
 the stored number could have been written by hand, and a chunker handed ``overlap >= target``
 would not make progress.
 

@@ -35,7 +35,7 @@ pytestmark = requires_install_scripts
 def test_manager_dispatches_backup_and_restore():
     """The dispatch case must actually have the arm — not just mention the word."""
     source = MANAGER.read_text()
-    assert re.search(r"^\s*backup\|restore\)", source, re.MULTILINE), (
+    assert re.search(r"^\s*backup\s*\|\s*restore\)", source, re.MULTILINE), (
         "expected a `backup|restore)` case arm in opentranscribe.sh's dispatch"
     )
 
@@ -43,7 +43,7 @@ def test_manager_dispatches_backup_and_restore():
 def test_manager_dispatch_control_a_commented_out_arm_does_not_count():
     """Must-fire control for the detector above."""
     synthetic = "    # backup|restore)\n    #     ...\n    #     ;;\n"
-    assert not re.search(r"^\s*backup\|restore\)", synthetic, re.MULTILINE)
+    assert not re.search(r"^\s*backup\s*\|\s*restore\)", synthetic, re.MULTILINE)
 
 
 def test_manager_help_lists_backup_and_restore():

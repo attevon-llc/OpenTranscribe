@@ -45,7 +45,7 @@ Four dashboards are provisioned into the **OpenTranscribe** folder:
 
 **OpenTranscribe — Pipeline Stage Timing** (`pipeline-stages.json`): per-stage p50/p95/p99, each stage's share of wall time, runs per minute by outcome and the failure ratio. Per-file detail is the waterfall on the file page.
 
-**OpenTranscribe — Load Test** (`load.json`): web tier, API pool, Postgres, Redis, queues and containers during a [load run](../developer-guide/performance-testing.md#concurrent-users); needs the `load-monitoring` exporters.
+**OpenTranscribe — Load Test** (`load.json`): web tier, API pool, Postgres, Redis, queues and containers during a [load run](../developer-guide/load-testing.md#concurrent-users); needs the `load-monitoring` exporters.
 
 **OpenTranscribe — Backend Ops** (`opentranscribe.json`, Prometheus): request latency p50/p95/p99 by route (buckets run to 600 s so long uploads do not saturate p99), requests per second and 5xx rate, requests in flight (watch it near the DB pool ceiling), **DB queries per request p95 by route** (a route that jumps to dozens is doing N+1 or repeated lookups), DB query latency, cache hit ratio by cache, Celery queue depth by queue (pending only; `celery_queue_reserved` is on `/metrics` without a panel; autoscale on depth plus reserved, since depth alone trends to zero as the fleet saturates, and `GET /metrics/queues` serves an autoscaler), and signup and upload rates.
 
@@ -166,7 +166,7 @@ The exporters below add host, GPU and data-store metrics the in-app `/metrics` d
 - **PostgreSQL Exporter**: Use [postgres_exporter](https://github.com/prometheus-community/postgres_exporter) pointed at the exposed PostgreSQL port
 - **Redis Exporter**: Use [redis_exporter](https://github.com/oliver006/redis_exporter) for Redis metrics
 - **OpenSearch**: OpenSearch exposes `/_prometheus/metrics` via the [prometheus-exporter plugin](https://github.com/aiven/prometheus-exporter-plugin-for-opensearch)
-- **Flower**: its JSON API (`/api/workers`, `/api/tasks`) can feed a custom exporter. `/api/workers` without `?refresh=1` is a snapshot cached at Flower's start and never refreshed (issue [#609](https://github.com/attevon-llc/OpenTranscribe/issues/609)), so a worker that was still starting when Flower booted stays absent; pass `?refresh=1` on every poll (Flower waits up to `--inspect_timeout`, 10 s here).
+- **Flower**: its JSON API (`http://flower:5555/api/workers`, `http://flower:5555/api/tasks`) can feed a custom exporter. `http://flower:5555/api/workers` without `?refresh=1` is a snapshot cached at Flower's start and never refreshed (issue [#609](https://github.com/attevon-llc/OpenTranscribe/issues/609)), so a worker that was still starting when Flower booted stays absent; pass `?refresh=1` on every poll (Flower waits up to `--inspect_timeout`, 10 s here).
 - **Docker**: Use [cAdvisor](https://github.com/google/cadvisor) for per-container resource metrics
 
 ### Other monitoring stacks

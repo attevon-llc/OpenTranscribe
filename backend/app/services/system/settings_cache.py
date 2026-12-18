@@ -1,6 +1,6 @@
 """In-process TTL cache for system settings (read-side, single-key).
 
-``services.system_settings_service.get_setting`` hits Postgres on every call.
+A ``SystemSettings`` read would hit Postgres on every call.
 The same handful of admin-tuned keys (engine config, redaction policy, retry
 limits, …) are read many times per request and per Celery task. This module
 caches single-key string reads in-process with a short TTL so hot reads avoid
@@ -45,12 +45,21 @@ from cachetools import TTLCache
 from app.core.config import settings
 from app.core.env import testing_mode
 from app.core.metrics import cache_operations_total
+from app.services.system import system_setting_queries as queries
 
 _CACHE_NAME = "settings"
 
 _lock = threading.Lock()
 # maxsize is generous — the settings table has far fewer than 512 keys.
 _cache: TTLCache[str, Any] = TTLCache(maxsize=512, ttl=max(settings.SETTINGS_CACHE_TTL, 1))
+
+
+def _db_get_setting(db: Any, key: str, default: str | None = None) -> str | None:
+    """Read a single setting directly from the database (no cache)."""
+    values = queries.setting_values(db, [key])
+    if key not in values:
+        return default
+    return values[key]
 
 
 def _bypass() -> bool:
@@ -64,8 +73,7 @@ def _bypass() -> bool:
 def cached_get(db: Any, key: str, default: str | None = None) -> str | None:
     """Return a system setting, served from the in-process TTL cache.
 
-    On a miss the value is fetched from the database via the service layer and
-    cached. Records ``cache_operations_total{cache="settings", result=...}``.
+    On a miss the value is fetched from the database and cached. Records ``cache_operations_total{cache="settings", result=...}``.
 
     Args:
         db: Database session (used only on a cache miss).
@@ -75,9 +83,6 @@ def cached_get(db: Any, key: str, default: str | None = None) -> str | None:
     Returns:
         The cached/fetched string value, or ``default`` when not present.
     """
-    # Import locally to avoid an import cycle (the service imports this module).
-    from app.services.system.system_settings_service import _db_get_setting
-
     if _bypass():
         return _db_get_setting(db, key, default)
 

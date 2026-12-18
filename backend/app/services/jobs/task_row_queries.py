@@ -170,13 +170,21 @@ def task_keys_created_after(
 
 
 def active_tasks_not_updated_since(
-    db: Session, cutoff: datetime, *, with_file: bool = False
+    db: Session, cutoff: datetime, *, limit: int, with_file: bool = False
 ) -> list[Task]:
-    """``pending`` / ``in_progress`` rows last updated before ``cutoff`` (with their file loaded)."""
+    """``pending`` / ``in_progress`` rows last updated before ``cutoff`` (with their file loaded).
+
+    Quietest first, at most ``limit``.
+    """
     query = db.query(Task)
     if with_file:
         query = query.options(selectinload(Task.media_file))
-    return query.filter(Task.status.in_(["pending", "in_progress"]), Task.updated_at < cutoff).all()
+    return (
+        query.filter(Task.status.in_(["pending", "in_progress"]), Task.updated_at < cutoff)
+        .order_by(Task.updated_at, Task.id)
+        .limit(limit)
+        .all()
+    )
 
 
 def stuck_llm_tasks(db: Session, created_before: datetime) -> list[Task]:

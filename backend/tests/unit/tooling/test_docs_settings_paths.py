@@ -31,6 +31,10 @@ LEGACY_LABELS = {"asr provider", "custom vocabulary", "speaker attributes"}
 
 #: file -> (first segments that are NOT this app's Settings, reason).
 NOT_THIS_APP: dict[str, tuple[set[str], str]] = {
+    "user-guide/uploading-files.md": (
+        {"privacy"},
+        "Firefox and Chrome browser settings for clearing cookies",
+    ),
     "authentication/pki.md": (
         {"privacy and security", "privacy & security", "privacy"},
         "Chrome and Firefox browser settings for importing a client certificate",

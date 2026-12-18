@@ -13,14 +13,18 @@ fetches server-side with the user's credentials, surfacing response and error
 differences back to the caller — a non-blind SSRF oracle reachable by any authenticated
 non-admin user through ``POST /api/user-settings/media-sources``.
 
-Two layers are pinned here because one is not enough. The schema refuses the value at
-write time, and the provider re-checks immediately before every outbound request:
+Two layers are pinned here because one is not enough. The service refuses the value at
+write time (``media_private_hosts.assert_source_address_reachable``; the request schema checks
+only its shape, because the private-host allowlist is a DB-backed setting), and the provider
+re-checks immediately before every outbound request:
 hostile rows stored before the fix still exist, and a hostname's DNS can change between
 validation and use.
 """
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+from typing import cast
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
@@ -28,18 +32,38 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.exceptions import DomainError
+from app.core.exceptions import UnprocessableInputError
 from app.schemas.media_source import UserMediaSourceCreate
 from app.schemas.media_source import UserMediaSourceUpdate
+from app.services.media_sources import media_private_hosts
 from app.services.media_sources.protected_media_plugins.mediacms import MediacmsProvider
 from app.services.media_sources.protected_media_types import MediaRequest
 from tests.fixtures.helpers import stub_pinned_session
 from tests.fixtures.helpers import stub_public_dns
 
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
 _MEDIACMS_MODULE = "app.services.media_sources.protected_media_plugins.mediacms"
 
 # ---------------------------------------------------------------------------
-# Schema-level guard
+# Write-time guard
 # ---------------------------------------------------------------------------
+
+_NO_DB = cast("Session", object())
+
+
+@pytest.fixture(autouse=True)
+def _empty_allowlist(monkeypatch):
+    """No private host is listed, without a database behind the setting."""
+    monkeypatch.setattr(media_private_hosts, "get_private_hosts", lambda db: [])
+
+
+def _store(hostname: str) -> str:
+    """What the create endpoint does: shape-check in the schema, then the policy."""
+    address = UserMediaSourceCreate(hostname=hostname, provider_type="mediacms").hostname
+    media_private_hosts.assert_source_address_reachable(_NO_DB, address)
+    return address
 
 
 def test_media_source_hostname_rejects_link_local():
@@ -49,14 +73,10 @@ def test_media_source_hostname_rejects_link_local():
     DigitalOcean, Oracle and Hetzner. It matched the old hostname regex, contained
     dots, and its first label was not in the blocklist, so it was stored verbatim.
     """
-    with pytest.raises(ValidationError) as exc:
-        UserMediaSourceCreate(
-            hostname="169.254.169.254",
-            provider_type="mediacms",
-            username="u",
-            password="p",
-        )
-    assert "hostname" in str(exc.value).lower()
+    with pytest.raises(UnprocessableInputError) as exc:
+        _store("169.254.169.254")
+    assert exc.value.status_code == 422
+    assert "media_source_private_host" in str(exc.value.detail)
 
 
 @pytest.mark.parametrize(
@@ -70,12 +90,22 @@ def test_media_source_hostname_rejects_link_local():
         "192.168.1.1",  # RFC1918
         "172.17.0.1",  # RFC1918 — the Docker bridge gateway
         "0.0.0.0:8080",  # unspecified: routes to "this host" on most stacks
+        "http://10.0.0.5:8080",  # RFC1918 over plain http on a port
     ],
 )
 def test_media_source_hostname_rejects_internal_targets(hostname):
     """Every host in the audit's evidence table, all of which used to be ACCEPTED."""
-    with pytest.raises(ValidationError):
-        UserMediaSourceCreate(hostname=hostname, provider_type="mediacms")
+    with pytest.raises(UnprocessableInputError):
+        _store(hostname)
+
+
+def test_a_listed_private_host_is_accepted(monkeypatch):
+    """The allowlist lifts the block for its exact origin, and only that origin."""
+    monkeypatch.setattr(media_private_hosts, "get_private_hosts", lambda db: ["https://10.0.0.5"])
+
+    assert _store("10.0.0.5") == "https://10.0.0.5"
+    with pytest.raises(UnprocessableInputError):
+        _store("10.0.0.6")
 
 
 def test_media_source_hostname_accepts_a_public_host(monkeypatch):
@@ -86,14 +116,7 @@ def test_media_source_hostname_accepts_a_public_host(monkeypatch):
     """
     stub_public_dns(monkeypatch)
 
-    source = UserMediaSourceCreate(
-        hostname="media.example.com",
-        provider_type="mediacms",
-        username="alice",
-        password="secret",
-    )
-
-    assert source.hostname == "https://media.example.com"
+    assert _store("media.example.com") == "https://media.example.com"
 
 
 def test_media_source_hostname_accepts_a_public_host_with_a_port(monkeypatch):
@@ -104,15 +127,13 @@ def test_media_source_hostname_accepts_a_public_host_with_a_port(monkeypatch):
     """
     stub_public_dns(monkeypatch)
 
-    source = UserMediaSourceCreate(hostname="Media.Example.com:8443")
-
-    assert source.hostname == "https://media.example.com:8443"
+    assert _store("Media.Example.com:8443") == "https://media.example.com:8443"
 
 
-def test_media_source_update_rejects_link_local():
-    """``PUT`` shares the validator — the audit named both endpoints as reachable."""
+def test_media_source_update_rejects_a_malformed_hostname():
+    """``PUT`` shares the shape validator; the policy half is pinned in the API tests."""
     with pytest.raises(ValidationError):
-        UserMediaSourceUpdate(hostname="169.254.169.254")
+        UserMediaSourceUpdate(hostname="ftp://169.254.169.254")
 
 
 def test_media_source_update_leaves_an_omitted_hostname_alone(monkeypatch):
@@ -167,9 +188,9 @@ def _mocked_login_and_info_session() -> MagicMock:
 
 
 def test_mediacms_refuses_a_private_target_at_request_time(monkeypatch):
-    """A hostile row that predates the schema fix must never be dialled.
+    """A hostile row that predates the write-time guard must never be dialled.
 
-    The schema guard cannot help here: the row is already in the database, and a
+    The write-time guard cannot help here: the row is already in the database, and a
     hostname validated as public yesterday can resolve to ``169.254.169.254`` today.
     The refusal has to happen **before** any socket is opened, which is what
     ``assert_not_called`` pins — asserting only on the exception would pass against a
@@ -223,6 +244,33 @@ def test_mediacms_reaches_a_public_target_at_request_time(monkeypatch):
     assert dialled_url.endswith("/api/v1/login")
     assert "media.example.com" not in dialled_url
     assert mock_session.post.call_args.kwargs["headers"]["Host"] == "media.example.com"
+
+
+def test_mediacms_dials_a_private_target_once_it_is_listed(monkeypatch):
+    """The request-time guard reads the same allowlist as the write-time one.
+
+    ``10.0.0.5`` is refused at request time until a super administrator lists its origin;
+    then the login is pinned to exactly that address.
+    """
+    lan_row = {**_BENIGN_ROW, "hostname": "https://10.0.0.5"}
+    request = MediaRequest("https://10.0.0.5/view?m=vid123", user_id=7)
+    provider = MediacmsProvider()
+    mock_session = _mocked_login_and_info_session()
+    stub_pinned_session(monkeypatch, _MEDIACMS_MODULE, mock_session)
+
+    with (
+        patch.object(provider, "_get_all_sources", return_value=[lan_row]),
+        pytest.raises(DomainError),
+    ):
+        provider._login_and_get_info(request)
+    mock_session.post.assert_not_called()
+
+    monkeypatch.setattr(media_private_hosts, "get_private_hosts", lambda db: ["https://10.0.0.5"])
+    with patch.object(provider, "_get_all_sources", return_value=[lan_row]):
+        token, base_url, _info, _auth = provider._login_and_get_info(request)
+
+    assert (token, base_url) == ("vid123", "https://10.0.0.5")
+    assert mock_session.post.call_args.args[0] == "https://10.0.0.5/api/v1/login"
 
 
 def test_mediacms_refuses_a_private_download_target(tmp_path, monkeypatch):

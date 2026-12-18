@@ -36,6 +36,12 @@ class _Query:
     def filter(self, *_a: Any, **_k: Any) -> _Query:
         return self
 
+    def order_by(self, *_a: Any) -> _Query:
+        return self
+
+    def limit(self, _n: int) -> _Query:
+        return self
+
     def all(self) -> list[Any]:
         return self._rows
 

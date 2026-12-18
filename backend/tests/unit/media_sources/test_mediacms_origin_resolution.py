@@ -84,7 +84,7 @@ def test_download_only_requests_the_configured_origin(returned, ok, tmp_path, mo
         requested.append(url)
         raise HTTPException(status_code=599, detail="stop before any network")
 
-    monkeypatch.setattr(mediacms, "_pin_media_url", _pin)
+    monkeypatch.setattr(mediacms, "pin_media_url", _pin)
     with (
         patch.object(
             provider,

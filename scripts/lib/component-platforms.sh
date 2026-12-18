@@ -17,7 +17,7 @@
 # The engine legs share engine/Dockerfile.prod; what differs is the cargo feature list
 # (args.ENGINE_FEATURES) and the Dockerfile stage (`target`). Each is its own repository,
 # `opentranscribe-<component>`, because one repository's index cannot span two images of the same
-# platform. Bake names the matrix legs in an implicit group `engine`, in matrix order.
+# platform. Bake names the matrix legs in an implicit group `engines`, in matrix order.
 
 _COMPONENT_BAKE_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../build" && pwd)/docker-bake.hcl"
 
@@ -47,7 +47,7 @@ load_component_table() {
         | [.key, (.value.labels["org.opentranscribe.capability"] // ""),
            (.value.platforms | join(",")), (.value.args.ENGINE_FEATURES // "-"), (.value.target // "-")]
         | @tsv' <<<"${printed}")
-    mapfile -t ENGINE_COMPONENTS < <(jq -r '.group.engine.targets[]' <<<"${printed}")
+    mapfile -t ENGINE_COMPONENTS < <(jq -r '.group.engines.targets[]' <<<"${printed}")
 }
 
 # shellcheck disable=SC2034  # read by docker-build-push.sh, engine-image-build.sh and their tests

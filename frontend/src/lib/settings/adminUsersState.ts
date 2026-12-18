@@ -14,7 +14,7 @@ import {
   type AdminUserRow,
 } from '$lib/settings/adminLoaders';
 
-export interface AdminUsersState {
+interface AdminUsersState {
   users: AdminUserRow[];
   loading: boolean;
 }

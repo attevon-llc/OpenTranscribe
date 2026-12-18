@@ -288,7 +288,9 @@ def test_publish_pushes_each_built_leg_and_assembles_from_pushed_digests(world: 
                 assert f"{REPOS[comp]}@{_pushed_digest(comp, p)}" in line, line
 
     # nothing built, nothing cache-busted, :latest never named
-    assert not [c for c in world.calls() if c.startswith(("buildx build ", "build "))]
+    assert not [
+        c for c in world.calls() if c.startswith(("buildx build ", "buildx bake ", "build "))
+    ]
     assert all("--no-cache" not in c and "latest" not in c for c in world.calls())
     rec = world.records()
     for cid in (

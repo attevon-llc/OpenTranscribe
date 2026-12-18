@@ -7,7 +7,7 @@ costs at data scale; this one measures what hundreds of concurrent requests do t
 
 The runbook (preparing the stack, personas, load shapes, fault injection, reading a run) is the
 "Concurrent users" section of
-[Scale and query performance testing](../../../../docs-site/docs/developer-guide/performance-testing.md).
+[Scale and query performance testing](../../../../docs-site/docs/developer-guide/load-testing.md).
 Background and the audit this test checks: `docs/design/concurrency_foundations_plan.md`.
 
 It runs only against a local, isolated `--fresh` stack: `locustfile.py`, `sampler.py` and `run.sh`

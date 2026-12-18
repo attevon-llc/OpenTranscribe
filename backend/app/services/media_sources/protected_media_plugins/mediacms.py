@@ -2,7 +2,7 @@
 
 A MediaCMS site is only ever contacted at an origin an operator or user configured as a media
 source. Each import makes three requests (sign in, read the media record, download the file);
-every one is validated and pinned to the checked address with ``_pin_media_url``, sent through
+every one is validated and pinned to the checked address with ``pin_media_url``, sent through
 its own ``pinned_requests_session`` and never allowed to redirect, so the user's token cannot be
 steered to another host. Which sources apply to a user, and their stored credentials, come from
 ``MediaSourceResolver``.
@@ -31,6 +31,7 @@ from app.core.exceptions import InvalidInputError
 from app.core.exceptions import UpstreamServiceError
 from app.schemas.protected_media import AuthField
 from app.schemas.protected_media import ProtectedMediaAuthConfig
+from app.services.media_sources.media_private_hosts import pin_media_url
 from app.services.media_sources.media_source_resolution import MediaSourceResolver
 from app.services.media_sources.protected_media_protocol import ProtectedMediaProvider
 from app.services.media_sources.protected_media_types import DownloadedMedia
@@ -40,7 +41,6 @@ from app.services.organizations.tenant_limits import effective_upload_ceiling
 from app.utils.bounded_transfer import TransferBudget
 from app.utils.bounded_transfer import iter_bounded
 from app.utils.media_origin import UrlOrigin
-from app.utils.media_origin import _pin_media_url
 from app.utils.media_origin import resolve_same_origin_url
 from app.utils.media_origin import url_origin
 from app.utils.url_validation import pinned_requests_session
@@ -170,13 +170,13 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
         verify = self._get_verify_ssl_for_host(origin.netloc, user_id=user_id, scheme=origin.scheme)
 
         try:
-            # Defence in depth over the schema guard on the stored hostname
-            # (`schemas/media_source.py`): rows configured before that guard existed are
+            # Defence in depth over the write-time guard on the stored hostname
+            # (`media_private_hosts.assert_source_address_reachable`): rows configured before that guard existed are
             # still in the database, and a hostname that resolved publicly at write time
-            # can resolve to 169.254.169.254 by the time it is fetched. `_pin_media_url`
+            # can resolve to 169.254.169.254 by the time it is fetched. `pin_media_url`
             # pins the checked address and `allow_redirects=False` refuses to follow a
             # redirect to anywhere else — see its docstring for both gaps this closes.
-            login_target = _pin_media_url(f"{base_url}/api/v1/login", purpose="MediaCMS login")
+            login_target = pin_media_url(f"{base_url}/api/v1/login", purpose="MediaCMS login")
             with pinned_requests_session(login_target) as session:
                 login = session.post(
                     login_target.url,
@@ -191,7 +191,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             if not auth_token:
                 raise UpstreamServiceError("MediaCMS login did not return an auth token")
 
-            info_target = _pin_media_url(
+            info_target = pin_media_url(
                 f"{base_url}/api/v1/media/{quote(token, safe='')}", purpose="MediaCMS media info"
             )
             with pinned_requests_session(info_target) as session:
@@ -273,7 +273,7 @@ class MediacmsProvider(MediaSourceResolver, ProtectedMediaProvider):
             # above: a redirect on the download leg writes the redirected response BODY to
             # a file the user then owns, which is worse than the other two legs leaking it
             # back in a JSON field.
-            target = _pin_media_url(download_url, purpose="MediaCMS download")
+            target = pin_media_url(download_url, purpose="MediaCMS download")
             with (
                 pinned_requests_session(target) as session,
                 session.get(

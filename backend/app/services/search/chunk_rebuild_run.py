@@ -170,8 +170,10 @@ class RebuildRun:
 
 
 def space_stamp_of(index: str) -> str:
-    """The ``embedding_space`` value documents of ``index``'s family carry (``default`` for the
-    original family, else the space key its name carries)."""
+    """Return the ``embedding_space`` value documents of ``index``'s family carry.
+
+    ``default`` for the original family, else the space key its name carries.
+    """
     key = topology.space_key_of_index(index)
     return DEFAULT_EMBEDDING_SPACE if key is None else key
 
@@ -200,11 +202,20 @@ def _stamp(value: float | None) -> datetime.datetime | None:
 class RunStore(Protocol):
     """Where run records live: :class:`PostgresRunStore`, or a test's in-memory twin."""
 
-    def insert(self, run: RebuildRun) -> bool: ...
-    def get(self, run_id: str) -> RebuildRun | None: ...
-    def active(self, db: Session | None = None) -> RebuildRun | None: ...
-    def recent(self, limit: int, db: Session | None = None) -> list[RebuildRun]: ...
-    def update(self, run: RebuildRun) -> None: ...
+    def insert(self, run: RebuildRun) -> bool:
+        """Store a new run and say whether it was stored."""
+
+    def get(self, run_id: str) -> RebuildRun | None:
+        """The run with this id, or None."""
+
+    def active(self, db: Session | None = None) -> RebuildRun | None:
+        """The active run, or None."""
+
+    def recent(self, limit: int, db: Session | None = None) -> list[RebuildRun]:
+        """The most recent runs, at most ``limit``."""
+
+    def update(self, run: RebuildRun) -> None:
+        """Save the run's current fields."""
 
 
 class PostgresRunStore:
@@ -227,6 +238,7 @@ class PostgresRunStore:
         return True
 
     def get(self, run_id: str) -> RebuildRun | None:
+        """The run with this id, or None."""
         with session_scope() as db:
             row = queries.get_run(db, uuid_pkg.UUID(run_id))
             return _from_row(row) if row is not None else None
@@ -244,6 +256,7 @@ class PostgresRunStore:
             return [r for r in (_from_row(row) for row in rows) if r is not None]
 
     def update(self, run: RebuildRun) -> None:
+        """Save the run's current fields."""
         with session_scope() as db:
             queries.update_run(
                 db,
@@ -340,8 +353,10 @@ def create_run(run: RebuildRun) -> bool:
 
 
 def reacquire(run: RebuildRun, state: RebuildState) -> bool:
-    """Move a run that left the slot (a tenant move in its window) back into ``state`` and take
-    the live lease. ``False`` when another run holds the slot (``uq_search_index_run_one_active``).
+    """Move a run that left the slot back into ``state`` and take the live lease.
+
+    The run left the slot because of a tenant move in its window. ``False`` when another run
+    holds the slot (``uq_search_index_run_one_active``).
     """
     from sqlalchemy.exc import IntegrityError
 

@@ -67,6 +67,8 @@ class SpaceRun(BaseModel):
 
 
 class SpaceRunPage(BaseModel):
+    """A page of search-space runs."""
+
     runs: list[SpaceRun]
     next_cursor: uuid_pkg.UUID | None = Field(
         None, description="Pass as ?cursor= for the next (older) page; null on the last page."
@@ -82,11 +84,15 @@ class StartMove(BaseModel):
 
 
 class MoveAccepted(BaseModel):
+    """The answer to a move request that was queued."""
+
     status: Literal["queued"] = "queued"
     task_id: str
 
 
 class MoveActionAccepted(BaseModel):
+    """The answer to a move action that was queued or cancelled."""
+
     status: Literal["queued", "cancelled"]
     run_uuid: uuid_pkg.UUID
 
@@ -101,6 +107,8 @@ class TenantSearchModel(BaseModel):
 
 
 class MoveRefusalDetail(BaseModel):
+    """The reason of a refused move and its fixed message."""
+
     reason: MoveRefusalReason
     message: str
 
@@ -177,6 +185,8 @@ class ModelBaseline(BaseModel):
 
 
 class LanguageCount(BaseModel):
+    """The number of files in one language."""
+
     language: str | None = Field(None, description="ISO code of the file's language; null unknown.")
     files: int
 

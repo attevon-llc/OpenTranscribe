@@ -104,9 +104,11 @@ class CSRFMiddleware:
     """
 
     def __init__(self, app: ASGIApp) -> None:
+        """Wrap the ASGI application ``app``."""
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Refuse a state-changing request that fails the CSRF check, else pass it on."""
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return

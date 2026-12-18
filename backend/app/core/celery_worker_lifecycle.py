@@ -32,7 +32,7 @@ def connect_signals() -> None:
 # gives exactly one observer set per deployment. It never raises: any failure
 # logs and leaves the every-minute `watch_source.scan_all` poll as the sole
 # mechanism, which is the pre-#294 behaviour.
-def start_watch_source_fs_events(**kwargs):
+def start_watch_source_fs_events(**kwargs: object) -> None:
     """Start the watchdog-based watch-source observer inside celery-beat."""
     try:
         from app.services.watch_sources.fs_events import start_supervisor
@@ -43,7 +43,7 @@ def start_watch_source_fs_events(**kwargs):
 
 
 # Signal handlers for proper database connection management
-def init_worker_process(**kwargs):
+def init_worker_process(**kwargs: object) -> None:
     """Initialize a forked prefork child: publish the HF token, drop inherited DB sockets.
 
     ⚠️ **Everything in this function runs against a hard kill timer** (issue #631).
@@ -80,7 +80,7 @@ def init_worker_process(**kwargs):
     )
 
 
-def verify_database_role(**kwargs):
+def verify_database_role(**kwargs: object) -> None:
     """Refuse to start a worker whose database role defeats the requested role split.
 
     Runs once in the main process (``worker_init``), not in the forked children, so it is
@@ -99,7 +99,7 @@ def verify_database_role(**kwargs):
         engine.dispose()
 
 
-def preload_models(**kwargs):
+def preload_models(**kwargs: object) -> None:
     """Preload AI models at worker startup.
 
     ⚠️ This runs on ``worker_ready``, in the **MainProcess main thread** — the thread that

@@ -18,13 +18,15 @@ class Peer(Protocol):
     """The remote socket address (Starlette's ``Address``)."""
 
     @property
-    def host(self) -> str: ...
+    def host(self) -> str:
+        """The request host name."""
 
 
 class HeaderReader(Protocol):
     """Case-insensitive header lookup (Starlette's ``Headers``)."""
 
-    def get(self, key: str, /) -> str | None: ...
+    def get(self, key: str, /) -> str | None:
+        """Return the header value for ``key``, or ``None``."""
 
 
 class StateBag(Protocol):
@@ -34,19 +36,24 @@ class StateBag(Protocol):
     ``client_ip``); the attribute names are a contract between them, not a schema.
     """
 
-    def __getattr__(self, name: str) -> Any: ...
+    def __getattr__(self, name: str) -> Any:
+        """Read an attribute of the state bag."""
 
-    def __setattr__(self, name: str, value: Any) -> None: ...
+    def __setattr__(self, name: str, value: Any) -> None:
+        """Set an attribute of the state bag."""
 
 
 class RequestScope(Protocol):
     """What a non-HTTP layer is allowed to know about the request it serves."""
 
     @property
-    def client(self) -> Peer | None: ...
+    def client(self) -> Peer | None:
+        """The transport peer, or ``None``."""
 
     @property
-    def headers(self) -> HeaderReader: ...
+    def headers(self) -> HeaderReader:
+        """The request headers."""
 
     @property
-    def state(self) -> StateBag: ...
+    def state(self) -> StateBag:
+        """The per-request state bag."""

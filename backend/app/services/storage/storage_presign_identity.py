@@ -485,7 +485,8 @@ def _statement_verdict(stmt: object, bucket: str) -> PolicyVerdict | None:
 class BucketPolicyReader(Protocol):
     """The one storage-client call the revocation-posture check makes (``Minio`` satisfies it)."""
 
-    def get_bucket_policy(self, bucket_name: str) -> str: ...
+    def get_bucket_policy(self, bucket_name: str) -> str:
+        """The bucket's policy document as a JSON string."""
 
 
 #: The storage action the app identity needs to read the media bucket's policy.

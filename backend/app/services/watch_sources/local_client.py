@@ -32,6 +32,7 @@ class LocalWatchClient(BaseWatchSourceClient):
     """Watch a directory under the configured local mount."""
 
     def __init__(self, source: WatchSource) -> None:
+        """Bind the client to a local watch ``source``."""
         self._source = source
         self._recursive = bool(source.recursive)
 
@@ -41,6 +42,7 @@ class LocalWatchClient(BaseWatchSourceClient):
         return Path(self._source.resolved_local_path)
 
     def test_connection(self) -> tuple[bool, str]:
+        """Check the configured watch folder is usable and say why not."""
         if not settings.WATCH_FOLDER_PATH:
             return False, "Local watch folder is not configured on the server"
         try:
@@ -72,6 +74,7 @@ class LocalWatchClient(BaseWatchSourceClient):
         recursive: bool = True,
         min_modified: datetime | None = None,
     ) -> list[RemoteFileInfo]:
+        """List files under the watch root, filtered by extension and modification time."""
         from app.services.watch_sources import watch_settings_service
 
         root = self.root
@@ -125,6 +128,7 @@ class LocalWatchClient(BaseWatchSourceClient):
         return size
 
     def upload_file(self, local_path: str, remote_path: str) -> bool:
+        """Copy a file into the watch root; refuses paths outside it."""
         dest = Path(remote_path)
         # _is_within_root resolves via os.path.realpath, which handles a
         # not-yet-existing destination correctly (resolves the existing prefix,

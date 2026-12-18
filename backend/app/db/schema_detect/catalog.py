@@ -132,6 +132,7 @@ class PgCatalog:
     """:class:`Catalog` over one live Postgres connection."""
 
     def __init__(self, conn: Connection) -> None:
+        """Read the catalog through ``conn``."""
         self._conn = conn
         self._column_types: dict[str, dict[str, TypeEngine[Any]]] | None = None
 
@@ -148,13 +149,16 @@ class PgCatalog:
         return bool(self._conn.execute(select(exists(query))).scalar())
 
     def has_column(self, table: str, column: str) -> bool:
+        """Whether ``table`` has ``column``."""
         return column in self._columns().get(table, {})
 
     def has_varchar_column(self, table: str, column: str) -> bool:
+        """Whether ``column`` of ``table`` is a varchar column."""
         found = self._columns().get(table, {}).get(column)
         return isinstance(found, sqltypes.VARCHAR)
 
     def has_non_native_uuid_column(self) -> bool:
+        """Whether any column is a UUID stored in a non-native type."""
         return any(
             not isinstance(columns["uuid"], sqltypes.UUID)
             for columns in self._columns().values()
@@ -162,6 +166,7 @@ class PgCatalog:
         )
 
     def has_index(self, name: str, *, table: str | None = None) -> bool:
+        """Whether an index named ``name`` exists, optionally on ``table``."""
         query = select(1).where(_pg_indexes.c.indexname == name)
         if table is not None:
             query = query.where(_pg_indexes.c.tablename == table)
@@ -174,6 +179,7 @@ class PgCatalog:
         definition_contains: str | None = None,
         on_delete_set_null: bool = False,
     ) -> bool:
+        """Whether a constraint named ``name`` exists, optionally matching further conditions."""
         query = select(1).where(_pg_constraint.c.conname == name)
         if definition_contains is not None:
             definition = func.pg_get_constraintdef(_pg_constraint.c.oid)
@@ -183,6 +189,7 @@ class PgCatalog:
         return self._any(query)
 
     def has_set_null_foreign_key(self, table: str, referenced: str) -> bool:
+        """Whether ``table`` has a foreign key to ``referenced`` that sets null on delete."""
         owner = _pg_class.alias("owner")
         target = _pg_class.alias("target")
         query = select(1).where(
@@ -198,6 +205,7 @@ class PgCatalog:
         return self._any(query)
 
     def has_trigger(self, name: str, *, definition_contains: str | None = None) -> bool:
+        """Whether a user trigger named ``name`` exists."""
         query = select(1).where(_pg_trigger.c.tgname == name, ~_pg_trigger.c.tgisinternal)
         if definition_contains is not None:
             definition = func.pg_get_triggerdef(_pg_trigger.c.oid)
@@ -205,12 +213,15 @@ class PgCatalog:
         return self._any(query)
 
     def has_function(self, name: str) -> bool:
+        """Whether a function named ``name`` exists."""
         return self._any(select(1).where(_pg_proc.c.proname == name))
 
     def has_type(self, name: str) -> bool:
+        """Whether a type named ``name`` exists."""
         return self._any(select(1).where(_pg_type.c.typname == name))
 
     def has_enum_label(self, type_name: str, label: str) -> bool:
+        """Whether enum ``type_name`` has ``label``."""
         return self._any(
             select(1).where(
                 _pg_enum.c.enumtypid == _pg_type.c.oid,
@@ -220,7 +231,9 @@ class PgCatalog:
         )
 
     def has_setting(self, key: str) -> bool:
+        """Whether the system setting ``key`` exists."""
         return self._any(select(1).where(_system_settings.c.key == key))
 
     def has_row(self, sql: str, params: Mapping[str, Any] | None = None) -> bool:
+        """Whether the query ``sql`` returns a truthy first value."""
         return bool(self._conn.execute(text(sql), dict(params or {})).scalar())

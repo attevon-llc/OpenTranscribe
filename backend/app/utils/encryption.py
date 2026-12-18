@@ -1,5 +1,4 @@
-"""
-Encryption utilities for secure storage of sensitive data like API keys.
+"""Encryption utilities for secure storage of sensitive data like API keys.
 
 Every new ciphertext is version 4:
 - AES-256-GCM authenticated encryption, 96-bit random nonce, associated data (AAD)
@@ -106,8 +105,7 @@ DEFAULT_AAD = b"opentranscribe-api-key-v3"
 
 
 def _get_master_key_material() -> bytes:
-    """
-    Get the master key material from settings.
+    """Get the master key material from settings.
 
     Returns:
         bytes: Raw key material for key derivation
@@ -123,8 +121,7 @@ def _get_master_key_material() -> bytes:
 
 
 def _derive_key_v3(password: bytes, salt: bytes) -> bytes:
-    """
-    Derive the 256-bit key of a v3 ciphertext with PBKDF2-SHA256 (600k iterations).
+    """Derive the 256-bit key of a v3 ciphertext with PBKDF2-SHA256 (600k iterations).
 
     Only decrypt reaches this, through :func:`_v3_key`. Never call it per read directly.
 
@@ -160,8 +157,7 @@ def _v3_key(master_key: bytes, salt: bytes) -> bytes:
 
 
 def _derive_key_v4(master_key: bytes, salt: bytes) -> bytes:
-    """
-    Derive the 256-bit key of a v4 ciphertext with HKDF-SHA256.
+    """Derive the 256-bit key of a v4 ciphertext with HKDF-SHA256.
 
     Args:
         master_key: Master key material (``ENCRYPTION_KEY``)
@@ -183,8 +179,7 @@ def _b64(raw: bytes) -> str:
 
 
 def _encrypt_aead(plaintext: bytes, aad: bytes = DEFAULT_AAD) -> str:
-    """
-    Encrypt data with AES-256-GCM under a fresh HKDF-derived key (the current version).
+    """Encrypt data with AES-256-GCM under a fresh HKDF-derived key (the current version).
 
     Args:
         plaintext: Data to encrypt
@@ -209,8 +204,7 @@ def _aead_prefix(encrypted_data: str) -> str | None:
 
 
 def _decrypt_aead(encrypted_data: str, aad: bytes = DEFAULT_AAD) -> bytes:
-    """
-    Decrypt a v3 or v4 AES-256-GCM envelope.
+    """Decrypt a v3 or v4 AES-256-GCM envelope.
 
     Args:
         encrypted_data: Encrypted string with a v3: or v4: prefix
@@ -241,8 +235,7 @@ def _decrypt_aead(encrypted_data: str, aad: bytes = DEFAULT_AAD) -> bytes:
 
 
 def _get_fernet_key() -> bytes:
-    """
-    Get or derive Fernet key for legacy decryption.
+    """Get or derive Fernet key for legacy decryption.
 
     Returns:
         bytes: Fernet-compatible encryption key
@@ -276,8 +269,7 @@ def _get_fernet_key() -> bytes:
 
 
 def _decrypt_fernet_legacy(encrypted_data: str) -> str:
-    """
-    Decrypt legacy Fernet-encrypted data.
+    """Decrypt legacy Fernet-encrypted data.
 
     Args:
         encrypted_data: Base64-encoded Fernet ciphertext
@@ -304,8 +296,7 @@ def _decrypt_fernet_legacy(encrypted_data: str) -> str:
 
 
 def encrypt_api_key(api_key: str) -> str | None:
-    """
-    Encrypt an API key using AES-256-GCM (FIPS 140-3 compliant).
+    """Encrypt an API key using AES-256-GCM (FIPS 140-3 compliant).
 
     Args:
         api_key: Plain text API key to encrypt
@@ -343,8 +334,7 @@ def decrypt_api_key(
 def decrypt_api_key(
     encrypted_api_key: str, auto_upgrade: bool = False
 ) -> str | None | tuple[str | None, str | None]:
-    """
-    Decrypt an API key from storage.
+    """Decrypt an API key from storage.
 
     Automatically detects encryption version:
     - v4: / v3: prefix -> AES-256-GCM decryption (HKDF / cached PBKDF2 key)
@@ -386,8 +376,7 @@ def decrypt_api_key(
 
 
 def generate_encryption_key() -> str:
-    """
-    Generate a new secure encryption key.
+    """Generate a new secure encryption key.
 
     ``ENCRYPTION_KEY`` is key material, not a password: v4 derives each secret's key from it
     with HKDF, which does not stretch a guessable value. This function generates a 256-bit
@@ -401,8 +390,7 @@ def generate_encryption_key() -> str:
 
 
 def test_encryption() -> bool:
-    """
-    Test encryption/decryption functionality.
+    """Test encryption/decryption functionality.
 
     Returns:
         True if encryption is working correctly, False otherwise
@@ -450,8 +438,7 @@ def encrypt_value(value: str, aad: bytes | None = None) -> str | None:
 
 
 def decrypt_value(encrypted_value: str, aad: bytes | None = None) -> str | None:
-    """
-    Decrypt a stored sensitive value.
+    """Decrypt a stored sensitive value.
 
     Args:
         encrypted_value: Encrypted value from database

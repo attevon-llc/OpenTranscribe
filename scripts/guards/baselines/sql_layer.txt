@@ -2,4 +2,3 @@ backend/app/db/roles.py (connection)	1	psycopg2 encrypt_password needs the DBAPI
 backend/app/models/content_hold.py (execute)	1	reasoned exemption, K11 (BE-9c.2): the CollectionMember after_insert mapper hook must write content_hold_file on the flush connection in the same transaction (SQLAlchemy mapper events receive a Connection, not a Session); it cannot call a session repository
 backend/app/services/audit/audit_spool.py (connection)	1	the audit spool deliberately uses its own small pool so a request holding a pooled connection never waits on the exhausted request pool (see its module docstring)
 backend/app/services/scim/scim_queries.py (offset)	2	RFC 7644 section 3.4.2.4 startIndex is index-based by protocol
-backend/app/services/notifications/transcription_notifications.py (orm_query)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes

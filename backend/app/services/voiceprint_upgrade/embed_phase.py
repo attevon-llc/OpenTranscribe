@@ -15,12 +15,16 @@ from __future__ import annotations
 import logging
 import secrets
 from collections.abc import Iterable
+from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+
+from sqlalchemy.orm import Session
 
 import app.services.storage.errors as errors_minio_service
 import app.services.storage.objects as objects_minio_service
 from app.engine_client.embed import EmbedFingerprint
+from app.engine_client.embed import EmbedResult
 from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineError
 from app.services.privacy.policy import declined_file_ids
@@ -29,6 +33,7 @@ from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import fingerprint as fp_check
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade import source_index
+from app.services.voiceprint_upgrade.embed_file import EmbedPlan
 from app.services.voiceprint_upgrade.embed_file import FileInput
 from app.services.voiceprint_upgrade.embed_file import plan_file
 from app.services.voiceprint_upgrade.embed_file import run_embed
@@ -79,7 +84,7 @@ class FileRead:
     thresholds: Thresholds
 
 
-def file_denial(db, media_file_id: int) -> ItemReason | None:
+def file_denial(db: Session, media_file_id: int) -> ItemReason | None:
     """The database half of P2 for a file: declined consent, then the privacy policy."""
     if media_file_id in declined_file_ids(db, [media_file_id]):
         return ItemReason.CONSENT_DECLINED
@@ -100,7 +105,14 @@ class Outcome:
     #: The step changed nothing (the engine refused at admission): commit nothing.
     discard: bool = False
 
-    def mark(self, speaker: SpeakerRow | int, status: ItemStatus, reason=None, quality=None):
+    def mark(
+        self,
+        speaker: SpeakerRow | int,
+        status: ItemStatus,
+        reason: ItemReason | None = None,
+        quality: float | None = None,
+    ) -> None:
+        """Queue a status update for ``speaker`` (a row or its id)."""
         sid = speaker if isinstance(speaker, int) else speaker.id
         self.updates.append(ItemUpdate(sid, status, reason, quality))
 
@@ -119,7 +131,10 @@ class Outcome:
                 self.updates.append(ItemUpdate(sid, ItemStatus.PENDING, None, None, 1))
         return float(min(BACKOFF_CAP_S, BACKOFF_BASE_S * 2.0 ** max(0, worst - 1)))
 
-    def review(self, speaker: SpeakerRow, reason: ReviewReason, confidence=None) -> None:
+    def review(
+        self, speaker: SpeakerRow, reason: ReviewReason, confidence: float | None = None
+    ) -> None:
+        """Queue a review question for ``speaker``."""
         self.reviews.append(
             NewReview(
                 speaker_id=speaker.id,
@@ -205,10 +220,12 @@ def _engine_failure(out: Outcome, exc: EngineError, planned: list[SpeakerRow]) -
     return StepResult.wait(out.retry(s.id for s in planned))
 
 
-def _apply_results(out: Outcome, read: FileRead, results, planned: dict[str, SpeakerRow]):
+def _apply_results(
+    out: Outcome, read: FileRead, results: Sequence[EmbedResult], planned: dict[str, SpeakerRow]
+) -> list[EmbedResult]:
     """Classify the engine's answers; return the plan entries to write."""
     floor = read.thresholds.quality_floor
-    to_write = []
+    to_write: list[EmbedResult] = []
     for result in results:
         speaker = planned[result.ref]
         if result.status == "insufficient_speech":
@@ -225,7 +242,13 @@ def _apply_results(out: Outcome, read: FileRead, results, planned: dict[str, Spe
     return to_write
 
 
-def _write_and_verify(out: Outcome, read: FileRead, plan, to_write, model_revision: str) -> None:
+def _write_and_verify(
+    out: Outcome,
+    read: FileRead,
+    plan: EmbedPlan,
+    to_write: Sequence[EmbedResult],
+    model_revision: str,
+) -> None:
     written = write_vectors(plan, to_write, model_revision=model_revision)
     by_uuid = plan.speakers
     for uuid in written.refused:
@@ -302,7 +325,9 @@ def run_embed_phase(run: RunRow) -> StepResult:
     return result
 
 
-def _embed_allowed(out: Outcome, read: FileRead, allowed: list[SpeakerRow]):
+def _embed_allowed(
+    out: Outcome, read: FileRead, allowed: list[SpeakerRow]
+) -> tuple[StepResult, EmbedFingerprint | None]:
     try:
         present = objects_minio_service.object_exists_and_size(read.file.storage_path)
     except errors_minio_service.STORAGE_UNAVAILABLE_ERRORS as exc:

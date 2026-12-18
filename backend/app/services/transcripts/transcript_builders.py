@@ -25,29 +25,40 @@ class SpeakerLike(Protocol):
     """What the builders read off a segment's speaker."""
 
     @property
-    def name(self) -> str | None: ...
+    def name(self) -> str | None:
+        """Display name, or None."""
 
 
 class TimedSegment(Protocol):
     """Read side shared by the ORM ``TranscriptSegment`` and the plain-dict adapters."""
 
     @property
-    def text(self) -> str | None: ...
+    def text(self) -> str | None:
+        """The segment text, or None."""
+
     @property
-    def start_time(self) -> float: ...
+    def start_time(self) -> float:
+        """Start time in seconds."""
+
     @property
-    def end_time(self) -> float: ...
+    def end_time(self) -> float:
+        """End time in seconds."""
+
     @property
-    def speaker(self) -> SpeakerLike | None: ...
+    def speaker(self) -> SpeakerLike | None:
+        """The segment's speaker, or None."""
 
 
 class MaskableSegment(TimedSegment, Protocol):
     """A segment whose cached redaction spans can be applied (ORM rows only)."""
 
     @property
-    def redactions(self) -> list[Any] | None: ...
+    def redactions(self) -> list[Any] | None:
+        """Cached redaction spans, or None."""
+
     @property
-    def words(self) -> list[Any] | None: ...
+    def words(self) -> list[Any] | None:
+        """Word-level timings, or None."""
 
 
 def mask_segment_text(

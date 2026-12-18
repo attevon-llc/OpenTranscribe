@@ -112,6 +112,7 @@ class EngineConfig:
 
     @property
     def transcription_config(self) -> TranscriptionConfig:
+        """The transcription configuration, built on first use."""
         if self._transcription_config is None:
             from app.services.transcription.config import TranscriptionConfig
 

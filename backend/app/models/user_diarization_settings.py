@@ -49,9 +49,11 @@ class UserDiarizationSettings(IntIdMixin, UuidMixin, UserOwnedMixin, ServerTimes
 
     @property
     def has_api_key(self) -> bool:
+        """Whether an API key is stored."""
         return bool(self.api_key)
 
     def __repr__(self) -> str:
+        """Render the settings without the API key, for logs."""
         return (
             f"<UserDiarizationSettings(user_id={self.user_id}, "
             f"name={self.name!r}, provider={self.provider})>"

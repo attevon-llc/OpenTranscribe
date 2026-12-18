@@ -1,3 +1,5 @@
+"""Small SQLAlchemy query helpers."""
+
 import logging
 from typing import Any
 

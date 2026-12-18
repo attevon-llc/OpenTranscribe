@@ -34,14 +34,17 @@ class StepResult:
 
     @classmethod
     def pace(cls) -> StepResult:
+        """Carry on with the next step, paced."""
         return cls(Next.PACE)
 
     @classmethod
     def wait(cls, seconds: float) -> StepResult:
+        """Run again after ``seconds`` (never negative)."""
         return cls(Next.WAIT, max(0.0, float(seconds)))
 
     @classmethod
     def stop(cls) -> StepResult:
+        """Stop the run."""
         return cls(Next.STOP)
 
 

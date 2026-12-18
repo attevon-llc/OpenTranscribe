@@ -10,7 +10,7 @@ MATCHING_ORIGIN_TASK = "speaker_matching"
 
 
 class ConfidenceLevel:
-    """Confidence level thresholds for speaker matching"""
+    """Confidence level thresholds for speaker matching."""
 
     HIGH = SPEAKER_CONFIDENCE_HIGH  # Auto-accept (green)
     MEDIUM = SPEAKER_CONFIDENCE_MEDIUM  # Requires validation (yellow)

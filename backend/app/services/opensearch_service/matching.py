@@ -70,8 +70,7 @@ def find_matching_speaker(
     *,
     strict: bool = False,
 ) -> dict[str, Any] | None:
-    """
-    Find a matching speaker for a given embedding with confidence score
+    """Find a matching speaker for a given embedding with confidence score.
 
     Args:
         embedding: Speaker embedding vector

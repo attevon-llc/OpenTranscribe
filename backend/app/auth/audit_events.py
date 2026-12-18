@@ -29,10 +29,10 @@ class AuditEventType(StrEnum):
     AUTH_MFA_BACKUP_USED = "auth.mfa.backup_used"
 
     # Password events (event type names, not passwords)
-    AUTH_PASSWORD_CHANGE = "auth.password.change"  # noqa: S105 - audit event name, not a credential  # nosec B105
-    AUTH_PASSWORD_RESET_REQUEST = "auth.password.reset_request"  # noqa: S105 - audit event name, not a credential  # nosec B105
-    AUTH_PASSWORD_RESET_COMPLETE = "auth.password.reset_complete"  # noqa: S105 - audit event name, not a credential  # nosec B105
-    AUTH_PASSWORD_EXPIRED = "auth.password.expired"  # noqa: S105 - audit event name, not a credential  # nosec B105
+    AUTH_PASSWORD_CHANGE = "auth.password.change"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
+    AUTH_PASSWORD_RESET_REQUEST = "auth.password.reset_request"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
+    AUTH_PASSWORD_RESET_COMPLETE = "auth.password.reset_complete"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
+    AUTH_PASSWORD_EXPIRED = "auth.password.expired"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
 
     # Account events
     AUTH_ACCOUNT_LOCKOUT = "auth.account.lockout"
@@ -50,25 +50,25 @@ class AuditEventType(StrEnum):
     AUTH_ACCOUNT_EXPIRATION_SKIPPED = "auth.account.expiration_skipped"
 
     # Token events (event type names, not passwords)
-    AUTH_TOKEN_REFRESH = "auth.token.refresh"  # noqa: S105 - audit event name, not a credential  # nosec B105
-    AUTH_TOKEN_REVOKE = "auth.token.revoke"  # noqa: S105 - audit event name, not a credential  # nosec B105
-    AUTH_TOKEN_VERIFY = "auth.token.verify"  # noqa: S105 - audit event name, not a credential  # nosec B105
+    AUTH_TOKEN_REFRESH = "auth.token.refresh"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
+    AUTH_TOKEN_REVOKE = "auth.token.revoke"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
+    AUTH_TOKEN_VERIFY = "auth.token.verify"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
     #: A refresh token that was already rotated came back; its session was revoked
     #: (RFC 9700 section 4.14.2 reuse detection).
-    AUTH_TOKEN_REUSE = "auth.token.reuse"  # noqa: S105 - audit event name, not a credential  # nosec B105
+    AUTH_TOKEN_REUSE = "auth.token.reuse"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
 
     # Service accounts and their tokens (issue #1393). ``user_id`` is the acting super_admin,
     # ``target_user_id`` the service account; ``details`` carries the token uuid, name, scopes,
     # expiry and limits, never the token or its digest.
     SERVICE_ACCOUNT_CREATE = "admin.service_account.create"
-    SERVICE_TOKEN_CREATE = "admin.service_token.create"  # noqa: S105 - audit event name, not a credential  # nosec B105
-    SERVICE_TOKEN_ROTATE = "admin.service_token.rotate"  # noqa: S105 - audit event name, not a credential  # nosec B105
-    SERVICE_TOKEN_REVOKE = "admin.service_token.revoke"  # noqa: S105 - audit event name, not a credential  # nosec B105
+    SERVICE_TOKEN_CREATE = "admin.service_token.create"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
+    SERVICE_TOKEN_ROTATE = "admin.service_token.rotate"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
+    SERVICE_TOKEN_REVOKE = "admin.service_token.revoke"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
     # A service token (issue #1393) whose row exists was refused: bad secret, expired, revoked,
     # owner inactive, a scope it lacks or a route closed to tokens. ``user_id`` is the service
     # account; ``details`` holds the token uuid, the reason, the method and the route template,
     # never the token. Throttled per token; unknown or malformed tokens are not audited.
-    SERVICE_TOKEN_REFUSED = "auth.service_token.refused"  # noqa: S105 - audit event name, not a credential  # nosec B105
+    SERVICE_TOKEN_REFUSED = "auth.service_token.refused"  # noqa: S105 - audit event name, not a credential  # nosec B105 - audit event name, not a credential
 
     # Session events
     AUTH_SESSION_CREATED = "auth.session.created"

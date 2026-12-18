@@ -72,6 +72,8 @@ class IndexSubject:
 
 @dataclass
 class IndexCheckResult:
+    """What one index-reconcile pass found and did."""
+
     redeleted: int = 0
     #: ``(entry id, store key)`` for every entry whose documents were found back.
     resurrections: list[tuple[int, str]] = field(default_factory=list)

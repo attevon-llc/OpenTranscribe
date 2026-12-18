@@ -490,7 +490,8 @@ def _add_tags(db: Session, file_id: int, tag_names: list[str], user_id: int) -> 
 def _dispatch_pipeline(media_file: MediaFile, user_id: int, source: WatchSource) -> str | None:
     """Fire the shared upload tail. Returns None on success, or failure text to persist —
     the import is already committed by the time this runs, so a swallowed failure here
-    is invisible (issue #906)."""
+    is invisible (issue #906).
+    """
     try:
         from app.services.files.upload_dispatch import dispatch_upload_pipeline
 

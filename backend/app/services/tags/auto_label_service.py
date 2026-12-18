@@ -1,5 +1,4 @@
-"""
-Auto-labeling service for AI-generated tags and collections.
+"""Auto-labeling service for AI-generated tags and collections.
 
 Provides fuzzy deduplication, automatic application of high-confidence
 suggestions, batch grouping for multi-file uploads, and retroactive

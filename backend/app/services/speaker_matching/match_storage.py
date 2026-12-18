@@ -36,8 +36,7 @@ def build_speaker_match_query(
     exclude_speaker_id: int,
     organization_id: int | None = None,
 ) -> dict[str, Any]:
-    """
-    Build OpenSearch query for finding speaker matches.
+    """Build OpenSearch query for finding speaker matches.
 
     The one builder for the speaker-to-speaker kNN, so the tenant filter is
     written once for every caller.
@@ -85,8 +84,7 @@ def build_speaker_match_query(
 def create_speaker_match_record(
     self: "SpeakerMatchingService", speaker1_id: int, speaker2_id: int, score: float
 ) -> bool:
-    """
-    Create a new speaker match record in the database.
+    """Create a new speaker match record in the database.
 
     Args:
         speaker1_id: First speaker ID (smaller)
@@ -128,8 +126,7 @@ def create_speaker_match_record(
 def build_match_result(
     self: "SpeakerMatchingService", matched_speaker: Speaker, score: float
 ) -> dict[str, Any]:
-    """
-    Build a match result dictionary from a speaker.
+    """Build a match result dictionary from a speaker.
 
     Args:
         matched_speaker: Speaker object
@@ -152,8 +149,7 @@ def build_match_result(
 def process_match_hit(
     self: "SpeakerMatchingService", hit: dict[str, Any], new_speaker_id: int, threshold: float
 ) -> dict[str, Any] | None:
-    """
-    Process a single OpenSearch match hit.
+    """Process a single OpenSearch match hit.
 
     Args:
         hit: OpenSearch hit dictionary
@@ -198,8 +194,7 @@ def perform_opensearch_query(
     new_speaker_id: int,
     organization_id: int | None = None,
 ) -> dict[str, Any] | None:
-    """
-    Perform OpenSearch query for speaker matches.
+    """Perform OpenSearch query for speaker matches.
 
     Args:
         embedding: Speaker embedding vector
@@ -232,8 +227,7 @@ def find_and_store_speaker_matches(
     organization_id: OrgScope = UNSCOPED,
     diagnostics: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """
-    Find all similar speakers and store matches in the database.
+    """Find all similar speakers and store matches in the database.
 
     Matching is best-effort for the callers (a speaker is still processed when the
     index is unreachable), so an OpenSearch failure returns ``[]`` rather than

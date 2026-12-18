@@ -35,8 +35,7 @@ logger = logging.getLogger(__name__)
 
 
 class MinIOService:
-    """
-    Class-based wrapper for MinIO operations.
+    """Class-based wrapper for MinIO operations.
     Provides an object-oriented interface to the existing functional API.
     """
 

@@ -29,8 +29,7 @@ def match_speaker_to_known_speakers(
     accessible_profile_ids: set[int] | None = None,
     organization_id: OrgScope = UNSCOPED,
 ) -> dict[str, Any] | None:
-    """
-    Match a speaker embedding to known speakers, prioritizing profile embeddings
+    """Match a speaker embedding to known speakers, prioritizing profile embeddings
     for better cross-file recognition accuracy.
 
     Args:
@@ -112,8 +111,7 @@ def match_speaker_to_profiles(
     accessible_profile_ids: set[int] | None = None,
     organization_id: OrgScope = UNSCOPED,
 ) -> dict[str, Any] | None:
-    """
-    Match a speaker embedding against consolidated profile embeddings.
+    """Match a speaker embedding against consolidated profile embeddings.
     This provides better accuracy than individual speaker matching.
 
     Args:

@@ -1,5 +1,4 @@
-"""
-Consolidated database statistics helpers.
+"""Consolidated database statistics helpers.
 
 Replaces 15+ individual COUNT queries with 3 efficient aggregate queries
 using PostgreSQL FILTER (WHERE ...) clauses for conditional counting.

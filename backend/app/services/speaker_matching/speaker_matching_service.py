@@ -107,8 +107,7 @@ class SpeakerMatchingService:
         return self._voiceprints_allowed(user_id, organization_id), organization_id
 
     def get_confidence_level(self, confidence: float) -> str:
-        """
-        Determine the confidence level for UI display.
+        """Determine the confidence level for UI display.
 
         Args:
             confidence: Confidence score (0-1)

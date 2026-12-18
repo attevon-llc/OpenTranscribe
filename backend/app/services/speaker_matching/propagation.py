@@ -26,8 +26,7 @@ logger = logging.getLogger(__name__)
 def get_speaker_embedding_for_propagation(
     self: "SpeakerMatchingService", matched_speaker_id: int
 ) -> tuple[list[float] | None, str | None]:
-    """
-    Get speaker embedding for profile propagation.
+    """Get speaker embedding for profile propagation.
 
     Args:
         matched_speaker_id: ID of the speaker to get embedding for
@@ -58,8 +57,7 @@ def get_speaker_embedding_for_propagation(
 
 
 def should_propagate_to_speaker(self: "SpeakerMatchingService", speaker: Speaker) -> bool:
-    """
-    Check if a speaker should receive profile propagation.
+    """Check if a speaker should receive profile propagation.
 
     Args:
         speaker: Speaker to check
@@ -77,8 +75,7 @@ def should_propagate_to_speaker(self: "SpeakerMatchingService", speaker: Speaker
 def update_speakers_in_opensearch(
     self: "SpeakerMatchingService", updated_speakers: list[Speaker], profile_id: int
 ) -> None:
-    """
-    Update speakers in OpenSearch after profile propagation.
+    """Update speakers in OpenSearch after profile propagation.
 
     Args:
         updated_speakers: List of speakers to update
@@ -104,8 +101,7 @@ def update_speakers_in_opensearch(
 def propagate_profile_assignment(
     self: "SpeakerMatchingService", matched_speaker_id: int, profile_id: int, user_id: int
 ) -> None:
-    """
-    When a speaker is assigned to a profile, find and update other similar speakers
+    """When a speaker is assigned to a profile, find and update other similar speakers
     with the same profile assignment.
 
     Args:

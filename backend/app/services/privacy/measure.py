@@ -20,7 +20,8 @@ GroupedCounts = dict[str, dict[str, int]]
 @dataclass
 class Residual:
     """What a pass left behind. ``counts`` are measured; ``unverified`` names the measures that
-    could not be taken (and so are NOT in ``counts``)."""
+    could not be taken (and so are NOT in ``counts``).
+    """
 
     counts: dict[str, int] = field(default_factory=dict)
     unverified: list[str] = field(default_factory=list)

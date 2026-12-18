@@ -92,13 +92,15 @@ def _strip_emoji(text: Any) -> str:
 
 def _is_standard_bluf(data: dict[str, Any]) -> bool:
     """Port of ``!!(data.bluf && data.brief_summary)`` — a custom prompt lacking either
-    field renders through the flexible ``_render_custom`` path instead."""
+    field renders through the flexible ``_render_custom`` path instead.
+    """
     return bool(data.get("bluf") and data.get("brief_summary"))
 
 
 def _extract_text(value: Any) -> str:
     """Port of ``extractText`` — pulls display text out of a decision/follow-up entry that
-    may be a bare string or an object shaped by a custom prompt."""
+    may be a bare string or an object shaped by a custom prompt.
+    """
     if isinstance(value, str):
         return value
     if isinstance(value, dict):
@@ -285,7 +287,8 @@ def _render_standard_bluf(data: dict[str, Any], labels: SummaryExportLabels) -> 
     """BLUF -> brief summary -> major topics -> action items -> key decisions ->
     speaker analysis -> follow-up items. Action items and speaker analysis are the bug fix
     (see the two section renderers' docstrings); this order matches ``SummaryDisplay.svelte``'s
-    rendered markup order exactly."""
+    rendered markup order exactly.
+    """
     out = ""
 
     bluf = data.get("bluf")
@@ -319,7 +322,8 @@ def _title_case_key(key: str) -> str:
 
 def _render_custom(obj: dict[str, Any], heading_level: int = 2) -> str:
     """Port of the retired ``formatCustomSummaryMarkdown`` — unchanged behavior, for any
-    summary shape a custom prompt produced that isn't the standard BLUF format."""
+    summary shape a custom prompt produced that isn't the standard BLUF format.
+    """
     out = ""
     heading_prefix = "#" * heading_level
 

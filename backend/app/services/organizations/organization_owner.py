@@ -26,7 +26,8 @@ from app.services.organizations.organization_queries import owner_user_id as own
 
 class OwnerError(Exception):
     """A refusal with a stable ``code``: ``not_the_owner``, ``not_an_org_admin``, ``already_owner``,
-    ``organization_not_found``."""
+    ``organization_not_found``.
+    """
 
     def __init__(self, code: str, message: str):
         super().__init__(message)

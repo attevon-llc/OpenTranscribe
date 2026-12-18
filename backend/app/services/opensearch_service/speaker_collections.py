@@ -15,8 +15,7 @@ logger = logging.getLogger(__name__)
 def update_speaker_collections(
     speaker_uuid: str, profile_id: int, profile_uuid: str, collection_ids: list[int]
 ) -> dict[str, Any] | None:
-    """
-    Update speaker embedding collections when a speaker is labeled/assigned to profile
+    """Update speaker embedding collections when a speaker is labeled/assigned to profile
 
     Args:
         speaker_uuid: Speaker UUID
@@ -59,8 +58,7 @@ def move_speaker_to_profile_collection(
     target_profile_uuid: str,
     target_collection_ids: list[int],
 ) -> dict[str, Any] | None:
-    """
-    Move an unlabeled speaker embedding to a profile's collection
+    """Move an unlabeled speaker embedding to a profile's collection
 
     Args:
         unlabeled_speaker_uuid: UUID of the unlabeled speaker
@@ -98,8 +96,7 @@ def move_speaker_to_profile_collection(
 
 
 def bulk_update_collection_assignments(updates: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """
-    Bulk update collection assignments for multiple speakers
+    """Bulk update collection assignments for multiple speakers
 
     Args:
         updates: List of update dictionaries with speaker_uuid, profile_id, profile_uuid, collection_ids

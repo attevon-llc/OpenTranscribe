@@ -234,8 +234,7 @@ def _ensure_availability_mappings(client: Any) -> None:
 
 
 def ensure_indices_exist() -> None:
-    """
-    Ensure the transcript and speaker indices exist, creating them if necessary.
+    """Ensure the transcript and speaker indices exist, creating them if necessary.
 
     Speaker indices use an alias: ``speakers`` points at the concrete ``speakers_v5`` (256-d
     community-1). Legacy ``speakers_v3`` / ``speakers_v4`` are never created here; if they exist
@@ -297,8 +296,7 @@ def ensure_indices_exist() -> None:
 
 
 def create_speaker_index_v4(index_name: str | None = None) -> bool:
-    """
-    Create a new speaker index with v4 dimensions (256-dim).
+    """Create a new speaker index with v4 dimensions (256-dim).
     Used for migration from v3 to v4.
 
     Args:

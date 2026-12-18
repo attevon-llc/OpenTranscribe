@@ -82,8 +82,7 @@ def process_single_speaker(
     accessible_profile_ids: set[int] | None = None,
     organization_id: int | None = None,
 ) -> dict[str, Any] | None:
-    """
-    Process a single speaker's embeddings and find matches.
+    """Process a single speaker's embeddings and find matches.
 
     Args:
         speaker_id: Speaker ID
@@ -98,7 +97,6 @@ def process_single_speaker(
     Raises:
         OpenSearchUnavailableError: The match lookup could not answer; nothing is written.
     """
-
     if not embeddings:
         logger.warning(f"No valid embeddings for speaker {speaker_id}")
         return None

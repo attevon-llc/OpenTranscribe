@@ -59,8 +59,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
         organization_context: str = "",
         prompt_uuid: str | None = None,
     ) -> dict[str, Any]:
-        """
-        Generate structured summary from transcript.
+        """Generate structured summary from transcript.
 
         Args:
             transcript: Full transcript text with speaker labels

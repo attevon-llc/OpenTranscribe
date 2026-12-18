@@ -325,8 +325,7 @@ def swap_speaker_alias(new_target: str) -> dict[str, Any]:
 
 
 def get_speaker_embedding_dimension() -> int:
-    """
-    Get the speaker embedding dimension from the existing index, or default to v4 for new installs.
+    """Get the speaker embedding dimension from the existing index, or default to v4 for new installs.
 
     Returns:
         512 for v3 mode (existing pyannote/embedding data)

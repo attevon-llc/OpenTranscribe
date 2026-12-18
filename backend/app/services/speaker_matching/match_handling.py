@@ -1,5 +1,6 @@
 """Applying the outcome of matching one speaker: what a found match is allowed to do, then the
-record it leaves, or the handling of no match."""
+record it leaves, or the handling of no match.
+"""
 
 import logging
 from datetime import UTC
@@ -280,8 +281,7 @@ def handle_speaker_match(
     media_file_id: int,
     organization_id: int | None = None,
 ) -> dict[str, Any]:
-    """
-    Handle case where speaker match is found.
+    """Handle case where speaker match is found.
 
     Args:
         speaker: Speaker object
@@ -387,8 +387,7 @@ def handle_no_speaker_match(
     media_file_id: int,
     organization_id: int | None = None,
 ) -> dict[str, Any]:
-    """
-    Handle case where no speaker match is found.
+    """Handle case where no speaker match is found.
 
     Args:
         speaker: Speaker object

@@ -38,8 +38,7 @@ def assign_speaker_to_profile(
     origin: str = ORIGIN_PROFILE_ASSIGNED,
     override_unassignment: bool = True,
 ) -> Speaker:
-    """
-    Assign a speaker instance to a profile.
+    """Assign a speaker instance to a profile.
 
     Args:
         speaker_id: Speaker instance ID
@@ -110,8 +109,7 @@ def find_speaker_occurrences(
     include_quarantined: bool = False,
     organization_id: OrgScope = UNSCOPED,
 ) -> list[dict[str, Any]]:
-    """
-    Find all media files where a speaker profile appears.
+    """Find all media files where a speaker profile appears.
 
     Args:
         profile_id: Speaker profile ID

@@ -43,7 +43,8 @@ def catchup_speakers(
     db: Session, since: datetime, after_speaker_id: int, limit: int
 ) -> list[CatchupSpeaker]:
     """The next page of untouched speakers on available, consenting files uploaded since
-    ``since``; keyset on the speaker's primary key, one statement."""
+    ``since``; keyset on the speaker's primary key, one statement.
+    """
     untouched = (
         Speaker.profile_id.is_(None),
         Speaker.display_name.is_(None),

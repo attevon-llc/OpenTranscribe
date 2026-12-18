@@ -65,8 +65,7 @@ def index_transcript(
     organization_id: int | None,
     availability: str = AVAILABLE,
 ) -> dict[str, Any] | None:
-    """
-    Index a transcript in OpenSearch
+    """Index a transcript in OpenSearch
 
     Args:
         file_id: ID of the media file (for internal queries)
@@ -134,8 +133,7 @@ def index_transcript(
 
 
 def update_transcript_title(file_uuid: str, new_title: str) -> dict[str, Any] | None:
-    """
-    Update the title of an indexed transcript in OpenSearch
+    """Update the title of an indexed transcript in OpenSearch
 
     Args:
         file_uuid: UUID of the media file

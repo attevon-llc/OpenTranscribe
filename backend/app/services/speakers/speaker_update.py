@@ -1,5 +1,4 @@
-"""
-Speaker Update and Profile Management Module.
+"""Speaker Update and Profile Management Module.
 
 This module provides automatic speaker profile creation and management functionality.
 It handles the core business logic for:
@@ -50,8 +49,7 @@ AUTO_APPLY_CONFIDENCE = 0.75
 
 
 def calculate_cosine_similarity(embedding1: np.ndarray, embedding2: np.ndarray) -> float:
-    """
-    Calculate cosine similarity between two voice embeddings.
+    """Calculate cosine similarity between two voice embeddings.
 
     This function now delegates to the centralized SimilarityService for
     optimal performance and consistency across the application.
@@ -446,8 +444,7 @@ def _persist_and_commit(
 
 
 def trigger_retroactive_matching(updated_speaker: Speaker, db: Session) -> dict[str, int]:
-    """
-    Apply retroactive voice matching when a speaker is labeled.
+    """Apply retroactive voice matching when a speaker is labeled.
 
     This function implements intelligent cross-video speaker recognition:
     1. Compares the newly labeled speaker's voice against all other speakers
@@ -571,8 +568,7 @@ def trigger_retroactive_matching(updated_speaker: Speaker, db: Session) -> dict[
 
 
 def store_speaker_match(speaker1_id: int, speaker2_id: int, confidence: float, db: Session) -> None:
-    """
-    Store or update a speaker voice similarity match in the database.
+    """Store or update a speaker voice similarity match in the database.
 
     Maintains a record of voice similarity scores between speakers for
     analytics and debugging purposes. Uses consistent ID ordering to

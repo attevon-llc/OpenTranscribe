@@ -171,7 +171,8 @@ class RebuildRun:
 
 def space_stamp_of(index: str) -> str:
     """The ``embedding_space`` value documents of ``index``'s family carry (``default`` for the
-    original family, else the space key its name carries)."""
+    original family, else the space key its name carries).
+    """
     key = topology.space_key_of_index(index)
     return DEFAULT_EMBEDDING_SPACE if key is None else key
 

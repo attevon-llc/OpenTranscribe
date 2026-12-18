@@ -65,8 +65,7 @@ def add_speaker_embedding_v4(
     display_name: str | None = None,
     organization_id: int | None = None,
 ) -> dict[str, Any] | None:
-    """
-    Add a speaker embedding to the v4 staging index during migration.
+    """Add a speaker embedding to the v4 staging index during migration.
 
     This function indexes to the _v4 staging index instead of the main speaker index,
     allowing migration to proceed without affecting the production index.
@@ -350,8 +349,7 @@ def add_speaker_embedding(
     merged_from: list[str] | None = None,
     model_revision: str | None = None,
 ) -> dict[str, Any] | None:
-    """
-    Add a speaker embedding to OpenSearch with collection support
+    """Add a speaker embedding to OpenSearch with collection support
 
     Args:
         speaker_id: ID of the speaker in the database (for internal queries)

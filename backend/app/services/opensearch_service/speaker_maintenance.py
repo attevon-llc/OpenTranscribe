@@ -49,8 +49,7 @@ def speaker_embedding_indices() -> list[str]:
 def merge_speaker_embeddings(
     source_speaker_uuid: str, target_speaker_uuid: str, new_collection_ids: list[int]
 ) -> dict[str, Any] | None:
-    """
-    Merge two speaker embeddings (used when combining speakers)
+    """Merge two speaker embeddings (used when combining speakers)
 
     Args:
         source_speaker_uuid: UUID of speaker to merge from
@@ -137,8 +136,7 @@ def remove_speaker_embedding(speaker_uuid: str) -> bool:
 
 
 def cleanup_orphaned_speaker_embeddings(user_id: int) -> int:
-    """
-    Remove speaker embeddings from OpenSearch for MediaFiles that no longer exist in PostgreSQL.
+    """Remove speaker embeddings from OpenSearch for MediaFiles that no longer exist in PostgreSQL.
 
     Args:
         user_id: ID of the user to clean up orphaned documents for

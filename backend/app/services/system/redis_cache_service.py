@@ -1,5 +1,4 @@
-"""
-Redis cache service for API response caching with push-based invalidation.
+"""Redis cache service for API response caching with push-based invalidation.
 
 Provides a cache-aside pattern where backend endpoints check Redis before
 querying PostgreSQL. Cache invalidation is triggered on writes and pushed

@@ -88,8 +88,7 @@ def chunk_transcript_by_speaker_turns(
     overlap_words: int | None = None,
     organization_id: int | None = None,
 ) -> list[dict[str, Any]]:
-    """
-    Chunk transcript segments into search-optimized documents.
+    """Chunk transcript segments into search-optimized documents.
 
     Strategy:
     1. Group consecutive segments by same speaker into speaker turns

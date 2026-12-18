@@ -31,7 +31,8 @@ SpeakerNamer = Callable[[dict[str, Any]], str]
 
 def format_duration(total_seconds: float) -> str:
     """``HH:MM:SS`` (or ``MM:SS`` under an hour) — matches the retired
-    ``formatDuration`` in ``frontend/src/lib/utils/formatting.ts``."""
+    ``formatDuration`` in ``frontend/src/lib/utils/formatting.ts``.
+    """
     if total_seconds != total_seconds or total_seconds < 0:  # NaN check
         return "00:00"
     total_seconds = int(total_seconds)

@@ -1,5 +1,4 @@
-"""
-Speaker Status Service for computing verification status and display information.
+"""Speaker Status Service for computing verification status and display information.
 
 This service handles the computation of speaker verification status, confidence levels,
 and display text that was previously computed on the frontend.
@@ -58,8 +57,7 @@ class SpeakerStatusService:
     def compute_speaker_status(
         speaker: Speaker, *, voiceprint_names: bool | None = None
     ) -> dict[str, str | None]:
-        """
-        Compute comprehensive status information for a speaker.
+        """Compute comprehensive status information for a speaker.
 
         Args:
             speaker: Speaker object
@@ -119,8 +117,7 @@ class SpeakerStatusService:
 
     @staticmethod
     def _get_speaker_status(speaker: Speaker) -> str:
-        """
-        Determine the verification status of a speaker.
+        """Determine the verification status of a speaker.
 
         Args:
             speaker: Speaker object
@@ -139,8 +136,7 @@ class SpeakerStatusService:
 
     @staticmethod
     def _get_status_text(speaker: Speaker, status: str) -> str:
-        """
-        Generate display text for speaker status.
+        """Generate display text for speaker status.
 
         Args:
             speaker: Speaker object
@@ -162,8 +158,7 @@ class SpeakerStatusService:
 
     @staticmethod
     def _resolve_display_name(speaker: Speaker, *, voiceprint_names: bool | None = None) -> str:
-        """
-        Resolve the best display name for a speaker.
+        """Resolve the best display name for a speaker.
 
         Delegates to :func:`app.utils.speaker_labels.canonical_speaker_label` — the single
         home for this resolution. Previously this method ignored suggestions entirely
@@ -182,8 +177,7 @@ class SpeakerStatusService:
 
     @staticmethod
     def add_computed_status(speaker: Speaker, *, voiceprint_names: bool | None = None) -> None:
-        """
-        Add computed status fields to a speaker object in-place, for the response only.
+        """Add computed status fields to a speaker object in-place, for the response only.
 
         The four status fields are mapped columns, but here they are response
         decoration: they are set with ``set_committed_value``, so the session does not

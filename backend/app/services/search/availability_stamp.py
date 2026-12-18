@@ -70,7 +70,8 @@ class StampTarget:
 def stamp_targets() -> list[StampTarget]:
     """Every index with per-file documents: chunks (chunk, digest and summary planes), the
     legacy whole-transcript index, and every speaker index (per-file voiceprints carry
-    ``media_file_id``; profile and cluster documents carry none and are never matched)."""
+    ``media_file_id``; profile and cluster documents carry none and are never matched).
+    """
     from app.services.opensearch_service.speaker_maintenance import speaker_embedding_indices
 
     return [
@@ -100,7 +101,8 @@ def stamp_script(value: str) -> dict[str, Any]:
 @dataclass
 class StampOutcome:
     """What one stamp pass did. ``incomplete`` lists indices where documents were left
-    unstamped (a version conflict with a concurrent write, or a per-document failure)."""
+    unstamped (a version conflict with a concurrent write, or a per-document failure).
+    """
 
     updated: int = 0
     incomplete: list[str] = field(default_factory=list)
@@ -163,7 +165,8 @@ def stamp_files(file_ids: Iterable[int], value: str, *, client: Any = None) -> S
 def _stamped_unavailable_ids(client: Any, target: StampTarget) -> set[int]:
     """The file ids whose documents in ``target`` read trashed or quarantined, paged with a composite
     aggregation (OpenSearch docs, "Composite aggregations": ``after_key`` paging over every
-    bucket, so the set is complete at any size)."""
+    bucket, so the set is complete at any size).
+    """
     found: set[int] = set()
     after: dict[str, Any] | None = None
     while True:

@@ -1,5 +1,4 @@
-"""
-Metadata-based speaker name extraction service.
+"""Metadata-based speaker name extraction service.
 
 Parses media metadata (title, description, channel name, tags) to extract
 speaker name hints with roles (host/guest) and confidence scores. These
@@ -523,7 +522,8 @@ def cross_reference_attributes(
 
 def _map_gender_guess(raw: str) -> str:
     """Map a global-gender-predictor result ("Male"/"Female"/"Unknown") to our
-    simplified categories."""
+    simplified categories.
+    """
     lowered = (raw or "").lower()
     if lowered == "male":
         return "male"

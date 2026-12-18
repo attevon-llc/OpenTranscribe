@@ -73,7 +73,8 @@ def _blocked(db, speaker_ids: list[int]) -> dict[int, set[int]]:
 
 def accessible_profiles(db, page: list[RematchSpeaker]) -> dict[int, set[int]]:
     """Each file's matchable profiles, as the upload matcher computes them (shared collections
-    included): one lookup per distinct file of the page, never per speaker."""
+    included): one lookup per distinct file of the page, never per speaker.
+    """
     return {
         file_id: PermissionService.get_accessible_profile_ids_for_file(db, user_id, file_id)
         for file_id, user_id in {(sp.media_file_id, sp.user_id) for sp in page}

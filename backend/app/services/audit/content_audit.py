@@ -106,6 +106,7 @@ class AuditedResource:
 
     @classmethod
     def file(cls, row: Any) -> AuditedResource:
+        """Describe a media file as an audited resource."""
         return cls.of("media_file", row)
 
     @classmethod
@@ -115,10 +116,12 @@ class AuditedResource:
 
     @classmethod
     def collection(cls, row: Any) -> AuditedResource:
+        """Describe a collection as an audited resource."""
         return cls.of("collection", row)
 
     @classmethod
     def conversation(cls, row: Any) -> AuditedResource:
+        """Describe a conversation as an audited resource."""
         return cls.of("conversation", row)
 
 

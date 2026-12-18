@@ -51,8 +51,7 @@ class AnalyticsService:
 
     @staticmethod
     def compute_analytics(db: Session, media_file_id: int) -> OverallAnalytics | None:
-        """
-        Compute comprehensive analytics for a media file.
+        """Compute comprehensive analytics for a media file.
 
         Args:
             db: Database session

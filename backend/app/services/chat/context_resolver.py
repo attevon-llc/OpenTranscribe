@@ -57,6 +57,7 @@ class ChatScopeUnavailableError(ConflictError):
     """
 
     def __init__(self) -> None:
+        """Initialize the ChatScopeUnavailableError."""
         super().__init__(
             {
                 "code": SCOPE_UNAVAILABLE_CODE,

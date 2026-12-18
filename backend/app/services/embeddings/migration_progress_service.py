@@ -1,5 +1,4 @@
-"""
-Migration progress tracking service using Redis.
+"""Migration progress tracking service using Redis.
 
 This module provides a Redis-based service for tracking the progress of
 long-running migrations like the v3 to v4 speaker embedding migration.

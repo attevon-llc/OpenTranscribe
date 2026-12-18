@@ -123,9 +123,10 @@ class LLMSpeakerIdMixin(LLMJsonExtractMixin):
         output_language: str = "en",
         metadata_context: str = "",
     ) -> dict:
-        """
-        Use LLM to suggest speaker identifications based on contextual analysis of speech patterns,
-        conversation content, and known speaker profiles.
+        """Ask the LLM to suggest speaker identifications from context.
+
+        Use LLM to suggest speaker identifications based on contextual analysis of speech
+        patterns, conversation content, and known speaker profiles.
 
         Args:
             transcript: Full transcript text with speaker labels

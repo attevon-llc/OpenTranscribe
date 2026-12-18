@@ -52,6 +52,7 @@ class EmbeddingProviderError(SearchIndexError):
     """
 
     def __init__(self, message: str, *, reason: str, retry_after_s: float | None = None) -> None:
+        """Initialize the EmbeddingProviderError."""
         super().__init__(message)
         self.reason = reason
         #: The server's ``Retry-After`` in seconds, when it named one (RFC 9110 section 10.2.3).

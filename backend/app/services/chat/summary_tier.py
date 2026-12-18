@@ -65,6 +65,7 @@ def _resolve_summary_tier(
         ranked_digests_masked: Those same hits, already masked.
         user_id: The requesting user, for the masker's policy resolution.
         mask_kwargs: ``mask_digests``' ``unmask_for_local`` kwarg, if set.
+        organization_id: Active tenant scope, or None for personal scope.
 
     Returns:
         ``(summary_hits, summary_masked, map_leg, files_without_artifacts,

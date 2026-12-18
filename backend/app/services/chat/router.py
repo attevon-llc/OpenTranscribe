@@ -344,9 +344,11 @@ class TemporalHint:
 
     @property
     def is_empty(self) -> bool:
+        """Return whether the routing decision selects nothing."""
         return self.year is None and self.month is None and self.relative is None
 
     def as_metadata(self) -> dict[str, Any]:
+        """Return the routing decision as a metadata dict for the trace."""
         return {
             "year": self.year,
             "month": self.month,
@@ -393,6 +395,7 @@ class Route:
 
     @property
     def wants_digest(self) -> bool:
+        """Return whether the route needs digest retrieval."""
         return TIER_DIGEST in self.tiers
 
     @property
@@ -408,6 +411,7 @@ class Route:
 
     @property
     def wants_aggregate(self) -> bool:
+        """Return whether the route needs aggregate queries."""
         return TIER_AGGREGATE in self.tiers
 
     @property

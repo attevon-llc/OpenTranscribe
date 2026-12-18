@@ -91,6 +91,7 @@ class DigestScopeHits(list):
     """
 
     def __init__(self, hits: list, coverage: dict[str, int]) -> None:
+        """Initialize the DigestScopeHits."""
         super().__init__(hits)
         self.coverage = coverage
 

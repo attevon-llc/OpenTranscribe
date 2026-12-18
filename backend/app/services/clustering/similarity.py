@@ -87,6 +87,7 @@ def load_unlabeled_embeddings(
     off_scopes: set[int | None],
     threshold: float,
 ) -> Unlabeled:
+    """Load the embeddings of speakers that have no profile label yet."""
     from app.services.opensearch_service import iter_speaker_embeddings
 
     unlabeled_query = self.db.query(Speaker.id, Speaker.uuid).filter(

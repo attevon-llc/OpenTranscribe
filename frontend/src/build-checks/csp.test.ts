@@ -10,8 +10,8 @@
  * file pins the config that produces it and the checker's own parsing.
  */
 import { describe, expect, it } from 'vitest';
-import { kitConfig } from '../kit.config.js';
-import { bareSchemeSources, extractMetaCsp, parseCsp } from '../scripts/check-built-csp.mjs';
+import { kitConfig } from '../../kit.config.js';
+import { bareSchemeSources, extractMetaCsp, parseCsp } from '../../scripts/check-built-csp.mjs';
 
 const directives = kitConfig.csp?.directives as Record<string, string[]>;
 

@@ -29,7 +29,7 @@ const themeVersion = createHash('sha256')
 // substitutes vars carrying the public prefix, so this can never leak a private value.
 process.env.PUBLIC_THEME_VERSION = themeVersion;
 
-/** Dev-server warmup roots: layout/entry, login, file detail. Pinned by viteConfig.test.ts. */
+/** Dev-server warmup roots: layout/entry, login, file detail. Pinned by build-checks/viteConfig.test.ts. */
 export const DEV_WARMUP_CLIENT_FILES = [
   './src/routes/+layout.svelte',
   './src/routes/+page.svelte',

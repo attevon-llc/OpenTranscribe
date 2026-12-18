@@ -1,4 +1,45 @@
 # FE-2: frontend tests moved with their source into domain folders (layout L5); files unchanged, same titles
+frontend/src/bundleBudget.allowance.test.ts::accepts each cap exactly and refuses one byte over	frontend/src/build-checks/bundleBudget.allowance.test.ts::accepts each cap exactly and refuses one byte over
+frontend/src/bundleBudget.allowance.test.ts::applies each allowance to its own metric only	frontend/src/build-checks/bundleBudget.allowance.test.ts::applies each allowance to its own metric only
+frontend/src/bundleBudget.allowance.test.ts::bounds the reason length at 20 and 300 characters	frontend/src/build-checks/bundleBudget.allowance.test.ts::bounds the reason length at 20 and 300 characters
+frontend/src/bundleBudget.allowance.test.ts::equals the base constants when there is no allowance	frontend/src/build-checks/bundleBudget.allowance.test.ts::equals the base constants when there is no allowance
+frontend/src/bundleBudget.allowance.test.ts::exits 1 on a node overrun and STILL prints the passing closure headroom	frontend/src/build-checks/bundleBudget.allowance.test.ts::exits 1 on a node overrun and STILL prints the passing closure headroom
+frontend/src/bundleBudget.allowance.test.ts::exits 2 on a bad configuration with no measurement lines, even when the build fits	frontend/src/build-checks/bundleBudget.allowance.test.ts::exits 2 on a bad configuration with no measurement lines, even when the build fits
+frontend/src/bundleBudget.allowance.test.ts::fails when there is no root layout node	frontend/src/build-checks/bundleBudget.allowance.test.ts::fails when there is no root layout node
+frontend/src/bundleBudget.allowance.test.ts::fails with a message naming both when two root layout nodes exist	frontend/src/build-checks/bundleBudget.allowance.test.ts::fails with a message naming both when two root layout nodes exist
+frontend/src/bundleBudget.allowance.test.ts::keeps every accepted name build-only: BUNDLE_BUDGET_ prefix, never VITE_ or PUBLIC_	frontend/src/build-checks/bundleBudget.allowance.test.ts::keeps every accepted name build-only: BUNDLE_BUDGET_ prefix, never VITE_ or PUBLIC_
+frontend/src/bundleBudget.allowance.test.ts::lets an allowance rescue exactly the metric it was given for, and prints it	frontend/src/build-checks/bundleBudget.allowance.test.ts::lets an allowance rescue exactly the metric it was given for, and prints it
+frontend/src/bundleBudget.allowance.test.ts::marks LOW headroom on the passing metric without failing	frontend/src/build-checks/bundleBudget.allowance.test.ts::marks LOW headroom on the passing metric without failing
+frontend/src/bundleBudget.allowance.test.ts::never echoes a forged reason into the log	frontend/src/build-checks/bundleBudget.allowance.test.ts::never echoes a forged reason into the log
+frontend/src/bundleBudget.allowance.test.ts::passes and prints exact headroom for BOTH metrics	frontend/src/build-checks/bundleBudget.allowance.test.ts::passes and prints exact headroom for BOTH metrics
+frontend/src/bundleBudget.allowance.test.ts::passes at base + allowance and fails one byte over	frontend/src/build-checks/bundleBudget.allowance.test.ts::passes at base + allowance and fails one byte over
+frontend/src/bundleBudget.allowance.test.ts::rejects a misspelled variable instead of ignoring it	frontend/src/build-checks/bundleBudget.allowance.test.ts::rejects a misspelled variable instead of ignoring it
+frontend/src/bundleBudget.allowance.test.ts::rejects a multi-line reason, which could forge a log line	frontend/src/build-checks/bundleBudget.allowance.test.ts::rejects a multi-line reason, which could forge a log line
+frontend/src/bundleBudget.allowance.test.ts::reports an exhausted allowance as exhausted, with exit 1	frontend/src/build-checks/bundleBudget.allowance.test.ts::reports an exhausted allowance as exhausted, with exit 1
+frontend/src/bundleBudget.allowance.test.ts::reports headroom, negative when over, and flags LOW below the threshold only	frontend/src/build-checks/bundleBudget.allowance.test.ts::reports headroom, negative when over, and flags LOW below the threshold only
+frontend/src/bundleBudget.allowance.test.ts::requires a reason whenever either byte value is above zero	frontend/src/build-checks/bundleBudget.allowance.test.ts::requires a reason whenever either byte value is above zero
+frontend/src/bundleBudget.allowance.test.ts::returns the values and a trimmed reason	frontend/src/build-checks/bundleBudget.allowance.test.ts::returns the values and a trimmed reason
+frontend/src/bundleBudget.allowance.test.ts::warns that a reason with no allowance is ignored	frontend/src/build-checks/bundleBudget.allowance.test.ts::warns that a reason with no allowance is ignored
+frontend/src/bundleBudget.allowance.test.ts::warns that an allowance which is not needed should be removed	frontend/src/build-checks/bundleBudget.allowance.test.ts::warns that an allowance which is not needed should be removed
+frontend/src/bundleBudget.allowance.test.ts::warns when the node allowance exceeds the closure allowance	frontend/src/build-checks/bundleBudget.allowance.test.ts::warns when the node allowance exceeds the closure allowance
+frontend/src/bundleBudget.manifest.test.ts::fails closed when the route node cannot be found	frontend/src/build-checks/bundleBudget.manifest.test.ts::fails closed when the route node cannot be found
+frontend/src/bundleBudget.manifest.test.ts::fails when Video.js code is in a first-load chunk	frontend/src/build-checks/bundleBudget.manifest.test.ts::fails when Video.js code is in a first-load chunk
+frontend/src/bundleBudget.manifest.test.ts::fails when a locale JSON is a static import of the layout	frontend/src/build-checks/bundleBudget.manifest.test.ts::fails when a locale JSON is a static import of the layout
+frontend/src/bundleBudget.manifest.test.ts::fails when the React runtime is anywhere in the client bundle, lazy chunks included	frontend/src/build-checks/bundleBudget.manifest.test.ts::fails when the React runtime is anywhere in the client bundle, lazy chunks included
+frontend/src/bundleBudget.manifest.test.ts::fails when the locale is inlined into a first-load chunk with no manifest src	frontend/src/build-checks/bundleBudget.manifest.test.ts::fails when the locale is inlined into a first-load chunk with no manifest src
+frontend/src/bundleBudget.manifest.test.ts::fails when the manifest is missing (fail closed)	frontend/src/build-checks/bundleBudget.manifest.test.ts::fails when the manifest is missing (fail closed)
+frontend/src/bundleBudget.manifest.test.ts::fails when the route imports the player statically	frontend/src/build-checks/bundleBudget.manifest.test.ts::fails when the route imports the player statically
+frontend/src/bundleBudget.manifest.test.ts::follows imports, not dynamicImports	frontend/src/build-checks/bundleBudget.manifest.test.ts::follows imports, not dynamicImports
+frontend/src/bundleBudget.manifest.test.ts::measures the non-locale chunks plus the largest locale, not all locales	frontend/src/build-checks/bundleBudget.manifest.test.ts::measures the non-locale chunks plus the largest locale, not all locales
+frontend/src/bundleBudget.manifest.test.ts::passes a layout that keeps locales lazy	frontend/src/build-checks/bundleBudget.manifest.test.ts::passes a layout that keeps locales lazy
+frontend/src/bundleBudget.manifest.test.ts::passes the Video.js runtime in a lazily loaded chunk	frontend/src/build-checks/bundleBudget.manifest.test.ts::passes the Video.js runtime in a lazily loaded chunk
+frontend/src/bundleBudget.manifest.test.ts::passes when the route loads the player with a dynamic import, and prints its size	frontend/src/build-checks/bundleBudget.manifest.test.ts::passes when the route loads the player with a dynamic import, and prints its size
+frontend/src/bundleBudget.test.ts::accepts a size at the budget and rejects one byte over	frontend/src/build-checks/bundleBudget.test.ts::accepts a size at the budget and rejects one byte over
+frontend/src/bundleBudget.test.ts::defines __CLOUD_EDITION__ in both the build and the test config	frontend/src/build-checks/bundleBudget.test.ts::defines __CLOUD_EDITION__ in both the build and the test config
+frontend/src/bundleBudget.test.ts::follows static imports but not dynamic ones	frontend/src/build-checks/bundleBudget.test.ts::follows static imports but not dynamic ones
+frontend/src/bundleBudget.test.ts::gates every dynamic cloud component import on the literal	frontend/src/build-checks/bundleBudget.test.ts::gates every dynamic cloud component import on the literal
+frontend/src/bundleBudget.test.ts::measures gzip, not raw, size	frontend/src/build-checks/bundleBudget.test.ts::measures gzip, not raw, size
+frontend/src/bundleBudget.test.ts::resolves cloud settings sections to an empty component in the community build	frontend/src/build-checks/bundleBudget.test.ts::resolves cloud settings sections to an empty component in the community build
 frontend/src/components/AISuggestionsDropdown.duplicates.test.ts::renders both chips when the LLM suggests the same tag twice	frontend/src/components/tags/AISuggestionsDropdown.duplicates.test.ts::renders both chips when the LLM suggests the same tag twice
 frontend/src/components/AboutModal.legal.test.ts::SAYS the build could not identify itself rather than implying an exact link	frontend/src/components/navbar/AboutModal.legal.test.ts::SAYS the build could not identify itself rather than implying an exact link
 frontend/src/components/AboutModal.legal.test.ts::falls back to the release tag when the commit is unknown	frontend/src/components/navbar/AboutModal.legal.test.ts::falls back to the release tag when the commit is unknown
@@ -779,6 +820,18 @@ frontend/src/components/rtlLogicalProps.test.ts::media URL wrapper is dir=ltr so
 frontend/src/components/rtlLogicalProps.test.ts::search + cluster inputs and their clear buttons use logical edges	frontend/src/conventions/rtlLogicalProps.test.ts::search + cluster inputs and their clear buttons use logical edges
 frontend/src/components/rtlLogicalProps.test.ts::search filter drawer and operator hint use logical edges (UFR2)	frontend/src/conventions/rtlLogicalProps.test.ts::search filter drawer and operator hint use logical edges (UFR2)
 frontend/src/components/rtlLogicalProps.test.ts::settings sub-option indents use margin-inline-start	frontend/src/conventions/rtlLogicalProps.test.ts::settings sub-option indents use margin-inline-start
+frontend/src/csp.test.ts::accepts self, data:/blob: and an explicit scheme+host	frontend/src/build-checks/csp.test.ts::accepts self, data:/blob: and an explicit scheme+host
+frontend/src/csp.test.ts::connect-src is exactly self	frontend/src/build-checks/csp.test.ts::connect-src is exactly self
+frontend/src/csp.test.ts::extracts the meta policy SvelteKit emits	frontend/src/build-checks/csp.test.ts::extracts the meta policy SvelteKit emits
+frontend/src/csp.test.ts::flags a bare http(s) source in any directive, case-insensitively	frontend/src/build-checks/csp.test.ts::flags a bare http(s) source in any directive, case-insensitively
+frontend/src/csp.test.ts::flags the pre-fix connect-src	frontend/src/build-checks/csp.test.ts::flags the pre-fix connect-src
+frontend/src/csp.test.ts::keeps the non-network scheme sources the app relies on	frontend/src/build-checks/csp.test.ts::keeps the non-network scheme sources the app relies on
+frontend/src/csp.test.ts::no directive carries a bare network scheme source	frontend/src/build-checks/csp.test.ts::no directive carries a bare network scheme source
+frontend/src/csp.test.ts::returns null when the page has no CSP meta	frontend/src/build-checks/csp.test.ts::returns null when the page has no CSP meta
+frontend/src/ffmpegCore.test.ts::is current only while the stamp matches the hash of the build inputs	frontend/src/build-checks/ffmpegCore.test.ts::is current only while the stamp matches the hash of the build inputs
+frontend/src/ffmpegCore.test.ts::is optimised, so ASSERTIONS (and the INCOMING_MODULE_JS_API abort) are off	frontend/src/build-checks/ffmpegCore.test.ts::is optimised, so ASSERTIONS (and the INCOMING_MODULE_JS_API abort) are off
+frontend/src/ffmpegCore.test.ts::rejects a core that aborts on mainScriptUrlOrBlob and accepts one that does not	frontend/src/build-checks/ffmpegCore.test.ts::rejects a core that aborts on mainScriptUrlOrBlob and accepts one that does not
+frontend/src/ffmpegCore.test.ts::rejects missing or truncated files	frontend/src/build-checks/ffmpegCore.test.ts::rejects missing or truncated files
 frontend/src/lib/components/ClassificationBanner.test.ts::names the marking through a translated label, keeping the level verbatim	frontend/src/components/auth/ClassificationBanner.test.ts::names the marking through a translated label, keeping the level verbatim
 frontend/src/lib/components/ClassificationBanner.test.ts::never opens a consent dialog of its own, whatever the caller passes	frontend/src/components/auth/ClassificationBanner.test.ts::never opens a consent dialog of its own, whatever the caller passes
 frontend/src/lib/confirmDialog.test.ts::a callback may chain a second dialog on the same instance	frontend/src/lib/ui/confirmDialog.test.ts::a callback may chain a second dialog on the same instance
@@ -831,6 +884,8 @@ frontend/src/lib/takedownBasis.test.ts::todayLocal is the viewer-local calendar 
 frontend/src/lib/thumbnailCache.test.ts::never sends it to a presigned object-storage URL	frontend/src/lib/gallery/thumbnailCache.test.ts::never sends it to a presigned object-storage URL
 frontend/src/lib/thumbnailCache.test.ts::sends nothing without a session	frontend/src/lib/gallery/thumbnailCache.test.ts::sends nothing without a session
 frontend/src/lib/thumbnailCache.test.ts::sends the grant on the same-origin API fallback while a session is active	frontend/src/lib/gallery/thumbnailCache.test.ts::sends the grant on the same-origin API fallback while a session is active
+frontend/src/precompress.test.ts::skips tiny files, non-text assets and already-compressed formats	frontend/src/build-checks/precompress.test.ts::skips tiny files, non-text assets and already-compressed formats
+frontend/src/precompress.test.ts::writes a gzip sibling that round-trips to the original bytes	frontend/src/build-checks/precompress.test.ts::writes a gzip sibling that round-trips to the original bytes
 frontend/src/stores/auth.accountLifecycle.test.ts::branches on the code, not on the prose	frontend/src/stores/auth/auth.accountLifecycle.test.ts::branches on the code, not on the prose
 frontend/src/stores/auth.accountLifecycle.test.ts::does nothing for an unrelated error	frontend/src/stores/auth/auth.accountLifecycle.test.ts::does nothing for an unrelated error
 frontend/src/stores/auth.accountLifecycle.test.ts::ignores an array detail (Pydantic validation errors)	frontend/src/stores/auth/auth.accountLifecycle.test.ts::ignores an array detail (Pydantic validation errors)
@@ -1283,3 +1338,8 @@ frontend/src/stores/websocket.test.ts::send() is a no-op when the socket is not 
 frontend/src/stores/websocket.test.ts::send() writes to an open socket	frontend/src/stores/websocket/websocket.test.ts::send() writes to an open socket
 frontend/src/stores/websocket.test.ts::surfaces an error status without dropping the socket	frontend/src/stores/websocket/websocket.test.ts::surfaces an error status without dropping the socket
 frontend/src/stores/websocket.test.ts::survives a malformed frame instead of tearing down the socket	frontend/src/stores/websocket/websocket.test.ts::survives a malformed frame instead of tearing down the socket
+frontend/src/test-network-guard.test.ts::rejects an axios (XHR) request and names method and URL	frontend/src/test-mocks/test-network-guard.test.ts::rejects an axios (XHR) request and names method and URL
+frontend/src/test-network-guard.test.ts::rejects fetch and names method and URL	frontend/src/test-mocks/test-network-guard.test.ts::rejects fetch and names method and URL
+frontend/src/viteConfig.test.ts::pre-bundles the Video.js player	frontend/src/build-checks/viteConfig.test.ts::pre-bundles the Video.js player
+frontend/src/viteConfig.test.ts::warms only files that exist (globs resolve to a real directory)	frontend/src/build-checks/viteConfig.test.ts::warms only files that exist (globs resolve to a real directory)
+frontend/src/viteConfig.test.ts::warms the entry, login and file-detail route graphs	frontend/src/build-checks/viteConfig.test.ts::warms the entry, login and file-detail route graphs

@@ -6,9 +6,9 @@
 import { existsSync } from 'fs';
 import path from 'path';
 import { describe, it, expect } from 'vitest';
-import configFn from '../vite.config';
+import configFn from '../../vite.config';
 
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(__dirname, '..', '..');
 const cfg = (await (configFn as (e: { mode: string; command: string }) => unknown)({
   mode: 'development',
   command: 'serve',

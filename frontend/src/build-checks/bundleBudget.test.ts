@@ -11,7 +11,7 @@ import {
   gzipSize,
   staticImports,
   withinBudget,
-} from '../scripts/check-bundle-budget.mjs';
+} from '../../scripts/check-bundle-budget.mjs';
 
 describe('bundle budget helpers', () => {
   it('accepts a size at the budget and rejects one byte over', () => {

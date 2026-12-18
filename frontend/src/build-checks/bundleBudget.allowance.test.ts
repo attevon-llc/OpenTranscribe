@@ -23,7 +23,7 @@ import {
   gzipSize,
   readAllowance,
   run,
-} from '../scripts/check-bundle-budget.mjs';
+} from '../../scripts/check-bundle-budget.mjs';
 
 const REASON = 'derived overlay: auth wrapper and quota modal';
 

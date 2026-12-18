@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { precompress } from '../scripts/precompress.mjs';
+import { precompress } from '../../scripts/precompress.mjs';
 
 let dir: string;
 beforeEach(() => {

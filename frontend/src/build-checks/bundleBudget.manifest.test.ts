@@ -11,8 +11,8 @@ import {
   REACT_RUNTIME_MARKER,
   VIDEOJS_MARKER,
   manifestClosure,
-} from '../scripts/bundle-manifest.mjs';
-import { gzipSize, run } from '../scripts/check-bundle-budget.mjs';
+} from '../../scripts/bundle-manifest.mjs';
+import { gzipSize, run } from '../../scripts/check-bundle-budget.mjs';
 
 const SENTENCE = 'Welcome back to the transcription workspace today';
 const BIG = { node: 10_000, closure: 10_000 };

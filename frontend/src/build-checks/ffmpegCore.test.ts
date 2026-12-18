@@ -19,9 +19,9 @@ import {
   buildInputsHash,
   isCurrent,
   unusableReasons,
-} from '../scripts/build-ffmpeg.js';
+} from '../../scripts/build-ffmpeg.js';
 
-const FRONTEND = resolve(__dirname, '..');
+const FRONTEND = resolve(__dirname, '..', '..');
 const LINK_SCRIPT = join(FRONTEND, 'ffmpeg-wasm-build/build-scripts/ffmpeg-wasm.sh');
 const DOCKERFILES = ['Dockerfile.prod', 'ffmpeg-wasm-build/Dockerfile'];
 

@@ -6,7 +6,7 @@
     "!src/**/*.{test,spec}.{ts,js}!",
     "!src/test-mocks/**!",
     "!src/test-setup.ts!",
-    "!src/test-network-guard.ts!"
+    "!src/test-mocks/test-network-guard.ts!"
   ],
   "svelte": {
     "config": ["kit.config.js"]

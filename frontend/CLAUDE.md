@@ -134,14 +134,14 @@ in production passes while proving nothing. Correctness over 1.3 s.
 
 ## Unit tests may not touch the network
 
-`src/test-setup.ts` installs `src/test-network-guard.ts`: any XHR (axios) or `fetch` that reaches
+`src/test-setup.ts` installs `src/test-mocks/test-network-guard.ts`: any XHR (axios) or `fetch` that reaches
 the real network layer throws immediately with `Unmocked network request in a unit test: GET /api/...`
 and is also recorded, so an `afterEach` fails the test even when the component catches the error.
 An unmocked request used to fail as an async "Network Error" that, under host load, logged after the
 file tore down and aborted the whole run (`EnvironmentTeardownError: Closing rpc`). Fix a hit by
 mocking the module that issues the call (`vi.mock('$lib/api/...')` or a `$testMocks/*` helper), never
 by weakening the guard. This is Vitest's "Mocking requests" contract (unhandled requests are errors)
-without adding MSW, because this suite stubs at module level. `src/test-network-guard.test.ts` is
+without adding MSW, because this suite stubs at module level. `src/test-mocks/test-network-guard.test.ts` is
 the permanent control.
 
 ## Path aliases (never use `../../`)
@@ -244,7 +244,7 @@ Issue #794 adds checks computed from Vite's build manifest (`.svelte-kit/output/
 `scripts/bundle-manifest.mjs`): **no locale JSON in the first-load static closure** (start and app entries,
 root layout and error nodes; no budget, no allowance), an entry-chunk budget (4,800 B gzip), a first-load
 closure budget (147 KiB gzip) and a total-JS budget (2791 KiB gzip of the downloadable JS: non-locale chunks plus the largest one locale chunk; values in the script). Measurements and date are in the
-`check-bundle-budget.mjs` header. A missing manifest fails the gate. Tests: `src/bundleBudget.manifest.test.ts`.
+`check-bundle-budget.mjs` header. A missing manifest fails the gate. Tests: `src/build-checks/bundleBudget.manifest.test.ts`.
 Issue #1327 adds two text checks with no budget: **no React runtime anywhere in `_app/immutable`**
 (`Symbol.for("react.`; `@videojs/store` installs `react` for bindings the HTML player never uses)
 and **no Video.js code in the first-load closure** (`@videojs/`; the player is route-scoped).
@@ -272,8 +272,8 @@ See `src/lib/player/CLAUDE.md`.
 - The gate measures the community build, where `isCloudEdition` branches are dead-code
   eliminated; a derived build also pays for core's own edition-gated code and its eager
   `lib/cloud/locales/*.json` packs. Size an allowance from a measurement of the derived build.
-- Tests: `src/bundleBudget.test.ts` (helpers, layout lazy-import contract) and
-  `src/bundleBudget.allowance.test.ts` (allowance rules, headroom output, exit codes).
+- Tests: `src/build-checks/bundleBudget.test.ts` (helpers, layout lazy-import contract) and
+  `src/build-checks/bundleBudget.allowance.test.ts` (allowance rules, headroom output, exit codes).
 
 ## Theming — two rules that have both already shipped a bug (issue #746)
 

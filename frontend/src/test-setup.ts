@@ -64,9 +64,9 @@ if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
 }
 
 // Any request that reaches the real XHR/fetch layer fails the test that made it.
-// See test-network-guard.ts.
+// See test-mocks/test-network-guard.ts.
 import { afterEach } from 'vitest';
-import { assertNoNetworkAttempts, installNetworkGuard } from './test-network-guard';
+import { assertNoNetworkAttempts, installNetworkGuard } from './test-mocks/test-network-guard';
 
 installNetworkGuard();
 afterEach(assertNoNetworkAttempts);

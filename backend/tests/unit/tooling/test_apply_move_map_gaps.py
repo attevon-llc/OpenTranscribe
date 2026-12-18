@@ -176,3 +176,58 @@ def test_self_paths_lists_a_parent_of_a_name_that_holds_the_files_folder(
         "scripts/tool.py:1: HERE = Path(__file__).parent",
         f"scripts/tool.py:3: UP = {form}",
     ]
+
+
+WINDOWS = {
+    "docker-compose.offline.yml": "deploy/compose/docker-compose.offline.yml",
+    "windows-installer/run.bat": "deploy/windows-installer/run.bat",
+}
+
+
+def test_a_later_part_of_a_backslash_path_is_not_a_path_from_the_root(tmp_path: Path) -> None:
+    """``config\\docker-compose.offline.yml`` is the installed file, not the one in the tree."""
+    holder = "windows-installer/install.bat"
+    before = (
+        'docker compose -f "%INSTALL_DIR%config\\docker-compose.offline.yml" ps\n'
+        "echo docker compose -f config\\docker-compose.offline.yml down\n"
+        'path = "config\\\\docker-compose.offline.yml"\n'
+        "REM built from docker-compose.offline.yml\n"
+    )
+    after = before.replace(
+        "from docker-compose.offline.yml", "from deploy/compose/docker-compose.offline.yml"
+    )
+    assert after_move(tmp_path, WINDOWS, {holder: before}, holder) == after
+
+
+def test_a_whole_backslash_path_is_rewritten_with_its_separator(tmp_path: Path) -> None:
+    holder = "docs/windows.md"
+    before = (
+        "Run `windows-installer\\run.bat` from the checkout.\n"
+        'subprocess.run("windows-installer\\\\run.bat")\n'
+        "files: ^windows-installer/run\\.bat$\n"
+    )
+    after = (
+        "Run `deploy\\windows-installer\\run.bat` from the checkout.\n"
+        'subprocess.run("deploy\\\\windows-installer\\\\run.bat")\n'
+        "files: ^deploy/windows-installer/run\\.bat$\n"
+    )
+    assert after_move(tmp_path, WINDOWS, {holder: before}, holder) == after
+
+
+def test_an_import_that_names_no_moved_module_is_left_as_written(tmp_path: Path) -> None:
+    """The trailing comma of an import the move does not touch stays; ``--check`` stays clean."""
+    moves = {"docs/corpus/data.json": "docs/results/corpus/data.json"}
+    holder = "scripts/tool.py"
+    text = (
+        "from pkg import (\n    first,\n    second,\n)\n\n"
+        "DATA = ROOT / 'docs' / 'results' / 'corpus' / 'data.json'\n"
+    )
+    tree = Tree(tmp_path)
+    tree.write(dict.fromkeys(moves, "") | {holder: text})
+    tree.ledger(moves)
+
+    tree.run("--rows", ITEM)
+    code, checked = tree.run("--check")
+
+    assert tree.read(holder) == text
+    assert (code, checked) == (0, "no leftover reference to 1 applied rows\n")

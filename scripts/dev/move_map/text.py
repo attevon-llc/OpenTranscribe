@@ -6,7 +6,9 @@ These readers look at the same text and none rewrites what another has read:
    and in a JavaScript or TypeScript file;
 2. paths written as a regular expression (``scripts/audit-tests\.py`` in a hook's ``files:``),
    read with the escaped dots taken as dots and written back escaped;
-3. ``refs.rewrite_token`` on every other path-like token.
+3. paths written with backslashes (``windows-installer\\run.bat``), read with slashes and
+   written back as they were; a later part of such a path is never a path of its own;
+4. ``refs.rewrite_token`` on every other path-like token.
 
 Left alone: the import statements of a Python file the syntax-tree pass has read, and a line
 marked ``move-map: keep``. A reference the tool can see but cannot settle (two files it could
@@ -46,6 +48,27 @@ def _escaped(text: str, holder: str, moves: Moves) -> list[Edit]:
             end = match.start() + len(written)
             edits.append((match.start(), end, new.replace('.', '\\.')))
     return edits
+
+
+def _backslashed(text: str, holder: str, moves: Moves) -> tuple[list[Edit], list[spans.Span]]:
+    """Paths written with backslashes: the rewrite of each whole path, and what was read.
+
+    The path is looked up with its separators as slashes and written back with the separator
+    it had. What follows its first backslash is marked read, so a later part is never taken
+    for a path from the repository root.
+    """
+    edits, read = [], []
+    for start, first, end in spans.backslash_paths(text):
+        written = text[start:end]
+        separator = '\\\\' if '\\\\' in written else '\\'
+        plain = written.replace(separator, '/')
+        new = rewrite_token(plain, holder, moves, from_folder=False)
+        if new != plain and '\\' not in plain:
+            edits.append((start, end, new.replace('/', separator)))
+            read.append((start, end))
+        else:
+            read.append((first, end))
+    return edits, read
 
 
 def _tokens(
@@ -102,10 +125,12 @@ def rewrite_text(
         edits, read = script_refs.collect(text, holder, moves)
     escaped = _escaped(text, holder, moves)
     edits += [edit for edit in escaped if not spans.inside(read, edit[0])]
+    windows, parts = _backslashed(text, holder, moves)
+    edits += [edit for edit in windows if not spans.inside(read, edit[0])]
     changed, special, doubts = _tokens(text, holder, moves)
     if not (edits or changed or special or doubts or doubtful):
         return text
-    read = spans.merged(read + [(start, end) for start, end, _new in escaped])
+    read = spans.merged(read + parts + [(start, end) for start, end, _new in escaped])
     places: list[spans.Span] = []
     if special:
         page = holder.endswith(BARE_RELATIVE)

@@ -7,9 +7,9 @@
 //! `speaker_attribute_task.py::_store_gender_results` for the vote,
 //! `speaker_attribute_service.py::center_crop` for the crop):
 //!
-//! 1. a speaker's spans are merged when the gap is at most [`MERGE_GAP_S`];
-//! 2. the [`MAX_WINDOWS`] longest merged spans of at least [`MIN_SPAN_S`] are kept, longest first;
-//! 3. each is cut to [`GenderPolicy::max_clip_seconds`] around its midpoint;
+//! 1. a speaker's spans are merged when the gap is at most `MERGE_GAP_S`;
+//! 2. the `MAX_WINDOWS` longest merged spans of at least `MIN_SPAN_S` are kept, longest first;
+//! 3. each is cut to `GenderPolicy::max_clip_seconds` around its midpoint;
 //! 4. a clip under [`MIN_SAMPLES`] samples is skipped, not classified;
 //! 5. each clip votes for its most probable label with that probability, and the verdict is the
 //!    label with the larger sum, its confidence that sum over the number of clips that voted.
@@ -28,21 +28,21 @@ use crate::types::Gender;
 /// Samples per second of the audio the engine holds.
 pub const SAMPLE_RATE: f64 = 16_000.0;
 /// Labels in the model's output order (`config.id2label` of the pinned checkpoint).
-pub const LABELS: [&str; 2] = ["female", "male"];
+pub(crate) const LABELS: [&str; 2] = ["female", "male"];
 /// Spans of one speaker closer than this are one span (`merge_adjacent_segments`, seconds).
-pub const MERGE_GAP_S: f64 = 0.5;
+pub(crate) const MERGE_GAP_S: f64 = 0.5;
 /// Shortest merged span worth classifying (`SPEAKER_SHORT_SEGMENT_MIN_DURATION`, seconds).
-pub const MIN_SPAN_S: f64 = 0.5;
+pub(crate) const MIN_SPAN_S: f64 = 0.5;
 /// Most windows that vote for one speaker.
-pub const MAX_WINDOWS: usize = 5;
+pub(crate) const MAX_WINDOWS: usize = 5;
 /// A clip with fewer samples than this is too short to vote.
 pub const MIN_SAMPLES: usize = 16_000;
 /// Longest clip the model sees, seconds (`DEFAULT_MAX_CLIP_SECONDS`).
-pub const DEFAULT_MAX_CLIP_SECONDS: f64 = 20.0;
+pub(crate) const DEFAULT_MAX_CLIP_SECONDS: f64 = 20.0;
 /// The least `max_clip_seconds` the Python setting accepts.
-pub const MIN_MAX_CLIP_SECONDS: f64 = 2.0;
+pub(crate) const MIN_MAX_CLIP_SECONDS: f64 = 2.0;
 
-/// The model's softmax output, in [`LABELS`] order.
+/// The model's softmax output, in `LABELS` order.
 pub type Probabilities = [f32; 2];
 
 /// Why gender could not be classified.
@@ -81,7 +81,7 @@ impl From<GenderError> for DiarError {
 ///   the policy's maximum; the implementation does **not** crop or pad it;
 /// * it applies the checkpoint's feature extractor (`Wav2Vec2FeatureExtractor`, `do_normalize`):
 ///   subtract the clip's mean, divide by `sqrt(variance + 1e-7)`, over the whole clip;
-/// * it returns the **softmax** of the two logits in [`LABELS`] order (`female`, `male`).
+/// * it returns the **softmax** of the two logits in `LABELS` order (`female`, `male`).
 ///
 /// `classify` blocks; callers run it off the async runtime.
 pub trait GenderClassifier: Send + Sync + 'static {
@@ -127,7 +127,7 @@ impl GenderPolicy {
     /// # Errors
     ///
     /// [`GenderError::Config`] when the cap is not finite or is below
-    /// [`MIN_MAX_CLIP_SECONDS`] (the Python setting's floor).
+    /// `MIN_MAX_CLIP_SECONDS` (the Python setting's floor).
     pub fn new(max_clip_seconds: f64) -> Result<Self, GenderError> {
         if !max_clip_seconds.is_finite() || max_clip_seconds < MIN_MAX_CLIP_SECONDS {
             return Err(GenderError::Config(format!(
@@ -138,8 +138,9 @@ impl GenderPolicy {
     }
 
     /// The longest clip the model sees, seconds.
+    #[cfg(test)]
     #[must_use]
-    pub const fn max_clip_seconds(&self) -> f64 {
+    pub(crate) const fn max_clip_seconds(&self) -> f64 {
         self.max_clip_seconds
     }
 }
@@ -246,12 +247,6 @@ impl SpeakerGender {
     pub fn holding(mut self, leases: Vec<ot_engine_gpu::Lease>) -> Self {
         self.leases = Arc::new(leases);
         self
-    }
-
-    /// The policy in force.
-    #[must_use]
-    pub const fn policy(&self) -> GenderPolicy {
-        self.policy
     }
 
     /// One verdict per group of spans, aligned with `groups`; `None` for a group with no clip

@@ -12,7 +12,7 @@
 //!   attention).
 //!
 //! Both apply the checkpoint's `do_normalize` (`(x - mean) / sqrt(var + 1e-7)` over the clip)
-//! and the head's softmax; this type maps the head's columns onto [`LABELS`] by name, so a
+//! and the head's softmax; this type maps the head's columns onto `LABELS` by name, so a
 //! checkpoint whose `id2label` is ordered differently still answers `[female, male]`.
 
 use std::path::Path;
@@ -111,7 +111,7 @@ impl Wav2vec2Gender {
     /// # Errors
     ///
     /// [`GenderError::Config`] naming what the model lacks.
-    pub fn new(backend: Box<dyn AudioBackend>) -> Result<Self, GenderError> {
+    pub(crate) fn new(backend: Box<dyn AudioBackend>) -> Result<Self, GenderError> {
         let manifest = backend.manifest();
         let audio = manifest
             .audio
@@ -186,7 +186,7 @@ impl Wav2vec2Gender {
 
     /// The longest clip the loaded model takes, seconds.
     #[must_use]
-    pub fn max_clip_seconds(&self) -> f64 {
+    pub(crate) fn max_clip_seconds(&self) -> f64 {
         self.backend.manifest().max_seq_length as f64 / SAMPLE_RATE
     }
 }

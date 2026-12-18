@@ -111,7 +111,7 @@ fn norm(v: &[f32]) -> f64 {
 
 /// `v / |v|`, or `None` for a zero or non-finite vector (it has no direction).
 #[must_use]
-pub fn normalised(v: &Vector) -> Option<Vector> {
+pub(crate) fn normalised(v: &Vector) -> Option<Vector> {
     let n = norm(v);
     if !n.is_finite() || n <= 0.0 {
         return None;

@@ -37,19 +37,20 @@ impl SpeakerLabel {
 
     /// The label of cluster `index` (`SPEAKER_00`, `SPEAKER_01`, ...).
     #[must_use]
-    pub fn from_index(index: usize) -> Self {
+    pub(crate) fn from_index(index: usize) -> Self {
         Self(format!("{}{index:02}", Self::PREFIX))
     }
 
     /// Wraps a label produced elsewhere (speakrs, a request) without checking its form.
     #[must_use]
-    pub fn new(label: impl Into<String>) -> Self {
+    pub(crate) fn new(label: impl Into<String>) -> Self {
         Self(label.into())
     }
 
     /// The label text.
+    #[cfg(test)]
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 

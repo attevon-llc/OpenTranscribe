@@ -28,7 +28,7 @@ impl LocalActivity {
     /// # Errors
     ///
     /// [`DiarError::Inference`] when `values` is not `frames * speakers` long.
-    pub fn new(frames: usize, speakers: usize, values: Vec<f32>) -> Result<Self, DiarError> {
+    pub(crate) fn new(frames: usize, speakers: usize, values: Vec<f32>) -> Result<Self, DiarError> {
         if values.len() != frames * speakers {
             return Err(DiarError::Inference(format!(
                 "segmentation has {} values, expected {frames} x {speakers}",
@@ -55,8 +55,9 @@ impl LocalActivity {
     /// for every speaker. This is speakrs' `clean_masks` rule (`pipeline/clustering.rs`, 0.8.1),
     /// which its batch embedding prefers when the clean mask keeps enough frames; it is
     /// crate-private there, so the live path states it here.
+    #[cfg(test)]
     #[must_use]
-    pub fn clean(&self) -> Vec<f32> {
+    pub(crate) fn clean(&self) -> Vec<f32> {
         let width = self.speakers.max(1);
         self.values
             .chunks_exact(width)
@@ -69,7 +70,7 @@ impl LocalActivity {
 }
 
 /// Local speakers of segmentation-3.0.
-pub const LOCAL_SPEAKERS: usize = 3;
+pub(crate) const LOCAL_SPEAKERS: usize = 3;
 
 /// segmentation-3.0's powerset classes in output order: the empty set, the single speakers, then
 /// the pairs in lexicographic order. It is pyannote.audio's `Powerset` order, which speakrs'
@@ -119,7 +120,7 @@ pub struct MaskedItem {
     pub window: usize,
     /// The speaker's frame weights over the window.
     pub mask: Vec<f32>,
-    /// The same weights with overlapped frames zeroed ([`LocalActivity::clean`]); speakrs uses
+    /// The same weights with overlapped frames zeroed (`LocalActivity::clean`); speakrs uses
     /// it when it keeps enough frames for an embedding, and `mask` otherwise.
     pub clean_mask: Vec<f32>,
 }

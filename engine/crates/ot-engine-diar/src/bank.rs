@@ -27,12 +27,10 @@ use thiserror::Error;
 /// Schema id stored in every file's safetensors metadata.
 pub const ROWS_SCHEMA: &str = "ot-speaker-bank-rows/v1";
 /// Schema id of a `KEY.json`.
-pub const KEY_SCHEMA: &str = "ot-speaker-bank-key/v1";
-/// Schema id of the reference labels the `reference` segmentation points to.
-pub const LABELS_SCHEMA: &str = "ot-speaker-bank-labels/v1";
+pub(crate) const KEY_SCHEMA: &str = "ot-speaker-bank-key/v1";
 
 /// The extraction policy version this code writes (`keys.POLICIES` on the Python side).
-pub const POLICY_VERSION: u64 = 1;
+pub(crate) const POLICY_VERSION: u64 = 1;
 
 /// A bank file that cannot be read, written or accepted.
 #[derive(Debug, Error)]

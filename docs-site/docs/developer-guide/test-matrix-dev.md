@@ -106,13 +106,13 @@ process instead, plus the optional default worker (`gpu-transcription@%h`) when
 `GPU_SCALE_DEFAULT_WORKER=1`. Pass: the `gpu-scaled@*` worker is present in Flower's
 `/api/workers?refresh=1` (⚠️ **not** the same URL without `?refresh=1` — that endpoint is a one-shot
 snapshot cached at Flower's own process startup and never re-inspects on a timer, so a worker
-still importing torch/whisperx when Flower booted is absent from it forever; see
+still starting up when Flower booted is absent from it forever; see
 [#609](https://github.com/attevon-llc/OpenTranscribe/issues/609)) with `stats.pool.max-concurrency
 == GPU_SCALE_WORKERS`, at least 3 concurrent uploads all reach `completed`, no CUDA OOM string in
 `celery-worker-gpu-scaled` logs during the run, and batch wall-clock is less than N times a
 single-file baseline.
 
-#### Engine placement under gpu-scale / gpu-split — hardware-gated
+#### Engine placement under gpu-scale — hardware-gated
 
 The engine is one container shared by every worker topology, so there is no per-topology
 sidecar routing to prove any more. What a static check cannot clear is **which card the engine

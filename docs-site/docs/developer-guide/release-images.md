@@ -110,9 +110,8 @@ architecture list:
 | `opentranscribe-frontend` | — | (no capability legs) | `vX.Y.Z` | digest-copy |
 | `opentranscribe-docs` | — | (no capability legs) | `vX.Y.Z` | digest-copy |
 
-`vX.Y.Z-cuda-arm64` is **reserved in the grammar but not built**: there is no aarch64 CUDA
-torch wheel at the pinned version, `onnxruntime-gpu` publishes no aarch64 wheels at all, and
-the engine ships no CUDA arm64 build. So the full image is **amd64-only**, and
+`vX.Y.Z-cuda-arm64` is **reserved in the grammar but not built**: the engine ships no CUDA arm64
+build. So the full image is **amd64-only**, and
 `opentranscribe.sh` defaults an arm64 host to the lite image with an explanation.
 
 `publish` first proves it is pushing the validated bytes: every declared leg must match `legs.tsv`

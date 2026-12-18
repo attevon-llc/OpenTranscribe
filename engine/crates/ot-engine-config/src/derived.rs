@@ -67,7 +67,7 @@ impl DerivedProfile {
     /// # Errors
     /// [`ConfigError::Profile`] when no engine image carries cubins for the card's compute
     /// capability; the message names the capability and how to name a profile instead.
-    pub fn for_card(card: &GpuFacts, known: &str) -> Result<Self, ConfigError> {
+    pub(crate) fn for_card(card: &GpuFacts, known: &str) -> Result<Self, ConfigError> {
         let (major, minor) = card.compute_capability;
         let tier = KernelTier::from_capability(card.compute_capability).ok_or_else(|| {
             ConfigError::Profile(format!(
@@ -99,7 +99,7 @@ impl DerivedProfile {
 
     /// The derivation a [`Self::name`] describes, `None` for any other name.
     #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
+    pub(crate) fn parse(name: &str) -> Option<Self> {
         let mut parts = name.strip_prefix(PREFIX)?.split('-');
         let tier = parts.next()?;
         let tier = KernelTier::GPU.into_iter().find(|t| t.as_str() == tier)?;
@@ -131,21 +131,11 @@ impl DerivedProfile {
 
     /// `models.speakrs-community1.embedding_math`: TF32 is an Ampere-and-later mode.
     #[must_use]
-    pub const fn embedding_math(&self) -> &'static str {
+    pub(crate) const fn embedding_math(&self) -> &'static str {
         match self.tier {
             KernelTier::Sm75 | KernelTier::NoGpu => "fp32",
             _ => "tf32",
         }
-    }
-
-    /// The profile layer: the base profile's value of every key `defaults.toml` leaves pending,
-    /// the scaled ones replaced by their rule, each typed provisional.
-    ///
-    /// # Errors
-    /// [`ConfigError::Profile`] when the built-in defaults or base profile do not parse, or the
-    /// base leaves a pending key unset (a broken build, caught by the crate's tests).
-    pub fn profile_text(&self) -> Result<String, ConfigError> {
-        self.profile_text_with(None)
     }
 
     /// [`Self::profile_text`] over the Whisper slot's real lease: `whisper(device_input)` sizes the
@@ -156,7 +146,7 @@ impl DerivedProfile {
     ///
     /// # Errors
     /// As [`Self::profile_text`].
-    pub fn profile_text_with(
+    pub(crate) fn profile_text_with(
         &self,
         whisper: Option<&dyn Fn(bool) -> Option<WhisperLease>>,
     ) -> Result<String, ConfigError> {

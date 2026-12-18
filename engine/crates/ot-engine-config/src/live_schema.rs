@@ -451,7 +451,7 @@ impl LiveConfig {
 
     /// Every configured live slot: streaming and re-decode.
     #[must_use]
-    pub const fn total_slots(&self) -> u32 {
+    pub(crate) const fn total_slots(&self) -> u32 {
         self.max_streams
             .saturating_add(self.max_redecode_sessions.parakeet)
             .saturating_add(self.max_redecode_sessions.whisper)
@@ -510,7 +510,7 @@ pub enum LiveControl {
 /// The engines whose live latency the control loop can watch: every live engine reports it
 /// (`ot_engine_live_chunk_latency_seconds{engine}`: the streaming engine's tick, a re-decode
 /// engine's window from queued to answered).
-pub const LIVE_TICK_ENGINES: &[&str] = &["nvidia_streaming", "parakeet", "whisper"];
+pub(crate) const LIVE_TICK_ENGINES: &[&str] = &["nvidia_streaming", "parakeet", "whisper"];
 
 /// The live control loop (`live.aimd`): additive increase, multiplicative decrease of the share
 /// of `live_open_max_batch` batches may use while a session is open.
@@ -526,14 +526,14 @@ pub struct LiveAimdConfig {
     /// Ticks a window needs before its p95 counts; fewer carry over to the next window.
     pub min_samples: u64,
     /// The p95 each watched engine's tick must stay under, ms, by engine
-    /// ([`LIVE_TICK_ENGINES`]).
+    /// (`LIVE_TICK_ENGINES`).
     pub budget_ms: BTreeMap<String, u64>,
 }
 
 impl LiveConfig {
     /// What is wrong with `control` and `aimd`, as `(key, value, message)`.
     #[must_use]
-    pub fn control_problems(&self) -> Vec<(String, String, String)> {
+    pub(crate) fn control_problems(&self) -> Vec<(String, String, String)> {
         let a = &self.aimd;
         let mut out = Vec::new();
         let mut range = |key: &str, value: u64, lo: u64, hi: u64| {

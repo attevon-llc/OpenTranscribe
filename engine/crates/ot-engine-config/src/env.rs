@@ -7,7 +7,7 @@ use figment::value::{Dict, Value};
 use crate::error::Issue;
 
 /// The prefix of every engine variable.
-pub const PREFIX: &str = "OT_ENGINE__";
+pub(crate) const PREFIX: &str = "OT_ENGINE__";
 
 /// A source of environment variables, so tests never touch the process environment.
 pub trait EnvSource {

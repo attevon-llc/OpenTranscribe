@@ -87,21 +87,6 @@ pub enum AsrRuntime {
     Scriptrs,
 }
 
-/// An ASR model table: placement and the VRAM the governor leases for it. The adapter lanes add
-/// their runtime-specific sub-tables.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct AsrModelConfig {
-    /// Pinned or lazy.
-    pub residency: Residency,
-    /// The runtime that serves it.
-    pub backend: AsrRuntime,
-    /// VRAM this model holds.
-    pub vram: VramLease,
-    /// The model's dynamic batcher.
-    pub batching: BatchingConfig,
-}
-
 /// A Whisper model table: what every ASR model has, and the native runtime's own sub-table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -14,6 +14,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     # speaker_cannot_link table
     op.execute("""
         CREATE TABLE IF NOT EXISTS speaker_cannot_link (
@@ -58,5 +59,6 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP TABLE IF EXISTS speaker_profile_blacklist")
     op.execute("DROP TABLE IF EXISTS speaker_cannot_link")

@@ -29,6 +29,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     # 1. Ensure a platform super_admin exists.
     #    a) Promote the well-known default admin if present.
     op.execute(
@@ -96,6 +97,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute(
         """
         DO $$

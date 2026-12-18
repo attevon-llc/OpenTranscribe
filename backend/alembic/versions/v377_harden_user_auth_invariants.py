@@ -251,6 +251,7 @@ RETIRED_AUTH_CONFIG_KEYS_SQL = """
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(BACKFILL_SQL)
 
     op.execute("""
@@ -304,6 +305,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("ALTER TABLE refresh_token DROP COLUMN IF EXISTS absolute_expires_at")
     op.execute("ALTER TABLE refresh_token DROP COLUMN IF EXISTS last_activity_at")
     op.execute("DROP TABLE IF EXISTS user_invitation")

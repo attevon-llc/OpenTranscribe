@@ -1,3 +1,5 @@
+"""Alembic environment: runs migrations online or offline."""
+
 import importlib
 import os
 import sys

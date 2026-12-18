@@ -1,4 +1,4 @@
-"""v0.30.0 - Add gender_confirmed_by_user column to speaker table
+"""v0.30.0 - Add gender_confirmed_by_user column to speaker table.
 
 Revision ID: v300_add_gender_confirmed
 Revises: v290_add_password_reset_tokens
@@ -17,6 +17,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("""
         DO $$
         BEGIN
@@ -31,4 +32,5 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("ALTER TABLE speaker DROP COLUMN IF EXISTS gender_confirmed_by_user")

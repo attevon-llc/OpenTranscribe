@@ -1,4 +1,4 @@
-"""v0.17.0 - Add keycloak_refresh_token column for federated logout
+"""v0.17.0 - Add keycloak_refresh_token column for federated logout.
 
 Revision ID: v170_add_keycloak_refresh_token
 Revises: v160_add_allow_local_fallback

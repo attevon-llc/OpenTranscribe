@@ -1,4 +1,4 @@
-"""v0.5.0 - Add search and RAG settings
+"""v0.5.0 - Add search and RAG settings.
 
 Revision ID: v050_add_search_settings
 Revises: v040_add_fedramp_compliance

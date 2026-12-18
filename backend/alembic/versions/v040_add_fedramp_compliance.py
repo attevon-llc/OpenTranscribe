@@ -1,4 +1,4 @@
-"""v0.4.0 - Add FedRAMP compliance tables and columns
+"""v0.4.0 - Add FedRAMP compliance tables and columns.
 
 Revision ID: v040_add_fedramp_compliance
 Revises: v031_add_keycloak_pki_auth

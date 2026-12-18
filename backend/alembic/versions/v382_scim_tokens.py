@@ -123,10 +123,12 @@ DROP_TABLE_SQL = """
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(CREATE_TABLE_SQL)
     op.execute(WIDEN_SOURCE_CHECKS_SQL)
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute(NARROW_SOURCE_CHECKS_SQL)
     op.execute(DROP_TABLE_SQL)

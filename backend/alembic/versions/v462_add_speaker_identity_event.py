@@ -170,9 +170,11 @@ DOWNGRADE_SQL = (
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(TABLE_SQL)
     op.execute(GUARD_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

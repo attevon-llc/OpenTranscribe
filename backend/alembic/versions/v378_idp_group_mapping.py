@@ -118,11 +118,13 @@ MEMBERSHIP_SOURCE_SQL = """
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(GROUP_MAPPING_DDL)
     op.execute(MEMBERSHIP_SOURCE_SQL)
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP INDEX IF EXISTS idx_user_group_member_user_source")
     op.execute(
         "ALTER TABLE user_group_member DROP CONSTRAINT IF EXISTS ck_user_group_member_source_valid"

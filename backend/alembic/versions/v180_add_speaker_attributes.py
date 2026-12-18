@@ -1,4 +1,4 @@
-"""v0.18.0 - Add speaker attribute detection columns
+"""v0.18.0 - Add speaker attribute detection columns.
 
 Revision ID: v180_add_speaker_attributes
 Revises: v170_add_keycloak_refresh_token

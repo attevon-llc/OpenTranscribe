@@ -261,8 +261,10 @@ ALTER TABLE speaker_profile DROP COLUMN IF EXISTS voice_state;
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

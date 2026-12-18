@@ -1,4 +1,4 @@
-"""v0.15.0 - Add file retention settings
+"""v0.15.0 - Add file retention settings.
 
 Revision ID: v150_add_file_retention_settings
 Revises: v140_add_word_timestamps

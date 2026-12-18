@@ -22,6 +22,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(
         """
         CREATE TABLE IF NOT EXISTS file_pipeline_timing (
@@ -130,4 +131,5 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP TABLE IF EXISTS file_pipeline_timing")

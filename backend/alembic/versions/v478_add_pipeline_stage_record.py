@@ -88,8 +88,10 @@ DOWNGRADE_SQL = "DROP TABLE IF EXISTS pipeline_stage_record;"
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

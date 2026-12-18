@@ -58,6 +58,7 @@ def _has_constraint(constraint: str) -> bool:
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     if not _has_column("auth_type"):
         op.add_column(
             TABLE,
@@ -78,6 +79,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     if _has_constraint(UNIQUE):
         op.drop_constraint(UNIQUE, TABLE, type_="unique")
     if _has_index(INDEX):

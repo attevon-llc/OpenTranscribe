@@ -14,6 +14,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("""
         CREATE TABLE IF NOT EXISTS user_media_source (
             id SERIAL PRIMARY KEY,
@@ -48,6 +49,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP INDEX IF EXISTS ix_user_media_source_shared")
     op.execute("DROP INDEX IF EXISTS ix_user_media_source_user")
     op.execute("DROP INDEX IF EXISTS ix_user_media_source_uuid")

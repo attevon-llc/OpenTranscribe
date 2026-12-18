@@ -55,7 +55,7 @@ falls back to.
 - **Every field must have a default** (the write path validates partial payloads).
 - **No config key may appear in two categories** (`auth_config.config_key` is globally UNIQUE; a
   key claimed by two tabs vanishes from the other tab's GET). Pinned by
-  `tests/unit/test_auth_config_validation.py`.
+  `tests/unit/auth/test_auth_config_validation.py`.
 - `CROSS_FIELD_KEYS` + `_check_cross_field_rules` (`auth_config_validation.py`) reject individually
   valid but jointly incoherent combinations (`allow_registration` while `local_enabled` is off;
   `pki_verify_revocation` with no `pki_ca_cert_path`). The caller merges the payload over the current

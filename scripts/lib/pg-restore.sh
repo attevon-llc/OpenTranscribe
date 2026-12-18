@@ -263,7 +263,7 @@ pg_verify_custom_restore() {
 # covers both.
 #
 # Pure: no docker, no psql, no globals -- every input is a parameter, which is what
-# makes this directly testable (backend/tests/unit/test_restore_restart_decision.py)
+# makes this directly testable (backend/tests/unit/tooling/test_restore_restart_decision.py)
 # without spinning up Postgres.
 #
 # $1 dump_head        the restored backup's own alembic head (may be empty)

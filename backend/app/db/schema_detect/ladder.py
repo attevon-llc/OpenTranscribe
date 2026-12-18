@@ -10,7 +10,7 @@ database never received, so the order of ``LADDER`` is the contract:
   newest revision comes first.
 
 A new revision gets its probe in the newest era's ``probe()`` (and a field on its facts
-class) and its arm at the TOP of that era's ``ARMS``; ``tests/unit/test_schema_detection_ladder.py``
+class) and its arm at the TOP of that era's ``ARMS``; ``tests/unit/tooling/test_schema_detection_ladder.py``
 pins every arm's position.
 """
 

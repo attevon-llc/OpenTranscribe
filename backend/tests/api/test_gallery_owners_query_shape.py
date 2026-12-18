@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 OWNERS = "/api/files/owners"
 

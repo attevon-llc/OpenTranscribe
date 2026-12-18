@@ -35,7 +35,7 @@ all of which are ``--selftest`` cases now:
    four-segment route under ``/api/files/``. A wildcard now matches only a route segment
    that is itself a parameter (``{...}``), never a literal.
 3. **Any string constant counted, including route-inventory tables.** The xfail/allowlist
-   dicts in ``tests/unit/test_route_has_a_caller.py`` and friends *enumerate route
+   dicts in ``tests/unit/startup/test_route_has_a_caller.py`` and friends *enumerate route
    templates*; pooling them meant adding a route to an xfail table marked it permanently
    "covered". Requiring the string to reach an HTTP client call fixes this at the root
    rather than by name-listing the three modules that happen to hold such tables today —

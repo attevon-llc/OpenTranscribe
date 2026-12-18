@@ -72,7 +72,7 @@ Dedup is three layers, all on the imohash content fingerprint:
 Layer 2 filtered `watch_source_id != source.id`, excluding the source being scanned — so one
 source holding the same recording under two names imported it twice, and
 `SkipReason.DUPLICATE_SAME_SOURCE` was defined but produced by no code path. Regression:
-`backend/tests/unit/test_watch_source_dedup.py`.
+`backend/tests/unit/watch_sources/test_watch_source_dedup.py`.
 :::
 
 :::note[Documents are not covered by layer 3]
@@ -131,7 +131,7 @@ and an incomplete recording was stitched — silently truncated, then transcribe
 
 The counter now resets on entry into `waiting_for_parts` only, so an established wait still ages
 and the missing-parts timeout still fires. Regression:
-`backend/tests/unit/test_watch_multipart_wait_counter.py`. Any UI showing this column must label
+`backend/tests/unit/watch_sources/test_watch_multipart_wait_counter.py`. Any UI showing this column must label
 it per row; `WatchSourceFilesTable` does.
 :::
 
@@ -253,7 +253,7 @@ what to link from that listing.
 
 `GET /{uuid}/emails/available` closes it, source-scoped rather than as a second listing under
 `/email-configs` — that prefix is in `SUPER_ADMIN_PREFIXES`, and a non-super_admin route beneath
-it fails `tests/unit/test_route_privilege_tiers.py`, correctly. `EmailConfigOption` is a minimal
+it fails `tests/unit/auth/test_route_privilege_tiers.py`, correctly. `EmailConfigOption` is a minimal
 projection (`uuid`, `name`, `provider`, `is_enabled`, `has_default_recipients`) and its key set
 is asserted **exactly**, so widening it cannot quietly expose the deployment's mail hostnames to
 every authenticated user.
@@ -264,7 +264,7 @@ facts would be unavailable for exactly the rows whose warnings need them.
 
 ## Testing
 
-- Unit (GPU-free, host pytest): `backend/tests/unit/test_watch_multipart_detection.py`,
+- Unit (GPU-free, host pytest): `backend/tests/unit/watch_sources/test_watch_multipart_detection.py`,
   `test_imohash_package_parity.py`, `test_watch_cross_pipeline_dedup.py`,
   `test_watch_fs_event_detection.py` (mount classification, probe, event filtering, debounce),
   `test_watch_fs_event_supervisor.py` (mode selection/fallback, reconciliation, and the

@@ -29,7 +29,7 @@ from tests.fixtures.service_token_routes import SERVICE_TOKEN_ROUTES
 from tests.fixtures.service_tokens import bearer
 from tests.fixtures.service_tokens import make_service_account
 from tests.fixtures.service_tokens import make_token
-from tests.unit.test_route_privilege_tiers import KNOWN_PUBLIC
+from tests.unit.auth.test_route_privilege_tiers import KNOWN_PUBLIC
 
 #: Own bearer surfaces: a service token is simply not their credential (401).
 _OWN_BEARER_PREFIXES: dict[str, str] = {

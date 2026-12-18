@@ -29,7 +29,7 @@ export type TierKey = 'main' | 'finishing' | 'ai';
 
 /**
  * The post-processing task keys, the backend's `PostProcessingTask` wire values, each filed
- * under its tier. `backend/tests/unit/test_post_processing_status.py` fails if this map and
+ * under its tier. `backend/tests/unit/speakers/test_post_processing_status.py` fails if this map and
  * the enum diverge, so a new backend task cannot render nowhere.
  */
 const POST_PROCESSING_TIERS = {
@@ -90,7 +90,7 @@ const RUN_RETENTION_MS = 2 * 24 * 3600_000;
 /**
  * Transcription sub-stages in display order. The keys are the backend's `TranscriptionStage`
  * wire values, sent as `data.stage` on every processing frame;
- * `backend/tests/unit/test_transcription_stage_wire.py` fails if the two lists diverge.
+ * `backend/tests/unit/notifications/test_transcription_stage_wire.py` fails if the two lists diverge.
  */
 const TRANSCRIPTION_STAGES = ['prepare', 'transcribe', 'diarize', 'finalize', 'speakers'] as const;
 export type TranscriptionStageKey = (typeof TRANSCRIPTION_STAGES)[number];

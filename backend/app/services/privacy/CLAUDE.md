@@ -10,7 +10,7 @@ This file is the module map and the rules that bind it.
   the decision modules keep the savepoints and every fail-closed `except`.
 - **SQL lives only in the `*_queries.py` repository modules**: session first, never commit, ids
   bound as one `ANY(array)`, lists paged by the opaque keyset cursor in `app/db/keyset.py`
-  (newest first, never `OFFSET`). Every query has a plan test (`tests/unit/test_privacy_rights_query_plans.py`,
+  (newest first, never `OFFSET`). Every query has a plan test (`tests/unit/privacy/test_privacy_rights_query_plans.py`,
   `tests/unit/privacy/test_purge_voiceprints_plans.py`, `test_purge_queries_plans.py`,
   `tests/unit/privacy/test_privacy_sql_plans.py`) and a statement-count test.
 - **Switching a layer off HIDES; only `purge.py` deletes**, and a switch never authorises a purge
@@ -60,7 +60,7 @@ This file is the module map and the rules that bind it.
 
 - `export/`: `archive_schema.py` (ZIP of JSON members, `manifest.json` last; transcripts are the
   `opentranscribe.transcript` v2 document, re-importable through `transcript_import`),
-  `collect.py` (gates, pinned by `tests/unit/test_export_collect_gates.py`), `builder.py` (each
+  `collect.py` (gates, pinned by `tests/unit/privacy/test_export_collect_gates.py`), `builder.py` (each
   page its own short session; none open during upload), `writer.py` (streamed ZIP64, size cap
   `PRIVACY_EXPORT_MAX_BYTES`, never truncated), `runner.py` (idempotent), `service.py` (dedupe on
   `uq_privacy_export_active`, 10-minute presign, dispatch AFTER the commit).

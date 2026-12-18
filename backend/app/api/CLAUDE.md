@@ -43,7 +43,7 @@ logic belongs in `app/services`, pipeline work in `app/tasks`. Long-form route d
   `citations[].snippet`, the only chat-message field not already masked in the database
   (`content` and `reasoning_content` are masked at persist by `chat/output_redactor`); the
   argument, and why there is no `?redact=false`, is in `endpoints/chat/export_redaction.py`.
-  `tests/unit/test_export_plane_resolves_a_policy.py` walks the route table so the next export
+  `tests/unit/startup/test_export_plane_resolves_a_policy.py` walks the route table so the next export
   route cannot be missed.
 - `endpoints/files/` — the files router as a package (`upload`, `crud`, `listing`, `single_file`,
   `media_delivery`, `streaming`, `subtitles`, `reprocess`, `url_processing`, `waveform`, ...).
@@ -61,12 +61,12 @@ logic belongs in `app/services`, pipeline work in `app/tasks`. Long-form route d
 - **Path params are UUIDs, never DB integers.** Resolve via `services/access/uuid_helpers.py`:
   `get_file_by_uuid_with_permission` also applies the takedown and tenant gates and **conceals by
   default** (a file the caller cannot open is a 404 "File not found", never a 403, #1213;
-  `tests/unit/test_file_route_conceal_guard.py` fails on an unlisted opt-out or a bare
+  `tests/unit/files/test_file_route_conceal_guard.py` fails on an unlisted opt-out or a bare
   `get_file_by_uuid` in a route). `require_resource_owner` replaces copy-pasted 403 checks.
 - **The platform-admin bypass is evaluated on the loaded row**
   (`ctx.bypass.allows(org_id=row.organization_id, ...)`), never in front of the lookup. Pass
   `bypass=ctx.bypass` through the chokepoints and never read `current_user.is_admin` to widen
-  content access (`tests/unit/test_platform_bypass_discipline.py`).
+  content access (`tests/unit/tooling/test_platform_bypass_discipline.py`).
 - **Two contexts.** `get_current_context` is the content context: it reads
   `X-Support-Access-Grant`, validates the grant per request, writes the use row (fail-closed 503)
   and may assume the granted tenant with `org_role=None`. `get_base_context` never reads the
@@ -80,7 +80,7 @@ logic belongs in `app/services`, pipeline work in `app/tasks`. Long-form route d
   authorization truth; `is_superuser` is only its derived mirror.
 - **Never `get_current_user` on an ordinary route**: it checks the credential only; the
   lifecycle gate (deactivated, unapproved, expired, `must_change_password`, banner) is in
-  `get_current_active_user`. `tests/unit/test_lifecycle_gate_coverage.py` enforces it; only three
+  `get_current_active_user`. `tests/unit/startup/test_lifecycle_gate_coverage.py` enforces it; only three
   waivers exist. Detail: `backend/app/api/notes/files-export-and-lifecycle.md`.
 - `require_capability(key)` (`core/capabilities.py`) returns **404, not 403** (a gated router
   must look like an unknown route). Platform superusers bypass it.

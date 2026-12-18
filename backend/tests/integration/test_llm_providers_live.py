@@ -38,9 +38,9 @@ from app.core.llm_providers import spec
 from app.services.llm import llm_vertex_auth
 from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_types import LLMConfig
-from tests.env_gate import gate_enabled
+from tests.fixtures.env_gate import gate_enabled
 from tests.fixtures.llm_provider_replay import FIXTURES
-from tests.llm_stream_helpers import drain
+from tests.fixtures.llm_stream_helpers import drain
 
 pytestmark = [pytest.mark.integration, pytest.mark.opt_in_gate]
 

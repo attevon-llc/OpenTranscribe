@@ -457,7 +457,7 @@ def voiceprint_decisions(db: Session, scopes: Iterable[Scope]) -> dict[Scope, De
     when any are registered, are still asked once per scope whose layers allow, with the same
     ``create`` request the single-scope call builds. Each value equals
     ``voiceprint_decision(db, user_id=u, organization_id=o)``: the parity test in
-    ``tests/unit/test_privacy_voiceprint_decisions_batched.py`` holds the two together.
+    ``tests/unit/privacy/test_privacy_voiceprint_decisions_batched.py`` holds the two together.
     """
     return {
         scope: _voiceprint_after_layers(db, scope[0], scope[1], None, layers, clean)[0]

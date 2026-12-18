@@ -45,7 +45,7 @@
   never-scanned file defers and `defer_for_redaction` dispatches the scan, so a redaction-off user's first
   remote summary waits for a PII scan. Chat: `chat/masking._egress_kwargs` sends `remote_llm=True`, and
   `redactor._gather` floors the REQUESTER's policy before the per-file union (the recurrence leg too).
-  No LLM at all (#403 D6) is not remote. Tests: `tests/unit/test_remote_llm_masking_floor.py`,
+  No LLM at all (#403 D6) is not remote. Tests: `tests/unit/redaction/test_remote_llm_masking_floor.py`,
   `test_chat_remote_llm_floor.py`, `test_llm_guard_egress_style.py`.
 
 - **⚠️ `mask_segment` with no cached spans masks NOTHING and returns the text unchanged.** This is

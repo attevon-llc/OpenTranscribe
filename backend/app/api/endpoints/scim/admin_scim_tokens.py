@@ -4,7 +4,7 @@
 whole deployment, which puts it in the same class as the LDAP bind password and the
 OIDC client secret: infrastructure credentials, not user management. The dividing
 rule is in ``backend/app/auth/CLAUDE.md``, and
-``tests/unit/test_route_privilege_tiers.py`` pins this prefix.
+``tests/unit/auth/test_route_privilege_tiers.py`` pins this prefix.
 
 The plaintext token is returned by ``POST`` **once** and never again — the row stores
 only a SHA-256 digest. Losing it means issuing a new one, which is the intended

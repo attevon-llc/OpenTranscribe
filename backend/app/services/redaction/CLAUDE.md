@@ -54,4 +54,4 @@ llm-egress, coverage-and-detectors, edit-redetection-and-snippets. Read the one 
 
 ## Checks
 
-`tests/redaction/` (GPU-free), `tests/unit/test_remote_llm_masking_floor.py`, `test_chat_remote_llm_floor.py`, `test_llm_guard_egress_style.py`, `test_llm_redaction_detector_local_only.py`; `tests/integration/test_redaction_pipeline.py`; `tests/e2e/test_redaction_e2e.py`. ML detector tests are `@pytest.mark.models`.
+`tests/redaction/` (GPU-free), `tests/unit/redaction/test_remote_llm_masking_floor.py`, `test_chat_remote_llm_floor.py`, `test_llm_guard_egress_style.py`, `test_llm_redaction_detector_local_only.py`; `tests/integration/test_redaction_pipeline.py`; `tests/e2e/test_redaction_e2e.py`. ML detector tests are `@pytest.mark.models`.

@@ -5,7 +5,7 @@ The reprocess API's request schema, the per-stage dispatchers
 (``MEDIA_REQUIRING_STAGES``) all derive from here, so a stage added in one place cannot be
 missing from another. ``speaker_clustering`` was handled by the dispatcher and the downstream
 stage while the API's hand-written ``Literal`` refused it (E-3); a completeness test
-(``tests/unit/test_reprocess_stage_registry.py``) now fails if a member has no handler.
+(``tests/unit/transcription/test_reprocess_stage_registry.py``) now fails if a member has no handler.
 """
 
 import enum

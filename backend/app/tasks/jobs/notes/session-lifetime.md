@@ -42,7 +42,7 @@ object storage, OpenSearch, HTTP, LLM, model load, SMTP, thread pool, plus the
 interprocedural one), an allowlist at `scripts/guards/allowlists/session-lifetime-allowlist.txt` keyed
 `<file>::<scope>::<category>` with a **mandatory** reason, count-aware so one line buys one
 finding, and a **stale entry fails the run** — the file can only shrink. `--selftest` after
-touching a detector; `backend/tests/unit/test_session_lifetime_audit.py` runs the same cases
+touching a detector; `backend/tests/unit/tooling/test_session_lifetime_audit.py` runs the same cases
 under pytest *and* mutation-checks every rule, because a detector that matches nothing
 reports zero findings and reads exactly like a clean codebase.
 

@@ -11,7 +11,7 @@ Detail moved out of `backend/app/auth/CLAUDE.md`.
   session, which looks exactly like a wrong password. `ALLOW_INSECURE_COOKIES` (default `false`,
   `core/config.py`) is the one narrow opt-out; enabling it on a hardened deployment logs a warning
   at import. A test needing another combination must `importlib.reload(cookies)` after
-  monkeypatching (see `tests/unit/test_cookie_secure_flag.py`). Self-signed HTTPS and real reverse
+  monkeypatching (see `tests/unit/api/test_cookie_secure_flag.py`). Self-signed HTTPS and real reverse
   proxies work under the default: `Secure` needs the `https:` scheme, not a trusted CA.
   `stores/auth.ts:login()` treats a failed `/auth/me` right after a 200 `/auth/login` as this
   failure and reports `auth.error.sessionCookieRejected`; safe to be specific there because the
@@ -50,7 +50,7 @@ Detail moved out of `backend/app/auth/CLAUDE.md`.
   `get_current_user` on the revocation check (both pass `iat` as `issued_at`;
   `tests/api/test_optional_auth_revocation_epoch.py`) and asks every account-lifecycle gate
   through `lifecycle_gates.admitted_on_optional_auth`, serving a refused account as anonymous
-  (never 403/500). `tests/unit/test_optional_auth_lifecycle_gates.py::TestNoGateIsLeftOut` fails
+  (never 403/500). `tests/unit/auth/test_optional_auth_lifecycle_gates.py::TestNoGateIsLeftOut` fails
   when a new `_enforce_*` gate lacks a predicate on this path. The WebSocket handshake asks the
   same function and closes with 4003.
 - **Registry providers and the `auth_type` CHECK (#866):** see `auth/notes/auth-type-checks.md`.

@@ -16,9 +16,9 @@ had explicitly refused to count itself. It now **exits 4**; `run-dev-tests.sh` r
 `test-matrix.sh`'s leg contract) **4 already means operator abort**, so a script invoked under
 it needs 5 — otherwise an honest "a phase verified nothing" prints as
 `ABORT — the leg reported an operator abort`. `run-integration-tests.sh` can use 4 because it
-has no prompt and no abort path. Pinned by `unit/test_test_matrix_execution.py`'s
+has no prompt and no abort path. Pinned by `unit/tooling/test_test_matrix_execution.py`'s
 `test_the_two_exit_contracts_are_read_separately` and
-`unit/test_integration_gate_skip_ceiling.py`.
+`unit/tooling/test_integration_gate_skip_ceiling.py`.
 
 Every pytest phase in the gate now runs with **`-rs`** and writes `--junitxml` into
 `$GATE_ARTIFACT_DIR` (default `/tmp/ot-integration-gate`), because the 2026-09-06 gate's
@@ -40,7 +40,7 @@ Two more things the gate does differently, both measured:
   The old guard could not catch it: it substring-matched the variable name over the whole
   file, and all eight files still *mention* their dead variable in that very comment. It
   passed while describing a mechanism that no longer existed — a test that cannot fail, in
-  the file written to prevent tests that cannot fail. `unit/test_gate_run_env_vars_are_live.py`
+  the file written to prevent tests that cannot fail. `unit/tooling/test_gate_run_env_vars_are_live.py`
   replaces it and matches **structurally** (AST: the name must be a call argument, a subscript
   index, or an assignment value), so prose cannot satisfy it.
 - **ONE FIPS phase, not two.** `FIPS_MODE=true` *is* live (`app/core/config.py` reads it at

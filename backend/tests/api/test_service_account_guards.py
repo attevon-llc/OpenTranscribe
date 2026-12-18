@@ -1,6 +1,6 @@
 """A service account can never become a person, over HTTP (issue #1393, design section 9).
 
-Needs Postgres (wave run). The light half is ``tests/unit/test_service_account_guards_unit.py``.
+Needs Postgres (wave run). The light half is ``tests/unit/auth/test_service_account_guards_unit.py``.
 The service account here is inserted directly in the shape the ``ck_user_service_account_shape``
 CHECK requires, so these tests do not depend on the admin API they sit beside.
 """

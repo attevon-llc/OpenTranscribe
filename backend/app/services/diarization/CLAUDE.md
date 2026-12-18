@@ -10,11 +10,11 @@ Detail lives in the notes directory `backend/app/services/diarization/notes/`: p
 
 ## ⚠️ What a source MEANS is decided in one place: `services/transcription/pipeline_plan.py` (#1224)
 
-`resolve_pipeline_plan` is the single decision point for which detector runs, where, on which queue, and how its turns reach the text. Sources are `provider | local | pyannote | asr_config | off` (`core/constants.VALID_DIARIZATION_SOURCES`, the only copy). `services/transcription/pipeline_plan_inputs.py` gathers the inputs. **Never add a new `source == "..."` check at a call site**: extend the resolver and its matrix test (`tests/unit/test_pipeline_plan.py`).
+`resolve_pipeline_plan` is the single decision point for which detector runs, where, on which queue, and how its turns reach the text. Sources are `provider | local | pyannote | asr_config | off` (`core/constants.VALID_DIARIZATION_SOURCES`, the only copy). `services/transcription/pipeline_plan_inputs.py` gathers the inputs. **Never add a new `source == "..."` check at a call site**: extend the resolver and its matrix test (`tests/unit/transcription/test_pipeline_plan.py`).
 
 - **The stages run what the plan says (#1225).** Dispatch resolves the plan once and carries it in the stage context (read with `tasks/transcription/context.plan_of`); no stage re-reads the stored source. Executions: `inline_local`, `inline_asr`, `parallel_cloud`, `post_stage_local` / `post_stage_cloud` (`tasks/diarization/rediarize_task.py`), `none` (table in the plan-adapter-factory-credential note).
 - A vendor failure in the post stage is NON-fatal: the transcript stands without speakers and the task row records `rediarize_task.CLOUD_DIARIZATION_FAILED_MESSAGE` (a fixed sentence, never vendor text). Likewise `_run_parallel_cloud_asr_and_diarization` returns the speakerless ASR result when the pyannote.ai job fails; only a *missing* key fails the file (#1204).
-- **One merge (#1226):** both cloud paths hand turns to `speaker_assigner.assign_speakers(frame, transcript, granularity=)` in this package. The old word-midpoint merge is deleted; do not reintroduce a second one (`tests/unit/test_merge_unification_equivalence.py`).
+- **One merge (#1226):** both cloud paths hand turns to `speaker_assigner.assign_speakers(frame, transcript, granularity=)` in this package. The old word-midpoint merge is deleted; do not reintroduce a second one (`tests/unit/diarization/test_merge_unification_equivalence.py`).
 
 ## Key files
 
@@ -29,16 +29,16 @@ Detail lives in the notes directory `backend/app/services/diarization/notes/`: p
 
 ## Rules and traps
 
-- **Label normalization and error sanitization are shared, not duplicated:** `base.py` delegates to `normalize_speaker_label` / `sanitize_provider_error` in `asr/base.py`. Change behavior there (`tests/unit/test_speaker_label_normalization.py`).
+- **Label normalization and error sanitization are shared, not duplicated:** `base.py` delegates to `normalize_speaker_label` / `sanitize_provider_error` in `asr/base.py`. Change behavior there (`tests/unit/asr/test_speaker_label_normalization.py`).
 - The user setting is read ONLY by `services/transcription/pipeline_plan_inputs.py`; written in `api/endpoints/accounts/user_settings.py`.
 - Deleting a saved ASR config resets every `asr_config` choice naming it (plan E5); unsharing does not (the plan reports `diarizer_config_missing`).
 - `test_provider_sdk_compat.py` covers no module here.
 - Boundary correction (#193): settings are DB-backed (super-admin UI, no restart), `ENGINE_BOUNDARY_*` env is fallback-only; smoothing is default ON at the `finalize_segments()` chokepoint, the acoustic backchannel re-check is default OFF and runs in the engine. Docs: `docs-site/docs/features/boundary-correction.md`.
 - Whisper model defaults and VRAM figures come from `ASR_PROVIDER_CATALOG` in `services/asr/catalog.py`; keep them in sync there, not here.
 - `EngineConfig` is deliberately **DB-free** (settings resolved and passed in); keep it unit-testable. Engine progress takes a `core/enums.TranscriptionStage`.
-- ⚠️ **ONE stand-down checkpoint answers TWO triggers** (`core/task_cancellation.stand_down_if_requested`): a user cancel of THIS file (checked FIRST; `TranscriptionCancelledError`, file `CANCELLED`, acked, no requeue, Redis key `transcription_cancel:{task_id}`) and a worker shutdown (`TranscriptionAbortedError`, requeue). **Do not add a checkpoint to a stage whose task handles neither exception** (an abort through `except Exception` marks the file ERROR and loses the work). Gate: `tests/unit/test_user_cancel_cooperative.py`.
+- ⚠️ **ONE stand-down checkpoint answers TWO triggers** (`core/task_cancellation.stand_down_if_requested`): a user cancel of THIS file (checked FIRST; `TranscriptionCancelledError`, file `CANCELLED`, acked, no requeue, Redis key `transcription_cancel:{task_id}`) and a worker shutdown (`TranscriptionAbortedError`, requeue). **Do not add a checkpoint to a stage whose task handles neither exception** (an abort through `except Exception` marks the file ERROR and loses the work). Gate: `tests/unit/transcription/test_user_cancel_cooperative.py`.
 - An aborted run is `Reject(requeue=True)`: `link_error` does NOT fire (no ERROR, no failure notification) and the message re-runs from the top; the preprocessed WAV is left on the shared volume on purpose.
 
 ## Checks
 
-`tests/unit/test_pipeline_plan.py`, `test_pipeline_execution_matrix.py`, `test_asr_diarization_adapter.py`, `test_merge_unification_equivalence.py`, `test_speaker_label_normalization.py`; boundary regression `backend/tests/integration/test_boundary_regression.py`.
+`tests/unit/transcription/test_pipeline_plan.py`, `test_pipeline_execution_matrix.py`, `test_asr_diarization_adapter.py`, `test_merge_unification_equivalence.py`, `test_speaker_label_normalization.py`; boundary regression `backend/tests/integration/test_boundary_regression.py`.

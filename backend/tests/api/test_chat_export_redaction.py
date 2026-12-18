@@ -270,7 +270,7 @@ def test_persisted_content_is_the_masked_one():
     If output redaction ever stops running on the persist path, this module's premise —
     "citations are the only unmasked field" — becomes false, and this test says so.
     Structural rather than behavioural because the behaviour it guards is already covered
-    by ``tests/unit/test_chat_output_redaction.py``; what is NOT covered anywhere else is
+    by ``tests/unit/chat/test_chat_output_redaction.py``; what is NOT covered anywhere else is
     that #863's scope depends on it.
     """
     import inspect

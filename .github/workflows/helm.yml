@@ -1,0 +1,56 @@
+---
+# Helm chart, step 1 of the chart test leg (plan 14 "Test leg"): deploy/helm/tests/static.sh, the same
+# script as matrix leg 1.11 and the pinned images of deploy/helm/tests/tool-versions.env (chart-testing
+# v3.15.0, kubeconform v0.8.0, trivy). No cluster: the k3d CPU and GPU installs do not fit a hosted
+# runner (inventory/kubernetes.md question 8) and run as Scenario H of the release rehearsal.
+# On pull requests `ct lint` also checks that a changed chart bumped its version
+# (https://github.com/helm/chart-testing/blob/v3.15.0/doc/ct_lint.md).
+name: Helm chart
+
+"on":
+  pull_request:
+    branches: [master, "release/**"]
+    paths: ["deploy/helm/**", "docker-compose.yml", "deploy/compose/docker-compose.prod.yml", "VERSION", ".github/workflows/helm.yml"]
+  push:
+    branches: [master, "release/**"]
+    paths: ["deploy/helm/**", "docker-compose.yml", "deploy/compose/docker-compose.prod.yml", "VERSION", ".github/workflows/helm.yml"]
+  merge_group:
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: helm-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  static:
+    name: Chart static checks (lint, kubeconform, schema, ct, trivy, compose parity)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20 # about 3 min locally with warm images; image pulls and kubeconform schemas on a cold runner
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # ct lint's version-increment check diffs against the target branch
+
+      - name: PyYAML for check_parity.py
+        run: sudo apt-get install -y --no-install-recommends python3-yaml
+
+      - name: Static checks
+        env:
+          OT_HELM_PYTHON: /usr/bin/python3
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [[ -n "$BASE_REF" ]]; then
+            deploy/helm/tests/static.sh --check-version-increment "$BASE_REF"
+          else
+            deploy/helm/tests/static.sh
+          fi

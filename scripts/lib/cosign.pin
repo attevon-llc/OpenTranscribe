@@ -4,7 +4,7 @@
 # The SHA-256 values are the ones in that release's `cosign_checksums.txt`
 # (https://github.com/sigstore/cosign/releases). To bump: read the new checksums, verify the new
 # binary with the previously pinned cosign (docs-site/docs/developer-guide/releasing.md,
-# "Signing the published images"), regenerate backend/tests/unit/_cosign_v3_1_6_flags.json from
+# "Signing the published images"), regenerate backend/tests/unit/tooling/_cosign_v3_1_6_flags.json from
 # `cosign <command> --help`, update this file, re-run scripts/ops/install-cosign.sh.
 version=v3.1.6
 sha256_linux_amd64=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6

@@ -884,7 +884,7 @@ one.** The distinction is the whole reason this subsection exists:
 - The **filename** and **transcript** sources are **not measured by this number at all**: these
   meetings are titled `"{Team} — {kind} #{n}"`, their filenames carry no date, and the generated
   dialogue never states one. Their only evidence is their unit tests
-  (`tests/unit/test_recorded_date_sources.py`) and the mutants those kill.
+  (`tests/unit/ingest_artifacts/test_recorded_date_sources.py`) and the mutants those kill.
 - A file no source can date is **excluded** from the filter and reported in
   `coverage["undated_files_excluded"]`, so a count is a **floor** over any corpus that is not
   fully dated. Here 200 of 432 files are dated (QMSum's meetings carry no date and are left
@@ -1942,7 +1942,7 @@ Distractor set (AMI − QMSum):          34   (EN 16, IN 10, IB 7, TS 1)
 
 This matches the number the task brief was written against, but it was re-derived rather than
 trusted — `TestAgainstTheRealCorpus::test_distractor_count_and_prefix_distribution` in
-`backend/tests/unit/test_corpus_injection_ami_adapter.py` pins it against the live NAS copy,
+`backend/tests/unit/transcript_import/test_corpus_injection_ami_adapter.py` pins it against the live NAS copy,
 gated the same way `test_corpus_injection_adapters.py` gates its own real-corpus assertions.
 
 ### Why no diff-based alignment, unlike QMSum's Product/Academic timing recovery

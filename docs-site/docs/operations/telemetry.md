@@ -85,7 +85,7 @@ What forces it off, whatever the switch says:
   telemetry: each library that reads it is also switched off on its own (for example
   `HF_HUB_DISABLE_TELEMETRY=1`), and a test checks that for every installed library. The
   shipped containers also switch off the update checks of the services they include (Hugging
-  Face Hub, pyannote, Silo, Grafana, deno).
+  Face Hub, Silo, Grafana, deno).
 - **`OPENTRANSCRIBE_TELEMETRY=false`** in `.env` forces it off the same way. It cannot force
   the report on.
 - **`OPENTRANSCRIBE_DEMO_MODE=true`** is its own switch: set it explicitly on a public demo
@@ -150,7 +150,7 @@ Setting up a receiver project is covered in
 - `backend/app/services/system/telemetry.py`: the payload, the switches and the sender
 - `backend/app/tasks/system/telemetry.py`: the hourly check
 - `backend/app/api/endpoints/system/admin_telemetry.py`: the settings card's API
-- `backend/tests/unit/test_telemetry_disabled.py`: proves nothing is sent by default
+- `backend/tests/unit/system/test_telemetry_disabled.py`: proves nothing is sent by default
 
 ## Running a usage-report receiver
 

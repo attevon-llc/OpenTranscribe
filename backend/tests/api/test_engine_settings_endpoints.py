@@ -2,7 +2,7 @@
 
 Covers ``app/api/endpoints/engine_roles/engine_settings.py`` — the admin-only DB-backed
 engine settings (issue #193 boundary-correction knobs) plus the Redis-backed
-``/metrics`` reader. The existing ``tests/test_engine_settings.py`` already pins
+``/metrics`` reader. The existing ``tests/api/test_engine_settings.py`` already pins
 the ``boundary_smoothing_enabled`` toggle round-trip; this suite fills the gaps:
 admin gates (401/403), the float-valued boundary settings round-trip + bounds
 (422), the non-boolean string keys, unknown-key reset (400), empty-update (400),

@@ -70,7 +70,7 @@ pub(crate) enum ErrorClass {
     Cancelled,
 }
 
-/// The user-facing sentences. One table; `backend/tests/unit/test_engine_audio_error_texts.py` pins it.
+/// The user-facing sentences. One table; `backend/tests/unit/transcription/test_engine_audio_error_texts.py` pins it.
 pub mod text {
     /// A zero-length file.
     pub(crate) const EMPTY: &str = "This file is empty and contains no content to process.";

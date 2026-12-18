@@ -56,7 +56,7 @@ class _FakeLLMResponse:
 
 
 class _FakeLLMService:
-    """Same stand-in shape as ``tests/unit/test_redaction_llm_detector.py``."""
+    """Same stand-in shape as ``tests/unit/redaction/test_redaction_llm_detector.py``."""
 
     def __init__(self, content: str = "[]", *, raise_on_chat: bool = False) -> None:
         self._content = content

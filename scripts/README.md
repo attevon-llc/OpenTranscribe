@@ -245,7 +245,7 @@ fails when it is stale.
 | `scripts/release/40-build.sh` | Build the release candidate LOCALLY. |
 | `scripts/release/50-scan.sh` | Scan the LOCALLY BUILT images. |
 | `scripts/release/60-test.sh` | The existing pre-merge gates, run against the release candidate. |
-| `scripts/release/65-rehearse.sh` | The four release scenarios: D the model downloader from a cold cache, then A fresh install, B upgrade from the previous release, and C the lite (CPU-only, cloud-ASR) deployment. |
+| `scripts/release/65-rehearse.sh` | The five release scenarios: D the model downloader from a cold cache, then A fresh install, B upgrade from the previous release, C the lite (CPU-only, cloud-ASR) deployment, and H the Helm chart on throwaway k3d clusters (CPU, then GPU). |
 | `scripts/release/70-tag.sh` | Create and push the annotated release tag. |
 | `scripts/release/80-publish.sh` | Push of the ALREADY-BUILT :vX.Y.Z legs and assembly of the :vX.Y.Z indexes. |
 | `scripts/release/85-smoke.sh` | Install from Docker Hub and verify capability, post-publish. |

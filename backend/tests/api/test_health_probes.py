@@ -20,7 +20,7 @@ from app.api import health
 from app.core.config import settings
 from app.db.base import engine
 from app.main import app
-from tests import state_resets
+from tests.fixtures import state_resets
 
 pytestmark = pytest.mark.asyncio
 

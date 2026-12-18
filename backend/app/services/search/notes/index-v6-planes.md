@@ -59,7 +59,7 @@ plane's mapping additions (`summary_key_path` keyword, `summary_leaf_index` inte
   3.4 matches fine) — it is broken by **every document already indexed carrying no `doc_type`
   at all**, which makes the #400 prune count return 0 for the whole installed corpus. An
   explicit keyword mapping does nothing for documents written before it existed.
-  `tests/unit/test_chunk_plane_compat_arm.py` sweeps every function in `app/` that queries
+  `tests/unit/search/test_chunk_plane_compat_arm.py` sweeps every function in `app/` that queries
   this index and requires each one to have *decided*; the deliberate exceptions
   (`update_file_access_index`, the tenant backfill, the whole-file orphan sweeps) are an
   allowlist with written reasons, and a stale entry fails.

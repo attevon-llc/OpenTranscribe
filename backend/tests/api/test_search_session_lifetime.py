@@ -28,7 +28,7 @@ from app.models.media import MediaFile
 from app.services.search.hybrid_search_service import HybridSearchService
 from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchResponse
-from tests.unit._session_lifetime_trackers import TrackedRequestSession
+from tests.unit.support._session_lifetime_trackers import TrackedRequestSession
 
 
 @pytest.fixture

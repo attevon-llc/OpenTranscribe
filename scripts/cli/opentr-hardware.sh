@@ -39,7 +39,7 @@
 # Its copy is the more severe of the two: it PERSISTS its verdict into the user's .env
 # and never re-detects, so one inverted probe pins a real GPU host to CPU permanently.
 #
-# Guarded by backend/tests/unit/test_opentr_docker_probe_sigpipe.py.
+# Guarded by backend/tests/unit/tooling/test_opentr_docker_probe_sigpipe.py.
 docker_runtime_has_nvidia() {
     local info="" rc=0 attempt=0
     for attempt in 1 2 3; do

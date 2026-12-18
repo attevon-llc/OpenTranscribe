@@ -23,7 +23,7 @@ Moved from `backend/app/db/CLAUDE.md`.
   the API's `RUN_MIGRATIONS_ON_STARTUP=false` (dev too); `migrate` keeps them. Nothing in the
   API may connect as `POSTGRES_USER`: the password login (`auth/direct_auth.get_db_connection`)
   did, with its own psycopg2 connection, until it moved to `engine.raw_connection()`.
-  Pinned by `tests/unit/test_runtime_role_least_privilege.py`. The runtime-role check
+  Pinned by `tests/unit/auth/test_runtime_role_least_privilege.py`. The runtime-role check
   (`role_check.enforce_runtime_role`) is unchanged: it measures the connected role on the
   server and already refuses an owner/superuser runtime role when the split is requested.
 - **Reconcile** (`roles.py`) runs at the end of `run_migrations()` and as
@@ -71,7 +71,7 @@ Two things keep it from coming back, and neither replaces the other:
 `tests/integration/test_idle_in_transaction_backstop.py` proves it against a live server with
 controls (same idle duration, no GUC -> survives; `pg_sleep` inside a statement is not killed), that
 an app-engine session `SHOW`s the configured value on a default install, and that `ALTER ROLE`
-storage is set and reset. `tests/unit/test_idle_in_transaction_backstop.py` asserts no startup
+storage is set and reset. `tests/unit/db/test_idle_in_transaction_backstop.py` asserts no startup
 `options` and the connect listener.
 
 ## Request connection lifecycle (the scale foundations design notes)

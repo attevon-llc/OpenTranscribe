@@ -36,7 +36,7 @@ Turns one transcript into a `.docx` or `.pdf` with numbered lines, so a place ca
 - **One layout model, two renderers.** A PDF page is a fixed grid of `DOCUMENT_LINES_PER_PAGE` (25)
   numbered slots, A4 and Letter alike; a turn header is kept with its first body line by padding
   with blank numbered slots. DOCX uses Word's native line numbering (`w:lnNumType`), so its
-  pagination can differ. Layout tests run against `tests/unit/_monospace_measurer.py`, never
+  pagination can differ. Layout tests run against `tests/unit/transcript_document/_monospace_measurer.py`, never
   host fonts; production measures with `FpdfMeasurer`.
 - **Direction is a property of the CONTENT**, per turn, not of the UI locale. Shaping runs per line
   and only for scripts that join or reorder (`needs_shaping`): shaping every line of a Latin

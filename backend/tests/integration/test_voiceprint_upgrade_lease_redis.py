@@ -12,7 +12,7 @@ import pytest
 import redis
 
 from app.tasks.voiceprint_upgrade import step as step_mod
-from tests.stack_preflight import stack_port
+from tests.fixtures.stack_preflight import stack_port
 
 pytestmark = pytest.mark.integration
 

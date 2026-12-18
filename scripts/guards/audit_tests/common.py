@@ -33,7 +33,7 @@ def assert_nodes(fn: ast.AST) -> list[ast.Assert]:
 #: Assertion idioms other than a bare ``assert``. ``expect`` is Playwright's web-first
 #: assertion and is the ONLY assertion in most E2E tests — omit it and a third of the
 #: E2E suite reads as assertion-free, which is a detector bug, not a finding.
-#: ``does_not_raise`` is ``tests/helpers.py``'s context manager, which calls ``pytest.fail``
+#: ``does_not_raise`` is ``tests/fixtures/helpers.py``'s context manager, which calls ``pytest.fail``
 #: with a reason when the block raises — so a test using it does assert something, and the
 #: reason string is mandatory there precisely so it cannot become a silent pass.
 ASSERTING_CALLS = frozenset({'expect', 'fail', 'raises', 'does_not_raise'})

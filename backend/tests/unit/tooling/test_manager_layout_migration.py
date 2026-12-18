@@ -9,7 +9,7 @@ before it changes anything, and a second run changes nothing. ``update-full`` ha
 script it downloaded, and the upgrade waits for ``/health/ready``, not ``/health``.
 
 Each case runs the real functions lifted out of the scripts, with ``docker`` (and ``curl``) as a
-stub on ``PATH`` that logs its arguments, the way ``tests/unit/manager_update_stub.py`` runs
+stub on ``PATH`` that logs its arguments, the way ``tests/unit/tooling/manager_update_stub.py`` runs
 ``update``.
 """
 
@@ -24,10 +24,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit._shell_extract import MANAGER
-from tests.unit._shell_extract import extract_function
-from tests.unit._shell_extract import extract_functions
-from tests.unit._shell_extract import requires_install_scripts
+from tests.unit.support._shell_extract import MANAGER
+from tests.unit.support._shell_extract import extract_function
+from tests.unit.support._shell_extract import extract_functions
+from tests.unit.support._shell_extract import requires_install_scripts
 
 pytestmark = requires_install_scripts
 

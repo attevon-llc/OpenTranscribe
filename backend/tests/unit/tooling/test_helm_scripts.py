@@ -1,0 +1,258 @@
+"""The chart install scripts on stubbed helm, k3d, kubectl, docker and nvidia-smi.
+
+No cluster is created: every tool is a stub on PATH that logs its arguments. The tests prove the
+harness rules of plan 14 "Test leg": a failed install still deletes its own cluster, the GPU is
+chosen by one UUID and asserted, a busy GPU is refused, and the cluster name is never a wildcard.
+"""
+
+from __future__ import annotations
+
+import re
+import stat
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[4]
+TESTS_DIR = REPO / "deploy" / "helm" / "tests"
+NAME_RE = re.compile(r"^ot-helm-(cpu|gpu)-[0-9a-f]{8}$")
+GPU0 = "GPU-00000000-0000-0000-0000-000000000000"
+GPU1 = "GPU-11111111-1111-1111-1111-111111111111"
+GPU2 = "GPU-22222222-2222-2222-2222-222222222222"
+APP_IMAGE = "docker.io/davidamacey/opentranscribe-backend:v0.7.0"
+
+STUB = r"""#!/bin/bash
+printf '%s %s\n' "$(basename "$0")" "$*" >> "$STUB_LOG"
+tool="$(basename "$0")"
+case "$tool $1 $2" in
+    "k3d version "*) echo "k3d version ${STUB_K3D_VERSION:-v5.9.0}" ;;
+    "k3d cluster create") exit "${STUB_K3D_CREATE_RC:-0}" ;;
+    "helm version "*) echo "${STUB_HELM_VERSION:-v4.3.0+gbec5b06}" ;;
+    "helm install "*) exit "${STUB_HELM_INSTALL_RC:-0}" ;;
+    "helm template "*) echo "        image: \"$STUB_APP_IMAGE\"" ;;
+    "kubectl version "*) echo "Client Version: ${STUB_KUBECTL_VERSION:-v1.37.3}" ;;
+    "docker inspect "*) echo "${STUB_NODE_LABEL-helm-chart}" ;;
+    "docker exec "*) printf '%b' "${STUB_NODE_GPUS:-}" ;;
+    "nvidia-smi --query-gpu=index,uuid "*) printf '%b' "$STUB_HOST_GPUS" ;;
+    "nvidia-smi --query-compute-apps=gpu_uuid "*) printf '%b' "${STUB_BUSY:-}" ;;
+    "sysctl "*) echo 1048576 ;;
+esac
+exit 0
+"""
+TOOLS = ("helm", "k3d", "kubectl", "docker", "nvidia-smi", "sysctl")
+
+
+@pytest.fixture
+def stubs(tmp_path: Path) -> dict[str, str]:
+    """A PATH of logging stubs, a provisioned model cache and an empty run root."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in TOOLS:
+        path = bin_dir / tool
+        path.write_text(STUB)
+        path.chmod(path.stat().st_mode | stat.S_IXUSR)
+    cache = tmp_path / "models"
+    (cache / "engine").mkdir(parents=True)
+    (cache / "engine" / "engine-provision.json").write_text("{}")
+    (tmp_path / "run").mkdir()
+    return {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "STUB_LOG": str(tmp_path / "calls.log"),
+        "STUB_APP_IMAGE": APP_IMAGE,
+        "STUB_HOST_GPUS": f"0, {GPU0}\n1, {GPU1}\n2, {GPU2}\n",
+        "OT_HELM_MODEL_CACHE": str(cache),
+        "OT_HELM_RUN_ROOT": str(tmp_path / "run"),
+        "OT_HELM_LOG_DIR": str(tmp_path / "logs"),
+    }
+
+
+def run(
+    script: str, env: dict[str, str], *args: str
+) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+    """Run one install script with the stubs; return the result and the logged tool calls."""
+    proc = subprocess.run(
+        ["bash", str(TESTS_DIR / script), "--yes", APP_IMAGE, *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    log = Path(env["STUB_LOG"])
+    calls = log.read_text().splitlines() if log.exists() else []
+    return proc, calls
+
+
+def created_names(calls: list[str]) -> list[str]:
+    return [c.split()[3] for c in calls if c.startswith("k3d cluster create ")]
+
+
+def deleted_args(calls: list[str]) -> list[list[str]]:
+    return [c.split()[3:] for c in calls if c.startswith("k3d cluster delete")]
+
+
+def test_failed_install_still_deletes_its_own_cluster(stubs: dict[str, str]) -> None:
+    proc, calls = run("install-cpu.sh", {**stubs, "STUB_HELM_INSTALL_RC": "1"})
+    assert proc.returncode == 1, proc.stderr
+    names = created_names(calls)
+    assert len(names) == 1 and NAME_RE.match(names[0]), calls
+    assert deleted_args(calls) == [[names[0]]], calls
+    assert not any(Path(stubs["OT_HELM_RUN_ROOT"]).iterdir()), "the run directory was left behind"
+    assert (Path(stubs["OT_HELM_LOG_DIR"]) / names[0]).is_dir(), "no diagnostics were written"
+
+
+def test_cluster_without_the_test_label_is_never_deleted(stubs: dict[str, str]) -> None:
+    proc, calls = run(
+        "install-cpu.sh", {**stubs, "STUB_HELM_INSTALL_RC": "1", "STUB_NODE_LABEL": ""}
+    )
+    assert proc.returncode == 1, proc.stderr
+    assert deleted_args(calls) == [], calls
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["", "*", "ot-helm-*", "--all", "ot-helm-cpu-1234567", "ot-helm-cpu-1234567g", "k3s-default"],
+)
+def test_cluster_name_is_never_a_wildcard(stubs: dict[str, str], name: str) -> None:
+    lib = TESTS_DIR / "lib" / "cluster.sh"
+    proc = subprocess.run(
+        ["bash", "-c", 'source "$1"; ht_assert_name "$2"', "_", str(lib), name],
+        env=stubs,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode != 0, f"{name!r} was accepted"
+
+
+def test_every_delete_names_one_generated_cluster(stubs: dict[str, str]) -> None:
+    for kind in ("cpu", "gpu"):
+        env = {
+            **stubs,
+            "STUB_HELM_INSTALL_RC": "1",
+            "OT_HELM_GPU_UUID": GPU1,
+            "STUB_NODE_GPUS": f"{GPU1}\n",
+        }
+        _, calls = run(f"install-{kind}.sh", env)
+    deletes = deleted_args(calls)
+    assert len(deletes) == 2, calls
+    for args in deletes:
+        assert len(args) == 1 and NAME_RE.match(args[0]), args
+
+
+def test_gpu_install_passes_exactly_one_uuid(stubs: dict[str, str]) -> None:
+    env = {
+        **stubs,
+        "STUB_HELM_INSTALL_RC": "1",
+        "OT_HELM_GPU_UUID": GPU1,
+        "STUB_NODE_GPUS": f"{GPU1}\n",
+    }
+    proc, calls = run("install-gpu.sh", env)
+    assert proc.returncode == 1, proc.stderr
+    create = next(c for c in calls if c.startswith("k3d cluster create "))
+    assert f'--gpus "device={GPU1}"' in create, create
+    assert "--gpus all" not in create
+
+
+@pytest.mark.parametrize(
+    "uuid",
+    [
+        "",
+        "1",
+        "all",
+        f"{GPU1},{GPU2}",
+        GPU0,
+        "GPU-99999999-9999-9999-9999-999999999999",
+    ],
+    ids=["unset", "index", "all", "second-gpu", "gpu-zero", "unknown-uuid"],
+)
+def test_gpu_selection_refuses_anything_but_one_known_uuid(
+    stubs: dict[str, str], uuid: str
+) -> None:
+    proc, calls = run("install-gpu.sh", {**stubs, "OT_HELM_GPU_UUID": uuid})
+    assert proc.returncode == 3, proc.stderr
+    assert created_names(calls) == [], calls
+
+
+def test_busy_gpu_is_refused(stubs: dict[str, str]) -> None:
+    proc, calls = run(
+        "install-gpu.sh", {**stubs, "OT_HELM_GPU_UUID": GPU1, "STUB_BUSY": f"{GPU1}\n"}
+    )
+    assert proc.returncode == 3, proc.stderr
+    assert "busy" in proc.stderr
+    assert created_names(calls) == [], calls
+
+
+@pytest.mark.parametrize(
+    "node_gpus", [f"{GPU1}\n{GPU2}\n", f"{GPU2}\n", ""], ids=["second-gpu", "other-uuid", "none"]
+)
+def test_node_seeing_another_gpu_stops_and_deletes(stubs: dict[str, str], node_gpus: str) -> None:
+    env = {**stubs, "OT_HELM_GPU_UUID": GPU1, "STUB_NODE_GPUS": node_gpus}
+    proc, calls = run("install-gpu.sh", env)
+    assert proc.returncode == 1, proc.stderr
+    assert not any(c.startswith("helm install") for c in calls), calls
+    names = created_names(calls)
+    assert deleted_args(calls) == [names], calls
+
+
+@pytest.mark.parametrize(
+    ("tool", "env_key", "version"),
+    [
+        ("k3d", "STUB_K3D_VERSION", "v6.0.0"),
+        ("helm", "STUB_HELM_VERSION", "v3.19.0+g1"),
+        ("kubectl", "STUB_KUBECTL_VERSION", "v2.0.0"),
+    ],
+)
+def test_other_major_tool_is_exit_3_with_install_line(
+    stubs: dict[str, str], tool: str, env_key: str, version: str
+) -> None:
+    proc, calls = run("install-cpu.sh", {**stubs, env_key: version})
+    assert proc.returncode == 3, proc.stderr
+    assert "install" in proc.stderr.lower() and tool in proc.stderr
+    assert created_names(calls) == []
+
+
+def test_missing_tool_is_exit_3(stubs: dict[str, str]) -> None:
+    # k3d lives in ~/.local/bin on the test host, never in /usr/bin or /bin: removing the stub removes it.
+    (Path(stubs["PATH"].split(":")[0]) / "k3d").unlink()
+    proc, calls = run("install-cpu.sh", stubs)
+    assert proc.returncode == 3, proc.stderr
+    assert "k3d" in proc.stderr and "install" in proc.stderr.lower()
+    assert created_names(calls) == []
+
+
+def test_without_yes_nothing_runs(stubs: dict[str, str]) -> None:
+    proc = subprocess.run(
+        ["bash", str(TESTS_DIR / "install-cpu.sh"), APP_IMAGE],
+        env=stubs,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 2
+    assert not Path(stubs["STUB_LOG"]).exists()
+
+
+def _pins() -> dict[str, str]:
+    pins = {}
+    for line in (TESTS_DIR / "tool-versions.env").read_text().splitlines():
+        if re.match(r"^[A-Z0-9_]+=", line):
+            key, _, value = line.partition("=")
+            pins[key] = value.strip('"')
+    return pins
+
+
+def test_the_node_image_pins_equal_tool_versions() -> None:
+    """Dependabot rewrites the Dockerfile's FROM lines only: a bump must move tool-versions.env too."""
+    pins = _pins()
+    dockerfile = (TESTS_DIR / "k3s-gpu" / "Dockerfile").read_text()
+    froms = re.findall(r"^FROM (\S+)", dockerfile, flags=re.M)
+    assert froms == [pins["K3S_IMAGE"], pins["CUDA_BASE_IMAGE"]], froms
+    plugin = (TESTS_DIR / "k3s-gpu" / "device-plugin.yaml").read_text()
+    assert f"image: {pins['DEVICE_PLUGIN_IMAGE']}" in plugin
+    assert pins["K3S_IMAGE"].startswith(f"rancher/k3s:{pins['K3S_TAG']}@sha256:")
+    assert pins["K3S_TAG"].startswith(f"v{pins['KUBE_VERSION']}-")

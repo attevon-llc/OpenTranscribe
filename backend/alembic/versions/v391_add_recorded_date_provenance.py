@@ -48,7 +48,7 @@ only ever asks for rows that *have* one, and on a fresh deployment that is none 
 them.
 
 Every constraint here is also declared in ``app/models/media.py``. The repo carries a
-gate (``tests/unit/test_orm_ddl_divergence.py``) whose allowlist is empty by
+gate (``tests/unit/db/test_orm_ddl_divergence.py``) whose allowlist is empty by
 measurement, not by luck; this table does not reopen it.
 
 All SQL is idempotent so it is safe to re-run against a partially-migrated database —
@@ -68,7 +68,7 @@ down_revision = "v390_add_file_facts"
 branch_labels = None
 depends_on = None
 
-#: Module-level so ``tests/unit/test_v390_migration_consistency.py`` replays the real
+#: Module-level so ``tests/unit/db/test_v390_migration_consistency.py`` replays the real
 #: statements instead of asserting on this file's source text (the convention v387/v388
 #: established after v386 shipped without one).
 ADD_COLUMNS_SQL = """

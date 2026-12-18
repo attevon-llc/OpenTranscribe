@@ -14,6 +14,8 @@ open-source core; a text you adopt for it needs its own review.
 
 ## The shipped texts
 
+{/*shot: privacy-notice-override*/}
+
 | Notice key | Version | Purpose | Used by | Written for |
 |---|---|---|---|---|
 | `voiceprint-upload-statement` | 1 | `voiceprint_create` | Upload step "speakers" (default) | A statement by the uploader that the speakers agreed. Not a consent from the speakers |

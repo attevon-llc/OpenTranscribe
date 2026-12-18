@@ -7,7 +7,7 @@ Moved from `backend/app/tasks/CLAUDE.md`.
   **`task_create_missing_queues=False`** — a queue-name typo raises at
   dispatch instead of creating a phantom queue. **Every registered task needs a
   `task_routes` entry**, or an entry in `celery_routing.py:INTENTIONALLY_UNROUTED_TASKS` with a
-  written reason (call-time routing only) — `tests/unit/test_task_routes_complete.py` fails
+  written reason (call-time routing only) — `tests/unit/core/test_task_routes_complete.py` fails
   otherwise (issue #1268); `celery._validate_task_routes()` logs the same check at worker startup.
   **Never put `queue=` in a task decorator**: Celery merges the route UNDER the task's own
   options, so a decorator queue silently overrides `task_routes` (the same test forbids it).
@@ -30,8 +30,8 @@ Moved from `backend/app/tasks/CLAUDE.md`.
   route), and `rediarize_task(engine="local")` refuses at its top as defence in depth. Voiceprints still run on `cpu` (`embedding_stage`) after
   every cloud detector. `rediarize` runs on the `engine` queue (it calls the engine and holds no
   GPU slot, like `transcription.engine_job`); it is no longer in `GPU_PREFERRED_TASKS`.
-  `tests/unit/test_lite_dispatch_refusals.py` pins the dispatch half.
-  `tests/unit/test_lite_mode_queue_consumers.py` derives the lite consumer set
+  `tests/unit/transcription/test_lite_dispatch_refusals.py` pins the dispatch half.
+  `tests/unit/transcription/test_lite_mode_queue_consumers.py` derives the lite consumer set
   from the compose files and fails on any new route into a dead queue; an exemption
   there requires a written reason.
   This is deliberately NOT the live `inspect().active_queues()` probe that

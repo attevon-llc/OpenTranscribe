@@ -21,7 +21,7 @@
   package INSIDE the test (an autouse fixture is fine), never with a module-level
   `pytest.importorskip`: that fires at collection, before `-m` deselects anything, and is how
   `test_rag_eval_harness`, `test_eval_metrics` and `test_eval_answer_text` put three skips into
-  the integration phase's ceiling of 0 (`unit/test_gate_host_venv_only_selection.py`).
+  the integration phase's ceiling of 0 (`unit/tooling/test_gate_host_venv_only_selection.py`).
 
 **Integration phase lanes (I1).** `run-integration-tests.sh` runs `INTEGRATION_SELF_CONTAINED`
 (throwaway-container modules, `-n 4 --dist loadfile`) concurrently with the serial live-stack lane,
@@ -98,12 +98,12 @@ MEASURED; never raise the ceiling to make room.
   available" — a skip there would look like a pass. Escape hatch: `OT_TEST_CUDA_VISIBLE_DEVICES`
   (`=1` sets it and bypasses the marker check, `=all` leaves the ambient value alone, `=""` is an
   explicit blind). An ambient `CUDA_VISIBLE_DEVICES` in the shell does **not** release the guard —
-  the block deliberately does not use `os.environ.setdefault`. Tests: `unit/test_cuda_device_guard.py`.
+  the block deliberately does not use `os.environ.setdefault`. Tests: `unit/tooling/test_cuda_device_guard.py`.
 - **CUDA order is not nvidia-smi order on this host.** CUDA defaults to `FASTEST_FIRST`, so
   `CUDA_VISIBLE_DEVICES=1` without `CUDA_DEVICE_ORDER=PCI_BUS_ID` is the A6000 at 84:00
   (nvidia-smi 2), not the 3080 Ti (incident 2026-12-05). `conftest.py` forces `PCI_BUS_ID` on
   every path, the escape hatch's included; every host-side script that sets
-  `CUDA_VISIBLE_DEVICES` must set it too (`unit/test_cuda_device_order_guard.py`). The engine's
+  `CUDA_VISIBLE_DEVICES` must set it too (`unit/tooling/test_cuda_device_order_guard.py`). The engine's
   own guard rests on the card's PCI bus id and UUID, not on the index: `engine/README.md`.
 - `@pytest.mark.models` = needs real model weights in this process (embedding/diarization
   suites). The redaction detectors are no longer among them: they run in the engine, the unit
@@ -115,7 +115,7 @@ MEASURED; never raise the ceiling to make room.
   All eight files run by DEFAULT now, and each still *mentions* its dead variable in a header
   comment — which is exactly what let a substring-matching guard pass over a mechanism that no
   longer existed. **Grep for `gate_enabled("<VAR>")`, never for the bare name**, and see
-  `unit/test_gate_run_env_vars_are_live.py`. Verified 2026-09-07: those seven have **zero**
+  `unit/tooling/test_gate_run_env_vars_are_live.py`. Verified 2026-09-07: those seven have **zero**
   `gate_enabled` call sites in `backend/tests`. What remains live:
   `RUN_SEARCH_QUALITY_TESTS`→`test_search_quality` (plus two tests in `e2e/test_search.py`; self-seeding — injects
   its own 6-meeting corpus via `app/scripts/corpus_injection` through a throwaway `searchqual-`

@@ -19,7 +19,7 @@ file (the legacy one was removed in v0.7.0; pre-Alembic v0.3.3 databases are sti
   ask `catalog.py`'s `Catalog` (`has_column`, `has_index`, `has_row` for data-only revisions). Era-by-era
   detail: `backend/app/db/notes/schema-detect-eras.md`.
 - `base.py` — `engine`, `SessionLocal`, `Base`, `get_db()`. `session_utils.py` — `session_scope()` (tasks),
-  `session_or_own(db)`. One session per request (`tests/unit/test_request_paths_use_one_session.py`).
+  `session_or_own(db)`. One session per request (`tests/unit/db/test_request_paths_use_one_session.py`).
 - `keyset.py` — the one keyset (seek) paging helper, never `OFFSET`. Post-upgrade indexes are declared in
   the `*_indexes.py` modules and built by `_retry_concurrent_indexes` through `concurrent_indexes.py`
   (AUTOCOMMIT, per-statement `lock_timeout`, INVALID leftover dropped first, never raises); each has a
@@ -36,7 +36,7 @@ file (the legacy one was removed in v0.7.0; pre-Alembic v0.3.3 databases are sti
 3. **Add a detection arm for the new version**: a marker column/table/constraint unique to the revision
    (created last), a probe in the newest era module of `schema_detect/` and an arm at the TOP of its `ARMS`
    (a new era module only when one outgrows its size cap). Add the step to `_MODERN_CHAIN` in
-   `tests/unit/test_schema_detection_ladder.py`. Skipping this silently mis-stamps untracked DBs.
+   `tests/unit/tooling/test_schema_detection_ladder.py`. Skipping this silently mis-stamps untracked DBs.
 4. Test both paths: `./opentr.sh reset dev` (full chain) and a rebuild-and-restart (applied over an existing
    DB). A DDL consistency test takes `ddl_session` (a clone of a template this runner builds).
 5. Revision-by-revision context and the three renumbering incidents (parallel branches that merged cleanly
@@ -51,7 +51,7 @@ file (the legacy one was removed in v0.7.0; pre-Alembic v0.3.3 databases are sti
   `opentranscribe.audit_maintenance = 'on'`; never add that to `base.py`. **Never use a libpq
   `options=-c ...` startup parameter** (RDS Proxy and PgBouncer refuse it; do not re-add `connect_args["options"]`).
 - Under the role split only `migrate` holds owner credentials (`deploy/compose/docker-compose.db-roles.yml`);
-  nothing in the API may connect as `POSTGRES_USER` (`tests/unit/test_runtime_role_least_privilege.py`).
+  nothing in the API may connect as `POSTGRES_USER` (`tests/unit/auth/test_runtime_role_least_privilege.py`).
   **Never `DROP ROLE`.** Never widen an audit table's `mutable_columns` without a failing test that needs it;
   every `ON DELETE SET NULL` column must be in `nullable_on_cascade`.
 - **Never hold a transaction across slow work** (#440): short read session, slow work, short write session.
@@ -67,7 +67,7 @@ file (the legacy one was removed in v0.7.0; pre-Alembic v0.3.3 databases are sti
   Detail for roles, backstop and lifecycle: `backend/app/db/notes/roles-and-idle-timeout.md`.
 - **Add a new lifespan step to the startup table with its decision** (migrate step, elected once per boot via
   `utils/boot_once.run_once_per_boot`, dispatched to Celery, or per process):
-  `backend/app/db/notes/startup-elections.md`, pinned by `tests/unit/test_startup_elections.py`.
+  `backend/app/db/notes/startup-elections.md`, pinned by `tests/unit/startup/test_startup_elections.py`.
 
 ## Traps
 
@@ -75,24 +75,24 @@ file (the legacy one was removed in v0.7.0; pre-Alembic v0.3.3 databases are sti
   image over a database restored to an OLDER dump silently migrates the backup forward (#610). `restore_database`
   (`scripts/lib/common.sh`) holds the app stopped on an alembic head mismatch and prints the two next moves
   (`./opentranscribe.sh update --rollback` or `--migrate-forward`); decision function `pg_restore_restart_decision`
-  (`backend/tests/unit/test_restore_restart_decision.py`). `run_migrations()` itself is unchanged.
+  (`backend/tests/unit/tooling/test_restore_restart_decision.py`). `run_migrations()` itself is unchanged.
 - **The `pg_advisory_lock(42)` guard covers the migration; keep it that way** (#284 A1.4). The lock is
   session-scoped, so it is taken on a dedicated `lock_engine`/`lock_conn` held across `command.upgrade()` and
   unlocked on that same session. Do not move the acquire into a context manager or add an `unlock_engine`
-  (`tests/unit/test_celery_reliability.py`). The wait is bounded by `MIGRATION_LOCK_TIMEOUT_S` (default 900 s).
+  (`tests/unit/db/test_celery_reliability.py`). The wait is bounded by `MIGRATION_LOCK_TIMEOUT_S` (default 900 s).
 - **Migrate step exit codes are a contract**: `0` ok, `1` failed, `3` lock timeout, `4` database unreachable within
   `DB_STARTUP_WAIT_S`. It lives in `app/startup/` because it seeds via `app.initial_data`, which `app.db` may not
   import (import-linter layers).
 - Only the migrate step and the backend run migrations, never Celery workers. With `RUN_MIGRATIONS_ON_STARTUP=false`
   readiness fails 503 unless the schema is at head; every compose chain with `migrate` sets it false on the API
-  except dev (`tests/unit/test_compose_migrate_service.py`). A lifespan migration failure is `SystemExit(1)`.
+  except dev (`tests/unit/tooling/test_compose_migrate_service.py`). A lifespan migration failure is `SystemExit(1)`.
   Paths that skip `depends_on` (`compose start`, `up --no-deps`) do not run `migrate`:
   `scripts/lib/common.sh:compose_run_migrate` runs it explicitly.
 - **The detection ladder legitimately names pre-`v380` spellings** (`schema_detect/legacy.py`,
   `schema_detect/auth_identity.py`); those modules and `core/legacy_auth_env.py` are exempt from the OIDC naming
   invariant.
 - **A superseded revision's detection test compares chain position, not identity**: use
-  `tests/unit/_migration_detection.assert_detected_at_or_after`, never `== REVISION`.
+  `tests/unit/support/_migration_detection.assert_detected_at_or_after`, never `== REVISION`.
 - `_repair_skipped_v230()` is a permanent post-hook after every migration; do not remove it.
 - `Base` deliberately has **no `naming_convention`** (it would rename existing constraints).
 - The runner widens `alembic_version.version_num` to `VARCHAR(128)` on every start (long descriptive revision ids).
@@ -101,6 +101,6 @@ file (the legacy one was removed in v0.7.0; pre-Alembic v0.3.3 databases are sti
 
 ## Checks
 
-`tests/unit/test_schema_detection_ladder.py`, `tests/unit/test_migration_lock_timeout.py`,
-`tests/unit/test_startup_elections.py`, `tests/unit/test_audit_protection_registry.py`,
+`tests/unit/tooling/test_schema_detection_ladder.py`, `tests/unit/db/test_migration_lock_timeout.py`,
+`tests/unit/startup/test_startup_elections.py`, `tests/unit/db/test_audit_protection_registry.py`,
 `tests/integration/test_idle_in_transaction_backstop.py`, `scripts/guards/audit-session-lifetime.py`.

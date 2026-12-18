@@ -91,7 +91,7 @@ you misread the stage.
 - **Redaction:** digest sentences are verbatim segment text with segment ids, so
   `redactor_chunk_plans._gather_chunk_segments` can re-mask them. Artifacts are stored
   **unredacted** (like `transcript_segment.text`); any path sending digest text to an LLM must mask.
-- `tests/unit/test_digest_index_mapping.py` asserts the live mapping contains every pinned
+- `tests/unit/ingest_artifacts/test_digest_index_mapping.py` asserts the live mapping contains every pinned
   field: the invariant is that mapping and index version never disagree (a field without a bump
   reaches fresh installs only; a bump without the field costs every deployment a reindex).
 

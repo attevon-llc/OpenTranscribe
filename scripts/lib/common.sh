@@ -35,11 +35,11 @@ OT_HELPER_IMAGE="redis:8.2.11-alpine3.22@sha256:da23c2478319ceb4903857d77a2fd7aa
 # before the daemon SIGKILLs them (issue #782). Ships to end users
 # (the `scripts/lib/common.sh` row of release-manifest.txt), so this is the ONE source both front ends read; opentr.sh's
 # own defaults block ALSO carries a `: "${OT_STOP_GRACE_GPU:=30}"` (required by
-# backend/tests/unit/test_shell_env_var_guards.py's contract, and it is what makes this
+# backend/tests/unit/tooling/test_shell_env_var_guards.py's contract, and it is what makes this
 # name visible to opentranscribe.sh in the drift-guard scan even though that script does
 # not source this assignment at all — see its own fallback definition for the real
 # production path). Kept in sync with the `${OT_STOP_GRACE_GPU:-30}s` compose default by
-# backend/tests/unit/test_stop_grace_period_wiring.py.
+# backend/tests/unit/tooling/test_stop_grace_period_wiring.py.
 OT_STOP_GRACE_GPU="${OT_STOP_GRACE_GPU:-30}"
 
 # Give the CUDA-holding services a chance to release VRAM cleanly BEFORE any
@@ -117,7 +117,7 @@ check_docker() {
 #   gate here never sees a different value than the container gets. Grammar, from
 #   https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
 #   ("Env file syntax"), confirmed against `docker compose config` (Compose v5.8.1) by
-#   backend/tests/unit/test_env_value_reader.py:
+#   backend/tests/unit/tooling/test_env_value_reader.py:
 #     - a repeated key: the LAST line wins (the docs are silent; Compose does this);
 #     - `'single quoted'` is literal and its quotes are removed (`\'` is a quote);
 #     - `"double quoted"` has its quotes removed and processes \n \r \t \\ \"; any other

@@ -52,8 +52,8 @@
   fails closed. **The subject differs between them and that is deliberate**: `llm_guard` resolves
   the FILE OWNER's policy (the content is theirs), chat resolves owner ∪ requester per file
   (task #40, strictest-wins; see `chat/CLAUDE.md`). Pinned for chunks by
-  `tests/unit/test_chat_redactor.py::test_the_cached_path_refuses_a_scan_that_never_ran_pii`, and
-  for digests by `tests/unit/test_chat_redactor_fail_closed_branches.py`.
+  `tests/unit/chat/test_chat_redactor.py::test_the_cached_path_refuses_a_scan_that_never_ran_pii`, and
+  for digests by `tests/unit/chat/test_chat_redactor_fail_closed_branches.py`.
   ⚠️ That guard's predecessor was **unfalsifiable**: it used `555-1234`, which Presidio does not
   recognise as a phone number, so it passed whether the cached path or the inline path ran — it
   asserted the hazard with a string that could not demonstrate it either way. Any test here that
@@ -124,7 +124,7 @@
 - **The `llm` detector is LOCAL-ONLY** (v0.10.0 §6.4): it sends unmasked text to find PII, so on a
   provider `is_local_provider` calls remote it makes no call, logs `llm_detector_skipped_remote`, counts
   `redaction_llm_detector_skipped_total{reason="remote_provider"}` and reports `llm` in `failures` (a
-  coverage gap, never a clean scan). Pinned by `tests/unit/test_llm_redaction_detector_local_only.py`.
+  coverage gap, never a clean scan). Pinned by `tests/unit/redaction/test_llm_redaction_detector_local_only.py`.
 - PII is detected and cached but **not** in `DEFAULT_REDACTION_CATEGORIES` (too aggressive on
   conversation); `ORGANIZATION` is excluded from default entities (spaCy over-tags acronyms).
 - Profanity and PII are **English-only** (`REDACTION_*_LANGUAGES`); unsupported languages come

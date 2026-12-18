@@ -44,7 +44,7 @@ The three `*-json` scenarios put the SHA-256 of the request's **system message**
 last 200) and `POST <root>/_mock/requests/clear` empties it — the root is `mock_llm_url` without its `/v1`. Clear it
 at the start of a test; the server is shared by the whole worker session.
 
-**CI needs no setup**: the subprocess fallback means `tests/unit/test_mock_llm_fixture.py`
+**CI needs no setup**: the subprocess fallback means `tests/unit/tooling/test_mock_llm_fixture.py`
 runs in the GitHub `backend-tests` job with no compose stack. Tests that need the
 *backend* to reach the mock must use `mock_llm_base_url_for_backend` and will skip
 in CI rather than fail.
@@ -106,7 +106,7 @@ can't be changed mid-pytest-module without breaking that module's own `ok`
 happy-path tests (all tests in the module share one mock-asr container,
 serialized via `xdist_group`). The mock's own scenario contract IS covered at
 the unit level against `GladiaProvider` directly, in
-`backend/tests/unit/test_gladia_provider.py`. A bash-driven harness (unlike a
+`backend/tests/unit/asr/test_gladia_provider.py`. A bash-driven harness (unlike a
 shared pytest module) can restart the container between phases —
 `scripts/release-tests/test-lite-mode.sh`'s negative-path phase does exactly
 that. Fixing the live-pipeline pytest gap remains follow-on work.

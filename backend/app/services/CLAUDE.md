@@ -35,7 +35,7 @@ Endpoints and tasks stay thin and call in here. Long design text lives in the `n
   reason in `details`. `audit/org_audit_view.py` resolves display names at read time, only inside the org.
 - **Holds** — `holds/hold_guard.py` is the ONE answer to "is this file held". Never read `MediaFile.legal_hold` to decide to
   destroy or restart a clock (`test_hold_guard_single_source.py`). A hold freezes content: writes refuse via
-  `api/hold_refusal.py`, tasks skip via `app/tasks/holds/hold_skip.py`; `tests/unit/test_hold_freeze_coverage.py` classifies
+  `api/hold_refusal.py`, tasks skip via `app/tasks/holds/hold_skip.py`; `tests/unit/holds/test_hold_freeze_coverage.py` classifies
   every write route and task.
 - **File availability** — `files/file_availability.py` is the ONE read rule (trashed, or quarantined where the platform role did
   not reach). Never filter the flags by hand (`test_file_availability_single_source.py`); erasure and purge must NOT use it.
@@ -86,7 +86,7 @@ Endpoints and tasks stay thin and call in here. Long design text lives in the `n
 - **`transcription/pipeline_plan.py` is the one decision point (#1224):** a PURE function (no DB) choosing detector, execution,
   queue and merge for each cell of the engine, deployment and timing matrix. Lite never plans a local detector; no forced alignment (a
   `timing == "none"` model is refused for every detector); voiceprints are never taken from a vendor. Pinned by
-  `tests/unit/test_pipeline_plan.py` and `test_pipeline_execution_matrix.py`. Do not re-open owner decisions.
+  `tests/unit/transcription/test_pipeline_plan.py` and `test_pipeline_execution_matrix.py`. Do not re-open owner decisions.
 - **Provenance (#1229): one writer, one reader.** Write ONLY via `files/file_provenance.record_stage(db, file_id, stage,
   **facts)` (one `jsonb_set` UPDATE, never read-modify-write; swallows its own DB error; refuses URLs and keys); read ONLY via
   `files/file_provenance_view.build_processing_steps`. `llm_facts` can resolve a hostname: call it outside a write session.

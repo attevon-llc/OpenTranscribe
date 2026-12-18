@@ -19,9 +19,9 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from tests.unit._migration_detection import assert_detected_at_or_after
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import assert_detected_at_or_after
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v502_lowercase_user_emails"
 DOWN_REVISION = "v501_drop_redundant_media_file_indexes"

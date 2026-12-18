@@ -118,7 +118,7 @@ WHITELIST = (
     # attribute (including the constructor's); nothing of ours calls it by name.
     _._stamp_text_digest,
     # [extension-seam] The Python half of the segmented-archive key contract: the engine writes the keys (Rust twin), the API only parses and lists them, but the cross-language golden test pins this builder.
-    # [test-observation] backend/tests/docker_ops.py loads scripts/lib/compose_labels.py with importlib and
+    # [test-observation] backend/tests/fixtures/docker_ops.py loads scripts/lib/compose_labels.py with importlib and
     # calls ``module.blank_label_args`` (no static import for vulture to see); its other caller,
     # the image-parity script of the release gate, was retired when the release gate began running the built legs.
     _.blank_label_args,

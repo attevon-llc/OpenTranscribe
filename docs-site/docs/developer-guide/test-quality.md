@@ -26,7 +26,7 @@ python3 scripts/test/analyze-test-timing.py <junit.xml> [--baseline baseline.xml
 | `permissive-status` | `assert code in (200, 403)` accepts success *and* authorization failure. One real case accepted `400` — literally "could not export" — in a super-admin export test. |
 | `conditional-only` | every assertion inside an `if` with no `else` is vacuous whenever the condition is false, and nothing reports it. |
 | `conditional-skip` | `if cond: <asserts> else: pytest.skip()` *looks* honest, but a guard that can never be true is a permanent skip. The only test of `GET /tasks/{task_id}` skipped on every run for 11 months this way, while the endpoint returned a hardcoded progress value. |
-| `no-assertion` | "it did not raise" is an assertion only when written as one — use `tests/helpers.does_not_raise`, whose reason string is mandatory. |
+| `no-assertion` | "it did not raise" is an assertion only when written as one — use `tests/fixtures/helpers.does_not_raise`, whose reason string is mandatory. |
 | `failure-masking` | `except ...: pytest.skip()` turns a *failure* into a *skip*, so a genuine regression reads as "skipped" forever. |
 | `mock-heavy` / `mock-only` | asserting mock wiring instead of behaviour. A client that built a perfect request and dropped the response passed nine such tests. |
 | `fixture-named-test` | a `@pytest.fixture` named `test_*` never runs as a test but corrupts every count of tests-without-assertions. |
@@ -85,7 +85,7 @@ Both cost a debugging cycle, and both make an auditor over-report by a third:
 
 ### The shell scripts are tested too
 
-`backend/tests/unit/test_shell_expansion_guards.py` asserts that every `$VAR` expansion in
+`backend/tests/unit/tooling/test_shell_expansion_guards.py` asserts that every `$VAR` expansion in
 `opentr.sh` and `scripts/lib/common.sh` is **defaulted** — `${VAR:-x}`, or `: "${VAR:=}"` in the
 `opentr.sh` prologue. Both scripts run under `set -uo pipefail`, so an unguarded optional
 `.env` variable is not a style nit: it is a hard abort. `common.sh` read a bare

@@ -37,7 +37,7 @@ Owner decisions it encodes (do not re-open): lite has no local transcription and
 speaker detection; Automatic with a text-only model detects speakers on this server (full only);
 **no forced alignment / wav2vec2** — a model with `timing == "none"` is refused for every speaker
 detector (`asr_no_timing_for_speakers`); voiceprints are never taken from a vendor. Every cell is
-pinned by `tests/unit/test_pipeline_plan.py` (full and lite tables). On lite a local
+pinned by `tests/unit/transcription/test_pipeline_plan.py` (full and lite tables). On lite a local
 detector is never planned to run: the cell keeps `engine: local` and its blocking issue but
 plans `execution: none` (no queue, no voiceprint step), and "this server" is refused even when
 transcription is local too (#1228). Consumers: the settings
@@ -45,7 +45,7 @@ PUT (409 on a NEW selection with a diarization-step error), the ASR-side switche
 (`services/asr_switch_plan`: diarization-step errors the switch introduces, and every
 transcription-step error), `GET /user-settings/pipeline`, and every pipeline
 stage (#1225: dispatch resolves it once and carries it in the chain context; what each cell
-then does is pinned by `tests/unit/test_pipeline_execution_matrix.py`).
+then does is pinned by `tests/unit/transcription/test_pipeline_execution_matrix.py`).
 
 ## Per-file processing provenance (#1229): one writer, one reader
 
@@ -56,7 +56,7 @@ where it ran. Steps: `transcription`, `diarization`, `voiceprints`, `summary`, `
 
 - **Write ONLY through `file_provenance.record_stage(db, file_id, stage, **facts)`.** It is one
   `UPDATE ... jsonb_set` statement (never read-modify-write: the LLM tasks finish concurrently
-  for one file; `tests/unit/test_file_provenance_record.py` holds a row lock to prove it) inside
+  for one file; `tests/unit/files/test_file_provenance_record.py` holds a row lock to prove it) inside
   a savepoint, and it logs and swallows a DB error so provenance can never fail the stage write
   it rides in. Unknown fact names raise `TypeError` (`base_url`, `api_key` are refused by
   construction); a URL-shaped value is dropped. `new_run=True` (the transcript save) starts a

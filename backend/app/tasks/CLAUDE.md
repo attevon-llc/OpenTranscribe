@@ -39,12 +39,12 @@ summarization, DB write and OpenSearch indexing, WebSocket notification.
   Worked example `speaker_attribute_task.py`. Detail and test pattern:
   `backend/app/tasks/jobs/notes/session-lifetime.md`.
 - **A fan-out message carries its own ids, never the run's whole set** (#1337: ~4,000 messages of
-  ~117 MB, Redis at 52 GB). `tests/unit/test_fanout_dispatch_payload_guard.py` fails on a violation.
+  ~117 MB, Redis at 52 GB). `tests/unit/tooling/test_fanout_dispatch_payload_guard.py` fails on a violation.
 - **A stage that completes a processing step records it** in its own write session through
   `services/files/file_provenance.record_stage` (or a `record_*` wrapper); a new or replacement stage
-  keeps the call (`tests/unit/test_file_provenance_hooks.py`).
+  keeps the call (`tests/unit/transcription/test_file_provenance_hooks.py`).
 - **Every progress frame names its sub-stage**: pass `stage=TranscriptionStage.X` to every
-  `send_progress_notification` call (`tests/unit/test_transcription_stage_wire.py`).
+  `send_progress_notification` call (`tests/unit/notifications/test_transcription_stage_wire.py`).
 - **Post-transcript per-file tasks report through `services/files/post_processing_status.py`**
   (`@tracks_post_processing`), never an ad-hoc event; a task that did nothing returns `skipped`, not `success`.
 - **A WebSocket event naming a `MediaFile` goes through
@@ -54,12 +54,12 @@ summarization, DB write and OpenSearch indexing, WebSocket notification.
   `backend/app/tasks/jobs/notes/task-conventions.md`.
 - **Every registered task needs a `task_routes` entry** (or an `INTENTIONALLY_UNROUTED_TASKS` entry with a
   reason); `task_create_missing_queues=False`. **Never put `queue=` in a task decorator**: it silently
-  overrides `task_routes` (`tests/unit/test_task_routes_complete.py`).
+  overrides `task_routes` (`tests/unit/core/test_task_routes_complete.py`).
 - ⚠️ **A valid route is not a drained route, and `--lite` is where they diverge.** The lite overlay scales
   both `gpu` consumers to zero, so anything pinned to `gpu` there is published into a dead queue with no
   error (#865, #584). Tasks that prefer a GPU but work without one go through `queues.gpu_preferred_queue()`
   (`GPU_PREFERRED_TASKS`); lite has no local transcription or speaker detection (#1228), dispatch refuses
-  it. `tests/unit/test_lite_mode_queue_consumers.py` derives the lite consumer set from the compose files.
+  it. `tests/unit/transcription/test_lite_mode_queue_consumers.py` derives the lite consumer set from the compose files.
 - ⚠️ **Not every worker runs `--pool=threads`** (#631). Five services are PREFORK, so
   `worker_process_init` fires per forked child. **Anything added to
   `core/celery_worker_lifecycle.py:init_worker_process` runs inside a fork against
@@ -98,5 +98,5 @@ summarization, DB write and OpenSearch indexing, WebSocket notification.
 ## Checks
 
 `scripts/guards/audit-session-lifetime.py` (`--selftest` after touching a detector);
-`tests/unit/test_task_routes_complete.py`; `tests/unit/test_ws_event_quarantine_discipline.py`;
-`tests/unit/test_fanout_dispatch_payload_guard.py`; `tests/unit/test_post_processing_status.py`.
+`tests/unit/core/test_task_routes_complete.py`; `tests/unit/tooling/test_ws_event_quarantine_discipline.py`;
+`tests/unit/tooling/test_fanout_dispatch_payload_guard.py`; `tests/unit/speakers/test_post_processing_status.py`.

@@ -25,7 +25,7 @@ self-register?":
   never `local_enabled`. The break-glass chain completing is the point: an operator who disabled
   local auth while the IdP was misconfigured, and lost the break-glass password, has no other way
   back into the super_admin-gated auth config (issue #910; pinned by
-  `tests/unit/test_identity_source_policy.py` and over HTTP by
+  `tests/unit/auth/test_identity_source_policy.py` and over HTTP by
   `tests/api/test_local_auth_disabled_surface.py`). `/token` and the invitation routes are NOT
   gated: LDAP signs in through `/token`, and invitations also provision external-IdP accounts.
 - The super_admin exemption is load-bearing: auth configuration is super_admin-gated. Enforced in

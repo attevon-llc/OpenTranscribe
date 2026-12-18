@@ -25,7 +25,7 @@ What matters when you are writing a test here:
     `redaction/spans.py` is a mutation target *for*.
   - `assert some_local` where the local is an `or` chain → assert the value you mean.
   - only `mock.assert_called_once_with(...)` → assert real state as well. See
-    `unit/test_dispatch.py`: it patched `update_media_file_status`/`update_task_status`/
+    `unit/transcription/test_dispatch.py`: it patched `update_media_file_status`/`update_task_status`/
     `send_error_notification` — **the effects `on_pipeline_error` exists to produce** — so a
     handler that left a file `processing` forever kept 13 of 15 tests green. It now creates real
     `MediaFile`/`Task` rows and asserts on them, patching only `session_scope` (the handler
@@ -39,6 +39,6 @@ What matters when you are writing a test here:
   finding is gone — **fails the run**: fix a test, delete its line. Never widen an assertion to
   clear a finding.
 - **Run `python3 scripts/guards/audit-tests.py --selftest` after touching a detector**, and give any
-  new one a must-fire *and* a must-stay-clean fixture. `unit/test_audit_tests_selftest.py` runs
+  new one a must-fire *and* a must-stay-clean fixture. `unit/tooling/test_audit_tests_selftest.py` runs
   the `--selftest` cases under pytest (the count is printed by `--selftest`) for the same reason: a detector that matches nothing reports zero
   findings, which is indistinguishable from a clean suite.

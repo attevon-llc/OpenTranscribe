@@ -26,9 +26,9 @@ visible. `access_filter_clause` ANDs it into the ACL, so every chunk-plane reade
 `file_availability.unavailable_list_exempt(bypass)` (search hits, counts, facets, suggestions,
 summary plane, gallery transcript filter). Chat never passes it. Every speaker kNN body calls
 `availability_field.exclude_unavailable_clause()` with no exemption
-(`tests/unit/test_knn_bodies_exclude_unavailable.py` guards new ones): matching and suggestions
+(`tests/unit/tooling/test_knn_bodies_exclude_unavailable.py` guards new ones): matching and suggestions
 are not review surfaces. Writers stamp the value from the row
-(`file_availability.index_availability`; `tests/unit/test_index_writers_stamp_availability.py`),
+(`file_availability.index_availability`; `tests/unit/opensearch_service/test_index_writers_stamp_availability.py`),
 and `trash_service` / `takedown_service` rewrite it in place through
 `availability_stamp.restamp` (update_by_query, `refresh=True`, value read from the row); a
 failure converges via `search.availability_reconcile` (dispatched on failure, once per boot, and

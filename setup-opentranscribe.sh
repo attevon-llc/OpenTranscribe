@@ -62,7 +62,7 @@ fi
 
 # Fallback definitions: this script is standalone and scripts/lib/common.sh may be absent or
 # older. Identical bodies to common.sh's ot_is_valid_hostname() / ot_detect_lan_ip();
-# common.sh's win when present. Pinned by backend/tests/unit/test_lan_install_scripts.py.
+# common.sh's win when present. Pinned by backend/tests/unit/tooling/test_lan_install_scripts.py.
 if ! declare -F ot_is_valid_hostname >/dev/null 2>&1; then
     ot_is_valid_hostname() {
         local name="${1:-}"
@@ -1268,7 +1268,7 @@ _create_engine_secret() {
 
 # The live-session token key pair (issue #69): a private PEM for the API container and the public half
 # for the engine, created once and never printed. Same algorithm as scripts/lib/live_keys.sh, which this
-# standalone script cannot source (backend/tests/unit/test_live_keys_script.py runs all copies). Missing
+# standalone script cannot source (backend/tests/unit/tooling/test_live_keys_script.py runs all copies). Missing
 # openssl only leaves live transcription unavailable; every other service starts.
 _create_live_keys() {
     local key="${OT_LIVE_KEY_FILE:-./secrets/ot_live_token_key}" dir kid

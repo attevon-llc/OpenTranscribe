@@ -21,7 +21,7 @@ from app.services.llm.llm_service import LLMConfig
 from app.services.llm.llm_service import LLMProvider
 from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_stream import LLMStreamEvent
-from tests.llm_stream_helpers import drain
+from tests.fixtures.llm_stream_helpers import drain
 
 
 def _body(prompt: int, completion: int) -> dict[str, Any]:

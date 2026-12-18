@@ -24,7 +24,7 @@ from app.services.ingest_artifacts import index_mapping as digest_mapping
 from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
-from tests.run_identity import RUN_TOKEN
+from tests.fixtures.run_identity import RUN_TOKEN
 
 MARK = RUN_TOKEN[:8]
 SPEAKER = f"Zzyzx-{MARK}"

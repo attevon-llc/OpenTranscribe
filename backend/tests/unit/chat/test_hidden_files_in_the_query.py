@@ -25,7 +25,7 @@ from app.services.chat.settings import ChatSettings
 from app.services.search import chunk_retrieval
 from app.services.search import hybrid_search_service as hss
 from app.services.search import search_infra
-from tests import state_resets
+from tests.fixtures import state_resets
 from tests.fixtures.space_handles import original_space
 
 pytestmark = pytest.mark.unit

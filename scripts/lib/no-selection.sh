@@ -1,7 +1,7 @@
 #!/bin/bash
 # Evidence runs (the gate, the release test stage) must run EVERYTHING. Sourced by
 # run-integration-tests.sh and run-dev-tests.sh. This file is the one place the selection flags
-# are named; backend/tests/unit/test_release_path_never_selects.py scans every other
+# are named; backend/tests/unit/tooling/test_release_path_never_selects.py scans every other
 # release-path script for them.
 
 # -p no:<name> deactivates a plugin by name (pytest docs, "Deactivating / unregistering a

@@ -53,7 +53,7 @@ beginning a new transaction on a newly checked-out connection — measured with
 Every turn leaked one such backend until the GC reached the connection. It has its own short
 session now.
 
-`tests/unit/test_chat_session_phases.py` drives the real `stream_reply` and asserts zero live
+`tests/unit/chat/test_chat_session_phases.py` drives the real `stream_reply` and asserts zero live
 sessions at each slow stage — with a control asserting masking still OPENS one (from the factory
 it is handed), because "zero sessions everywhere" is also satisfied by deleting the session and
 failing closed on every chunk. The same pairing is in `test_chat_redactor.py`

@@ -147,7 +147,7 @@ def test_count_is_scoped_to_the_caller_and_optionally_one_file(
     reaching OpenSearch, so a made-up uuid 404s rather than reaching the engine
     at all — see ``test_search_count_quarantine.py`` for that behaviour.
     """
-    from tests.user_owned_rows import make_media_file
+    from tests.fixtures.user_owned_rows import make_media_file
 
     engine = _StandInEngine(total=1)
     index_patch, infra_patch = _standin_count_engine(engine)

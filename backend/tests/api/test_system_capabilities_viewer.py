@@ -33,7 +33,7 @@ from app.core.capabilities import PLATFORM_OVERLAY_KEYS
 from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
 from app.core.config import settings
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 
 URL = "/api/system/capabilities"
 ALL_DENIED = dict.fromkeys(COMMUNITY_CAPABILITIES, False)

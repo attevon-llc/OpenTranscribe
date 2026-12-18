@@ -16,7 +16,7 @@ coverage live here:
 
 The former ``answer_correctness`` tests are gone WITH the measure: the reference-based axis is
 the label judge in ``harness/answer_judge.py`` now (its unit tests live in
-``tests/unit/test_answer_judge.py``), and this file covers only what the subprocess tier still
+``tests/unit/tooling/test_answer_judge.py``), and this file covers only what the subprocess tier still
 owns — reference-free faithfulness.
 """
 

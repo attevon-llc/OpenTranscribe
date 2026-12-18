@@ -14,7 +14,7 @@ import pytest
 
 from app.models.user_media_source import UserMediaSource
 from app.utils.encryption import encrypt_api_key
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_public_dns
 
 
 @pytest.fixture(autouse=True)
@@ -471,7 +471,7 @@ class TestMediaSourceHostnameValidation:
     resolving to a private address (in a container or cluster) or for not resolving at
     all, rather than by the first-label blocklist that used to sit in the schema and
     let ``169.254.169.254`` straight through. The address-class cases live in
-    ``unit/test_media_source_ssrf.py``; these pin the HTTP contract.
+    ``unit/media_sources/test_media_source_ssrf.py``; these pin the HTTP contract.
     """
 
     def test_bare_hostname_rejected(self, client, normal_user, user_token_headers):

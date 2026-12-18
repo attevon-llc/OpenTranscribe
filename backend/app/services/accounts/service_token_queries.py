@@ -1,6 +1,6 @@
 """SQL behind service tokens and service accounts (issue #1393). None of these commit.
 
-Every function names the index it relies on; ``tests/unit/test_service_token_query_plans.py``
+Every function names the index it relies on; ``tests/unit/accounts/test_service_token_query_plans.py``
 reads the plans. The service decides the unit of work.
 """
 

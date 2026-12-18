@@ -33,7 +33,7 @@ from app.auth.direct_auth import create_access_token
 from app.auth.provider_registry import ExternalIdentity
 from app.auth.provider_registry import register_verifier
 from app.core.config import settings
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 from tests.unit.auth_dependencies._helpers import PROVIDER
 from tests.unit.auth_dependencies._helpers import _persist_user
 from tests.unit.auth_dependencies._helpers import _real_request

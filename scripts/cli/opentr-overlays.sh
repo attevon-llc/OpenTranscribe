@@ -287,7 +287,7 @@ add_shared_stack_overlays() {
     # (issue #661 E5). No isolation dispatch needed: the overlay declares neither `ports:`
     # nor `container_name:`, only a driver override for the already project-namespaced
     # `pipeline_scratch` volume — see the --fresh aux-isolation exemption comment in
-    # backend/tests/unit/test_opentr_fresh_aux_isolation.py.
+    # backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py.
     if [ -n "$WITH_SCRATCH_TMPFS_FLAG" ]; then
         if [ -f "deploy/compose/docker-compose.scratch-tmpfs.yml" ]; then
             COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.scratch-tmpfs.yml"

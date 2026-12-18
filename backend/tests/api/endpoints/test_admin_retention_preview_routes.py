@@ -2,8 +2,8 @@
 
 ``GET /api/admin/settings/retention-config/preview`` and
 ``POST .../run`` had **no functional coverage**:
-``unit/test_retention_cleanup_task.py`` covers the Celery task and
-``unit/test_route_has_a_caller.py`` only asserts the paths exist. The eligibility
+``unit/files/test_retention_cleanup_task.py`` covers the Celery task and
+``unit/startup/test_route_has_a_caller.py`` only asserts the paths exist. The eligibility
 query the operator makes their delete decision from was never executed over HTTP.
 (The config GET/PUT/status half lives in ``test_admin_retention_routes.py``.)
 

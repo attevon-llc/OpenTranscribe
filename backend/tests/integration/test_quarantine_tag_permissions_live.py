@@ -1,6 +1,6 @@
 """A real storage identity without ``s3:PutObjectTagging`` is reported, not shrugged off.
 
-Live counterpart of ``unit/test_media_revocation.py`` and ``unit/test_media_revocation_probe.py``: instead of a fake raising
+Live counterpart of ``unit/storage/test_media_revocation.py`` and ``unit/takedown/test_media_revocation_probe.py``: instead of a fake raising
 ``AccessDenied``, this provisions a REAL MinIO service account whose inline policy grants
 everything the app needs to store media and read tags but NOT ``s3:PutObjectTagging`` (the
 IAM role the cloud team ran on staging), and points the production code at it.

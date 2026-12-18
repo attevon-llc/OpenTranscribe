@@ -23,7 +23,7 @@ SENSITIVE_KEYS = {
 #: A visible "requires restart" badge is an acceptable outcome. A control that
 #: saves with a success toast and enforces nothing is not — so a key belongs
 #: here only when the value is genuinely frozen before any request runs, and
-#: the reason is recorded next to it. ``tests/unit/test_auth_config_has_readers``
+#: the reason is recorded next to it. ``tests/unit/auth/test_auth_config_has_readers``
 #: enforces the membership in both directions.
 #:
 #: * ``jwt_*`` — read at **import time** by ``app/api/cookies.py`` to compute

@@ -16,7 +16,7 @@ each name has exactly one home.
 
 The paths an extension may rely on are now listed in
 `backend/tests/fixtures/extension_surface.txt` and checked on every test run by
-`backend/tests/unit/test_extension_import_surface.py`. A future move of a listed name fails that
+`backend/tests/unit/auth/test_extension_import_surface.py`. A future move of a listed name fails that
 test until the seam version is bumped and the move is recorded in the release's
 downstream-changes document. If an extension imports a core name that is not on the list, ask
 for it to be added rather than relying on it silently.
@@ -58,7 +58,7 @@ Differences from the removed issuer:
   `alg` says the same thing.
 - The signing algorithm is `settings.JWT_ALGORITHM`, as before.
 
-Covered by `backend/tests/unit/test_access_token_extra_claims.py`.
+Covered by `backend/tests/unit/auth/test_access_token_extra_claims.py`.
 
 ## 2. Adoption checklist
 

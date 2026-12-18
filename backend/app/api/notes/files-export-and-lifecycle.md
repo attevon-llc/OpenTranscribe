@@ -98,7 +98,7 @@ is gone). Do not re-add an orphan counter. `files/management.py` also enforces a
 
 ## Lifecycle gate: `get_current_active_user`, never `get_current_user` (#431)
 
-`tests/unit/test_lifecycle_gate_coverage.py` walks every route's real dependency tree.
+`tests/unit/startup/test_lifecycle_gate_coverage.py` walks every route's real dependency tree.
 `get_current_user` answers "is this credential valid?"; the lifecycle gate (deactivated,
 unapproved, rejected, expired, `must_change_password`, unacknowledged banner) lives only in
 `get_current_active_user`, so depending on the credential layer opts a route out of all of it.

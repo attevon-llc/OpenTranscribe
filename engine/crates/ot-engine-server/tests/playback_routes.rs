@@ -112,7 +112,7 @@ fn open_body(file: &str) -> serde_json::Value {
 }
 
 /// The body the backend sends for an upload that never chose an audio track
-/// (`SessionSpec.audio_stream_index` is `None`): `backend/tests/unit/test_engine_playback_contract.py`
+/// (`SessionSpec.audio_stream_index` is `None`): `backend/tests/unit/engine_client/test_engine_playback_contract.py`
 /// asserts it builds exactly this file, so the two sides cannot drift apart again.
 fn backend_default_track_body() -> serde_json::Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))

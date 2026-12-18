@@ -86,7 +86,7 @@ the conversation's own pinned recordings, else the project's, else empty.
 explicitly-resolved-but-empty file list means "match nothing". A project that
 pins no recordings must therefore leave the scope *empty* rather than substitute
 an empty `file_uuids` list — do the latter and every answer in that project
-reports no relevant excerpts. `tests/unit/test_chat_project_scope.py` pins it.
+reports no relevant excerpts. `tests/unit/chat/test_chat_project_scope.py` pins it.
 Speakers are a separate axis and survive inheriting the project's recordings.
 
 ## Per-request setting layers

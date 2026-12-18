@@ -20,7 +20,7 @@ import uuid
 import pytest
 from fastapi import status
 
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_public_dns
 
 _BASE = "/api/user-settings"
 

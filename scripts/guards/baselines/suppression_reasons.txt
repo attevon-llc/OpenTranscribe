@@ -1,7 +1,7 @@
 fmt::backend/app/api/endpoints/privacy/privacy_rights.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::backend/app/core/local_asr_catalog.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::backend/app/scripts/scale_dataset/build.py	4	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-fmt::backend/app/scripts/scale_dataset/cli.py	8	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
+fmt::backend/app/scripts/scale_dataset/cli.py	7	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::backend/app/scripts/scale_dataset/clone_file.py	9	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::backend/app/scripts/scale_dataset/clone_user.py	11	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::backend/app/scripts/scale_dataset/export_seed.py	4	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

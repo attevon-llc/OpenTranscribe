@@ -2,7 +2,7 @@
 
 The query review only needed the core and governance tables. The concurrent-user load test
 (``scripts/perf/load/``) also opens comment threads, filters the gallery by the person's own
-tags and draws the waveform, so this adds those rows with the same rules as ``pg_synthetic``:
+tags and draws the waveform, so this adds those rows with the same rules as ``pg_synthetic_queries``:
 one deterministic ``INSERT ... SELECT FROM generate_series`` (or one ``UPDATE``) per table,
 values derived from the seed id and the series index, never ``random()`` or ``now()``.
 """
@@ -25,14 +25,14 @@ from app.models.media import Comment
 from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
-from app.scripts.scale_dataset.pg_synthetic import ClaimLedger
-from app.scripts.scale_dataset.pg_synthetic import Shape
-from app.scripts.scale_dataset.pg_synthetic import _claim_ids
-from app.scripts.scale_dataset.pg_synthetic import _file_user_id
-from app.scripts.scale_dataset.pg_synthetic import _fill
-from app.scripts.scale_dataset.pg_synthetic import _h
-from app.scripts.scale_dataset.pg_synthetic import _table
-from app.scripts.scale_dataset.pg_synthetic import _uuid
+from app.scripts.scale_dataset.pg_synthetic_queries import ClaimLedger
+from app.scripts.scale_dataset.pg_synthetic_queries import Shape
+from app.scripts.scale_dataset.pg_synthetic_queries import _claim_ids
+from app.scripts.scale_dataset.pg_synthetic_queries import _file_user_id
+from app.scripts.scale_dataset.pg_synthetic_queries import _fill
+from app.scripts.scale_dataset.pg_synthetic_queries import _h
+from app.scripts.scale_dataset.pg_synthetic_queries import _table
+from app.scripts.scale_dataset.pg_synthetic_queries import _uuid
 
 _ANCHOR = "timestamptz '2026-01-01 00:00:00+00'"
 #: The ``samples`` the load test asks the waveform route for; the cache key is ``waveform_<n>``.

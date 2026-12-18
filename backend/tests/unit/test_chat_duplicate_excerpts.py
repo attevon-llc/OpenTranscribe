@@ -41,22 +41,16 @@ SEGMENTS = [
 ]
 
 
-class _Query:
-    """The ``query().filter().order_by().all()`` chain ``expand_one`` reads segments with."""
-
-    def filter(self, *_: Any) -> _Query:
-        return self
-
-    def order_by(self, *_: Any) -> _Query:
-        return self
+class _Rows:
+    """What ``db.scalars(...)`` returns for the segment read ``expand_one`` makes."""
 
     def all(self) -> list[SimpleNamespace]:
         return list(SEGMENTS)
 
 
 class _Db:
-    def query(self, *_: Any) -> _Query:
-        return _Query()
+    def scalars(self, *_: Any) -> _Rows:
+        return _Rows()
 
 
 def _hit(index: int, content: str, start: float, end: float, *, file_uuid: str = FILE) -> ChunkHit:

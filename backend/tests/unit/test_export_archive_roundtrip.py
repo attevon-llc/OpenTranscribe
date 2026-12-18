@@ -20,9 +20,9 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.core.privacy_defaults import NOTICE_EU_ART9_EXPLICIT_CONSENT
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.schemas.transcript_export_v2 import TranscriptExportV2
 from app.services.privacy.export import archive_schema as schema

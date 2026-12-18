@@ -28,9 +28,9 @@ from datetime import timedelta
 import pytest
 from fastapi import HTTPException
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.transcription.error_categorization_service import INPUT_ERROR_REASONS
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.services.transcription.error_categorization_service import UserErrorReason

@@ -9,6 +9,7 @@
 # tests/unit/test_runtime_role_least_privilege.py enforces both.
 #
 # Declares no container_name, ports or volumes, so it needs no --fresh re-pinning.
+---
 services:
   # The migrate step runs the role reconcile at the end of every migration, so it needs the
   # app role's name and password as well as the owner credentials it already has.

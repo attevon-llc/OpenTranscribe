@@ -6,7 +6,7 @@ from typing import Any
 
 import requests
 
-from app.services.storage.minio_service import upload_file
+from app.services.storage.objects import upload_file
 from app.utils.bounded_transfer import TransferBudget
 from app.utils.bounded_transfer import iter_bounded
 from app.utils.url_validation import pinned_requests_session

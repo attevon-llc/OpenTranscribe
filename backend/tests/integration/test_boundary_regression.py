@@ -136,16 +136,20 @@ def _discover_fixtures() -> list[Path]:
 # ──────────────────────────────────────────────────────────────────────────────
 
 
+def test_fixtures_are_committed() -> None:
+    """An empty fixture directory would make the regression test below collect zero cases."""
+    assert _discover_fixtures(), "no *.rawinfer.json fixtures present in fixtures/boundary/"
+
+
 @pytest.mark.parametrize(
     "fixture_path",
-    _discover_fixtures()
-    or [pytest.param(None, marks=pytest.mark.skip(reason="no fixtures committed"))],
+    _discover_fixtures(),
     # Name each case after its fixture. Since #520 there is more than one backend
     # under test, and a bare `fixture_path1 FAILED` does not say whether PyAnnote or
     # speakrs regressed — which is the first thing you need to know.
-    ids=lambda p: p.name.removesuffix(".rawinfer.json") if p is not None else "none",
+    ids=lambda p: p.name.removesuffix(".rawinfer.json"),
 )
-def test_fixture_regression(fixture_path: Path | None, tmp_path: Path) -> None:
+def test_fixture_regression(fixture_path: Path, tmp_path: Path) -> None:
     """Replay a frozen GPU fixture through CPU finalize + smoothing; assert no regression.
 
     A sibling ``<name>.baseline.json`` (``{"off": {...}, "on": {...}}``) and a
@@ -153,17 +157,6 @@ def test_fixture_regression(fixture_path: Path | None, tmp_path: Path) -> None:
     Asserts: ON WSER reduces or holds vs the frozen OFF baseline, ON introduces zero
     bleed islands, and collar-0 DER is unchanged by smoothing.
     """
-    if fixture_path is None:
-        # _discover_fixtures() already makes this a VISIBLE skip (a pytest.mark.skip
-        # parametrize case), never a silent pass — but assert that explicitly so the
-        # intent survives a future refactor of the parametrize wiring (issue #669).
-        assert not _discover_fixtures(), (
-            "fixture_path is None but fixtures ARE present on disk — the parametrize "
-            "wiring is broken and this test is skipping when it should be running"
-        )
-        pytest.skip("no *.rawinfer.json fixtures present in fixtures/boundary/")
-    assert fixture_path is not None  # narrow Path | None for the type checker
-
     from scripts.boundary_replay import replay_assigned
 
     ref_path = fixture_path.with_name(

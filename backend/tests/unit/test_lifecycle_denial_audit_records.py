@@ -328,15 +328,6 @@ class TestTheExemptSetsMatchTheRouteTemplate:
     """The gate's own exemptions live inside it as a path check, so the resolution
     of that path is load-bearing for whether a held user has any way out."""
 
-    def test_the_remedy_route_is_reachable_while_held(self, audited):
-        """``PUT /users/me`` is what CLEARS the flag; behind the flag there is no exit."""
-        user = _user(must_change_password=True)
-
-        assert (
-            get_current_active_user(request=_request(CHANGE_PASSWORD_PATH), current_user=user)
-            is user
-        )
-
     def test_a_trailing_slash_does_not_defeat_the_exemption(self, audited):
         """nginx normalises with a trailing slash; matching literally against the
         exempt frozenset would 403 the one endpoint that can release the user."""

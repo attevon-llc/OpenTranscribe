@@ -61,7 +61,7 @@ def indexing_task_states(file_uuids: list[str], *, engine=None) -> dict[str, Ind
 
     from app.db.base import SessionLocal
     from app.models.media import MediaFile
-    from app.models.media import Task
+    from app.models.task import Task
 
     states: dict[str, IndexingState] = {}
     db = Session(engine) if engine is not None else SessionLocal()

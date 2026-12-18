@@ -63,16 +63,8 @@ SUBJECT_FILES=(
     printf '%s\n' "${SUBJECT_FILES[@]}"; exit 0
 }
 
-pass=0
-fail=0
-ok() {
-    echo "  ok   - $1"
-    pass=$((pass + 1))
-}
-bad() {
-    echo "  FAIL - $1"
-    fail=$((fail + 1))
-}
+# shellcheck source=scripts/lib/selftest.sh
+source "$REPO_ROOT/scripts/lib/selftest.sh"
 
 TMP_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TMP_ROOT"' EXIT
@@ -830,5 +822,5 @@ else
 fi
 
 echo ""
-echo "passed: $pass   failed: $fail"
-[ "$fail" -eq 0 ]
+echo "passed: $ST_PASS   failed: $ST_FAIL"
+[ "$ST_FAIL" -eq 0 ]

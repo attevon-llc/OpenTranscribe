@@ -31,6 +31,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LIB_DIR = REPO_ROOT / "scripts" / "release-tests" / "lib"
 MODEL_CACHE_LIB = LIB_DIR / "model-cache.sh"
@@ -195,7 +197,7 @@ def test_every_scenario_repairs_the_shared_cache(name: str) -> None:
     path = SCENARIOS[name]
     if not path.exists():
         pytest.skip(f"{name} not present in this checkout")
-    text = path.read_text(encoding="utf-8")
+    text = script_text(path)
 
     # test-upgrade.sh repairs it through mc_prepare_shared_cache (its persistent cache's whole
     # lifecycle, which tops up on every reuse; exercised below).
@@ -262,7 +264,7 @@ def test_live_cache_dir_from_the_main_checkout_is_its_own_models(tmp_path: Path)
 @pytest.mark.unit
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
 def test_every_scenario_resolves_the_live_cache_through_the_helper(name: str) -> None:
-    text = SCENARIOS[name].read_text(encoding="utf-8")
+    text = script_text(SCENARIOS[name])
 
     assert "/mnt/nvm/repos/transcribe-app/models" not in text, (
         f"{name} hardcodes one host's live cache instead of calling mc_live_cache_dir"
@@ -358,7 +360,7 @@ def test_require_engine_models_passes_a_verified_cache(tmp_path: Path) -> None:
 @pytest.mark.unit
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
 def test_every_scenario_checks_engine_models_before_starting(name: str) -> None:
-    text = SCENARIOS[name].read_text(encoding="utf-8")
+    text = script_text(SCENARIOS[name])
     assert "mc_require_engine_models " in text or "mc_prepare_shared_cache " in text, (
         f"{name} must fail fast on unprovisioned engine models, not after its transcription wait"
     )

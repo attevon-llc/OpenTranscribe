@@ -195,9 +195,7 @@ def scope_speaker_digest_hits(
     if not file_uuids or not speaker_names:
         return DigestScopeHits([], dict(empty_coverage))
 
-    from app.models.file_facts import FileFacts
-    from app.models.media import MediaFile
-    from app.services.files.file_availability import available_pred
+    from app.services.chat.chat_evidence_queries import scope_map_rows
     from app.services.search.chunk_retrieval import ChunkHit
     from app.utils.speaker_labels import UNKNOWN_SPEAKER_LABELS
 
@@ -211,18 +209,8 @@ def scope_speaker_digest_hits(
     # identical filter regardless of which hit it is masking.
     speaker_filter = " | ".join(sorted(requested))
 
-    columns: list[Any] = [MediaFile.id, MediaFile.uuid, MediaFile.title, FileFacts.digest]
-    if use_summaries:
-        columns += [FileFacts.source_fingerprint, MediaFile.summary_status, MediaFile.summary_data]
-
     try:
-        rows = (
-            db.query(*columns)
-            .outerjoin(FileFacts, FileFacts.media_file_id == MediaFile.id)
-            .filter(MediaFile.uuid.in_(list(file_uuids)))
-            .filter(available_pred())
-            .all()
-        )
+        rows = scope_map_rows(db, file_uuids, use_summaries=use_summaries)
     except Exception:  # a missing map degrades the answer, never breaks it
         logger.exception("Could not read file_facts for the speaker scope map")
         return DigestScopeHits([], dict(empty_coverage))

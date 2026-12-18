@@ -41,6 +41,7 @@ import pytest
 
 from tests.fixtures.compose_tree import compose_files
 from tests.fixtures.compose_tree import copy_compose_files
+from tests.unit._shell_extract import script_text
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RELEASE_TESTS = REPO_ROOT / "scripts" / "release-tests"
@@ -65,7 +66,7 @@ _PER_FILE_CALL = re.compile(r'\bcp_inject_labels\s+"')
 def _uncommented(path: Path) -> list[tuple[int, str]]:
     return [
         (n, line)
-        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        for n, line in enumerate(script_text(path).splitlines(), 1)
         if not line.lstrip().startswith("#")
     ]
 

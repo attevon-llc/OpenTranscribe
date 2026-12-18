@@ -29,6 +29,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 UPGRADE = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
 
@@ -39,7 +41,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def _stage_rollback_body() -> str:
-    text = UPGRADE.read_text(encoding="utf-8")
+    text = script_text(UPGRADE)
     match = re.search(r"^phase_13_stage_rollback_tree\(\) \{(?P<body>.*?)^\}", text, re.S | re.M)
     assert match, "phase_13_stage_rollback_tree has moved or been renamed; re-point this guard"
     return match.group("body")
@@ -101,7 +103,7 @@ def test_cpu_mode_actively_removes_the_gpu_overlay():
 
 def _phase_15_region() -> str:
     """The restore-verification region, located by R-6 itself rather than by line number."""
-    text = UPGRADE.read_text(encoding="utf-8")
+    text = script_text(UPGRADE)
     anchor = text.index("R-6: no post-FROM-migration table survives")
     return text[max(0, anchor - 4000) : anchor + 2000]
 
@@ -117,7 +119,7 @@ def test_the_restored_table_list_is_actually_written():
         sort: cannot read: .../snapshots/restored/tables.txt: No such file or directory
         PASS  R-6: no post-FROM-migration table survives the restore
     """
-    text = UPGRADE.read_text(encoding="utf-8")
+    text = script_text(UPGRADE)
     writes = re.findall(
         r'dbs_table_list[^\n]*>\s*"\$TEST_ROOT/snapshots/restored/tables\.txt"', text
     )

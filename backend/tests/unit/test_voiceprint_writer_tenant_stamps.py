@@ -159,7 +159,7 @@ def test_the_index_rebuild_carries_each_documents_organization_through(
 def test_a_prepared_file_carries_the_organization_of_its_media_file_row(
     privacy_world, normal_user, monkeypatch, in_org
 ):
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.tasks.embeddings import migration_pipeline
     from tests.fixtures.speaker_cleanup_seams import make_speaker
 
@@ -175,7 +175,7 @@ def test_a_prepared_file_carries_the_organization_of_its_media_file_row(
     monkeypatch.setattr(migration_pipeline, "session_scope", lambda: _session_of(privacy_world.db))
     fake_storage = MagicMock()
     fake_storage.presigned_get_object.return_value = "https://storage.invalid/audio"
-    monkeypatch.setattr("app.services.storage.minio_service.minio_client", fake_storage)
+    monkeypatch.setattr("app.services.storage.client.minio_client", fake_storage)
 
     prepared = migration_pipeline.prepare_file(str(media_file.uuid))
 

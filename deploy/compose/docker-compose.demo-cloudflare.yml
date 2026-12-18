@@ -10,6 +10,7 @@
 #
 # nginx/cloudflare-real-ip.conf is a pinned snapshot of Cloudflare's published ranges, refreshed
 # with scripts/ops/demo/refresh-cloudflare-ips.sh. Docs: Operations > Public demo.
+---
 services:
   nginx:
     volumes:

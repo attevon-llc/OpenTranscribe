@@ -279,7 +279,7 @@ def finish_hold_change(
     platform's release uses (``takedown_service.release_file``). The event itself was committed
     with the hold (:func:`record_hold_change`); a sink outage only delays it.
     """
-    from app.services.storage.minio_service import set_object_legal_hold
+    from app.services.storage.object_controls import set_object_legal_hold
 
     for path in change.lock_paths:
         set_object_legal_hold(path, True)

@@ -27,9 +27,9 @@ from app.core.exceptions import DomainError
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.organization import Organization
 from app.models.sharing import CollectionShare
+from app.models.transcript_segment import TranscriptSegment
 from app.services.access.delete_permissions import DELETE_FORBIDDEN_DETAIL
 from app.services.access.delete_permissions import get_deletable_file
 from app.services.access.permission_service import PermissionService

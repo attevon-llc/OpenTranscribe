@@ -28,9 +28,9 @@ from fixtures.media_rows import grant_collection
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.chat.retrieval import retrieve_context
 from app.services.chat.settings import ChatSettings
 from tests.fixtures.chunks_plane import point_chunks_plane

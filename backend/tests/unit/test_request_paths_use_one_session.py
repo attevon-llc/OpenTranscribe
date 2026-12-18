@@ -78,7 +78,7 @@ SANCTIONED: dict[str, str] = {
         "handler closes the request session before returning it, so no pooled connection is "
         "held while the body streams."
     ),
-    "app.api.websockets::_authenticate_in_session": (
+    "app.api.websockets.handshake::_authenticate_in_session": (
         "A WebSocket has no request-scoped session (no get_db); authentication reads in one "
         "short session and releases it before the socket is served."
     ),

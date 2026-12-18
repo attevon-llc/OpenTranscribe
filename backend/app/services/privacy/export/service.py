@@ -94,7 +94,7 @@ def download_link(export: PrivacyExport, *, now: datetime | None = None) -> Down
     Raises:
         ExportError: ``export_not_ready`` (409) unless the archive is ``ready`` and unexpired.
     """
-    from app.services.storage import minio_service
+    import app.services.storage.presigned as presigned_minio_service
 
     moment = now or datetime.now(UTC)
     if (
@@ -104,7 +104,7 @@ def download_link(export: PrivacyExport, *, now: datetime | None = None) -> Down
         or export.expires_at <= moment
     ):
         raise ExportError("export_not_ready")
-    url = minio_service.get_presigned_download_url(
+    url = presigned_minio_service.get_presigned_download_url(
         str(export.object_key),
         download_filename=f"opentranscribe-export-{export.uuid}.zip",
         content_type=ARCHIVE_CONTENT_TYPE,

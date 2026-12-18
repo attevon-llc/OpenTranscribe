@@ -37,10 +37,10 @@ _FORMULA = ("=", "+", "-", "@", "\t", "\r", "\n")
 @pytest.fixture(autouse=True)
 def _no_side_effects(monkeypatch):
     monkeypatch.setattr("app.services.chat.retrieval_cache.bump_corpus_version", MagicMock())
-    from app.services.storage.minio_service import QuarantineTagWrite
+    from app.services.storage.object_controls import QuarantineTagWrite
 
     monkeypatch.setattr(
-        "app.services.storage.minio_service.write_object_quarantine_tag",
+        "app.services.storage.object_controls.write_object_quarantine_tag",
         MagicMock(return_value=QuarantineTagWrite("applied")),
     )
     monkeypatch.setattr(
@@ -49,7 +49,7 @@ def _no_side_effects(monkeypatch):
     monkeypatch.setattr(
         "app.services.takedown.media_revocation_cache.remove_cache_copies", lambda *_a, **_k: []
     )
-    monkeypatch.setattr("app.services.storage.minio_service.set_object_legal_hold", MagicMock())
+    monkeypatch.setattr("app.services.storage.object_controls.set_object_legal_hold", MagicMock())
 
 
 def _file(db, owner) -> MediaFile:

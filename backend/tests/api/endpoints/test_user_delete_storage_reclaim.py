@@ -35,7 +35,7 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
-from app.services.storage.minio_service import minio_client
+from app.services.storage.client import minio_client
 
 S3_LIVE = os.environ.get("SKIP_S3", "True").lower() != "true"
 
@@ -253,7 +253,7 @@ def test_a_storage_failure_is_reported_and_does_not_silently_pass(
     import logging
 
     import app.services.files.file_cleanup_service as fcs
-    import app.services.storage.minio_service as minio_mod
+    import app.services.storage.objects as objects_minio_service
 
     fuuid = uuid_pkg.uuid4()
     failing_key = f"tests/issue695/{fuuid}/orig.bin"
@@ -267,14 +267,14 @@ def test_a_storage_failure_is_reported_and_does_not_silently_pass(
 
     monkeypatch.setattr(fcs, "_cleanup_opensearch_for_file", _spy_opensearch)
 
-    real_delete_file = minio_mod.delete_file
+    real_delete_file = objects_minio_service.delete_file
 
     def _boom(object_name: str):
         if object_name == failing_key:
             raise RuntimeError(f"simulated MinIO outage for {object_name}")
         return real_delete_file(object_name)
 
-    monkeypatch.setattr(minio_mod, "delete_file", _boom)
+    monkeypatch.setattr(objects_minio_service, "delete_file", _boom)
 
     from app.services.accounts import account_security_service as acct_module
 
@@ -326,10 +326,10 @@ def test_a_user_with_no_files_still_deletes_cleanly(
     pass every other test here while quietly deleting unrelated objects that happen to
     share the account's user-id-keyed prefix.
     """
-    import app.services.storage.minio_service as minio_mod
+    import app.services.storage.objects as objects_minio_service
 
     calls: list[str] = []
-    monkeypatch.setattr(minio_mod, "delete_file", lambda path: calls.append(path))
+    monkeypatch.setattr(objects_minio_service, "delete_file", lambda path: calls.append(path))
 
     response = client.delete(f"/api/admin/users/{normal_user.uuid}", headers=admin_token_headers)
     assert response.status_code == status.HTTP_200_OK, response.text
@@ -347,7 +347,7 @@ def test_the_objects_are_removed_only_after_the_rows_are_committed(
     made the row-delete durable, only that the code path calls ``commit()`` before it
     calls ``delete_file()``.
     """
-    import app.services.storage.minio_service as minio_mod
+    import app.services.storage.objects as objects_minio_service
 
     fuuid = uuid_pkg.uuid4()
     key = f"tests/issue695/{fuuid}/orig.bin"
@@ -364,7 +364,7 @@ def test_the_objects_are_removed_only_after_the_rows_are_committed(
         order.append(f"delete:{path}")
 
     monkeypatch.setattr(db_session, "commit", _commit_spy)
-    monkeypatch.setattr(minio_mod, "delete_file", _delete_spy)
+    monkeypatch.setattr(objects_minio_service, "delete_file", _delete_spy)
 
     response = client.delete(f"/api/admin/users/{normal_user.uuid}", headers=admin_token_headers)
     assert response.status_code == status.HTTP_200_OK, response.text

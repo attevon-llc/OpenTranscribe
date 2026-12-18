@@ -27,11 +27,16 @@ from sqlalchemy import func
 from sqlalchemy import or_
 from sqlalchemy import select
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.services.search import index_retry
+from app.services.search.index_retry_queries import SEARCH_INDEXING_TASK_TYPE
+from app.services.search.index_retry_queries import count_awaiting_index
+from app.services.search.index_retry_queries import files_awaiting_reindex
+from app.services.search.index_retry_queries import latest_index_status
+from app.services.search.index_retry_queries import never_attempted
 
 pytestmark = pytest.mark.unit
 
@@ -104,7 +109,7 @@ def _old_latest():
         select(Task.status)
         .where(
             Task.media_file_id == MediaFile.id,
-            Task.task_type == index_retry.SEARCH_INDEXING_TASK_TYPE,
+            Task.task_type == SEARCH_INDEXING_TASK_TYPE,
         )
         .order_by(func.coalesce(Task.updated_at, Task.created_at).desc(), Task.created_at.desc())
         .limit(1)
@@ -127,7 +132,7 @@ def _old_count(db):
         .filter(
             or_(
                 latest.in_(("failed", "pending", "in_progress")),
-                index_retry._never_attempted(latest),
+                never_attempted(latest, index_retry._lookback_cutoff()),
             )
         )
         .scalar()
@@ -138,7 +143,7 @@ def _old_find(db, limit):
     latest = _old_latest()
     rows = (
         _old_base(db, MediaFile.id, MediaFile.uuid, MediaFile.user_id)
-        .filter(or_(latest == "failed", index_retry._never_attempted(latest)))
+        .filter(or_(latest == "failed", never_attempted(latest, index_retry._lookback_cutoff())))
         .order_by(MediaFile.id)
         .limit(limit)
         .all()
@@ -175,8 +180,12 @@ def _plans(db, call) -> list[dict]:
     [
         lambda db: index_retry.count_files_awaiting_index(db),
         lambda db: index_retry.find_files_awaiting_reindex(db, limit=100),
+        lambda db: count_awaiting_index(db, never_attempted_since=index_retry._lookback_cutoff()),
+        lambda db: files_awaiting_reindex(
+            db, limit=100, never_attempted_since=index_retry._lookback_cutoff()
+        ),
     ],
-    ids=["count", "find"],
+    ids=["count", "find", "count_awaiting_index", "files_awaiting_reindex"],
 )
 def test_the_plan_has_no_per_file_subplan(db_session, normal_user, call):
     _matrix(db_session, normal_user)
@@ -186,3 +195,12 @@ def test_the_plan_has_no_per_file_subplan(db_session, normal_user, call):
 
     assert not [subplans(plan) for plan in plans if subplans(plan)], [render(p) for p in plans]
     assert any(subplans(plan) for plan in control)  # control: the detector can fire
+
+
+def test_the_latest_row_is_one_distinct_on_pass_not_a_correlated_subquery():
+    from sqlalchemy.dialects import postgresql
+
+    sql = str(latest_index_status().compile(dialect=postgresql.dialect()))
+
+    assert "DISTINCT ON (task.media_file_id)" in sql
+    assert "media_file" not in sql.replace("task.media_file_id", "")  # not correlated to media_file

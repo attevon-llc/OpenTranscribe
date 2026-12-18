@@ -35,13 +35,13 @@ from urllib3.exceptions import HTTPError as Urllib3HTTPError
 from app.core import stage_timing
 from app.core.celery import celery_app
 from app.core.config import settings
+from app.core.enums import FileStatus
 from app.core.enums import TranscriptionStage
 from app.core.env import env_bool
 from app.core.queues import CeleryQueues
 from app.core.queues import GPUPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.services.accounts.user_queries import get_user_by_id
 from app.services.diarization.engine_provider import EngineDiarizationProvider
 from app.services.diarization.rediarize_queries import recorded_asr_provider
@@ -52,8 +52,8 @@ from app.services.jobs.task_status import update_task_status
 from app.services.media.temp_audio_probe import temp_audio_available
 from app.services.privacy.gates import gender_allowed
 from app.services.privacy.gates import voiceprints_allowed
-from app.services.storage.minio_service import cleanup_temp_audio
-from app.services.storage.minio_service import download_temp_audio
+from app.services.storage.temp_audio import cleanup_temp_audio
+from app.services.storage.temp_audio import download_temp_audio
 from app.services.transcripts.segment_task_queries import file_segments_in_order
 from app.utils import benchmark_timing
 from app.utils.task_utils import update_media_file_status
@@ -145,7 +145,7 @@ def _prepare_audio(
     directly; (2) the preprocessed MinIO-temp WAV; (3) a WAV the engine decodes from the
     original in MinIO.
     """
-    from app.services.storage.minio_service import get_internal_presigned_url
+    from app.services.storage.presigned import get_internal_presigned_url
     from app.tasks.transcription.audio_processor import write_wav
     from app.utils import scratch_volume
 

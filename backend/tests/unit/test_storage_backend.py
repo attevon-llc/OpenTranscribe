@@ -307,7 +307,7 @@ def test_cors_failure_never_raises(s3_backend, monkeypatch):
 def test_minio_service_client_honours_storage_backend_at_import(run_in_clean_process):
     """``minio_service.minio_client`` is built once at import — prove the env reaches it."""
     code = (
-        "from app.services.storage.minio_service import minio_client\n"
+        "from app.services.storage.client import minio_client\n"
         "b = minio_client._base_url\n"
         "print(f'{b._url.geturl()}|{b._virtual_style_flag}|{b.region}')\n"
     )

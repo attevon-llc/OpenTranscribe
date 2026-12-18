@@ -18,7 +18,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.api import websockets as ws_module
+import app.api.websockets.connection_manager as connection_manager_websockets
+import app.api.websockets.endpoint as endpoint_websockets
+import app.api.websockets.handshake as handshake_websockets
+import app.api.websockets.redis_bridge as redis_bridge_websockets
 from app.auth.session import InMemoryStore
 from app.auth.token_service import USER_REVOCATION_EPOCH_PREFIX
 from app.auth.token_service import TokenService
@@ -36,7 +39,7 @@ def isolated_revocation(monkeypatch: Any) -> TokenService:
     """A ``TokenService`` on a private in-memory store, wired into the WebSocket module."""
     service = TokenService()
     service._store = InMemoryStore()
-    monkeypatch.setattr(ws_module, "token_service", service)
+    monkeypatch.setattr(handshake_websockets, "token_service", service)
     monkeypatch.setattr(settings, "TOKEN_REVOCATION_ENABLED", True)
     return service
 
@@ -61,11 +64,13 @@ def ws_test_client(db_session: Session, monkeypatch: Any) -> Iterator[TestClient
         with session_lock:
             yield db_session
 
-    monkeypatch.setattr(ws_module, "session_scope", _test_session_scope)
-    monkeypatch.setattr(ws_module, "setup_redis", lambda: None)
-    monkeypatch.setattr(ws_module, "manager", ws_module.ConnectionManager())
+    monkeypatch.setattr(handshake_websockets, "session_scope", _test_session_scope)
+    monkeypatch.setattr(redis_bridge_websockets, "setup_redis", lambda: None)
+    monkeypatch.setattr(
+        connection_manager_websockets, "manager", connection_manager_websockets.ConnectionManager()
+    )
     app = FastAPI()
-    app.add_api_websocket_route("/ws", ws_module.websocket_endpoint)
+    app.add_api_websocket_route("/ws", endpoint_websockets.websocket_endpoint)
     with TestClient(app) as client:
         yield client
 

@@ -13,7 +13,7 @@ so keep heavy imports lazy.
   (`format_timestamp_simple`, `format_srt_timestamp`). Display-level formatting of durations /
   status / sizes belongs to `services/formatting_service.py`.
 - `websocket_notify.py` — `send_ws_event(user_id, type, data)` is the raw, quarantine-blind
-  primitive: it publishes to Redis and `api/websockets.py` fans out to the connected sockets,
+  primitive: it publishes to Redis and `api/websockets/` fans out to the connected sockets,
   with no notion of whether the payload names a taken-down file. **Anything that identifies a
   `MediaFile`** (filename, title, thumbnail, a speaker tied to a recording) must go through
   `send_ws_event_for_file(user_id, type, data, *, file_id=… | file_uuid=… | file_uuids=…)`

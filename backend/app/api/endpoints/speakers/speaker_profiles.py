@@ -70,7 +70,7 @@ def _owner_names_for_shared(
 
 def _profile_avatar_url(profile: SpeakerProfile, bypass: PlatformBypass) -> str | None:
     """Presigned avatar URL for ``profile``, or ``None`` when absent or unavailable."""
-    from app.services.storage.minio_service import get_file_url
+    from app.services.storage.presigned import get_file_url
 
     avatar_url = None
     if profile.avatar_path:

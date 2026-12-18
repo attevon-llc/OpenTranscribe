@@ -25,7 +25,7 @@ import pytest
 from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 
 
 @pytest.fixture

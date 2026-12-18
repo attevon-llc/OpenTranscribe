@@ -113,13 +113,8 @@ def _segment(text: str, redactions: list[dict]):
 
 def _chunk_db(organization_id):
     db = MagicMock()
-    scan_q = MagicMock()
-    scan_q.filter.return_value.first.return_value = _scan_row(organization_id)
-    seg_q = MagicMock()
-    seg_q.filter.return_value.order_by.return_value.all.return_value = [
-        _segment(CONTENT, [_PHONE_SPAN])
-    ]
-    db.query.side_effect = [scan_q, seg_q]
+    db.execute.return_value.first.return_value = _scan_row(organization_id)
+    db.scalars.return_value.all.return_value = [_segment(CONTENT, [_PHONE_SPAN])]
     return db
 
 
@@ -144,26 +139,28 @@ def _digest_db(sentence_reads, *, scan=None, kinds=None):
     reads = list(sentence_reads)
     scan = _scan_row() if scan is None else scan
 
-    def _query(*targets):
-        key = " ".join(str(t) for t in targets)
+    def _execute(statement):
+        key = str(statement)
         result = MagicMock()
         if "redaction_status" in key:
             if isinstance(scan, Exception):
-                result.filter.side_effect = scan
-            else:
-                result.filter.return_value.first.return_value = scan
-        elif "digest" in key:
-            result.filter.return_value.all.return_value = [(5, digest)]
+                raise scan
+            result.all.return_value = [scan]
         else:
-            read = reads.pop(0)
-            if isinstance(read, Exception):
-                result.filter.side_effect = read
-            else:
-                result.filter.return_value.order_by.return_value.all.return_value = read
+            result.all.return_value = [(5, digest)]
+        return result
+
+    def _scalars(statement):
+        result = MagicMock()
+        read = reads.pop(0)
+        if isinstance(read, Exception):
+            raise read
+        result.all.return_value = read
         return result
 
     db = MagicMock()
-    db.query.side_effect = _query
+    db.execute.side_effect = _execute
+    db.scalars.side_effect = _scalars
     return db
 
 
@@ -303,7 +300,7 @@ def test_a_chunk_whose_gather_raises_is_withheld_whole():
     """A chunk fails closed WHOLE, and the failed gather counts as "masking applies":
     the requester's permissive policy alone must not pass it through."""
     db = MagicMock()
-    db.query.side_effect = RuntimeError("scan probe failed")
+    db.execute.side_effect = RuntimeError("scan probe failed")
     with patch(_RESOLVE, side_effect=lambda *_a, **_k: _permissive()):
         masked = mask_chunks(_factory(db), [_chunk()], user_id=REQUESTER_ID)
 

@@ -28,19 +28,19 @@ from app.core.config import settings
 from app.core.exceptions import StorageError
 from app.core.exceptions import StorageUnavailableError
 from app.db.session_utils import session_scope
-from app.models.speaker import SpeakerProfile
-from app.models.user import User
+from app.services.accounts import user_queries
+from app.services.privacy import export_collect_queries
 from app.services.privacy import export_queries
 from app.services.privacy.export import builder
 from app.services.privacy.export import service
 from app.services.privacy.export.archive_schema import as_scope
 from app.services.privacy.export.collect import ExportTarget
 from app.services.privacy.export.writer import ExportTooLargeError
-from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
-from app.services.storage.minio_service import delete_file
-from app.services.storage.minio_service import ensure_bucket_exists
-from app.services.storage.minio_service import minio_client
-from app.services.storage.minio_service import storage_failure
+from app.services.storage.client import minio_client
+from app.services.storage.errors import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.errors import storage_failure
+from app.services.storage.objects import delete_file
+from app.services.storage.objects import ensure_bucket_exists
 
 logger = logging.getLogger(__name__)
 
@@ -51,10 +51,10 @@ def _claim(export_uuid: str) -> tuple[int, ExportTarget, int] | None:
         row = export_queries.get_by_uuid(db, uuid_pkg.UUID(export_uuid))
         if row is None or row.status not in ("pending", "running"):
             return None
-        user = db.get(User, row.user_id)
+        user = user_queries.get_user_by_id(db, row.user_id)
         profile_uuid: str | None = None
         if row.speaker_profile_id is not None:
-            profile = db.get(SpeakerProfile, row.speaker_profile_id)
+            profile = export_collect_queries.profile_by_id(db, row.speaker_profile_id)
             profile_uuid = str(profile.uuid) if profile is not None else None
         if user is None or (row.scope == "profile" and profile_uuid is None):
             export_queries.mark_failed(db, int(row.id), "subject_gone")

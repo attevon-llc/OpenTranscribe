@@ -25,6 +25,7 @@
 # The NAS bind mounts in deploy/compose/docker-compose.nas.yml are NOT loaded here, so the
 # production dataset is completely isolated from these runs.
 
+---
 services:
   # Build backend image from local source — no live source mounts so the branch
   # used at build time is frozen into the image.

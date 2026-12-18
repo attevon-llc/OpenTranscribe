@@ -213,7 +213,7 @@ def test_every_plane_names_a_voiceprint_matched_speaker():
 def test_the_segment_formatter_applies_the_rule_when_no_status_was_stamped(db_session, normal_user):
     """``format_transcript_segment`` falls back to resolving the speaker itself when the
     persisted ``resolved_display_name`` is empty -- it must carry the provenance too."""
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.files.formatting_service import FormattingService
 
     def resolve(source):
@@ -259,7 +259,7 @@ def test_the_reindex_writer_reads_the_provenance_column(db_session, normal_user)
     """``reindex_task`` batch-fetches speaker COLUMNS, so a column left out of that select
     reaches the resolver as 'unknown source'. Drive the real batch fetch: an LLM speaker
     stays on the placeholder and a voiceprint speaker is named."""
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.tasks.search import reindex_task
     from tests.fixtures.speaker_cleanup_seams import make_speaker
 
@@ -523,7 +523,7 @@ def backfill_world(db_session, normal_user, speaker_os_seams, monkeypatch):
 
 
 def _with_segment(db, user, **speaker_kwargs):
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     media_file, speaker = _file_and_speakers(db, user, **speaker_kwargs)
     db.add(

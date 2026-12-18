@@ -22,7 +22,7 @@ from celery.app.task import Task
 import app.utils.task_secret_handoff as handoff
 from app.api.endpoints.files.url_video_import import _dispatch_url_video_task
 from app.core.constants.jobs import TASK_SECRET_HANDOFF_TTL_SECONDS
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.services.media_sources.protected_media_types import MediaCredentials
 from app.services.media_sources.protected_media_types import MediaRequest

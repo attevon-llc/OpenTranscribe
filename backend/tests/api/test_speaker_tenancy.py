@@ -314,7 +314,7 @@ def test_profile_listing_shows_only_the_active_tenant(client, world, org_name, i
     with _acting_as(w.alice, w.org(org_name)):
         resp = client.get(f"{PROF}/profiles")
     assert resp.status_code == 200, resp.text
-    listed = {row["uuid"] for row in resp.json()}
+    listed = {row["uuid"] for row in resp.json()["items"]}
     assert (str(w.a_profile.uuid) in listed) is in_scope
 
 

@@ -15,13 +15,13 @@ from app.api.endpoints.files.reprocess_clear import clear_selective_data
 from app.api.endpoints.files.reprocess_dispatch import dispatch_selective_tasks
 from app.api.endpoints.files.reprocess_dispatch import start_reprocessing_task
 from app.api.hold_refusal import refuse_reprocess_if_held
+from app.core.enums import FileStatus
 from app.core.exceptions import ASRConfigurationError
 from app.core.exceptions import DomainError
 from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.legal.processing_gate import require_processing_allowed_for_file
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass

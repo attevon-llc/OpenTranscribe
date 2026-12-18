@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import status
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.prompt import UserSetting
 from app.models.system_settings import SystemSettings

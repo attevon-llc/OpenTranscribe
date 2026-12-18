@@ -9,12 +9,12 @@ variable.
 import pytest
 
 from app.engine_client import media
-from app.services.storage.minio_service import get_internal_presigned_url as real_signer
+from app.services.storage.presigned import get_internal_presigned_url as real_signer
 
 _PROBE = """
 import pytest
 from app.engine_client import media
-from app.services.storage.minio_service import get_internal_presigned_url as real_signer
+from app.services.storage.presigned import get_internal_presigned_url as real_signer
 
 
 def test_unmarked_is_stubbed():

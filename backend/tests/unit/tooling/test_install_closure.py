@@ -311,3 +311,44 @@ def test_an_unlisted_image_without_a_digest_is_refused():
     assert not _allowed("busybox:latest", {"davidamacey/opentranscribe-backend"})
     assert _allowed("busybox@sha256:" + "0" * 64, set())
     assert _allowed("postgres:17.12-alpine", {"postgres"})
+
+
+# Closure 4 (XL-4, row 23, F5): a builder that pins the images it saves to OT_IMAGE_TAG must pin
+# the packaged compose file to the same tag, or the package asks for images it never loaded.
+WINDOWS_BUILDER = "scripts/build/build-windows-installer.sh"
+#: builder -> lane that fixes it. SH-1 moves the loop into scripts/lib/offline-common.sh.
+TAG_SYNC_KNOWN_DRIFT = {WINDOWS_BUILDER: "SH-1"}
+
+
+def tag_sync_gaps(text: str) -> list[str]:
+    """Application repositories a builder saves with ``OT_IMAGE_TAG`` but never rewrites in compose."""
+    saved = re.findall(
+        r'"davidamacey/(opentranscribe-[a-z0-9-]+):\$\{OT_IMAGE_TAG:-latest\}"', text
+    )
+    loop = re.search(r"for repo in ([^;\n]+)(?:;|\n)\s*do\s*\n\s*sed -i[^\n]*OT_IMAGE_TAG", text)
+    rewritten = set(loop.group(1).split()) if loop else set()
+    return sorted(set(saved) - rewritten)
+
+
+def test_every_builder_syncs_the_packaged_compose_to_the_saved_image_tag():
+    assert tag_sync_gaps(_linux_builder_text()) == [], "the Linux builder is the control"
+    found = {
+        builder
+        for builder in (OFFLINE_BUILDER, WINDOWS_BUILDER)
+        if tag_sync_gaps((ROOT / builder).read_text(encoding="utf-8"))
+    }
+    assert found == set(TAG_SYNC_KNOWN_DRIFT), (
+        "a builder fixed or newly broken: update TAG_SYNC_KNOWN_DRIFT (it can only shrink)"
+    )
+
+
+def _linux_builder_text() -> str:
+    return (ROOT / OFFLINE_BUILDER).read_text(encoding="utf-8")
+
+
+def test_a_builder_that_drops_the_tag_sync_loop_is_reported():
+    text = _linux_builder_text()
+    assert tag_sync_gaps(text) == []
+    planted = text.replace('sed -i "s|davidamacey/${repo}', 'true "s|davidamacey/${repo}')
+    assert planted != text
+    assert tag_sync_gaps(planted) != []

@@ -28,11 +28,11 @@ from unittest.mock import patch
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.core.task_config import TaskRecoveryConfig
 from app.core.task_liveness import INFRA_REQUEUES_KEY
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.task_recovery_service import TaskRecoveryService
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.utils.error_classification import ErrorCategory
@@ -474,7 +474,7 @@ def test_the_pipeline_errback_leaves_a_replaced_run_alone(
     db_session.commit()
     cleaned: list[str] = []
     monkeypatch.setattr(
-        "app.services.storage.minio_service.cleanup_temp_audio", lambda uuid_: cleaned.append(uuid_)
+        "app.services.storage.temp_audio.cleanup_temp_audio", lambda uuid_: cleaned.append(uuid_)
     )
 
     pipeline_error.on_pipeline_error(str(media_file.uuid), old.id)

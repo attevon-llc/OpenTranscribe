@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
+import app.services.storage.client as client_minio_service
 from app.core import env
 from app.services.media_sources.media_source_resolution import MediaSourceResolver
-from app.services.storage import minio_service
 
 
 def _set(monkeypatch: pytest.MonkeyPatch, name: str, value: str | None) -> None:
@@ -30,9 +30,9 @@ def test_mediacms_verify_ssl_env_fallback(monkeypatch, value, expected):
 @pytest.mark.unit
 def test_ssl_cert_file_overrides_certifi_bundle(monkeypatch):
     monkeypatch.setenv("SSL_CERT_FILE", "/etc/ssl/custom.pem")
-    assert minio_service._ca_bundle_path() == "/etc/ssl/custom.pem"
+    assert client_minio_service._ca_bundle_path() == "/etc/ssl/custom.pem"
     monkeypatch.delenv("SSL_CERT_FILE")
-    assert minio_service._ca_bundle_path().endswith(".pem")
+    assert client_minio_service._ca_bundle_path().endswith(".pem")
 
 
 @pytest.mark.unit

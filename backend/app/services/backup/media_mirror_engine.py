@@ -130,7 +130,7 @@ class FolderDestination:
 
     def copy(self, obj: SourceObject) -> None:
         from app.core.config import settings
-        from app.services.storage.minio_service import minio_client
+        from app.services.storage.client import minio_client
 
         dest = self.root / _safe_relative_key(obj.key)
         # fget_object creates parent dirs and downloads via a temp part-file +
@@ -169,7 +169,7 @@ class S3Destination:
 
     def copy(self, obj: SourceObject) -> None:
         from app.core.config import settings
-        from app.services.storage.minio_service import minio_client
+        from app.services.storage.client import minio_client
 
         response = minio_client.get_object(settings.MEDIA_BUCKET_NAME, obj.key)
         try:
@@ -185,7 +185,7 @@ class S3Destination:
 # =============================================================================
 def iter_source_objects(bucket: str) -> Iterator[SourceObject]:
     """Stream all objects in the source bucket (minio-py pages internally)."""
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     for obj in minio_client.list_objects(bucket, recursive=True):
         if obj.is_dir:

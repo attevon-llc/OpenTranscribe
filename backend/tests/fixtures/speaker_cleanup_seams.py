@@ -28,7 +28,7 @@ def cosine(u: list[float], v: list[float]) -> float:
 
 
 def make_file(db, user) -> Any:
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
 
     mf = MediaFile(

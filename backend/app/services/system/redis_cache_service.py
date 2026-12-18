@@ -227,7 +227,7 @@ class RedisCacheService:
         Redis pub/sub channel so the frontend can refresh stale data.
 
         Uses the same ``websocket_notifications`` channel that the
-        WebSocket subscriber in ``app.api.websockets`` listens on.
+        WebSocket subscriber in ``app.api.websockets.redis_bridge`` listens on.
         """
         client = self.redis
         if client is None:

@@ -8,10 +8,10 @@ from minio.error import MinioException
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.core.media_origin import has_media
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.jobs import file_job_queries
 from app.services.jobs.task_cancel import cancel_active_task
@@ -64,7 +64,7 @@ def media_object_is_resolvable(media_file: MediaFile) -> bool:
         # upload/streaming/thumbnail paths already read.
         return True
 
-    from app.services.storage.minio_service import object_exists_and_size
+    from app.services.storage.objects import object_exists_and_size
 
     try:
         return object_exists_and_size(str(storage_path)) is not None

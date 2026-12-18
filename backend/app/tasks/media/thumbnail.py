@@ -15,9 +15,9 @@ from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.media import media_task_queries as media_queries
 from app.services.media.thumbnail import generate_thumbnail_from_url
+from app.services.storage.errors import STORAGE_UNAVAILABLE_ERRORS
 from app.services.storage.minio_bucket_admin import MinIOService
-from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
-from app.services.storage.minio_service import upload_file
+from app.services.storage.objects import upload_file
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +123,7 @@ def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path:
                         f"Skipping thumbnail presign + notify for quarantined file {file_id}"
                     )
                 else:
-                    from app.services.storage.minio_service import get_file_url
+                    from app.services.storage.presigned import get_file_url
 
                     thumbnail_url = get_file_url(
                         thumbnail_storage_path, expires=settings.THUMBNAIL_URL_EXPIRE_SECONDS

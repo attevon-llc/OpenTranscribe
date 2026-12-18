@@ -48,7 +48,7 @@ from app.services.storage import storage_presign_identity
 if TYPE_CHECKING:
     from minio import Minio
 
-    from app.services.storage.minio_service import QuarantineTagWrite
+    from app.services.storage.object_controls import QuarantineTagWrite
 
 logger = logging.getLogger(__name__)
 
@@ -270,7 +270,7 @@ class MediaRevocationReport:
 
 
 def _client() -> Minio:
-    from app.services.storage.minio_service import get_takedown_client
+    from app.services.storage.client import get_takedown_client
 
     return get_takedown_client()
 
@@ -298,7 +298,7 @@ def resolve_enforcement() -> tuple[Enforcement, bool]:
         ``(enforcement, policy_read_denied)``. Never raises.
     """
     if storage_backend.is_native_s3():
-        from app.services.storage.minio_service import minio_client
+        from app.services.storage.client import minio_client
 
         state, code = storage_presign_identity.read_native_s3_revocation_policy(minio_client)
         if state == "enforced":
@@ -354,7 +354,7 @@ def revoke_media(
     Returns:
         The report. Never raises.
     """
-    from app.services.storage.minio_service import write_object_quarantine_tag
+    from app.services.storage.object_controls import write_object_quarantine_tag
     from app.services.takedown.media_revocation_cache import remove_cache_copies
 
     client = _client()
@@ -374,7 +374,7 @@ def revoke_media(
 
 
 def _untag_with_retry(key: str, client: Minio) -> QuarantineTagWrite:
-    from app.services.storage.minio_service import write_object_quarantine_tag
+    from app.services.storage.object_controls import write_object_quarantine_tag
 
     write = write_object_quarantine_tag(key, False, client=client)
     for _ in range(1, UNTAG_RETRIES):

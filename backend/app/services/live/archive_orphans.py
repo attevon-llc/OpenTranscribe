@@ -96,7 +96,7 @@ def _uuids(keys: Iterable[str], root: str) -> set[uuid_pkg.UUID]:
 def _names(root: str) -> list[str]:
     """One entry per file under ``<root>/`` (a non-recursive listing returns the prefixes)."""
     from app.core.config import settings
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     return [
         str(o.object_name)

@@ -57,7 +57,6 @@ StepResult = dict[str, Any]
 
 def expire_profiles(session_factory: SessionFactory, now: datetime) -> StepResult:
     """Step 1. Returns ``{"status", "expired", "errors"}`` (``status`` ``disabled`` when off)."""
-    from app.models.speaker import SpeakerProfile
     from app.services.system.system_settings_service import get_setting
     from app.services.system.system_settings_service import get_setting_int
 
@@ -79,16 +78,17 @@ def expire_profiles(session_factory: SessionFactory, now: datetime) -> StepResul
         ids = profile_privacy_queries.stale_profiles_batch(
             db, now - timedelta(days=days), None, BATCH, skip_erased=not deleting
         )
+        # One statement for the batch; each profile is then handled in its own session.
+        profiles = profile_privacy_queries.profiles_by_ids(db, ids)
     finally:
         db.close()
 
     expired = errors = skipped_held = 0
-    for profile_id in ids:
+    for detached in profiles:
+        profile_id = detached.id
         db = session_factory()
         try:
-            profile = db.get(SpeakerProfile, profile_id)
-            if profile is None:
-                continue
+            profile = db.merge(detached, load=False)
             if deleting:
                 profile_lifecycle.delete_profile(db, profile, actor=None, reason="retention")
             else:
@@ -130,29 +130,33 @@ def delete_expired_consent_records(session_factory: SessionFactory, now: datetim
 
 def expire_exports(session_factory: SessionFactory, now: datetime) -> StepResult:
     """Step 3: remove expired archives (verified) and fail jobs that lost their worker."""
-    from app.services.storage.minio_service import delete_file
+    from app.services.storage.objects import delete_file
 
     db = session_factory()
     try:
         due = export_queries.due_expiry_batch(db, now, BATCH)
     finally:
         db.close()
-    expired = errors = 0
+    gone: list[int] = []
+    errors = 0
     for export_id, object_key in due:
-        db = session_factory()
         try:
             # Every version of the object, and a raise when one survives: the row only says
             # ``expired`` once the archive really is gone.
             delete_file(str(object_key))
-            export_queries.mark_expired(db, int(export_id))
-            db.commit()
-            expired += 1
+            gone.append(int(export_id))
         except Exception:  # per-row isolation: one stuck archive must not stop the others
-            db.rollback()
             errors += 1
             logger.exception("privacy retention: export %s archive could not be removed", export_id)
-        finally:
-            db.close()
+    db = session_factory()
+    try:
+        expired = export_queries.mark_expired_batch(db, gone)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
     db = session_factory()
     try:

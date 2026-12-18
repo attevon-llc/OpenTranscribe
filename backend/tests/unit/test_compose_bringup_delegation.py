@@ -34,6 +34,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO_ROOT / "scripts"
 
@@ -130,9 +132,7 @@ def _script(rel: str) -> Path:
 
 def _code_lines(path: Path) -> list[str]:
     """Source lines with comments dropped — prose about a command is not a command."""
-    return [
-        line for line in path.read_text(encoding="utf-8").splitlines() if not _CODE_ONLY.match(line)
-    ]
+    return [line for line in script_text(path).splitlines() if not _CODE_ONLY.match(line)]
 
 
 def _names_a_compose_file(path: Path) -> list[str]:

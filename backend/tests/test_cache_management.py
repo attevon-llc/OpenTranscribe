@@ -33,9 +33,9 @@ def _stub_object_storage(monkeypatch):
     monkeypatch.setattr(MinIOService, "remove_lifecycle_rule", lambda self, *a, **k: None)
     monkeypatch.setattr(MinIOService, "delete_object", lambda self, b, k: None)
     # Module-level delete_file is imported lazily inside the cleanup helper.
-    import app.services.storage.minio_service as minio_mod
+    import app.services.storage.objects as objects_minio_service
 
-    monkeypatch.setattr(minio_mod, "delete_file", lambda path: None)
+    monkeypatch.setattr(objects_minio_service, "delete_file", lambda path: None)
 
 
 class TestDerivedCachePrefix:
@@ -400,7 +400,7 @@ class TestLegacyReclaim:
     """Upgrade reclaim removes pre-prefix root-level derived objects only."""
 
     def test_reclaim_deletes_only_root_level_objects(self, monkeypatch):
-        import app.services.storage.minio_service as minio_mod
+        import app.services.storage.client as client_minio_service
 
         class _Obj:
             def __init__(self, name):
@@ -426,12 +426,12 @@ class TestLegacyReclaim:
         # real network call (only a developer's local MinIO ever answered it). An unversioned
         # bucket takes the plain-delete path this test is about.
         monkeypatch.setattr(
-            minio_mod.minio_client,
+            client_minio_service.minio_client,
             "get_bucket_versioning",
             lambda bucket: SimpleNamespace(status=None),
         )
-        monkeypatch.setattr(minio_mod.minio_client, "list_objects", fake_list)
-        monkeypatch.setattr(minio_mod.minio_client, "remove_objects", fake_remove)
+        monkeypatch.setattr(client_minio_service.minio_client, "list_objects", fake_list)
+        monkeypatch.setattr(client_minio_service.minio_client, "remove_objects", fake_remove)
 
         count = cache_management_service.reclaim_legacy_derived_cache()
         assert count == 2

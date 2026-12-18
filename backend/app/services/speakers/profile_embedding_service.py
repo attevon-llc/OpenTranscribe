@@ -31,6 +31,8 @@ from app.services.privacy.policy import Decision
 from app.services.privacy.policy import declined_file_ids
 from app.services.privacy.policy import profile_decision
 from app.services.privacy.redact_view import PrivacyView
+from app.services.speakers import profile_embedding_queries
+from app.services.speakers.speaker_lookup_queries import profile_by_id
 from app.services.voiceprint_upgrade.vocab import VoiceState
 
 logger = logging.getLogger(__name__)
@@ -206,13 +208,8 @@ def _consenting_member_speakers(
     tenants never shapes the voiceprint (NULL-safe: personal profile <-> personal
     files) — and, per-file consent (#1356), never a voice from an opted-out file.
     """
-    speakers = (
-        db.query(Speaker)
-        .filter(
-            Speaker.profile_id == profile_id,
-            Speaker.media_file_id.in_(file_ids_in_scope(profile.organization_id)),
-        )
-        .all()
+    speakers = profile_embedding_queries.member_speakers_in_scope(
+        db, profile_id, file_ids_in_scope(profile.organization_id)
     )
     excluded = declined_file_ids(db, (s.media_file_id for s in speakers))
     return [s for s in speakers if s.media_file_id not in excluded]
@@ -245,17 +242,12 @@ def _write_profile_embedding_state(db: Session, profile_id: int, snapshot: Any) 
     deleted meanwhile leaves a document nothing owns; the caller clears it (this function
     holds a session, and the clear is OpenSearch work).
     """
-    updated = (
-        db.query(SpeakerProfile)
-        .filter(SpeakerProfile.id == profile_id)
-        .update(
-            {
-                SpeakerProfile.embedding_count: snapshot.embedding_count,
-                SpeakerProfile.last_embedding_update: snapshot.last_embedding_update,
-                SpeakerProfile.voice_state: snapshot.voice_state,
-            },
-            synchronize_session=False,
-        )
+    updated = profile_embedding_queries.write_embedding_state(
+        db,
+        profile_id,
+        embedding_count=snapshot.embedding_count,
+        last_embedding_update=snapshot.last_embedding_update,
+        voice_state=snapshot.voice_state,
     )
     db.commit()
     return updated != 0
@@ -285,7 +277,7 @@ class ProfileEmbeddingService:
         """
         try:
             # Get the profile
-            profile = db.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).first()
+            profile = profile_by_id(db, profile_id)
             if not profile:
                 logger.error(f"Profile {profile_id} not found")
                 return _not_recomputed(strict, f"profile {profile_id} not found")
@@ -387,9 +379,7 @@ class ProfileEmbeddingService:
         """
         try:
             # Get profile object to extract UUID
-            from app.models.speaker import SpeakerProfile
-
-            profile = db.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).first()
+            profile = profile_by_id(db, profile_id)
             if not profile:
                 logger.error(f"Profile {profile_id} not found")
                 return None

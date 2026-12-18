@@ -47,7 +47,8 @@ recreated), or `./opentr.sh stop` then `./opentr.sh start dev|prod` in a checkou
    ./opentranscribe.sh shell backend
    python -c "
    from app.db.base import SessionLocal
-   from app.models.media import MediaFile, FileStatus
+   from app.core.enums import FileStatus
+   from app.models.media import MediaFile
    db = SessionLocal()
    stuck = db.query(MediaFile).filter(
        MediaFile.status == FileStatus.PROCESSING

@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import pytest
 
+import app.services.storage.client as client_minio_service
+import app.services.storage.objects as objects_minio_service
+import app.services.storage.presigned as presigned_minio_service
 from app.core.exceptions import ResourceNotFoundError
 from app.core.media_origin import NO_MEDIA_PREFIX
 from app.core.media_origin import is_no_media_key
 from app.services.storage import minio_bucket_admin
-from app.services.storage import minio_service
 from app.services.storage import storage_presign_identity
 
 pytestmark = pytest.mark.unit
@@ -32,7 +34,7 @@ class _TripwireClient:
 @pytest.fixture(autouse=True)
 def tripwire(monkeypatch):
     client = _TripwireClient()
-    monkeypatch.setattr(minio_service, "minio_client", client)
+    monkeypatch.setattr(client_minio_service, "minio_client", client)
     monkeypatch.setattr(storage_presign_identity, "presign_client", lambda: client)
     return client
 
@@ -49,12 +51,12 @@ def test_the_sentinel_is_under_the_refused_prefix_and_a_real_key_is_not():
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: minio_service.download_file(SENTINEL),
-        lambda: minio_service.get_file_url(SENTINEL),
-        lambda: minio_service.get_presigned_download_url(SENTINEL),
-        lambda: minio_service.get_internal_presigned_url(SENTINEL),
-        lambda: minio_service.open_object_stream(SENTINEL),
-        lambda: minio_service.range_read(SENTINEL, 0, 16),
+        lambda: objects_minio_service.download_file(SENTINEL),
+        lambda: presigned_minio_service.get_file_url(SENTINEL),
+        lambda: presigned_minio_service.get_presigned_download_url(SENTINEL),
+        lambda: presigned_minio_service.get_internal_presigned_url(SENTINEL),
+        lambda: objects_minio_service.open_object_stream(SENTINEL),
+        lambda: objects_minio_service.range_read(SENTINEL, 0, 16),
         lambda: minio_bucket_admin.MinIOService().download_file(SENTINEL, "never-written.bin"),
         lambda: minio_bucket_admin.MinIOService().get_presigned_url("media", SENTINEL),
         lambda: minio_bucket_admin.MinIOService().get_object("media", SENTINEL),
@@ -81,4 +83,4 @@ def test_every_reader_refuses_the_sentinel_before_reaching_storage(call):
 def test_a_real_key_still_reaches_the_client(monkeypatch):
     """Control: the refusal is about the prefix, not about every key."""
     with pytest.raises(AssertionError, match="storage client was reached"):
-        minio_service.download_file("user_7/file_42/talk.mp3")
+        objects_minio_service.download_file("user_7/file_42/talk.mp3")

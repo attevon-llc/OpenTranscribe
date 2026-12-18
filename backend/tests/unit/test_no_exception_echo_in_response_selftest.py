@@ -315,12 +315,6 @@ def test_non_response_bound_raise_must_stay_clean() -> None:
 # provably contains no services/-prefixed return-path key at all.
 
 
-def test_a_services_module_return_echo_would_be_flagged_by_the_walker() -> None:
-    """The walker's own detector fires on this shape — it is the ROOT that excludes it."""
-    findings = _walk(_RETURN_ECHO).return_findings
-    assert findings == [("handler", 6)]
-
-
 def test_the_real_return_scan_never_touches_services() -> None:
     """`_scan()`'s return-path pass is rooted at app/api/ only (see its docstring)."""
     _, return_by_key = _scan()

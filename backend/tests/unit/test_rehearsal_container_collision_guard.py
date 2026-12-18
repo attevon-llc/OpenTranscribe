@@ -43,6 +43,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 GUARDRAILS = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails.sh"
 COMPOSE = REPO_ROOT / "docker-compose.yml"
@@ -577,7 +579,10 @@ def test_scenario_guards_use_the_derived_names_not_a_prefix_filter(script):
     ``gr_colliding_container_names``. (The version-mismatch scan of a running stack in
     ``test-upgrade.sh`` filters by image and is exempt.)
     """
-    guard = (REPO_ROOT / "scripts" / "release-tests" / script).read_text()
+    tests_dir = REPO_ROOT / "scripts" / "release-tests"
+    # fresh-install and lite-mode share the guard in lib/scenario.sh.
+    shared = script != "test-upgrade.sh"
+    guard = script_text(tests_dir / ("lib/scenario.sh" if shared else script))
     offenders = [
         line.strip()
         for line in guard.splitlines()

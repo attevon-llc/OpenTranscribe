@@ -1,6 +1,16 @@
 <script context="module" lang="ts">
   import { formatDateTime } from '$lib/utils/formatting';
   import { taskStatusLabel } from '$lib/fileStatus/statusLabel';
+  export const YOUTUBE_REGISTRY_NAMES = [
+    'YOUTUBE_DOWNLOAD_RATE_LIMIT',
+    'YOUTUBE_PLAYLIST_STAGGER_ENABLED',
+    'YOUTUBE_PLAYLIST_STAGGER_INCREMENT',
+    'YOUTUBE_PLAYLIST_STAGGER_MAX_SECONDS',
+    'YOUTUBE_PLAYLIST_STAGGER_MIN_SECONDS',
+    'YOUTUBE_PRE_DOWNLOAD_JITTER_ENABLED',
+    'YOUTUBE_PRE_DOWNLOAD_JITTER_MAX_SECONDS',
+    'YOUTUBE_PRE_DOWNLOAD_JITTER_MIN_SECONDS',
+  ];
   export interface ConfirmRequest {
     title: string;
     message: string;
@@ -23,6 +33,7 @@
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import Badge from '$components/ui/Badge.svelte';
   import EngineRoleHealthCard from '$components/settings/EngineRoleHealthCard.svelte';
+  import RegistryFields from '$components/settings/RegistryFields.svelte';
   import '$components/settings/transcription/formLayout.css';
 
   const dispatch = createEventDispatcher<{ requestConfirm: ConfirmRequest }>();
@@ -243,6 +254,7 @@
     <RetrySettings />
     <FairShareSettings />
     <YouTubePolicySettings />
+    <RegistryFields names={YOUTUBE_REGISTRY_NAMES} />
     {#key engineRolesRefresh}
       <EngineRoleHealthCard />
     {/key}

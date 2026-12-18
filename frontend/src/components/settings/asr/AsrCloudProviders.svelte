@@ -14,6 +14,7 @@
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import ASRConfigModal from '$components/settings/ASRConfigModal.svelte';
   import AsrConfigRow from './AsrConfigRow.svelte';
+  import RegistryEnvNote from '$components/settings/RegistryEnvNote.svelte';
   import { ASRSettingsApi, type UserASRSettingsResponse } from '$lib/api/asrSettings';
   import { modelCapability } from '$lib/settings/asrCapabilities';
   import { changeMessages } from '$lib/settings/asrOutcome';
@@ -233,6 +234,7 @@
 
 <div class="asr-cloud" data-testid="asr-cloud-providers">
   <p class="settings-tab-intro">{$t('settings.asrProvider.description')}</p>
+  <RegistryEnvNote page="asr-providers" />
 
   {#if !state.loaded && !state.loadFailed}
     <SettingsSkeleton variant="rows" label={$t('settings.asrProvider.loading')} />

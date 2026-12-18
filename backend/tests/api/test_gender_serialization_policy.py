@@ -154,11 +154,11 @@ def test_the_profile_list_derives_a_gender_only_while_inference_is_on(
 ):
     profile = _profile_with_inferred_members(db_session, normal_user)
 
-    on = _by_uuid(client.get(f"{PROFILES}/profiles", headers=user_token_headers).json())
+    on = _by_uuid(client.get(f"{PROFILES}/profiles", headers=user_token_headers).json()["items"])
     assert on[str(profile.uuid)]["predicted_gender"] == "male"
 
     set_instance_switch(db_session, "gender", False)
-    off = _by_uuid(client.get(f"{PROFILES}/profiles", headers=user_token_headers).json())
+    off = _by_uuid(client.get(f"{PROFILES}/profiles", headers=user_token_headers).json()["items"])
     assert off[str(profile.uuid)]["predicted_gender"] is None
 
 
@@ -170,7 +170,9 @@ def test_a_gender_confirmed_on_the_profile_shows_while_inference_is_off(
     db_session.commit()
     set_instance_switch(db_session, "gender", False)
 
-    listing = _by_uuid(client.get(f"{PROFILES}/profiles", headers=user_token_headers).json())
+    listing = _by_uuid(
+        client.get(f"{PROFILES}/profiles", headers=user_token_headers).json()["items"]
+    )
 
     assert listing[str(profile.uuid)]["predicted_gender"] == "female"
 

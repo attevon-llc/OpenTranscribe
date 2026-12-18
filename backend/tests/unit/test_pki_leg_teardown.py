@@ -36,6 +36,8 @@ def fake_repo(tmp_path: Path) -> Path:
     dest = root / "scripts" / "ops" / "pki" / LEG.name
     dest.parent.mkdir(parents=True)
     shutil.copy(LEG, dest)
+    (root / "scripts" / "lib").mkdir()
+    shutil.copy(LEG.parents[2] / "lib" / "log.sh", root / "scripts" / "lib" / "log.sh")
     log = root / "calls.log"
     _write(
         root / "opentr.sh",

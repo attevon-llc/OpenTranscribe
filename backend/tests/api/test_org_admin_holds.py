@@ -81,7 +81,7 @@ def freed(monkeypatch) -> list:
 @pytest.fixture(autouse=True)
 def _no_storage(monkeypatch):
     monkeypatch.setattr(
-        "app.services.storage.minio_service.set_object_legal_hold", lambda *a, **k: True
+        "app.services.storage.object_controls.set_object_legal_hold", lambda *a, **k: True
     )
 
 

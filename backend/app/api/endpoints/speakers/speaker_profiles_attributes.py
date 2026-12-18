@@ -96,8 +96,8 @@ async def upload_profile_avatar(
 
         from app.services.speakers.speaker_avatar_service import delete_avatar_object
         from app.services.speakers.speaker_avatar_service import new_avatar_key
-        from app.services.storage.minio_service import get_file_url
-        from app.services.storage.minio_service import upload_file
+        from app.services.storage.objects import upload_file
+        from app.services.storage.presigned import get_file_url
 
         # Upload under a key of this request's own, before any lock is taken.
         object_name = new_avatar_key(int(current_user.id), profile_ref, ext)

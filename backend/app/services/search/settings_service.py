@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.core.embedding_models import OPENSEARCH_DEFAULT_MODEL
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
 from app.db.session_utils import session_or_own
+from app.services.system.system_setting_queries import setting_values
+from app.services.system.system_setting_queries import upsert_setting
 
 logger = logging.getLogger(__name__)
 
@@ -74,17 +76,10 @@ def get_search_embedding_settings(db: Session | None = None) -> tuple[str, int]:
     Returns:
         Tuple of (model_id, dimension).
     """
-    from app.models.system_settings import SystemSettings
-
     # A database error propagates: falling back to the default model here would report
     # (and let callers act on) a model the operator never chose.
     with session_or_own(db) as session:
-        rows = (
-            session.query(SystemSettings)
-            .filter(SystemSettings.key.in_([_KEY_EMBEDDING_MODEL, _KEY_EMBEDDING_DIMENSION]))
-            .all()
-        )
-        values = {row.key: row.value for row in rows}
+        values = setting_values(session, [_KEY_EMBEDDING_MODEL, _KEY_EMBEDDING_DIMENSION])
 
     # Resolve model
     model_value = values.get(_KEY_EMBEDDING_MODEL)
@@ -114,27 +109,17 @@ def _get_setting(key: str, db: Session | None = None) -> str | None:
     A database error propagates, so an unreadable setting is never mistaken for an
     unset one (which makes ``get_active_model_id`` adopt whichever model is deployed).
     """
-    from app.models.system_settings import SystemSettings
-
     with session_or_own(db) as session:
-        row = session.query(SystemSettings).filter(SystemSettings.key == key).first()
-        return row.value if row else None
+        return setting_values(session, [key]).get(key)
 
 
 def _set_setting(key: str, value: str, description: str = "") -> None:
     """Write a single setting to the database (upsert)."""
     try:
         from app.db.session_utils import session_scope
-        from app.models.system_settings import SystemSettings
 
         with session_scope() as db:
-            row = db.query(SystemSettings).filter(SystemSettings.key == key).first()
-            if row:
-                row.value = value
-                if description:
-                    row.description = description
-            else:
-                db.add(SystemSettings(key=key, value=value, description=description))
+            upsert_setting(db, key, value, description or None)
             db.commit()
         # Bust the in-process settings cache — this writes the same
         # SystemSettings table that system_settings_service.get_setting reads.

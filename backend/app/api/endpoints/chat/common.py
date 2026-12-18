@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core import chat_defaults
+from app.core.enums import LLMTask
 from app.core.env import is_truthy
 from app.models.chat import ChatConversation
 from app.models.chat import ChatProject
@@ -23,12 +24,16 @@ from app.schemas.chat import ConversationDetail
 from app.schemas.chat import ConversationSettings
 from app.schemas.chat import ConversationSummary
 from app.services.access.request_context import RequestContext
+from app.services.access.support_access_service import coded_error
 from app.services.chat.context_resolver import available_scope_file_count
 from app.services.chat.context_resolver import scope_is_unavailable
 from app.services.chat.conversation_queries import find_user_conversation
 from app.services.chat.conversation_queries import llm_config_uuid_for_id
 from app.services.chat.conversation_queries import setting_rows
 from app.services.chat.conversation_queries import usable_llm_config_id
+from app.services.llm.llm_service import LLMConfigurationError
+from app.services.llm.llm_service import LLMService
+from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
 
 logger = logging.getLogger(__name__)
 
@@ -227,3 +232,22 @@ def resolve_llm_config_id(
     if config_id is None:
         raise HTTPException(status_code=404, detail="LLM configuration not found")
     return config_id
+
+
+def resolve_chat_llm(user_id: int, config_id: int | None) -> LLMService | None:
+    """The chat LLM for a turn, never a fallback.
+
+    Raises:
+        DomainError: 400 for an unusable configuration, 503 when the settings cannot be read.
+    """
+    try:
+        with llm_settings_outage_as_503():
+            if config_id is not None:
+                return LLMService.create_from_config_id(user_id, config_id)
+            return LLMService.create_from_settings(
+                user_id=user_id, raise_on_unusable=True, task=LLMTask.CHAT
+            )
+    except LLMConfigurationError as unusable:
+        # A stable code so the client can tell "unusable" from "none configured"; the message
+        # is a fixed sentence per failure reason and safe to show.
+        raise coded_error(400, "llm_config_unusable", unusable.user_message) from None

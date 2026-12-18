@@ -106,7 +106,7 @@ def attach_live_progress(pairs: Iterable[tuple[Any, Any]]) -> None:
         pairs: ``(db_file, response)`` for each file served. Only files whose status is
             processing are looked up, in one ``MGET`` for the whole page.
     """
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
 
     processing = [(f, r) for f, r in pairs if f.status == FileStatus.PROCESSING]
     frames = load_frames(f.id for f, _ in processing)

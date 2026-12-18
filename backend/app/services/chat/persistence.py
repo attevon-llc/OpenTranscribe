@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from app.core.threadpool import run_in_chat_thread
 from app.models.chat import ROLE_ASSISTANT
+from app.services.chat import chat_evidence_queries as evidence_queries
 from app.services.chat import citations as citations_mod
 from app.services.chat import limits
 from app.services.chat import message_source_queries
@@ -177,15 +178,12 @@ def _persist_reply(
     from sqlalchemy.exc import IntegrityError
 
     from app.db.session_utils import session_scope
-    from app.models.chat import ChatConversation
     from app.models.chat import ChatMessage
 
     title: str | None = None
     try:
         with session_scope() as db:
-            conversation = (
-                db.query(ChatConversation).filter(ChatConversation.id == conversation_id).first()
-            )
+            conversation = evidence_queries.get_conversation(db, conversation_id)
             if conversation is None:
                 logger.info(
                     "Abandoning persistence of chat reply %s: conversation %s no longer "

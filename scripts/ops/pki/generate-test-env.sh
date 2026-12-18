@@ -207,7 +207,7 @@ if [ "${#ADMIN_CERTS[@]}" -eq 0 ]; then
     ADMIN_CERTS=("pkiadmin")
 fi
 
-log() {
+say() {
     [ -n "$QUIET" ] && return 0
     echo "$@"
 }
@@ -338,10 +338,10 @@ if [ -n "$need_setup" ]; then
         echo "(--print) would run ./scripts/ops/pki/setup-test-pki.sh to generate certificates"
         exit 0
     fi
-    log "🔐 Generating PKI test certificates (scripts/ops/pki/setup-test-pki.sh)..."
+    say "🔐 Generating PKI test certificates (scripts/ops/pki/setup-test-pki.sh)..."
     "${SCRIPT_DIR}/setup-test-pki.sh" >/dev/null
 else
-    log "🔐 Reusing existing PKI test certificates (pass --force-certs to rotate)."
+    say "🔐 Reusing existing PKI test certificates (pass --force-certs to rotate)."
 fi
 
 # ---------------------------------------------------------------------------
@@ -355,7 +355,7 @@ if [ -n "$FORCE_CERTS" ] || [ ! -f "${PKI_DIR}/nginx/server.crt" ] || [ ! -f "${
         echo "(--print) would generate ${PKI_DIR}/nginx/server.{crt,key}"
         exit 0
     fi
-    log "🔐 Generating PKI nginx server certificate..."
+    say "🔐 Generating PKI nginx server certificate..."
     openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
         -keyout "${PKI_DIR}/nginx/server.key" -out "${PKI_DIR}/nginx/server.crt" \
         -subj "/CN=${PKI_SERVER_NAME:-localhost}" \
@@ -369,7 +369,7 @@ if [ -n "$FORCE_CERTS" ] || [ ! -f "${PKI_DIR}/nginx/server.crt" ] || [ ! -f "${
     # already 644 for the same bind-mount reason; match that here.
     chmod 644 "${PKI_DIR}/nginx/server.key" "${PKI_DIR}/nginx/server.crt"
 else
-    log "🔐 Reusing existing PKI nginx server certificate."
+    say "🔐 Reusing existing PKI nginx server certificate."
 fi
 
 # ---------------------------------------------------------------------------
@@ -500,19 +500,19 @@ services:
       - ./scripts/ops/pki/test-certs/ca/ca.crt:/etc/opentranscribe/pki/ca.crt:ro
 EOF
 
-log ""
-log "🔐 PKI test env ready:"
-log "   Fragment: ${ENV_FILE}"
-log "   Overlay:  ${COMPOSE_FILE}"
-log ""
-log "   Access URL:  ${PKI_E2E_URL}"
-log "   Admin DN(s): ${ADMIN_DN_JOINED}"
-log "   Client certs: ${PKI_DIR}/clients/*.p12 (password: changeit)"
-log "   Trusted proxies: ${TRUSTED_PROXIES}  (${TRUSTED_PROXIES_SOURCE})"
-log "   Backend port bound to: ${BACKEND_BIND_HOST}"
-log ""
-log "   Run the E2E suite against this fragment with:"
-log "     set -a; source ${ENV_FILE}; set +a"
-log "     RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py -v"
-log ""
-log "   .env was never opened, read, or written by this script."
+say ""
+say "🔐 PKI test env ready:"
+say "   Fragment: ${ENV_FILE}"
+say "   Overlay:  ${COMPOSE_FILE}"
+say ""
+say "   Access URL:  ${PKI_E2E_URL}"
+say "   Admin DN(s): ${ADMIN_DN_JOINED}"
+say "   Client certs: ${PKI_DIR}/clients/*.p12 (password: changeit)"
+say "   Trusted proxies: ${TRUSTED_PROXIES}  (${TRUSTED_PROXIES_SOURCE})"
+say "   Backend port bound to: ${BACKEND_BIND_HOST}"
+say ""
+say "   Run the E2E suite against this fragment with:"
+say "     set -a; source ${ENV_FILE}; set +a"
+say "     RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py -v"
+say ""
+say "   .env was never opened, read, or written by this script."

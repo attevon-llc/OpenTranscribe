@@ -4,6 +4,7 @@ SQLAlchemy ORM models for OpenTranscribe.
 This package contains database models for all entities in the system.
 """
 
+from .analytics import Analytics
 from .audit_outbox import AuditOutbox
 from .auth_config import AuthConfig
 from .auth_config import AuthConfigAudit
@@ -13,6 +14,7 @@ from .chat import ChatMessageSource
 from .chat import ChatProject
 from .collection import Collection
 from .collection import CollectionMember
+from .comment import Comment
 from .content_hold import ContentHold
 from .content_hold import ContentHoldFile
 from .custom_vocabulary import CustomVocabulary
@@ -33,12 +35,7 @@ from .live_session import LiveSession
 from .live_session import LiveSessionCheckpoint
 from .llm_task_assignment import LLMTaskAssignment
 from .llm_token_budget import LLMTokenBudget
-from .media import Analytics
-from .media import Comment
-from .media import FileStatus
 from .media import MediaFile
-from .media import Task
-from .media import TranscriptSegment
 from .model_licence_acceptance import ModelLicenceAcceptance
 from .organization import Organization
 from .organization import OrganizationMembership
@@ -75,7 +72,9 @@ from .tag import Tag
 from .takedown import TakedownNotice
 from .takedown import TakedownNoticeFile
 from .takedown import TakedownNotification
+from .task import Task
 from .topic import TopicSuggestion
+from .transcript_segment import TranscriptSegment
 from .upload_batch import UploadBatch
 from .usage_event import UsageEvent
 from .user import User
@@ -101,7 +100,6 @@ __all__ = [
     "SpeakerProfile",
     "Comment",
     "Task",
-    "FileStatus",
     "Analytics",
     "Collection",
     "ContentHold",

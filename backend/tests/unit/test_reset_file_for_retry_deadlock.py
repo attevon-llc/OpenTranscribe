@@ -29,7 +29,7 @@ from typing import cast
 
 from sqlalchemy.exc import OperationalError
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.services.jobs.file_retry import reset_file_for_retry
 

@@ -334,7 +334,7 @@ def test_llm_status_dials_the_provider_outside_the_transaction(
 
     assert tracked_db.seen["llm_health_check"] is False, _leak(tracked_db, "llm_health_check")
     assert result["available"] is True
-    assert result["user_id"] == normal_user.id
+    assert "user_id" not in result  # integer keys are off the wire (BE-10)
     assert result["provider"] == "openai"
     assert result["context_window"] == 8192
 

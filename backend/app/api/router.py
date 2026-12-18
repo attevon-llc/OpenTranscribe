@@ -1,9 +1,8 @@
 import logging
-from enum import Enum
+from functools import partial
 
 from fastapi import APIRouter
 
-from . import websockets
 from .endpoints import auth
 from .endpoints import chat
 from .endpoints import tags
@@ -85,6 +84,7 @@ from .endpoints.speakers import speakers
 from .endpoints.storage import admin_storage_integrity
 from .endpoints.summaries import prompts
 from .endpoints.summaries import summarization
+from .endpoints.summaries import summary_access
 from .endpoints.summaries import topics
 from .endpoints.system import admin
 from .endpoints.system import admin_maintenance
@@ -105,70 +105,15 @@ from .endpoints.transcripts import transcript_segments
 from .endpoints.voiceprint_upgrade import speaker_reviews
 from .endpoints.voiceprint_upgrade import voiceprint_upgrade
 from .endpoints.watch_sources import watch_sources
+from .route_mounting import mount_router
+from .websockets import endpoint as websocket_endpoint
 
 logger = logging.getLogger(__name__)
 
 api_router = APIRouter()
 
 
-# Function to include routers with proper route handling for consistent frontend-backend communication
-def include_router_with_consistency(
-    router: APIRouter,
-    prefix: str,
-    tags: list[str | Enum] | None = None,
-    capability: str | None = None,
-    platform_admin_bypass: bool = True,
-    refuse_under_grant: bool | None = None,
-) -> None:
-    """Include a router with consistent route handling that works both with and without trailing slashes
-
-    This ensures consistent API behavior regardless of whether the frontend sends requests
-    with or without trailing slashes, which is important for production with nginx.
-
-    Args:
-        router: The router to include
-        prefix: The prefix for the router (e.g., '/users')
-        tags: Tags for the router for API documentation
-        capability: Optional capability key gating the whole router — routes
-            return 404 when the deployment's capability resolver disables it
-            (community default: everything enabled, so no behavior change;
-            platform staff bypass applies). See app.core.capabilities.
-        platform_admin_bypass: Let superusers through a disabled capability.
-            Off for deployment-locked surfaces, which no account may reach.
-        refuse_under_grant: Answer 403 ``support_grant_action_not_permitted`` to a request
-            carrying a support-access grant header. ``None`` (default) means "yes for every
-            ``/admin`` prefix, no otherwise": a grant is for in-product diagnosis of one
-            tenant and never reaches deployment administration, chat/LLM, search or
-            account surfaces (#1122).
-    """
-    if tags is None:
-        tags = [prefix.strip("/")]  # Default tag based on prefix
-
-    # Ensure prefix starts with / but doesn't end with one
-    normalized_prefix = "/" + prefix.strip("/")
-    if refuse_under_grant is None:
-        refuse_under_grant = normalized_prefix == "/admin" or normalized_prefix.startswith(
-            "/admin/"
-        )
-
-    from fastapi import Depends
-
-    dependencies = []
-    if capability is not None:
-        from app.api.capability_dependency import require_capability
-
-        dependencies.append(
-            Depends(require_capability(capability, platform_admin_bypass=platform_admin_bypass))
-        )
-    if refuse_under_grant:
-        from .deps_context import refuse_under_support_grant
-
-        dependencies.append(Depends(refuse_under_support_grant))
-
-    # Include the router with the normalized prefix
-    api_router.include_router(
-        router, prefix=normalized_prefix, tags=tags, dependencies=dependencies or None
-    )
+include_router_with_consistency = partial(mount_router, api_router)
 
 
 # Include routers from different endpoints with consistent path handling
@@ -465,6 +410,7 @@ include_router_with_consistency(
 include_router_with_consistency(groups.router, prefix="/groups", tags=["groups"])
 include_router_with_consistency(user_files.router, prefix="/my-files", tags=["user-files"])
 include_router_with_consistency(summarization.router, prefix="/files", tags=["summarization"])
+include_router_with_consistency(summary_access.router, prefix="/files", tags=["summarization"])
 include_router_with_consistency(prompts.router, prefix="/prompts", tags=["prompts"])
 include_router_with_consistency(
     llm_settings.router,
@@ -666,4 +612,4 @@ include_router_with_consistency(
 )
 
 # Include WebSocket router without prefix since it handles its own paths
-api_router.include_router(websockets.router, tags=["websockets"])
+api_router.include_router(websocket_endpoint.router, tags=["websockets"])

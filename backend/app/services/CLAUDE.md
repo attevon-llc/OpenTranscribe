@@ -134,13 +134,13 @@ tasks should stay thin and call in here.
   `service.py` and `staging.py`. The eval-corpus injector (`app/scripts/corpus_injection`) writes through it too.
   `enrich_and_dispatch(media=False)` is the fan-out for such a file (no speaker attributes or clustering).
   A file with `source_kind = 'import'` has NO media: every media surface refuses it (`core/media_origin.py`,
-  `minio_service.refuse_no_media_key`, `api/endpoints/files/media_less_guard.py`); a new surface that reads
+  `storage.errors.refuse_no_media_key`, `api/endpoints/files/media_less_guard.py`); a new surface that reads
   media asks `has_media(file.source_kind)` first.
 - **Note templates (#562)** — a note template IS a `SummaryPrompt`; envelope (`summary_envelope.py`), template stamp, `template_for_redispatch` (an AST test fails on a dispatch that states no template), access rule, seeds and content types, the one-summary-per-file 409 (`summary_in_flight.py`): `notes/note-templates.md`.
 - **Redaction** — `redaction/` (**own CLAUDE.md**). **Watch sources** — `watch_sources/`
   (**own CLAUDE.md**).
 - **Media in/out** — `media_download_service.py` (yt-dlp), `media_mirror_*.py`, `protected_media_providers.py`
-  + `protected_media_plugins/` (+ `media_source_resolution.py`), `minio_service.py` +
+  + `protected_media_plugins/` (+ `media_source_resolution.py`), `storage/` (`client`, `objects`, `presigned`, `object_controls`, `temp_audio`) +
   `storage_backend.py` (**see below**), `subtitle_service.py`, `formatting_service.py`.
   **Every export surface takes a required redaction config** (#85, see the gotcha below).
 - **Transcript export** — `transcript_export_service.build_export_content` dispatches `txt json csv srt vtt md`; the
@@ -276,7 +276,7 @@ Three load-bearing rules live in `backend/app/services/speaker_matching/CLAUDE.m
 ## Speaker embeddings: two backends, one model (issue #571)
 
 Detail in `backend/app/services/speaker_matching/CLAUDE.md`.
-## Object storage: `storage_backend.py` + `minio_service.py`
+## Object storage: `storage/` (`storage_backend.py`, `client.py`, `objects.py`, ...)
 
 Backend selection, presign identity, absence/recovery rules: `backend/app/services/storage/storage.md`.
 ## LLM features (optional)

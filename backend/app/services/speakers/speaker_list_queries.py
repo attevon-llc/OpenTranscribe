@@ -27,9 +27,9 @@ from app.core.tenancy import OrgScope
 from app.db.keyset import Keyset
 from app.db.keyset import split_page
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
+from app.models.transcript_segment import TranscriptSegment
 from app.services.access.permission_service import PermissionService
 from app.services.files.file_availability import exclude_unavailable
 

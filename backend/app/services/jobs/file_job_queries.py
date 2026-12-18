@@ -17,15 +17,15 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm import load_only
 from sqlalchemy.orm import selectinload
 
+from app.core.enums import FileStatus
 from app.core.tenancy import OrgScope
-from app.models.media import Analytics
-from app.models.media import FileStatus
+from app.models.analytics import Analytics
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
 from app.models.media import exclude_open_live_files
 from app.models.speaker import Speaker
+from app.models.task import Task
 from app.models.topic import TopicSuggestion
+from app.models.transcript_segment import TranscriptSegment
 from app.utils.db_helpers import owned_in_tenant
 
 #: A URL import still downloading or being processed.

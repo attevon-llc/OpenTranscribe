@@ -73,6 +73,8 @@ def cluster(monkeypatch) -> SpeakerFamilyCluster:
         "app.services.speakers.profile_embedding_service.declined_file_ids", lambda db, ids: set()
     )
     monkeypatch.setattr(sc, "_invalidate_caches", lambda impact: None)
+    # The profile read is a keyed (id, uuid) query: the mock's ``.all()`` answers the members.
+    monkeypatch.setattr(sc, "profile_uuids_by_id", lambda db, ids: {PROFILE_ID: PROFILE_UUID})
     return fake
 
 

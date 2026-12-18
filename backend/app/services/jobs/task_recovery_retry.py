@@ -14,10 +14,10 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.enums import TranscriptionStage
 from app.core.task_config import TaskRecoveryConfig
 from app.db.session_utils import end_read_transaction
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.jobs import file_job_queries
 from app.services.jobs import task_row_queries

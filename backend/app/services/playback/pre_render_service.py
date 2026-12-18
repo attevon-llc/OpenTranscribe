@@ -21,6 +21,7 @@ from typing import Any
 from kombu.exceptions import KombuError
 
 import app.core.constants.playback as playback_constants
+import app.services.storage.objects as objects_minio_service
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
@@ -31,8 +32,7 @@ from app.services.playback.decision import PlaybackRoute
 from app.services.playback.decision import effective_route
 from app.services.playback.settings import PlaybackSettings
 from app.services.playback.settings import get_settings
-from app.services.storage import minio_service
-from app.services.storage.minio_service import get_internal_presigned_url
+from app.services.storage.presigned import get_internal_presigned_url
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +79,7 @@ def _spec(
 
 def _upload(key: str, data: bytes) -> None:
     content_type = pre_render_storage.content_type_of(key)
-    minio_service.upload_file(io.BytesIO(data), len(data), key, content_type)
+    objects_minio_service.upload_file(io.BytesIO(data), len(data), key, content_type)
 
 
 def _store(row: queries.PreRenderRow, total: int) -> None:

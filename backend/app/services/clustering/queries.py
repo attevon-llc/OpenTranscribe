@@ -19,10 +19,10 @@ from app.core.tenancy import OrgScope
 from app.db.keyset import Keyset
 from app.db.keyset import split_page
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
+from app.models.transcript_segment import TranscriptSegment
 from app.services.access.permission_service import org_scope_pred
 from app.services.clustering.gender import compute_gender_composition
 from app.services.files.file_availability import available_pred
@@ -206,7 +206,7 @@ def list_clusters(
         promoted_avatar_url = None
         if promoted_profile and promoted_profile.avatar_path:
             try:
-                from app.services.storage.minio_service import get_file_url
+                from app.services.storage.presigned import get_file_url
 
                 promoted_avatar_url = get_file_url(promoted_profile.avatar_path, expires=3600)
             except StorageError:

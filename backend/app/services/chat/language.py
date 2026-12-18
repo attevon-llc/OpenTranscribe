@@ -57,6 +57,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.schemas.chat import ChatWarningCode
+from app.services.chat import chat_evidence_queries as evidence_queries
 
 # Re-imported, NOT redefined (issue #545). This module used to carry its own copy, which
 # disagreed with `redaction/config.py`'s on 13 of 21 inputs. The name stays here because
@@ -256,8 +257,6 @@ def describe_context_languages(
         in scope or the lookup fails — a diagnostic must never break a chat turn,
         and a warning invented from a failed read would be worse than none.
     """
-    from app.models.media import MediaFile
-
     wanted: set[str] = set(grounded_file_uuids)
     if scope_file_uuids is not None:
         wanted |= set(scope_file_uuids)
@@ -269,12 +268,12 @@ def describe_context_languages(
         return ContextLanguages()
 
     try:
-        rows = db.query(MediaFile.language).filter(MediaFile.uuid.in_(parsed)).all()
+        languages = evidence_queries.languages_of_files(db, parsed)
     except Exception:  # never fail a chat turn on a diagnostic read
         logger.exception("Chat language scope lookup failed; skipping the language notice")
         return ContextLanguages()
 
-    return _classify((row[0] for row in rows), supported_rag_languages(db, organization_id))
+    return _classify(iter(languages), supported_rag_languages(db, organization_id))
 
 
 def resolve_text_field_preset_for_locale(locale: str | None) -> str:

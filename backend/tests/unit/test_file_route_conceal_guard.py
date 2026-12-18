@@ -30,10 +30,10 @@ FORWARDERS = {"endpoints/files/crud.py::get_media_file_by_uuid"}
 
 #: Bare ``get_file_by_uuid`` callers (no permission check), keyed like the above.
 BARE_LOOKUPS: dict[str, str] = {
-    "endpoints/admin_quarantine.py::quarantine_media_file": (
+    "endpoints/takedown/admin_quarantine.py::quarantine_media_file": (
         "platform-admin takedown route: the admin acts on any file and must see the true state"
     ),
-    "endpoints/admin_quarantine.py::release_media_file": (
+    "endpoints/takedown/admin_quarantine.py::release_media_file": (
         "platform-admin takedown route: the admin acts on any file and must see the true state"
     ),
     "endpoints/files/reprocess_dispatch.py::_owner_ids": (

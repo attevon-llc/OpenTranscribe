@@ -79,7 +79,8 @@ async fn retry_after_on_503(mut resp: Response) -> Response {
     resp
 }
 
-/// The OpenAI request body.
+/// The OpenAI request body. Fields the engine has no use for (OpenAI's end-user id `user`) are
+/// accepted and ignored: unknown keys are not denied.
 #[derive(Debug, Deserialize)]
 struct EmbeddingsBody {
     input: Input,
@@ -88,13 +89,6 @@ struct EmbeddingsBody {
     encoding_format: Option<String>,
     #[serde(default)]
     dimensions: Option<usize>,
-    /// OpenAI's end-user id; accepted and not used.
-    #[serde(default)]
-    #[expect(
-        dead_code,
-        reason = "part of the OpenAI request shape; nothing to do with it"
-    )]
-    user: Option<String>,
 }
 
 /// One string or a list of them; token arrays are a parse failure (400).

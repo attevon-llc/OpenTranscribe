@@ -10,6 +10,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 use serde::Deserialize;
 
@@ -190,24 +191,50 @@ impl Descriptors {
     ///
     /// # Errors
     ///
-    /// As [`Descriptors::from_str`]; a test keeps the shipped file valid.
+    /// As [`Descriptors`]' `FromStr`; a test keeps the shipped file valid.
     pub fn embedded() -> Result<Self, DescriptorError> {
         Self::from_str(EMBEDDED)
     }
 
-    /// Parses and validates a descriptor document.
+    /// Every descriptor, in file order.
+    #[must_use]
+    pub fn all(&self) -> &[ModelDescriptor] {
+        &self.models
+    }
+
+    /// The descriptor with this `engine_id`.
     ///
     /// # Errors
     ///
-    /// [`DescriptorError::Parse`] for bad JSON, an unknown key or a wrong type;
-    /// [`DescriptorError::Invalid`] for a wrong schema name, a duplicate `engine_id` or
-    /// `catalog_id`, an empty `tasks` list, a `repo_id` that is not `org/name`, or
-    /// a zero timestamp grid.
-    #[expect(
-        clippy::should_implement_trait,
-        reason = "the plan names it `from_str`; `FromStr` is implemented too and calls this"
-    )]
-    pub fn from_str(text: &str) -> Result<Self, DescriptorError> {
+    /// [`DescriptorError::Unknown`] when there is none.
+    pub fn by_engine_id(&self, engine_id: &str) -> Result<&ModelDescriptor, DescriptorError> {
+        self.models
+            .iter()
+            .find(|m| m.engine_id == engine_id)
+            .ok_or_else(|| DescriptorError::Unknown(engine_id.to_owned()))
+    }
+
+    /// The descriptor with this `catalog_id` (what the database stores).
+    ///
+    /// # Errors
+    ///
+    /// [`DescriptorError::Unknown`] when there is none.
+    pub fn by_catalog_id(&self, catalog_id: &str) -> Result<&ModelDescriptor, DescriptorError> {
+        self.models
+            .iter()
+            .find(|m| m.catalog_id == catalog_id)
+            .ok_or_else(|| DescriptorError::Unknown(catalog_id.to_owned()))
+    }
+}
+
+/// Parses and validates a descriptor document: [`DescriptorError::Parse`] for bad JSON, an
+/// unknown key or a wrong type; [`DescriptorError::Invalid`] for a wrong schema name, a duplicate
+/// `engine_id` or `catalog_id`, an empty `tasks` list, a `repo_id` that is not `org/name`, or a
+/// zero timestamp grid.
+impl FromStr for Descriptors {
+    type Err = DescriptorError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
         let doc: Document =
             serde_json::from_str(text).map_err(|e| DescriptorError::Parse(e.to_string()))?;
         if doc.schema != SCHEMA {
@@ -252,43 +279,5 @@ impl Descriptors {
             }
         }
         Ok(Self { models: doc.models })
-    }
-
-    /// Every descriptor, in file order.
-    #[must_use]
-    pub fn all(&self) -> &[ModelDescriptor] {
-        &self.models
-    }
-
-    /// The descriptor with this `engine_id`.
-    ///
-    /// # Errors
-    ///
-    /// [`DescriptorError::Unknown`] when there is none.
-    pub fn by_engine_id(&self, engine_id: &str) -> Result<&ModelDescriptor, DescriptorError> {
-        self.models
-            .iter()
-            .find(|m| m.engine_id == engine_id)
-            .ok_or_else(|| DescriptorError::Unknown(engine_id.to_owned()))
-    }
-
-    /// The descriptor with this `catalog_id` (what the database stores).
-    ///
-    /// # Errors
-    ///
-    /// [`DescriptorError::Unknown`] when there is none.
-    pub fn by_catalog_id(&self, catalog_id: &str) -> Result<&ModelDescriptor, DescriptorError> {
-        self.models
-            .iter()
-            .find(|m| m.catalog_id == catalog_id)
-            .ok_or_else(|| DescriptorError::Unknown(catalog_id.to_owned()))
-    }
-}
-
-impl std::str::FromStr for Descriptors {
-    type Err = DescriptorError;
-
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
-        Self::from_str(text)
     }
 }

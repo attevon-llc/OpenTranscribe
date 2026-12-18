@@ -13,7 +13,7 @@ use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels, VramKind, 
 use ot_engine_core::metrics::{
     EvictionReasonLabel, LoadFailureLabel, ModelEvictionLabels, ModelFailureLabels,
 };
-use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
+use ot_engine_core::transfer::{HostMemory, Transfer, TransferKind, TransferMeter};
 use ot_engine_gpu::{
     CudaDevice, Direction, EvictReason, EvictingGovernor, FailureReason, Governor, GpuError,
     GpuIdentity, GpuMetricsSink, GpuSample, ModelEvents, ModelId, ModelRegistry, NvmlLib,
@@ -310,12 +310,26 @@ impl TransferSink for PinnedTransfers {
         let job = self.job.as_deref();
         match direction {
             Direction::Upload => {
-                self.meter
-                    .h2d(job, self.kind, bytes, HostMemory::Pinned, self.stage);
+                self.meter.h2d(
+                    job,
+                    Transfer {
+                        kind: self.kind,
+                        bytes,
+                        mem: HostMemory::Pinned,
+                        stage: self.stage,
+                    },
+                );
             }
             Direction::Download => {
-                self.meter
-                    .d2h(job, self.kind, bytes, HostMemory::Pinned, self.stage);
+                self.meter.d2h(
+                    job,
+                    Transfer {
+                        kind: self.kind,
+                        bytes,
+                        mem: HostMemory::Pinned,
+                        stage: self.stage,
+                    },
+                );
             }
         }
     }

@@ -14,7 +14,7 @@ use ot_engine_core::metrics::{
     ModelPhase, SchedAdjustLabels, SchedDirection, TuneFileLabels, TuneOutcome, WhisperCheckLabels,
     WhisperCheckPhase, WhisperStepKind, WhisperStepLabels,
 };
-use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
+use ot_engine_core::transfer::{HostMemory, Transfer, TransferKind, TransferMeter};
 
 /// Renders with every lazily-created family touched once.
 fn rendered() -> Result<String, std::fmt::Error> {
@@ -32,10 +32,12 @@ fn rendered() -> Result<String, std::fmt::Error> {
         .inc_by(0.0);
     TransferMeter::new(Arc::clone(&metrics)).h2d(
         None,
-        TransferKind::Pcm,
-        1,
-        HostMemory::Upstream,
-        StageName::Diarization,
+        Transfer {
+            kind: TransferKind::Pcm,
+            bytes: 1,
+            mem: HostMemory::Upstream,
+            stage: StageName::Diarization,
+        },
     );
     let model = ModelLabel::SpeakrsCommunity1;
     metrics

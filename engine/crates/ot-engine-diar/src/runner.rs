@@ -48,7 +48,7 @@ use ot_engine_core::metrics::{
     ModelOutcome, ModelOutcomeLabels, ModelPhase,
 };
 use ot_engine_core::queue::Queued;
-use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
+use ot_engine_core::transfer::{HostMemory, Transfer, TransferKind, TransferMeter};
 use ot_engine_core::{
     AudioSeconds, Class, ClassQueue, FaultLatch, JobCtx, PermitHold, QueueConfig, StageName,
 };
@@ -854,10 +854,12 @@ impl<B: DiarBackend> Loop<B> {
         for _ in 0..copies {
             self.transfer.h2d(
                 Some(meter),
-                TransferKind::Pcm,
-                t.bytes() / copies,
-                HostMemory::Upstream,
-                StageName::Diarization,
+                Transfer {
+                    kind: TransferKind::Pcm,
+                    bytes: t.bytes() / copies,
+                    mem: HostMemory::Upstream,
+                    stage: StageName::Diarization,
+                },
             );
         }
     }
@@ -901,10 +903,12 @@ impl<B: DiarBackend> Loop<B> {
             let bytes: usize = windows.iter().map(|x| x.len() * 4).sum();
             self.transfer.h2d(
                 Some(&common.meter),
-                TransferKind::Pcm,
-                bytes as u64,
-                HostMemory::Upstream,
-                StageName::Embed,
+                Transfer {
+                    kind: TransferKind::Pcm,
+                    bytes: bytes as u64,
+                    mem: HostMemory::Upstream,
+                    stage: StageName::Embed,
+                },
             );
             let outcome = if common.cancel.is_cancelled() {
                 ModelOutcome::Cancelled

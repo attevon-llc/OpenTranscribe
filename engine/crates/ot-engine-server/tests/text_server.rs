@@ -337,6 +337,21 @@ async fn openai_errors_use_openai_shapes_and_status_codes() {
     e.shutdown();
 }
 
+/// OpenAI clients send `user` (their end-user id). The engine has no use for it and must not
+/// refuse a request that carries it.
+#[tokio::test]
+async fn an_embeddings_request_may_carry_openais_user_field() {
+    let mut e = engine(&[TextRole::Embed], fake::all()).await;
+    let (status, _, body) = http_post(
+        e.http,
+        "/v1/embeddings",
+        r#"{"input":["a"],"model":"fake/embed","user":"end-user-1"}"#,
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    e.shutdown();
+}
+
 #[tokio::test]
 async fn a_full_embedding_queue_answers_429_with_retry_after() {
     let gate = Gate::closed();

@@ -1,6 +1,7 @@
 //! The model descriptor reader on the committed three-model fixture.
 
 use std::path::Path;
+use std::str::FromStr;
 
 use ot_engine_asr::{DescriptorError, Descriptors, Family, LanguageSet, Runtime, Task, Tier};
 

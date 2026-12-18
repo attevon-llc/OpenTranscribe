@@ -93,8 +93,7 @@ def _extract_certificate_metadata(cert: x509.Certificate) -> dict:
 
 
 def extract_display_name_from_gov_dn(subject_dn: str) -> str:
-    """
-    Extract a user-friendly display name from government certificate DNs.
+    """Extract a user-friendly display name from government certificate DNs.
 
     Supports common government certificate formats:
     - DoD CAC: CN=LAST.FIRST.MIDDLE.EDIPI (e.g., CN=SMITH.JOHN.WILLIAM.1234567890)
@@ -145,8 +144,7 @@ def extract_display_name_from_gov_dn(subject_dn: str) -> str:
 
 
 def parse_certificate(cert_pem: str) -> CertificateInfo | None:
-    """
-    Parse X.509 certificate and extract comprehensive information.
+    """Parse X.509 certificate and extract comprehensive information.
 
     Extracts all certificate metadata including subject DN, issuer DN,
     organization, organizational unit, validity dates, serial number
@@ -204,8 +202,7 @@ def parse_certificate(cert_pem: str) -> CertificateInfo | None:
 
 
 def _parse_dn_components(dn: str) -> tuple[str, str]:
-    """
-    Parse DN string to extract CN and email.
+    """Parse DN string to extract CN and email.
 
     Args:
         dn: Distinguished Name string (e.g., "CN=John Doe,O=Org,C=US")
@@ -230,8 +227,7 @@ def _parse_dn_components(dn: str) -> tuple[str, str]:
 
 
 def _normalize_dn(dn: str | None) -> str:
-    """
-    Normalize a Distinguished Name for case-insensitive comparison.
+    """Normalize a Distinguished Name for case-insensitive comparison.
 
     DNs are normalized by:
     1. Converting to lowercase

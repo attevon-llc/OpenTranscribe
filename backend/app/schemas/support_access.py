@@ -34,6 +34,8 @@ class OrgRef(BaseModel):
 
 
 class SupportGrantOut(BaseModel):
+    """A support-access grant as returned to the client."""
+
     uuid: str
     status: GrantStatus
     target_kind: TargetKind
@@ -65,6 +67,8 @@ class GrantPage(BaseModel):
 
 
 class SupportGrantUseOut(BaseModel):
+    """One use of a support-access grant."""
+
     occurred_at: datetime
     method: str
     route: str
@@ -116,6 +120,8 @@ class DecisionNoteBody(BaseModel):
 
 
 class OrgTargetOut(BaseModel):
+    """An organisation a support grant can target."""
+
     uuid: str
     name: str
     slug: str | None = None

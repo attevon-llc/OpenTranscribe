@@ -9,9 +9,9 @@
 #   "transformers==5.10.4",
 # ]
 # ///
-"""O-tiny-enc: seeded tiny BERT-family checkpoints and their FP32 activations (RF-E1), CPU only.
+r"""O-tiny-enc: seeded tiny BERT-family checkpoints and their FP32 activations (RF-E1), CPU only.
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \
         scripts/bench/encoder_oracle/tiny_bert.py --out engine/crates/ot-encoder/tests/fixtures/tiny
 
 Writes one directory per model under ``--out``, each a Hugging Face snapshot the Rust exporter
@@ -49,6 +49,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 SEED = 20261205
 D, HEADS, FFN, LAYERS, VOCAB, MAX_POS = 32, 4, 64, 2, 64, 40
@@ -62,6 +63,7 @@ def refuse_gpu() -> None:
 
 
 def common(kind: str) -> dict:
+    """Return the config fields shared by every tiny encoder of the given architecture ``kind``."""
     base = {
         'hidden_act': 'gelu',
         'max_position_embeddings': MAX_POS,
@@ -146,6 +148,7 @@ def forward_base(base, doc: dict):
 
 
 def make_classifier(kind: str, labels: int, problem: str | None, seed: int):
+    """Build a seeded, randomly initialised tiny sequence classifier of architecture ``kind``."""
     import torch
     from transformers import (
         BertConfig,
@@ -162,7 +165,7 @@ def make_classifier(kind: str, labels: int, problem: str | None, seed: int):
         'distilbert': (DistilBertConfig, DistilBertForSequenceClassification),
     }
     config_cls, model_cls = classes[kind]
-    extra = {'num_labels': labels, 'id2label': {i: f'L{i}' for i in range(labels)}}
+    extra: dict[str, Any] = {'num_labels': labels, 'id2label': {i: f'L{i}' for i in range(labels)}}
     extra['label2id'] = {v: k for k, v in extra['id2label'].items()}
     if problem:
         extra['problem_type'] = problem
@@ -176,6 +179,7 @@ def make_classifier(kind: str, labels: int, problem: str | None, seed: int):
 
 
 def make_base(kind: str, seed: int):
+    """Build a seeded, randomly initialised tiny encoder (no head) of architecture ``kind``."""
     import torch
     from transformers import (
         BertConfig,
@@ -202,6 +206,7 @@ def make_base(kind: str, seed: int):
 
 
 def classifier_case(out: Path, name: str, kind: str, labels: int, problem, seed: int, ce=False):
+    """Write one tiny classifier case (weights, fixtures, expected outputs) under ``out/name``."""
     import torch
 
     model = make_classifier(kind, labels, problem, seed)
@@ -234,6 +239,7 @@ def classifier_case(out: Path, name: str, kind: str, labels: int, problem, seed:
 
 
 def st_case(out: Path, name: str, kind: str, pooling: str, normalize: bool, dense: int, seed: int):
+    """Write one tiny sentence-transformer case (pooling, dense, normalize) under ``out/name``."""
     import torch
     from sentence_transformers import SentenceTransformer
     from sentence_transformers.models import Dense, Normalize, Pooling, Transformer
@@ -263,6 +269,7 @@ def st_case(out: Path, name: str, kind: str, pooling: str, normalize: bool, dens
 
 
 def finish(target: Path, doc: dict, stages: dict) -> None:
+    """Strip generated clutter from a case, then write its input document, stages and manifest."""
     from safetensors.torch import save_file
 
     for junk in ('README.md', 'generation_config.json', 'tokenizer.json', 'tokenizer_config.json'):
@@ -281,6 +288,7 @@ def finish(target: Path, doc: dict, stages: dict) -> None:
 
 
 def write_manifest(directory: Path) -> None:
+    """Write ``MANIFEST.sha256`` listing the SHA-256 of every file under ``directory``."""
     lines = []
     for p in sorted(directory.rglob('*')):
         if p.is_file() and p.name != 'MANIFEST.sha256':
@@ -290,6 +298,7 @@ def write_manifest(directory: Path) -> None:
 
 
 def main() -> None:
+    """Generate every tiny encoder oracle case under ``--out``."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

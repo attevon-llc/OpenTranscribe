@@ -6,9 +6,9 @@
 #   "torch==2.11.0",
 # ]
 # ///
-"""PyTorch's own GELU of every FP16 value on CUDA: the oracle of the `wgelu_erf` kernel. GPU leg.
+r"""PyTorch's own GELU of every FP16 value on CUDA: the oracle of the `wgelu_erf` kernel. GPU leg.
 
-    CUDA_VISIBLE_DEVICES=1 uv run scripts/bench/wn_oracle/oracle_gelu_table.py \\
+    CUDA_VISIBLE_DEVICES=1 uv run scripts/bench/wn_oracle/oracle_gelu_table.py \
         --out engine/crates/ot-whisper/tests/fixtures/gelu
 
 `transformers`' Whisper applies ``nn.functional.gelu`` (exact erf) to FP16 activations on the GPU,
@@ -58,6 +58,7 @@ def gelu_table():
 
 
 def main() -> int:
+    """Write the GELU table and its facts under ``--out`` and return the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
     parser.add_argument('--out', type=Path, required=True, help='directory for the table')
     args = parser.parse_args()

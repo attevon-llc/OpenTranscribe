@@ -1,7 +1,5 @@
 #!/usr/bin/env python
-"""
-Direct database inspection script to check tag tables
-"""
+"""Direct database inspection script to check tag tables."""
 
 import logging
 
@@ -25,8 +23,8 @@ engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
-def inspect_database():
-    """Inspect tag tables in the database"""
+def inspect_database() -> None:
+    """Inspect tag tables in the database."""
     db = SessionLocal()
     try:
         logger.info("Connecting to database...")

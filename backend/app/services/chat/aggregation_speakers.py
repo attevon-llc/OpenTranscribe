@@ -127,7 +127,7 @@ def _run_speaker_stats(
     speaker_focus: str | None,
     coverage: dict[str, Any],
 ) -> AggregationResult | None:
-    """ "Who talked the most" — exact per-speaker talk time from ``file_facts``.
+    """Answer "who talked the most" — exact per-speaker talk time from ``file_facts``.
 
     Postgres-only, like ``_occurrence_count``, and for the same class of
     reason: ``file_facts.facts['speakers']`` already holds an exact

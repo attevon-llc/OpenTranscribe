@@ -49,6 +49,8 @@ BUSINESS_DAY = (
 
 @dataclass(frozen=True)
 class Stage:
+    """One ramp stage: hold or move to ``users`` until ``until`` seconds into the run."""
+
     until: float  # seconds into the run at which this stage ends
     users: int
     rate: float  # users started (or stopped) per second on the way to ``users``
@@ -65,6 +67,7 @@ class Params:
 
     @classmethod
     def from_options(cls, options: Any) -> Params:
+        """Read the profile parameters from the Locust command-line options."""
         steps = getattr(options, 'steps', None)
         return cls(
             users=getattr(options, 'target_users', None),
@@ -76,6 +79,8 @@ class Params:
 
 @dataclass(frozen=True)
 class Profile:
+    """A named load profile: which personas run and how the user count ramps."""
+
     name: str
     summary: str
     personas: tuple[str, ...]
@@ -83,6 +88,7 @@ class Profile:
     build: Callable[[Params], list[Stage]]
 
     def stages(self, params: Params) -> list[Stage]:
+        """Build the profile's stages, checking that they strictly move forward in time."""
         stages = self.build(params)
         if not stages or any(b.until <= a.until for a, b in zip(stages, stages[1:], strict=False)):
             raise ValueError(f'profile {self.name!r} built stages that do not move forward')

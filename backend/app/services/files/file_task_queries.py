@@ -32,6 +32,19 @@ def file_id_for_uuid(db: Session, file_uuid: Any) -> int | None:
     return None if file_id is None else int(file_id)
 
 
+def file_ref_row(
+    db: Session, *, file_id: int | None = None, file_uuid: str | None = None
+) -> Row[Any] | None:
+    """``(id, uuid, user_id)`` of the file with this primary key or public UUID, or ``None``."""
+    stmt = select(MediaFile.id, MediaFile.uuid, MediaFile.user_id)
+    stmt = (
+        stmt.where(MediaFile.id == file_id)
+        if file_id is not None
+        else stmt.where(MediaFile.uuid == str(file_uuid))
+    )
+    return db.execute(stmt).first()
+
+
 #: Rows that can never produce a fingerprint.
 _FINGERPRINT_SKIP = (FileStatus.ERROR, FileStatus.CANCELLED, FileStatus.ORPHANED)
 

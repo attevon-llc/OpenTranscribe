@@ -54,6 +54,7 @@ class ConsentChange:
 
     @property
     def changed(self) -> bool:
+        """Whether the consent state differs from before."""
         return self.previous != self.current
 
 

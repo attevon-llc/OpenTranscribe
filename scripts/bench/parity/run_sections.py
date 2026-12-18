@@ -187,11 +187,22 @@ def per_recording_section(runs: list[dict[str, Any]]) -> Section:
         rows = []
         for r in run['recordings']:
             s = r['scores']
-            rows.append([
-                r['id'], r['dataset'] or 'no reference', minutes(r['duration_s']), r['model'] or NM,
-                pct(s.get('wer')), pct(s.get('cpwer')), pct(s.get('der_025')), pct(s.get('jer')),
-                num(r['rtfx'], '\u00d7'), num(r['upload_to_done_s'], ' s'), r['status'], _flag(r),
-            ])  # fmt: skip
+            rows.append(
+                [
+                    r['id'],
+                    r['dataset'] or 'no reference',
+                    minutes(r['duration_s']),
+                    r['model'] or NM,
+                    pct(s.get('wer')),
+                    pct(s.get('cpwer')),
+                    pct(s.get('der_025')),
+                    pct(s.get('jer')),
+                    num(r['rtfx'], '\u00d7'),
+                    num(r['upload_to_done_s'], ' s'),
+                    r['status'],
+                    _flag(r),
+                ]
+            )
         sec.tables.append((f'Run {run["label"]}', Table(headers, rows)))
     sec.paragraphs.append(LEGEND)
     return sec
@@ -204,10 +215,16 @@ def speed_section(runs: list[dict[str, Any]]) -> Section:
         stages = run['stages']
         if stages:
             rows = [
-                [st['stage'], str(st['recordings']), num(st['total_s'], ' s'), num(st['median_s'], ' s'),
-                 num(st['median_rtf'], ' s per audio s', 4), pct(st['share'])]
+                [
+                    st['stage'],
+                    str(st['recordings']),
+                    num(st['total_s'], ' s'),
+                    num(st['median_s'], ' s'),
+                    num(st['median_rtf'], ' s per audio s', 4),
+                    pct(st['share']),
+                ]
                 for st in stages
-            ]  # fmt: skip
+            ]
             sec.tables.append(
                 (
                     f'Run {run["label"]}: time per stage',

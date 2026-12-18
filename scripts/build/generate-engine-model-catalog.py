@@ -182,6 +182,11 @@ def problems(models: tuple[Any, ...] | None = None) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Write or check the generated engine model catalog.
+
+    Returns:
+        Process exit code; non-zero when the catalog is stale or invalid.
+    """
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--write', action='store_true', help='regenerate the descriptor file')

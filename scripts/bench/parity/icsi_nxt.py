@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from parity.nxt_words import (
     SegmentWords,
@@ -64,4 +64,7 @@ def build_reference(
             _segment_info,
             f'{meeting}_{channel}',
         )
-    return reference_doc(meeting, 'icsi', order_words(segments), turns_rttm, duration_s)
+    return cast(
+        dict[str, Any],
+        reference_doc(meeting, 'icsi', order_words(segments), turns_rttm, duration_s),
+    )

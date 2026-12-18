@@ -646,8 +646,10 @@ def detector_language_support(language: str | None) -> tuple[set[str], dict[str,
 
 
 def detection_config_for_all() -> dict:
-    """Config used by the detection task — it always runs ALL expensive detectors and
-    caches ALL categories, independent of any user/admin setting (toggling is read-time).
+    """Config used by the detection task.
+
+    It always runs ALL expensive detectors and caches ALL categories, independent of any user/admin
+    setting (toggling is read-time).
     """
     return {
         "pii_entities": list(redaction_defaults.REDACTION_PII_ENTITIES),

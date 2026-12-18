@@ -33,6 +33,7 @@ class FileGuardResult:
 
 
 def classify_files(db: Session, file_ids: tuple[int, ...] | list[int]) -> FileGuardResult:
+    """Split ``file_ids`` into those a purge may touch and those held or quarantined."""
     from app.services.holds.hold_guard import hold_states
 
     ids = sorted({int(i) for i in file_ids})
@@ -92,6 +93,7 @@ class ScopeProtection:
 
     @property
     def any(self) -> bool:
+        """True when any file was held or quarantined or any profile retained."""
         return bool(self.files_held or self.files_quarantined or self.profiles_retained)
 
     def counts(self) -> dict[str, int]:

@@ -1,5 +1,7 @@
-"""People as they actually use the app: a researcher, a speaker curator, a team lead and the
-background tabs, plus the two crowd behaviours the load shapes need (a login herd, a hot file).
+"""People as they actually use the app, plus the two crowd behaviours the load shapes need.
+
+The people are a researcher, a speaker curator, a team lead and the background tabs; the crowd
+behaviours are a login herd and a hot file.
 
 ``personas_read`` and ``personas_write`` are organised by what they exercise (reads, writes,
 chat); these are organised by who is at the keyboard. Their weights are the realistic mix the
@@ -13,12 +15,11 @@ transcripts, speaker names and tags the person's own pages returned, never rando
 from __future__ import annotations
 
 import itertools
-import random
 from typing import Any
 
 import scenario
 from locust import between, tag, task
-from personas_base import FILES_BY_OWNER, SeededUser, _items
+from personas_base import FILES_BY_OWNER, RNG, SeededUser, _items
 from personas_write import ChatUser, SpeakerWork
 from phrasebook import Phrasebook
 from ws_listener import WebSocketListener
@@ -43,8 +44,10 @@ class CanaryMixin(SeededUser):
     _readable: set[str] | None = None
 
     def _readable_files(self) -> set[str]:
-        """Every file this caller can read: its own listing plus every collection it owns or is
-        shared (``/shared-with-me`` also lists group shares), paged to the end.
+        """Return every file this caller can read.
+
+        That is its own listing plus every collection it owns or is shared
+        (``/shared-with-me`` also lists group shares), paged to the end.
 
         A file in a shared collection answers 200 by design, so the canary must not ask for one.
         Read once per user; labelled so the setup requests stay out of the canary row (whose name holds the word canary).
@@ -70,6 +73,7 @@ class CanaryMixin(SeededUser):
 
     @task(1)
     def cross_tenant_canary(self) -> None:
+        """Request files owned by other tenants and expect every one to be refused."""
         candidates = [
             f for owner, files in list(FILES_BY_OWNER.items()) if owner != self.email for f in files
         ]
@@ -80,7 +84,7 @@ class CanaryMixin(SeededUser):
         if foreign:
             self._call(
                 'files.detail',
-                fill={'file_uuid': random.choice(foreign)},
+                fill={'file_uuid': RNG.choice(foreign)},
                 expect=(403, 404),
                 label='cross-tenant canary',
             )
@@ -101,6 +105,7 @@ class Researcher(CanaryMixin, ChatUser):
     _slots = itertools.count()
 
     def on_start(self) -> None:
+        """Log in, then cache this researcher's collections, tags and chat eligibility."""
         super().on_start()
         self.book = Phrasebook()
         self.may_chat = next(Researcher._slots) < Researcher.chat_budget
@@ -119,7 +124,7 @@ class Researcher(CanaryMixin, ChatUser):
         page = self._call(
             'files.segments', fill={'file_uuid': file_uuid}, params={'segment_limit': 100}
         )
-        segments = _items(page, 'transcript_segments')
+        segments: list[dict[str, Any]] = _items(page, 'transcript_segments')
         self.book.learn_texts(str(s.get('text', '')) for s in segments)
         self.book.learn_names(
             str(s['speaker'].get('display_name') or s['speaker'].get('name') or '')
@@ -133,15 +138,16 @@ class Researcher(CanaryMixin, ChatUser):
         """Type a term (suggestions), search it, count the hits, then refine once."""
         term = self.book.term()
         self._call('search.suggestions', params={'q': self.book.prefix()})
-        mode = random.choice(('keyword', 'keyword', 'hybrid'))
+        mode = RNG.choice(('keyword', 'keyword', 'hybrid'))
         self._call('search', params={'q': term, 'search_mode': mode}, label=mode)
         self._call('search.count', params={'q': term})
-        if random.random() < 0.4:
+        if RNG.random() < 0.4:
             other = 'hybrid' if mode == 'keyword' else 'keyword'
             self._call('search', params={'q': self.book.term(), 'search_mode': other}, label=other)
 
     @task(6)
     def read_transcript(self) -> None:
+        """Open a transcript, learn phrases from it and load its comments."""
         file_uuid = self._a_file()
         if file_uuid is None:
             return
@@ -155,6 +161,7 @@ class Researcher(CanaryMixin, ChatUser):
 
     @task(3)
     def find_in_gallery(self) -> None:
+        """Search the gallery for a phrase the researcher has seen."""
         self._call(
             'files.list',
             params={'limit': 20, 'search': self.book.term()},
@@ -163,18 +170,20 @@ class Researcher(CanaryMixin, ChatUser):
 
     @task(2)
     def browse_collection(self) -> None:
+        """Open a page of a random collection."""
         if self.collection_uuids:
-            fill = {'collection_uuid': random.choice(self.collection_uuids)}
+            fill = {'collection_uuid': RNG.choice(self.collection_uuids)}
             self._call('collections.media', fill=fill, params={'page': 1, 'page_size': 20})
 
     def _scope(self) -> dict[str, list[str]]:
         """Mostly a whole collection (how a researcher asks across recordings), else a few files."""
-        if self.collection_uuids and random.random() < 0.7:
-            return {'collection_uuids': [random.choice(self.collection_uuids)]}
-        return super()._scope()
+        if self.collection_uuids and RNG.random() < 0.7:
+            return {'collection_uuids': [RNG.choice(self.collection_uuids)]}
+        scope: dict[str, list[str]] = super()._scope()
+        return scope
 
     def _question(self) -> str:
-        return self.book.question()
+        return str(self.book.question())
 
 
 class SpeakerCurator(CanaryMixin, SpeakerWork):
@@ -187,11 +196,13 @@ class SpeakerCurator(CanaryMixin, SpeakerWork):
 
     @task(5)
     def inbox(self) -> None:
+        """Open the speaker-cluster inbox."""
         self._call('clusters.inbox', params={'per_page': 20})
         self._call('clusters.list')
 
     @task(4)
     def inspect_speaker(self) -> None:
+        """Open the speakers of a file and look at one in detail."""
         file_uuid = self._a_file()
         if file_uuid is None:
             return
@@ -200,7 +211,7 @@ class SpeakerCurator(CanaryMixin, SpeakerWork):
         )
         if not speakers:
             return
-        fill = {'speaker_uuid': random.choice(speakers)['uuid']}
+        fill = {'speaker_uuid': RNG.choice(speakers)['uuid']}
         # 404: a speaker with no voiceprint yet has nothing to suggest or compare.
         self._call('speakers.history', fill=fill, expect=(200, 404))
         self._call('speakers.cross_media', fill=fill, expect=(200, 404))
@@ -208,6 +219,7 @@ class SpeakerCurator(CanaryMixin, SpeakerWork):
     @tag('write')
     @task(2)
     def name_and_merge(self) -> None:
+        """Create a temporary speaker, name it and merge it away."""
         self._temporary_speaker()
 
 
@@ -220,6 +232,7 @@ class TeamLead(CanaryMixin, SeededUser):
     wait_time = between(8, 25)
 
     def on_start(self) -> None:
+        """Log in, then cache the team lead's collections."""
         super().on_start()
         self.collection_uuids = [
             row['uuid'] for row in _items(self._call('collections.list')) if row.get('uuid')
@@ -227,6 +240,7 @@ class TeamLead(CanaryMixin, SeededUser):
 
     @task(5)
     def dashboard(self) -> None:
+        """Load the team dashboard: files, collections, tags and active tasks."""
         self._remember_files(self._call('files.list', params={'limit': 20}))
         self._call('collections.list')
         self._call('collections.shared_with_me')
@@ -236,13 +250,15 @@ class TeamLead(CanaryMixin, SeededUser):
 
     @task(3)
     def review_collection(self) -> None:
+        """Review one collection's media and shares."""
         if self.collection_uuids:
-            fill = {'collection_uuid': random.choice(self.collection_uuids)}
+            fill = {'collection_uuid': RNG.choice(self.collection_uuids)}
             self._call('collections.media', fill=fill, params={'page': 1, 'page_size': 20})
             self._call('collections.shares', fill=fill, params={'limit': 50})
 
     @task(4)
     def read_summary(self) -> None:
+        """Read a file's summary status and summary."""
         file_uuid = self._a_file()
         if file_uuid is None:
             return
@@ -254,11 +270,12 @@ class TeamLead(CanaryMixin, SeededUser):
 
     @task(2)
     def export_pack(self) -> None:
+        """Export a file's summary in a random format."""
         file_uuid = self._a_file()
         if file_uuid is None:
             return
         fill = {'file_uuid': file_uuid}
-        fmt = random.choice(SUMMARY_FORMATS)
+        fmt = RNG.choice(SUMMARY_FORMATS)
         self._call(
             'summary.export', fill=fill, params={'format': fmt}, expect=(200, 404), label=fmt
         )
@@ -277,7 +294,7 @@ class TeamLead(CanaryMixin, SeededUser):
         file_uuid = self._a_file()
         if file_uuid is None:
             return
-        fmt = random.choice(DOCUMENT_FORMATS)
+        fmt = RNG.choice(DOCUMENT_FORMATS)
         body = {
             'format': fmt,
             'include_comments': False,
@@ -297,6 +314,7 @@ class TeamLead(CanaryMixin, SeededUser):
     @tag('write')
     @task(1)
     def curate_collection(self) -> None:
+        """Create, edit and delete a collection in one task."""
         self._collection_roundtrip()
 
 
@@ -309,17 +327,20 @@ class StatusPoller(SeededUser):
 
     @task(4)
     def poll_active(self) -> None:
+        """Poll the active tasks and file status as the upload page does."""
         self._call('tasks.active')
         self._call('my_files.status')
 
     @task(1)
     def poll_one_file(self) -> None:
+        """Poll one file's detail."""
         file_uuid = self._a_file()
         if file_uuid is not None:
             self._call('files.detail', fill={'file_uuid': file_uuid})
 
     @task(1)
     def keep_session(self) -> None:
+        """Keep the session alive with the profile and capabilities calls."""
         self._call('me')
         self._call('system.capabilities')
 
@@ -339,6 +360,7 @@ class LoginHerd(SeededUser):
 
     @task
     def sign_in_again(self) -> None:
+        """Sign in again and load the first gallery page, as a login herd would."""
         self._login()
         self._call('system.capabilities')
         self._call('files.list', params={'page': 1, 'page_size': 20}, label='first page')
@@ -351,9 +373,11 @@ class HotFileReader(SeededUser):
     wait_time = between(1, 4)
 
     def identity_index(self) -> int:
-        return scenario.HEAVY_INDEX
+        """Return the index of the heavy-data account every session shares."""
+        return int(scenario.HEAVY_INDEX)
 
     def on_start(self) -> None:
+        """Log in and find the hot file every session lists first."""
         super().on_start()
         # The same account lists the same first page for every session, so every session lands
         # on the same file with no coordination.
@@ -366,6 +390,7 @@ class HotFileReader(SeededUser):
 
     @task(6)
     def read_hot_file(self) -> None:
+        """Read the hot file's detail, segments, comments and analytics."""
         if self.hot:
             fill = {'file_uuid': self.hot}
             self._call('files.detail', fill=fill, params={'segment_limit': 100}, label='hot')

@@ -22,11 +22,11 @@ def write_reports(
 ):
     """Write CSV reports, machine-readable metrics.json, and final summary."""
     output_dir.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    timestamp = datetime.now().astimezone().strftime('%Y%m%d_%H%M%S')
 
     # 1. Per-file details CSV
     csv_path = output_dir / f'benchmark_files_{timestamp}.csv'
-    with open(csv_path, 'w', newline='') as f:
+    with Path(csv_path).open('w', newline='') as f:
         writer = csv.writer(f)
         writer.writerow(
             [
@@ -71,7 +71,7 @@ def write_reports(
     # 2. Batch summary CSV (+ per-stage p50/p95, CPU/RAM)
     summary_path = output_dir / f'benchmark_summary_{timestamp}.csv'
     summary_rows: list[dict] = []
-    with open(summary_path, 'w', newline='') as f:
+    with Path(summary_path).open('w', newline='') as f:
         writer = csv.writer(f)
         writer.writerow(
             [
@@ -206,7 +206,7 @@ def write_reports(
 
     # 3. VRAM timeline CSV
     vram_path = output_dir / f'benchmark_vram_{timestamp}.csv'
-    with open(vram_path, 'w', newline='') as f:
+    with Path(vram_path).open('w', newline='') as f:
         writer = csv.writer(f)
         writer.writerow(
             ['batch_size', 'elapsed_s', 'used_mb', 'total_mb', 'free_mb', 'util_pct', 'temp_c']
@@ -230,7 +230,7 @@ def write_reports(
 
     # 4. CPU/RAM timeline CSV (worker container compute cost)
     cpu_path = output_dir / f'benchmark_cpu_{timestamp}.csv'
-    with open(cpu_path, 'w', newline='') as f:
+    with Path(cpu_path).open('w', newline='') as f:
         writer = csv.writer(f)
         writer.writerow(['batch_size', 'elapsed_s', 'cpu_pct', 'mem_mb'])
         for batch in all_batches:
@@ -277,7 +277,7 @@ def write_reports(
         ],
     }
     metrics_path = output_dir / 'metrics.json'
-    with open(metrics_path, 'w') as f:
+    with Path(metrics_path).open('w') as f:
         json.dump(metrics, f, indent=2)
     print(f'Metrics JSON: {metrics_path}')
 

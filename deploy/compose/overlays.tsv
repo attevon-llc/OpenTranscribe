@@ -16,6 +16,7 @@ auto:demo-behind-nginx	deploy/compose/docker-compose.demo-cloudflare.yml	mode	de
 --local|--build	deploy/compose/docker-compose.local.yml	mode	prod	no
 --nas	deploy/compose/docker-compose.nas.yml	mode	dev,prod	no
 --with-watch	deploy/compose/docker-compose.watch.yml	mode	dev,prod	no
+env:OT_FOOTPRINT	deploy/compose/docker-compose.home.yml	mode	dev,prod	yes
 --with-monitoring	deploy/compose/services/docker-compose.monitoring.yml	service	dev,prod	no
 --with-embeddings	deploy/compose/services/docker-compose.embeddings.yml	service	dev,prod	no
 --with-embeddings=a:gpu	deploy/compose/services/docker-compose.embeddings-gpu-a.yml	service	dev,prod	no

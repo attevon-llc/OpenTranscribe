@@ -1,5 +1,4 @@
-"""
-Account lockout management module (NIST AC-7 compliant).
+"""Account lockout management module (NIST AC-7 compliant).
 
 Implements account lockout tracking for security compliance:
 - Track failed login attempts per user (by email/username)
@@ -40,15 +39,18 @@ from app.core.process_auth_settings import get_process_auth_settings
 class CasScript(Protocol):
     """A registered compare-and-set script (``redis.commands.core.Script``)."""
 
-    def __call__(self, *, keys: list[str], args: list[Any]) -> Any: ...
+    def __call__(self, *, keys: list[str], args: list[Any]) -> Any:
+        """Run the compare-and-set script against ``keys`` and ``args``."""
 
 
 class CasStore(Protocol):
     """The slice of a Redis client the compare-and-set lockout path uses."""
 
-    def get(self, key: str, /) -> Any: ...
+    def get(self, key: str, /) -> Any:
+        """Return the value stored under ``key``."""
 
-    def register_script(self, script: str, /) -> CasScript: ...
+    def register_script(self, script: str, /) -> CasScript:
+        """Register a Lua ``script`` and return its callable."""
 
 
 class LockoutInfo(TypedDict):
@@ -367,8 +369,7 @@ def _record_attempt_audit_only(identifier: str) -> None:
 def check_and_record_attempt(
     identifier: str, success: bool, exempt_from_lockout: bool = False
 ) -> tuple[bool, datetime | None]:
-    """
-    Atomically check lockout status and record login attempt result.
+    """Atomically check lockout status and record login attempt result.
 
     This function provides atomic check-and-record behavior to prevent race conditions
     between checking lockout status and recording failed attempts.
@@ -510,8 +511,7 @@ def _apply_failed_login(
 def _check_and_record_attempt_redis(
     store: CasStore, key: str, identifier: str, success: bool, now: datetime
 ) -> tuple[bool, datetime | None]:
-    """
-    Atomic check-and-record backed by a compare-and-set Lua script.
+    """Atomic check-and-record backed by a compare-and-set Lua script.
 
     The read-modify-write is made atomic by the ``_CAS_LUA`` script: the record is
     written only if Redis still holds exactly the value this call read. A losing
@@ -580,8 +580,7 @@ def _check_and_record_attempt_redis(
 def _check_and_record_attempt_memory(
     store: InMemoryLockoutStore, key: str, identifier: str, success: bool, now: datetime
 ) -> tuple[bool, datetime | None]:
-    """
-    Check-and-record for in-memory store using thread locking.
+    """Check-and-record for in-memory store using thread locking.
 
     The InMemoryLockoutStore already uses internal locking, but we need
     to lock around the entire read-modify-write operation.

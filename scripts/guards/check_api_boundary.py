@@ -91,6 +91,7 @@ def scan(root: Path) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check the API-boundary baseline; return non-zero on new violations."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--root', type=Path, default=None, help='repository root')
     parser.add_argument('--baseline', type=Path, default=DEFAULT_BASELINE)

@@ -181,6 +181,7 @@ class Cursor:
     speaker_id: int
 
     def to_json(self) -> dict[str, int]:
+        """The cursor as JSON-safe data."""
         return {
             "phase": self.phase,
             "file_order": self.file_order,

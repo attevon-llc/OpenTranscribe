@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 import faster_whisper
 import faster_whisper.vad as fw_vad
@@ -39,12 +40,36 @@ TAIL = 200
 
 # Each case is the request's VAD options (ms); `neg_threshold` None is faster-whisper's default.
 # The first is what the v0.7.0 app sends, the second the batched pipeline's own default.
-CASES = [
-    {'threshold': 0.5, 'neg_threshold': None, 'min_speech_ms': 250, 'min_silence_ms': 2000, 'speech_pad_ms': 400},
-    {'threshold': 0.5, 'neg_threshold': None, 'min_speech_ms': 0, 'min_silence_ms': 160, 'speech_pad_ms': 400},
-    {'threshold': 0.35, 'neg_threshold': None, 'min_speech_ms': 100, 'min_silence_ms': 500, 'speech_pad_ms': 200},
-    {'threshold': 0.6, 'neg_threshold': 0.3, 'min_speech_ms': 0, 'min_silence_ms': 100, 'speech_pad_ms': 30},
-]  # fmt: skip
+CASES: list[dict[str, Any]] = [
+    {
+        'threshold': 0.5,
+        'neg_threshold': None,
+        'min_speech_ms': 250,
+        'min_silence_ms': 2000,
+        'speech_pad_ms': 400,
+    },
+    {
+        'threshold': 0.5,
+        'neg_threshold': None,
+        'min_speech_ms': 0,
+        'min_silence_ms': 160,
+        'speech_pad_ms': 400,
+    },
+    {
+        'threshold': 0.35,
+        'neg_threshold': None,
+        'min_speech_ms': 100,
+        'min_silence_ms': 500,
+        'speech_pad_ms': 200,
+    },
+    {
+        'threshold': 0.6,
+        'neg_threshold': 0.3,
+        'min_speech_ms': 0,
+        'min_silence_ms': 100,
+        'speech_pad_ms': 30,
+    },
+]  # fmt: skip -- hand-aligned layout kept for readability
 
 
 def quiet(frames: int) -> np.ndarray:
@@ -108,7 +133,7 @@ def main() -> int:
     n_samples = (probs.shape[0] - 1) * FRAME + TAIL
     fw_vad.get_vad_model = lambda: StreamModel(probs)
     audio = np.zeros(n_samples, dtype=np.float32)
-    cases = []
+    cases: list[dict[str, Any]] = []
     for params in CASES:
         options = fw_vad.VadOptions(
             threshold=params['threshold'],

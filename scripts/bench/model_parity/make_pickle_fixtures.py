@@ -33,7 +33,7 @@ from parity_common import REPO
 
 TARGET = REPO / 'engine' / 'crates' / 'ot-engine-server' / 'tests' / 'fixtures' / 'pickle'
 #: Created by ``hostile.bin`` if its pickle is ever executed; the Rust test asserts it is absent.
-PAYLOAD_PATH = '/tmp/ot-engine-pickle-must-never-run'
+PAYLOAD_PATH = str(Path(tempfile.gettempdir()) / 'ot-engine-pickle-must-never-run')
 
 
 class _Hostile:

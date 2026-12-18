@@ -157,7 +157,6 @@ def _cancel_ttl_seconds() -> int:
     ``settings.CELERY_VISIBILITY_TIMEOUT`` does not exist and a ``getattr`` default here would
     be a fixed constant wearing a derivation's clothes.
     """
-
     return celery_visibility_timeout_s()
 
 

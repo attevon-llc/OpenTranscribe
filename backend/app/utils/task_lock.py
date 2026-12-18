@@ -57,6 +57,10 @@ R = TypeVar("R")
 
 #: Lock keys (exact, or a prefix ending in ``*``) that still run when Redis is down.
 FAIL_OPEN_LOCKS: dict[str, str] = {
+    "chunk_plane_write:*": (
+        "serialises writers of one file's chunk plane; document ids are deterministic, so "
+        "without Redis indexing degrades to the unserialised behaviour rather than stopping"
+    ),
     "speaker_profile_opensearch_sync": (
         "copies profile fields into OpenSearch idempotently; a duplicate writes the same "
         "values and the sync converges over repeated runs"

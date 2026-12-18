@@ -14,6 +14,7 @@ import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
 LINE = re.compile(
     r'INFO:access:\[[^\]]*\] (\w+) (\S+) (\d{3}) ([\d.]+)ms(?: user=\S+)?(?: dbq=(\d+))?(?: ttfb=([\d.]+)ms)?'
@@ -21,6 +22,7 @@ LINE = re.compile(
 
 
 def pct(values: list[float], p: float) -> float:
+    """Return the ``p``-th percentile of ``values`` (0.0 when empty)."""
     if not values:
         return 0.0
     s = sorted(values)
@@ -28,6 +30,7 @@ def pct(values: list[float], p: float) -> float:
 
 
 def main() -> int:
+    """Print per-endpoint latency, query-count and status statistics from the backend access log."""
     run = Path(sys.argv[1])
     top = int(sys.argv[sys.argv.index('--top') + 1]) if '--top' in sys.argv else 30
     ms: dict[tuple[str, str], list[float]] = defaultdict(list)
@@ -46,7 +49,7 @@ def main() -> int:
             if m.group(6):
                 ttfb[key].append(float(m.group(6)))
             status[key][m.group(3)] += 1
-    rows = []
+    rows: list[dict[str, Any]] = []
     for key, values in ms.items():
         rows.append(
             {

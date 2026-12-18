@@ -53,11 +53,14 @@ SAMPLE_THRESHOLD = 128 * 1024
 class SeekableReader(Protocol):
     """The part of a binary file object the imohash sampling reads through."""
 
-    def seek(self, offset: int, whence: int = ..., /) -> int: ...
+    def seek(self, offset: int, whence: int = ..., /) -> int:
+        """Move the read position."""
 
-    def tell(self) -> int: ...
+    def tell(self) -> int:
+        """Return the read position."""
 
-    def read(self, n: int = ..., /) -> bytes: ...
+    def read(self, n: int = ..., /) -> bytes:
+        """Read up to ``n`` bytes."""
 
 
 def compute_from_stream(stream: SeekableReader, size: int | None = None) -> str:

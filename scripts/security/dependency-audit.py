@@ -347,7 +347,11 @@ def main(argv: list[str] | None = None) -> int:
     if not selected or any(s not in AUDITS for s in selected):
         print(f'--only must be a comma list of {", ".join(AUDITS)}', file=sys.stderr)
         return 2
-    today = datetime.date.fromisoformat(args.today) if args.today else datetime.date.today()
+    today = (
+        datetime.date.fromisoformat(args.today)
+        if args.today
+        else datetime.datetime.now(datetime.UTC).astimezone().date()
+    )
 
     try:
         entries = load_allowlist(ALLOWLIST)

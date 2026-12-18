@@ -59,7 +59,8 @@ SessionFactory = Callable[[], contextlib.AbstractContextManager[Any]]
 class SearchClient(Protocol):
     """The one OpenSearch call the aggregation shapes make (``OpenSearch`` satisfies it)."""
 
-    def search(self, *, index: str, body: dict[str, Any]) -> dict[str, Any]: ...
+    def search(self, *, index: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Run a search ``body`` against ``index`` and return the raw response."""
 
 
 @contextlib.contextmanager
@@ -261,7 +262,7 @@ def _files_in_period(
 
 
 def _search(client: SearchClient, index: str, body: dict[str, Any]) -> dict[str, Any]:
-    """One aggregation search. **No ``search_pipeline``, ever.**
+    """One aggregation search. **No ``search_pipeline``, ever.**.
 
     OpenSearch 3.4 throws ``ArrayIndexOutOfBoundsException`` inside
     ``score-ranker-processor`` when an aggregation meets hybrid + collapse + RRF,
@@ -277,9 +278,11 @@ def _search(client: SearchClient, index: str, body: dict[str, Any]) -> dict[str,
 def _unavailable_among(
     session_factory: SessionFactory | None, file_uuids: Iterable[str]
 ) -> frozenset[str]:
-    """Which of ``file_uuids`` belong to a quarantined file — the aggregation
-    tier's post-filter, mirroring ``api/endpoints/search_helpers.py::
-    _drop_quarantined_search_hits`` and ``evidence._drop_quarantined_hits``.
+    """Return the ``file_uuids`` that belong to a quarantined file.
+
+    Which of ``file_uuids`` belong to a quarantined file — the aggregation tier's post-filter,
+    mirroring ``api/endpoints/search_helpers.py:: _drop_quarantined_search_hits`` and
+    ``evidence._drop_quarantined_hits``.
 
     Quarantine is not an OpenSearch filter field (see ``context_resolver``'s
     module docstring), so the three OpenSearch-backed shapes here

@@ -100,7 +100,9 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
         engine = auth.caller_engine(context.invocation_metadata())
         if engine is None:
             await context.abort(grpc.StatusCode.PERMISSION_DENIED, auth.REFUSAL_DETAIL)
-            raise AssertionError("unreachable: abort raises")  # pragma: no cover
+            raise AssertionError(
+                "unreachable: abort raises"
+            )  # pragma: no cover - abort() raises, so this line is never reached
         return engine
 
     async def _run(self, work: Callable[[Session], T], timeout_s: float) -> T:
@@ -181,7 +183,9 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
             await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "the API took too long")
         except (OpenSearchUnavailableError, profile_scope.ProfileScopeUnavailableError):
             await context.abort(grpc.StatusCode.UNAVAILABLE, "the voiceprint index is unavailable")
-        raise AssertionError("unreachable: abort raises")  # pragma: no cover
+        raise AssertionError(
+            "unreachable: abort raises"
+        )  # pragma: no cover - abort() raises, so this line is never reached
 
     async def _scope(
         self, token: str, timeout_s: float, context: aio.ServicerContext
@@ -212,7 +216,9 @@ class LiveControlServicer(pb_grpc.LiveControlServiceServicer):
             await context.abort(
                 grpc.StatusCode.FAILED_PRECONDITION, "voiceprints are not allowed for this session"
             )
-            raise AssertionError("unreachable: abort raises")  # pragma: no cover
+            raise AssertionError(
+                "unreachable: abort raises"
+            )  # pragma: no cover - abort() raises, so this line is never reached
         try:
             only = profile_control.parse_profile_uuids(request.profile_uuids)
         except profile_control.InvalidProfileRequestError as exc:

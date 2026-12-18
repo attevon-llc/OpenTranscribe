@@ -39,6 +39,7 @@ class MigrationScopeSummary:
 
     @property
     def any_skipped(self) -> bool:
+        """True when at least one recording was skipped."""
         return self.files_skipped > 0
 
     @property
@@ -47,6 +48,7 @@ class MigrationScopeSummary:
         return self.files_total > 0 and self.files_skipped == self.files_total
 
     def to_dict(self) -> dict[str, Any]:
+        """The counts as JSON-safe data."""
         return {
             "files_total": self.files_total,
             "files_skipped": self.files_skipped,

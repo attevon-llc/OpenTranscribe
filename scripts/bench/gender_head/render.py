@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -29,7 +29,7 @@ def reliability_rows(results: list[PairResult]) -> list[dict[str, Any]]:
     """Return reliability-table rows of confidence against correctness for ``results``."""
     conf = np.array([r.confidence for r in results])
     right = np.array([r.argmax == r.sex for r in results])
-    return metrics.reliability(conf, right)
+    return cast(list[dict[str, Any]], metrics.reliability(conf, right))
 
 
 def markdown(doc: dict[str, Any], date: str) -> str:

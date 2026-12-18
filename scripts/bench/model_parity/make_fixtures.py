@@ -56,6 +56,7 @@ TRAIL = [
 
 
 def luhn_digit(partial: str) -> str:
+    """Return the Luhn check digit that completes ``partial``."""
     total = 0
     for i, ch in enumerate(reversed(partial)):
         d = int(ch)
@@ -67,6 +68,7 @@ def luhn_digit(partial: str) -> str:
 
 
 def card(rng: random.Random) -> str:
+    """Return a synthetic, Luhn-valid card number in a random issuer format."""
     prefix, length = rng.choice([('4', 16), ('51', 16), ('55', 16), ('37', 15), ('6011', 16)])
     body = prefix + ''.join(rng.choice('0123456789') for _ in range(length - len(prefix) - 1))
     number = body + luhn_digit(body)
@@ -86,6 +88,7 @@ _IBAN_SHAPES = {
 
 
 def iban(rng: random.Random) -> str:
+    """Return a synthetic IBAN with a valid check number, sometimes space-grouped."""
     country = rng.choice(sorted(_IBAN_SHAPES))
     bban = _IBAN_SHAPES[country](rng)
     rearranged = bban + country + '00'
@@ -98,6 +101,7 @@ def iban(rng: random.Random) -> str:
 
 
 def ssn(rng: random.Random) -> str:
+    """Return a synthetic US social security number in a valid area range."""
     area = rng.choice([a for a in range(100, 900) if a != 666])
     value = f'{area:03d}-{rng.randint(10, 99):02d}-{rng.randint(1000, 9999):04d}'
     return value.replace('-', ' ') if rng.random() < 0.25 else value
@@ -120,21 +124,25 @@ PHONES = [
 
 
 def phone(rng: random.Random) -> str:
+    """Return one of the fixed fictional phone numbers."""
     return rng.choice(PHONES)
 
 
 def email(rng: random.Random) -> str:
+    """Return a synthetic email address on a reserved example domain."""
     local = rng.choice(['jane.doe', 'marc_o', 'accounts', 'k.novak', 'support+tickets', 'ops-team'])
     return f'{local}{rng.randint(1, 99)}@{rng.choice(["example.com", "mail.example.org", "corp.example.net"])}'
 
 
 def ip(rng: random.Random) -> str:
+    """Return a synthetic IPv4 address, or sometimes an IPv6 one."""
     if rng.random() < 0.2:
         return rng.choice(['2001:db8:85a3::8a2e:370:7334', 'fe80::1ff:fe23:4567:890a'])
     return '.'.join(str(rng.randint(1, 254)) for _ in range(4))
 
 
 def bank(rng: random.Random) -> str:
+    """Return a synthetic bank account number of 9 to 14 digits."""
     return ''.join(rng.choice('0123456789') for _ in range(rng.randint(9, 14)))
 
 
@@ -220,6 +228,7 @@ NEGATIVE_TEMPLATES = [
 
 
 def build() -> dict[str, Any]:
+    """Build the seeded synthetic PII fixture document."""
     rng = random.Random(f'{SEED}:pii-synthetic')
     sentences: list[dict[str, Any]] = []
     for kind, make, templates in KINDS:
@@ -259,6 +268,7 @@ def build() -> dict[str, Any]:
 
 
 def main() -> int:
+    """Write the fixture file, or with ``--check`` verify the committed one is current."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--check', action='store_true', help='fail when the committed file differs')
     args = parser.parse_args()

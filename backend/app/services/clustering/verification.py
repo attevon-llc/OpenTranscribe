@@ -60,6 +60,8 @@ def get_unverified_speakers(
         cursor: The previous page's ``next_cursor`` (``None`` for the first page).
         per_page: Items per page.
         include_quarantined: Admin "see all" — skip the takedown exclusion below.
+        organization_id: Active tenant scope, or None for personal scope.
+        self: The service instance.
 
     Returns:
         Dict with items, next_cursor, per_page and, on the first page only, total.
@@ -174,7 +176,7 @@ def _apply_name(
     name: str,
     indexed_as: str,
 ) -> None:
-    """ "accept" (the suggestion) and "name" (the typed name): set the display name."""
+    """The "accept" (the suggestion) and "name" (the typed name): set the display name."""
     if str(name).casefold() in b.refused_names.get(int(speaker.id), set()):
         if not b.override_unassignment:
             b.refuse(
@@ -204,7 +206,7 @@ def _apply_assign(
     suuid: str,
     indexed_as: str,
 ) -> None:
-    """ "assign": link the speaker to the profile and take its name."""
+    """The "assign" action: link the speaker to the profile and take its name."""
     if speaker_blocked_from_profile(self.db, int(speaker.id), int(profile.id)):
         if not b.override_unassignment:
             b.refuse(
@@ -321,6 +323,8 @@ def batch_verify_speakers(
         profile_uuid: Profile UUID (for "assign" action).
         display_name: Display name (for "name" action).
         override_unassignment: Lift the correction that blocks this one speaker.
+        organization_id: Active tenant scope, or None for personal scope.
+        self: The service instance.
 
     A speaker on a file under a legal hold is not changed: it is counted in ``held_skipped``
     and explained in ``errors`` (legal-hold freeze).

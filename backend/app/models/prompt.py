@@ -1,6 +1,4 @@
-"""
-SQLAlchemy models for AI summarization prompt management
-"""
+"""SQLAlchemy models for AI summarization prompt management."""
 
 import hashlib
 import uuid as uuid_pkg
@@ -44,8 +42,7 @@ def prompt_text_sha256(prompt_text: str) -> str:
 
 
 class SummaryPrompt(OwnerSinceMixin, Base):
-    """
-    Model for storing AI summarization prompts
+    """Model for storing AI summarization prompts.
 
     Supports both system-provided default prompts and user-created custom prompts.
     Allows for multiple prompts per content type with proper management.
@@ -133,8 +130,7 @@ class SummaryPrompt(OwnerSinceMixin, Base):
 
 
 class UserSetting(Base):
-    """
-    Model for storing user preferences and settings
+    """Model for storing user preferences and settings.
 
     Key-value store for user preferences including active summary prompt selection.
     """

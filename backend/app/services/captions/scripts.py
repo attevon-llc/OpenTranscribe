@@ -1,5 +1,7 @@
-"""Per-script caption rules: what a line may not start with, what must not be split, and
-how a script written without spaces is cut.
+"""Per-script caption rules for line breaks.
+
+Per-script caption rules: what a line may not start with, what must not be split, and how a script
+written without spaces is cut.
 
 Everything here is dictionary-free on purpose (no new dependency, nothing to load on a CPU
 worker), so each rule is a conservative structural one:

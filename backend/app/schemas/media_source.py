@@ -146,11 +146,13 @@ class UserMediaSourceCreate(BaseModel):
     @field_validator("hostname")
     @classmethod
     def validate_hostname(cls, v: str) -> str:
+        """Validate the host name."""
         return _validated_hostname(v)
 
     @field_validator("provider_type")
     @classmethod
     def validate_provider_type(cls, v: str) -> str:
+        """Validate the provider type."""
         return _validate_provider_type_value(v)
 
 
@@ -168,6 +170,7 @@ class UserMediaSourceUpdate(BaseModel):
     @field_validator("hostname")
     @classmethod
     def validate_hostname(cls, v: str | None) -> str | None:
+        """Validate the host name."""
         if v is not None:
             return _validated_hostname(v)
         return v
@@ -175,6 +178,7 @@ class UserMediaSourceUpdate(BaseModel):
     @field_validator("provider_type")
     @classmethod
     def validate_provider_type(cls, v: str | None) -> str | None:
+        """Validate the provider type."""
         if v is not None:
             return _validate_provider_type_value(v)
         return v

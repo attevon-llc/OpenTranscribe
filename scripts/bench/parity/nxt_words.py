@@ -39,6 +39,8 @@ class Token:
 
 @dataclass(slots=True)
 class SegmentWords:
+    """Words of one NXT segment with its speaker and start time."""
+
     speaker: str
     start: float | None
     words: list[dict[str, Any]]

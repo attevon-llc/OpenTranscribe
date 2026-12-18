@@ -72,10 +72,12 @@ class BulkTagResult:
 
     @property
     def success(self) -> bool:
+        """False only when the outcome is a failure."""
         return self.outcome is not BulkTagOutcome.FAILED
 
     @classmethod
     def failure(cls, message: str, error: str) -> BulkTagResult:
+        """A failed result with a message and an error code."""
         return cls(BulkTagOutcome.FAILED, message, error)
 
 
@@ -88,6 +90,7 @@ class BulkTagger:
     """Applies one tag verb to a batch of files for one caller."""
 
     def __init__(self, db: Session, scope: TagScope, bypass: PlatformBypass) -> None:
+        """Bind a bulk run to the request ``scope`` and the platform ``bypass``."""
         self.db = db
         self.scope = scope
         self.bypass = bypass

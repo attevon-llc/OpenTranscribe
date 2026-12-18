@@ -1,5 +1,4 @@
-"""
-File validation utilities for secure upload handling.
+"""File validation utilities for secure upload handling.
 
 This module provides magic byte (file signature) validation to ensure
 uploaded files match their declared MIME types, preventing disguised
@@ -189,8 +188,7 @@ def detect_container(header: bytes) -> str | None:
 
 
 def get_magic_bytes(file_content: bytes | BinaryIO, size: int = HEADER_READ_SIZE) -> bytes:
-    """
-    Get the first N bytes from file content for magic byte checking.
+    """Get the first N bytes from file content for magic byte checking.
 
     Args:
         file_content: File content as bytes or file-like object
@@ -213,9 +211,7 @@ def get_magic_bytes(file_content: bytes | BinaryIO, size: int = HEADER_READ_SIZE
 def validate_magic_bytes(
     header: bytes, declared_mime_type: str, filename: str | None = None
 ) -> tuple[bool, str]:
-    """
-    Validate that the file header names a known audio/video container that agrees
-    with both the declared MIME type and (when it is a known media one) the extension.
+    """Validate that the file header names a known audio/video container that agrees with both the declared MIME type and (when it is a known media one) the extension.
 
     Args:
         header: First bytes of the file (HEADER_READ_SIZE for transport streams)
@@ -266,8 +262,7 @@ def validate_uploaded_file(
     declared_mime_type: str | None,
     filename: str | None = None,
 ) -> tuple[bool, str]:
-    """
-    Validate an uploaded file's magic bytes against its declared MIME type.
+    """Validate an uploaded file's magic bytes against its declared MIME type.
 
     This is a security measure to prevent uploading disguised files
     (e.g., an executable renamed to .mp4).

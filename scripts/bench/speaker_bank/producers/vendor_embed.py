@@ -85,7 +85,7 @@ class VendorSimEmbedProducer(RustEmbedProducer):
                 'n_members': who['n_members'],
                 'speech_s': round(sum(b - a for a, b in item['windows']), 3),
                 'items_sha256': digest, 'flags': [],
-            }  # fmt: skip
+            }  # fmt: skip # hand-aligned literal layout
 
         return {'speaker': pack_speaker_product(self.embed_checked(recording, items), row)}
 

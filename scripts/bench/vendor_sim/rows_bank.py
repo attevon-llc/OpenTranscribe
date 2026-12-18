@@ -34,7 +34,7 @@ def _label(seconds: float) -> str:
 def row_e9(
     layout: Layout, turn_key: str, speaker_key: str, recs: Sequence[Recording],
     durations: Sequence[float], draws: int, seed: int,
-) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip
+) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip # hand-wrapped signature
     """E-9: matching accuracy against seconds of speech, re-pooled from the reference turn vectors."""
     turns = load_turns(layout, turn_key, recs)
     enrol = {
@@ -125,7 +125,7 @@ def summarize_e4(
 
 def row_e4(
     layout: Layout, keys: dict[str, str], recs: Sequence[Recording], fpr_cap: float
-) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip
+) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip # hand-wrapped signature
     """E-4: ROC of the three spread statistics and of ``quality``, the rule, and its cross-validated rates."""
     samples: list[Sample] = []
     for key_id, recipe in keys.items():
@@ -142,7 +142,7 @@ def _spread(items: Sequence[Any], count: int) -> list[Any]:
 
 def row_e4_proxy(
     layout: Layout, turn_key: str, recs: Sequence[Recording], fpr_cap: float, probes: int = 12
-) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip
+) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip # hand-wrapped signature
     """E-4 before leg SX-L4: the reference turn vectors of the bank stand in for probe windows.
 
     A participant's probes are up to ``probes`` of its turns with 2 s or more of clean speech,
@@ -198,7 +198,7 @@ def _voice_path(
 
 def row_e1(
     layout: Layout, vendor_key: str, baseline: str, recs: Sequence[Recording], min_speech_s: float
-) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip
+) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip # hand-wrapped signature
     """E-1: cosine of each vendor-turn voiceprint to the full diarization's centroid of the same participant."""
     vendor = _voice_path(
         layout, vendor_key, load_vendor_key(layout, vendor_key, recs), recs, min_speech_s
@@ -211,7 +211,7 @@ def row_e1(
 
 def row_e2(
     layout: Layout, vendor_key: str, baseline: str, enrol_key: str, recs: Sequence[Recording], min_speech_s: float
-) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip
+) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip # hand-wrapped signature
     """E-2: enrol from the other meetings, query a held-out one with vendor-turn and with baseline vectors."""
     vendor = _voice_path(
         layout, vendor_key, load_vendor_key(layout, vendor_key, recs), recs, min_speech_s
@@ -259,7 +259,7 @@ def row_e2(
 
 def row_e3(
     layout: Layout, vendor_key: str, head_path: Any, recs: Sequence[Recording], min_speech_s: float, bank: Any
-) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip
+) -> tuple[dict[str, Any], dict[str, Any]]:  # fmt: skip # hand-wrapped signature
     """E-3: the gender head on vendor-turn vectors against the sex labels, for participants of 10 s or more."""
     from gender_head import data, model
 

@@ -44,11 +44,16 @@ def snapshot_dir() -> Path:
 
 
 def embedding_model(snapshot: Path) -> dict[str, Any]:
+    """Describe the embedding model of a community-1 snapshot, with its weights hash."""
     weights = snapshot / 'embedding' / 'pytorch_model.bin'
-    return model_ref(
-        'wespeaker-voxceleb-resnet34-LM', f'{REPOSITORY}/embedding', snapshot.name,
-        {'embedding/pytorch_model.bin': sha256_file(weights)},
-    )  # fmt: skip
+    return dict(
+        model_ref(
+            'wespeaker-voxceleb-resnet34-LM',
+            f'{REPOSITORY}/embedding',
+            snapshot.name,
+            {'embedding/pytorch_model.bin': sha256_file(weights)},
+        )
+    )
 
 
 def segmentation_model(snapshot: Path) -> dict[str, Any]:

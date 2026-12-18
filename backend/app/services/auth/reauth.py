@@ -25,6 +25,7 @@ def _mfa_secret(db: Session, user: User) -> str | None:
 
 
 def can_reauthenticate(db: Session, user: User) -> bool:
+    """Return whether the user has a credential they can re-authenticate with."""
     uses_password = user.auth_type == "local" or bool(user.allow_local_fallback)
     return uses_password or _mfa_secret(db, user) is not None
 

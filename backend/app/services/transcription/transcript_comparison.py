@@ -2,6 +2,7 @@
 
 import json
 import logging
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -55,12 +56,12 @@ def export_word_reference(
                 }
             )
 
-    with open(out_words_json, "w") as f:
+    with Path(out_words_json).open("w") as f:
         json.dump(words, f, indent=2)
 
     uri = f"file_{file_id}"
     if out_rttm:
-        with open(out_rttm, "w") as f:
+        with Path(out_rttm).open("w") as f:
             f.write(words_to_rttm(words, uri=uri))
 
     n_speakers = len({w["speaker"] for w in words})

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Score an engine's speaker turns against a reference RTTM: DER (two collars) and JER (issue #880).
+r"""Score an engine's speaker turns against a reference RTTM: DER (two collars) and JER (issue #880).
 
 CPU only, no model, no network: reads ``ot-parity-hyp/v1`` hypotheses (their ``turns``) and
 ``ot-parity-ref/v1`` references (``turns_rttm`` and ``scored_region``) and writes one
 ``ot-parity-score/v1`` file (metric names and units: ``scripts/bench/parity/report.py``).
 
-    python3 scripts/bench/score_diar_parity.py --hyp HYP_DIR --ref REF_DIR --out scores_diar.json \\
+    python3 scripts/bench/score_diar_parity.py --hyp HYP_DIR --ref REF_DIR --out scores_diar.json \
         [--recordings ES2004a,ES2004b] [--rttm-root /mnt/nas/datasets/speech]
 
 A relative ``turns_rttm`` is looked up under ``--rttm-root`` and then next to the reference JSON.
@@ -23,7 +23,7 @@ from __future__ import annotations
 import sys
 from argparse import Namespace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -37,25 +37,31 @@ DEFAULT_RTTM_ROOT = Path('/mnt/nas/datasets/speech')
 def score(
     system: str, pairs: dict[str, tuple[Reference, Hypothesis]], args: Namespace
 ) -> dict[str, Any]:
+    """Score the diarization hypotheses against the reference turns."""
     counts = {}
     for rid, (ref, hyp) in pairs.items():
         roots = [args.rttm_root] + ([ref.source_dir] if ref.source_dir else [])
         counts[rid] = diar_metrics.count_recording(ref, hyp, roots, ref_turns=args.ref_turns)
-    return report.score_document(
-        'diar',
-        system,
-        aggregate=diar_metrics.summarize(list(counts.values())),
-        recordings={rid: diar_metrics.summarize([c]) for rid, c in counts.items()},
-        regions={rid: c.region for rid, c in counts.items()},
-        options=None if args.ref_turns == 'rttm' else {'ref_turns': args.ref_turns},
+    return cast(
+        dict[str, Any],
+        report.score_document(
+            'diar',
+            system,
+            aggregate=diar_metrics.summarize(list(counts.values())),
+            recordings={rid: diar_metrics.summarize([c]) for rid, c in counts.items()},
+            regions={rid: c.region for rid, c in counts.items()},
+            options=None if args.ref_turns == 'rttm' else {'ref_turns': args.ref_turns},
+        ),
     )
 
 
 def main(argv: list[str] | None = None) -> int:
-    return run(__doc__ or '', argv, score, extra_args=add_args)
+    """Run the diarization parity scorer and return its exit code."""
+    return cast(int, run(__doc__ or '', argv, score, extra_args=add_args))
 
 
 def add_args(ap: Any) -> None:
+    """Add the diarization-specific options to the shared scorer parser."""
     ap.add_argument(
         '--rttm-root', type=Path, default=DEFAULT_RTTM_ROOT, help='base for relative turns_rttm'
     )

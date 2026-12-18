@@ -200,6 +200,7 @@ def build(tsv: Path, ladder_dir: Path, karpathy_dir: Path) -> dict[str, dict]:
 
 
 def main() -> int:
+    """Write the corpus manifests to the output directory and print their sizes."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--manifest-tsv', type=Path, default=DEFAULT_TSV)
     parser.add_argument('--ladder-dir', type=Path, default=DEFAULT_LADDER)

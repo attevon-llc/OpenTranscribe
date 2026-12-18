@@ -203,10 +203,12 @@ def test_a_failed_write_does_not_poison_the_stage_transaction(db_session, monkey
     """Provenance is best-effort: the stage's own write must still commit."""
     from sqlalchemy.exc import ProgrammingError
 
-    from app.services.files import file_provenance
+    from app.services.files import file_provenance_queries
 
     file_id = _make_file(db_session)
-    monkeypatch.setattr(file_provenance, "_MERGE_SQL", text("UPDATE no_such_table SET x = 1"))
+    monkeypatch.setattr(
+        file_provenance_queries, "_MERGE_SQL", text("UPDATE no_such_table SET x = 1")
+    )
     assert not record_stage(db_session, file_id, "summary", provider="vllm")
 
     # The session is still usable: the savepoint absorbed the failure.

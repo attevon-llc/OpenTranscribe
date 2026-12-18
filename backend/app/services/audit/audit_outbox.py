@@ -247,8 +247,9 @@ def relay(
     except AuditSinkUnavailableError as error:
         # The whole request failed: every row was tried once, and a down sink is asked once
         # per pass, not once per row.
-        for row in claimed:
-            failed.append((row.id, retry_delay_seconds(row.attempts + 1), _short_error(error)))
+        failed.extend(
+            (row.id, retry_delay_seconds(row.attempts + 1), _short_error(error)) for row in claimed
+        )
         logger.warning(
             "audit outbox: delivery of %d event(s) failed, retry with backoff: %s",
             len(claimed),

@@ -140,10 +140,13 @@ def fetch_pipeline_timing(
         return {}
     ids = ','.join(f"'{uuid_mod.UUID(u)}'" for u in uuids)
     cols = ', '.join(f"'{c}', t.{c}" for c in stages.RECORDED_COLUMNS)
-    sql = (
-        f'SELECT m.uuid, json_build_object({cols}) FROM file_pipeline_timing t '
-        f'JOIN media_file m ON m.id = t.file_id WHERE m.uuid IN ({ids}) '
-        'ORDER BY t.dispatch_timestamp_ms'
+    # Each fragment holds only constant column names or ``uuid.UUID``-parsed values (see above).
+    sql = ' '.join(
+        [
+            f'SELECT m.uuid, json_build_object({cols})',
+            'FROM file_pipeline_timing t JOIN media_file m ON m.id = t.file_id',
+            f'WHERE m.uuid IN ({ids}) ORDER BY t.dispatch_timestamp_ms',
+        ]
     )
     proc = run(
         [

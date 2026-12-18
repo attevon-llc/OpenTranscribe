@@ -36,12 +36,14 @@ tests:
         alertname: BackendDown
         exp_alerts: []
 
+  # Worker targets come from DNS discovery (prometheus.yml): `instance` is a container
+  # address and `worker` the service name.
   - interval: 1m
     name: worker target down fires while a sibling is up
     input_series:
-      - series: 'up{job="opentranscribe-workers", instance="celery-worker:9808"}'
+      - series: 'up{job="opentranscribe-workers", instance="172.18.0.11:9808", worker="celery-worker"}'
         values: "0x10"
-      - series: 'up{job="opentranscribe-workers", instance="celery-cpu-worker:9808"}'
+      - series: 'up{job="opentranscribe-workers", instance="172.18.0.12:9808", worker="celery-cpu-worker"}'
         values: "1x10"
     alert_rule_test:
       - eval_time: 8m
@@ -51,23 +53,58 @@ tests:
               {
                 severity: warning,
                 job: opentranscribe-workers,
-                instance: "celery-worker:9808",
+                instance: "172.18.0.11:9808",
+                worker: celery-worker,
               }
             exp_annotations:
               summary: "A Celery worker stopped serving metrics"
-              description: "celery-worker:9808 is down while other workers are still scraped."
+              description: "celery-worker (172.18.0.11:9808) is down while other workers are still scraped."
 
   - interval: 1m
     name: worker targets all down (port never enabled) stays quiet
     input_series:
-      - series: 'up{job="opentranscribe-workers", instance="celery-worker:9808"}'
+      - series: 'up{job="opentranscribe-workers", instance="172.18.0.11:9808", worker="celery-worker"}'
         values: "0x10"
-      - series: 'up{job="opentranscribe-workers", instance="celery-cpu-worker:9808"}'
+      - series: 'up{job="opentranscribe-workers", instance="172.18.0.12:9808", worker="celery-cpu-worker"}'
         values: "0x10"
     alert_rule_test:
       - eval_time: 8m
         alertname: WorkerMetricsTargetDown
         exp_alerts: []
+
+  # Home layout (deploy/compose/docker-compose.home.yml): celery-nlp-worker, celery-redaction
+  # and celery-cloud-asr-worker run no container, so discovery gives them no series. The four
+  # running workers are up: nothing fires.
+  - interval: 1m
+    name: home layout with its four workers up stays quiet
+    input_series:
+      - series: 'up{job="opentranscribe-workers", instance="172.18.0.11:9808", worker="celery-worker"}'
+        values: "1x10"
+      - series: 'up{job="opentranscribe-workers", instance="172.18.0.12:9808", worker="celery-cpu-worker"}'
+        values: "1x10"
+      - series: 'up{job="opentranscribe-workers", instance="172.18.0.13:9808", worker="celery-download-worker"}'
+        values: "1x10"
+      - series: 'up{job="opentranscribe-workers", instance="172.18.0.14:9808", worker="celery-embedding-worker"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: WorkerMetricsTargetDown
+        exp_alerts: []
+
+  # Home layout: a merged queue nobody drains is reported by its queue, whatever worker took it.
+  - interval: 1m
+    name: home layout queue with no consumer fires starved
+    input_series:
+      - series: 'celery_queue_oldest_message_age_seconds{queue="nlp"}'
+        values: "1900x10"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: CeleryQueueStarved
+        exp_alerts:
+          - exp_labels: { severity: warning, queue: nlp }
+            exp_annotations:
+              summary: "Oldest message in nlp has waited over 30 minutes"
+              description: "celery_queue_oldest_message_age_seconds is 1900."
 
   - interval: 1m
     name: node-exporter down fires

@@ -31,6 +31,7 @@ _CONTESTED = (TakedownLinkStatus.OPEN.value, TakedownLinkStatus.COUNTER_NOTICE.v
 
 
 def file_titles(db: Session, file_ids: Iterable[int | None]) -> dict[int, str | None]:
+    """Display title of each file (its title, else its filename), keyed by file id."""
     ids = {i for i in file_ids if i is not None}
     if not ids:
         return {}

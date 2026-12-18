@@ -27,8 +27,7 @@ class LLMHealthMixin(LLMCompletionProbeMixin):
         return check.success, check.message
 
     def diagnose_connection(self) -> ConnectionCheck:
-        """
-        Validate connection to LLM provider and name the class of any failure.
+        """Validate connection to LLM provider and name the class of any failure.
 
         Uses the same endpoint resolution as chat_completion() to ensure
         the test accurately reflects what will happen during actual use.
@@ -169,8 +168,7 @@ class LLMHealthMixin(LLMCompletionProbeMixin):
             return ConnectionCheck(False, f"Connection failed ({type(e).__name__})", reason)
 
     def health_check(self) -> bool:
-        """
-        Quick health check using the models endpoint
+        """Quick health check using the models endpoint.
 
         Returns:
             True if LLM is available, False otherwise

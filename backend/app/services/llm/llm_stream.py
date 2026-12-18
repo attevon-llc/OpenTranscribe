@@ -170,6 +170,7 @@ class InlineThinkExtractor:
     """
 
     def __init__(self) -> None:
+        """Initialize the InlineThinkExtractor."""
         self._buffer = ""
         self._in_think = False
 
@@ -231,6 +232,7 @@ class StreamParser:
     """
 
     def __init__(self) -> None:
+        """Initialize the StreamParser."""
         self.ended = False
         self.failed = False
 
@@ -278,11 +280,13 @@ class OpenAISSEParser(StreamParser):
     """
 
     def __init__(self) -> None:
+        """Initialize the OpenAISSEParser."""
         super().__init__()
         self.finish_reason: str | None = None
         self.extractor = InlineThinkExtractor()
 
     def feed(self, line: str) -> list[LLMStreamEvent]:
+        """Consume one stream line and return the events it completes."""
         if not line or not line.startswith("data:"):
             return []
         payload = line[len("data:") :].strip()
@@ -331,6 +335,7 @@ class OpenAISSEParser(StreamParser):
         return events
 
     def finish(self) -> list[LLMStreamEvent]:
+        """Flush buffered state at end of stream and return the final events."""
         return [
             *_think_events(self.extractor.flush()),
             LLMStreamEvent(type="done", finish_reason=self.finish_reason),
@@ -354,12 +359,14 @@ class AnthropicSSEParser(StreamParser):
     """
 
     def __init__(self) -> None:
+        """Initialize the AnthropicSSEParser."""
         super().__init__()
         self.prompt_tokens: int | None = None
         self.completion_tokens: int | None = None
         self.finish_reason: str | None = None
 
     def feed(self, line: str) -> list[LLMStreamEvent]:
+        """Consume one stream line and return the events it completes."""
         if not line or not line.startswith("data:"):
             return []  # "event:" lines and blank separators carry no extra information
         payload = line[len("data:") :].strip()
@@ -408,6 +415,7 @@ class AnthropicSSEParser(StreamParser):
         return []
 
     def finish(self) -> list[LLMStreamEvent]:
+        """Flush buffered state at end of stream and return the final events."""
         events: list[LLMStreamEvent] = []
         if self.prompt_tokens is not None or self.completion_tokens is not None:
             events.append(
@@ -436,6 +444,7 @@ class OllamaNDJSONParser(StreamParser):
     """
 
     def __init__(self) -> None:
+        """Initialize the OllamaNDJSONParser."""
         super().__init__()
         self.prompt_tokens: int | None = None
         self.completion_tokens: int | None = None
@@ -443,6 +452,7 @@ class OllamaNDJSONParser(StreamParser):
         self.extractor = InlineThinkExtractor()
 
     def feed(self, line: str) -> list[LLMStreamEvent]:
+        """Consume one stream line and return the events it completes."""
         if not line or not line.strip():
             return []
         chunk = _loads_stream_payload(line.strip())
@@ -470,6 +480,7 @@ class OllamaNDJSONParser(StreamParser):
         return events
 
     def finish(self) -> list[LLMStreamEvent]:
+        """Flush buffered state at end of stream and return the final events."""
         events = list(_think_events(self.extractor.flush()))
         if self.prompt_tokens is not None or self.completion_tokens is not None:
             events.append(

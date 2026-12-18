@@ -110,6 +110,7 @@ class BundleError(ValueError):
     """The bundle is not acceptable; ``problems`` lists every reason found."""
 
     def __init__(self, problems: list[str]) -> None:
+        """Join the ``problems`` into the error message."""
         super().__init__("; ".join(problems))
         self.problems = problems
 

@@ -120,15 +120,18 @@ class FolderDestination:
     """Mounted-folder destination — mirrors the bucket's key layout as files."""
 
     def __init__(self, root: Path | str):
+        """Initialize the FolderDestination."""
         self.root = Path(root)
 
     def lookup(self, key: str) -> tuple[int, str | None] | None:
+        """Return the size and checksum recorded for ``key``, or None when absent."""
         path = self.root / _safe_relative_key(key)
         if not path.is_file():
             return None
         return (path.stat().st_size, None)
 
     def copy(self, obj: SourceObject) -> None:
+        """Copy ``obj`` into the mirror."""
         from app.core.config import settings
         from app.services.storage.client import minio_client
 
@@ -147,6 +150,7 @@ class S3Destination:
     """
 
     def __init__(self, client: Any, bucket: str, prefix: str):
+        """Initialize the S3Destination."""
         self.client = client
         self.bucket = bucket
         self.prefix = prefix.lstrip("/")
@@ -163,11 +167,13 @@ class S3Destination:
         return inventory
 
     def lookup(self, key: str) -> tuple[int, str | None] | None:
+        """Return the size and checksum recorded for ``key``, or None when absent."""
         if self._inventory is None:
             self._inventory = self._load_inventory()
         return self._inventory.get(key)
 
     def copy(self, obj: SourceObject) -> None:
+        """Copy ``obj`` into the mirror."""
         from app.core.config import settings
         from app.services.storage.client import minio_client
 

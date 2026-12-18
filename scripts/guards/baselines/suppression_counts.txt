@@ -1,7 +1,7 @@
 eslint-disable::frontend	4	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-fmt::backend/app	47	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+fmt::backend/app	3	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 fmt::backend/tests	205	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-fmt::scripts	69	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+fmt::scripts	65	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 gitleaks-allow::backend/tests	3	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 hadolint-ignore::backend/other	1	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 noqa::backend/app	71	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
@@ -11,7 +11,7 @@ noqa::scripts	4	suppression-counts: count at the rule landing, only falls; a new
 nosec::backend/app	50	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::backend/other	2	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::backend/tests	37	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-nosec::scripts	20	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+nosec::scripts	16	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 pragma-no-cover::backend/app	3	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 pragma-no-cover::backend/tests	4	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 rust-expect::engine/crates	130	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry

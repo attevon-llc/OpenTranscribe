@@ -32,6 +32,7 @@ class InvitationCreate(BaseModel):
     @field_validator("role")
     @classmethod
     def validate_role(cls, v: str) -> str:
+        """Reject a role that is not a valid role."""
         if v not in VALID_ROLES:
             raise ValueError(f"Invalid role: {v}")
         return v
@@ -39,6 +40,7 @@ class InvitationCreate(BaseModel):
     @field_validator("auth_type")
     @classmethod
     def validate_auth_type(cls, v: str) -> str:
+        """Reject an authentication type that is not valid."""
         if v not in VALID_AUTH_TYPES:
             raise ValueError(f"Invalid auth_type: {v}")
         return v

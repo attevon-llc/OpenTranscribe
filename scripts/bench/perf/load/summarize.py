@@ -32,9 +32,12 @@ HISTORY_ROWS = 12
 
 @dataclass
 class Verdict:
+    """Collects the failed checks while a report is built."""
+
     failures: list[str] = field(default_factory=list)
 
     def check(self, ok: bool, message: str) -> str:
+        """Record a failure message when ``ok`` is false and return the verdict text."""
         if not ok:
             self.failures.append(message)
         return 'ok' if ok else '**FAIL**'
@@ -55,6 +58,7 @@ def _read_csv(path: Path) -> list[dict[str, str]]:
 
 
 def kind_of(request_type: str) -> str:
+    """Return the kind (read, write, stream, ...) of a Locust request type."""
     return KIND_OF_TYPE.get(request_type, 'write')
 
 
@@ -76,6 +80,7 @@ def limits_for(kind: str, name: str, limits: dict[str, Any]) -> dict[str, float]
 
 
 def endpoint_section(stats: list[dict[str, str]], limits: dict[str, Any], v: Verdict) -> list[str]:
+    """Render the per-endpoint latency table and judge each row against its limits."""
     min_requests = limits['overall']['min_requests']
     lines = [
         '| Kind | Type | Name | Requests | Failures | p50 ms | p95 ms | p99 ms | Limit | Verdict |',
@@ -125,6 +130,7 @@ def cross_tenant_section(
 def deadlock_section(
     series: dict[tuple[str, str], list[tuple[float, float]]], limits: dict[str, Any], v: Verdict
 ) -> list[str]:
+    """Judge the deadlock counter delta over the run."""
     points = series.get(('pg', 'deadlocks_total'))
     if not points:
         v.check(False, 'no deadlock counter was sampled (pg_stat_database)')
@@ -135,6 +141,7 @@ def deadlock_section(
 
 
 def failure_section(failures: list[dict[str, str]]) -> list[str]:
+    """Render the failure counts grouped by cause."""
     by_cause: dict[str, int] = defaultdict(int)
     for f in failures:
         by_cause[f['Error']] += int(_num(f['Occurrences']) or 0)
@@ -148,6 +155,7 @@ def failure_section(failures: list[dict[str, str]]) -> list[str]:
 
 
 def history_section(history: list[dict[str, str]]) -> list[str]:
+    """Render a thinned percentile history across the run."""
     rows = [h for h in history if h.get('Name') == 'Aggregated']
     if not rows:
         return ['No percentile history (run Locust with `--csv-full-history`).']
@@ -179,6 +187,7 @@ def _series(samples: list[dict[str, str]]) -> dict[tuple[str, str], list[tuple[f
 
 
 def sampler_section(samples: list[dict[str, str]], limits: dict[str, Any], v: Verdict) -> list[str]:
+    """Render the sampler statistics and judge the pool and memory limits."""
     if not samples:
         v.check(False, 'samples.csv missing: deadlocks and pool not judged')
         return ['No sampler data (`samples.csv` missing).']
@@ -222,6 +231,7 @@ def second_half_growth(values: list[float]) -> float | None:
 
 
 def memory_verdict(name: str, values: list[float], lim: dict[str, Any], v: Verdict) -> str:
+    """Return the verdict on memory growth over the second half of the run."""
     if len(values) < lim['min_memory_samples']:
         return 'too few'
     growth = second_half_growth(values)
@@ -236,8 +246,10 @@ def memory_verdict(name: str, values: list[float], lim: dict[str, Any], v: Verdi
 def sweep_coverage(
     samples: list[dict[str, str]], series: dict[tuple[str, str], list[tuple[float, float]]]
 ) -> dict[str, float]:
-    """Per source, the share of sampler sweeps (distinct timestamps, ``error`` rows included)
-    that produced a value. A source that failed every sweep has coverage 0, not "no data"."""
+    """Return, per source, the share of sampler sweeps that produced a value.
+
+    Sweeps are distinct timestamps, ``error`` rows included. A source that failed every sweep has coverage 0, not "no data".
+    """
     sweeps = {s['ts'] for s in samples if s.get('ts')}
     if not sweeps:
         return {}
@@ -257,7 +269,9 @@ def _paired(
         if src != source:
             continue
         target = got if name.startswith(used) else capacity if name.startswith(cap) else None
-        for ts, value in points if target is not None else ():
+        if target is None:
+            continue
+        for ts, value in points:
             target[ts] += value
     return got, capacity
 
@@ -268,8 +282,9 @@ def pool_saturation(
     lim: dict[str, Any],
     v: Verdict,
 ) -> list[str]:
-    """Pool saturation judged from ``pg_stat_activity`` (the API's own connections), with a
-    coverage rule so a run that sampled almost nothing cannot pass.
+    """Judge pool saturation from ``pg_stat_activity`` (the API's own connections).
+
+    A coverage rule stops a run that sampled almost nothing from passing.
 
     The ``/metrics`` gauges are shown for comparison only: they are served by the API, so when
     the pool is saturated they are the samples that go missing (M2 run 05: 2 of 111 samples,
@@ -317,6 +332,7 @@ def _profile_of(run_dir: Path) -> str:
 
 
 def summarize(run_dir: Path, limits: dict[str, Any]) -> tuple[str, Verdict]:
+    """Build the Markdown report for a run directory and its overall verdict."""
     stats = _read_csv(run_dir / 'locust_stats.csv')
     if not stats:
         raise FileNotFoundError(f'{run_dir}/locust_stats.csv is missing or empty')
@@ -370,6 +386,7 @@ def summarize(run_dir: Path, limits: dict[str, Any]) -> tuple[str, Verdict]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Write the summary report for a run directory and return a failing code on a failed verdict."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('run_dir', type=Path)
     parser.add_argument('--thresholds', type=Path, default=HERE / 'thresholds.toml')

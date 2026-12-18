@@ -26,14 +26,17 @@ class RequestContext:
 
     @property
     def is_org_context(self) -> bool:
+        """Return whether the request runs inside an organisation."""
         return self.org_id is not None
 
     @property
     def is_org_admin(self) -> bool:
+        """Return whether the caller administers the organisation."""
         return self.org_role == "org:admin"
 
     @property
     def is_org_owner(self) -> bool:
+        """Return whether the caller owns the organisation."""
         return (
             self.is_org_admin
             and self.org_owner_user_id is not None

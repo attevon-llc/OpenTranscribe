@@ -69,10 +69,12 @@ class FpdfMeasurer:
     """Wraps paragraphs with the SAME font and shaping state the drawing uses."""
 
     def __init__(self, pdf: FPDF, spec: PageSpec) -> None:
+        """Measure text with the font settings of ``spec`` on ``pdf``."""
         self._pdf = pdf
         self._spec = spec
 
     def wrap(self, text: str, *, kind: LineKind, width: float, direction: Direction) -> list[str]:
+        """Wrap ``text`` to ``width`` for the given line kind and direction."""
         if not text:
             return [""]
         _select_font(self._pdf, kind, self._spec.font_size)

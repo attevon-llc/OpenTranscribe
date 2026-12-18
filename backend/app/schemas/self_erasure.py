@@ -50,6 +50,8 @@ class SelfErasureOutcome(BaseModel):
 
 
 class SelfErasureStatus(BaseModel):
+    """Whether self-erasure is offered to the user and its state."""
+
     enabled: bool
     grace_days: int
     #: Whether this account can re-authenticate (password or MFA), so the UI can say so up front.
@@ -60,12 +62,16 @@ class SelfErasureStatus(BaseModel):
 
 
 class SelfErasureCreate(BaseModel):
+    """The request body that starts self-erasure; it must carry the confirmation word."""
+
     confirm: Literal["ERASE"]
     password: SecretStr | None = Field(default=None, max_length=1024)
     mfa_code: str | None = Field(default=None, max_length=32)
 
 
 class SelfErasureSettings(BaseModel):
+    """The deployment's self-erasure settings."""
+
     enabled: bool
     grace_days: int = Field(ge=0, le=21)
     max_grace_days: int = 21
@@ -79,6 +85,8 @@ class SelfErasureSettings(BaseModel):
 
 
 class SelfErasureSettingsUpdate(BaseModel):
+    """A change to the self-erasure settings; ``None`` fields stay unchanged."""
+
     enabled: bool | None = None
     grace_days: int | None = Field(default=None, ge=0, le=21)
     org_erasure_delay_hours: int | None = Field(default=None, ge=24, le=168)

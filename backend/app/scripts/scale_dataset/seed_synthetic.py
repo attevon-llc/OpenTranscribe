@@ -31,9 +31,17 @@ def inject_synthetic(owner_email: str, seed: str, meetings: int, data_dir: str |
     from app.scripts.corpus_injection.__main__ import main as inject
 
     argv = [
-        "--corpus", "synthetic", "--user", owner_email, "--seed", seed,
-        "--synthetic-meetings", str(meetings), "--dispatch", "eager",
-    ]  # fmt: skip
+        "--corpus",
+        "synthetic",
+        "--user",
+        owner_email,
+        "--seed",
+        seed,
+        "--synthetic-meetings",
+        str(meetings),
+        "--dispatch",
+        "eager",
+    ]
     if data_dir:
         argv += ["--data-dir", data_dir]
     if inject(argv) != 0:
@@ -41,9 +49,17 @@ def inject_synthetic(owner_email: str, seed: str, meetings: int, data_dir: str |
 
 
 def seed_synthetic(
-    engine: Engine, client: Any, index: str, out: Path, name: str, *, owner_email: str,
-    seed: str, meetings: int, data_dir: str | None,
-) -> Path:  # fmt: skip
+    engine: Engine,
+    client: Any,
+    index: str,
+    out: Path,
+    name: str,
+    *,
+    owner_email: str,
+    seed: str,
+    meetings: int,
+    data_dir: str | None,
+) -> Path:
     """Inject then export; returns the bundle directory."""
     inject_synthetic(owner_email, seed, meetings, data_dir)
     with engine.connect() as conn:

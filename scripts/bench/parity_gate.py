@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression gate: compare an ``ot-parity-score/v1`` file with the committed baseline.
+r"""Regression gate: compare an ``ot-parity-score/v1`` file with the committed baseline.
 
 Tolerances live in ``docs/results/benchmark-corpus/parity_thresholds.json`` (the single home). Each rule
 names a ``metric`` read from the score file's ``aggregate``, a ``direction``, and either
@@ -9,7 +9,7 @@ schema or a family with no rules is an input error, never a pass.
 
 Usage::
 
-    python3 scripts/bench/parity_gate.py --scores SCORES.json \\
+    python3 scripts/bench/parity_gate.py --scores SCORES.json \
         --thresholds docs/results/benchmark-corpus/parity_thresholds.json --family whisper [--report OUT.md]
 
 ``--live-report LIVE.json`` gates an ``ot-live-latency/v1`` file (``scripts/bench/score_live_latency.py``) against
@@ -66,6 +66,8 @@ class InputError(Exception):
 
 @dataclass(frozen=True)
 class Row:
+    """One gated metric: its value, baseline, delta, allowance and verdict."""
+
     key: str
     value: float
     baseline: float | None
@@ -164,6 +166,7 @@ def run(
 
 
 def main() -> int:
+    """Check the scores against the thresholds and return a non-zero code on failure."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--scores', type=Path)

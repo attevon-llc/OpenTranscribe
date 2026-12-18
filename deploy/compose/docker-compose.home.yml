@@ -1,0 +1,76 @@
+# Home layout: the tiny and small footprints (plan 05 "Design", FP-2). Last in the chain;
+# scripts/lib/footprint.sh selects it for a footprint whose layout is `home` and exports the
+# OT_HOME_* variables from deploy/footprints.tsv. Without this file the stack runs the standard
+# layout, today's, unchanged.
+#
+# Four workers and beat instead of seven workers and beat, under names that already exist, so
+# every other overlay (image, credentials, mounts, GPU lines) still lands on the same services
+# and `logs`, `restart`, container names and health checks do not change:
+#
+#   celery-worker            gpu                                           unchanged
+#   celery-cpu-worker        cpu,utility,voiceprint-upgrade + nlp,celery   absorbs celery-nlp-worker
+#                            + redaction                                   and celery-redaction
+#   celery-download-worker   download + cloud-asr,engine                   absorbs celery-cloud-asr-worker
+#   celery-embedding-worker  embedding                                     unchanged: its ONE process is
+#                            what serialises index writes per file (inventory/footprints.md, "Embedding")
+#
+# Compose merge rules (https://docs.docker.com/reference/compose-file/merge/): `command`
+# replaces the base one; `environment` merges by name; `volumes` merge by target. A service's
+# `deploy.replicas` is the number of containers it runs
+# (https://docs.docker.com/reference/compose-file/deploy/); 0 starts none. The defaults written
+# here equal the `small` row of deploy/footprints.tsv (tests/unit/tooling/test_footprints.py).
+#
+# Refused with this overlay (scripts/lib/footprint.sh, footprint_refuse): --gpu-scale, DEMO_MODE,
+# the bench overlays, and the mock-llm, llm-test and mock-asr test overlays.
+# Guards: tests/unit/tooling/test_home_overlay.py (every queue consumed once; each kept worker has
+# every mount, secret and environment name of what it absorbs), test_db_connection_budget.py.
+
+---
+services:
+  celery-cpu-worker:
+    # The base command with the absorbed queues added and the footprint's concurrency. The merged
+    # queues all wait on the engine or an LLM and were prefork already, except redaction, which
+    # ran threads under `nice`. Prefork is the stricter pool (time limits and child recycling
+    # work); the engine's bulk admission class still bounds the model work (FP-1, question 2).
+    # Whether an interactive `cpu` task waits under 5 s while a redaction backfill fills this
+    # worker is FP-1's run merged-c4, not yet made.
+    command: celery -A app.core.celery worker --loglevel=info -Q cpu,utility,voiceprint-upgrade,nlp,celery,redaction --concurrency=${OT_HOME_CPU_CONCURRENCY:-4} --max-tasks-per-child=20 --hostname cpu-processor@%h -E
+    environment:
+      # From celery-redaction: ask the engine once at start whether it serves the detectors.
+      # preload_models runs it on worker_ready in the main process, which must not block; the
+      # probe's only network call is AdminService.Capacity under the engine client's 5 s
+      # deadline (app/engine_client/client.py UNARY_TIMEOUT_S), and a failure is a warning.
+      - PRELOAD_REDACTION_MODELS=true
+      - REDACTION_PII_USE_GLINER=${REDACTION_PII_USE_GLINER:-false}
+      # DB_POOL_SIZE / DB_MAX_OVERFLOW stay this worker's prefork 2 + 0 per process: the threads
+      # pool's 2 + 3 was for threads sharing one process (test_db_connection_budget.py).
+
+  celery-download-worker:
+    # The base command with the cloud-asr worker's queues added and the footprint's concurrency.
+    # All three wait on the network (a download, a vendor stream, the engine's gRPC stream).
+    command: celery -A app.core.celery worker --loglevel=info -Q download,cloud-asr,engine --concurrency=${OT_HOME_IO_CONCURRENCY:-8} --max-tasks-per-child=${DOWNLOAD_MAX_TASKS:-10} --hostname media-downloader@%h -E
+    volumes:
+      # From celery-cloud-asr-worker: cloud-ASR speaker embedding reads the temp WAV here.
+      - pipeline_scratch:/scratch/opentranscribe
+
+  celery-nlp-worker:
+    deploy:
+      replicas: 0
+
+  celery-redaction:
+    deploy:
+      replicas: 0
+
+  celery-cloud-asr-worker:
+    deploy:
+      replicas: 0
+
+  # Optional services; 0 on tiny. Whether the frontend and the nginx overlay serve with them at
+  # zero is FP-1's run `optional`, not yet made.
+  flower:
+    deploy:
+      replicas: ${OT_HOME_FLOWER_REPLICAS:-1}
+
+  docs:
+    deploy:
+      replicas: ${OT_HOME_DOCS_REPLICAS:-1}

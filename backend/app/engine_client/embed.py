@@ -96,6 +96,7 @@ class EmbedFingerprint:
     engine_version: str
 
     def to_json(self) -> dict[str, str]:
+        """The JSON-serialisable form of this value."""
         return {
             "embedding_model": self.embedding_model,
             "model_revision": self.model_revision,

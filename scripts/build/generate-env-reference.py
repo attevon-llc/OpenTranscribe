@@ -48,7 +48,7 @@ BEGIN = '{/*BEGIN GENERATED: scripts/build/generate-env-reference.py; do not edi
 END = '{/*END GENERATED*/}'
 MARKER = '{/*GENERATED*/}'
 
-_INTERP = re.compile(r'\$\{([A-Z][A-Z0-9_]*)(?::?[-?]([^}]*))?\}')
+_INTERP_BODY = re.compile(r'([A-Z][A-Z0-9_]*)(?:(:?[-?])(.*))?$', re.S)
 _ENV_LINE = re.compile(r'^#?\s?([A-Z][A-Z0-9_]*)=')
 _PY_READ = re.compile(
     r'\b(?:env_int|env_float|env_bool|env_str|env_raw|env_is_set|getenv|environ\.get|env\.get)\(\s*'
@@ -90,20 +90,40 @@ def compose_files() -> list[Path]:
     return [f for f in files if f.is_file()]
 
 
+def _interpolations(line: str) -> list[tuple[str, str | None]]:
+    """Every ``${NAME...}`` of a line, nested ones too, with its ``-``/``:-`` default."""
+    found: list[tuple[str, str | None]] = []
+    start = line.find('${')
+    while start != -1:
+        depth, end = 0, start
+        while end < len(line):
+            if line.startswith('${', end):
+                depth += 1
+                end += 2
+                continue
+            if line[end] == '}':
+                depth -= 1
+                if depth == 0:
+                    break
+            end += 1
+        match = _INTERP_BODY.match(line[start + 2 : end])
+        if match:
+            name, op, default = match.groups()
+            found.append((name, default if op in (':-', '-') else None))
+        start = line.find('${', start + 2)
+    return found
+
+
 def compose_names() -> dict[str, str | None]:
-    """Every interpolated name and its first ``:-default`` (``None`` when it has none)."""
+    """Every interpolated name and its first default (``None`` when it has none)."""
     found: dict[str, str | None] = {}
     for path in compose_files():
         for line in path.read_text(encoding='utf-8').splitlines():
             if line.lstrip().startswith('#'):
                 continue
-            for name, default in _INTERP.findall(line):
+            for name, default in _interpolations(line):
                 if found.get(name) is None:
-                    found[name] = (
-                        default if '${' + name + ':-' in line or '${' + name + '-' in line else None
-                    )
-                else:
-                    found.setdefault(name, None)
+                    found[name] = default
     return found
 
 
@@ -276,10 +296,14 @@ def build_rows() -> tuple[list[tuple[str, str, str, str, str]], list[tuple[str, 
             readers.append(f'[{label}]({url})')
         if name in shell_names or re.search(r'\$\{?' + name + r'\b', shell):
             readers.append('scripts')
-        if name in fields:
+        # What a deployment gets: a compose `:-default` reaches the container before the code
+        # default can apply.
+        if compose.get(name):
+            default = compose[name]
+        elif name in fields:
             default = fields[name]['default']
         else:
-            default = direct.get(name) or compose.get(name)
+            default = direct.get(name)
         rows.append(
             (name, tier, _cell(default), ', '.join(readers) or 'none found', registry.get(name, ''))
         )

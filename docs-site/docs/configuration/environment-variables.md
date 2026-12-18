@@ -1221,7 +1221,7 @@ Quality options include video resolution selection (best, 4K, 1440p, 1080p, 720p
 
 ## Reference: every variable
 
-683 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
+684 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
 
 ### Basic: in `.env.example`
 
@@ -1232,11 +1232,11 @@ Set these at install. The installer writes them.
 | `BACKUP_HOST_PATH` | `./backups` | compose, scripts |
 | `DEPLOYMENT_MODE` | `full` | backend, scripts |
 | `ENCRYPTION_KEY` | `this_should_be_changed_in_production_for_api_key_encryption` | backend, scripts |
-| `FLOWER_PASSWORD` |  | backend, compose, scripts |
+| `FLOWER_PASSWORD` | `flower` | backend, compose, scripts |
 | `FORCE_CPU_MODE` | `False` | backend, scripts |
 | `FRONTEND_BIND_HOST` | `0.0.0.0` | compose, scripts |
 | `FRONTEND_PORT` | `5173` | compose, scripts |
-| `GPU_DEVICE_ID` | `0` | backend, scripts |
+| `GPU_DEVICE_ID` | `0` | backend, compose, scripts |
 | `INITIAL_ADMIN_EMAIL` | `admin@example.com` | backend |
 | `INITIAL_ADMIN_PASSWORD` |  | backend |
 | `JWT_SECRET_KEY` | `this_should_be_changed_in_production` | backend, scripts |
@@ -1491,8 +1491,8 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `AWS_SECRET_ACCESS_KEY` |  | backend |
 | `AWS_TRANSCRIBE_VOCABULARY_NAME` |  | backend |
 | `BACKEND_BIND_HOST` | `127.0.0.1` | compose |
-| `BACKEND_IMAGE` | `davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest` | compose |
-| `BACKEND_LITE_IMAGE` | `davidamacey/opentranscribe-backend-lite:${OT_IMAGE_TAG:-latest` | compose, scripts |
+| `BACKEND_IMAGE` | `davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}` | compose |
+| `BACKEND_LITE_IMAGE` | `davidamacey/opentranscribe-backend-lite:${OT_IMAGE_TAG:-latest}` | compose, scripts |
 | `BACKEND_PORT` | `5174` | compose, scripts |
 | `BACKUP_MIRROR_HOST_PATH` | `./media-mirror` | compose |
 | `BACKUP_OVERLAY_ENABLED` |  | scripts |
@@ -1529,17 +1529,17 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `DATA_DIR` |  | backend, scripts |
 | `DB_APPLICATION_NAME` |  | backend |
 | `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | `300000` | backend |
-| `DB_MAX_OVERFLOW` | `40` | backend, compose |
+| `DB_MAX_OVERFLOW` | `15` | backend, compose |
 | `DB_OVERLOAD_RETRY_AFTER_SECONDS` | `2` | backend |
-| `DB_POOL_SIZE` | `20` | backend, compose |
+| `DB_POOL_SIZE` | `15` | backend, compose |
 | `DB_POOL_TIMEOUT_SECONDS` | `5.0` | backend |
 | `DB_STARTUP_WAIT_S` | `120` | backend |
-| `DB_STATEMENT_TIMEOUT_MS` | `0` | backend, compose |
+| `DB_STATEMENT_TIMEOUT_MS` | `30000` | backend, compose |
 | `DEBUG` |  | backend |
 | `DEMO_MODE` | `False` | backend, scripts |
 | `DEMO_RATE_LIMIT_PER_MINUTE` | `120` | backend, compose |
 | `DEMO_STATUS_FILE` |  | backend |
-| `DEMO_USER_EMAIL` |  | backend, compose |
+| `DEMO_USER_EMAIL` | `demo@example.com` | backend, compose |
 | `DEMO_USER_PASSWORD` |  | backend, compose |
 | `DEMO_WORKER_REPLICAS` | `0` | compose |
 | `DENO_NO_UPDATE_CHECK` | `1` | compose |
@@ -1597,17 +1597,17 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `ENGINE_GPU_C_DECLARED` |  | compose |
 | `ENGINE_GPU_C_DEVICE_ID` |  | compose |
 | `ENGINE_GPU_C_OPERATOR_FILE` | `./engine/config/slots/ot-engine-c.toml` | compose |
-| `ENGINE_GPU_DEVICE_ID` | `${GPU_DEVICE_ID:-0` | backend, compose, scripts |
+| `ENGINE_GPU_DEVICE_ID` | `${GPU_DEVICE_ID:-0}` | backend, compose, scripts |
 | `ENGINE_GPU_DEVICE_IDS` |  | scripts |
 | `ENGINE_GPU_D_DECLARED` |  | compose |
 | `ENGINE_GPU_D_DEVICE_ID` |  | compose |
 | `ENGINE_GPU_D_OPERATOR_FILE` | `./engine/config/slots/ot-engine-d.toml` | compose |
-| `ENGINE_MODELS_DIR` | `${MODEL_CACHE_DIR:-./models` | compose, scripts |
+| `ENGINE_MODELS_DIR` | `${MODEL_CACHE_DIR:-./models}/engine` | compose, scripts |
 | `ENGINE_RESERVED_EXTERNAL_MB` |  | scripts |
-| `ENGINE_SHARED_MODELS_DIR` | `${MODEL_CACHE_DIR:-./models` | compose, scripts |
+| `ENGINE_SHARED_MODELS_DIR` | `${MODEL_CACHE_DIR:-./models}/engine` | compose, scripts |
 | `ENGINE_SHARED_VOLUME_ENABLED` |  | backend |
 | `ENGINE_SHARED_VOLUME_PATH` |  | backend |
-| `ENGINE_TARGET_CACHE_ID` | `engine-target-${PWD` | compose |
+| `ENGINE_TARGET_CACHE_ID` | `engine-target-${PWD}` | compose |
 | `ENVIRONMENT` | `production` | backend, scripts |
 | `ERASURE_JOURNAL_BACKEND` | `file` | backend |
 | `ERASURE_JOURNAL_OBJECT_PREFIX` | `gdpr/erasure-journal/` | backend |
@@ -1628,7 +1628,7 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `GPU_SCALE_DEVICE_ID` |  | scripts |
 | `GPU_SCALE_MAX_TASKS` | `500` | compose |
 | `GPU_SCALE_POOL` | `threads` | compose |
-| `GPU_SCALE_WORKERS` | `${OT_ENGINE_MAX_INFLIGHT:-2` | compose, scripts |
+| `GPU_SCALE_WORKERS` | `${OT_ENGINE_MAX_INFLIGHT:-2}` | compose, scripts |
 | `GPU_WORKER_POOL` | `threads` | backend, compose |
 | `GRAFANA_PASSWORD` | `admin` | compose |
 | `GRAFANA_PORT` | `5185` | compose |
@@ -1682,7 +1682,7 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `MINIO_HOST` | `localhost` | backend |
 | `MINIO_KMS_AUTO_ENCRYPTION` | `on` | backend, compose, scripts |
 | `MINIO_NAS_PATH` | `/mnt/nas/opentranscribe-minio` | compose |
-| `MINIO_PORT` | `9000` | backend, compose |
+| `MINIO_PORT` | `5178` | backend, compose |
 | `MINIO_PUBLIC_URL` |  | backend |
 | `MINIO_ROOT_USER` | `minioadmin` | backend, compose |
 | `MINIO_SECURE` | `False` | backend |
@@ -1717,13 +1717,13 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `OPENSEARCH_NEURAL_MODEL_ID` |  | backend |
 | `OPENSEARCH_NEURAL_PIPELINE` | `transcript-neural-ingest` | backend |
 | `OPENSEARCH_NEURAL_SEARCH_ENABLED` | `True` | backend |
-| `OPENSEARCH_PORT` | `9200` | backend, compose, scripts |
+| `OPENSEARCH_PORT` | `5180` | backend, compose, scripts |
 | `OPENSEARCH_SEARCH_PIPELINE` | `transcript-hybrid-search` | backend |
 | `OPENSEARCH_SPEAKER_INDEX` | `speakers` | backend, scripts |
 | `OPENSEARCH_SUMMARY_INDEX` | `transcript_summaries` | backend |
 | `OPENSEARCH_TRANSCRIPT_INDEX` | `transcripts` | backend |
 | `OPENSEARCH_USER` |  | backend |
-| `OPENSEARCH_USE_TLS` | `False` | backend, compose |
+| `OPENSEARCH_USE_TLS` | `false` | backend, compose |
 | `OPENSEARCH_VERIFY_CERTS` | `False` | backend |
 | `OPENTRANSCRIBE_DEMO_MODE` |  | backend |
 | `OPENTRANSCRIBE_TELEMETRY` |  | backend |
@@ -1750,8 +1750,8 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `OT_ENGINE_IMAGE` | `opentranscribe-engine:dev` | compose, scripts |
 | `OT_ENGINE_INT8_MODELS` |  | scripts |
 | `OT_ENGINE_INTERNAL_SECRET_FILE` |  | backend, scripts |
-| `OT_ENGINE_LITE_IMAGE` | `davidamacey/opentranscribe-engine-lite:${OT_IMAGE_TAG:-latest` | compose, scripts |
-| `OT_ENGINE_MAX_INFLIGHT` |  | scripts |
+| `OT_ENGINE_LITE_IMAGE` | `davidamacey/opentranscribe-engine-lite:${OT_IMAGE_TAG:-latest}` | compose, scripts |
+| `OT_ENGINE_MAX_INFLIGHT` | `2` | compose, scripts |
 | `OT_ENGINE_OPTIONAL_SETS` |  | scripts |
 | `OT_ENGINE_PLAYBACK_MAX_SESSIONS` | `3` | compose |
 | `OT_ENGINE_READY_CACHE_TTL_S` | `8.0` | backend |
@@ -1795,7 +1795,7 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `POSTGRES_DATA_PATH` | `/mnt/nvm/opentranscribe/pg` | compose |
 | `POSTGRES_DB` | `opentranscribe` | backend, compose, scripts |
 | `POSTGRES_HOST` | `localhost` | backend, scripts |
-| `POSTGRES_PORT` | `5432` | backend, compose, scripts |
+| `POSTGRES_PORT` | `5176` | backend, compose, scripts |
 | `POSTGRES_SSLMODE` | `prefer` | backend |
 | `POSTGRES_USER` | `postgres` | backend, compose, scripts |
 | `PRELOAD_REDACTION_MODELS` | `False` | backend |
@@ -1804,21 +1804,22 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `PROMETHEUS_MULTIPROC_DIR` |  | backend |
 | `PROMETHEUS_PORT` | `5186` | compose |
 | `PULL_POLICY` | `always` | compose |
+| `PWD` |  | compose, scripts |
 | `RATE_LIMIT_API_PER_MINUTE` | `100` | backend |
 | `RATE_LIMIT_AUTH_METHODS_PER_MINUTE` | `60` | backend |
 | `RATE_LIMIT_DIRECTORY_PER_MINUTE` | `60` | backend |
 | `RATE_LIMIT_LLM_OUTBOUND_PER_MINUTE` | `10` | backend |
 | `RATE_LIMIT_SEARCH_PER_MINUTE` | `30` | backend |
-| `RATE_LIMIT_TRUSTED_PROXIES` |  | backend, compose |
+| `RATE_LIMIT_TRUSTED_PROXIES` | `127.0.0.1/32,172.16.0.0/12` | backend, compose |
 | `READINESS_CACHE_SECONDS` | `2.0` | backend |
 | `READ_CACHE_ENABLED` | `True` | backend |
 | `REDACTION_CONCURRENCY` | `2` | compose |
 | `REDACTION_MAX_TASKS` | `200` | compose |
 | `REDACTION_NICE` | `10` | compose |
-| `REDACTION_PII_USE_GLINER` | `False` | backend, compose |
+| `REDACTION_PII_USE_GLINER` | `false` | backend, compose |
 | `REDACTION_WORKER_POOL` | `threads` | compose |
 | `REDIS_HOST` | `localhost` | backend |
-| `REDIS_PORT` | `6379` | backend, compose, scripts |
+| `REDIS_PORT` | `5177` | backend, compose, scripts |
 | `REDIS_REQUEST_CONNECT_TIMEOUT_SECONDS` | `2.0` | backend |
 | `REDIS_REQUEST_SOCKET_TIMEOUT_SECONDS` | `2.0` | backend |
 | `REDIS_URL` |  | backend |
@@ -1843,7 +1844,7 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `SEARCH_EMBEDDING_MAX_SPACES` | `3` | backend |
 | `SEARCH_EMBEDDING_PROVIDER` | `remote` | backend |
 | `SEARCH_EMBEDDING_REMOTE_API_KEY` |  | backend, compose |
-| `SEARCH_EMBEDDING_REMOTE_URLS` |  | backend, compose, scripts |
+| `SEARCH_EMBEDDING_REMOTE_URLS` | `http://text-embeddings-a:8080` | backend, compose, scripts |
 | `SEARCH_FILE_SCORE_BETA` | `0.0` | backend |
 | `SEARCH_HYBRID_BM25_EXACT_ONLY` | `False` | backend |
 | `SEARCH_HYBRID_DISTINCT_GROUPS` |  | backend |
@@ -1864,7 +1865,7 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `SEARCH_RECENCY_SCALE_DAYS` | `180` | backend |
 | `SEARCH_REQUEST_CACHE` | `True` | backend |
 | `SEARCH_SUMMARY_RRF_WEIGHT` | `0.0` | backend |
-| `SEARCH_SYNONYMS_HOST_DIR` | `${MODEL_CACHE_DIR:-./models` | compose, scripts |
+| `SEARCH_SYNONYMS_HOST_DIR` | `${MODEL_CACHE_DIR:-./models}/opensearch-synonyms` | compose, scripts |
 | `SETTINGS_CACHE_TTL` | `30` | backend |
 | `SKIP_CELERY` |  | backend |
 | `SKIP_S3` |  | backend |
@@ -1895,7 +1896,7 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `TOKEN_REVOCATION_ENABLED` | `True` | backend |
 | `TOTP_ALGORITHM` | `SHA1` | backend |
 | `TOTP_VALID_WINDOW` | `1` | backend |
-| `TRACING_ENABLED` | `False` | backend, compose |
+| `TRACING_ENABLED` | `false` | backend, compose |
 | `TRANSCRIPTION_HEARTBEAT_INTERVAL_SECONDS` | `15` | backend |
 | `TRANSCRIPTION_HEARTBEAT_TTL_SECONDS` | `90` | backend |
 | `TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD` | `3` | backend |

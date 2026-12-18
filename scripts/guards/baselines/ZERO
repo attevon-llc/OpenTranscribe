@@ -2,15 +2,16 @@
 # The list only grows: the change that empties a baseline adds its name here in the same commit.
 api_boundary.txt
 buf_lint.txt
+cited_paths.txt
 hidden_mypy.txt
 knip.txt
 madge_cycles.txt
 migration_safety.txt
 process_ids.txt
 raw_env.txt
+rust_lints.txt
 stylelint.txt
 suppressions.txt
 svelte_unused.txt
 type_ignore.txt
 vulture.txt
-cited_paths.txt

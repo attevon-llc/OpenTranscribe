@@ -103,6 +103,12 @@ module = [
 ]
 ignore_missing_imports = true
 
+# A first-party module that does not exist is an error, not an untyped import: a module move
+# that misses one importer is reported here (the global setting above is for third parties).
+[[tool.mypy.overrides]]
+module = "app.*"
+ignore_missing_imports = false
+
 [[tool.mypy.overrides]]
 module = "alembic.versions.*"
 ignore_errors = true

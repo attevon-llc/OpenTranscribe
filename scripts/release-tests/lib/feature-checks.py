@@ -16,6 +16,8 @@ Stdlib only: the rehearsal runs on a bare host.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import sys
@@ -738,5 +740,51 @@ def main(argv: list[str]) -> int:
     return code
 
 
+def field(body: str, key: str) -> str:
+    """Top-level ``key`` of a JSON body (booleans lower-cased); empty when absent or malformed."""
+    try:
+        value = json.loads(body)[key]
+    except (ValueError, TypeError, KeyError, IndexError):
+        value = ''
+    return str(value).lower() if isinstance(value, bool) else str(value)
+
+
+def _read_chunk(stream: Any) -> str:
+    length = int(stream.readline())
+    return str(stream.read(length), 'utf-8', errors='replace')
+
+
+def serve(stream: Any, out: Any) -> int:
+    r"""Answer many requests from one process (the shell self-test makes ~800 of them).
+
+    Request:  ``argc\n`` then argc length-prefixed args (``len\n<bytes>``), then the stdin body
+    the same way. ``@field KEY`` is the shell's fc_field. Response: ``rc len\n<detail>``, the
+    detail stripped of trailing newlines exactly as ``$(...)`` strips them. The real rehearsal does
+    not use this: it runs one process per call as before.
+    """
+    while True:
+        header = stream.readline()
+        if not header:
+            return 0
+        args = [_read_chunk(stream) for _ in range(int(header))]
+        body = _read_chunk(stream)
+        if args[0] == '@field':
+            code, detail = PASS, field(body, args[1])
+        else:
+            buf = io.StringIO()
+            stdin, sys.stdin = sys.stdin, io.StringIO(body)
+            try:
+                with contextlib.redirect_stdout(buf):
+                    code = main(['feature-checks.py', *args])
+            finally:
+                sys.stdin = stdin
+            detail = buf.getvalue()
+        payload = detail.rstrip('\n').encode('utf-8')
+        out.write(f'{code} {len(payload)}\n'.encode() + payload)
+        out.flush()
+
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--serve']:
+        sys.exit(serve(sys.stdin.buffer, sys.stdout.buffer))
     sys.exit(main(sys.argv))

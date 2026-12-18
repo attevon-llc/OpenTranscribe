@@ -73,7 +73,7 @@
 # note on `.count-chip` in test_visual_regression.py), so it inherited the same input.
 
 
-search::light::color-contrast::1               # BACKLOG #785 — theme-token work (frontend/src/styles/theme.css), tracked for #747-#757
+search::light::color-contrast::1               # BACKLOG #785 — still open after FE-7 (2026-12-18): the node cannot be named. A contrast failure depends on rendered colours, and the last wave run passed on this line, so its junit holds no axe `target`. Next step: print the target from one run of test_search_page_a11y[light], then fix the token in frontend/src/styles/theme.css
 
 
 # file-detail::nested-interactive — REMOVED by FE-7 (2026-12-18): the transcript row was a

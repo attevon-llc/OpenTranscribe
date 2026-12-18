@@ -26,6 +26,8 @@ import uuid as uuid_pkg
 from datetime import UTC
 from pathlib import Path
 
+from sqlalchemy.orm import Session
+
 import app.services.storage.objects as objects_minio_service
 from app.core.config import settings
 from app.core.enums import FileStatus
@@ -56,10 +58,12 @@ def _settle(path: Path) -> None:
     os.utime(path, (past, past))
 
 
-def _admin_id(db) -> int:
+def _admin_id(db: Session) -> int:
     user = db.query(User).filter(User.email == "admin@example.com").first()
     if not user:
         user = db.query(User).order_by(User.id).first()
+    if user is None:
+        raise RuntimeError("the e2e run needs at least one user in the database")
     return int(user.id)
 
 

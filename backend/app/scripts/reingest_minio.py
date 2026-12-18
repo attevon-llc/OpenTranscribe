@@ -31,7 +31,11 @@ import logging
 import sys
 import time
 
+from minio import Minio
+from sqlalchemy.orm import Session
+
 from app.db.session_utils import session_scope
+from app.models.user import User
 from app.services.storage import storage_recovery_service as recovery
 
 logger = logging.getLogger("reingest_minio")
@@ -121,7 +125,9 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _reingest_with_throttle(db, minio_client, user, args):
+def _reingest_with_throttle(
+    db: Session, minio_client: Minio, user: User, args: argparse.Namespace
+) -> recovery.ReingestSummary:
     """Register+dispatch one file at a time, sleeping ``--throttle`` between dispatches.
 
     Reuses the service's per-file primitives so dispatch pacing lives in the CLI

@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
@@ -47,7 +48,13 @@ RETRIABLE_CATEGORIES = (
 )
 
 
-def _categorize_files(db, error_files):
+def _categorize_files(
+    db: Session, error_files: list[MediaFile]
+) -> tuple[
+    list[tuple[MediaFile, ErrorCategory, int]],
+    list[tuple[MediaFile, ErrorCategory]],
+    list[tuple[MediaFile, ErrorCategory]],
+]:
     """Categorize error files into completed, retriable, and permanent."""
     completed = []
     retriable = []
@@ -62,7 +69,7 @@ def _categorize_files(db, error_files):
         if segment_count > 0:
             completed.append((file, error_category, segment_count))
         elif error_category in RETRIABLE_CATEGORIES and should_retry(
-            error_category, int(file.retry_count)
+            error_category, file.retry_count or 0
         ):
             retriable.append((file, error_category))
         else:
@@ -71,7 +78,9 @@ def _categorize_files(db, error_files):
     return completed, retriable, permanent
 
 
-def _fix_completed_files(db, files, dry_run):
+def _fix_completed_files(
+    db: Session, files: list[tuple[MediaFile, ErrorCategory, int]], dry_run: bool
+) -> int:
     """Mark files with transcripts as COMPLETED."""
     print("=== Fixing Actually-Completed Files ===")
     count = 0
@@ -101,7 +110,9 @@ def _fix_completed_files(db, files, dry_run):
     return count
 
 
-def _reset_retriable_files(db, files, dry_run):
+def _reset_retriable_files(
+    db: Session, files: list[tuple[MediaFile, ErrorCategory]], dry_run: bool
+) -> int:
     """Reset retriable errors for retry."""
     print("=== Resetting Retriable Errors ===")
     count = 0
@@ -136,7 +147,9 @@ def _reset_retriable_files(db, files, dry_run):
     return count
 
 
-def _tag_permanent_errors(db, files, dry_run):
+def _tag_permanent_errors(
+    db: Session, files: list[tuple[MediaFile, ErrorCategory]], dry_run: bool
+) -> int:
     """Tag permanent errors with error_category for tracking."""
     print("=== Tagging Permanent Errors ===")
     category_counts: dict[str, int] = {}

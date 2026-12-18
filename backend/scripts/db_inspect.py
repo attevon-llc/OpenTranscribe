@@ -23,7 +23,7 @@ engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
-def inspect_database():
+def inspect_database() -> None:
     """Inspect tag tables in the database"""
     db = SessionLocal()
     try:

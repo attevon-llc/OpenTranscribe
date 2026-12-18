@@ -6,6 +6,9 @@ attribution. See :mod:`.passage` for the one-passage-per-file design.
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from app.scripts.corpus_injection.adapters.passage import DEFAULT_QUERY_COUNT
 from app.scripts.corpus_injection.adapters.passage import PassageCorpusAdapter
 from app.scripts.corpus_injection.model import CorpusInfo
 
@@ -17,8 +20,16 @@ class MrTydiAdapter(PassageCorpusAdapter):
     layout_name = "MRTYDI"
     cache_env = "MRTYDI_SUBSET_CACHE"
 
-    def __init__(self, root, language: str = "arabic", **kwargs) -> None:
-        super().__init__(root, language, **kwargs)
+    def __init__(
+        self,
+        root: Path,
+        language: str = "arabic",
+        *,
+        query_count: int = DEFAULT_QUERY_COUNT,
+        split: str = "dev",
+        cache_dir: Path | None = None,
+    ) -> None:
+        super().__init__(root, language, query_count=query_count, split=split, cache_dir=cache_dir)
 
     def describe(self) -> CorpusInfo:
         return CorpusInfo(

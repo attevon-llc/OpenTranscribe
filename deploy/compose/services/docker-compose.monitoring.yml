@@ -8,6 +8,7 @@
 #   GRAFANA_PORT     host port for the Grafana UI    (default 5185) → :3000
 #   ALERTMANAGER_PORT host port for Alertmanager     (default 5188) → :9093
 #   ALERTMANAGER_WEBHOOK_TOKEN bearer token for the backend alert webhook (also read by the backend)
+#   JAEGER_PORT      host port for the trace UI      (default 5194) → :16686
 #   GRAFANA_PASSWORD admin password for Grafana      (default admin — CHANGE IN PRODUCTION)
 #   POSTGRES_*       reused (from .env) to provision Grafana's read-only PostgreSQL datasource
 #
@@ -24,6 +25,11 @@
 #
 # This overlay is intentionally generic so the cloud repo (which pins this
 # repo as a submodule) can append it as an extra `-f` file unchanged.
+#
+# TRACING (OBS-4): the otel-collector and jaeger services sit behind the `monitoring` profile
+# (COMPOSE_PROFILES=monitoring) and the backend, the engine-calling workers and the engine only
+# export once TRACING_ENABLED=true (the one switch; the engine reads it too). Page:
+# docs-site/docs/operations/observability.md.
 #
 # FUTURE ADD-ON (not included): a celery-exporter container. The backend
 # already publishes `celery_queue_depth` per queue via /metrics, so queue
@@ -46,7 +52,7 @@ services:
       - --web.enable-lifecycle
     volumes:
       - ./deploy/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
+      - ./deploy/monitoring/prometheus/rules:/etc/prometheus/rules:ro
       - prometheus_data:/prometheus
     ports:
       # Loopback-only — unauthenticated admin API. See the header note.
@@ -119,14 +125,79 @@ services:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
     volumes:
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./deploy/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     ports:
       # Loopback-only — default admin password. See the header note.
       - "127.0.0.1:${GRAFANA_PORT:-5185}:3000"
     depends_on:
       - prometheus
+
+  # --- Tracing (OBS-4) -------------------------------------------------------------------
+  # Collector: the one OTLP endpoint the services export to. The core image is distroless, so
+  # no shell healthcheck. Config: deploy/monitoring/otel-collector/config.yaml.
+  # Pinned by tag AND digest (resolved 2026-12-18 with `docker buildx imagetools inspect`).
+  otel-collector:
+    profiles: [monitoring]
+    image: otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: [--config=/etc/otelcol/config.yaml]
+    volumes:
+      - ./deploy/monitoring/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - jaeger
+
+  # Trace store: Jaeger v2 with its built-in in-memory storage (traces are lost on restart).
+  # OTLP in on 4317 (from the collector), UI on 16686. Same tag-and-digest rule.
+  # https://www.jaegertracing.io/docs/2.23/getting-started/
+  jaeger:
+    profiles: [monitoring]
+    image: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # Loopback-only, like the other UIs here: the Jaeger UI has no auth.
+      - "127.0.0.1:${JAEGER_PORT:-5194}:16686"
+
+  # The services that make spans. TRACING_ENABLED is the only switch (default off); the rest are
+  # the standard OTEL_* variables, read by the OpenTelemetry SDKs.
+  backend:
+    environment:
+      - TRACING_ENABLED=${TRACING_ENABLED:-false}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      - OTEL_EXPORTER_OTLP_PROTOCOL=${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
+      - OTEL_SERVICE_NAME=opentranscribe-backend
+      - OTEL_TRACES_SAMPLER=${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+      - OTEL_PYTHON_FASTAPI_EXCLUDED_URLS=${OTEL_PYTHON_FASTAPI_EXCLUDED_URLS:-health,ready,metrics}
+
+  celery-worker:
+    environment:
+      - TRACING_ENABLED=${TRACING_ENABLED:-false}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      - OTEL_EXPORTER_OTLP_PROTOCOL=${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
+      - OTEL_SERVICE_NAME=opentranscribe-worker
+      - OTEL_TRACES_SAMPLER=${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+
+  # The worker that calls the engine (queues cloud-asr and engine): without it the trace stops
+  # at the API.
+  celery-cloud-asr-worker:
+    environment:
+      - TRACING_ENABLED=${TRACING_ENABLED:-false}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      - OTEL_EXPORTER_OTLP_PROTOCOL=${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
+      - OTEL_SERVICE_NAME=opentranscribe-worker
+      - OTEL_TRACES_SAMPLER=${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+
+  ot-engine:
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      - OTEL_EXPORTER_OTLP_PROTOCOL=${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
+      - OTEL_SERVICE_NAME=opentranscribe-engine
+      - TRACING_ENABLED=${TRACING_ENABLED:-false}
 
   # --- Load-test exporters (issue #1174) ------------------------------------------------
   # Off unless COMPOSE_PROFILES=load-monitoring (README: scripts/bench/perf/load). Maintained upstream

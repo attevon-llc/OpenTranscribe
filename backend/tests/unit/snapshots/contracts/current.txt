@@ -13,6 +13,7 @@ c10.volume postgres_data
 c10.volume redis_data
 c2.flag --allow-downgrade
 c2.flag --allow-unsigned
+c2.flag --continue
 c2.flag --encrypt
 c2.flag --force-downgrade
 c2.flag --from-s3
@@ -29,7 +30,9 @@ c2.subcommand backup
 c2.subcommand clean
 c2.subcommand compose-files
 c2.subcommand config
+c2.subcommand doctor
 c2.subcommand download-models
+c2.subcommand footprint
 c2.subcommand health
 c2.subcommand help
 c2.subcommand logs
@@ -45,6 +48,7 @@ c2.subcommand update-full
 c2.subcommand version
 c3.env OPENTRANSCRIBE_ALLOW_UNSIGNED
 c3.env OPENTRANSCRIBE_BRANCH
+c3.env OPENTRANSCRIBE_FOOTPRINT
 c3.env OPENTRANSCRIBE_FORCE_CPU
 c3.env OPENTRANSCRIBE_LITE
 c3.env OPENTRANSCRIBE_RAW_BASE
@@ -54,6 +58,7 @@ c3.env OPENTRANSCRIBE_VERSION
 c3.flag --allow-unsigned
 c3.flag --branch
 c3.flag --cpu
+c3.flag --footprint
 c3.flag --help
 c3.flag --lite
 c3.flag --version

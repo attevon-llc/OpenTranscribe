@@ -1,0 +1,1260 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`render pin > system, own and shared lists 1`] = `
+"<div class="prompt-settings provider-panel">
+<div class="saved-configs-section">
+<div class="section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
+</path>
+</svg> prompts.systemPrompts</h4>
+</div>
+<div class="config-list">
+<div class="config-item">
+<div class="config-info">
+<div class="config-name">Universal <span class="info-tooltip" role="tooltip" data-tooltip="prompts.systemPromptTooltip">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</span>
+</div>
+<div class="config-provider">prompts.contentTypeGeneral</div>
+<div class="config-url">Works for anything</div>
+<div class="linked-collections">
+<span class="linked-label">prompts.usedByCollections:</span>
+<span class="collection-tag">Team calls</span>
+</div>
+</div>
+<div class="prompt-actions">
+<button class="btn btn-success activate-button" title="prompts.makeActive">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="14" height="14" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="3">
+</circle>
+<circle cx="12" cy="1" r="1">
+</circle>
+<circle cx="12" cy="23" r="1">
+</circle>
+<circle cx="4.22" cy="4.22" r="1">
+</circle>
+<circle cx="19.78" cy="19.78" r="1">
+</circle>
+<circle cx="1" cy="12" r="1">
+</circle>
+<circle cx="23" cy="12" r="1">
+</circle>
+<circle cx="4.22" cy="19.78" r="1">
+</circle>
+<circle cx="19.78" cy="4.22" r="1">
+</circle>
+</svg> prompts.activate</button>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="saved-configs-section">
+<div class="section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z">
+</path>
+<polyline points="14,2 14,8 20,8">
+</polyline>
+<line x1="16" y1="13" x2="8" y2="13">
+</line>
+<line x1="16" y1="17" x2="8" y2="17">
+</line>
+<polyline points="10,9 9,9 8,9">
+</polyline>
+</svg> prompts.customPrompts</h4>
+<button class="btn btn-primary create-config-button" title="prompts.createNew">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="12" y1="5" x2="12" y2="19">
+</line>
+<line x1="5" y1="12" x2="19" y2="12">
+</line>
+</svg> prompts.createPrompt</button>
+</div>
+<div class="config-list">
+<div class="config-item active">
+<div class="config-info">
+<div class="config-name">My prompt <span class="share-badge">prompts.shared</span>
+</div>
+<div class="config-provider">prompts.contentTypeMeeting</div>
+<div class="config-url">Mine</div>
+<div class="tag-pills">
+<span class="tag-pill">a</span>
+<span class="tag-pill">b</span>
+</div>
+<div class="linked-collections">
+<span class="linked-label">prompts.usedByCollections:</span>
+<span class="collection-tag">Team calls</span>
+</div>
+<div class="provider-share-row">
+<div class="toggle-label">
+<label class="toggle">
+<input type="checkbox" role="switch" id="share-prompt-mine" aria-checked="true">
+<span class="slider" aria-hidden="true">
+</span>
+</label>
+<label class="toggle-text" for="share-prompt-mine">prompts.shareGlobally</label>
+</div>
+</div>
+</div>
+<div class="prompt-actions">
+<div class="config-status currently-active">
+<div class="status-indicator">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="20,6 9,17 4,12">
+</polyline>
+</svg>
+</div>
+<span class="status-text">prompts.currentlyActive</span>
+</div>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+<button class="btn btn-secondary edit-button" title="prompts.editPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7">
+</path>
+<path d="m18.5 2.5 a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z">
+</path>
+</svg>
+</button>
+<button class="btn btn-danger-outline delete-config-button" title="Delete prompt: My prompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="3,6 5,6 21,6">
+</polyline>
+<path d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2">
+</path>
+<line x1="10" y1="11" x2="10" y2="17">
+</line>
+<line x1="14" y1="11" x2="14" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="saved-configs-section">
+<div class="section-header shared-section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<line x1="2" y1="12" x2="22" y2="12">
+</line>
+<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+</path>
+</svg> prompts.sharedByOthers</h4>
+</div>
+<div class="config-list">
+<div class="config-item shared">
+<div class="config-info">
+<div class="config-name">Their prompt <span class="share-badge">prompts.shared</span>
+<span class="admin-badge">settings.sharing.adminBadge</span>
+</div>
+<div class="config-provider">prompts.contentTypeGeneral</div>
+<div class="tag-pills">
+<span class="tag-pill">x</span>
+</div>
+<div class="shared-by">prompts.sharedBy</div>
+<div class="shared-by">prompts.sharedByAttribution</div>
+</div>
+<div class="prompt-actions">
+<button class="btn btn-success activate-button" title="prompts.makeActive">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="14" height="14" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="3">
+</circle>
+<circle cx="12" cy="1" r="1">
+</circle>
+<circle cx="12" cy="23" r="1">
+</circle>
+<circle cx="4.22" cy="4.22" r="1">
+</circle>
+<circle cx="19.78" cy="19.78" r="1">
+</circle>
+<circle cx="1" cy="12" r="1">
+</circle>
+<circle cx="23" cy="12" r="1">
+</circle>
+<circle cx="4.22" cy="19.78" r="1">
+</circle>
+<circle cx="19.78" cy="4.22" r="1">
+</circle>
+</svg> prompts.activate</button>
+<button class="btn btn-secondary clone-button" title="prompts.clone">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="9" y="9" width="13" height="13" rx="2" ry="2">
+</rect>
+<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1">
+</path>
+</svg> prompts.clone</button>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>"
+`;
+
+exports[`render pin > the create modal with unsaved input > create 1`] = `
+"<div>
+<div class="prompt-settings provider-panel">
+<div class="saved-configs-section">
+<div class="section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
+</path>
+</svg> prompts.systemPrompts</h4>
+</div>
+<div class="config-list">
+<div class="config-item">
+<div class="config-info">
+<div class="config-name">Universal <span class="info-tooltip" role="tooltip" data-tooltip="prompts.systemPromptTooltip">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</span>
+</div>
+<div class="config-provider">prompts.contentTypeGeneral</div>
+<div class="config-url">Works for anything</div>
+<div class="linked-collections">
+<span class="linked-label">prompts.usedByCollections:</span>
+<span class="collection-tag">Team calls</span>
+</div>
+</div>
+<div class="prompt-actions">
+<button class="btn btn-success activate-button" title="prompts.makeActive">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="14" height="14" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="3">
+</circle>
+<circle cx="12" cy="1" r="1">
+</circle>
+<circle cx="12" cy="23" r="1">
+</circle>
+<circle cx="4.22" cy="4.22" r="1">
+</circle>
+<circle cx="19.78" cy="19.78" r="1">
+</circle>
+<circle cx="1" cy="12" r="1">
+</circle>
+<circle cx="23" cy="12" r="1">
+</circle>
+<circle cx="4.22" cy="19.78" r="1">
+</circle>
+<circle cx="19.78" cy="4.22" r="1">
+</circle>
+</svg> prompts.activate</button>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="saved-configs-section">
+<div class="section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z">
+</path>
+<polyline points="14,2 14,8 20,8">
+</polyline>
+<line x1="16" y1="13" x2="8" y2="13">
+</line>
+<line x1="16" y1="17" x2="8" y2="17">
+</line>
+<polyline points="10,9 9,9 8,9">
+</polyline>
+</svg> prompts.customPrompts</h4>
+<button class="btn btn-primary create-config-button" title="prompts.createNew">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="12" y1="5" x2="12" y2="19">
+</line>
+<line x1="5" y1="12" x2="19" y2="12">
+</line>
+</svg> prompts.createPrompt</button>
+</div>
+<div class="config-list">
+<div class="config-item active">
+<div class="config-info">
+<div class="config-name">My prompt <span class="share-badge">prompts.shared</span>
+</div>
+<div class="config-provider">prompts.contentTypeMeeting</div>
+<div class="config-url">Mine</div>
+<div class="tag-pills">
+<span class="tag-pill">a</span>
+<span class="tag-pill">b</span>
+</div>
+<div class="linked-collections">
+<span class="linked-label">prompts.usedByCollections:</span>
+<span class="collection-tag">Team calls</span>
+</div>
+<div class="provider-share-row">
+<div class="toggle-label">
+<label class="toggle">
+<input type="checkbox" role="switch" id="share-prompt-mine" aria-checked="true">
+<span class="slider" aria-hidden="true">
+</span>
+</label>
+<label class="toggle-text" for="share-prompt-mine">prompts.shareGlobally</label>
+</div>
+</div>
+</div>
+<div class="prompt-actions">
+<div class="config-status currently-active">
+<div class="status-indicator">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="20,6 9,17 4,12">
+</polyline>
+</svg>
+</div>
+<span class="status-text">prompts.currentlyActive</span>
+</div>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+<button class="btn btn-secondary edit-button" title="prompts.editPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7">
+</path>
+<path d="m18.5 2.5 a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z">
+</path>
+</svg>
+</button>
+<button class="btn btn-danger-outline delete-config-button" title="Delete prompt: My prompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="3,6 5,6 21,6">
+</polyline>
+<path d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2">
+</path>
+<line x1="10" y1="11" x2="10" y2="17">
+</line>
+<line x1="14" y1="11" x2="14" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="saved-configs-section">
+<div class="section-header shared-section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<line x1="2" y1="12" x2="22" y2="12">
+</line>
+<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+</path>
+</svg> prompts.sharedByOthers</h4>
+</div>
+<div class="config-list">
+<div class="config-item shared">
+<div class="config-info">
+<div class="config-name">Their prompt <span class="share-badge">prompts.shared</span>
+<span class="admin-badge">settings.sharing.adminBadge</span>
+</div>
+<div class="config-provider">prompts.contentTypeGeneral</div>
+<div class="tag-pills">
+<span class="tag-pill">x</span>
+</div>
+<div class="shared-by">prompts.sharedBy</div>
+<div class="shared-by">prompts.sharedByAttribution</div>
+</div>
+<div class="prompt-actions">
+<button class="btn btn-success activate-button" title="prompts.makeActive">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="14" height="14" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="3">
+</circle>
+<circle cx="12" cy="1" r="1">
+</circle>
+<circle cx="12" cy="23" r="1">
+</circle>
+<circle cx="4.22" cy="4.22" r="1">
+</circle>
+<circle cx="19.78" cy="19.78" r="1">
+</circle>
+<circle cx="1" cy="12" r="1">
+</circle>
+<circle cx="23" cy="12" r="1">
+</circle>
+<circle cx="4.22" cy="19.78" r="1">
+</circle>
+<circle cx="19.78" cy="4.22" r="1">
+</circle>
+</svg> prompts.activate</button>
+<button class="btn btn-secondary clone-button" title="prompts.clone">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="9" y="9" width="13" height="13" rx="2" ry="2">
+</rect>
+<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1">
+</path>
+</svg> prompts.clone</button>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div role="presentation" class="modal-backdrop" style="z-index: var(--z-modal); --modal-instance-z-index: var(--z-modal);">
+<div aria-modal="true" class="modal-container" style="max-width: 600px;" role="dialog">
+<div class="modal-header">
+<div class="modal-header-content">
+<h2 class="modal-title">prompts.createNew</h2>
+<span class="unsaved-dot" role="img" aria-label="prompts.unsavedChanges" title="prompts.unsavedChanges">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="menu-icon" width="10" height="10" data-icon="dot">
+<circle cx="12" cy="12" r="6" fill="currentColor" stroke="none">
+</circle>
+</svg>
+</span>
+</div>
+<button class="modal-close-button" aria-label="modal.closeDialog">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="18" y1="6" x2="6" y2="18">
+</line>
+<line x1="6" y1="6" x2="18" y2="18">
+</line>
+</svg>
+</button>
+</div>
+<div class="modal-body">
+<form id="prompt-form" class="prompt-form">
+<div class="form-field ">
+<label class="form-field-label" for="name">prompts.promptName</label>
+<input type="text" id="name" class="form-control" required="" placeholder="prompts.promptNamePlaceholder">
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="content_type">prompts.contentType</label>
+<select id="content_type" class="form-control">
+<option value="general">prompts.contentTypeGeneral</option>
+<option value="meeting">prompts.contentTypeMeeting</option>
+<option value="standup">prompts.contentTypeStandup</option>
+<option value="one_on_one">prompts.contentTypeOneOnOne</option>
+<option value="interview">prompts.contentTypeInterview</option>
+<option value="podcast">prompts.contentTypePodcast</option>
+<option value="documentary">prompts.contentTypeDocumentary</option>
+<option value="qa_panel">prompts.contentTypeQaPanel</option>
+<option value="speaker_identification">prompts.contentTypeSpeakerIdentification</option>
+</select>
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="description">common.description</label>
+<input type="text" id="description" class="form-control" placeholder="prompts.descriptionPlaceholder">
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="tags">prompts.tags</label>
+<div class="tag-input-container">
+<div class="tags-wrapper">
+<input type="text" class="tag-input" id="tags" aria-describedby="tags-hint" placeholder="prompts.tagsPlaceholder" maxlength="50">
+</div>
+</div>
+<p class="form-field-hint" id="tags-hint">prompts.tagsHelp</p>
+</div>
+<div class="provider-share-row">
+<div class="toggle-label">
+<label class="toggle">
+<input type="checkbox" role="switch" id="promptsettings-toggle-1" aria-checked="false">
+<span class="slider" aria-hidden="true">
+</span>
+</label>
+<label class="toggle-text" for="promptsettings-toggle-1">prompts.shareGlobally</label>
+</div>
+</div>
+<div class="form-field ">
+<div class="form-field-header">
+<label class="form-field-label" for="prompt_text">prompts.promptText</label>
+</div>
+<textarea id="prompt_text" class="form-control textarea" rows="8" required="" aria-describedby="prompt_text-hint" placeholder="prompts.promptTextPlaceholder">
+</textarea>
+<div class="llm-hint">
+<strong>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tip-icon">
+<circle cx="12" cy="12" r="5">
+</circle>
+<line x1="12" y1="1" x2="12" y2="3">
+</line>
+<line x1="12" y1="21" x2="12" y2="23">
+</line>
+<line x1="4.22" y1="4.22" x2="5.64" y2="5.64">
+</line>
+<line x1="18.36" y1="18.36" x2="19.78" y2="19.78">
+</line>
+<line x1="1" y1="12" x2="3" y2="12">
+</line>
+<line x1="21" y1="12" x2="23" y2="12">
+</line>
+<line x1="4.22" y1="19.78" x2="5.64" y2="18.36">
+</line>
+<line x1="18.36" y1="5.64" x2="19.78" y2="4.22">
+</line>
+</svg> prompts.llmTip</strong> prompts.llmTipText</div>
+<p class="form-field-hint" id="prompt_text-hint">prompts.promptTextHelp</p>
+</div>
+</form>
+</div>
+<div class="modal-footer">
+<button type="button" class="btn btn-secondary">prompts.cancel</button>
+<button type="submit" form="prompt-form" class="btn btn-primary" disabled=""> prompts.createPromptBtn</button>
+</div>
+</div>
+</div>
+</div>
+</div>"
+`;
+
+exports[`render pin > the edit modal 1`] = `
+"<div>
+<div class="prompt-settings provider-panel">
+<div class="saved-configs-section">
+<div class="section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
+</path>
+</svg> prompts.systemPrompts</h4>
+</div>
+<div class="config-list">
+<div class="config-item">
+<div class="config-info">
+<div class="config-name">Universal <span class="info-tooltip" role="tooltip" data-tooltip="prompts.systemPromptTooltip">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</span>
+</div>
+<div class="config-provider">prompts.contentTypeGeneral</div>
+<div class="config-url">Works for anything</div>
+<div class="linked-collections">
+<span class="linked-label">prompts.usedByCollections:</span>
+<span class="collection-tag">Team calls</span>
+</div>
+</div>
+<div class="prompt-actions">
+<button class="btn btn-success activate-button" title="prompts.makeActive">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="14" height="14" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="3">
+</circle>
+<circle cx="12" cy="1" r="1">
+</circle>
+<circle cx="12" cy="23" r="1">
+</circle>
+<circle cx="4.22" cy="4.22" r="1">
+</circle>
+<circle cx="19.78" cy="19.78" r="1">
+</circle>
+<circle cx="1" cy="12" r="1">
+</circle>
+<circle cx="23" cy="12" r="1">
+</circle>
+<circle cx="4.22" cy="19.78" r="1">
+</circle>
+<circle cx="19.78" cy="4.22" r="1">
+</circle>
+</svg> prompts.activate</button>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="saved-configs-section">
+<div class="section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z">
+</path>
+<polyline points="14,2 14,8 20,8">
+</polyline>
+<line x1="16" y1="13" x2="8" y2="13">
+</line>
+<line x1="16" y1="17" x2="8" y2="17">
+</line>
+<polyline points="10,9 9,9 8,9">
+</polyline>
+</svg> prompts.customPrompts</h4>
+<button class="btn btn-primary create-config-button" title="prompts.createNew">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="12" y1="5" x2="12" y2="19">
+</line>
+<line x1="5" y1="12" x2="19" y2="12">
+</line>
+</svg> prompts.createPrompt</button>
+</div>
+<div class="config-list">
+<div class="config-item active">
+<div class="config-info">
+<div class="config-name">My prompt <span class="share-badge">prompts.shared</span>
+</div>
+<div class="config-provider">prompts.contentTypeMeeting</div>
+<div class="config-url">Mine</div>
+<div class="tag-pills">
+<span class="tag-pill">a</span>
+<span class="tag-pill">b</span>
+</div>
+<div class="linked-collections">
+<span class="linked-label">prompts.usedByCollections:</span>
+<span class="collection-tag">Team calls</span>
+</div>
+<div class="provider-share-row">
+<div class="toggle-label">
+<label class="toggle">
+<input type="checkbox" role="switch" id="share-prompt-mine" aria-checked="true">
+<span class="slider" aria-hidden="true">
+</span>
+</label>
+<label class="toggle-text" for="share-prompt-mine">prompts.shareGlobally</label>
+</div>
+</div>
+</div>
+<div class="prompt-actions">
+<div class="config-status currently-active">
+<div class="status-indicator">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="20,6 9,17 4,12">
+</polyline>
+</svg>
+</div>
+<span class="status-text">prompts.currentlyActive</span>
+</div>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+<button class="btn btn-secondary edit-button" title="prompts.editPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7">
+</path>
+<path d="m18.5 2.5 a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z">
+</path>
+</svg>
+</button>
+<button class="btn btn-danger-outline delete-config-button" title="Delete prompt: My prompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="3,6 5,6 21,6">
+</polyline>
+<path d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2">
+</path>
+<line x1="10" y1="11" x2="10" y2="17">
+</line>
+<line x1="14" y1="11" x2="14" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="saved-configs-section">
+<div class="section-header shared-section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<line x1="2" y1="12" x2="22" y2="12">
+</line>
+<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+</path>
+</svg> prompts.sharedByOthers</h4>
+</div>
+<div class="config-list">
+<div class="config-item shared">
+<div class="config-info">
+<div class="config-name">Their prompt <span class="share-badge">prompts.shared</span>
+<span class="admin-badge">settings.sharing.adminBadge</span>
+</div>
+<div class="config-provider">prompts.contentTypeGeneral</div>
+<div class="tag-pills">
+<span class="tag-pill">x</span>
+</div>
+<div class="shared-by">prompts.sharedBy</div>
+<div class="shared-by">prompts.sharedByAttribution</div>
+</div>
+<div class="prompt-actions">
+<button class="btn btn-success activate-button" title="prompts.makeActive">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="14" height="14" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="3">
+</circle>
+<circle cx="12" cy="1" r="1">
+</circle>
+<circle cx="12" cy="23" r="1">
+</circle>
+<circle cx="4.22" cy="4.22" r="1">
+</circle>
+<circle cx="19.78" cy="19.78" r="1">
+</circle>
+<circle cx="1" cy="12" r="1">
+</circle>
+<circle cx="23" cy="12" r="1">
+</circle>
+<circle cx="4.22" cy="19.78" r="1">
+</circle>
+<circle cx="19.78" cy="4.22" r="1">
+</circle>
+</svg> prompts.activate</button>
+<button class="btn btn-secondary clone-button" title="prompts.clone">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="9" y="9" width="13" height="13" rx="2" ry="2">
+</rect>
+<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1">
+</path>
+</svg> prompts.clone</button>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div role="presentation" class="modal-backdrop" style="z-index: var(--z-modal); --modal-instance-z-index: var(--z-modal);">
+<div aria-modal="true" class="modal-container" style="max-width: 600px;" role="dialog">
+<div class="modal-header">
+<div class="modal-header-content">
+<h2 class="modal-title">prompts.editExisting</h2>
+</div>
+<button class="modal-close-button" aria-label="modal.closeDialog">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="18" y1="6" x2="6" y2="18">
+</line>
+<line x1="6" y1="6" x2="18" y2="18">
+</line>
+</svg>
+</button>
+</div>
+<div class="modal-body">
+<form id="prompt-form" class="prompt-form">
+<div class="form-field ">
+<label class="form-field-label" for="name">prompts.promptName</label>
+<input type="text" id="name" class="form-control" required="" placeholder="prompts.promptNamePlaceholder">
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="content_type">prompts.contentType</label>
+<select id="content_type" class="form-control">
+<option value="general">prompts.contentTypeGeneral</option>
+<option value="meeting">prompts.contentTypeMeeting</option>
+<option value="standup">prompts.contentTypeStandup</option>
+<option value="one_on_one">prompts.contentTypeOneOnOne</option>
+<option value="interview">prompts.contentTypeInterview</option>
+<option value="podcast">prompts.contentTypePodcast</option>
+<option value="documentary">prompts.contentTypeDocumentary</option>
+<option value="qa_panel">prompts.contentTypeQaPanel</option>
+<option value="speaker_identification">prompts.contentTypeSpeakerIdentification</option>
+</select>
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="description">common.description</label>
+<input type="text" id="description" class="form-control" placeholder="prompts.descriptionPlaceholder">
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="tags">prompts.tags</label>
+<div class="tag-input-container">
+<div class="tags-wrapper">
+<span class="tag-pill">a <button type="button" class="tag-remove" aria-label="tags.removeTag a">×</button>
+</span>
+<span class="tag-pill">b <button type="button" class="tag-remove" aria-label="tags.removeTag b">×</button>
+</span>
+<input type="text" class="tag-input" id="tags" aria-describedby="tags-hint" placeholder="prompts.tagsPlaceholder" maxlength="50">
+</div>
+</div>
+<p class="form-field-hint" id="tags-hint">prompts.tagsHelp</p>
+</div>
+<div class="provider-share-row">
+<div class="toggle-label">
+<label class="toggle">
+<input type="checkbox" role="switch" id="promptsettings-toggle-1" aria-checked="true">
+<span class="slider" aria-hidden="true">
+</span>
+</label>
+<label class="toggle-text" for="promptsettings-toggle-1">prompts.shareGlobally</label>
+</div>
+</div>
+<div class="form-field ">
+<div class="form-field-header">
+<label class="form-field-label" for="prompt_text">prompts.promptText</label>
+<button type="button" class="settings-copy-button" aria-label="prompts.copy" title="prompts.copy">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+<path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z">
+</path>
+<path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0h-3z">
+</path>
+</svg>prompts.copy</button>
+</div>
+<textarea id="prompt_text" class="form-control textarea" rows="8" required="" aria-describedby="prompt_text-hint" placeholder="prompts.promptTextPlaceholder">
+</textarea>
+<div class="llm-hint">
+<strong>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tip-icon">
+<circle cx="12" cy="12" r="5">
+</circle>
+<line x1="12" y1="1" x2="12" y2="3">
+</line>
+<line x1="12" y1="21" x2="12" y2="23">
+</line>
+<line x1="4.22" y1="4.22" x2="5.64" y2="5.64">
+</line>
+<line x1="18.36" y1="18.36" x2="19.78" y2="19.78">
+</line>
+<line x1="1" y1="12" x2="3" y2="12">
+</line>
+<line x1="21" y1="12" x2="23" y2="12">
+</line>
+<line x1="4.22" y1="19.78" x2="5.64" y2="18.36">
+</line>
+<line x1="18.36" y1="5.64" x2="19.78" y2="4.22">
+</line>
+</svg> prompts.llmTip</strong> prompts.llmTipText</div>
+<p class="form-field-hint" id="prompt_text-hint">prompts.promptTextHelp</p>
+</div>
+</form>
+</div>
+<div class="modal-footer">
+<button type="button" class="btn btn-secondary">prompts.cancel</button>
+<button type="submit" form="prompt-form" class="btn btn-primary"> prompts.updatePrompt</button>
+</div>
+</div>
+</div>
+</div>
+</div>"
+`;
+
+exports[`render pin > the empty custom-prompts state 1`] = `
+"<div class="prompt-settings provider-panel">
+<div class="saved-configs-section">
+<div class="section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
+</path>
+</svg> prompts.systemPrompts</h4>
+</div>
+<div class="config-list">
+<div class="config-item active">
+<div class="config-info">
+<div class="config-name">Universal <span class="info-tooltip" role="tooltip" data-tooltip="prompts.systemPromptTooltip">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</span>
+</div>
+<div class="config-provider">prompts.contentTypeGeneral</div>
+<div class="config-url">Works for anything</div>
+<div class="linked-collections">
+<span class="linked-label">prompts.usedByCollections:</span>
+<span class="collection-tag">Team calls</span>
+</div>
+</div>
+<div class="prompt-actions">
+<div class="config-status currently-active">
+<div class="status-indicator">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="20,6 9,17 4,12">
+</polyline>
+</svg>
+</div>
+<span class="status-text">prompts.currentlyActive</span>
+</div>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="saved-configs-section">
+<div class="section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z">
+</path>
+<polyline points="14,2 14,8 20,8">
+</polyline>
+<line x1="16" y1="13" x2="8" y2="13">
+</line>
+<line x1="16" y1="17" x2="8" y2="17">
+</line>
+<polyline points="10,9 9,9 8,9">
+</polyline>
+</svg> prompts.customPrompts</h4>
+</div>
+<div class="empty-state bordered" style="padding: var(--space-12) var(--space-8);">
+<div class="empty-icon">
+<svg slot="icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z">
+</path>
+<polyline points="14,2 14,8 20,8">
+</polyline>
+<line x1="16" y1="13" x2="8" y2="13">
+</line>
+<line x1="16" y1="17" x2="8" y2="17">
+</line>
+<polyline points="10,9 9,9 8,9">
+</polyline>
+</svg>
+</div>
+<h3 class="empty-title empty-title-xl">prompts.noCustomPrompts</h3>
+<p class="empty-description">prompts.noCustomPromptsDesc</p>
+<div class="empty-actions">
+<button class="btn btn-primary">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="12" y1="5" x2="12" y2="19">
+</line>
+<line x1="5" y1="12" x2="19" y2="12">
+</line>
+</svg> prompts.createFirstPrompt</button>
+</div>
+</div>
+</div>
+</div>"
+`;
+
+exports[`render pin > the view modal 1`] = `
+"<div>
+<div class="prompt-settings provider-panel">
+<div class="saved-configs-section">
+<div class="section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z">
+</path>
+</svg> prompts.systemPrompts</h4>
+</div>
+<div class="config-list">
+<div class="config-item">
+<div class="config-info">
+<div class="config-name">Universal <span class="info-tooltip" role="tooltip" data-tooltip="prompts.systemPromptTooltip">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</span>
+</div>
+<div class="config-provider">prompts.contentTypeGeneral</div>
+<div class="config-url">Works for anything</div>
+<div class="linked-collections">
+<span class="linked-label">prompts.usedByCollections:</span>
+<span class="collection-tag">Team calls</span>
+</div>
+</div>
+<div class="prompt-actions">
+<button class="btn btn-success activate-button" title="prompts.makeActive">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="14" height="14" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="3">
+</circle>
+<circle cx="12" cy="1" r="1">
+</circle>
+<circle cx="12" cy="23" r="1">
+</circle>
+<circle cx="4.22" cy="4.22" r="1">
+</circle>
+<circle cx="19.78" cy="19.78" r="1">
+</circle>
+<circle cx="1" cy="12" r="1">
+</circle>
+<circle cx="23" cy="12" r="1">
+</circle>
+<circle cx="4.22" cy="19.78" r="1">
+</circle>
+<circle cx="19.78" cy="4.22" r="1">
+</circle>
+</svg> prompts.activate</button>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="saved-configs-section">
+<div class="section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z">
+</path>
+<polyline points="14,2 14,8 20,8">
+</polyline>
+<line x1="16" y1="13" x2="8" y2="13">
+</line>
+<line x1="16" y1="17" x2="8" y2="17">
+</line>
+<polyline points="10,9 9,9 8,9">
+</polyline>
+</svg> prompts.customPrompts</h4>
+<button class="btn btn-primary create-config-button" title="prompts.createNew">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="12" y1="5" x2="12" y2="19">
+</line>
+<line x1="5" y1="12" x2="19" y2="12">
+</line>
+</svg> prompts.createPrompt</button>
+</div>
+<div class="config-list">
+<div class="config-item active">
+<div class="config-info">
+<div class="config-name">My prompt <span class="share-badge">prompts.shared</span>
+</div>
+<div class="config-provider">prompts.contentTypeMeeting</div>
+<div class="config-url">Mine</div>
+<div class="tag-pills">
+<span class="tag-pill">a</span>
+<span class="tag-pill">b</span>
+</div>
+<div class="linked-collections">
+<span class="linked-label">prompts.usedByCollections:</span>
+<span class="collection-tag">Team calls</span>
+</div>
+<div class="provider-share-row">
+<div class="toggle-label">
+<label class="toggle">
+<input type="checkbox" role="switch" id="share-prompt-mine" aria-checked="true">
+<span class="slider" aria-hidden="true">
+</span>
+</label>
+<label class="toggle-text" for="share-prompt-mine">prompts.shareGlobally</label>
+</div>
+</div>
+</div>
+<div class="prompt-actions">
+<div class="config-status currently-active">
+<div class="status-indicator">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="20,6 9,17 4,12">
+</polyline>
+</svg>
+</div>
+<span class="status-text">prompts.currentlyActive</span>
+</div>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+<button class="btn btn-secondary edit-button" title="prompts.editPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7">
+</path>
+<path d="m18.5 2.5 a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z">
+</path>
+</svg>
+</button>
+<button class="btn btn-danger-outline delete-config-button" title="Delete prompt: My prompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="3,6 5,6 21,6">
+</polyline>
+<path d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2">
+</path>
+<line x1="10" y1="11" x2="10" y2="17">
+</line>
+<line x1="14" y1="11" x2="14" y2="17">
+</line>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="saved-configs-section">
+<div class="section-header shared-section-header">
+<h4>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="10">
+</circle>
+<line x1="2" y1="12" x2="22" y2="12">
+</line>
+<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+</path>
+</svg> prompts.sharedByOthers</h4>
+</div>
+<div class="config-list">
+<div class="config-item shared">
+<div class="config-info">
+<div class="config-name">Their prompt <span class="share-badge">prompts.shared</span>
+<span class="admin-badge">settings.sharing.adminBadge</span>
+</div>
+<div class="config-provider">prompts.contentTypeGeneral</div>
+<div class="tag-pills">
+<span class="tag-pill">x</span>
+</div>
+<div class="shared-by">prompts.sharedBy</div>
+<div class="shared-by">prompts.sharedByAttribution</div>
+</div>
+<div class="prompt-actions">
+<button class="btn btn-success activate-button" title="prompts.makeActive">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" width="14" height="14" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="3">
+</circle>
+<circle cx="12" cy="1" r="1">
+</circle>
+<circle cx="12" cy="23" r="1">
+</circle>
+<circle cx="4.22" cy="4.22" r="1">
+</circle>
+<circle cx="19.78" cy="19.78" r="1">
+</circle>
+<circle cx="1" cy="12" r="1">
+</circle>
+<circle cx="23" cy="12" r="1">
+</circle>
+<circle cx="4.22" cy="19.78" r="1">
+</circle>
+<circle cx="19.78" cy="4.22" r="1">
+</circle>
+</svg> prompts.activate</button>
+<button class="btn btn-secondary clone-button" title="prompts.clone">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="9" y="9" width="13" height="13" rx="2" ry="2">
+</rect>
+<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1">
+</path>
+</svg> prompts.clone</button>
+<button class="btn btn-secondary view-button" title="prompts.viewPrompt">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z">
+</path>
+<circle cx="12" cy="12" r="3">
+</circle>
+</svg>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div role="presentation" class="modal-backdrop" style="z-index: var(--z-modal); --modal-instance-z-index: var(--z-modal);">
+<div aria-modal="true" class="modal-container" style="max-width: 720px;" role="dialog" aria-labelledby="modal-title-<id>">
+<div class="modal-header">
+<h2 id="modal-title-<id>">Universal</h2>
+<button class="modal-close-button" aria-label="modal.closeDialog">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="18" y1="6" x2="6" y2="18">
+</line>
+<line x1="6" y1="6" x2="18" y2="18">
+</line>
+</svg>
+</button>
+</div>
+<div class="modal-body">
+<div class="prompt-details">
+<div class="detail-row">
+<strong>prompts.type</strong> general</div>
+<div class="detail-row">
+<strong>common.description:</strong> Works for anything</div>
+<div class="detail-row">
+<strong>prompts.systemPrompt</strong> common.yes</div>
+<div class="detail-row">
+<strong>prompts.usedByCollections:</strong>
+<div class="linked-collections-modal">
+<span class="collection-tag">Team calls</span>
+</div>
+</div>
+</div>
+<div class="prompt-text-container">
+<div class="prompt-text-header">
+<strong>prompts.promptTextLabel:</strong>
+<button type="button" class="settings-copy-button" aria-label="prompts.copy" title="prompts.copy">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+<path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z">
+</path>
+<path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0h-3z">
+</path>
+</svg>prompts.copy</button>
+</div>
+<div class="prompt-text-display">text</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>"
+`;

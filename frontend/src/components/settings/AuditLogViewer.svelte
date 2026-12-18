@@ -19,7 +19,8 @@
   let loadingMore = false;
   const backendNotReady = false; // Backend is fully implemented
   let totalLogs = 0;
-  $: hasMore = auditLogs.length < totalLogs;
+  let nextCursor: string | null = null;
+  $: hasMore = nextCursor !== null;
   const PAGE_SIZE = 50;
   let filters: AuditFilterState = emptyAuditFilters();
 
@@ -62,9 +63,10 @@
   async function loadAuditLogs() {
     loading = true;
     try {
-      const result = await AdminApi.getAuditLogs({ ...queryParams(), limit: PAGE_SIZE, offset: 0 });
+      const result = await AdminApi.getAuditLogs({ ...queryParams(), limit: PAGE_SIZE });
       auditLogs = result.logs;
       totalLogs = result.total;
+      nextCursor = result.next_cursor;
     } catch (error) {
       console.error('Failed to load audit logs:', error);
       toastStore.error($t('settings.auditLog.loadError'));
@@ -80,10 +82,11 @@
       const result = await AdminApi.getAuditLogs({
         ...queryParams(),
         limit: PAGE_SIZE,
-        offset: auditLogs.length,
+        cursor: nextCursor ?? undefined,
       });
       auditLogs = [...auditLogs, ...result.logs];
       totalLogs = result.total;
+      nextCursor = result.next_cursor;
     } catch (error) {
       console.error('Failed to load more audit logs:', error);
     } finally {

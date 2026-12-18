@@ -69,8 +69,8 @@ fresh_synonyms_reclaim() {
     if [ -d "$dir" ]; then
         rm -rf "$dir" 2>/dev/null || true
         if [ -d "$dir" ] && command -v docker &>/dev/null; then
-            docker run --rm -v "$(cd "$dir" && pwd -P):/reclaim" busybox:latest \
-                chown -R "$(id -u):$(id -g)" /reclaim >/dev/null 2>&1 || true
+            docker run --rm --entrypoint chown --user 0:0 -v "$(cd "$dir" && pwd -P):/reclaim" \
+                "$OT_HELPER_IMAGE" -R "$(id -u):$(id -g)" /reclaim >/dev/null 2>&1 || true
             rm -rf "$dir" 2>/dev/null || true
         fi
         if [ -d "$dir" ]; then

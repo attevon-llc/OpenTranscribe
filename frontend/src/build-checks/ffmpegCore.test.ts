@@ -23,7 +23,7 @@ import {
 
 const FRONTEND = resolve(__dirname, '..', '..');
 const LINK_SCRIPT = join(FRONTEND, 'ffmpeg-wasm-build/build-scripts/ffmpeg-wasm.sh');
-const DOCKERFILES = ['Dockerfile.prod', 'ffmpeg-wasm-build/Dockerfile'];
+const DOCKERFILES = ['Dockerfile.prod'];
 
 /** The tokens of the `CONF_FLAGS=( ... )` array, comments dropped. */
 function linkFlags(): string[] {
@@ -81,8 +81,10 @@ describe('scripts/build-ffmpeg.js trusts only a loadable, current core', () => {
   });
 
   it('is current only while the stamp matches the hash of the build inputs', () => {
-    const root = tmp();
-    writeFileSync(join(root, 'Dockerfile'), 'FROM x\n');
+    const frontend = tmp();
+    const root = join(frontend, 'ffmpeg-wasm-build');
+    mkdirSync(root);
+    writeFileSync(join(frontend, 'Dockerfile.prod'), 'FROM x\n');
     mkdirSync(join(root, 'build-scripts'));
     mkdirSync(join(root, 'src'));
     const script = join(root, 'build-scripts/ffmpeg-wasm.sh');

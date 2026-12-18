@@ -14,7 +14,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 DOCKERFILES = {
     "backend-full": ROOT / "backend/Dockerfile.prod",
-    "backend-lite": ROOT / "backend/Dockerfile.lite",
     "frontend": ROOT / "frontend/Dockerfile.prod",
     "docs": ROOT / "docs-site/Dockerfile.prod",
 }
@@ -31,7 +30,6 @@ def test_dockerfile_declares_git_sha(name):
     "dockerfile",
     [
         "backend/Dockerfile.prod",
-        "backend/Dockerfile.lite",
         "frontend/Dockerfile.prod",
         "docs-site/Dockerfile.prod",
     ],
@@ -46,7 +44,7 @@ def test_local_build_passes_git_sha_for_every_dockerfile(dockerfile):
 
 
 def test_local_lite_build_is_conditional_on_lite_flag():
-    assert "-f backend/Dockerfile.lite" in LOCAL
+    assert "-f backend/Dockerfile.prod --target lite" in LOCAL
     # opentr.sh's start/reset choose the image source in scripts/lib/image-source.sh.
     assert (
         'build_prod_images "${LITE_FLAG:-}"' in (ROOT / "scripts/lib/image-source.sh").read_text()

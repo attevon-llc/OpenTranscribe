@@ -222,12 +222,17 @@ export class OrgAdminApi {
    * This organization's audit events (`GET /org-admin/audit-logs`). Members are given by uuid:
    * a uuid outside the organization is a 403, so the filter is never a probe for who exists.
    */
-  static async listAuditLogs(params: OrgAuditQuery & { limit?: number; offset?: number }): Promise<{
+  static async listAuditLogs(params: OrgAuditQuery & { limit?: number; cursor?: string }): Promise<{
     logs: AuditLogEntry[];
     total: number;
+    next_cursor: string | null;
   }> {
     const response = await axiosInstance.get('/org-admin/audit-logs', { params });
-    return { logs: response.data.logs ?? [], total: response.data.total ?? 0 };
+    return {
+      logs: response.data.logs ?? [],
+      total: response.data.total ?? 0,
+      next_cursor: response.data.next_cursor ?? null,
+    };
   }
 
   /**

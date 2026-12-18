@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Audit log paging is by cursor.** `GET /admin/audit-logs` and `GET /org-admin/audit-logs` take an opaque `cursor` and return `next_cursor` (null on the last page) instead of `offset`; a malformed cursor is a 422. Paging no longer stops at 10,000 events or slows with depth. `total` is counted up to 10,000.
 - The scan setting `FAIL_ON_CRITICAL` is now `FAIL_ON_FIXABLE_HIGH`, which says what it gates on
   (HIGH and CRITICAL findings with a published fix). The old name is no longer read.
 

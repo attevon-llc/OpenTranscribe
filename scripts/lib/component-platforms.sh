@@ -57,7 +57,7 @@ declare -A COMPONENT_PLATFORMS=(
 # so an image can be named for the card, and they are "built, not run" in the release notes.
 # shellcheck disable=SC2034  # read by docker-build-push.sh and its tests
 ENGINE_COMPONENTS=(engine engine-lite engine-rtx40 engine-rtx50 engine-sm90 engine-sm75)
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034 # read by docker-build-push.sh, which sources this file
 declare -A ENGINE_FEATURES_FOR=(
     [engine]="cuda-rtx30,cpu"
     ["engine-lite"]="cpu"
@@ -66,7 +66,7 @@ declare -A ENGINE_FEATURES_FOR=(
     ["engine-sm90"]="cuda-sm90,cpu"
     ["engine-sm75"]="cuda-rtx20,cpu"
 )
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034 # read by docker-build-push.sh, which sources this file
 declare -A ENGINE_TARGET_FOR=(
     [engine]="runtime"
     ["engine-lite"]="runtime-cpu"

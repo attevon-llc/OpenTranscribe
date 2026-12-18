@@ -126,7 +126,7 @@ image_source_select() {
     COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.prod.yml"
     if [ "${PULL_FLAG:-}" = "--pull" ] && [ -z "${DRY_RUN_FLAG:-}" ]; then
         echo "⬇️  Forcing pull of latest production images from Docker Hub..."
-        # shellcheck disable=SC2086
+        # shellcheck disable=SC2086 # $COMPOSE_FILES is a pre-split `-f a.yml -f b.yml` word list that must split here
         docker compose $COMPOSE_FILES pull || {
             echo "❌ Failed to pull production images"
             exit 1
@@ -220,7 +220,7 @@ image_source_prepare() {
         return 0
     fi
     echo "🧱 Building only the dev-only images (${want[*]}); backend and engine are the ${LOCAL_IMAGES_TAG} legs"
-    # shellcheck disable=SC2086
+    # shellcheck disable=SC2086 # $1 is a pre-split `-f a.yml -f b.yml` word list that must split here
     docker compose $1 build "${want[@]}" || {
         echo "❌ building the dev-only images failed" >&2
         exit 1

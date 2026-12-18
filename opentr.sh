@@ -72,6 +72,14 @@ source ./scripts/cli/opentr-lifecycle.sh
 source ./scripts/cli/opentr-bench.sh
 # shellcheck source=scripts/cli/opentr-health.sh
 source ./scripts/cli/opentr-health.sh
+# shellcheck source=scripts/lib/footprint.sh
+source ./scripts/lib/footprint.sh
+# shellcheck source=scripts/lib/doctor.sh
+source ./scripts/lib/doctor.sh
+# shellcheck source=scripts/cli/footprint.sh
+source ./scripts/cli/footprint.sh
+# shellcheck source=scripts/cli/doctor.sh
+source ./scripts/cli/doctor.sh
 # shellcheck source=scripts/cli/opentr-dispatch.sh
 source ./scripts/cli/opentr-dispatch.sh
 
@@ -173,7 +181,10 @@ FRESH_PKI_PORT_VARS=(
 
 main() {
     opentr_link_worktree_env
+    local shell_footprint="${OT_FOOTPRINT:-}"
     opentr_load_env
+    # OT_FOOTPRINT from the shell wins over .env, as in opentranscribe.sh (plan 05, FP-4).
+    [ -z "$shell_footprint" ] || OT_FOOTPRINT="$shell_footprint"
     opentr_default_optional_env
     opentr_export_build_identity
 
@@ -181,6 +192,13 @@ main() {
         show_help
         exit 0
     fi
+
+    # The footprint's row and overlay, for every command that addresses the stack. `footprint`
+    # and `doctor` read a bad OT_FOOTPRINT themselves, so they can report and repair it.
+    case "$1" in
+        data-paths | help | --help | -h | footprint | doctor) ;;
+        *) opentr_footprint_apply ;;
+    esac
 
     # Check Docker is available for all commands EXCEPT purely read-only ones that
     # must work even when the daemon is down/recovering (data-paths, help). A

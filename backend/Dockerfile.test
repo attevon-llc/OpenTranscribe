@@ -147,7 +147,8 @@ RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && HOME=/home/appuser python3 -c 'import site; print(site.getusersitepackages())' \
         > "$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/ot-gate-appuser-site.pth" \
     && env -i HOME=/nonexistent /usr/bin/python3 -c 'import yaml, fastapi'
-USER appuser
+# appuser of the base image, by number (uid 1000, gid 999: groupadd -r; CONTAINER_UID_GID).
+USER 1000:999
 
 # Developer tools requirements-test.txt deliberately leaves out, each driven by a backend test:
 # identify (imported by a hook test), ruff / mypy / mypy-extensions / vulture (the ratchet guards' tests run the pinned tool

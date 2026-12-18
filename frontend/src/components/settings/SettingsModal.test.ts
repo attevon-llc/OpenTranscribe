@@ -64,6 +64,7 @@ import { afterNavigateCallbacks } from '$testMocks/app-navigation';
 import { resetAppStores, setPage } from '$testMocks/app-state.svelte';
 import { stampSettingsReturn } from '$lib/settings/returnToSettings';
 import { fullLocalView } from '$lib/settings/pipelineViewFixtures';
+import { pinHtml } from '$testMocks/domPin';
 
 function setUser(role: 'user' | 'admin' | 'super_admin' | null) {
   (mockUser as unknown as { set: (value: { role: string } | null) => void }).set(
@@ -1120,5 +1121,55 @@ describe('Legal section', () => {
     await waitForOpen(container);
 
     await waitFor(() => expect(navItem(container, 'settings.legal.title')).not.toBeNull());
+  });
+});
+
+// What the modal renders inline, pinned so the split into parts cannot change it. The snapshots
+// hold the normalised DOM (see `pinHtml`); lazily loaded panels are out of scope.
+describe('render pin', () => {
+  async function open(role: 'user' | 'admin' | 'super_admin', section: SettingsSection) {
+    setUser(role);
+    settingsModalStore.open(section);
+    const view = render(SettingsModal);
+    await waitFor(() =>
+      expect(
+        view.container.querySelector(
+          '.settings-content .section-title, .settings-content .empty-state'
+        )
+      ).not.toBeNull()
+    );
+    await waitFor(() => expect(mockUserSettingsApi.getRecordingSettings).toHaveBeenCalled());
+    return view;
+  }
+
+  it.each(['user', 'admin', 'super_admin'] as const)(
+    'the sidebar, mobile picker and recording form for a %s',
+    async (role) => {
+      const { container } = await open(role, 'recording');
+      expect(pinHtml(container)).toMatchSnapshot();
+    }
+  );
+
+  it('the locked-section pane for a plain user on an admin section', async () => {
+    const { container } = await open('user', 'authentication');
+    expect(pinHtml(container)).toMatchSnapshot();
+  });
+
+  it('the dirty marker after editing the recording form', async () => {
+    const { container } = await open('user', 'recording');
+    await fireEvent.input(container.querySelector('#maxRecordingDuration') as HTMLInputElement, {
+      target: { value: '60' },
+    });
+    expect(pinHtml(container)).toMatchSnapshot();
+  });
+
+  it('the unsaved-changes confirmation on close', async () => {
+    const { container } = await open('user', 'recording');
+    await fireEvent.input(container.querySelector('#maxRecordingDuration') as HTMLInputElement, {
+      target: { value: '60' },
+    });
+    await fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(document.querySelector('.modal-backdrop')).not.toBeNull());
+    expect(pinHtml(document.body)).toMatchSnapshot();
   });
 });

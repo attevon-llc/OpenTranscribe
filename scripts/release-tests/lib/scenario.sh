@@ -1,7 +1,20 @@
 #!/bin/bash
 # Phase tracking and the two preconditions shared by the release-test scenarios
-# (test-fresh-install.sh, test-lite-mode.sh). Sourced after lib/guardrails.sh, lib/test-secrets.sh and
+# (test-fresh-install.sh, test-lite-mode.sh, test-upgrade.sh). Sourced after lib/guardrails.sh, lib/test-secrets.sh and
 # lib/test-runs-dir.sh; needs PHASE_DIR and DO_FORCE set by the scenario.
+
+# scenario_usage_head SCRIPT: the usage line and the live-deployment prerequisite that every scenario's
+# --help opens with.
+scenario_usage_head() {
+    cat <<EOF
+Usage: $1 [--cleanup] [--force] [--yes]
+
+Prerequisite: stop the live deployment first with \`./opentr.sh stop\`.
+After the test, restart it with \`./opentr.sh start dev\` (or whichever
+mode you were using).
+
+EOF
+}
 
 # phase N CMD...: run a phase once, skipping it when its .done marker exists (unless --force);
 # phase_done and phase_check are its two halves.
@@ -23,7 +36,16 @@ phase() {
     phase_done "$n"
 }
 
+# ensure_secrets_file: load the optional test secrets. A scenario whose FROM releases load the gated
+# PyAnnote pipeline sets SCENARIO_REQUIRES_HF_TOKEN=1 and then refuses to run without a token.
 ensure_secrets_file() {
+    if [[ "${SCENARIO_REQUIRES_HF_TOKEN:-0}" == 1 ]]; then
+        local f
+        { f="$(ts_secrets_file)" && ts_secrets_has_hf_token "$f"; } ||
+            gr_die "no HUGGINGFACE_TOKEN in $(ts_secrets_candidates | paste -sd' ' -): the FROM release's PyAnnote diarization needs it"
+        ts_load_secrets && export HUGGINGFACE_TOKEN
+        return
+    fi
     # The release under test needs no Hugging Face token (every engine model set is ungated); the
     # file only carries the optional LLM keys. Read from this checkout or the main one, never created.
     if ! ts_load_secrets; then

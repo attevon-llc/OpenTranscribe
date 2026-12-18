@@ -421,7 +421,8 @@ def test_manifests_and_image_labels_agree_on_one_identifier() -> None:
     expected_sources = (
         len(_first_party_package_jsons())
         + len(_first_party_pyproject_tomls())
-        + len(_production_dockerfiles())
+        # backend and lite are two targets of one Dockerfile: count files, not components.
+        + len(set(_production_dockerfiles().values()))
     )
     assert len(declared) == expected_sources, (
         f"{expected_sources - len(declared)} first-party source(s) declare no licence at all; "

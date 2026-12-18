@@ -86,15 +86,15 @@ ALLOWED: dict[str, str] = {
         "The trash surface's own lookup and list (#1101): it selects trashed rows on purpose "
         "and still hides quarantined ones from callers the quarantine hides them from."
     ),
-    "services/trash/trash_purge.py": _DESTROY,
     "services/jobs/file_job_queries.py::stuck_file_candidates": (
         "LOADS is_quarantined (load_only, not a filter) so apply_processing_status, the takedown "
         "action, can report it on a promoted file without a lazy load per row; which rows are "
         "recovered is decided by status, not availability."
     ),
     "services/trash/trash_queries.py": (
-        "The trash list's keyset ORDER (newest deletion first): it sorts and seeks the rows "
-        "trash_access.trash_query already selected, and filters nothing by availability."
+        "The trash statements (#1101): the list's own selection and keyset order of trashed rows, "
+        "the due predicate that decides what a purge may destroy, and the conditional restore "
+        "and mark-due updates; each is the trash action itself, not an availability read."
     ),
     "api/endpoints/files/trash.py::_row": (
         "REPORTS deleted_at on a trash list row the trash lookup already selected."

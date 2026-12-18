@@ -189,22 +189,48 @@ def add_titled_video(
 
 
 def add_speaker_row(
-    db, media_file: MediaFile, owner, *, display_name: str, name: str = "SPEAKER_00", **columns: Any
+    db,
+    media_file: MediaFile,
+    owner,
+    *,
+    display_name: str | None,
+    name: str = "SPEAKER_00",
+    verified: bool = True,
+    commit: bool = True,
+    **columns: Any,
 ) -> Speaker:
-    """A verified, committed speaker on ``media_file`` named ``display_name``."""
+    """A speaker on ``media_file`` named ``display_name``, committed unless ``commit`` is false."""
     speaker = Speaker(
         uuid=uuid.uuid4(),
         user_id=owner.id,
         media_file_id=media_file.id,
         name=name,
         display_name=display_name,
-        verified=True,
+        verified=verified,
         **columns,
     )
     db.add(speaker)
-    db.commit()
-    db.refresh(speaker)
+    if commit:
+        db.commit()
+        db.refresh(speaker)
     return speaker
+
+
+def seed_speaker_files(
+    db, owner, count: int, offset: int = 0, *, verified: bool, named: bool
+) -> None:
+    """``count`` titled videos from ``offset``, each with one speaker (named ``Person i`` if ``named``)."""
+    for i in range(offset, offset + count):
+        media = add_titled_video(db, owner, title=f"f{i}")
+        add_speaker_row(
+            db,
+            media,
+            owner,
+            display_name=f"Person {i}" if named else None,
+            verified=verified,
+            commit=False,
+        )
+    db.commit()
 
 
 def add_watch_tracking_row(db, source: WatchSource, filename: str) -> WatchSourceFile:

@@ -6,44 +6,16 @@ a second, aliased copy of both joins before the top-N sort. ``contains_eager`` r
 
 from __future__ import annotations
 
-import datetime as dt
-import uuid as uuid_pkg
-
 import pytest
 
+from tests.fixtures.media_rows import seed_speaker_files
 from tests.fixtures.query_budget import count_statements
 
 pytestmark = pytest.mark.unit
 
 
 def _seed(db, user, n, offset=0):
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
-
-    for i in range(offset, offset + n):
-        media = MediaFile(
-            uuid=uuid_pkg.uuid4(),
-            user_id=user.id,
-            filename=f"f{i}.mp4",
-            title=f"f{i}",
-            storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-            content_type="video/mp4",
-            file_size=1,
-            status="completed",
-            upload_time=dt.datetime.now(dt.UTC),
-        )
-        db.add(media)
-        db.flush()
-        db.add(
-            Speaker(
-                uuid=uuid_pkg.uuid4(),
-                user_id=user.id,
-                media_file_id=media.id,
-                name="SPEAKER_00",
-                verified=False,
-            )
-        )
-    db.commit()
+    seed_speaker_files(db, user, n, offset, verified=False, named=False)
 
 
 def test_inbox_joins_each_table_once_and_statements_stay_flat(

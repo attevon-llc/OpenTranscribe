@@ -33,6 +33,7 @@ vi.mock('$stores/locale');
 
 import LLMSettings from './LLMSettings.svelte';
 import { toastStore } from '$stores/toast';
+import { defined } from '$testMocks/defined';
 
 const toast = vi.mocked(toastStore);
 
@@ -103,7 +104,7 @@ describe('auto-summary switches', () => {
   it('saves the personal preference as a JSON body', async () => {
     const { container } = render(LLMSettings, { props: { isAdmin: false } });
     await waitFor(() => expect(switches(container)).toHaveLength(1));
-    await fireEvent.click(switches(container)[0]);
+    await fireEvent.click(defined(switches(container)[0]));
     await waitFor(() =>
       expect(http.put).toHaveBeenCalledWith('/user-settings/ai-summary', { enabled: false })
     );
@@ -113,11 +114,11 @@ describe('auto-summary switches', () => {
   it('saves the deployment-wide switch as the query parameter the route reads', async () => {
     const { container } = render(LLMSettings, { props: { isAdmin: true } });
     await waitFor(() => expect(switches(container)).toHaveLength(2));
-    await fireEvent.click(switches(container)[1]);
+    await fireEvent.click(defined(switches(container)[1]));
     await waitFor(() => expect(systemEnabled).toBe(false));
     expect(toast.error).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith('settings.llm.systemSummary: common.disabled', 3000);
-    expect(switches(container)[1].checked).toBe(false);
+    expect(defined(switches(container)[1]).checked).toBe(false);
   });
 
   it('rolls the switch back and says so when the server refuses', async () => {
@@ -126,16 +127,16 @@ describe('auto-summary switches', () => {
     http.put.mockRejectedValueOnce(
       Object.assign(new Error('boom'), { response: { status: 500, data: { detail: 'nope' } } })
     );
-    await fireEvent.click(switches(container)[1]);
+    await fireEvent.click(defined(switches(container)[1]));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(switches(container)[1].checked).toBe(true);
+    expect(defined(switches(container)[1]).checked).toBe(true);
   });
 
   it('tells a plain user the deployment switch is off, and disables their own switch', async () => {
     systemEnabled = false;
     const { container } = render(LLMSettings, { props: { isAdmin: false } });
     await waitFor(() => expect(switches(container)).toHaveLength(1));
-    await waitFor(() => expect(switches(container)[0].disabled).toBe(true));
+    await waitFor(() => expect(defined(switches(container)[0]).disabled).toBe(true));
     expect(container.querySelector('.summary-hint.warning')?.textContent?.trim()).toBe(
       'settings.llm.systemSummaryDisabledHint'
     );
@@ -145,7 +146,7 @@ describe('auto-summary switches', () => {
   it('leaves a plain user their switch while the deployment switch is on', async () => {
     const { container } = render(LLMSettings, { props: { isAdmin: false } });
     await waitFor(() => expect(switches(container)).toHaveLength(1));
-    expect(switches(container)[0].disabled).toBe(false);
+    expect(defined(switches(container)[0]).disabled).toBe(false);
     expect(container.querySelector('.summary-hint.warning')).toBeNull();
   });
 
@@ -153,7 +154,7 @@ describe('auto-summary switches', () => {
     systemEnabled = false;
     const { container } = render(LLMSettings, { props: { isAdmin: true } });
     await waitFor(() => expect(switches(container)).toHaveLength(2));
-    await waitFor(() => expect(switches(container)[1].checked).toBe(false));
-    expect(switches(container)[0].disabled).toBe(false);
+    await waitFor(() => expect(defined(switches(container)[1]).checked).toBe(false));
+    expect(defined(switches(container)[0]).disabled).toBe(false);
   });
 });

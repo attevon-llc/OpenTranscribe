@@ -46,7 +46,11 @@
 {#if suggestion}
   <p class="did-you-mean" data-testid="did-you-mean">
     {$t('search.didYouMean')}
-    <button type="button" class="dym-link" on:click={() => dispatch('apply', suggestion)}>
+    <button
+      type="button"
+      class="link-btn-inline dym-link"
+      on:click={() => dispatch('apply', suggestion)}
+    >
       {suggestion}
     </button>
   </p>
@@ -60,13 +64,6 @@
   }
 
   .dym-link {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--primary-on-surface);
-    font: inherit;
     font-weight: var(--font-weight-medium);
-    text-decoration: underline;
-    cursor: pointer;
   }
 </style>

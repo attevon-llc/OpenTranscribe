@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, it, expect } from 'vitest';
+import { defined } from '$testMocks/defined';
 
 const DIR = resolve(__dirname, 'locales');
 const load = (locale: string): Record<string, string> =>
@@ -33,12 +34,12 @@ describe('owner-review copy is translated, not just present', () => {
   });
 
   it('says recording settings are for the microphone in the web page', () => {
-    expect(en['settings.recording.title'].toLowerCase()).toContain('microphone');
-    expect(en['settings.recording.description'].toLowerCase()).toContain('web page');
+    expect(defined(en['settings.recording.title']).toLowerCase()).toContain('microphone');
+    expect(defined(en['settings.recording.description']).toLowerCase()).toContain('web page');
   });
 
   it('keeps a takedown legal hold distinct from Settings > Legal holds in the quarantine copy', () => {
-    expect(en['settings.quarantine.tabLegalHold'].toLowerCase()).toContain('takedown');
+    expect(defined(en['settings.quarantine.tabLegalHold']).toLowerCase()).toContain('takedown');
     expect(en['settings.quarantine.holdHelp']).toMatch(/separate/);
     expect(en['settings.quarantine.holdHelp']).toMatch(/without quarantining it/);
   });

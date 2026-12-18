@@ -29,6 +29,7 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).k
 import { FakeWebSocket, installFakeWebSocket, restoreWebSocket } from '$testMocks/fakeWebSocket';
 import { websocketStore } from '$stores/websocket/websocket';
 import { authStore, logout } from './auth';
+import { defined } from '$testMocks/defined';
 
 /** A real backend frame that lands in the notification panel and on disk. */
 const TRANSCRIPTION_FRAME = {
@@ -143,6 +144,6 @@ describe('logout teardown order', () => {
 
     const persisted = JSON.parse(localStorage.getItem('notifications') ?? '[]');
     expect(persisted.length).toBeGreaterThan(0);
-    expect(get(websocketStore).notifications[0].data?.file_id).toBe('file-of-user-a');
+    expect(defined(get(websocketStore).notifications[0]).data?.file_id).toBe('file-of-user-a');
   });
 });

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import en from '$lib/i18n/locales/en.json';
 import { changeMessages, notAutoActivatedMessages } from './asrOutcome';
 import { issue } from './pipelineViewFixtures';
+import { defined } from '$testMocks/defined';
 
 const KEYS = new Set(Object.keys(en));
 
@@ -64,7 +65,7 @@ describe('notAutoActivatedMessages (after creating a config)', () => {
       { auto_activated: false, pipeline_issues: [issue('asr_no_timing_for_speakers', 'error')] },
       true
     );
-    expect(messages[0].key).toBe('settings.asrProvider.notAutoActivated');
+    expect(defined(messages[0]).key).toBe('settings.asrProvider.notAutoActivated');
     expect(messages.slice(1).map((m) => m.key)).toEqual([
       'settings.pipeline.issue.asr_no_timing_for_speakers',
     ]);

@@ -30,7 +30,7 @@ const mockGroupsApi = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/groups', () => ({ GroupsApi: mockGroupsApi }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 vi.mock('$stores/auth/auth', async () => {
   const { writable } = await import('svelte/store');

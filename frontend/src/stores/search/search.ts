@@ -1,4 +1,4 @@
-import { writable, derived } from 'svelte/store';
+import { writable } from 'svelte/store';
 import { readQueryMatchView, type QueryMatchView } from '$lib/transcript/queryMatcher';
 
 export interface SearchOccurrence {
@@ -275,6 +275,3 @@ function createSearchStore() {
 }
 
 export const searchStore = createSearchStore();
-export const searchResults = derived(searchStore, ($s) => $s.results);
-export const isSearchLoading = derived(searchStore, ($s) => $s.isLoading);
-export const searchQuery = derived(searchStore, ($s) => $s.query);

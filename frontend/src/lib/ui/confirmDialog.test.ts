@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { createConfirmDialog } from './confirmDialog';
+import { defined } from '$testMocks/defined';
 
 describe('createConfirmDialog', () => {
   it('starts closed and empty', () => {
@@ -92,7 +93,7 @@ describe('createConfirmDialog', () => {
     d.request('t', 'm', cb);
     d.confirm();
     expect(get(d.isOpen)).toBe(false);
-    await expect(cb.mock.results[0].value).rejects.toThrow('async boom');
+    await expect(defined(cb.mock.results[0]).value).rejects.toThrow('async boom');
     d.confirm();
     expect(cb).toHaveBeenCalledTimes(1);
   });

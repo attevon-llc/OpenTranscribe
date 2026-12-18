@@ -11,6 +11,7 @@ import {
   toggleStage,
   wizardStepLabels,
 } from './reprocessStages';
+import { defined } from '$testMocks/defined';
 
 const t = (key: string) => key;
 const set = (...ids: string[]) => new Set(ids);
@@ -77,20 +78,22 @@ describe('buildStageGroups', () => {
       { hasTranscript: true, hasWordTimestamps: true, llmAvailable: false },
       t
     );
-    expect(noLlm[2].stages[0].disabledReason).toBe('reprocess.llmNotAvailable');
+    expect(defined(defined(noLlm[2]).stages[0]).disabledReason).toBe('reprocess.llmNotAvailable');
     const noText = buildStageGroups(
       { hasTranscript: false, hasWordTimestamps: false, llmAvailable: false },
       t
     );
-    expect(noText[2].stages[0].disabledReason).toBe('reprocess.transcriptRequired');
+    expect(defined(defined(noText[2]).stages[0]).disabledReason).toBe(
+      'reprocess.transcriptRequired'
+    );
   });
   it('keys re-diarize off word timestamps, not the transcript', () => {
     const groups = buildStageGroups(
       { hasTranscript: true, hasWordTimestamps: false, llmAvailable: false },
       t
     );
-    expect(groups[0].stages[1].disabled).toBe(true);
-    expect(groups[1].stages[0].disabled).toBe(false);
+    expect(defined(defined(groups[0]).stages[1]).disabled).toBe(true);
+    expect(defined(defined(groups[1]).stages[0]).disabled).toBe(false);
   });
 });
 

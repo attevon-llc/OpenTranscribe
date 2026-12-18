@@ -12,6 +12,7 @@ vi.mock('$stores/locale', async () => (await import('./searchTestFixtures')).enL
 
 import SearchResultInfoCard from './SearchResultInfoCard.svelte';
 import { searchHit } from './searchTestFixtures';
+import { defined } from '$testMocks/defined';
 
 describe('SearchResultInfoCard', () => {
   it('panel: title, facts and an Open file link', () => {
@@ -113,7 +114,7 @@ describe('SearchResultInfoCard — pinned panel', () => {
     await fireEvent.click(getByRole('button', { name: 'Unpin details' }));
 
     expect(unpin).toHaveBeenCalledTimes(1);
-    expect(unpin.mock.calls[0][0].detail).toBe('file-1');
+    expect(defined(unpin.mock.calls[0])[0].detail).toBe('file-1');
   });
 
   it('not pinned, or inline: no pinned header', () => {

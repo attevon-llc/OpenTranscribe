@@ -12,6 +12,7 @@ vi.mock('$lib/axios', () => {
 
 import axiosInstance from '$lib/axios';
 import { AdminApi } from './admin';
+import { defined } from '$testMocks/defined';
 
 const post = vi.mocked(axiosInstance.post);
 const del = vi.mocked(axiosInstance.delete);
@@ -28,7 +29,7 @@ describe('AdminApi account actions', () => {
       await AdminApi.resetUserPassword('user-uuid', 'sup3r-secret-pw', true);
 
       expect(post).toHaveBeenCalledTimes(1);
-      const [url, body, config] = post.mock.calls[0];
+      const [url, body, config] = defined(post.mock.calls[0]);
       expect(url).toBe('/admin/users/user-uuid/reset-password');
       expect(body).toEqual({ new_password: 'sup3r-secret-pw', force_change: true });
 
@@ -41,7 +42,7 @@ describe('AdminApi account actions', () => {
 
     it('defaults force_change to true', async () => {
       await AdminApi.resetUserPassword('user-uuid', 'another-secret-pw');
-      expect(post.mock.calls[0][1]).toEqual({
+      expect(defined(post.mock.calls[0])[1]).toEqual({
         new_password: 'another-secret-pw',
         force_change: true,
       });
@@ -49,7 +50,7 @@ describe('AdminApi account actions', () => {
 
     it('honours force_change: false', async () => {
       await AdminApi.resetUserPassword('user-uuid', 'another-secret-pw', false);
-      expect(post.mock.calls[0][1]).toMatchObject({ force_change: false });
+      expect(defined(post.mock.calls[0])[1]).toMatchObject({ force_change: false });
     });
   });
 

@@ -19,12 +19,16 @@ vi.mock('@svelte-plugins/datepicker', () => ({
 }));
 
 import DateRangePicker from './DateRangePicker.svelte';
+import { defined } from '$testMocks/defined';
 
 /** Open the popover and return its typed From/To fields. */
 async function openAndGetFields() {
   await fireEvent.click(screen.getByRole('button', { expanded: false }));
   await waitFor(() => expect(document.body.querySelector('.drp-layer')).not.toBeNull());
-  return Array.from(document.body.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
+  const inputs = Array.from(
+    document.body.querySelectorAll('input[type="date"]')
+  ) as HTMLInputElement[];
+  return [defined(inputs[0]), defined(inputs[1])] as const;
 }
 
 describe('DateRangePicker — typed date fields (#750)', () => {
@@ -57,7 +61,7 @@ describe('DateRangePicker — typed date fields (#750)', () => {
     await fireEvent.change(fromInput, { target: { value: '2026-03-01' } });
 
     await waitFor(() => expect(onChange).toHaveBeenCalled());
-    const detail = onChange.mock.calls[0][0].detail;
+    const detail = defined(onChange.mock.calls[0])[0].detail;
     expect(detail.from.getFullYear()).toBe(2026);
     expect(detail.from.getMonth()).toBe(2);
     expect(detail.from.getDate()).toBe(1);
@@ -75,7 +79,7 @@ describe('DateRangePicker — typed date fields (#750)', () => {
     await fireEvent.change(fromInput, { target: { value: '' } });
 
     await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.calls[0][0].detail.from).toBeNull();
+    expect(defined(onChange.mock.calls[0])[0].detail.from).toBeNull();
   });
 
   it('caps the to-field at today when future dates are disabled', async () => {

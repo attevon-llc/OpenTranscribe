@@ -4,6 +4,7 @@ import {
   createSettingsFuzzyIndex,
   type VisibleSection,
 } from './settingsSearchIndex';
+import { defined } from '$testMocks/defined';
 
 const dict: Record<string, string> = {
   // engine-settings namespace
@@ -123,7 +124,7 @@ describe('createSettingsFuzzyIndex', () => {
 
   it('finds a setting and points at the right section', () => {
     const results = index.search('engine families');
-    expect(results[0].item.sectionId).toBe('engine-settings');
+    expect(defined(results[0]).item.sectionId).toBe('engine-settings');
   });
 
   it('finds a setting via its help text (keywords)', () => {

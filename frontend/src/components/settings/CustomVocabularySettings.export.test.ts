@@ -11,8 +11,8 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/asrSettings', () => ({ CustomVocabularyApi: api }));
 
-const dl = vi.hoisted(() => ({ downloadBackup: vi.fn() }));
-vi.mock('$lib/live/backupDownload', () => dl);
+const dl = vi.hoisted(() => ({ downloadBlob: vi.fn() }));
+vi.mock('$lib/utils/download', () => dl);
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
@@ -37,7 +37,7 @@ describe('CustomVocabularySettings export', () => {
     await fireEvent.click(getByRole('button', { name: EXPORT }));
 
     await waitFor(() =>
-      expect(dl.downloadBackup).toHaveBeenCalledWith(blob, 'custom_vocabulary.json')
+      expect(dl.downloadBlob).toHaveBeenCalledWith(blob, 'custom_vocabulary.json')
     );
     expect(toast.success).toHaveBeenCalledTimes(1);
   });
@@ -49,7 +49,7 @@ describe('CustomVocabularySettings export', () => {
     await fireEvent.click(getByRole('button', { name: EXPORT }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
-    expect(dl.downloadBackup).not.toHaveBeenCalled();
+    expect(dl.downloadBlob).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
 });

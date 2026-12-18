@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createFuzzyIndex, normalizeText } from './fuzzyMatcher';
+import { defined } from '$testMocks/defined';
 
 interface Item {
   label: string;
@@ -40,7 +41,7 @@ describe('createFuzzyIndex', () => {
 
   it('ranks an exact label match first', () => {
     const results = makeIndex().search('transcription');
-    expect(results[0].item.label).toBe('Transcription');
+    expect(defined(results[0]).item.label).toBe('Transcription');
   });
 
   it('tolerates typos', () => {

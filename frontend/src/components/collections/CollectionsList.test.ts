@@ -12,6 +12,7 @@ vi.mock('$stores/locale', async () =>
 
 import CollectionsList from './CollectionsList.svelte';
 import type { Collection } from '$lib/types/collection';
+import { defined } from '$testMocks/defined';
 
 const owned: Collection = { uuid: 'c1', name: 'Board', media_count: 2, my_permission: 'owner' };
 const colleagues: Collection = {
@@ -56,9 +57,9 @@ describe('CollectionsList — restricted collections are marked', () => {
 
     const badges = document.querySelectorAll<HTMLElement>('.badge.restricted');
     expect(badges).toHaveLength(1);
-    expect(badges[0].textContent).toContain('Restricted');
-    expect(badges[0].getAttribute('title')).toContain('organization admins');
-    expect(badges[0].querySelector('svg')).not.toBeNull();
+    expect(defined(badges[0]).textContent).toContain('Restricted');
+    expect(defined(badges[0]).getAttribute('title')).toContain('organization admins');
+    expect(defined(badges[0]).querySelector('svg')).not.toBeNull();
   });
 
   it('shows no badge for an organization-wide or legacy collection', () => {

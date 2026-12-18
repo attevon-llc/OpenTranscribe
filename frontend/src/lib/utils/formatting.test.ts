@@ -10,9 +10,6 @@ import {
   getInitials,
   formatClock,
   parseClock,
-  formatTimeWithMillis,
-  formatSrtTimestamp,
-  formatVttTimestamp,
   formatLanguageNames,
   retryWaitLabel,
   formatCompactDuration,
@@ -25,8 +22,6 @@ import {
 /**
  * Characterization tests — lock the CURRENT behavior of the shared formatters
  * before the Phase 1 consolidation migrates ~25 local copies onto them.
- * New functions (formatClock / formatTimeWithMillis / formatSrtTimestamp /
- * formatVttTimestamp) get their expectations added in Phase 1.1.
  */
 describe('formatDuration (padded MM:SS / HH:MM:SS)', () => {
   it('formats sub-hour durations as MM:SS', () => {
@@ -121,32 +116,6 @@ describe('formatClock (unpadded minutes)', () => {
   it('clamps null and undefined input to 0:00', () => {
     expect(formatClock(null)).toBe('0:00');
     expect(formatClock(undefined)).toBe('0:00');
-  });
-});
-
-describe('formatTimeWithMillis (decimal ms)', () => {
-  it('formats sub-hour as MM:SS.mmm', () => {
-    expect(formatTimeWithMillis(3.25)).toBe('00:03.250');
-    expect(formatTimeWithMillis(0)).toBe('00:00.000');
-  });
-  it('formats hour+ as HH:MM:SS.mmm', () => {
-    expect(formatTimeWithMillis(3661.5)).toBe('01:01:01.500');
-  });
-});
-
-describe('formatSrtTimestamp / formatVttTimestamp (always full HH)', () => {
-  it('SRT uses a comma and full padded hours', () => {
-    expect(formatSrtTimestamp(0)).toBe('00:00:00,000');
-    expect(formatSrtTimestamp(3661.25)).toBe('01:01:01,250');
-    expect(formatSrtTimestamp(5.5)).toBe('00:00:05,500');
-  });
-  it('VTT mirrors SRT with a dot separator', () => {
-    expect(formatVttTimestamp(3661.25)).toBe('01:01:01.250');
-    expect(formatVttTimestamp(5.5)).toBe('00:00:05.500');
-  });
-  it('clamps invalid input to zero', () => {
-    expect(formatSrtTimestamp(Number.NaN)).toBe('00:00:00,000');
-    expect(formatVttTimestamp(-3)).toBe('00:00:00.000');
   });
 });
 

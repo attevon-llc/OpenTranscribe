@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { defined } from '$testMocks/defined';
 
 const source = readFileSync(resolve(__dirname, 'QuarantineModal.svelte'), 'utf8');
 const style = source.slice(source.indexOf('<style'));
@@ -18,7 +19,7 @@ const globalForm = readFileSync(resolve(__dirname, '../../styles/form-elements.c
 function ruleBody(selector: string): string | null {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(style);
-  return match ? match[1] : null;
+  return match ? defined(match[1]) : null;
 }
 
 describe('quarantine dialog legal-hold checkbox row', () => {

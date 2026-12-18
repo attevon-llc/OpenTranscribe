@@ -19,7 +19,6 @@ import { UploadStalledError, type UploadHost, type UploadItem, type UploadResult
  * wrong for a 15 GB limit. The watchdog aborts only when the byte stream goes
  * quiet, and its abort is rethrown as `UploadStalledError` so the caller can
  * tell it apart from a user cancellation.
- *
  * @param run - Issues the request; must pass `watchdog.signal` to axios and
  *   feed `watchdog` from `onUploadProgress`.
  */
@@ -63,7 +62,6 @@ export function transcriptionHeaders(upload: UploadItem): Record<string, string>
  * a correct, deliberate refusal that pointed at the file the user already has.
  * Left unhandled it reached the generic error path and was reported as a failed
  * upload, which describes the opposite of what happened.
- *
  * @returns The duplicate result, or `null` if this is not a duplicate rejection —
  *   a 409 without the uuid is some other conflict and must still fail, or a real
  *   error would be reported as a file safely stored.

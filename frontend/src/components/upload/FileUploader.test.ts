@@ -79,6 +79,7 @@ import { selectFile, selectFiles, sizedFile } from '$testMocks/fileUploaderMocks
 import { loadProtectedMediaAuthConfig } from '$lib/services/configService';
 import { capabilities, resetCapabilities } from '$stores/capabilities';
 import { mockAxios } from '$testMocks/serviceMocks';
+import { defined } from '$testMocks/defined';
 
 const PREVIOUS_VALUES_KEY = 'opentr:uploadPreviousValues';
 
@@ -239,13 +240,15 @@ describe('multi-file selection', () => {
     await selectFiles(container, [good, badType, tooBig]);
 
     expect(mockUploadsStore.addFiles).toHaveBeenCalledTimes(1);
-    const [queuedFiles] = mockUploadsStore.addFiles.mock.calls[0];
+    const [queuedFiles] = defined(mockUploadsStore.addFiles.mock.calls[0]);
     expect(queuedFiles).toEqual([good]);
   });
 });
 
-/** Media -> tags -> "review with defaults" (skipToReview), matching how a
- * user who doesn't need the intermediate steps actually flows. */
+/**
+ * Media -> tags -> "review with defaults" (skipToReview), matching how a
+ * user who doesn't need the intermediate steps actually flows.
+ */
 async function reachReviewStep(container: HTMLElement, selected: File) {
   await waitFor(() => expect(container.querySelector('input[type="file"]')).not.toBeNull());
   await selectFile(container, selected);
@@ -261,7 +264,7 @@ describe('the review-with-defaults happy path', () => {
     await reachReviewStep(container, file({ size: 1024 }));
 
     const items = Array.from(container.querySelectorAll('.step-item'));
-    expect(items[items.length - 1].classList.contains('active')).toBe(true);
+    expect(defined(items[items.length - 1]).classList.contains('active')).toBe(true);
     // Every earlier step is at least "visited" (not disabled), since maxStepReached
     // was fast-forwarded to the review index rather than incremented one at a time.
     items.slice(0, -1).forEach((el) => expect((el as HTMLButtonElement).disabled).toBe(false));
@@ -274,12 +277,12 @@ describe('the review-with-defaults happy path', () => {
     await fireEvent.click(container.querySelector('.nav-submit') as HTMLElement);
 
     expect(mockUploadsStore.addFile).toHaveBeenCalledTimes(1);
-    const [queuedFile] = mockUploadsStore.addFile.mock.calls[0];
+    const [queuedFile] = defined(mockUploadsStore.addFile.mock.calls[0]);
     expect(queuedFile.name).toBe('clip.mp3');
 
     await waitFor(() => {
       const items = container.querySelectorAll('.step-item');
-      expect(items[0].classList.contains('active')).toBe(true);
+      expect(defined(items[0]).classList.contains('active')).toBe(true);
     });
   });
 
@@ -290,7 +293,7 @@ describe('the review-with-defaults happy path', () => {
 
     await fireEvent.click(container.querySelector('.nav-submit') as HTMLElement);
 
-    const [, , collectionIds, tagNames] = mockUploadsStore.addFile.mock.calls[0];
+    const [, , collectionIds, tagNames] = defined(mockUploadsStore.addFile.mock.calls[0]);
     // Nothing was selected in this pass (no tag/collection step was visited), so
     // both organize params come through empty/undefined rather than throwing.
     expect(collectionIds).toBeUndefined();
@@ -317,7 +320,7 @@ describe('remembering previous values', () => {
     await reachReviewStep(container as HTMLElement, file({ name: 'clip.mp3', size: 1024 }));
     await fireEvent.click(container.querySelector('.nav-submit') as HTMLElement);
 
-    const [, , , tagNames] = mockUploadsStore.addFile.mock.calls[0];
+    const [, , , tagNames] = defined(mockUploadsStore.addFile.mock.calls[0]);
     expect(tagNames).toEqual(['meeting-notes']);
   });
 });
@@ -352,7 +355,7 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
     await reachReviewStep(container as HTMLElement, file({ size: 1024 }));
     await fireEvent.click(container.querySelector('.nav-submit') as HTMLElement);
 
-    const [, transcriptionParams] = mockUploadsStore.addFile.mock.calls[0];
+    const [, transcriptionParams] = defined(mockUploadsStore.addFile.mock.calls[0]);
     expect(Object.keys(transcriptionParams).sort()).toEqual([
       'skipSummary',
       'voiceprintConsent',
@@ -371,7 +374,7 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
     await reachReviewStep(container as HTMLElement, file({ size: 1024 }));
     await fireEvent.click(container.querySelector('.nav-submit') as HTMLElement);
 
-    const [, transcriptionParams] = mockUploadsStore.addFile.mock.calls[0];
+    const [, transcriptionParams] = defined(mockUploadsStore.addFile.mock.calls[0]);
     expect(transcriptionParams).toMatchObject({
       whisperModel: 'base',
       skipSummary: true,
@@ -386,7 +389,7 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
     await reachReviewStep(container as HTMLElement, file({ size: 1024 }));
     await fireEvent.click(container.querySelector('.nav-submit') as HTMLElement);
 
-    const [, transcriptionParams] = mockUploadsStore.addFile.mock.calls[0];
+    const [, transcriptionParams] = defined(mockUploadsStore.addFile.mock.calls[0]);
     expect(transcriptionParams.whisperModel).toBeNull();
     expect(transcriptionParams.skipSummary).toBe(false);
   });
@@ -402,7 +405,7 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
     ]);
 
     await waitFor(() => expect(mockUploadsStore.addFiles).toHaveBeenCalledTimes(1));
-    const [, , , transcriptionParams] = mockUploadsStore.addFiles.mock.calls[0];
+    const [, , , transcriptionParams] = defined(mockUploadsStore.addFiles.mock.calls[0]);
     expect(transcriptionParams).toMatchObject({ whisperModel: 'base', skipSummary: true });
   });
 
@@ -422,7 +425,7 @@ describe('the wizard hands its transcription choices to the queue (#1121)', () =
       await reachReviewStep(container as HTMLElement, file({ size: 1024 }));
       await fireEvent.click(container.querySelector('.nav-submit') as HTMLElement);
 
-      const [, transcriptionParams] = mockUploadsStore.addFile.mock.calls[0];
+      const [, transcriptionParams] = defined(mockUploadsStore.addFile.mock.calls[0]);
       expect(transcriptionParams.whisperModel).toBeNull();
     } finally {
       resetCapabilities();
@@ -549,7 +552,7 @@ describe('the forward button before the Review step (UX review item 9)', () => {
     }
 
     expect(label()).toBe('uploader.stepReview');
-    expect(items()[items().length - 2].classList.contains('active')).toBe(true);
+    expect(defined(items()[items().length - 2]).classList.contains('active')).toBe(true);
     // "Review with defaults" would be a second button doing exactly what the
     // forward button now does (item 8 removed the same duplication for Skip).
     expect(container.querySelector('.nav-review-defaults')).toBeNull();

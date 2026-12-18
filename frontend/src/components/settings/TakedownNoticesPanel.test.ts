@@ -5,7 +5,7 @@ vi.mock('$lib/axios', () => {
   const axiosInstance = { get: vi.fn(), post: vi.fn(), patch: vi.fn() };
   return { default: axiosInstance, isRequestCancelled: () => false };
 });
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
 );
@@ -14,6 +14,7 @@ import axiosInstance from '$lib/axios';
 import { toastStore } from '$stores/toast';
 import { TakedownNoticesApi } from '$lib/api/takedownNotices';
 import TakedownNoticesPanel from './TakedownNoticesPanel.svelte';
+import { defined } from '$testMocks/defined';
 
 const get = vi.mocked(axiosInstance.get);
 const post = vi.mocked(axiosInstance.post);
@@ -54,7 +55,7 @@ const notice = (over: Record<string, unknown> = {}) => ({
 function serve(listed: unknown[], detail?: (uuid: string) => unknown) {
   get.mockImplementation(async (path: string) => {
     const match = /^\/admin\/takedown-notices\/([^/]+)$/.exec(path);
-    if (match) return { data: detail ? detail(match[1]) : listed[0] } as never;
+    if (match) return { data: detail ? detail(defined(match[1])) : listed[0] } as never;
     return { data: { notices: listed, limit: 50, next_cursor: null } } as never;
   });
 }
@@ -83,7 +84,7 @@ describe('TakedownNoticesPanel', () => {
     render(TakedownNoticesPanel);
 
     await waitFor(() => expect(screen.getByText('CASE-42')).toBeInTheDocument());
-    expect(get.mock.calls[0][0]).toBe('/admin/takedown-notices');
+    expect(defined(get.mock.calls[0])[0]).toBe('/admin/takedown-notices');
     expect(screen.queryByText('internal legal basis text')).toBeNull();
 
     await fireEvent.click(screen.getByRole('button', { name: /\d/ }));
@@ -209,8 +210,8 @@ describe('TakedownNoticesPanel: recording a notice', () => {
     await fireEvent.click(save);
 
     await waitFor(() => expect(post).toHaveBeenCalled());
-    expect(post.mock.calls[0][0]).toBe('/admin/takedown-notices');
-    expect(post.mock.calls[0][1]).toMatchObject({
+    expect(defined(post.mock.calls[0])[0]).toBe('/admin/takedown-notices');
+    expect(defined(post.mock.calls[0])[1]).toMatchObject({
       notice_type: 'dmca',
       requester_reference: 'CASE-9',
       basis: 'basis',

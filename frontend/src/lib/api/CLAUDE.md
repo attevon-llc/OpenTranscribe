@@ -64,7 +64,7 @@ call these functions, not `axios` directly.
   with `ERR_NETWORK_CHANGED` when the host's interfaces change). Writes are never replayed.
   Never create a separate axios instance or hardcode the API base URL (`$lib/axios` sets
   `baseURL: '/api'`; the dev proxy and nginx route it).
-- Error handling: surface backend errors via `$lib/utils/apiError` (`handleApiError`/`withAsync`)
+- Error handling: surface backend errors via `$lib/utils/apiError` (`handleApiError`)
   in callers; ignore cancelled requests (`isRequestCancelled`).
 - **Push filtering/sorting/pagination to the server** as query params — don't fetch-all-then-filter
   in the client. Several modules already do this (clusters, search, gallery).

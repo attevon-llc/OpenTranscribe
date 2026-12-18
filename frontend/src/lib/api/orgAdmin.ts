@@ -19,8 +19,10 @@ import type { HoldAuthority } from '$lib/types/hold';
  * administrator.
  */
 
-/** Which authority holds a taken-down file. "Platform wins": only the operator can
- * release a `platform` takedown. */
+/**
+ * Which authority holds a taken-down file. "Platform wins": only the operator can
+ * release a `platform` takedown.
+ */
 export type TakedownOrigin = 'platform' | 'organization';
 
 export interface OrgQuarantinedFile {

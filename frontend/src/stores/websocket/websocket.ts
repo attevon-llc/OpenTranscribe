@@ -19,8 +19,6 @@ import {
   type WebSocketState,
 } from '$stores/notifications/websocketNotifications';
 import { loadNotificationsFromStorage } from '$stores/notifications/notificationStorage';
-
-export { NOTIFICATION_TYPES } from '$lib/notifications/types';
 export type { NotificationType, NotificationData, Notification } from '$lib/notifications/types';
 
 export type { UiConnectionStatus } from '$lib/websocket/connectionPolicy';

@@ -4,6 +4,7 @@ const mockInstance = vi.hoisted(() => ({ post: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockInstance }));
 
 import { reprocessFile, reprocessFiles } from './reprocess';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -36,7 +37,7 @@ describe('reprocessFiles', () => {
   it('does not let the body override the action or the files', async () => {
     mockInstance.post.mockResolvedValue({ data: [] });
     await reprocessFiles(['a'], { action: 'delete', file_uuids: ['x'] });
-    expect(mockInstance.post.mock.calls[0][1]).toMatchObject({
+    expect(defined(mockInstance.post.mock.calls[0])[1]).toMatchObject({
       action: 'reprocess',
       file_uuids: ['a'],
     });

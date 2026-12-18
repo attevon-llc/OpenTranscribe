@@ -35,6 +35,7 @@ vi.mock('$lib/api/captions', () => ({
 
 import VideoPlayer from './VideoPlayer.svelte';
 import { fakePlayers } from '$lib/player/fakePlayer';
+import { defined } from '$testMocks/defined';
 
 const SERVER_VTT =
   'WEBVTT\n\n1\n00:00:00.000 --> 00:00:03.000\n<v Alice><c.speaker>Alice</c>: So what we found\n';
@@ -108,7 +109,7 @@ describe('caption track', () => {
       speakerPlaceholder: 'Speaker {number}',
     });
     expect(blobs).toHaveLength(1);
-    const served = await blobs[0].text();
+    const served = await defined(blobs[0]).text();
     expect(served).toBe(SERVER_VTT);
     expect(served).not.toContain(LONG_SEGMENT_TEXT);
     const track = container.querySelector('track[kind="captions"]') as HTMLTrackElement;
@@ -140,7 +141,7 @@ describe('caption track', () => {
     await (component as unknown as { updateSubtitles: () => Promise<void> }).updateSubtitles();
 
     expect(blobs).toHaveLength(1);
-    expect(await blobs[0].text()).toBe('WEBVTT\n');
+    expect(await defined(blobs[0]).text()).toBe('WEBVTT\n');
   });
 
   it('does not request captions for audio playback', async () => {
@@ -165,7 +166,7 @@ describe('loading the cues', () => {
     fetchCaptionTrack.mockResolvedValue(SERVER_VTT);
     const { container } = await mountPlayer();
 
-    fakePlayers[0].ready();
+    defined(fakePlayers[0]).ready();
     await flush();
 
     expect(fetchCaptionTrack).toHaveBeenCalledTimes(1);
@@ -184,7 +185,7 @@ describe('loading the cues', () => {
     track.dispatchEvent(new Event('load'));
 
     expect(textTrack.mode).toBe('disabled');
-    expect(fakePlayers[0].setCaptionsVisible).not.toHaveBeenCalled();
+    expect(defined(fakePlayers[0]).setCaptionsVisible).not.toHaveBeenCalled();
   });
 
   it('revokes the previous blob when the cues are reloaded after an edit', async () => {

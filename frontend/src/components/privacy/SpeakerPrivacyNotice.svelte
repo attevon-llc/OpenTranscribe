@@ -50,7 +50,7 @@
         {$t('privacy.speakerNotice.voiceprintsOffBody')}
         {#if voiceLayer}{$t(LOCKED_BY_KEYS[voiceLayer])}{/if}
         {#if voiceLayer === 'user'}
-          <button type="button" class="link" on:click={openSwitch}>
+          <button type="button" class="link-btn-inline" on:click={openSwitch}>
             {$t('privacy.speakerNotice.openSettings')}
           </button>
         {/if}
@@ -59,7 +59,7 @@
     {#if genderOn}
       <p class="notice" data-testid="gender-inferred-notice">
         {$t('privacy.gender.inferredNotice')}
-        <button type="button" class="link" on:click={openSwitch}>
+        <button type="button" class="link-btn-inline" on:click={openSwitch}>
           {$t('privacy.gender.changeInSettings')}
         </button>
       </p>
@@ -90,16 +90,5 @@
 
   .notice strong {
     color: var(--text-color);
-  }
-
-  .link {
-    display: inline;
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--primary-on-surface);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
   }
 </style>

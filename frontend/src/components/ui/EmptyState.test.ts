@@ -6,7 +6,7 @@ import EmptyState from './EmptyState.svelte';
 import EmptyStateActionTestHost from './EmptyStateActionTestHost.svelte';
 
 /**
- * Harness smoke test — proves the Svelte 5 + jsdom + @testing-library render path
+ * Harness smoke test — proves the Svelte 5 + jsdom + \@testing-library render path
  * works, so Phase 1 primitive tests are guaranteed a working environment.
  */
 describe('EmptyState (harness smoke)', () => {

@@ -47,7 +47,6 @@ export interface StallWatchdog {
 
 /**
  * Create a watchdog that aborts a request only when its byte stream goes quiet.
- *
  * @param options - Phase timeouts; both default to the constants above.
  * @returns A watchdog whose `signal` fires on stall and never on slowness alone.
  */

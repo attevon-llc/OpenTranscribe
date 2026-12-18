@@ -7,6 +7,7 @@ vi.mock('$stores/locale', async () =>
 );
 
 import AudioTracksNotice from './AudioTracksNotice.svelte';
+import { defined } from '$testMocks/defined';
 
 const STREAMS = [
   { index: 0, codec: 'aac', channels: 2, language: 'eng', default: true },
@@ -15,7 +16,7 @@ const STREAMS = [
 
 describe('AudioTracksNotice', () => {
   it('renders nothing for a single-track file', () => {
-    const { container } = render(AudioTracksNotice, { streams: [STREAMS[0]] });
+    const { container } = render(AudioTracksNotice, { streams: [defined(STREAMS[0])] });
     expect(container.querySelector('[data-testid="audio-tracks"]')).toBeNull();
   });
 
@@ -23,15 +24,17 @@ describe('AudioTracksNotice', () => {
     const { container } = render(AudioTracksNotice, { streams: STREAMS, chosen: 1 });
     const rows = container.querySelectorAll('.track');
     expect(rows).toHaveLength(2);
-    expect(rows[1].classList.contains('active')).toBe(true);
-    expect(rows[1].textContent).toContain('Portuguese');
-    expect(rows[1].textContent).toContain('Transcribed');
-    expect(rows[0].textContent).not.toContain('Transcribed');
+    expect(defined(rows[1]).classList.contains('active')).toBe(true);
+    expect(defined(rows[1]).textContent).toContain('Portuguese');
+    expect(defined(rows[1]).textContent).toContain('Transcribed');
+    expect(defined(rows[0]).textContent).not.toContain('Transcribed');
   });
 
   it('defaults to the first track when none was chosen', () => {
     const { container } = render(AudioTracksNotice, { streams: STREAMS, chosen: null });
-    expect(container.querySelectorAll('.track')[0].classList.contains('active')).toBe(true);
+    expect(defined(container.querySelectorAll('.track')[0]).classList.contains('active')).toBe(
+      true
+    );
   });
 
   it('shows no mismatch notice unless the server flagged one', () => {
@@ -72,7 +75,7 @@ describe('AudioTracksNotice', () => {
 
   it('offers the language alone for a single-track file whose tag disagrees', () => {
     const { container } = render(AudioTracksNotice, {
-      streams: [STREAMS[1]],
+      streams: [defined(STREAMS[1])],
       mismatch: true,
       trackLanguage: 'por',
       detectedLanguage: 'en',

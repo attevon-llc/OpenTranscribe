@@ -22,10 +22,11 @@ const notices = vi.hoisted(() => ({
 vi.mock('$lib/api/admin', () => api);
 vi.mock('$lib/api/takedownNotices', () => notices);
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 import QuarantineModal from './QuarantineModal.svelte';
 import type { MediaFile } from '$lib/types/media';
+import { defined } from '$testMocks/defined';
 
 async function chooseOperatorAction(container: HTMLElement, why: string) {
   await fireEvent.click(container.querySelector('input[type="radio"][value="operator"]')!);
@@ -141,7 +142,7 @@ describe('QuarantineModal', () => {
     await fireEvent.click(getByText(/Quarantine 2 files/i).closest('button')!);
 
     await waitFor(() => expect(toastStore.warning).toHaveBeenCalledTimes(1));
-    const warning = vi.mocked(toastStore.warning).mock.calls[0][0];
+    const warning = defined(vi.mocked(toastStore.warning).mock.calls[0])[0];
     expect(warning).toContain('1 file quarantined, but');
     expect(warning).toContain('could not be revoked');
     // Only the cleanly revoked file is reported as a success.

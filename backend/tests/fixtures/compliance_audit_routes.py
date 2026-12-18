@@ -250,9 +250,6 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
     ("DELETE", "/api/comments/{comment_uuid}"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
-    ("DELETE", "/api/files/{file_uuid}/suggestions"): A(
-        ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
-    ),
     ("DELETE", "/api/speaker-profiles/profiles/{profile_uuid}"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),

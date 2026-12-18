@@ -78,6 +78,19 @@ _EXTERNAL_INTEGRATION_PREFIXES = (
 NO_FRONTEND_CALLER: dict[str, str] = {
     # The WebSocket handshake path itself — matched via `new WebSocket(...)`,
     # whose URL this scanner does not parse the same way as an HTTP call.
+    # The file's thumbnail: the URL is server-provided (`thumbnail_url` on every file response and
+    # websocket event, services/notifications and files/detail_response.py) and fetched from that
+    # field, so no call site spells the path.
+    "/api/files/{file_uuid}/thumbnail": "Real caller: frontend/src/lib/gallery/thumbnailCache.ts, fetching the server-provided thumbnail_url",
+    # Operator API of the documented chunk-index rebuild and neural-model deploy; the admin panel
+    # for them is phase-2 lane SM-E's. Documented in docs-site/docs/operations/embedding-spaces.md,
+    # configuration/neural-search-setup.md and developer-guide/neural-search-internals.md.
+    "/api/search/rebuild": "Operator API: POST starts a whole-deployment rebuild with another model (documented in embedding-spaces.md and neural-search-setup.md), GET reports its status",
+    "/api/search/rebuild/cancel": "Operator API: stops a documented POST /api/search/rebuild while it is still building",
+    "/api/search/rebuild/finish": "Operator API: ends the rollback window of a documented rebuild now, deleting the previous index",
+    "/api/search/rebuild/rollback": "Operator API: swaps back to the index a documented rebuild replaced, inside the rollback window",
+    "/api/search/models/neural/{model_name:path}/deploy": "Operator API: documented in neural-search-internals.md and neural-search-setup.md",
+    "/api/search/models/neural/{model_name:path}/undeploy": "Operator API: the counterpart of the documented deploy route",
     "/api/ws": "Real caller: frontend/src/stores/websocket/websocket.ts (WebSocket, not axios/fetch)",
     # HLS playback: server-provided URLs, never path literals in frontend/src. The playlist URL
     # is minted by services/playback/session_service._url and returned in the `url` field of
@@ -141,16 +154,6 @@ _NO_ADMIN_PANEL_REASON = (
     "not confirmed dead. Needs product review to decide UI vs formal "
     "NO_FRONTEND_CALLER disposition."
 )
-_SUPERSEDED_OR_DUPLICATE_REASON = (
-    "No frontend call site found; investigation surfaced a distinct route the "
-    "SPA calls instead for what looks like the same feature (e.g. "
-    "`/my-files/{id}/retry` vs this `/files/{file_uuid}/retry`, or "
-    "`/user-settings/media-sources` vs this `/admin/settings/media-sources`, or "
-    "`/files/{id}/stream-url?media_type=thumbnail` vs this `/files/{file_uuid}/"
-    "thumbnail`). Candidate for deletion as genuinely dead — needs product "
-    "review, not an agent decision, since removing an API route is user-visible "
-    "for any non-SPA client."
-)
 _UNVERIFIED_REASON = (
     "No frontend call site found (axios/fetch/EventSource scan + manual grep "
     "for the route's distinguishing path segments — a few plausible-looking "
@@ -167,12 +170,6 @@ _USAGE_REASON = (
 _SUPPORT_ACCESS_REASON = (
     "Issue #1122 backend phase 3: the support-access API ships before its UI (a separate "
     "frontend change builds the request, approval and use-log screens against this contract). "
-    "Strict xfail so the entry is deleted the moment the SPA calls the route."
-)
-
-_SEARCH_REBUILD_REASON = (
-    "Issue #1232 Lane A: the rebuild status/start/cancel/rollback/finish API ships before its "
-    "admin panel, which is phase-2 lane SM-E's (the search phase 2 design notes). "
     "Strict xfail so the entry is deleted the moment the SPA calls the route."
 )
 
@@ -201,11 +198,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/admin/voiceprint-upgrade/export.csv": _VOICEPRINT_UPGRADE_REASON,
     # --- v3/v4 embedding migration: SPA panels deleted ahead of LE-E ---
     "/api/embeddings/migration/status": _V3_V4_EMBEDDING_REASON,
-    # --- versioned chunk-index rebuild (#1232 Lane A): backend lands first ---
-    "/api/search/rebuild": _SEARCH_REBUILD_REASON,
-    "/api/search/rebuild/cancel": _SEARCH_REBUILD_REASON,
-    "/api/search/rebuild/finish": _SEARCH_REBUILD_REASON,
-    "/api/search/rebuild/rollback": _SEARCH_REBUILD_REASON,
     # --- support-access grants (#1122): backend lands first, the SPA follows ---
     "/api/support-access/grants/{grant_uuid}/uses": _SUPPORT_ACCESS_REASON,
     "/api/org-admin/support-access": _SUPPORT_ACCESS_REASON,
@@ -224,11 +216,9 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     "/api/admin/timing-summary/recent": _MAINTENANCE_OPS_REASON,
     "/api/search/repair-indices": _MAINTENANCE_OPS_REASON,
     "/api/search/models/neural/{model_name:path}/register": _MAINTENANCE_OPS_REASON,
-    "/api/search/models/neural/{model_name:path}/deploy": _MAINTENANCE_OPS_REASON,
     # "/api/search/models/neural/status" removed (issue #625): SearchSettings.svelte now
     # calls it (~line 160), with vitest coverage in SearchSettings.bootstrap.test.ts and
     # SearchSettings.reembed.test.ts asserting the exact call.
-    "/api/search/models/neural/{model_name:path}/undeploy": _MAINTENANCE_OPS_REASON,
     "/api/files/management/stuck": _MAINTENANCE_OPS_REASON,
     "/api/files/management/cleanup-orphaned": _MAINTENANCE_OPS_REASON,
     # --- exists, no admin UI panel over it yet (documented pattern) ---
@@ -252,8 +242,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # now have a caller (AdminApi.quarantineFile / releaseFile / listQuarantinedFiles),
     # so these three xfail entries were removed — leaving them would make the test
     # XPASS(strict) and fail every commit in the worktree.
-    # --- investigation found the SPA calling a different route for this feature ---
-    "/api/files/{file_uuid}/thumbnail": _SUPERSEDED_OR_DUPLICATE_REASON,
     # --- unverified: no call site found, no specific alternate explanation ---
     # --- settings registry (ENV-1 s1): backend lands first, ENV-2a/ENV-2b call it ---
     "/api/admin/settings/registry/{env_name}": _SETTINGS_REGISTRY_REASON,

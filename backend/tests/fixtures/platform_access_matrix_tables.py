@@ -27,7 +27,6 @@ CONTENT_GUARDS: dict[str, str] = {
     "DELETE /api/files/{file_uuid}/force": "bypass",
     "DELETE /api/files/{file_uuid}/purge": "bypass",
     "DELETE /api/files/{file_uuid}/hidden": "bypass",
-    "DELETE /api/files/{file_uuid}/suggestions": "bypass",
     "DELETE /api/files/{file_uuid}/summary": "bypass",
     "DELETE /api/groups/{group_uuid}": "caller",
     "DELETE /api/groups/{group_uuid}/members/{user_uuid}": "caller",

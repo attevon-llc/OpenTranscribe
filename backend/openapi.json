@@ -50193,45 +50193,6 @@
       }
     },
     "/api/files/{file_uuid}/suggestions": {
-      "delete": {
-        "description": "Dismiss/reject AI suggestions\n\nUpdates suggestion status to 'rejected' but keeps the data for\nfuture analysis and improvement.\n\nArgs:\n    file_uuid: Media file UUID\n    db: Database session\n    current_user: Authenticated user",
-        "operationId": "dismiss_topic_suggestions_api_files__file_uuid__suggestions_delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Dismiss Topic Suggestions",
-        "tags": [
-          "topics"
-        ]
-      },
       "get": {
         "description": "Get AI tag and collection suggestions for a media file\n\nAnswers 204 (no body) when the file has no suggestions yet, so the file page's routine\nprobe is not a failed request; 404 is reserved for a file that does not exist.\n\nArgs:\n    file_uuid: Media file UUID\n    db: Database session\n    current_user: Authenticated user\n\nReturns:\n    Tag and collection suggestions from AI",
         "operationId": "get_topic_suggestions_api_files__file_uuid__suggestions_get",
@@ -63541,33 +63502,6 @@
       }
     },
     "/api/user-settings/chat": {
-      "delete": {
-        "description": "Reset the caller's chat preferences to defaults.",
-        "operationId": "reset_chat_user_settings_api_user_settings_chat_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Reset Chat User Settings Api User Settings Chat Delete",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Reset Chat User Settings",
-        "tags": [
-          "chat-settings"
-        ]
-      },
       "get": {
         "description": "Return the caller's chat preferences (coded defaults for unset fields).",
         "operationId": "get_chat_user_settings_api_user_settings_chat_get",

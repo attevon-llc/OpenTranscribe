@@ -593,7 +593,6 @@ GET	/api/chat/answer-budget	answer_budget
 GET	/api/chat/conversations/{conversation_uuid}/export	export_conversation
 GET	/api/user-settings/chat	get_chat_user_settings
 PUT	/api/user-settings/chat	update_chat_user_settings
-DELETE	/api/user-settings/chat	reset_chat_user_settings
 GET	/api/admin/chat-settings	get_chat_admin_settings
 PUT	/api/admin/chat-settings	update_chat_admin_settings
 GET	/api/admin/redaction-policy	get_redaction_policy
@@ -613,7 +612,6 @@ POST	/api/files/batch-extract	batch_extract_topics
 GET	/api/files/retroactive-auto-label/status	get_retroactive_auto_label_status
 POST	/api/files/retroactive-auto-label	retroactive_auto_label
 GET	/api/files/{file_uuid}/suggestions	get_topic_suggestions
-DELETE	/api/files/{file_uuid}/suggestions	dismiss_topic_suggestions
 GET	/api/usage/me	get_my_usage
 GET	/api/usage/me/daily	get_my_daily_usage
 GET	/api/admin/llm-budget	get_llm_budget

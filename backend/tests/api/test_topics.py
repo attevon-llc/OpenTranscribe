@@ -3,7 +3,6 @@
 Covers ``topics.py`` (mounted at ``/api/files``):
 
 - ``GET    /api/files/{uuid}/suggestions``   (get; no-suggestion 204)
-- ``DELETE /api/files/{uuid}/suggestions``   (dismiss → status 'rejected')
 - ``POST   /api/files/batch-extract``        (no-valid-files 400)
 - ``POST   /api/files/retroactive-auto-label`` (+ status)
 
@@ -109,26 +108,6 @@ def test_get_suggestions_happy(client, user_token_headers, normal_user, db_sessi
     assert body["media_file_id"] == str(mf.uuid)
     assert body["suggested_tags"][0]["name"] == "budget"
     assert body["status"] == "pending"
-
-
-# ---------------------------------------------------------------------------
-# DELETE /{uuid}/suggestions  (dismiss)
-# ---------------------------------------------------------------------------
-
-
-def test_dismiss_suggestions_happy(client, user_token_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user)
-    sug = _make_suggestion(db_session, normal_user, mf)
-    response = client.delete(f"/api/files/{mf.uuid}/suggestions", headers=user_token_headers)
-    assert response.status_code == status.HTTP_204_NO_CONTENT
-    db_session.refresh(sug)
-    assert sug.status == "rejected"
-
-
-def test_dismiss_suggestions_none_404(client, user_token_headers, normal_user, db_session):
-    mf = _make_file(db_session, normal_user)
-    response = client.delete(f"/api/files/{mf.uuid}/suggestions", headers=user_token_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 # ---------------------------------------------------------------------------

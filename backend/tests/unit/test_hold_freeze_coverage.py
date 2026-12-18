@@ -89,9 +89,6 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
         _r("files/summary_status.py::_retry_preconditions"),
     ),
     # W13-W18 topics and auto-label.
-    _r("summaries/topics.py::dismiss_topic_suggestions"): (
-        _r("summaries/topics.py::dismiss_topic_suggestions"),
-    ),
     _r("summaries/topics.py::batch_extract_topics"): (
         _r("summaries/topics.py::batch_extract_topics"),
     ),
@@ -399,7 +396,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "backup/backup_settings.py::run_backup_now",
             "chat/admin_settings.py::update_chat_admin_settings",
             "chat/user_settings.py::update_chat_user_settings",
-            "chat/user_settings.py::reset_chat_user_settings",
             "diarization/diarization_settings.py::save_pyannote_credential",
             "diarization/diarization_settings.py::delete_pyannote_credential",
             "diarization/diarization_settings.py::test_pyannote_credential",
@@ -906,13 +902,11 @@ def test_the_freeze_action_vocabulary_is_pinned():
         "speaker_update",
         "speaker_link",
         "speaker_verify",
-        "speaker_gender",
         "file_update",
         "summary_generate",
         "identify_speakers",
         "topic_extract",
         "topic_apply",
-        "topic_dismiss",
         "auto_label",
         "redaction_rescan",
         "tag_add",

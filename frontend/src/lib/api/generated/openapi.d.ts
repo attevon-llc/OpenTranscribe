@@ -6744,19 +6744,7 @@ export interface paths {
         get: operations["get_topic_suggestions_api_files__file_uuid__suggestions_get"];
         put?: never;
         post?: never;
-        /**
-         * Dismiss Topic Suggestions
-         * @description Dismiss/reject AI suggestions
-         *
-         *     Updates suggestion status to 'rejected' but keeps the data for
-         *     future analysis and improvement.
-         *
-         *     Args:
-         *         file_uuid: Media file UUID
-         *         db: Database session
-         *         current_user: Authenticated user
-         */
-        delete: operations["dismiss_topic_suggestions_api_files__file_uuid__suggestions_delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -11671,11 +11659,7 @@ export interface paths {
          */
         put: operations["update_chat_user_settings_api_user_settings_chat_put"];
         post?: never;
-        /**
-         * Reset Chat User Settings
-         * @description Reset the caller's chat preferences to defaults.
-         */
-        delete: operations["reset_chat_user_settings_api_user_settings_chat_delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -37417,35 +37401,6 @@ export interface operations {
             };
         };
     };
-    dismiss_topic_suggestions_api_files__file_uuid__suggestions_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     trigger_summarization_api_files__file_uuid__summarize_post: {
         parameters: {
             query?: never;
@@ -44920,28 +44875,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reset_chat_user_settings_api_user_settings_chat_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
         };

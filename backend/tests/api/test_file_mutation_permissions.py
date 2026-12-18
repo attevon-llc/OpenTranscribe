@@ -344,7 +344,6 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     # the module is half the key, so the three never collapse into one row.
     ("jobs/tasks_file_repair.py", "retry_file_processing"),
     ("summaries/topics.py", "batch_extract_topics"),
-    ("summaries/topics.py", "dismiss_topic_suggestions"),
     ("files/user_files.py", "retry_file_processing"),
 ]
 

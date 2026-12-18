@@ -203,9 +203,6 @@ CASES: dict[str, Case] = {
         "summary_generate", "POST", lambda w: f"/api/files/{_f(w)}/retry-summary"
     ),
     # W13-W17
-    "topic_dismiss": Case(
-        "topic_dismiss", "DELETE", lambda w: f"/api/files/{_f(w)}/suggestions", succeeds=True
-    ),
     "batch_extract": Case(
         "topic_extract",
         "POST",

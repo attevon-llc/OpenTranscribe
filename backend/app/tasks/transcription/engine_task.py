@@ -63,13 +63,13 @@ from app.engine_client.stream import consume_job
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.diarization.boundary_resolver import BoundarySmoothingConfig
+from app.services.jobs.task_status import update_task_status
 from app.services.local_models.catalog_profile import HOSTED
 from app.services.local_models.catalog_profile import catalog_profile
 from app.services.local_models.catalog_profile import require_offered
 from app.services.local_models.licence_acceptance import require_accepted
 from app.services.notifications.transcription_notifications import send_progress_notification
 from app.services.transcription.transcription_defaults import get_deployment_verbatim_fillers
-from app.utils.task_utils import update_task_status
 
 from .cancellation import finish_cancelled
 from .context import TranscriptionContext

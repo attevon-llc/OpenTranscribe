@@ -16,10 +16,10 @@ from celery.exceptions import Reject
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.session_utils import session_scope
+from app.services.jobs.task_status import update_task_status
 from app.services.transcription.error_categorization_service import NO_SPEECH_DETECTED_MESSAGE
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.services.transcription.pipeline_plan import PipelinePlan
-from app.utils.task_utils import update_task_status
 
 if TYPE_CHECKING:
     from celery import Task

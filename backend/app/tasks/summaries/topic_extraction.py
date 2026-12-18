@@ -97,8 +97,8 @@ def _record_task_start(task_id: str, user_id: int, file_id: int) -> None:
     behind on every dispatch, which the post-transcription sweep repeated for
     every file on every tick (issue #1017).
     """
-    from app.utils.task_utils import create_task_record
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import create_task_record
+    from app.services.jobs.task_status import update_task_status
 
     with session_scope() as db:
         create_task_record(db, task_id, user_id, file_id, "topic_extraction")
@@ -195,7 +195,7 @@ def _mark_task_status(
     only record of the task's start time as part of this same call.
     """
     try:
-        from app.utils.task_utils import update_task_status_with_duration
+        from app.services.jobs.task_status import update_task_status_with_duration
 
         with session_scope() as db:
             _task, duration_seconds = update_task_status_with_duration(

@@ -11,13 +11,11 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
+import app.services.jobs.file_job_queries as file_job_queries
 from app.core.task_config import TaskRecoveryConfig
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import exclude_open_live_files
-from app.utils.db_helpers import owned_in_tenant
 from app.utils.error_classification import ErrorCategory
 
 logger = logging.getLogger(__name__)
@@ -51,9 +49,7 @@ class TaskDetectionErrorsMixin:
         from app.core.task_liveness import download_run_id
         from app.core.task_liveness import probe_runs
 
-        downloading_files = (
-            db.query(MediaFile).filter(MediaFile.status == FileStatus.DOWNLOADING).all()
-        )
+        downloading_files = file_job_queries.downloading_files(db)
         if not downloading_files:
             return []
 
@@ -84,11 +80,6 @@ class TaskDetectionErrorsMixin:
         lease, or an unreadable Redis (UNKNOWN), leaves it alone. Its re-send carries a NEW task
         id, since the download task turns away a second start under the old one.
         """
-        from sqlalchemy import BigInteger
-        from sqlalchemy import case
-        from sqlalchemy import func
-        from sqlalchemy import or_
-
         from app.core.task_liveness import RunState
         from app.core.task_liveness import download_run_id
         from app.core.task_liveness import probe_runs
@@ -97,22 +88,8 @@ class TaskDetectionErrorsMixin:
         from app.services.media_sources.media_download_playlist import DOWNLOAD_TASK_ID_KEY
 
         cutoff = int(time.time()) - self.config.PLAYLIST_DISPATCH_GRACE_SECONDS
-        due_at = MediaFile.metadata_raw[DOWNLOAD_DUE_AT_KEY].astext.cast(BigInteger)
-        started = MediaFile.metadata_raw[DOWNLOAD_STARTED_KEY]
-        # A start stamped before it carried its time (JSON ``true``) reads as long ago.
-        started_at = case(
-            (func.jsonb_typeof(started) == "number", started.astext.cast(BigInteger)), else_=0
-        )
-        claims = (
-            db.query(MediaFile)
-            .filter(
-                MediaFile.status == FileStatus.QUEUED,
-                or_(MediaFile.storage_path.is_(None), MediaFile.storage_path == ""),
-                MediaFile.metadata_raw.has_key(DOWNLOAD_TASK_ID_KEY),
-                due_at < cutoff,
-                or_(~MediaFile.metadata_raw.has_key(DOWNLOAD_STARTED_KEY), started_at < cutoff),
-            )
-            .all()
+        claims = file_job_queries.stranded_playlist_claims(
+            db, cutoff, DOWNLOAD_DUE_AT_KEY, DOWNLOAD_STARTED_KEY, DOWNLOAD_TASK_ID_KEY
         )
         started_claims = [mf for mf in claims if DOWNLOAD_STARTED_KEY in (mf.metadata_raw or {})]
         leases = probe_runs(download_run_id(str(mf.uuid)) for mf in started_claims)
@@ -143,14 +120,7 @@ class TaskDetectionErrorsMixin:
         now = datetime.now(UTC)
 
         # Query ERROR files the failure site classified as GPU OOM
-        oom_files = (
-            db.query(MediaFile)
-            .filter(
-                MediaFile.status == FileStatus.ERROR,
-                MediaFile.error_category == ErrorCategory.GPU_OOM.value,
-            )
-            .all()
-        )
+        oom_files = file_job_queries.error_files_with_category(db, ErrorCategory.GPU_OOM.value)
 
         eligible_files = []
         for media_file in oom_files:
@@ -214,15 +184,7 @@ class TaskDetectionErrorsMixin:
             ErrorCategory.UNKNOWN.value,
         ]
 
-        error_files = (
-            db.query(MediaFile)
-            .filter(
-                MediaFile.status == FileStatus.ERROR,
-                MediaFile.error_category.in_(retriable_categories),
-            )
-            .order_by(MediaFile.completed_at.asc())
-            .all()
-        )
+        error_files = file_job_queries.error_files_with_categories(db, retriable_categories)
 
         youtube_files: list[MediaFile] = []
         transcription_files: list[MediaFile] = []
@@ -285,17 +247,7 @@ class TaskDetectionErrorsMixin:
         Returns:
             List of files that may need recovery
         """
-        query = db.query(MediaFile)
-        if user_id:
-            query = query.filter(
-                owned_in_tenant(MediaFile, user_id=user_id, organization_id=organization_id)
-            )
-
-        problem_files = query.filter(
-            MediaFile.status.in_([FileStatus.PROCESSING, FileStatus.PENDING]),
-            # A live recording belongs to the live sweeper until its session has ended.
-            exclude_open_live_files(),
-        ).all()
+        problem_files = file_job_queries.processing_or_pending_files(db, user_id, organization_id)
 
         # Filter by age
         aged_files = []
@@ -332,22 +284,10 @@ class TaskDetectionErrorsMixin:
         Returns:
             List of PENDING files that should be marked as ERROR
         """
-        from sqlalchemy import or_
-
         # Files stuck in PENDING for > 1 hour with download error messages
         stale_time = datetime.now(UTC) - timedelta(hours=1)
 
-        stuck_pending = (
-            db.query(MediaFile)
-            .filter(
-                MediaFile.status == FileStatus.PENDING,
-                MediaFile.upload_time < stale_time,
-                MediaFile.file_size == 0,
-                or_(MediaFile.storage_path.is_(None), MediaFile.storage_path == ""),
-                MediaFile.last_error_message.isnot(None),
-            )
-            .all()
-        )
+        stuck_pending = file_job_queries.pending_download_error_files(db, stale_time)
 
         # Filter for known unrecoverable error patterns
         unrecoverable_patterns = [

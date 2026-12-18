@@ -34,9 +34,9 @@ from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.asr.errors import ASRRateLimitedError
+from app.services.jobs.task_status import update_task_status
 from app.services.notifications.transcription_notifications import send_progress_notification
 from app.utils import benchmark_timing
-from app.utils.task_utils import update_task_status
 
 from .cancellation import finish_cancelled
 from .cloud_asr import _run_cloud_asr_pipeline

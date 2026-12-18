@@ -26,12 +26,12 @@ from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
+from app.services.jobs.task_status import create_task_record
+from app.services.jobs.task_status import update_task_status
 from app.utils.task_lock import with_task_lock
 from app.utils.task_utils import TASK_STATUS_COMPLETED
 from app.utils.task_utils import TASK_STATUS_IN_PROGRESS
 from app.utils.task_utils import TASK_STATUS_SKIPPED
-from app.utils.task_utils import create_task_record
-from app.utils.task_utils import update_task_status
 
 logger = logging.getLogger(__name__)
 

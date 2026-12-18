@@ -39,11 +39,6 @@ backend/app/services/summaries/summary_prompt_queries.py (query_in_loop)	1	pre-e
 backend/app/services/tags/tag_stored_names.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/tags/tag_tenant_repair.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/takedown/takedown_notification_service.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/jobs/task_detection_stuck.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/jobs/task_recovery_post_transcription.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/jobs/task_recovery_retry.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/jobs/task_recovery_stuck.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/jobs/task_row_supersede.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/organizations/tenant_stamp_backfill.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/transcript_import/writer.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/trash/trash_service.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
@@ -53,5 +48,3 @@ backend/app/services/watch_sources/watch_email_queries.py (unbounded_read)	2	pre
 backend/app/services/media_sources/youtube_policy.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/tasks/search/opensearch_integrity_task.py (unbounded_read)	3	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/tasks/tenant_backfill_task.py (unbounded_read)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/jobs/file_retry.py (query_in_loop)	6	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/utils/task_utils.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes

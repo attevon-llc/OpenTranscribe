@@ -135,9 +135,9 @@ def world(db_session, normal_user, monkeypatch):
     def redispatch(*, kwargs: dict, task_id: str, **_options: Any) -> None:
         index_transcript_search_task.apply(kwargs=kwargs, task_id=task_id)
 
-    from app.utils import task_utils
+    from app.services.jobs import task_status
 
-    real_create = task_utils.create_task_record
+    real_create = task_status.create_task_record
 
     def create_or_reuse(db, celery_task_id, *args: Any) -> Task:
         # A retry (and a re-drive) runs under the row's own id. In production the insert's
@@ -152,7 +152,7 @@ def world(db_session, normal_user, monkeypatch):
             "app.services.search.indexing_service.TranscriptIndexingService",
             side_effect=lambda: _Indexer(engine),
         ),
-        patch("app.utils.task_utils.create_task_record", side_effect=create_or_reuse),
+        patch("app.services.jobs.task_status.create_task_record", side_effect=create_or_reuse),
         patch("app.services.opensearch_service.index_transcript"),
         patch("app.services.search.pipelines.reset_neural_pipeline_state"),
         patch("app.services.search.index_inputs.requeue_if_inputs_moved"),
@@ -294,8 +294,8 @@ def test_sweep_pauses_while_the_embedder_cannot_serve(world, normal_user, monkey
 def voiceprint_world(db_session, normal_user, monkeypatch):
     """The voiceprint stage against an engine whose ``Embed`` answers UNAVAILABLE."""
     from app.engine_client.errors import engine_error_for
+    from app.services.jobs import task_status
     from app.tasks.speakers import speaker_embedding_task as mod
-    from app.utils import task_utils
 
     install_fake_redis(monkeypatch)
     media = _completed_file(db_session, normal_user)
@@ -312,7 +312,7 @@ def voiceprint_world(db_session, normal_user, monkeypatch):
         )
     )
     db_session.commit()
-    real_create = task_utils.create_task_record
+    real_create = task_status.create_task_record
 
     @contextlib.contextmanager
     def shared_scope():
@@ -332,7 +332,7 @@ def voiceprint_world(db_session, normal_user, monkeypatch):
     with (
         patch.object(mod, "session_scope", shared_scope),
         patch("app.db.session_utils.session_scope", shared_scope),
-        patch("app.utils.task_utils.create_task_record", side_effect=create_or_reuse),
+        patch("app.services.jobs.task_status.create_task_record", side_effect=create_or_reuse),
         patch.object(mod, "voiceprints_allowed", return_value=True),
         patch.object(mod, "_extract_aggregated_embeddings", side_effect=unavailable),
         patch("app.services.storage.minio_service.cleanup_temp_audio"),

@@ -15,8 +15,8 @@ import pytest
 
 @pytest.mark.parametrize("raw", ["0", "-3"])
 def test_requeue_alert_threshold_below_one_is_one(monkeypatch, raw):
-    from app.core import celery_metrics
     from app.core import task_liveness
+    from app.services.jobs.lease_metrics import update_transcription_lease_metrics
 
     class _Query:
         def filter(self, *args, **kwargs):
@@ -33,6 +33,6 @@ def test_requeue_alert_threshold_below_one_is_one(monkeypatch, raw):
         task_liveness, "files_requeued_at_least", lambda threshold: seen.append(threshold)
     )
 
-    celery_metrics.update_transcription_lease_metrics(cast(Any, _Db()))
+    update_transcription_lease_metrics(cast(Any, _Db()))
 
     assert seen == [1]

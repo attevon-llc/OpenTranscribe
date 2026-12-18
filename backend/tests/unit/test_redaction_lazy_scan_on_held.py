@@ -48,8 +48,8 @@ def detections(monkeypatch) -> list[int]:
         "app.tasks.redaction.redaction_task._mark_redaction_task", lambda *a, **k: None
     )
     # Task-row bookkeeping needs a Celery request id; it is not what is under test.
-    monkeypatch.setattr("app.utils.task_utils.create_task_record", lambda *a, **k: None)
-    monkeypatch.setattr("app.utils.task_utils.update_task_status", lambda *a, **k: None)
+    monkeypatch.setattr("app.services.jobs.task_status.create_task_record", lambda *a, **k: None)
+    monkeypatch.setattr("app.services.jobs.task_status.update_task_status", lambda *a, **k: None)
     return calls
 
 

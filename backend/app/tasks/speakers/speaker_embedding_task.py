@@ -48,7 +48,7 @@ def _set_task_progress(task_id: str, progress: float) -> None:
     Deliberately a separate scope: the progress marks bracket the slow audio /
     model phase, which must run with no transaction open.
     """
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import update_task_status
 
     with session_scope() as db:
         update_task_status(db, task_id, "in_progress", progress=progress)
@@ -74,7 +74,7 @@ def _close_pipeline_task(pipeline_task_id: str | None, *, error: str | None = No
     if not pipeline_task_id:
         return
 
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import update_task_status
 
     with contextlib.suppress(Exception), session_scope() as db:
         if error:
@@ -92,8 +92,8 @@ def _load_speaker_embedding_inputs(file_uuid: str, task_id: str) -> dict:
     to remove.
     """
     from app.services.access.uuid_helpers import get_file_by_uuid
-    from app.utils.task_utils import create_task_record
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import create_task_record
+    from app.services.jobs.task_status import update_task_status
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -211,8 +211,8 @@ def _match_and_finalize_embeddings(
     metered the run, so this stage only matches.
     """
     from app.services.access.permission_service import PermissionService
+    from app.services.jobs.task_status import update_task_status
     from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
-    from app.utils.task_utils import update_task_status
 
     file_id = inputs["file_id"]
     user_id = inputs["user_id"]
@@ -304,8 +304,8 @@ def _skip_stage(
     completes and meters the parent run when this stage is its terminus, tells the user, and
     releases the temp audio. Reports ``skipped``, never ``success``.
     """
+    from app.services.jobs.task_status import update_task_status
     from app.services.storage.minio_service import cleanup_temp_audio
-    from app.utils.task_utils import update_task_status
 
     file_id = inputs["file_id"]
     logger.info("Voiceprint stage for file %s skipped: %s", file_id, reason)
@@ -366,8 +366,8 @@ def extract_speaker_embeddings_task(
         closes_pipeline: Whether this stage is the run's completion terminus (completes and
             meters the parent task). False after a post stage, which already did both.
     """
+    from app.services.jobs.task_status import update_task_status
     from app.services.storage.minio_service import cleanup_temp_audio
-    from app.utils.task_utils import update_task_status
 
     task_id = self.request.id
     benchmark_timing.mark(pipeline_task_id, "speaker_upsert_start")
@@ -482,8 +482,8 @@ def _wait_for_voiceprint_engine(
     closed as completed meanwhile (its transcript is saved, only the voiceprints are late).
     The engine reads the media object itself, so the re-run needs no temp audio.
     """
+    from app.services.jobs.task_status import update_task_status
     from app.services.storage.minio_service import cleanup_temp_audio
-    from app.utils.task_utils import update_task_status
 
     attempt = int(task.request.retries)
     state = WaitingState(unavailable.role, unavailable.reason)
@@ -515,8 +515,8 @@ def _fail_embedding_task(
     e: Exception,
 ) -> dict:
     """Record the voiceprint stage as failed, release its temp WAV and close the run."""
+    from app.services.jobs.task_status import update_task_status
     from app.services.storage.minio_service import cleanup_temp_audio
-    from app.utils.task_utils import update_task_status
 
     with contextlib.suppress(Exception), session_scope() as db:
         update_task_status(db, task_id, "failed", error_message=str(e), completed=True)

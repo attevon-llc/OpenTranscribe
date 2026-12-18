@@ -202,7 +202,7 @@ Each tracked task has a row in the `task` table (`models/media.py`): `id` (the C
 
 ```python
 from app.db.session_utils import session_scope
-from app.utils.task_utils import update_task_status
+from app.services.jobs.task_status import update_task_status
 
 with session_scope() as db:
     update_task_status(db, task_id, "in_progress", progress=0.5)
@@ -245,7 +245,7 @@ Useful structural tests: `test_task_routes_complete.py` (routing), the `test_*_s
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.db.session_utils import session_scope
-from app.utils.task_utils import update_task_status
+from app.services.jobs.task_status import update_task_status
 
 
 @celery_app.task(bind=True, name="domain.action", priority=CPUPriority.USER_TRIGGERED)

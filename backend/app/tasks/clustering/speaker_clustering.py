@@ -105,8 +105,8 @@ def cluster_speakers_for_file(self: Any, file_uuid: str, user_id: int) -> dict[s
         try:
             from app.models.media import MediaFile
             from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
-            from app.utils.task_utils import create_task_record
-            from app.utils.task_utils import update_task_status
+            from app.services.jobs.task_status import create_task_record
+            from app.services.jobs.task_status import update_task_status
 
             media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
             if not media_file:
@@ -149,7 +149,7 @@ def cluster_speakers_for_file(self: Any, file_uuid: str, user_id: int) -> dict[s
         except Exception as e:
             logger.exception(f"Error clustering speakers for file {file_uuid}")
             try:
-                from app.utils.task_utils import update_task_status
+                from app.services.jobs.task_status import update_task_status
 
                 update_task_status(db, task_id, "failed", error_message=str(e), completed=True)
             except SQLAlchemyError:

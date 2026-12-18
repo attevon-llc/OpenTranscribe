@@ -38,7 +38,7 @@ from app.services.privacy import dsr_queries
 from app.services.privacy import erasure_ledger_service
 from app.services.privacy import export_queries
 from app.services.search import tenant_move_queries
-from app.services.system import stats_helpers
+from app.services.system import stats_queries
 from app.services.transcription import pipeline_timing_queries
 
 pytestmark = pytest.mark.unit
@@ -56,6 +56,9 @@ class _RecordingSession(Session):
         raise _CapturedError
 
     def scalar(self, statement: Any, *args: Any, **kwargs: Any) -> Any:
+        return self.execute(statement)
+
+    def scalars(self, statement: Any, *args: Any, **kwargs: Any) -> Any:
         return self.execute(statement)
 
     statement: Any = None
@@ -95,7 +98,7 @@ _PAGED: dict[str, Callable[[Session], object]] = {
     "ids_named_among": lambda db: collection_queries.ids_named_among(db, {1}, "x"),
     "last_checkpoint": lambda db: checkpoint_queries.last_checkpoint(db, 1),
     "checkpoints_after": lambda db: checkpoint_queries.checkpoints_after(db, 1, 0, 5),
-    "get_recent_tasks": lambda db: stats_helpers.get_recent_tasks(db, 5),
+    "recent_tasks": lambda db: stats_queries.recent_tasks(db, 5),
     "search_directory": lambda db: user_queries.search_directory(
         db, text_query="ab", caller_user_id=1, org_id=None, is_org_context=False, limit=5
     ),

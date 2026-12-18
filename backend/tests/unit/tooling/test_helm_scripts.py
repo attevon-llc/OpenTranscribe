@@ -235,3 +235,24 @@ def test_without_yes_nothing_runs(stubs: dict[str, str]) -> None:
     )
     assert proc.returncode == 2
     assert not Path(stubs["STUB_LOG"]).exists()
+
+
+def _pins() -> dict[str, str]:
+    pins = {}
+    for line in (TESTS_DIR / "tool-versions.env").read_text().splitlines():
+        if re.match(r"^[A-Z0-9_]+=", line):
+            key, _, value = line.partition("=")
+            pins[key] = value.strip('"')
+    return pins
+
+
+def test_the_node_image_pins_equal_tool_versions() -> None:
+    """Dependabot rewrites the Dockerfile's FROM lines only: a bump must move tool-versions.env too."""
+    pins = _pins()
+    dockerfile = (TESTS_DIR / "k3s-gpu" / "Dockerfile").read_text()
+    froms = re.findall(r"^FROM (\S+)", dockerfile, flags=re.M)
+    assert froms == [pins["K3S_IMAGE"], pins["CUDA_BASE_IMAGE"]], froms
+    plugin = (TESTS_DIR / "k3s-gpu" / "device-plugin.yaml").read_text()
+    assert f"image: {pins['DEVICE_PLUGIN_IMAGE']}" in plugin
+    assert pins["K3S_IMAGE"].startswith(f"rancher/k3s:{pins['K3S_TAG']}@sha256:")
+    assert pins["K3S_TAG"].startswith(f"v{pins['KUBE_VERSION']}-")

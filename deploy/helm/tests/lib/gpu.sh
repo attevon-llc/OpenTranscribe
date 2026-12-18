@@ -36,9 +36,7 @@ hg_build_node_image() {
     local ctx="$HT_DIR/k3s-gpu" hash
     hash="$(cat "$ctx/Dockerfile" "$ctx/device-plugin.yaml" "$HT_DIR/tool-versions.env" | sha256sum | cut -c1-12)"
     HT_NODE_IMAGE="ot-k3s-gpu:$K3S_TAG-$hash-${HT_NAME##*-}"
-    timeout 1800 docker build --quiet -t "$HT_NODE_IMAGE" \
-        --build-arg "K3S_IMAGE=$K3S_IMAGE" --build-arg "CUDA_BASE_IMAGE=$CUDA_BASE_IMAGE" \
-        "$ctx" >/dev/null || ht_die 1 "the GPU node image did not build"
+    timeout 1800 docker build --quiet -t "$HT_NODE_IMAGE" "$ctx" >/dev/null || ht_die 1 "the GPU node image did not build"
     # k3d passes --gpus to Docker as is; Docker's device request takes the UUID quoted.
     ht_use_node_image "$HT_NODE_IMAGE" --gpus "\"device=$OT_HELM_GPU_UUID\""
 }

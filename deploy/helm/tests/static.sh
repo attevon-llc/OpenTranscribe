@@ -8,7 +8,8 @@
 #   6. check_parity.py: the chart against the resolved compose standard chain
 # Runs the tools from tool-versions.env's images, the way the hadolint hook does; installs nothing.
 #
-# Usage: deploy/helm/tests/static.sh [--check-version-increment]
+# Usage: deploy/helm/tests/static.sh [--check-version-increment TARGET_BRANCH]
+#   (needs the repository's git history and origin/TARGET_BRANCH; CI passes it on pull requests)
 # Docs: https://helm.sh/docs/helm/helm_lint/, https://github.com/helm/chart-testing/blob/v3.15.0/doc/ct_lint.md,
 #       https://github.com/yannh/kubeconform/tree/v0.8.0#usage, https://trivy.dev/v0.76/docs/target/config/
 # Exit: 0 every check passed, 1 a check failed, 2 usage, 3 Docker or Python with PyYAML is missing.
@@ -20,12 +21,18 @@ CHART_REL="deploy/helm/opentranscribe"
 # shellcheck source=deploy/helm/tests/tool-versions.env
 source "$TESTS_DIR/tool-versions.env"
 
-CT_VERSION_FLAG="--check-version-increment=false"
+CT_VERSION_FLAGS=(--check-version-increment=false)
 case "${1:-}" in
     "") ;;
-    --check-version-increment) CT_VERSION_FLAG="--check-version-increment=true" ;;
+    --check-version-increment)
+        [[ -n "${2:-}" ]] || {
+            echo "usage: $0 [--check-version-increment TARGET_BRANCH]" >&2
+            exit 2
+        }
+        CT_VERSION_FLAGS=(--check-version-increment=true --target-branch "$2")
+        ;;
     *)
-        echo "usage: $0 [--check-version-increment]" >&2
+        echo "usage: $0 [--check-version-increment TARGET_BRANCH]" >&2
         exit 2
         ;;
 esac
@@ -125,7 +132,7 @@ schema_rejects() {
 
 ct_lint() {
     in_image "$CT_IMAGE" ct lint --charts "$CHART_REL" --validate-maintainers=false \
-        "$CT_VERSION_FLAG" >&2
+        "${CT_VERSION_FLAGS[@]}" >&2
 }
 
 trivy_config() {

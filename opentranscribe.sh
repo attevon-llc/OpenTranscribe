@@ -1714,6 +1714,9 @@ cmd_logs() {
     compose_files=$(get_compose_files)
     read -r -a compose_chain <<< "$compose_files"
 
+    if declare -F footprint_logs_hint >/dev/null && footprint_logs_hint ./opentranscribe.sh "$service"; then
+        return 0
+    fi
     if [ -z "$service" ]; then
         echo -e "${BLUE}📋 Showing all logs (Ctrl+C to exit):${NC}"
         docker compose "${compose_chain[@]}" logs -f

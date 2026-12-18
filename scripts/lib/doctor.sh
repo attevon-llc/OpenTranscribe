@@ -7,6 +7,7 @@
 #   doctor_run <front end>                    every check, one fix printed per failed check;
 #                                             returns 1 when one failed. Read-only.
 #   footprint_command <front end> <restart function or ""> [set <name>]
+#   footprint_logs_hint <front end> <service>   where an absorbed service's queues run
 #   footprint_auto_pick <ram GB> <GPU memory GB>   the largest footprint the host meets
 #   host_ram_gb, host_vram_gb                 what the host has, empty when it cannot be read
 #
@@ -168,6 +169,43 @@ footprint_command() {
             return 2
             ;;
     esac
+}
+
+# The first queue a service consumes, from the `-Q` of its command in a compose file.
+_compose_first_queue() {
+    awk -v want="$2" '
+        /^  [a-z0-9-]+:[[:space:]]*$/ { svc = $1; sub(/:.*/, "", svc) }
+        svc == want && /^    command:/ && match($0, /-Q [^ ]+/) {
+            split(substr($0, RSTART + 3, RLENGTH - 3), queues, ","); print queues[1]; exit
+        }' "$1"
+}
+
+# The worker that runs <service>'s queues when the active footprint's layout turns <service> off
+# (`logs celery-nlp-worker` on a home footprint); nothing on the standard layout.
+footprint_queue_owner() {
+    local svc="$1" name queue
+    name=$(_footprint_active_name)
+    [ -n "$name" ] || return 0
+    [ "$(footprint_layout "$name" 2>/dev/null)" = home ] || return 0
+    [ -f "$FOOTPRINT_HOME_OVERLAY" ] && [ -f docker-compose.yml ] || return 0
+    queue=$(_compose_first_queue docker-compose.yml "$svc")
+    [ -n "$queue" ] || return 0
+    awk -v q="$queue" -v self="$svc" '
+        /^  [a-z0-9-]+:[[:space:]]*$/ { svc = $1; sub(/:.*/, "", svc) }
+        svc != self && /^    command:/ && match($0, /-Q [^ ]+/) {
+            n = split(substr($0, RSTART + 3, RLENGTH - 3), queues, ",")
+            for (i = 1; i <= n; i++) if (queues[i] == q) { print svc; exit }
+        }' "$FOOTPRINT_HOME_OVERLAY"
+}
+
+# Print where an absorbed service's queues run and return 0; return 1 for any other service.
+footprint_logs_hint() {
+    local front="$1" svc="$2" owner
+    [ -n "$svc" ] || return 1
+    owner=$(footprint_queue_owner "$svc")
+    [ -n "$owner" ] || return 1
+    echo "ℹ️  $svc does not run in the $(_footprint_active_name) footprint (home layout): its queues run in $owner."
+    echo "   $front logs $owner"
 }
 
 # ---- doctor -------------------------------------------------------------------------------------

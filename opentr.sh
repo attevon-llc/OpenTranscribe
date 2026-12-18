@@ -181,7 +181,10 @@ FRESH_PKI_PORT_VARS=(
 
 main() {
     opentr_link_worktree_env
+    local shell_footprint="${OT_FOOTPRINT:-}"
     opentr_load_env
+    # OT_FOOTPRINT from the shell wins over .env, as in opentranscribe.sh (plan 05, FP-4).
+    [ -z "$shell_footprint" ] || OT_FOOTPRINT="$shell_footprint"
     opentr_default_optional_env
     opentr_export_build_identity
 

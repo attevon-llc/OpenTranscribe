@@ -11,6 +11,29 @@ restart_backend_services() {
         "celery-worker-gpu-scaled"
 }
 
+# Services the active footprint's overlay runs at zero replicas, one per line: the workers the home
+# layout absorbs, and Flower and docs where the row turns them off. None on the standard layout.
+restart_zero_replica_services() {
+    local name="${OT_FOOTPRINT:-}" args svc value var fallback
+    [ -n "$name" ] || return 0
+    args="$(footprint_overlay_args "$name" 2>/dev/null)" || return 0
+    [ -n "$args" ] && [ -f "$FOOTPRINT_HOME_OVERLAY" ] || return 0
+    awk '/^  [a-z0-9-]+:[[:space:]]*$/ { svc = $1; sub(/:.*/, "", svc) }
+        /^      replicas:/ { print svc " " $2 }' "$FOOTPRINT_HOME_OVERLAY" |
+        while read -r svc value; do
+            case "$value" in
+                \$\{*:-*\})
+                    var="${value#\$\{}"
+                    fallback="${var#*:-}"
+                    var="${var%%:-*}"
+                    value="${!var:-${fallback%\}}}"
+                    ;;
+            esac
+            [ "$value" = 0 ] && echo "$svc"
+        done
+    return 0
+}
+
 # Services `--only` accepts: the default list plus ot-engine, which a plain restart-backend leaves
 # alone (the engine owns live sessions and the GPU weights) but a crash test must be able to
 # restart the sanctioned way, a container stop and start through compose, never a signal.
@@ -55,7 +78,15 @@ restart_parse_only() {
 restart_backend() {
     restart_parse_only "$@" || return $?
     restart_resolve_target "${RESTART_REST[@]+"${RESTART_REST[@]}"}" || return $?
-    local _svcs="${RESTART_ONLY:-$(restart_backend_services)}"
+    local _svcs="${RESTART_ONLY:-$(restart_backend_services)}" _zero _z
+    # A service the footprint runs at zero replicas has no container to restart.
+    if [ -z "$RESTART_PROJECT" ]; then
+        _zero="$(restart_zero_replica_services)"
+        for _z in $_zero; do
+            _svcs="$(echo " $_svcs " | sed "s/ $_z / /")"
+        done
+        [ -z "$_zero" ] || echo "ℹ️  Not restarted, zero replicas in the ${OT_FOOTPRINT} footprint: $(printf '%s' "$_zero" | tr '\n' ' ')"
+    fi
     echo "🔄 Restarting ${RESTART_ONLY:-backend services (backend, all celery workers, celery-beat, flower)} on ${RESTART_LABEL}..."
 
     # A --fresh engine must see the model sets the main cache gained since the stack started.

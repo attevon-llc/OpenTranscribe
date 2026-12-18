@@ -37,6 +37,10 @@ opentr_dispatch() {
 
         logs)
             shift
+            # On a home footprint an absorbed worker has no container: say which one runs its queues.
+            if [ $# -eq 1 ] && footprint_logs_hint ./opentr.sh "$1"; then
+                return 0
+            fi
             service_cmd_run logs "$@"
             ;;
 

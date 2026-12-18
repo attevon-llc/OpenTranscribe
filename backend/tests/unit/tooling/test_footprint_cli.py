@@ -492,3 +492,63 @@ def test_the_flag_parser_takes_a_name() -> None:
     )
 
     assert proc.stdout.strip() == "FOOTPRINT=tiny", proc.stdout + proc.stderr
+
+
+# --- restart and logs on a home footprint (FP-4 step 6) ------------------------------------------
+
+
+def test_the_shell_wins_over_env_for_opentr(tmp_path: Path) -> None:
+    root, env = tree(tmp_path)
+    write_env(root, ["OT_FOOTPRINT=small"])
+
+    assert HOME not in opentr_chain(root, {**env, "OT_FOOTPRINT": "standard"}, "dev")
+
+
+@pytest.mark.parametrize(
+    ("footprint", "skipped"),
+    [
+        ("tiny", {"celery-nlp-worker", "celery-redaction", "celery-cloud-asr-worker", "flower"}),
+        ("small", {"celery-nlp-worker", "celery-redaction", "celery-cloud-asr-worker"}),
+        ("", set()),
+    ],
+)
+def test_restart_backend_skips_services_at_zero_replicas(
+    tmp_path: Path, footprint: str, skipped: set[str]
+) -> None:
+    root, env = tree(tmp_path)
+    write_env(root, [f"OT_FOOTPRINT={footprint}"] if footprint else ["REDIS_PASSWORD=x"])
+
+    proc = opentr(root, env, "restart-backend")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    calls = (tmp_path / "docker.calls").read_text().splitlines()
+    [restart] = [c for c in calls if c.startswith("compose restart") and "backend" in c]
+    restarted = set(restart.split())
+    assert "celery-cpu-worker" in restarted and "celery-download-worker" in restarted
+    assert not skipped & restarted, restart
+    if not skipped:
+        assert {"celery-nlp-worker", "flower"} <= restarted
+
+
+@pytest.mark.parametrize("cli", [manager, opentr])
+def test_logs_of_an_absorbed_worker_names_the_one_that_runs_its_queues(tmp_path: Path, cli) -> None:
+    root, env = tree(tmp_path)
+    write_env(root, ["OT_FOOTPRINT=small"])
+
+    proc = cli(root, env, "logs", "celery-cloud-asr-worker")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "its queues run in celery-download-worker" in proc.stdout
+    log = tmp_path / "docker.calls"
+    assert "logs" not in (log.read_text() if log.exists() else "")
+
+
+def test_logs_of_a_worker_on_the_standard_layout_are_shown(tmp_path: Path) -> None:
+    root, env = tree(tmp_path)
+    write_env(root, ["REDIS_PASSWORD=x"])
+
+    proc = opentr(root, env, "logs", "celery-nlp-worker")
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "its queues run in" not in proc.stdout
+    assert "logs -f celery-nlp-worker" in (tmp_path / "docker.calls").read_text()

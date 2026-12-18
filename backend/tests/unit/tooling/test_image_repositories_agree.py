@@ -1,6 +1,7 @@
 """Every image repository name is written once and spelled the same everywhere (XL-4, row 12).
 
-Source: the component table of ``scripts/lib/component-platforms.sh`` (the component list) with
+Source: the targets of ``scripts/build/docker-bake.hcl`` (the component list, printed by
+``docker buildx bake --print``, which needs no daemon) with
 the repository each component publishes to, written in ``scripts/build/docker-build-push.sh``
 (``REPO_*`` and ``component_repo``) and ``scripts/security/security-scan.sh`` (``REPO_*`` and
 ``SCAN_COMPONENT_REPO``, which the release pipeline reads through ``list-repos``). The copies
@@ -12,7 +13,10 @@ repository of the table. Each check also runs on a fixture copy with one planted
 
 from __future__ import annotations
 
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -27,9 +31,9 @@ KNOWN_DRIFT: dict[str, str] = {}
 BUILD = "scripts/build/docker-build-push.sh"
 PUBLISH = "scripts/lib/docker-build-push/publish.sh"
 SCAN = "scripts/security/security-scan.sh"
-PLATFORMS = "scripts/lib/component-platforms.sh"
+BAKE = "scripts/build/docker-bake.hcl"
 TIERS = "engine/crates/ot-engine-server/src/image_tiers.rs"
-FILES = [BUILD, PUBLISH, SCAN, PLATFORMS, TIERS]
+FILES = [BUILD, PUBLISH, SCAN, BAKE, TIERS]
 SCANNED_SUFFIXES = (".sh", ".yml", ".py", ".rs")
 SKIP = (
     "docs/design/",
@@ -55,16 +59,24 @@ def _resolve(expr: str, repos: dict[str, str]) -> str:
     return re.sub(r"\$\{REPO_([A-Z_]+)\}", lambda m: repos[m[1]], expr)
 
 
+def _bake_components(root: Path) -> set[str]:
+    docker = shutil.which("docker")
+    assert docker, "docker CLI not on PATH"
+    printed = subprocess.run(
+        [docker, "buildx", "bake", "-f", str(root / BAKE), "--print"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    ).stdout
+    return set(json.loads(printed)["target"])
+
+
 def findings(root: Path) -> dict[str, str]:
     """Every repository name that disagrees with the component table."""
     out: dict[str, str] = {}
-    components = set(
-        re.findall(
-            r'^\s+\[?"?([a-z][a-z0-9-]*)"?\]=',
-            drift.read(root, PLATFORMS).split("COMPONENT_PLATFORMS")[0],
-            re.M,
-        )
-    )
+    components = _bake_components(root)
     build_text, scan_text = drift.read(root, BUILD), drift.read(root, SCAN)
     build_vars, scan_vars = _repo_vars(build_text), _repo_vars(scan_text)
     if build_vars != scan_vars:

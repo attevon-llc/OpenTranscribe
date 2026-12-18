@@ -123,7 +123,7 @@ def test_every_patchable_crate_has_a_default_stage_in_the_dockerfile() -> None:
         assert f" {crate}:" in text, crate
 
 
-# --- the image legs (scripts/lib/component-platforms.sh is the single home of the table) ---------
+# --- the image legs (scripts/build/docker-bake.hcl is the single home of the table) ---------
 
 SERVER_TOML = REPO_ROOT / "engine" / "crates" / "ot-engine-server" / "Cargo.toml"
 PLATFORMS_SH = REPO_ROOT / "scripts" / "lib" / "component-platforms.sh"

@@ -10,7 +10,7 @@
 //! `auto` falls through to the re-decode engines; nothing advertises a streaming slot that cannot
 //! be served.
 //!
-//! Each lookahead sessions run at is a model of the card's registry ([`RegistryStreaming`]), its
+//! Each lookahead sessions run at is a model of the card's registry (`RegistryStreaming`), its
 //! weights leased from the card's VRAM governor like every other model's. With
 //! `live.streaming.residency = "lazy"` it loads when a session's first audio needs it and is given
 //! back once no session holds it and it has been idle (the card's idle reaper, or another model

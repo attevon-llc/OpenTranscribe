@@ -88,10 +88,10 @@ pub(crate) fn check(family: ImageFamily, tier: KernelTier, card: &str) -> Result
     ))
 }
 
-/// [`check`] for this build, against the card the engine opened.
+/// `check` for this build, against the card the engine opened.
 ///
 /// # Errors
-/// As [`check`].
+/// As `check`.
 pub fn check_built(tier: KernelTier, card: &str) -> Result<(), String> {
     check(ImageFamily::BUILT, tier, card)
 }

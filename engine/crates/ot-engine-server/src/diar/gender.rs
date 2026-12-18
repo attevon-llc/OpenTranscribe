@@ -1,5 +1,5 @@
 //! Loading the speaker gender model from the configuration (`[models.gender]`, model set
-//! `gender`): the production [`SpeakerGender`] the diarization wiring holds.
+//! `gender`): the production `SpeakerGender` the diarization wiring holds.
 //!
 //! Gender is optional. A set that is not verified at `models.gender.dir` leaves the engine
 //! serving without genders (`/healthz` reports `models_gender: false`, and neither

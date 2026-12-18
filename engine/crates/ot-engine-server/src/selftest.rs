@@ -1,6 +1,6 @@
 //! `ot-engine selftest`: checks that need the container (or a GPU) and so cannot run in a lane.
 //!
-//! A case is a name and a function. Cases are added to [`CASES`] (models load and
+//! A case is a name and a function. Cases are added to `CASES` (models load and
 //! answer; NVML sees the card; the decoder child starts). The GPU test run runs
 //! `ot-engine selftest` inside the image.
 

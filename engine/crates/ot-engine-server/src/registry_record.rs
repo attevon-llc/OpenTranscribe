@@ -13,7 +13,7 @@
 //!   total and per kind). The
 //!   capacity half is exactly `AdminService.Capacity`'s answer, built by that service, so the
 //!   record and the RPC can never disagree.
-//! * **Drain.** [`Advertiser::mark_draining`] publishes `draining = true` before the server's
+//! * **Drain.** `Advertiser::mark_draining` publishes `draining = true` before the server's
 //!   admission starts refusing (`serve.rs`), so the backend stops routing new work here while
 //!   the engine still accepts what is already on its way.
 //! * **Redis.** The one under `live.redis_url` (and `live.redis_password_file`): the engine has

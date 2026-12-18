@@ -3,7 +3,7 @@
 //!
 //! This is the contract between the step kernels, the search kernels and the
 //! lane (first with a fixed set of `W = 1` rows, then with refill and beams): each side
-//! computes a buffer's address from the same [`LaneLayout`]. Everything that changes between
+//! computes a buffer's address from the same `LaneLayout`. Everything that changes between
 //! steps lives here, never in launch arguments, so one captured graph replays every
 //! step. Every buffer and every row of a buffer starts on a 16-byte boundary (F7).
 //!

@@ -1,4 +1,4 @@
-//! Mapping a speakrs result onto the engine's [`Diarization`], and the overlap regions.
+//! Mapping a speakrs result onto the engine's `Diarization`, and the overlap regions.
 //!
 //! Two facts from the speakrs 0.8.1 source shape this file:
 //! F11, `speaker_centroids()` returns L2-normalised vectors and **may omit a label**, so

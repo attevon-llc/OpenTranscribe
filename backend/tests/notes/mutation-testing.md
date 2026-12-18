@@ -13,7 +13,7 @@ checked that behaviour. A mutant that **SURVIVES** is the finding: the suite exe
 and asserts nothing about it, so the line could be deleted with the suite still green. For an
 auth predicate that is a removable security control.
 
-**Tool: `mutmut`** (`backend/requirements-dev.txt` — deliberately *not* `requirements-ci.txt`,
+**Tool: `mutmut`** (`backend/requirements-dev.txt` — deliberately *not* `requirements-test.txt`,
 which CI installs and must stay fast). Chosen over `cosmic-ray` because it needs no session
 database or job queue (config is `[tool.mutmut]` in `backend/pyproject.toml`, entry point is one
 script), and because cosmic-ray's main advantage — distributed parallel execution — is exactly

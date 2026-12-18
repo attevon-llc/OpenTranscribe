@@ -130,7 +130,7 @@ updates:
         update-types: ["version-update:semver-major"]
       # sqlalchemy 2.1 changes the default driver of a bare `postgresql://` URL from psycopg2
       # to psycopg 3, so `import app.db.base` fails with ModuleNotFoundError: psycopg (verified
-      # on 2.1.6 against requirements-ci.txt: every test errors at collection). Take it with a
+      # on 2.1.6 with the CI install: every test errors at collection). Take it with a
       # deliberate driver decision (`postgresql+psycopg2://` or a psycopg dependency), not in a batch.
       - dependency-name: "sqlalchemy"
         versions: [">=2.1.0"]

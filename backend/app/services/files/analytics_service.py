@@ -33,13 +33,15 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.models.analytics import Analytics
-from app.models.media import MediaFile
 from app.models.transcript_segment import TranscriptSegment
 from app.schemas.media import InterruptionStats
 from app.schemas.media import OverallAnalytics
 from app.schemas.media import QuestionStats
 from app.schemas.media import SpeakerTimeStats
 from app.schemas.media import TurnTakingStats
+from app.services.files import analytics_queries as q
+from app.services.files.file_route_queries import get_file_analytics
+from app.services.files.file_route_queries import get_file_by_id
 from app.utils.speaker_stats import segment_duration
 from app.utils.speaker_stats import tally_by_speaker
 
@@ -63,22 +65,13 @@ class AnalyticsService:
         """
         try:
             # Get the media file
-            media_file = db.query(MediaFile).filter(MediaFile.id == media_file_id).first()
+            media_file = get_file_by_id(db, media_file_id)
             if not media_file:
                 logger.error(f"Media file {media_file_id} not found")
                 return None
 
             # Get transcript segments
-            segments = (
-                db.query(TranscriptSegment)
-                .filter(TranscriptSegment.media_file_id == media_file_id)
-                .order_by(
-                    TranscriptSegment.start_time,
-                    TranscriptSegment.end_time,
-                    TranscriptSegment.id,
-                )
-                .all()
-            )
+            segments = q.segments_for_analytics(db, media_file_id)
 
             if not segments:
                 logger.warning(f"No transcript segments found for media file {media_file_id}")
@@ -235,9 +228,7 @@ class AnalyticsService:
         """
         try:
             # Check if analytics already exist
-            existing_analytics = (
-                db.query(Analytics).filter(Analytics.media_file_id == media_file_id).first()
-            )
+            existing_analytics = get_file_analytics(db, media_file_id)
 
             analytics_data = analytics.model_dump()
 
@@ -281,9 +272,7 @@ class AnalyticsService:
         """
         try:
             # Delete existing analytics first
-            existing_analytics = (
-                db.query(Analytics).filter(Analytics.media_file_id == media_file_id).first()
-            )
+            existing_analytics = get_file_analytics(db, media_file_id)
             if existing_analytics:
                 db.delete(existing_analytics)
                 db.commit()

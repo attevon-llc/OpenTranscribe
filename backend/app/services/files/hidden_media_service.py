@@ -25,10 +25,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from sqlalchemy import exists
-from sqlalchemy import func
 from sqlalchemy import not_
-from sqlalchemy import text
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
@@ -37,6 +34,7 @@ from app.core.constants.files import HIDDEN_MEDIA_PER_USER_CAP
 from app.core.exceptions import ConflictError
 from app.models.hidden_media import UserHiddenMedia
 from app.models.media import MediaFile
+from app.services.files import hidden_media_queries as q
 
 #: The ``hidden`` query parameter of every list: ``exclude`` (the default), ``include`` (hidden
 #: files listed beside the rest), ``only`` (just the hidden ones, the way back to unhide one).
@@ -108,13 +106,7 @@ def hidden_uuids(db: Session, user_id: int) -> list[str]:
 
     Bounded by ``HIDDEN_MEDIA_PER_USER_CAP``, which is what keeps the clause legal.
     """
-    rows = (
-        db.query(MediaFile.uuid)
-        .join(UserHiddenMedia, UserHiddenMedia.media_file_id == MediaFile.id)
-        .filter(UserHiddenMedia.user_id == user_id)
-        .all()
-    )
-    return sorted(str(r[0]) for r in rows)
+    return sorted(q.hidden_file_uuids(db, user_id))
 
 
 def hidden_file_ids_among(db: Session, user_id: int, file_ids: Iterable[int]) -> set[int]:
@@ -122,12 +114,7 @@ def hidden_file_ids_among(db: Session, user_id: int, file_ids: Iterable[int]) ->
     ids = {int(i) for i in file_ids}
     if not ids:
         return set()
-    rows = (
-        db.query(UserHiddenMedia.media_file_id)
-        .filter(UserHiddenMedia.user_id == user_id, UserHiddenMedia.media_file_id.in_(ids))
-        .all()
-    )
-    return {int(r[0]) for r in rows}
+    return q.hidden_ids_among(db, user_id, ids)
 
 
 # --- writes -----------------------------------------------------------------------------------
@@ -148,28 +135,15 @@ def hide(db: Session, user_id: int, file_ids: AbstractCollection[int]) -> int:
     ids = {int(i) for i in file_ids}
     if not ids:
         return 0
-    db.execute(
-        text("SELECT pg_advisory_xact_lock(:ns, :uid)"),
-        {"ns": _LOCK_NAMESPACE, "uid": user_id},
-    )
+    q.lock_user_hides(db, _LOCK_NAMESPACE, user_id)
     already = hidden_file_ids_among(db, user_id, ids)
     new = ids - already
     if not new:
         return 0
-    count = (
-        db.query(func.count())
-        .select_from(UserHiddenMedia)
-        .filter(UserHiddenMedia.user_id == user_id)
-        .scalar()
-    ) or 0
+    count = q.count_hidden(db, user_id)
     if count + len(new) > HIDDEN_MEDIA_PER_USER_CAP:
         raise HiddenLimitError()
-    stmt = (
-        pg_insert(UserHiddenMedia)
-        .values([{"user_id": user_id, "media_file_id": fid} for fid in sorted(new)])
-        .on_conflict_do_nothing(index_elements=["user_id", "media_file_id"])
-    )
-    db.execute(stmt)
+    q.insert_hidden(db, user_id, sorted(new))
     return len(new)
 
 
@@ -178,8 +152,4 @@ def unhide(db: Session, user_id: int, file_ids: AbstractCollection[int]) -> int:
     ids = {int(i) for i in file_ids}
     if not ids:
         return 0
-    return int(
-        db.query(UserHiddenMedia)
-        .filter(UserHiddenMedia.user_id == user_id, UserHiddenMedia.media_file_id.in_(ids))
-        .delete(synchronize_session=False)
-    )
+    return q.delete_hidden(db, user_id, ids)

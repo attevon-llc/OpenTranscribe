@@ -49,6 +49,7 @@ from app.core.constants.notifications import NOTIFICATION_TYPE_POST_PROCESSING_S
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.db.session_utils import session_or_own
+from app.services.files import file_task_queries
 
 logger = logging.getLogger(__name__)
 
@@ -117,18 +118,11 @@ def resolve_file(
 
     Reads through ``db`` when the caller is a request, else in a short session of its own.
     """
-    from app.models.media import MediaFile
-
     if (file_id is None) == (file_uuid is None):
         raise TypeError("resolve_file needs exactly one of file_id, file_uuid")
     try:
         with session_or_own(db) as session:
-            query = session.query(MediaFile.id, MediaFile.uuid, MediaFile.user_id)
-            row = (
-                query.filter(MediaFile.id == file_id).first()
-                if file_id is not None
-                else query.filter(MediaFile.uuid == str(file_uuid)).first()
-            )
+            row = file_task_queries.file_ref_row(session, file_id=file_id, file_uuid=file_uuid)
     except SQLAlchemyError as exc:  # reporting must never break the task
         if db is not None:
             db.rollback()  # the caller goes on using this session

@@ -847,6 +847,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
+      - id: env-reference-current
+        name: environment variable reference matches the code
+        entry: backend/venv/bin/python scripts/build/generate-env-reference.py --check
+        language: system
+        pass_filenames: false
+        files: ^(backend/app/.*\.py|docker-compose\.yml|deploy/compose/.*\.yml|opentranscribe\.sh|setup-opentranscribe\.sh|opentr\.sh|scripts/(lib|ops)/[^/]+\.sh|scripts/lib/admin-editable-env\.txt|frontend/src/.*\.(ts|svelte)|\.env\.example|docs-site/docs/configuration/environment-variables\.md|scripts/build/generate-env-reference\.py)$
       - id: guard-yaml-lint
         name: YAML lint ratchet (yamllint, baselined)
         entry: python scripts/guards/check_yaml_lint.py

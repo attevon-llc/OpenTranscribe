@@ -9,7 +9,7 @@ touches the shared dev stack or real data.
 
 The tools live in
 `scripts/bench/perf/query-review/`, `scripts/bench/seed-query-review.sh`, `backend/app/scripts/scale_dataset/`
-and `backend/tests/query_budget.py`.
+and `backend/tests/fixtures/query_budget.py`.
 
 ## The method, in order
 
@@ -118,10 +118,10 @@ count grows with rows.
 
 ## 6. Regression checks
 
-Statement counts that must not grow with rows use `backend/tests/query_budget.py`:
+Statement counts that must not grow with rows use `backend/tests/fixtures/query_budget.py`:
 
 ```python
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 def call(size):
     seed_tasks(db_session, user, size)
@@ -185,7 +185,7 @@ an older key of the same recipe, is evicted.
 
 1. Add the suspect endpoint to `USER_CALLS` or `ADMIN_ONLY` in `drive.py`.
 2. Add its statement as `queries/<id>.sql` (and `<id>.after.sql` for the fix). The test
-   `backend/tests/unit/test_query_review_sql_files.py` plans every file against the current schema.
+   `backend/tests/unit/tooling/test_query_review_sql_files.py` plans every file against the current schema.
 3. Measure, fix, measure again as above.
 4. Add a `count_statements` or plan-shape test beside the endpoint's other tests, and prove it red on
    a `git archive HEAD` tree before relying on it.
@@ -375,7 +375,7 @@ about 150%) and record `uptime` before each run. Fresh stacks only: never set th
 `routes.py` maps every OpenAPI tag group to the personas that call it (`GROUP_PERSONAS`) or
 gives the reason it is left out (`EXCLUDED_GROUPS`: health probes, SCIM provisioning, one-off
 migrations, watch sources, directory sync, storage audit, support-access grants).
-`backend/tests/unit/test_load_scenario_routes.py` derives the same map from a recorded run and
+`backend/tests/unit/startup/test_load_scenario_routes.py` derives the same map from a recorded run and
 fails when they differ, when a new group appears, or when a request is not in `openapi.json`.
 
 ### Who the people are (the realistic mix)

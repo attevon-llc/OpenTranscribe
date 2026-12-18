@@ -35,7 +35,7 @@ Two post-processing stages fix speaker mislabeling at turn boundaries. **Setting
   engine default). It needs the diarizer's speaker model and at least two speakers; without them it is
   skipped and the max-overlap labels stay.
 - Settings API: `app/api/endpoints/engine_roles/engine_settings.py`. Metrics (WSER, islands, cpWER):
-  `tests/diarization_scoring.py`; DER lives in `backend/scripts/der_metric.py`. Benchmark:
+  `tests/fixtures/diarization_scoring.py`; DER lives in `backend/scripts/der_metric.py`. Benchmark:
   `backend/scripts/benchmark_boundary.py`. GPU-free regression:
   `backend/tests/integration/test_boundary_regression.py` (fixtures: `backend/tests/fixtures/boundary/`).
 
@@ -64,7 +64,7 @@ Docs: `docs-site/docs/features/boundary-correction.md`,
   stopped, and the next worker would only stand it down again. **Do not add a checkpoint to a
   stage whose task handles neither exception** — an abort through `except Exception` marks the
   file ERROR and acks (losing the work), and a cancel through it tells the user their file
-  failed for a stop they asked for. `tests/unit/test_user_cancel_cooperative.py` is the gate
+  failed for a stop they asked for. `tests/unit/transcription/test_user_cancel_cooperative.py` is the gate
   on both.
 - **A stopping worker stands down between stages, and the chain-level effect is not a failure**
   (#809). The checkpoint above raises `TranscriptionAbortedError`; the task layer

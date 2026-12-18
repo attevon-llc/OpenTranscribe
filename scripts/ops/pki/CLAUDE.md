@@ -23,14 +23,14 @@ Moved intact from `scripts/CLAUDE.md`.
   nginx configs **clear** `X-Client-Cert`/`-Verify`/`-DN` on every backend-facing `location`
   that is not the mTLS one — the plain-HTTP listener had no `/api/auth/pki` block, so a forged
   DN reached the backend from a peer the allowlist trusts by design, which no CIDR narrowing
-  could have fixed. `backend/tests/unit/test_pki_trusted_proxies_default.py` and
-  `backend/tests/unit/test_pki_lan_exposure_guards.py` fail on any of the three regressing.
+  could have fixed. `backend/tests/unit/auth/test_pki_trusted_proxies_default.py` and
+  `backend/tests/unit/tooling/test_pki_lan_exposure_guards.py` fail on any of the three regressing.
   ⚠️ **The docker gateway is never a proxy.** A host process, and any client Docker's userland
   proxy relays to a published port, reaches the backend FROM the bridge gateway, which sits in
   the derived subnet: a forged DN sent to the backend port from the host signed in as admin.
   The backend refuses its own default gateway whatever the allowlist says (trusted-header auth
   only waives it for a matching `PROXY_SHARED_SECRET`; PKI never;
-  `header_trust.default_gateways`, `backend/tests/unit/test_header_trust_default_gateway.py`), so
+  `header_trust.default_gateways`, `backend/tests/unit/auth/test_header_trust_default_gateway.py`), so
   `test-pki-auth.sh` logs in through the mTLS nginx with the client cert, never a bare header.
   The old PKI start script was deleted — superseded by `./opentr.sh start prod --build --with-pki`,
   which (unlike the old script) includes `deploy/compose/docker-compose.local.yml` so it serves the locally

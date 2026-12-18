@@ -1,7 +1,7 @@
 """Repository reads behind the platform admin's embedding-space overview (#978 SM-E).
 
 All of its SQL. Each function takes the caller's session and never commits; every query names
-its index (``tests/unit/test_space_query_plans.py`` reads the plans).
+its index (``tests/unit/search/test_space_query_plans.py`` reads the plans).
 """
 
 from __future__ import annotations

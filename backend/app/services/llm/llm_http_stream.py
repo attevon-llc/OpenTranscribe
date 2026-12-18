@@ -51,7 +51,7 @@ STREAM_MAX_ATTEMPTS = 3
 RETRYABLE_STREAM_STATUSES = frozenset({429, 502, 503, 504})
 
 #: Names of httpx's ``TimeoutException`` subclasses, matched by name where the caught exception
-#: must not be handed on (``tests/unit/test_no_exception_echo_in_response.py``): the connection
+#: must not be handed on (``tests/unit/llm/test_no_exception_echo_in_response.py``): the connection
 #: health class is ``timeout`` for these.
 _TIMEOUT_ERRORS = frozenset({"ConnectTimeout", "ReadTimeout", "WriteTimeout", "PoolTimeout"})
 STREAM_BACKOFF_BASE_S = 0.5

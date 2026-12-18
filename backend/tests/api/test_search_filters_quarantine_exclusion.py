@@ -6,7 +6,7 @@ of quarantined file uuids, which had to fail closed (503) on a database error an
 10,000-id cap. Now the takedown stamps ``availability: quarantined`` on the file's documents and
 the shared ACL clause excludes it, so the facets answer at any number of taken-down files with no
 list to resolve (the body-level property is pinned in
-``tests/unit/test_quarantine_index_availability.py``).
+``tests/unit/search/test_quarantine_index_availability.py``).
 
 OpenSearch is stubbed, but the stub builds its buckets only from the documents the body's
 ``filter`` list admits, so "the speaker is absent from the facets" is a statement about what a

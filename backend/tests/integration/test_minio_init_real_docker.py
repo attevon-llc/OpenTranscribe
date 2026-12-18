@@ -23,10 +23,10 @@ from typing import Any
 import pytest
 import yaml
 
-from tests.docker_ops import DOCKER_OP_TIMEOUT
-from tests.docker_ops import TEST_ARTIFACT_LABEL
-from tests.docker_ops import remove_container
-from tests.docker_ops import run_container
+from tests.fixtures.docker_ops import DOCKER_OP_TIMEOUT
+from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
+from tests.fixtures.docker_ops import remove_container
+from tests.fixtures.docker_ops import run_container
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 READY_BUDGET_S = 90

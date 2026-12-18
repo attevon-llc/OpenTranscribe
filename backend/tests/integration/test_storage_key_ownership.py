@@ -28,7 +28,7 @@ from sqlalchemy.exc import IntegrityError
 from app.main import app
 from app.models.media import MediaFile
 from app.models.speaker import SpeakerProfile
-from tests.helpers import stub_public_dns
+from tests.fixtures.helpers import stub_public_dns
 
 pytestmark = [
     pytest.mark.integration,

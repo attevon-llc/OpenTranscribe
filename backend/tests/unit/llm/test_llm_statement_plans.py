@@ -32,7 +32,7 @@ from app.services.llm import llm_config_queries as cq
 from app.services.llm import llm_spend_queries as sq
 from app.services.llm import llm_task_queries as tq
 from app.services.llm import usage_event_queries as uq
-from tests.db_session_support import add_user
+from tests.fixtures.db_session_support import add_user
 
 pytestmark = pytest.mark.unit
 

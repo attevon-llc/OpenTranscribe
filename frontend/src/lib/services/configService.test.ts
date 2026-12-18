@@ -238,7 +238,7 @@ describe('resetProtectedMediaAuthConfig', () => {
 });
 
 describe('host matching is never looser than the backend', () => {
-  // Shared with backend/tests/unit/test_mediacms_host_matching.py: one list, two implementations.
+  // Shared with backend/tests/unit/media_sources/test_mediacms_host_matching.py: one list, two implementations.
   const vectors = JSON.parse(
     readFileSync(
       resolve(process.cwd(), '../backend/tests/fixtures/mediacms_host_vectors.json'),

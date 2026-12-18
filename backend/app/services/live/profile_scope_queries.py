@@ -1,6 +1,6 @@
 """The statements behind a live session's voiceprint scope (the repository layer).
 
-Each query names the index it uses; ``tests/unit/test_live_profile_scope_queries.py`` reads the
+Each query names the index it uses; ``tests/unit/live/test_live_profile_scope_queries.py`` reads the
 plans. Nothing here commits: the caller owns the transaction.
 """
 

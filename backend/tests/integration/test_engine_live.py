@@ -25,10 +25,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.compose_project import compose_project_name
-from tests.compose_project import compose_service_container
-from tests.engine_placement import declared_bus_ids
-from tests.engine_placement import engine_card_bus_ids
+from tests.fixtures.compose_project import compose_project_name
+from tests.fixtures.compose_project import compose_service_container
+from tests.fixtures.engine_placement import declared_bus_ids
+from tests.fixtures.engine_placement import engine_card_bus_ids
 
 pytestmark = [pytest.mark.integration, pytest.mark.gpu]
 

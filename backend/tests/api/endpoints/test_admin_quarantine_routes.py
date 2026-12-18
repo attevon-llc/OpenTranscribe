@@ -1,6 +1,6 @@
 """Functional (HTTP) tests for the admin quarantine/takedown routes (``admin.py``).
 
-``backend/tests/test_takedown_quarantine.py`` is thorough but calls
+``backend/tests/api/test_takedown_quarantine.py`` is thorough but calls
 ``quarantine_file()`` / ``release_file()`` / ``exclude_unavailable()`` directly as
 service functions — it never issues a real request. This file closes that gap for
 the three HTTP endpoints:
@@ -282,7 +282,7 @@ def test_a_quarantine_page_issues_no_count_statement(
     client, admin_token_headers, quarantined_file, db_session
 ):
     """The review queue pages by cursor: neither a short nor a full page pays for a count."""
-    from tests.query_budget import count_statements
+    from tests.fixtures.query_budget import count_statements
 
     url = "/api/admin/files/quarantined"
     with count_statements(db_session.connection()) as short_log:

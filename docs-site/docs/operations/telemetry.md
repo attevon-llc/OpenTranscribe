@@ -150,7 +150,7 @@ Setting up a receiver project is covered in
 - `backend/app/services/system/telemetry.py`: the payload, the switches and the sender
 - `backend/app/tasks/system/telemetry.py`: the hourly check
 - `backend/app/api/endpoints/system/admin_telemetry.py`: the settings card's API
-- `backend/tests/unit/test_telemetry_disabled.py`: proves nothing is sent by default
+- `backend/tests/unit/system/test_telemetry_disabled.py`: proves nothing is sent by default
 
 ## Running a usage-report receiver
 

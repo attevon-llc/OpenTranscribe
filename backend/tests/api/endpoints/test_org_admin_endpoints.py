@@ -1,6 +1,6 @@
 """``/api/org-admin`` over HTTP — the three irreversible tenant surfaces.
 
-``tests/test_org_admin_gdpr.py`` covers the *service* functions and calls
+``tests/api/test_org_admin_gdpr.py`` covers the *service* functions and calls
 ``get_org_audit_logs`` as a plain Python function. Not one request in the repo ever
 reached these routes through the router, which left four properties completely
 unasserted — every one of them a control whose removal is silent:

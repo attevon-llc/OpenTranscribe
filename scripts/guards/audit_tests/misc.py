@@ -132,7 +132,7 @@ def bare_returns(fn: ast.AST) -> list[int]:
     Calibrated against every bare return in this tree. Four of the five are legitimate and
     firing on them would have made the detector noise:
 
-    * ``e2e/test_chat.py`` and ``unit/test_auth_config_has_readers.py`` assert in the same
+    * ``e2e/test_chat.py`` and ``unit/auth/test_auth_config_has_readers.py`` assert in the same
       branch, then return — the rest of the test is genuinely conditional;
     * ``e2e/test_mfa.py`` asserts twice inside the ``except`` handler it returns from;
     * ``e2e/test_gallery_actions.py`` calls ``pytest.skip`` and then returns for mypy's benefit.

@@ -10,7 +10,7 @@ duplicate is gone). `asr_config` names another saved ASR configuration's speaker
 the `transcription_diarization_asr_config_uuid` user setting (locked with the source, #1109).
 `load_plan_inputs` (`services/pipeline_plan_inputs.py`) gathers the inputs; the settings PUT and
 `GET /user-settings/pipeline` already use it. **Never add a new `source == "..."` check at a
-call site** — extend the resolver and its matrix test (`tests/unit/test_pipeline_plan.py`).
+call site** — extend the resolver and its matrix test (`tests/unit/transcription/test_pipeline_plan.py`).
 
 **The stages run what the plan says (#1225).** Dispatch resolves the plan once and carries
 it in the stage context (`context["pipeline_plan"]`, read with `tasks/transcription/context.plan_of`);
@@ -35,7 +35,7 @@ turns to `transcription/speaker_assigner.assign_speakers(frame, transcript, gran
 with `diarize_segments_to_frame`; `granularity="segment"` gives each segment its dominant
 speaker and its words follow. `utils/diarization_merge.merge_cloud_diarization` (word
 midpoint, never labelled words) is deleted, gated by
-`tests/unit/test_merge_unification_equivalence.py` (99.69% / 99.91% word agreement on the
+`tests/unit/diarization/test_merge_unification_equivalence.py` (99.69% / 99.91% word agreement on the
 real boundary fixtures; every disagreement a two-speaker word the overlap rule gets right
 more often).
 
@@ -50,7 +50,7 @@ more often).
   discarded** (no field for it on `DiarizeResult`, logs carry counts only) and **billed**: the
   vendor charges a full transcription (the plan's `diarizer_double_billing` warning). A local
   or text-only provider is refused at construction. Every catalog model that returns speakers
-  is driven through its real module in `tests/unit/test_asr_diarization_adapter.py`.
+  is driven through its real module in `tests/unit/asr/test_asr_diarization_adapter.py`.
 - `errors.py` — fixed-sentence errors, the ONE definition of each: `DiarizerConfigUnusableError`
   (reason `pipeline_not_runnable`, permanent `CONFIGURATION_REQUIRED`; `factory` re-exports
   it), `DiarizationProviderFailedError` and its retryable `DiarizationRateLimitedError` (an

@@ -79,7 +79,7 @@ dead worker's stage to the head of its queue with kombu's own `QoS.restore_by_ta
 
 - **Every user-triggered (`CPUPriority.USER_TRIGGERED`) and `download.*` task is classified** (#1159):
   on `task_replay.REPLAYABLE_TASKS`, or in `_USER_TASKS_NOT_REPLAYED`
-  (`tests/unit/test_lost_task_replay.py`) with a written reason; a new task fails the guard until
+  (`tests/unit/jobs/test_lost_task_replay.py`) with a written reason; a new task fails the guard until
   decided. Replay needs no `acks_late` (it re-sends from its own heartbeat record; `acks_late` would
   add redelivery as a second path to the same duplicate). A task goes on the list only with a test
   that runs it twice (`test_user_task_replay_idempotence.py`); unsure means NOT replayable.
@@ -101,7 +101,7 @@ dead worker's stage to the head of its queue with kombu's own `QoS.restore_by_ta
   deliberately NOT handed back. On billiard 4.3.0 the cancel ACKED a running `acks_late` task and a
   "queued" marker hid the lost run for a week; billiard >= 4.3.1 (pinned) reports the job lost so
   Celery requeues it, and `broker_orphans.read_queued_run_ids` keeps the reaper from re-dispatching
-  it. Pinned by `unit/test_billiard_shutdown_is_not_acked.py` and the live cold-shutdown test.
+  it. Pinned by `unit/tooling/test_billiard_shutdown_is_not_acked.py` and the live cold-shutdown test.
 
 ## API process and metrics
 

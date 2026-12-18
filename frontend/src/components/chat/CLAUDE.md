@@ -48,7 +48,7 @@ not fatal).
 list.** That forward-compatibility rule silently drops anything unrecognised, so
 a backend-only change ships a frame nobody ever sees. Frames today: `start`,
 `status`, `sources`, `warning`, `trace`, `delta`, `reasoning`, `usage`, `done`,
-`error`. `backend/tests/unit/test_chat_sse_contract.py` asserts the backend's
+`error`. `backend/tests/unit/schemas/test_chat_sse_contract.py` asserts the backend's
 emitted set is a SUBSET of that array, so the two sides must land together.
 
 `warning` (`{code, retrieved}`) reports that the answer is NOT grounded in the

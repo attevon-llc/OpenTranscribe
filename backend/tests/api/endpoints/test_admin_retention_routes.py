@@ -2,8 +2,8 @@
 
 ``GET``/``PUT /api/admin/settings/retention-config`` and
 ``GET .../status`` had **no functional coverage**:
-``unit/test_retention_cleanup_task.py`` covers the Celery task and
-``unit/test_route_has_a_caller.py`` only asserts the paths exist. The HTTP layer —
+``unit/files/test_retention_cleanup_task.py`` covers the Celery task and
+``unit/startup/test_route_has_a_caller.py`` only asserts the paths exist. The HTTP layer —
 the schema bounds and the last-run bookkeeping the panel polls — was unexecuted.
 (The ``/preview`` and ``/run`` half lives in
 ``test_admin_retention_preview_routes.py``.)

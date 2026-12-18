@@ -24,7 +24,7 @@ criterion E1). `api/inert_routes.py` is the Starlette-aware half, kept in the HT
 3. **Beat plane.** `celery_beat.BEAT_ENTRY_EFFECT` classifies every entry as `read-only`, `mutating`
    or `ingest`. Adding a beat entry means classifying it there.
 
-Gate: `tests/unit/test_inert_checker.py` + `test_beat_entry_effects.py`; `GET_ROUTES_THAT_ENQUEUE`
+Gate: `tests/unit/core/test_inert_checker.py` + `test_beat_entry_effects.py`; `GET_ROUTES_THAT_ENQUEUE`
 is a ratchet (a new safe-method route that reaches a publish fails; a route made inert leaves the
 fixture in the same change). On a deployment: `python -m app.scripts.assert_inert [--json]` in the
 backend container (`app.core` may not import `app.main`, so the entry point is `app/scripts/`).
@@ -68,5 +68,5 @@ Decided per setting; do not add UI fields or `SystemSettings` keys for these wit
 
 What did move (DB-backed, seeded once from the old env value, never read again): the five
 `youtube.*` policy keys (`core/youtube_defaults.py`) and the `transcription.default_vad_*` keys.
-`tests/unit/test_moved_env_settings_not_in_template.py` fails if any of those names returns as an
+`tests/unit/media_sources/test_moved_env_settings_not_in_template.py` fails if any of those names returns as an
 active line in `.env.example`.

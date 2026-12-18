@@ -21,7 +21,7 @@ two whole-tree jobs that dominated it — the frontend production `vite build` a
 **default-stage hooks only** (`default_stages: [pre-commit]`), so "I ran pre-commit" no
 longer means "I ran everything CI runs" — run the second line too before pushing.
 `.github/workflows/pre-commit.yml` has a step per stage and
-`backend/tests/unit/test_precommit_stage_ci_parity.py` fails if a hook ever sits in a stage
+`backend/tests/unit/tooling/test_precommit_stage_ci_parity.py` fails if a hook ever sits in a stage
 CI does not invoke.
 
 **One-time local setup, per checkout:** `pre-commit install --install-hooks` — the config's

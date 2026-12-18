@@ -2,7 +2,7 @@
 
 ``GET``/``POST /api/llm-settings/config/{config_uuid}/context-window[-probe]`` and
 ``.../reasoning[-probe]`` were added by #533 alongside 30 service-layer tests in
-``tests/unit/test_llm_context_window.py`` — but that file has no HTTP client
+``tests/unit/llm/test_llm_context_window.py`` — but that file has no HTTP client
 infrastructure and never drives the routes themselves, so the question "can a
 different authenticated user read or trigger a probe against someone else's
 config" had no test.

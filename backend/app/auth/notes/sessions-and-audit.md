@@ -76,7 +76,7 @@ the audit event; these were once applied inconsistently across `users.py`, `admi
   `build_org_scope_clause` attributes un-stamped events to an org by member user-id, so keying on
   the subject changes who can see the record. For a system actor (directory-sync sweep, IdP
   reconciliation, a SCIM token) `user_id` is `None`, never the subject. Target fields are omitted
-  when unset. `tests/unit/test_audit_actor_target.py` enforces it by AST over every administrative
+  when unset. `tests/unit/auth/test_audit_actor_target.py` enforces it by AST over every administrative
   emitter; a subject only in `details` fails, since `details` is a dynamic mapping no single query
   can search.
 - Privacy events (#1280): `ORG_POLICY_CHANGE` (`details` is `{"fields": [names]}`, NEVER a value),

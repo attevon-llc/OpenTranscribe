@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.commit_counter import endpoint_commits
+from tests.api.commit_counter import endpoint_commits
 from tests.fixtures.speaker_query_rows import committed_file_with_speaker
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams")

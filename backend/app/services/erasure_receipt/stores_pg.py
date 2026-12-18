@@ -10,7 +10,7 @@ constants in this file, never caller input, and every value is a bind parameter:
 A table that is not listed here but is reachable from a subject by a foreign key is either removed
 by ``ON DELETE CASCADE`` from a listed parent or is a compliance record. That claim is not made in
 prose: ``EXEMPT_TABLES`` states it per table, and
-``tests/unit/test_erasure_inventory_coverage.py`` derives the foreign-key closure from the live
+``tests/unit/erasure_receipt/test_erasure_inventory_coverage.py`` derives the foreign-key closure from the live
 schema and fails on any table that is in neither place.
 """
 

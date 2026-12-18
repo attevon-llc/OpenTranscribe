@@ -11,7 +11,7 @@ copyright holder of the project's own code is "OpenTranscribe". Third-party attr
 `security/reports/license-compliance/` (`pinned-requirements-licenses.csv`).
 
 :::note This page is checked, not trusted
-`backend/tests/unit/test_third_party_license_doc.py` reads the generated inventory and fails
+`backend/tests/unit/tooling/test_third_party_license_doc.py` reads the generated inventory and fails
 when a package classified REVIEW, BLOCKER, PROPRIETARY-REVIEW or UNKNOWN is not named on this
 page. Regenerate the inventory with `scripts/security/check-licenses.py` after changing a pin, then add
 the new package here.
@@ -124,7 +124,7 @@ The script writes its `.csv`, `.md` and `SBOM-SUMMARY.md` files to this director
 `pinned-requirements-licenses.csv` is the licence class of every package in the resolved closure of
 `backend/requirements.txt` and `requirements-lite.txt`, plus the production
 entries of `frontend/package-lock.json`. Unlike the image scans below it needs no built image, and
-`backend/tests/unit/test_license_report_covers_pins.py` fails when a pin or lockfile entry is missing
+`backend/tests/unit/tooling/test_license_report_covers_pins.py` fails when a pin or lockfile entry is missing
 from it (so a changed pin forces a regeneration). It is not part of `scripts/release/50-scan.sh`:
 that stage scans locally built images with trivy, while this file needs a pip resolve (minutes, network).
 Regenerate it whenever a requirements file or the lockfile changes, and before each release:

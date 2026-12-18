@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 
-from tests.stack_preflight import load_stack_target
+from tests.fixtures.stack_preflight import load_stack_target
 
 FRESH_PROJECT_PREFIX = "otfresh-"
 

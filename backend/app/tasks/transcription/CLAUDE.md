@@ -20,7 +20,7 @@ Stage-by-stage detail for `backend/app/tasks/CLAUDE.md`. The session-lifetime ru
   (`inline_native`) or dispatches it (`embedding_stage`, CPU). **One metering terminus per
   run**: postprocess when nothing was handed off, the post stage when it ran, the embedding
   stage for `embedding_stage` runs (`closes_pipeline`; the post stage dispatches it with
-  `closes_pipeline=False`). Pinned cell by cell in `tests/unit/test_pipeline_execution_matrix.py`.
+  `closes_pipeline=False`). Pinned cell by cell in `tests/unit/transcription/test_pipeline_execution_matrix.py`.
 - **Voiceprint and gender stages are gated by the privacy policy (#1280), in three tiers.**
   (1) The plan: `PlanInputs.voiceprints_allowed` (dispatch passes the FILE's organization and id, from
   its row) makes `speaker_id.execution` `none` plus an info issue `voiceprints_disabled`; the per-job
@@ -71,7 +71,7 @@ Stage-by-stage detail for `backend/app/tasks/CLAUDE.md`. The session-lifetime ru
   `check_for_stuck_files` never re-selects it) and raises `LegalAcceptanceRequiredError` (a
   `DispatchBlockedError`, dict `detail`). Tasks that start processing without going through
   dispatch (AI steps, manual rediarize, URL imports, watch scans) call the gate in their own body
-  and return `skipped`. `tests/unit/test_processing_gate_coverage.py` derives the processing tasks
+  and return `skipped`. `tests/unit/privacy/test_processing_gate_coverage.py` derives the processing tasks
   from `task_routes` (nlp/redaction/download queues, `GPU_PREFERRED_TASKS`, the call-time-routed
   chain links): a new one fails until it calls the gate or is exempted with a reason.
 
@@ -167,7 +167,7 @@ Stage-by-stage detail for `backend/app/tasks/CLAUDE.md`. The session-lifetime ru
   run queued only on a normal return, `Retry` or `Reject(requeue=True)`, never on a teardown
   exception. Detection of a dead worker's stage takes `BROKER_ORPHAN_STALE_SECONDS` (120) plus up
   to one `BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS` (60) sweep. Pinned by
-  `unit/test_billiard_shutdown_is_not_acked.py`.
+  `unit/tooling/test_billiard_shutdown_is_not_acked.py`.
 
 ## The engine chain (the v0.8.0 batch pipeline design notes)
 

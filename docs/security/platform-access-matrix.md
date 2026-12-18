@@ -28,7 +28,7 @@ except three small classification tables inside that module, each entry with a w
 
 | Kind | Source of truth | Why it cannot rot |
 |---|---|---|
-| `route` | the live FastAPI route table and each route's dependency tree | `tests/unit/test_platform_access_matrix.py` fails when the committed TSV differs from the derived rows |
+| `route` | the live FastAPI route table and each route's dependency tree | `tests/unit/auth/test_platform_access_matrix.py` fails when the committed TSV differs from the derived rows |
 | `site` | an AST scan of `backend/app` for every `.allows(`, grant resolution, bypass construction, grant-header read and scope widening | same test; a site no table accounts for is `UNCLASSIFIED` and fails |
 
 Regenerate after a change and **read the diff** (a new row is a new way to reach a tenant):
@@ -39,7 +39,7 @@ backend/venv/bin/python scripts/build/generate-platform-access-matrix.py --check
 ```
 
 Self-scoped routes (a signed-in user acting on their own data) and public routes are not
-platform-access paths. `tests/unit/test_platform_bypass_route_coverage.py` closes that set: every
+platform-access paths. `tests/unit/auth/test_platform_bypass_route_coverage.py` closes that set: every
 route behind the account gate that reads no request context must be listed there with a reason.
 
 ## Reading a row
@@ -73,7 +73,7 @@ Platform-operation categories (a route's category is derived, and `UNCLASSIFIED`
 | `settings` | deployment configuration and credentials | sweep |
 | `platform-ops` | indexes, migrations, metrics, maintenance | sweep |
 | `state-repair` | pipeline-state repair by id or in bulk; returns status and counts | sweep (see "Decisions to confirm") |
-| `takedown-action` | abuse takedown on a named file and the notice record | `tests/test_takedown_quarantine.py`; by design needs no grant |
+| `takedown-action` | abuse takedown on a named file and the notice record | `tests/api/test_takedown_quarantine.py`; by design needs no grant |
 | `audit-read` | audit events (ids, actions) | sweep |
 | `grant-lifecycle` | request, list and read the caller's own grants | `test_support_access_lifecycle.py`: a request is pending until the tenant approves it |
 | `self-scoped` | an admin-gated diagnostic that reads only the caller's own rows | route-level filter |

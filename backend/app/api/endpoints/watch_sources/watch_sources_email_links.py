@@ -95,7 +95,7 @@ def list_available_email_configs(
 
     Deliberately source-scoped rather than a second listing under ``/email-configs``:
     that prefix is in ``SUPER_ADMIN_PREFIXES``
-    (``tests/unit/test_route_privilege_tiers.py``), and a non-super_admin route beneath
+    (``tests/unit/auth/test_route_privilege_tiers.py``), and a non-super_admin route beneath
     it would fail that gate — correctly, since the gate exists to stop exactly this
     kind of quiet tier drift. Scoping it here also lets the server exclude what is
     already linked instead of making the client subtract two lists.

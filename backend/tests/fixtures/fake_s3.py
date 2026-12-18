@@ -1,7 +1,7 @@
 """Minimal in-memory S3 stand-in for the boto3 client boundary.
 
-Extracted from ``tests/unit/test_backup_service.py`` (issue #600) once a second consumer
-(``tests/unit/test_backup_fetch.py``) needed it — a fixture used by exactly one file belongs
+Extracted from ``tests/unit/backup/test_backup_service.py`` (issue #600) once a second consumer
+(``tests/unit/backup/test_backup_fetch.py``) needed it — a fixture used by exactly one file belongs
 in that file; a fixture used by two belongs here, so the two definitions cannot drift.
 
 Two independent stores, on purpose: ``objects`` (key -> size) is all the original consumer

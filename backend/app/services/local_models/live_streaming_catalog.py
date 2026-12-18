@@ -5,7 +5,7 @@ Stdlib only, like ``local_asr_catalog``. The engine serves one of these model se
 is installed); each is published under a licence of its own, so the engine's model manifest
 (``engine/models/manifest.toml``) gives each set an ``[acceptance]`` table and the engine serves
 the set only once that licence version is accepted. The facts here repeat the manifest's for the
-model settings page (licence shown, acceptance recorded); ``tests/unit/test_live_streaming_catalog.py``
+model settings page (licence shown, acceptance recorded); ``tests/unit/local_models/test_live_streaming_catalog.py``
 keeps them equal to the manifest.
 """
 

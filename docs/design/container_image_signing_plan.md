@@ -139,7 +139,7 @@ real publish shows the cost. Promote to blocking once one release has gone throu
 - Secrets: the private key and password are read from the environment only, never logged,
   never written to the ledger, never passed on a command line (`COSIGN_PASSWORD` is exported to
   the cosign child only).
-- Tests (`backend/tests/unit/test_image_signing.py`): drive the real library, install script and
+- Tests (`backend/tests/unit/tooling/test_image_signing.py`): drive the real library, install script and
   the real publish/smoke/promote blocks against a fake `cosign` (and the existing fake-docker
   pattern); each refusal shown red against the pre-change tree.
 - Criteria wiring: every new id is declared in `release-criteria.yaml` and recorded by its stage

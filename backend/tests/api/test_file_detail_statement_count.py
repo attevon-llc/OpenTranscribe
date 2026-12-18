@@ -5,7 +5,7 @@ The per-row loads are already one query per relation (``page_transcript_segments
 ``list_file_speakers_with_profile`` use ``selectinload``, SQLAlchemy 2.0 "Relationship Loading
 Techniques"), so what remains is a fixed per-request cost. This pins that it stays fixed: a
 change that loads a relation per speaker or per segment shows as a count that grows with the file
-(``tests/query_budget.py``: assert equality across two sizes, never a magic ceiling).
+(``tests/fixtures/query_budget.py``: assert equality across two sizes, never a magic ceiling).
 
 ``log.describe()`` in the failure message, and ``pytest -s``, list the numbered statements, which
 is the census to read when looking for a repeated lookup to merge.
@@ -20,7 +20,7 @@ from fastapi import status
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.transcript_segment import TranscriptSegment
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 
 def _file(db, owner_id: int, speakers: int, segments: int) -> MediaFile:

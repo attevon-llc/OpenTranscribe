@@ -12,7 +12,7 @@ AES-256-GCM with legacy Fernet auto-detect (never assume a single format). Every
   `lru_cache` keyed on (master key, salt): never call `_derive_key_v3` on a read path directly,
   and never cache plaintext. Nothing re-encrypts on read; a row becomes v4 when its owner saves it.
 - Changing `HKDF_INFO_V4`, `SALT_SIZE` or `PBKDF2_ITERATIONS_V3` orphans stored ciphertext;
-  `tests/unit/test_encryption_key_derivation.py` pins golden vectors of both versions.
+  `tests/unit/llm/test_encryption_key_derivation.py` pins golden vectors of both versions.
 - `decrypt_api_key` / `decrypt_value` return `None` ONLY for an empty input. A wrong key, wrong
   AAD or corrupt value raises `SecretDecryptionError` (an `EncryptionError`, not a `ValueError`);
   `main.py` renders it as 409 `stored_value_unreadable`. Never catch it to mean "unset" without
@@ -27,7 +27,7 @@ derived from the retry/queue budget in `core/constants/jobs.py`); the context (f
 user+file) is the GCM associated data, so a ref replayed elsewhere fails to decrypt. It returns an
 opaque ref; the task calls `fetch_task_secret(ref, context=...)` (non-consuming, so retries work)
 and `discard_task_secret(ref)` on success or terminal failure, but not while a `Retry` is
-propagating. `tests/unit/test_media_credentials_handoff.py` AST-scans `app/` and fails on any task
+propagating. `tests/unit/media_sources/test_media_credentials_handoff.py` AST-scans `app/` and fails on any task
 parameter or `.delay`/`apply_async` argument named like a secret.
 
 ## Dedup fingerprints

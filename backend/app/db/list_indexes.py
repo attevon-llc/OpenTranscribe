@@ -23,7 +23,7 @@ GALLERY_USER_UPLOAD = IndexSpec(
 
 #: ``GET /files`` "mine" in each other sort of the gallery's menu (``file_route_queries.
 #: _GALLERY_SORTS``). Without them a heavy owner's every keyset page read all of their files and
-#: sorted them (``tests/unit/test_gallery_query_plans.py``).
+#: sorted them (``tests/unit/files/test_gallery_query_plans.py``).
 GALLERY_USER_COMPLETED = IndexSpec(
     "ix_media_file_user_completed_at_id", "media_file", ("user_id", "completed_at", "id")
 )

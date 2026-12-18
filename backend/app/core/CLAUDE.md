@@ -14,7 +14,7 @@ security primitives, Prometheus collectors and the cloud-edition seams. Nothing 
   `settings_search.py`, `settings_identity.py`, `settings_providers.py`, `settings_capacity.py`, ...).
   Put a new field in the mixin of its concern; a validator lives in the class declaring every field it
   names, so the cross-mixin pool/batch floor validator and `validate_auth_settings` stay in
-  `config.py`. `tests/unit/test_settings_split_characterization.py` pins fields, defaults, validators.
+  `config.py`. `tests/unit/core/test_settings_split_characterization.py` pins fields, defaults, validators.
 - **Gate every security control on `settings.is_hardened`, never on
   `ENVIRONMENT in ("production", "prod")`.** `ENVIRONMENT` defaults to `production`; only the closed
   `RELAXED_ENVIRONMENTS` set (`development`/`dev`/`testing`/`test`/`local`) relaxes anything, so an
@@ -32,7 +32,7 @@ security primitives, Prometheus collectors and the cloud-edition seams. Nothing 
 - `llm_providers.py`: **the LLM provider registry**, one `ProviderSpec` per `LLMProvider` holding
   every static fact a seam reads (endpoint, auth scheme, wire dialect, discovery, health style, env
   prefix, quirks). **Never** add an `if provider == ...` elsewhere
-  (`tests/unit/test_no_provider_branches_outside_registry.py`). Locality is NOT a field
+  (`tests/unit/core/test_no_provider_branches_outside_registry.py`). Locality is NOT a field
   (`redaction.llm_guard.is_local_provider` is the authority). Env-reading runtime functions live with
   their module; import from the home, never via `constants`. See `services/llm/llm-features.md`.
 - `prompt_content_types.py`, `prompt_seeds.py`, `note_template_prompts.py`: the one definition of the
@@ -58,7 +58,7 @@ security primitives, Prometheus collectors and the cloud-edition seams. Nothing 
   process-wide shutdown are different shapes, never merge them (notes file above).
 - `redis.py`: `get_redis()` is the process-wide sync Redis (db 0) singleton; don't call
   `redis.from_url` directly. Code serving a request uses `get_request_redis()` (bounded socket
-  timeouts, so a hung Redis fails open in seconds). `tests/unit/test_request_path_redis_is_bounded.py`
+  timeouts, so a hung Redis fails open in seconds). `tests/unit/tooling/test_request_path_redis_is_bounded.py`
   fails on any `get_redis` under the request paths it lists; justified exceptions go in its `ALLOWED`.
 - `capabilities.py`: `require_capability()`, `set_capability_resolver()`. ⚠️ A resolver's result fails
   closed (only explicit `True` grants); a `require_capability(..., platform_admin_bypass=False)` gate
@@ -81,7 +81,7 @@ security primitives, Prometheus collectors and the cloud-edition seams. Nothing 
   `scripts/guards/check_raw_env.py` holds raw `os.environ`/`os.getenv` reads in `backend/app` at 0.
 - `legacy_auth_env.py`: **input adapter, not a second implementation.** Translates `KEYCLOAK_*` onto
   `OIDC_*` before `Settings` is built; legacy wins when both are set; no removal planned. One of two
-  files allowed to name the retired provider (`tests/unit/test_oidc_naming_invariant.py`).
+  files allowed to name the retired provider (`tests/unit/auth/test_oidc_naming_invariant.py`).
 - `request_context.py`: **the** per-request correlation `ContextVar` (two same-named vars once made
   every audit event fall back to a random id). Stdlib-only.
 - `metrics.py`, `db_metrics.py`, `celery_metrics.py`, `backup_metrics.py`, `route_template.py`,
@@ -92,7 +92,7 @@ security primitives, Prometheus collectors and the cloud-edition seams. Nothing 
 - `broker_orphans.py`: the orphan reaper; never act on an `unacked` entry without its three checks
   and never lower `CELERY_VISIBILITY_TIMEOUT` to speed recovery. `task_liveness.py`,
   `task_replay.py`: every user-triggered or `download.*` task must be classified
-  (`tests/unit/test_lost_task_replay.py`). Notes file above.
+  (`tests/unit/jobs/test_lost_task_replay.py`). Notes file above.
 
 ## Rules
 
@@ -125,6 +125,6 @@ security primitives, Prometheus collectors and the cloud-edition seams. Nothing 
 
 ## Checks
 
-`tests/unit/test_settings_split_characterization.py`, `test_no_provider_branches_outside_registry.py`,
+`tests/unit/core/test_settings_split_characterization.py`, `test_no_provider_branches_outside_registry.py`,
 `test_request_path_redis_is_bounded.py`, `test_oidc_naming_invariant.py`, `test_lost_task_replay.py`,
 `test_inert_checker.py`, `test_gauge_multiprocess_modes.py`; `lint-imports`.

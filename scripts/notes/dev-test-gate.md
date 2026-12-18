@@ -199,7 +199,7 @@ GATE_GPU_DEVICE=2 ./scripts/test/run-integration-tests.sh    # GPU phases on car
   with a plain `docker run`** (the base-image probe in `gc_check_base`, the backup round-trip and
   chown tests, the cold-cache rehearsal, the image-parity probe): each passes
   `cl_blank_label_args` (shell, `scripts/lib/compose-labels.sh`) or `blank_label_args` (Python,
-  `scripts/lib/compose_labels.py`, via `tests/docker_ops.no_compose_identity`) so it carries no
+  `scripts/lib/compose_labels.py`, via `tests/fixtures/docker_ops.no_compose_identity`) so it carries no
   compose project or service, and a fixed name the artifact sweep can match. A new
   `docker run <stack image>` in a test or script needs the same two things.
 - **GPUs.** Only the two phases that can select `gpu` tests (the live integration lane and

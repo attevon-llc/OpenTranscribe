@@ -4,9 +4,9 @@
   app/api`); `client` shares `db_session`, so held ORM rows detach. Capture ids before the
   request, or re-read with `db_session.get(Model, id, populate_existing=True)`.
 - **The shared `unit/_fake_liveness_redis.FakeRedis` must answer every command** the app sends
-  via `get_redis()`/`get_request_redis()`: `unit/test_fake_redis_covers_app_calls.py`.
+  via `get_redis()`/`get_request_redis()`: `unit/tooling/test_fake_redis_covers_app_calls.py`.
 - **Patch a name where it is looked up**, not on a package re-export the route never reads
-  (`unit/test_patch_targets_reach_their_lookup.py`).
+  (`unit/tooling/test_patch_targets_reach_their_lookup.py`).
 - **`tests/integration/` is a directory name, not a marker.** Its contents split three ways:
   `integration`-marked (need the live stack), `gpu`-marked (boundary/diarization regression,
   lifecycle, perf gates), and three deliberately service-free tests in
@@ -77,9 +77,9 @@
   into the live dev cluster.
 - `--dist loadgroup`: tests sharing mutable global state need
   `pytestmark = pytest.mark.xdist_group("<name>")` (`test_auth_config_integration.py`,
-  `unit/test_media_mirror_service.py`, `api/test_proxy_auth_endpoint.py`,
+  `unit/backup/test_media_mirror_service.py`, `api/test_proxy_auth_endpoint.py`,
   and — group per overlapping `SystemSettings` key namespace, issue #389 — `"backup_system_settings"`
-  on `unit/test_backup_metrics.py` + `unit/test_backup_service.py` + `unit/test_backup_alerts.py`,
+  on `unit/backup/test_backup_metrics.py` + `unit/backup/test_backup_service.py` + `unit/backup/test_backup_alerts.py`,
   `"engine_system_settings"` on `test_engine_settings.py` + `api/test_engine_settings_endpoints.py`)
   or they interleave across workers and can deadlock on `system_settings_key_key`
   (two workers inserting the same overlapping keys in reversed order). User fixtures

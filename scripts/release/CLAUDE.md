@@ -15,7 +15,7 @@ Entry point: `scripts/release/release.sh`. Operator guide: `docs-site/docs/devel
 
 ## Rules a change must keep
 
-- **Gates are DECLARED in `release-criteria.yaml` and RECORDED by the stage script, both ways.** `scripts/release/criteria-lib.sh` exits 2 (misuse, never a gate failure) when an id is recorded but undeclared or declared but never checked. Severity is the file's decision; `record` takes only `pass|fail|not-measured`. `backend/tests/unit/test_release_criteria_wiring.py` checks the wiring statically and matches a literal `record <id>`.
+- **Gates are DECLARED in `release-criteria.yaml` and RECORDED by the stage script, both ways.** `scripts/release/criteria-lib.sh` exits 2 (misuse, never a gate failure) when an id is recorded but undeclared or declared but never checked. Severity is the file's decision; `record` takes only `pass|fail|not-measured`. `backend/tests/unit/tooling/test_release_criteria_wiring.py` checks the wiring statically and matches a literal `record <id>`.
 - **`not-measured` is neither pass nor failure.** Against a blocking criterion it stops the stage; only an explicit operator opt-out (`NO_COMMIT=true`, `SKIP_CI_CHECK=true`) may waive it, never a check that merely could not run.
 - **Adding a criterion never changes a stage's exit code.** Keep the early `exit N` where it was.
 - **Exit 1 is "checked and wrong", exit 3 is "could not check".** The same split holds in `scripts/lib/manifest_platform_check.py` and `scripts/security/security-scan.sh`; do not collapse them.

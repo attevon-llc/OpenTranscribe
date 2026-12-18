@@ -6,17 +6,17 @@ A phase that declines to be counted prints `NOT MEASURED`; `run-integration-test
 
 ## Purpose
 
-`./scripts/test/run-integration-tests.sh` is **THE pre-merge gate**: unit/API suite, the security suites under `FIPS_MODE=true` (one pass; no FIPS-off phase, no `RUN_*`-gated phase), `-m integration`, `-m gpu`, model-vs-schema drift. It needs the live stack (`./opentr.sh start dev`). **Every pytest phase runs INSIDE the stack's backend image** (the `gate` target of `Dockerfile.test`, via `scripts/test/gate-container-python.sh`: `--network host`, same-path mounts, GPU only on GPU phases, never GPU 0), so the gate exercises the Python, packages and ffmpeg that ship. `--host-venv` runs on `backend/venv` instead: a quick loop, not evidence. Wiring: `scripts/notes/dev-test-gate.md`; guard `unit/test_gate_container_runtime.py`.
+`./scripts/test/run-integration-tests.sh` is **THE pre-merge gate**: unit/API suite, the security suites under `FIPS_MODE=true` (one pass; no FIPS-off phase, no `RUN_*`-gated phase), `-m integration`, `-m gpu`, model-vs-schema drift. It needs the live stack (`./opentr.sh start dev`). **Every pytest phase runs INSIDE the stack's backend image** (the `gate` target of `Dockerfile.test`, via `scripts/test/gate-container-python.sh`: `--network host`, same-path mounts, GPU only on GPU phases, never GPU 0), so the gate exercises the Python, packages and ffmpeg that ship. `--host-venv` runs on `backend/venv` instead: a quick loop, not evidence. Wiring: `scripts/notes/dev-test-gate.md`; guard `unit/tooling/test_gate_container_runtime.py`.
 
 GitHub Actions `backend-tests` is a safety net only: fresh Postgres, `backend/requirements.txt` plus `backend/requirements-test.txt` (**never `requirements-dev` in CI**), `SKIP_S3`/`SKIP_OPENSEARCH` forced `True`. CI shards the suite (`--splits 8`, issue #1099; refresh recipe in `docs-site/docs/developer-guide/testing.md`; pinned by `test_ci_sharding.py`). E2E is local-only: `./scripts/test/e2e/run-e2e.sh` and `run-e2e-smoke.sh`. Per-suite prose: `README.md`, `AUTH_TEST_SETUP.md`, `e2e/README.md`.
 
 ## ⚠️ A branch that adds a migration must be tested against a stack that has APPLIED it
 
-`conftest` defaults `POSTGRES_PORT` to **5176, the dev stack**, which runs whatever the *main* repo has checked out. A worktree whose branch adds a migration therefore tests its code against master's schema; once that produced 13 failures that read as real breakage (`relation "file_facts" does not exist`) and were reported as pre-existing. `tests/stack_preflight.py` now refuses it (exit 3; override `ST_ALLOW='schema-head=<reason>'`; `scripts/notes/stack-target.md`). Use an isolated `--fresh` stack: `POSTGRES_PORT=5276 OPENSEARCH_PORT=5280 pytest tests/...`. Before believing a schema failure, check `SELECT version_num FROM alembic_version;` in the stack's Postgres. A green from the wrong schema is worse than a red.
+`conftest` defaults `POSTGRES_PORT` to **5176, the dev stack**, which runs whatever the *main* repo has checked out. A worktree whose branch adds a migration therefore tests its code against master's schema; once that produced 13 failures that read as real breakage (`relation "file_facts" does not exist`) and were reported as pre-existing. `tests/fixtures/stack_preflight.py` now refuses it (exit 3; override `ST_ALLOW='schema-head=<reason>'`; `scripts/notes/stack-target.md`). Use an isolated `--fresh` stack: `POSTGRES_PORT=5276 OPENSEARCH_PORT=5280 pytest tests/...`. Before believing a schema failure, check `SELECT version_num FROM alembic_version;` in the stack's Postgres. A green from the wrong schema is worse than a red.
 
 ## Key files
 
-- `conftest.py` sets env **before** `app.*` imports and imports `app.main`/`User` **lazily inside `client` and the user fixtures** (a process requesting none never pays the ~12 s app import). Module-level repo scans in test files must be `functools.cache`d and called from the test body (`unit/test_no_repo_scan_at_import.py`). `db_session` = savepoint isolation surviving `commit()`; `client` overrides `get_db`; an autouse fixture patches `Task.apply_async` so `.delay()` never reaches a broker.
+- `conftest.py` sets env **before** `app.*` imports and imports `app.main`/`User` **lazily inside `client` and the user fixtures** (a process requesting none never pays the ~12 s app import). Module-level repo scans in test files must be `functools.cache`d and called from the test body (`unit/tooling/test_no_repo_scan_at_import.py`). `db_session` = savepoint isolation surviving `commit()`; `client` overrides `get_db`; an autouse fixture patches `Task.apply_async` so `.delay()` never reaches a broker.
 - `e2e/conftest.py` and `e2e/pytest.ini` (its own marker set): `e2e/CLAUDE.md`.
 - Golden fixtures: `fixtures/boundary/karpathy_10m.{rawinfer,ref.words,baseline}.json` (frozen GPU output replayed through the CPU smoother: WSER/island/DER drift gate) and `fixtures/redaction/{segments,expected_label_style}.json`.
 - Fixture plugins, conftest visibility, `tests.run_identity`: `fixtures/CLAUDE.md`.
@@ -28,8 +28,8 @@ GitHub Actions `backend-tests` is a safety net only: fresh Postgres, `backend/re
 - The gate resolves Redis host/port/password per phase; unit and FIPS phases UNSET them. A bare `pytest tests/integration` outside the gate needs the three `REDIS_*` variables set yourself.
 - Registered markers live in `pyproject` and `--strict-markers` makes an unregistered one a collection error: register new ones. The e2e markers live in `e2e/pytest.ini`.
 - **No module-level `import torch` under `tests/unit` or `tests/api`**: import inside the test or fixture (`test_no_module_level_torch_import.py`).
-- **CUDA guard (#719):** unless `-m` can select `gpu`, `conftest.py` sets `CUDA_VISIBLE_DEVICES=-1`; a `gpu` test under the guard ERRORS, never skips. Escape hatch `OT_TEST_CUDA_VISIBLE_DEVICES`. **CUDA order is not nvidia-smi order here**: `CUDA_VISIBLE_DEVICES=1` without `CUDA_DEVICE_ORDER=PCI_BUS_ID` is the A6000 (incident 2026-12-05); every script that sets it must set the order too (`unit/test_cuda_device_order_guard.py`).
-- ⚠️ The seven security-suite `RUN_*` gates are GONE (all those files run by default) though their header comments still name them. **Grep `gate_enabled("<VAR>")`, never the bare name** (`unit/test_gate_run_env_vars_are_live.py`). Live gates: `RUN_SEARCH_QUALITY_TESTS`, `RUN_SCHEMA_DRIFT_TESTS`, `RUN_AUTH_E2E`, `RUN_PKI_E2E`, `RUN_INDEX_AUDIT`.
+- **CUDA guard (#719):** unless `-m` can select `gpu`, `conftest.py` sets `CUDA_VISIBLE_DEVICES=-1`; a `gpu` test under the guard ERRORS, never skips. Escape hatch `OT_TEST_CUDA_VISIBLE_DEVICES`. **CUDA order is not nvidia-smi order here**: `CUDA_VISIBLE_DEVICES=1` without `CUDA_DEVICE_ORDER=PCI_BUS_ID` is the A6000 (incident 2026-12-05); every script that sets it must set the order too (`unit/tooling/test_cuda_device_order_guard.py`).
+- ⚠️ The seven security-suite `RUN_*` gates are GONE (all those files run by default) though their header comments still name them. **Grep `gate_enabled("<VAR>")`, never the bare name** (`unit/tooling/test_gate_run_env_vars_are_live.py`). Live gates: `RUN_SEARCH_QUALITY_TESTS`, `RUN_SCHEMA_DRIFT_TESTS`, `RUN_AUTH_E2E`, `RUN_PKI_E2E`, `RUN_INDEX_AUDIT`.
 - **MinIO/OpenSearch tests auto-enable by TCP probe** of `localhost:5178`/`5180`. Stack down means those suites **skip silently**: a green local run proves less than it looks.
 
 ## Test-quality gate (detail: `backend/tests/notes/audit-tests-gate.md`)
@@ -39,7 +39,7 @@ GitHub Actions `backend-tests` is a safety net only: fresh Postgres, `backend/re
 ## Plan tests, statement budgets, access matrix (detail: `backend/tests/notes/plan-tests-and-access-matrix.md`)
 
 - Query-plan tests import `app_plan` (never `tests.app_plan`) and assert by name (`assert_index_used`, `assert_no_seq_scan`), never on costs; statement counts use `query_budget.count_at_two_sizes`. Thousands of rows: declare `PLAN_SEED = Seed(...)` via `tests.fixtures.seed_cache`.
-- `unit/test_platform_access_matrix.py` fails on a new platform route until `scripts/build/generate-platform-access-matrix.py --write` regenerates `docs/security/platform-access-matrix.tsv` and its diff is read. Hand-written tables in `fixtures/platform_access_matrix_tables.py` show `UNCLASSIFIED` for new items.
+- `unit/auth/test_platform_access_matrix.py` fails on a new platform route until `scripts/build/generate-platform-access-matrix.py --write` regenerates `docs/security/platform-access-matrix.tsv` and its diff is read. Hand-written tables in `fixtures/platform_access_matrix_tables.py` show `UNCLASSIFIED` for new items.
 
 ## ⚠️ Gate tests may not depend on dev DATA or a fixed wall-clock budget
 
@@ -47,12 +47,12 @@ Seed what you assert on; no fixed time budgets. Failure history and rules: `back
 
 ## Safety and cleanup (issue #1195)
 
-E2E and integration tests must never persist changes to dev data (`unit/test_e2e_data_hygiene.py`); leftovers are swept by `./opentr.sh test-cleanup`. Rules and stack preflight (rule out the STACK before calling a test flaky): `backend/tests/e2e/CLAUDE.md`.
+E2E and integration tests must never persist changes to dev data (`unit/tooling/test_e2e_data_hygiene.py`); leftovers are swept by `./opentr.sh test-cleanup`. Rules and stack preflight (rule out the STACK before calling a test flaky): `backend/tests/e2e/CLAUDE.md`.
 
 ## Gotchas (detail: `backend/tests/notes/integration-test-gotchas.md`)
 
 - Many endpoints `db.close()` the request session: capture ids first or `db_session.get(Model, id, populate_existing=True)`.
-- Patch a name where it is looked up (`unit/test_patch_targets_reach_their_lookup.py`); the shared fake Redis must answer every command the app sends (`unit/test_fake_redis_covers_app_calls.py`).
+- Patch a name where it is looked up (`unit/tooling/test_patch_targets_reach_their_lookup.py`); the shared fake Redis must answer every command the app sends (`unit/tooling/test_fake_redis_covers_app_calls.py`).
 - `tests/integration/` is a directory, not a marker: `integration`, `gpu` and a few service-free tests live there.
 - `integration/test_deletion_residue_live.py` is the "does delete really delete" gate; `live` mode measures the code the backend at that URL serves, not your branch. `test_orphan_sweep_storage.py` uses a THROWAWAY bucket, never the media bucket.
 - Diarization GPU tests are the engine's own (cargo): `./scripts/test/run-diarization-gpu-tests.sh [--gpu N] [--smoke] [--parity ...]`; never GPU 0.

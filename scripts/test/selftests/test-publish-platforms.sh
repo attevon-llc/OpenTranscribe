@@ -30,7 +30,7 @@ FIXTURES="$SCRIPT_DIR/fixtures/manifest-fixtures.py"
 CHECKER="$REPO_ROOT/scripts/lib/manifest_platform_check.py"
 
 # Every repo file this suite makes an assertion ABOUT. This is a declared contract, not a
-# comment: backend/tests/unit/test_precommit_hook_file_scope.py reads this array and fails if
+# comment: backend/tests/unit/tooling/test_precommit_hook_file_scope.py reads this array and fails if
 # the `publish-platforms-not-a-pass` hook's `files:` pattern in .pre-commit-config.yaml does
 # not select every entry — AND if this array omits a path the script actually reads.
 #

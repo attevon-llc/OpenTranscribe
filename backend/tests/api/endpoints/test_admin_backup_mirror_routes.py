@@ -3,8 +3,8 @@
 ``GET``/``PUT /api/admin/backup/mirror`` had **no functional coverage** (nor did
 their ``/test-s3`` and ``/run`` siblings, now in
 ``test_admin_backup_mirror_ops_routes.py``):
-``unit/test_media_mirror_service.py`` covers the service, and
-``unit/test_route_privilege_tiers.py`` asserts a *prefix* dependency without ever
+``unit/backup/test_media_mirror_service.py`` covers the service, and
+``unit/auth/test_route_privilege_tiers.py`` asserts a *prefix* dependency without ever
 issuing a request — for ``/api/admin/media-mirror``, which is not where this
 router is mounted (``router.py`` mounts it at ``/admin/backup/mirror``). Every
 handler body here was therefore unexecuted: the response assembly, the

@@ -16,7 +16,7 @@ writers (``tasks/search_indexing_task.py::resolve_chunk_speaker_name``,
 ``tasks/reindex_task.py::_resolve_reindex_speaker_name``) and the API-response formatters
 (``api/endpoints/files/crud.py::_resolve_segment_speaker_name``,
 ``services/formatting_service.py``) delegate to it through their own thin resolution
-helpers — see ``tests/unit/test_canonical_speaker_label.py``'s cross-plane agreement tests,
+helpers — see ``tests/unit/search/test_canonical_speaker_label.py``'s cross-plane agreement tests,
 which call each writer's real helper directly (never a second call to
 ``canonical_speaker_label`` re-proving the function against itself) so a writer that
 reverted to its own ad hoc chain would fail the comparison.

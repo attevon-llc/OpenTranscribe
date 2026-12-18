@@ -47,7 +47,7 @@ Moved intact from `frontend/CLAUDE.md`. Run every command in `frontend/`.
   rewrote a templated `style="..."` attribute and escaped a `<style>` inside a CSS comment.
 - `npm run format` / `format:check` — Prettier over every file it understands (`--ignore-unknown`,
   `.prettierignore` skips generated and vendored output). The devDependency is pinned to the
-  `prettier` pre-commit hook's rev (`backend/tests/unit/test_prettier_hook_version_parity.py`),
+  `prettier` pre-commit hook's rev (`backend/tests/unit/tooling/test_prettier_hook_version_parity.py`),
   so the script and the hook format identically.
 - `npm run test` / `test:watch` — Vitest unit/component tests (jsdom).
   ⚠️ **Those scripts set `NODE_OPTIONS=--no-experimental-webstorage`, and it is load-bearing on
@@ -60,7 +60,7 @@ Moved intact from `frontend/CLAUDE.md`. Run every command in `frontend/`.
   `clearUserState`, `auth.logoutOrdering` and `txtExportPrefs` all `vi.spyOn(Storage.prototype, …)`,
   which cannot hook an object that doesn't inherit from it. Measured equivalent at the time — node:26+flag and
   node:24 both 189 files / 1747 passed (a point-in-time comparison; re-derive the current count with `npm run test`). Enforced by
-  `backend/tests/unit/test_node_version_consistency.py`, gated on `.nvmrc` so it lapses if we ever
+  `backend/tests/unit/tooling/test_node_version_consistency.py`, gated on `.nvmrc` so it lapses if we ever
   drop below 26. If you run bare `npx vitest` on Node 26 you will hit this.
 - `npm run test:audit` — finds tests that pass whether the code works or not (see `scripts/CLAUDE.md`).
 - `npm run test:coverage` — the suite with v8 coverage. `coverage.thresholds` in
@@ -68,7 +68,7 @@ Moved intact from `frontend/CLAUDE.md`. Run every command in `frontend/`.
   non-zero, in CI and in `scripts/dev/frontend-check.sh` (the commit-stage hook runs
   `test:coverage`). The floors are a **ratchet** set about 1 point under the measured value, like
   the backend's `fail_under`: raise them (and `FLOOR_TABLE` in
-  `backend/tests/unit/test_frontend_coverage_gate.py`) when coverage rises, never lower them to
+  `backend/tests/unit/tooling/test_frontend_coverage_gate.py`) when coverage rises, never lower them to
   make a run pass.
 - **Before committing**: lint + svelte-check + build + test must be green (pre-commit enforces
   it via `scripts/dev/frontend-check.sh`: the commit stage runs it with `--check-only`, i.e. everything

@@ -226,7 +226,7 @@ On a machine with mixed cards CUDA's device order can differ from nvidia-smi's: 
 `CUDA_DEVICE_ORDER=FASTEST_FIRST`, nvidia-smi, NVML and Docker `device_ids` use PCI bus order,
 so `CUDA_VISIBLE_DEVICES=1` with the order unset can open a faster card in another slot rather
 than nvidia-smi's card 1. Set `CUDA_DEVICE_ORDER=PCI_BUS_ID` beside every host-side
-`CUDA_VISIBLE_DEVICES` (`backend/tests/unit/test_cuda_device_order_guard.py` holds the scripts to
+`CUDA_VISIBLE_DEVICES` (`backend/tests/unit/tooling/test_cuda_device_order_guard.py` holds the scripts to
 it). The engine does not rely on that: `ot_engine_gpu::DeviceSelection` reads the ordinal's PCI bus
 id and UUID from the driver (no context), finds the same card in NVML by PCI bus id, and refuses
 it when it is a forbidden card (none by default; a host index, PCI bus id or UUID) or not the

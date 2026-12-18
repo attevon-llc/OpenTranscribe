@@ -11,7 +11,7 @@ Detail lives in the notes directory `backend/app/services/asr/notes/`: local-mod
 - `base.py` — the `ASRProvider` ABC plus two **module-level** helpers every provider must use: `normalize_speaker_label` (each input format has a **different base index**; read its docstring before adding one) and `sanitize_provider_error` (scrubs keys before logs or UI). The diarization `base.py` delegates to the same two functions (#299).
 - `types.py` — normalized plain-dataclass DTOs: `ASRConfig` in, `ASRResult`/`ASRSegment`/`ASRWord` out.
 - `catalog.py` — `ASR_PROVIDER_CATALOG`: the admin UI's whole provider/model/price table with per-model `supports_translation` and `status`.
-- `factory.py` — `ASRProviderFactory` (resolution, construction, `get_model_capabilities`). Each provider/model carries `timestamp_granularity` (`word|segment|none`) and `supports_diarization`, **pinned to the provider module's code, never vendor docs** (`tests/unit/test_asr_catalog_timestamp_granularity.py`). A new provider needs both fields or the plan fails closed to "no speakers, no timing".
+- `factory.py` — `ASRProviderFactory` (resolution, construction, `get_model_capabilities`). Each provider/model carries `timestamp_granularity` (`word|segment|none`) and `supports_diarization`, **pinned to the provider module's code, never vendor docs** (`tests/unit/asr/test_asr_catalog_timestamp_granularity.py`). A new provider needs both fields or the plan fails closed to "no speakers, no timing".
 - `local_provider.py` — a **stub** (`transcribe()` raises `NotImplementedError`): local transcription runs in `ot-engine` through `app/engine_client/`; `provider_name == "local"` is the routing signal.
 - `model_discovery.py` — which catalog models the engine serves now; nothing reads a Hugging Face cache.
 - `core/local_asr_catalog.py` — the ONE list of local ASR models (Whisper and Parakeet): pinned revisions, licence facts, `engine_id`. `offered_models(profile)` / `require_offered` are the one filter every list/download/select/run surface must call (`test_offered_models_call_sites.py`); a restricted model needs recorded licence acknowledgement. The engine's descriptors are generated from the catalog (`engine-model-catalog-drift` hook). Detail: note local-models-and-family.
@@ -19,7 +19,7 @@ Detail lives in the notes directory `backend/app/services/asr/notes/`: local-mod
 
 ## Adding a provider
 
-New `<vendor>_provider.py` subclassing `ASRProvider`, then: an entry in `ASR_PROVIDER_CATALOG` (this alone drives the UI), an `if provider == "<name>"` branch in **both** `_from_env()` and `create_from_config()` in `factory.py`, the env-var name in `_KEY_REQUIRED` if it needs a key, and the module in `ASR_PROVIDER_MODULES` in `tests/unit/test_provider_sdk_compat.py` (providers lazy-import their SDK inside methods, so that smoke test is the only guard against SDK drift). **There is no decorator/registry**: dispatch is an if/elif chain confined to the factory. Call sites branch only on `provider_name != "local"`, never on a vendor name. A provider that returns speakers can also be the speaker detector for another transcription (`services/diarization/asr_adapter.py`); add it to `RUNNERS` in `tests/unit/test_asr_diarization_adapter.py`.
+New `<vendor>_provider.py` subclassing `ASRProvider`, then: an entry in `ASR_PROVIDER_CATALOG` (this alone drives the UI), an `if provider == "<name>"` branch in **both** `_from_env()` and `create_from_config()` in `factory.py`, the env-var name in `_KEY_REQUIRED` if it needs a key, and the module in `ASR_PROVIDER_MODULES` in `tests/unit/tooling/test_provider_sdk_compat.py` (providers lazy-import their SDK inside methods, so that smoke test is the only guard against SDK drift). **There is no decorator/registry**: dispatch is an if/elif chain confined to the factory. Call sites branch only on `provider_name != "local"`, never on a vendor name. A provider that returns speakers can also be the speaker detector for another transcription (`services/diarization/asr_adapter.py`); add it to `RUNNERS` in `tests/unit/asr/test_asr_diarization_adapter.py`.
 
 ## Selection and failure
 
@@ -42,4 +42,4 @@ AES-256-GCM via `utils/encryption.encrypt_api_key`. Responses expose only `has_a
 
 ## Checks
 
-`tests/unit/test_provider_sdk_compat.py`, `test_asr_catalog_timestamp_granularity.py`, `test_catalog_drives_every_list.py`, `test_offered_models_call_sites.py`, `test_asr_diarization_adapter.py`.
+`tests/unit/tooling/test_provider_sdk_compat.py`, `test_asr_catalog_timestamp_granularity.py`, `test_catalog_drives_every_list.py`, `test_offered_models_call_sites.py`, `test_asr_diarization_adapter.py`.

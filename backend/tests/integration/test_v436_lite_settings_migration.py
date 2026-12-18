@@ -38,7 +38,7 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from tests.docker_ops import TEST_ARTIFACT_LABEL
+from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
 from tests.fixtures.net import free_port
 from tests.integration.throwaway_pg import _READY_TIMEOUT
 from tests.integration.throwaway_pg import run as _run
@@ -57,7 +57,7 @@ V436 = "v436_lite_local_speaker_detection_to_automatic"
 
 def _at_or_after_v436(revision: str | None) -> bool:
     """``head`` is past v436 once a later revision lands (v437 added a schema column)."""
-    from tests.unit._migration_detection import _chain_order
+    from tests.unit.support._migration_detection import _chain_order
 
     order = _chain_order()
     return revision is not None and order.index(revision) >= order.index(V436)

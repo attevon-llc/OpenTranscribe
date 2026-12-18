@@ -1,7 +1,7 @@
 """Integration proof for ``scripts/dev/cleanup-test-users.py`` against a throwaway Postgres.
 
 Issue #601: the script had ZERO test coverage and three real bugs (see
-``backend/tests/unit/test_cleanup_test_users_safety.py`` for the full writeup — Bug A: an
+``backend/tests/unit/tooling/test_cleanup_test_users_safety.py`` for the full writeup — Bug A: an
 orphan port variable that always silently resolved to the live dev stack; Bug B: one
 blocked candidate aborted the ENTIRE bulk DELETE with an unhandled traceback; Bug C: the
 dry-run report promised deletions the database could not actually perform). This file
@@ -53,7 +53,7 @@ from sqlalchemy import create_engine
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from tests.docker_ops import TEST_ARTIFACT_LABEL
+from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
 from tests.integration.throwaway_pg import _READY_TIMEOUT
 
 pytestmark = [
@@ -204,8 +204,8 @@ def seeded_db(throwaway_pg: dict[str, Any]) -> Iterator[dict[str, Any]]:
     # Guard the DDL below against drift: it is meant to MIRROR these two live FK rules.
     # If a future migration changes either, test_user_deletion_fk_coverage's own test
     # goes red AND this precondition goes red together — they check each other.
-    from tests.unit.test_user_deletion_fk_coverage import NO_ACTION
-    from tests.unit.test_user_deletion_fk_coverage import REGISTRY
+    from tests.unit.models.test_user_deletion_fk_coverage import NO_ACTION
+    from tests.unit.models.test_user_deletion_fk_coverage import REGISTRY
 
     assert REGISTRY["media_file.user_id"].rule == NO_ACTION
     assert REGISTRY["tag.user_id"].rule == NO_ACTION

@@ -43,7 +43,7 @@ never deleted. `organization_id` CASCADEs; `collection_id` and both actor keys S
 outlives its collection and admins as history). `reason` / `matter_ref` are administrator text:
 never in an audit event, a socket message or a file response. The platform's own hold is
 `media_file.legal_hold`; "is this file held by anyone" is `services/holds/hold_guard.py` and nowhere
-else (`tests/unit/test_hold_guard_single_source.py` fails on a new reader of the flag). A collection
+else (`tests/unit/tooling/test_hold_guard_single_source.py` fails on a new reader of the flag). A collection
 hold lists its files in `content_hold_file`; a file added later is covered by the `after_insert`
 listener on `CollectionMember` at the bottom of `models/content_hold.py`.
 

@@ -4,13 +4,13 @@ Nine routes — password reset request/confirm, email verify/resend, invitation
 lookup/accept, and the admin invitation create/list/revoke — had **zero**
 behavioural test. What existed tested something adjacent to each of them:
 
-* ``unit/test_invitations.py`` drives the *services* (and one handler function via
+* ``unit/auth/test_invitations.py`` drives the *services* (and one handler function via
   ``__wrapped__``), never the router.
-* ``unit/test_csrf_and_docs_gating.py`` asserts these paths appear in the CSRF
+* ``unit/startup/test_csrf_and_docs_gating.py`` asserts these paths appear in the CSRF
   exempt list — as strings.
-* ``unit/test_password_reset_fail_closed.py`` covers the session-revocation helper,
+* ``unit/auth/test_password_reset_fail_closed.py`` covers the session-revocation helper,
   never the endpoint.
-* ``unit/test_route_privilege_tiers.py`` lists them in ``KNOWN_PUBLIC``, which
+* ``unit/auth/test_route_privilege_tiers.py`` lists them in ``KNOWN_PUBLIC``, which
   asserts they are reachable without a session — the opposite of asserting what
   they do with a bad token.
 
@@ -623,7 +623,7 @@ class TestInvitationLifecycleOverHttp:
 
 class TestInvitationTokenStatesAreIndistinguishable:
     """Unknown, expired, revoked and already-used must be one identical answer on
-    BOTH public routes. ``unit/test_invitations.py`` asserts this for the accept
+    BOTH public routes. ``unit/auth/test_invitations.py`` asserts this for the accept
     *handler*; nothing asserted it for the HTTP responses, and nothing at all
     asserted it for lookup — where the reply otherwise discloses an address."""
 

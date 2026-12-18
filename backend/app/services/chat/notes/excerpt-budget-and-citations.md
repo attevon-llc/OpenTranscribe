@@ -19,7 +19,7 @@ Three rules that only hold together (issues #384, #386, #387):
    out immediately after retrieval — before the budget existed — so the UI could
    render clickable citations for excerpts the model never saw: an answer that
    reads as sourced but is grounded in nothing. **Assemble the prompt first, then
-   emit `sources`.** `tests/unit/test_chat_sources_frame.py` drives the real
+   emit `sources`.** `tests/unit/chat/test_chat_sources_frame.py` drives the real
    generator and pins `len(offered_citations) == chunks_used`.
 3. **When retrieval found chunks and the budget fit none of them**, the turn sets
    `msg_metadata.context_dropped` and emits a `warning` frame

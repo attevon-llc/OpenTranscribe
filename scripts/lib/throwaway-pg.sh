@@ -7,7 +7,7 @@
 #                                          · 4 migration failed
 #   tpg_cleanup                            idempotent teardown; safe from EXIT/INT/TERM traps
 #
-# Safety properties (each pinned by backend/tests/unit/test_run_backend_tests_throwaway_db.py):
+# Safety properties (each pinned by backend/tests/unit/tooling/test_run_backend_tests_throwaway_db.py):
 #   * a kernel-assigned free loopback port, never one of the stock-stack ports 5173-5180
 #   * a random per-run container name and password, tmpfs data
 #   * a private compose project `opentranscribe-pytest-<hex32>`: no project-scoped command
@@ -50,7 +50,7 @@ TPG_SERVER_SETTINGS=(
     # random_page_cost=4 and work_mem=4MB price index probes and hashes differently, so a plan test
     # judged a plan production never runs (2026-12-13: a hash join over every media_file row where
     # production probes the primary key). Kept equal to the compose command by
-    # tests/unit/test_run_backend_tests_throwaway_db.py.
+    # tests/unit/tooling/test_run_backend_tests_throwaway_db.py.
     -c random_page_cost=1.1
     -c effective_cache_size=1GB
     -c work_mem=16MB

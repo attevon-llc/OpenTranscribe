@@ -21,7 +21,7 @@ from starlette.testclient import TestClient
 
 from app.middleware.audit import AuditMiddleware
 from app.middleware.observability import ObservabilityMiddleware
-from tests import state_resets
+from tests.fixtures import state_resets
 
 
 @pytest.fixture(autouse=True)

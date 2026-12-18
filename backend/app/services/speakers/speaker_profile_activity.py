@@ -13,7 +13,7 @@ Not interactions: viewing or listing a profile, computing a suggestion, and main
 ``updated_at`` moves on all of those, which is why it cannot serve as the retention clock.
 A profile's creation is its first interaction (the column's ORM default).
 
-``tests/unit/test_profile_interaction_sites.py`` fails when a new site writes a speaker's
+``tests/unit/tooling/test_profile_interaction_sites.py`` fails when a new site writes a speaker's
 ``profile_id`` without calling :func:`touch_profile_interaction` or being listed as exempt.
 """
 

@@ -17,7 +17,7 @@ someone else's product.
   legacy spelling **wins** when both are set. That module is an *input adapter*, not a
   second implementation — nothing downstream, including
   `auth_config_keys.ENV_TO_CONFIG_MAPPING`, ever sees the old name.
-- `tests/unit/test_oidc_naming_invariant.py` fails the build if the retired noun
+- `tests/unit/auth/test_oidc_naming_invariant.py` fails the build if the retired noun
   appears in any Python file under `backend/app/` outside a three-entry allow-list,
   each carrying a written reason: the env adapter, `db/migrations.py` (historical
   schema fingerprints for pre-`v380` databases), and the deprecated

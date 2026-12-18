@@ -19,7 +19,7 @@ from tests.api.test_gallery_held_filter import FACETS
 from tests.api.test_gallery_held_filter import _held_count
 from tests.api.test_gallery_held_filter import _hold
 from tests.api.test_gallery_held_filter import _platform_hold
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 
 def test_held_file_ids_plans_as_a_semi_join_without_a_subplan(gov):

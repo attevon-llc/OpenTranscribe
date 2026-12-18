@@ -1,0 +1,488 @@
+"""The remaining 16 mechanical send_ws_event_for_file call sites (issue #908),
+plus the two display-name leaks, the rename-propagation multi-file case, and
+the three ``file_created`` sites.
+
+The post-processing completion events these modules used to send
+(``enrichment_started`` / ``enrichment_task_complete``) are gone: their replacement,
+``post_processing_status``, has one sender, tested end to end against the real
+quarantine predicate in ``test_post_processing_status.py``.
+
+Two test shapes, deliberately:
+
+  * **Wiring tests** (speaker_attribute_task, speaker_clustering) — the wrapper's own
+    suppression logic is already exhaustively covered by
+    ``test_ws_event_file_wrapper.py``; re-deriving it at every call site would
+    just re-test the same code 16 times. What actually varies per call site,
+    and is worth pinning per site, is whether the RIGHT selector (and the
+    right value) reaches the wrapper — a copy-paste that passed
+    ``file_id=user_id`` by mistake would pass every other test in this repo.
+  * **Real end-to-end quarantine tests** (the three ``file_created`` sites,
+    the two display-name leaks, and the rename-propagation multi-file case)
+    — these are the sites named explicitly in the issue as needing dedicated
+    coverage, so they run the real suppression predicate against a real
+    (savepoint-isolated) quarantined file, bridging sessions exactly like
+    ``test_notification_quarantine.py``.
+"""
+
+from __future__ import annotations
+
+import uuid as uuid_pkg
+from collections.abc import Callable
+from contextlib import contextmanager
+
+import pytest
+
+from app.core.enums import FileStatus
+from app.models.media import MediaFile
+from app.models.user import User
+from app.services.speakers.speaker_gender import GenderVerdict
+from tests.unit.support._request_session import bridge_own_session
+
+
+def _mk_user(db, *, admin: bool = False) -> User:
+    from app.core.security import get_password_hash
+
+    uid = str(uuid_pkg.uuid4())[:8]
+    user = User(
+        email=f"{'admin' if admin else 'user'}_wsdirect_{uid}@example.com",
+        full_name="Direct WS site quarantine test user",
+        hashed_password=get_password_hash("password123"),
+        is_active=True,
+        is_superuser=admin,
+        role="super_admin" if admin else "user",
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def _mk_file(db, *, owner: User, quarantined: bool = False, **kwargs) -> MediaFile:
+    fuuid = uuid_pkg.uuid4()
+    f = MediaFile(
+        uuid=fuuid,
+        filename=kwargs.pop("filename", f"f_{str(fuuid)[:8]}.mp4"),
+        storage_path="",
+        content_type="video/mp4",
+        file_size=1000,
+        user_id=owner.id,
+        status=FileStatus.COMPLETED,
+        is_quarantined=quarantined,
+        **kwargs,
+    )
+    db.add(f)
+    db.commit()
+    db.refresh(f)
+    return f
+
+
+@contextmanager
+def _yield_session(db):
+    yield db
+
+
+@pytest.fixture
+def bridge_session(monkeypatch, db_session):
+    """Bridge the suppression check's own session to the test's savepoint session."""
+    return bridge_own_session(monkeypatch, db_session)
+
+
+def _capturing_send_ws_event(sink: list[tuple]) -> Callable[..., bool]:
+    """A fake ``send_ws_event`` that records every call and reports success.
+
+    A bare ``lambda *a, **k: sink.append(a) or True`` reads fine but mypy
+    flags it (``list.append`` returns ``None``, and ``None or True`` still
+    counts as "using" that return value) — a real function sidesteps it
+    without reaching for ``# type: ignore``.
+    """
+
+    def _send(*args: object, **kwargs: object) -> bool:
+        sink.append(args)
+        return True
+
+    return _send
+
+
+# --------------------------------------------------------------------------- #
+# Wiring tests: the right selector, with the right value, reaches the wrapper
+# --------------------------------------------------------------------------- #
+
+
+class TestSpeakerAttributeTaskWiring:
+    def test_detect_speaker_attributes_speaker_updated_uses_file_uuid(
+        self, bridge_session, monkeypatch
+    ):
+        from app.models.speaker import Speaker
+        from app.models.transcript_segment import TranscriptSegment
+        from app.tasks.speakers import speaker_attribute_task as sat
+
+        db = bridge_session
+        owner = _mk_user(db)
+        file = _mk_file(db, owner=owner)
+        speaker = Speaker(
+            uuid=str(uuid_pkg.uuid4()),
+            media_file_id=file.id,
+            user_id=owner.id,
+            name="SPEAKER_00",
+        )
+        db.add(speaker)
+        db.flush()
+        db.add(
+            TranscriptSegment(
+                uuid=str(uuid_pkg.uuid4()),
+                media_file_id=file.id,
+                speaker_id=speaker.id,
+                start_time=0.0,
+                end_time=4.0,
+                text="hello",
+            )
+        )
+        db.commit()
+
+        calls = []
+
+        def _capture(user_id, ntype, data, **kw):
+            calls.append((user_id, ntype, data, kw))
+            return True
+
+        monkeypatch.setattr(sat, "send_ws_event_for_file", _capture)
+        monkeypatch.setattr(sat, "session_scope", lambda: _yield_session(db))
+        monkeypatch.setattr(sat, "_is_speaker_attribute_detection_enabled", lambda user_id: True)
+        monkeypatch.setattr(
+            sat,
+            "classify_speakers",
+            lambda **k: {speaker.id: GenderVerdict("male", 0.9)},
+        )
+        monkeypatch.setattr(sat, "_dispatch_llm_speaker_identification", lambda file_uuid: None)
+
+        sat._detect_speaker_attributes(str(file.uuid), owner.id, "task-attr")
+
+        # Completion is the post-processing status (test_post_processing_status.py), not a
+        # second event from this module.
+        assert len(calls) == 1
+        _, ntype_1, _, kw_1 = calls[0]
+        assert ntype_1 == "speaker_updated"
+        assert kw_1 == {"file_uuid": str(file.uuid)}
+
+
+class TestSpeakerClusteringWiring:
+    def test_cluster_speakers_for_file_complete_uses_file_uuid(self, bridge_session, monkeypatch):
+        from app.tasks.clustering import speaker_clustering as sc
+
+        db = bridge_session
+        owner = _mk_user(db)
+        file = _mk_file(db, owner=owner)
+
+        calls = []
+
+        def _capture(user_id, ntype, data, **kw):
+            calls.append((user_id, ntype, data, kw))
+            return True
+
+        monkeypatch.setattr(sc, "send_ws_event_for_file", _capture)
+        monkeypatch.setattr(sc, "session_scope", lambda: _yield_session(db))
+        monkeypatch.setattr(
+            "app.services.clustering.speaker_clustering_service.SpeakerClusteringService"
+            ".cluster_speakers_for_file",
+            lambda self, media_file_id, user_id: [1, 2],
+        )
+
+        sc.cluster_speakers_for_file.push_request(id="task-cluster")
+        try:
+            sc.cluster_speakers_for_file.run(str(file.uuid), owner.id)
+        finally:
+            sc.cluster_speakers_for_file.pop_request()
+
+        assert len(calls) == 1
+        _, ntype_1, data_1, kw_1 = calls[0]
+        assert ntype_1 == "clustering_file_complete"
+        assert kw_1 == {"file_uuid": str(file.uuid)}
+
+
+# --------------------------------------------------------------------------- #
+# Real end-to-end quarantine tests: file_created (one emitter for every site)
+# --------------------------------------------------------------------------- #
+
+
+class TestFileCreatedSite:
+    def test_file_created_is_suppressed_for_a_quarantined_file(self, bridge_session, monkeypatch):
+        from app.services.notifications.file_created_event import notify_file_created
+
+        db = bridge_session
+        owner = _mk_user(db)
+        file = _mk_file(db, owner=owner, quarantined=True)
+
+        sent: list[tuple] = []
+        monkeypatch.setattr(
+            "app.utils.websocket_notify.send_ws_event",
+            _capturing_send_ws_event(sent),
+        )
+
+        notify_file_created(owner.id, file)
+
+        assert sent == []
+
+    def test_file_created_is_delivered_for_a_clean_file(self, bridge_session, monkeypatch):
+        from app.services.notifications.file_created_event import notify_file_created
+
+        db = bridge_session
+        owner = _mk_user(db)
+        file = _mk_file(db, owner=owner, quarantined=False)
+
+        sent: list[tuple] = []
+        monkeypatch.setattr(
+            "app.utils.websocket_notify.send_ws_event",
+            _capturing_send_ws_event(sent),
+        )
+
+        notify_file_created(owner.id, file)
+
+        assert len(sent) == 1
+        assert sent[0][1] == "file_created"
+
+
+# --------------------------------------------------------------------------- #
+# Real end-to-end quarantine tests: the two display-name leaks
+# --------------------------------------------------------------------------- #
+
+
+def _run_speaker_merge(db, monkeypatch, *, quarantined: bool) -> list[tuple]:
+    """Run the real merge background task for one file; return the WS events it sent."""
+    from app.models.speaker import Speaker
+    from app.tasks.speakers import speaker_merge_task as smt
+
+    owner = _mk_user(db)
+    file = _mk_file(db, owner=owner, quarantined=quarantined)
+    target = Speaker(
+        uuid=str(uuid_pkg.uuid4()),
+        media_file_id=file.id,
+        user_id=owner.id,
+        name="SPEAKER_00",
+        display_name="Ada Lovelace",
+    )
+    db.add(target)
+    db.commit()
+
+    for name, stub in (
+        ("_clear_speaker_video_cache", lambda *a: None),
+        ("_merge_speaker_embeddings", lambda *a, **k: None),
+        ("_update_opensearch_speaker_merge", lambda *a, **k: None),
+        ("_reconcile_speakers_after_merge", lambda *a, **k: None),
+        ("_refresh_analytics_after_merge", lambda *a, **k: None),
+    ):
+        monkeypatch.setattr(f"app.services.speakers.speaker_merge_steps.{name}", stub)
+    monkeypatch.setattr(smt, "session_scope", lambda: _yield_session(db))
+    sent: list[tuple] = []
+    monkeypatch.setattr("app.utils.websocket_notify.send_ws_event", _capturing_send_ws_event(sent))
+
+    smt.process_speaker_merge_background(
+        source_speaker_uuid=str(uuid_pkg.uuid4()),
+        target_speaker_uuid=str(target.uuid),
+        user_id=owner.id,
+        source_speaker_id=999,
+        source_profile_id=None,
+        target_profile_id=None,
+        media_file_ids=[file.id],
+    )
+    return sent
+
+
+class TestSpeakerMergeDisplayNameLeak:
+    def test_speaker_merge_does_not_leak_a_display_name_for_a_quarantined_file(
+        self, bridge_session, monkeypatch
+    ):
+        sent = _run_speaker_merge(bridge_session, monkeypatch, quarantined=True)
+
+        assert sent == [], "the target speaker's display name must not leak for a quarantined file"
+
+    def test_speaker_merge_delivers_the_display_name_for_a_clean_file(
+        self, bridge_session, monkeypatch
+    ):
+        sent = _run_speaker_merge(bridge_session, monkeypatch, quarantined=False)
+
+        assert len(sent) == 1
+        user_id, ntype, data = sent[0]
+        assert data["display_name"] == "Ada Lovelace"
+
+
+def _run_speaker_update(db, monkeypatch, *, quarantined: bool) -> list[tuple]:
+    """Run the real speaker-update background task for one file; return the WS events it sent."""
+    from app.models.speaker import Speaker
+    from app.tasks.speakers import speaker_update_task as sut
+
+    owner = _mk_user(db)
+    file = _mk_file(db, owner=owner, quarantined=quarantined)
+    speaker = Speaker(
+        uuid=str(uuid_pkg.uuid4()),
+        media_file_id=file.id,
+        user_id=owner.id,
+        name="SPEAKER_00",
+        display_name="Grace Hopper",
+    )
+    db.add(speaker)
+    db.commit()
+
+    workflow = "app.services.speakers.speakers_profile_workflow"
+    for name, stub in (
+        ("_handle_profile_embedding_updates", lambda *a, **k: None),
+        ("_update_opensearch_speaker_name", lambda *a, **k: None),
+        ("_push_speaker_profile_info", lambda *a, **k: None),
+        ("_push_speaker_display_names", lambda *a, **k: None),
+        ("_handle_speaker_labeling_workflow", lambda *a, **k: None),
+        ("_load_profile_speaker_names", lambda *a, **k: []),
+        ("_clear_video_cache_for_speaker", lambda *a, **k: None),
+    ):
+        monkeypatch.setattr(f"{workflow}.{name}", stub)
+    monkeypatch.setattr(sut, "session_scope", lambda: _yield_session(db))
+    sent: list[tuple] = []
+    monkeypatch.setattr("app.utils.websocket_notify.send_ws_event", _capturing_send_ws_event(sent))
+
+    sut.process_speaker_update_background(
+        speaker_uuid=str(speaker.uuid),
+        user_id=owner.id,
+        display_name="Grace Hopper",
+        speaker_id=speaker.id,
+        old_profile_id=None,
+        new_profile_id=None,
+        was_auto_labeled=False,
+        display_name_changed=False,
+        media_file_id=file.id,
+    )
+    return sent
+
+
+class TestSpeakerUpdateDisplayNameLeak:
+    def test_speaker_update_does_not_leak_a_display_name_for_a_quarantined_file(
+        self, bridge_session, monkeypatch
+    ):
+        sent = _run_speaker_update(bridge_session, monkeypatch, quarantined=True)
+
+        assert sent == [], "the speaker's display name must not leak for a quarantined file"
+
+    def test_speaker_update_delivers_the_display_name_for_a_clean_file(
+        self, bridge_session, monkeypatch
+    ):
+        sent = _run_speaker_update(bridge_session, monkeypatch, quarantined=False)
+
+        assert len(sent) == 1
+        user_id, ntype, data = sent[0]
+        assert data["display_name"] == "Grace Hopper"
+
+
+# --------------------------------------------------------------------------- #
+# Real end-to-end quarantine test: the rename-propagation multi-file case
+# --------------------------------------------------------------------------- #
+
+
+class TestRenamePropagationMultiFile:
+    def _run(self, db, file_uuids, monkeypatch, stamped=None):
+        """Run the real task against real rows; only the OpenSearch writes are stood in.
+
+        ``FileIndexMetadata.from_media_file`` is deliberately NOT stubbed: a hand-written copy of
+        its fields went stale when the ``availability`` field was added (#1101), the
+        task's ``KeyError`` was swallowed by its per-file guard, and every digest silently
+        stopped regenerating in this test. The real reader keeps the contract in sync.
+        ``stamped`` (file_uuid -> {plane: availability}) records what each plane was told.
+        """
+        from app.tasks.search import rename_digest_task as rpt
+
+        record: dict[str, dict[str, str]] = {} if stamped is None else stamped
+
+        def _plane(name: str) -> Callable[..., None]:
+            def _write(self: object, *, file_uuid: str, base_metadata: dict, **_kw: object):
+                record.setdefault(file_uuid, {})[name] = base_metadata["availability"]
+
+            return _write
+
+        monkeypatch.setattr(
+            "app.services.search.pipelines.is_neural_pipeline_available", lambda: False
+        )
+        monkeypatch.setattr(
+            "app.services.search.indexing_service.TranscriptIndexingService._index_digest_plane",
+            _plane("digest"),
+        )
+        monkeypatch.setattr(
+            "app.services.search.indexing_service.TranscriptIndexingService._index_summary_plane",
+            _plane("summary"),
+        )
+
+        sent: list[tuple] = []
+        monkeypatch.setattr(
+            "app.utils.websocket_notify.send_ws_event",
+            _capturing_send_ws_event(sent),
+        )
+
+        result = rpt.regenerate_rename_digests.apply(
+            kwargs={"file_uuids": file_uuids, "new_name": "New Name", "speaker_id": 1}
+        ).get()
+        return result, sent
+
+    def test_both_planes_are_restamped_with_each_files_real_availability(
+        self, bridge_session, monkeypatch
+    ):
+        """A rename rebuilds the digest and summary planes of every file it touched, and a
+        quarantined file's rebuilt documents carry ``quarantined`` so they stay out of every
+        search surface instead of being republished as available."""
+        from app.services.search.availability_field import AVAILABLE
+        from app.services.search.availability_field import QUARANTINED
+
+        db = bridge_session
+        owner = _mk_user(db)
+        clean = _mk_file(db, owner=owner, quarantined=False)
+        hidden = _mk_file(db, owner=owner, quarantined=True)
+        stamped: dict[str, dict[str, str]] = {}
+
+        result, _sent = self._run(
+            db, [str(clean.uuid), str(hidden.uuid)], monkeypatch, stamped=stamped
+        )
+
+        assert result["errors"] == 0
+        assert result["regenerated"] == 2
+        assert stamped == {
+            str(clean.uuid): {"digest": AVAILABLE, "summary": AVAILABLE},
+            str(hidden.uuid): {"digest": QUARANTINED, "summary": QUARANTINED},
+        }
+
+    def test_drops_quarantined_uuids_and_recomputes_the_count(self, bridge_session, monkeypatch):
+        db = bridge_session
+        owner = _mk_user(db)
+        f1 = _mk_file(db, owner=owner, quarantined=False)
+        f2 = _mk_file(db, owner=owner, quarantined=True)
+        f3 = _mk_file(db, owner=owner, quarantined=False)
+
+        result, sent = self._run(db, [str(f1.uuid), str(f2.uuid), str(f3.uuid)], monkeypatch)
+
+        assert result["regenerated"] == 3  # all 3 digests were regenerated
+        assert len(sent) == 1
+        user_id, ntype, data = sent[0]
+        assert user_id == owner.id
+        assert ntype == "speaker_rename_propagation"
+        # The DISCLOSED payload only names the 2 files this recipient may see —
+        # the quarantined f2 is dropped from BOTH the list and the count, so
+        # the number itself cannot leak that a 3rd (hidden) file was touched.
+        assert sorted(data["file_uuids"]) == sorted([str(f1.uuid), str(f3.uuid)])
+        assert data["regenerated"] == 2
+
+    def test_all_quarantined_sends_no_event_at_all(self, bridge_session, monkeypatch):
+        db = bridge_session
+        owner = _mk_user(db)
+        f1 = _mk_file(db, owner=owner, quarantined=True)
+        f2 = _mk_file(db, owner=owner, quarantined=True)
+
+        result, sent = self._run(db, [str(f1.uuid), str(f2.uuid)], monkeypatch)
+
+        assert result["regenerated"] == 2  # the digests themselves were still regenerated
+        assert sent == []
+
+    def test_control_no_quarantine_delivers_the_full_list(self, bridge_session, monkeypatch):
+        db = bridge_session
+        owner = _mk_user(db)
+        f1 = _mk_file(db, owner=owner, quarantined=False)
+        f2 = _mk_file(db, owner=owner, quarantined=False)
+
+        result, sent = self._run(db, [str(f1.uuid), str(f2.uuid)], monkeypatch)
+
+        assert len(sent) == 1
+        user_id, ntype, data = sent[0]
+        assert sorted(data["file_uuids"]) == sorted([str(f1.uuid), str(f2.uuid)])
+        assert data["regenerated"] == 2

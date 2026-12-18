@@ -27,4 +27,4 @@ Celery, or deliberately per process. Add a new startup step to this table with i
 | embedding normalization dispatch | elected (concurrency audit M12) | |
 | voiceprint upgrade detection (`_run_voiceprint_upgrade_detect`) | elected (`voiceprint_upgrade_detect`) | reads v5 `_meta.migrated_from` and the legacy indices; `create_run_if_absent`'s one-open-run index makes a second asker read the first run; only a new run gets a step |
 
-Pinned by `tests/unit/test_startup_elections.py`.
+Pinned by `tests/unit/startup/test_startup_elections.py`.

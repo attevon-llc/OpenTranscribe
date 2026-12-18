@@ -69,7 +69,7 @@ Run `./opentr.sh` with no arguments for full usage. The ones you'll reach for:
 
 ### Fresh / isolated deployments (data-safety guardrails)
 
-**Use `--fresh` for any throwaway or experimental stack — never develop against the live NAS data.** `./opentr.sh start dev --fresh <name> [--port-offset N]` runs in its own `otfresh-<name>` compose project (separate containers AND named volumes) and never loads the NAS/bind overlay; `./opentr.sh fresh-list`, `fresh-destroy <name>` (the ONLY destructive fresh op) and `data-paths` (check before deleting anything) round it out. If you see a `.opentranscribe-live-data` marker, you are looking at live data: do not delete. Port offsetting, `--with-*` overlay isolation (issue #347, policed by `backend/tests/unit/test_opentr_fresh_aux_isolation.py`), the exemptions and the NAS overlay: `scripts/notes/fresh-deployments.md` and `docs-site/docs/operations/fresh-deployments.md`.
+**Use `--fresh` for any throwaway or experimental stack — never develop against the live NAS data.** `./opentr.sh start dev --fresh <name> [--port-offset N]` runs in its own `otfresh-<name>` compose project (separate containers AND named volumes) and never loads the NAS/bind overlay; `./opentr.sh fresh-list`, `fresh-destroy <name>` (the ONLY destructive fresh op) and `data-paths` (check before deleting anything) round it out. If you see a `.opentranscribe-live-data` marker, you are looking at live data: do not delete. Port offsetting, `--with-*` overlay isolation (issue #347, policed by `backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py`), the exemptions and the NAS overlay: `scripts/notes/fresh-deployments.md` and `docs-site/docs/operations/fresh-deployments.md`.
 
 ### Test overlays (auth IdPs, mock LLM, mock ASR)
 
@@ -99,7 +99,7 @@ scripts/dev/safe-precommit.sh run --all-files                       # commit-sta
 scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
 ```
 
-- **The gate is tiered (issue #688) and CI runs both tiers.** `run --all-files` with no `--hook-stage` runs the commit tier only, so run the push line too before pushing. `backend/tests/unit/test_precommit_stage_ci_parity.py` fails if a hook sits in a stage CI does not invoke.
+- **The gate is tiered (issue #688) and CI runs both tiers.** `run --all-files` with no `--hook-stage` runs the commit tier only, so run the push line too before pushing. `backend/tests/unit/tooling/test_precommit_stage_ci_parity.py` fails if a hook sits in a stage CI does not invoke.
 - **Once per checkout:** `pre-commit install --install-hooks`. ⚠️ Never run it from a git worktree: `.git/hooks` resolves to the shared common dir and rewrites the hooks of every checkout.
 - ⚠️ **NEVER run `git commit` (or a bare `pre-commit run`) while anything else is writing to this checkout.** Both stash every unstaged change in the whole repo, including another agent's in-flight work. `run --all-files` and `run --files` do not stash. The hazard is concurrency, not identity: a lone writer, an agent in its own worktree, or the orchestrator after every writer reported may commit; **two or more writers on one branch never**. Incidents, the three failure modes and the staged-snapshot trap: `docs/agent-workflow/pre-commit-and-concurrent-writers.md`. Read it before dispatching more than one writer.
 
@@ -173,7 +173,7 @@ subsystem, and put new subsystem detail **there**, not in this file.
 
 > **Traps that apply repo-wide** (full text: `docs/agent-workflow/repo-wide-traps.md`):
 >
-> - **Cosine scores.** OpenSearch `cosinesimil` returns `(1 + cosine) / 2`, not raw cosine, on reads (`raw = 2.0 * _score - 1.0`) and on writes (a `min_score` needs `(1 + raw) / 2`). Call the named functions in `backend/app/utils/cosine_space.py`; `backend/tests/unit/test_cosine_conversion_discipline.py` fails on an inline conversion.
+> - **Cosine scores.** OpenSearch `cosinesimil` returns `(1 + cosine) / 2`, not raw cosine, on reads (`raw = 2.0 * _score - 1.0`) and on writes (a `min_score` needs `(1 + raw) / 2`). Call the named functions in `backend/app/utils/cosine_space.py`; `backend/tests/unit/tooling/test_cosine_conversion_discipline.py` fails on an inline conversion.
 > - **Chat masking (issue #52).** `transcript_chunks` stores transcript text UNREDACTED. A local model gets it unmasked, a remote provider gets masked text; the classification is by provider, fails closed, and an admin's `redaction.force_redact_before_llm` always wins. Built in `backend/app/services/chat/context_prep.py` and `masking.py`. Output redaction (`output_redactor.py`) is a separate display layer.
 > - **Two maskers.** `mask_chunks()` addresses text by time range, `mask_digests()` by provenance (`segment_ids`); a digest through the chunk path comes back as the whole recording verbatim.
 > - **Ranking is not mapping.** `retrieve_digests` ranks, `mapreduce.scope_digest_hits` maps; raising `size` gives no coverage guarantee.

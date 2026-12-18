@@ -6,7 +6,7 @@ Catalogue of deliberate non-UI routes. Router conventions and per-route traps ar
 
 **This is a self-hosted app; the non-UI API is a feature.** Homelab users, cron scripts, CI and
 AI agents drive it directly, so "no SPA call site" is not evidence an endpoint is dead.
-`tests/unit/test_route_has_a_caller.py` xfails **78 of 441** route paths for having no frontend
+`tests/unit/startup/test_route_has_a_caller.py` xfails **78 of 441** route paths for having no frontend
 caller (measured 2026-10-27; re-derive with that test rather than trusting the number); the
 sections below say what they are *for*, so the xfail list reads as intent. Backend-first
 routes whose UI is planned (support access #1122, the pipeline view #1224) carry their own
@@ -23,7 +23,7 @@ both before believing it:
   playlist URL comes back in `/stream-url` / `/playback-session`'s `url`, and init and segments
   are relative URIs inside the playlist. They are also unauthenticated by dependency (the signed
   path token is the credential); the reviewed reason is on `KNOWN_PUBLIC` in
-  `tests/unit/test_route_privilege_tiers.py`.
+  `tests/unit/auth/test_route_privilege_tiers.py`.
 - **Last-segment keying.** A route scores on its final segment, so a sibling route absorbing
   the traffic looks like a caller for both. `waveform` appearing 58 times in the SPA is
   `GET /files/{uuid}/waveform`, whatever sibling route once existed beside it. Same shape was the deleted `/files/{uuid}/retry` vs the
@@ -63,7 +63,7 @@ organisation) that carry the credentials. The decision itself lives in the pipel
 `services/asr/asr_provider_policy.py`.
 
 `/admin/local-models` (#1246; `GET ""`, `POST /install`, `POST /install/cancel`) is the local model
-library: super_admin only (`engine.settings`, in `SUPER_ADMIN_PREFIXES` of `tests/unit/test_route_privilege_tiers.py`), 409
+library: super_admin only (`engine.settings`, in `SUPER_ADMIN_PREFIXES` of `tests/unit/auth/test_route_privilege_tiers.py`), 409
 `local_asr_unavailable` on lite, catalog or streaming ids only (the engine's manifest set derives from the catalog).
 The ENGINE installs the set (`AdminService.InstallModelSet`, `services/local_models/engine_install.py`): it pulls
 with the pinned sha256, converts, exports and verifies, one install at a time (its refusal is a 409

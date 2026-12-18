@@ -15,7 +15,7 @@
   both, neither, or either present, and `tests/api/` (no `__init__.py`) breaks the same way.
   Bisected: 8.4.2 and 9.0.3 clean, 9.1.0/9.1.1 broken, 9.1.1 is newest. Worked around by
   `fixtures/dir_collector_memo.py` (memoises directory collectors; registered from the root
-  conftest's `pytest_plugins`) and pinned by `unit/test_conftest_fixture_visibility.py`, whose
+  conftest's `pytest_plugins`) and pinned by `unit/tooling/test_conftest_fixture_visibility.py`, whose
   must-fire control **skips with removal instructions** once upstream fixes it. Confirmed
   victims were `run_in_clean_process` + `revisions_at_or_after` (`unit/conftest.py`) and
   `org_context` + `organizations_capability_on` (`api/conftest.py`).
@@ -25,7 +25,7 @@
   same reason `--import-mode=importlib` is unusable here.
 - **A fixture plugin is loaded twice** (`fixtures.<module>` by conftest, `tests.fixtures.<module>`
   by tests), so a top-level random value differs between the copies. Draw per-run values from
-  `tests.run_identity.RUN_TOKEN` (enforced by `unit/test_fixture_plugins_share_run_state.py`).
+  `tests.run_identity.RUN_TOKEN` (enforced by `unit/tooling/test_fixture_plugins_share_run_state.py`).
   The exception is `seed_cache`, loaded as `tests.fixtures.seed_cache` (the name plan modules
   import `Seed` from): `seeded_db` checks `isinstance(PLAN_SEED, Seed)`, which a second module
   object fails, so `fixtures.seed_cache` is refused at import (wave Dec-13: 109 setup errors).
@@ -40,7 +40,7 @@ Unit chat suites need nothing or Postgres; `e2e/test_chat.py` needs the full sta
 
 ## Mock cloud ASR provider, no GPU or vendor account (full text: same note)
 
-`scripts/test/mock-asr-server.py` is a stdlib Gladia API v2 stand-in (`./opentr.sh start dev --with-mock-asr`); only the transcript is canned and the app's request fields are recorded at `GET /_mock/last-request`. Fixtures in `fixtures/mock_asr.py`; scenarios `ok`, `error`, `malformed`, `upload-reject` via `?scenario=` or `MOCK_ASR_SCENARIO`. Routing needs the per-config `base_url` plus `ASR_ALLOW_PRIVATE_ENDPOINTS=true` (set by `deploy/compose/dev/docker-compose.mock-asr.yml`). Known gap: `integration/test_lite_mode_mocked_providers.py` covers only `ok`; the negative scenarios are unit-tested in `unit/test_gladia_provider.py` and driven by `scripts/release-tests/test-lite-mode.sh`.
+`scripts/test/mock-asr-server.py` is a stdlib Gladia API v2 stand-in (`./opentr.sh start dev --with-mock-asr`); only the transcript is canned and the app's request fields are recorded at `GET /_mock/last-request`. Fixtures in `fixtures/mock_asr.py`; scenarios `ok`, `error`, `malformed`, `upload-reject` via `?scenario=` or `MOCK_ASR_SCENARIO`. Routing needs the per-config `base_url` plus `ASR_ALLOW_PRIVATE_ENDPOINTS=true` (set by `deploy/compose/dev/docker-compose.mock-asr.yml`). Known gap: `integration/test_lite_mode_mocked_providers.py` covers only `ok`; the negative scenarios are unit-tested in `unit/asr/test_gladia_provider.py` and driven by `scripts/release-tests/test-lite-mode.sh`.
 
 ## Document export fixtures (issue #1278)
 
@@ -50,7 +50,7 @@ with the test's own session and recorders for storage, presigning and Redis, so 
 BYTES a user would download (`docx_text`, `pdf_text`, `document_text`), never an internal flag.
 `fixtures/redaction_export_world.py` is the shared profane, redactable file and policy toggles
 used by both the sync and the document gate suites. `fixtures/fonts/` holds pinned Noto test
-fonts (OFL); layout tests use `unit/_monospace_measurer.py` so they never depend on host fonts.
+fonts (OFL); layout tests use `unit/transcript_document/_monospace_measurer.py` so they never depend on host fonts.
 Red-checks of the layout, policy and write-back tests were done by mutation on a `git archive`
 tree; the PDF tests need `pypdf` (`requirements-test.txt`).
 
@@ -63,5 +63,5 @@ committed speech clips, made with the **pinned** ffmpeg (`pinned_ffmpeg()`: `PLA
 host's pinned `/opt/ffmpeg-9.1`; never the distro's). Authoring needs the wide encoder set: the backend
 image's 9.1 minimal build has only the app's 11 encoders and `generate_matrix` names what it lacks. WebM, HEVC
 and Theora are committed (`media/README.md`). `python3 playback_matrix.py --list` prints the rows;
-`--out DIR [--rows ...]` writes them. Consumers: `unit/test_playback_matrix.py` (rows re-probed),
+`--out DIR [--rows ...]` writes them. Consumers: `unit/tooling/test_playback_matrix.py` (rows re-probed),
 `e2e/test_media_playback.py::TestFormatMatrix` and `scripts/bench/playback-load-test.py`.

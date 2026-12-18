@@ -95,7 +95,7 @@ down_revision = "v421_add_media_playback_path"
 branch_labels = None
 depends_on = None
 
-#: Module-level so ``tests/unit/test_v422_migration_consistency.py`` replays the
+#: Module-level so ``tests/unit/db/test_v422_migration_consistency.py`` replays the
 #: real statements rather than asserting on source text.
 #:
 #: The old per-user unique would reject phase 2's copies (one user, one name, two

@@ -41,7 +41,7 @@ part of the word: `lib/i18n/accents.test.ts` fails on es/fr/pt/de words written 
     hook's `types_or` has no `json` (locale files are tagged `json` by `identify`), so a commit
     touching ONLY locale JSON used to fire nothing and fail only in CI; the `i18n-parity` hook
     (commit stage, `files: ^frontend/src/lib/i18n/locales/`, `types: [json]`) now covers exactly
-    that case. `backend/tests/unit/test_precommit_i18n_locale_hook.py` pins both filters.
+    that case. `backend/tests/unit/tooling/test_precommit_i18n_locale_hook.py` pins both filters.
 
   This bites hardest on releases that touch a lot of copy at once, and on any long-lived branch:
   every locale file is a shared edit surface, so a branch that sits unmerged collects conflicts in

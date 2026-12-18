@@ -46,7 +46,7 @@ repos:
       # test_saml_sp.py hands the SP config builder a placeholder PEM whose body is the word
       # `fake`: the header is real, the key is not.
       - id: detect-private-key
-        exclude: ^backend/tests/unit/test_saml_sp\.py$
+        exclude: ^backend/tests/unit/auth/test_saml_sp\.py$
 
   # Python formatting and linting with Ruff (replaces Black, isort, flake8). One lint base, the root
   # pyproject.toml (single quotes); backend/pyproject.toml `extend`s it and changes only what the
@@ -75,7 +75,7 @@ repos:
   # ships py.typed but is missing here resolves to Any, so the hook passes code that
   # backend/venv/bin/mypy rejects (#1271: 0 findings from the hook against 55 from the venv over
   # the same 2,269 files). The contract, enforced by
-  # backend/tests/unit/test_precommit_mypy_env_parity.py (do not hand-maintain it from memory):
+  # backend/tests/unit/tooling/test_precommit_mypy_env_parity.py (do not hand-maintain it from memory):
   #   * `rev` equals the mypy== pin in backend/requirements-dev.txt;
   #   * every dependency is an exact pin equal to backend/requirements*.txt;
   #   * every module under backend/ whose distribution ships py.typed is listed here, except the
@@ -169,7 +169,7 @@ repos:
   # Frontend formatting with Prettier. pre-commit/mirrors-prettier is archived, so prettier runs as
   # a local node hook (https://pre-commit.com/#node): pre-commit installs exactly the pinned
   # `prettier@` below, which must equal frontend/package.json's prettier
-  # (backend/tests/unit/test_prettier_hook_version_parity.py).
+  # (backend/tests/unit/tooling/test_prettier_hook_version_parity.py).
   # Svelte files are formatted by prettier-plugin-svelte (README:
   # https://github.com/sveltejs/prettier-plugin-svelte; 4.x is the line for prettier 3 with
   # Svelte 5), pinned here and in frontend/package.json to the same version, with `svelte` as its
@@ -210,7 +210,7 @@ repos:
   # [pre-commit] — so demoting the build without adding the second CI invocation would have
   # deleted the frontend build from CI while leaving the workflow green.
   # `.github/workflows/pre-commit.yml` runs both stages, and
-  # backend/tests/unit/test_precommit_stage_ci_parity.py fails if that ever stops being true.
+  # backend/tests/unit/tooling/test_precommit_stage_ci_parity.py fails if that ever stops being true.
   - repo: local
     hooks:
       - id: frontend-check
@@ -996,7 +996,7 @@ repos:
         entry: python3 scripts/guards/audit-tests.py backend/tests
         language: system
         pass_filenames: false
-        files: ^(backend/tests/.*\.py|backend/tests/audit-allowlist\.txt|scripts/guards/audit-tests\.py|scripts/guards/audit_tests/.*\.py)$
+        files: ^(backend/tests/.*\.py|backend/tests/parity/audit-allowlist\.txt|scripts/guards/audit-tests\.py|scripts/guards/audit_tests/.*\.py)$
 
   # DB session-lifetime gate (issue #440) — a session held across slow non-DB work keeps a
   # transaction open, and a plain SELECT holds ACCESS SHARE for its life. That QUEUES
@@ -1272,7 +1272,7 @@ repos:
       # :latest with no lite image — would have sailed through with nothing running.
       #
       # It is kept honest from both ends by
-      # backend/tests/unit/test_precommit_hook_file_scope.py: the suite declares its own
+      # backend/tests/unit/tooling/test_precommit_hook_file_scope.py: the suite declares its own
       # subjects in a SUBJECT_FILES array, that test asserts this regex selects every entry,
       # AND that the array itself lists every repo path the script actually reads. Add a
       # subject to the suite and forget either place and the unit suite fails.

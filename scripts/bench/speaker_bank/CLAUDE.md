@@ -28,7 +28,7 @@ and `parity_karpathy.json`; there is no second inventory. AMI and ICSI are CC BY
 (`reference`, `v070-pyannote`, `v070-native`, `rust-speakrs`), kind (`chunk`, `turn`, `speaker`), the
 embedding and segmentation models **by weight-file sha256**, and the extraction policy. A new model,
 policy or producer is a new directory beside the old one. **Editing a released policy in `keys.py` is
-wrong: add a `policy_version`.** `backend/tests/unit/test_speaker_bank_keys.py` pins every released version's digest, and
+wrong: add a `policy_version`.** `backend/tests/unit/tooling/test_speaker_bank_keys.py` pins every released version's digest, and
 `engine/crates/ot-engine-diar/tests/bank_format.rs` pins the Rust copy of the `chunk` policy to the same value.
 
 ## Commands
@@ -86,7 +86,7 @@ and scores it (`scripts/bench/vendor_sim/timeline.py`, `scripts/bench/vendor_sim
   re-serialise to compare (tests compare tensors).
 - **GPU embeddings are not bit-reproducible** either: that is why the first export is pinned.
 - `windows.py` restates the app's `fit_to_window` (the app module cannot be imported on the host);
-  `backend/tests/unit/test_speaker_bank_windows.py` asserts they are equal on real lengths.
+  `backend/tests/unit/tooling/test_speaker_bank_windows.py` asserts they are equal on real lengths.
 - The `v070-*` producers import `app.*` and run **inside the v0.7.0 backend image** (`run-bank.sh
   --v070-image`), with `OT_BANK_CODE_COMMIT` set to the baseline commit (no git in the image).
 - `v070-native` hashes the sidecar's `/models` export (`--native-models-dir`): the sidecar does not
@@ -97,7 +97,7 @@ and scores it (`scripts/bench/vendor_sim/timeline.py`, `scripts/bench/vendor_sim
 - `rust-speakrs` (the engine example `diar_bank export`) stores the `chunk` kind only: speakrs keeps
   AHC labels and VBx responsibilities private, and its `speaker` vectors are derived later.
 - Karpathy is acceptance-only (`acceptance_only: true` in its labels): never a tuning input.
-- No pickle anywhere: `backend/tests/unit/test_speaker_bank_keys.py` fails on any `pickle`, `allow_pickle=True` or `torch.load` in this package.
+- No pickle anywhere: `backend/tests/unit/tooling/test_speaker_bank_keys.py` fails on any `pickle`, `allow_pickle=True` or `torch.load` in this package.
 
 ## Swapping the clustering under stored embeddings (rows W-3, W-4, W-5)
 
@@ -153,7 +153,7 @@ and AMI test-16 once those key sets are exported. A metric missing from the scor
 `engine/crates/ot-engine-diar/src/bank.rs` is the safetensors container, JSONL rows and key id in
 this layout; `engine/crates/ot-engine-diar/examples/diar_bank.rs` (`export`) writes the `rust-speakrs` `chunk` key set through
 `SpeakrsBackend::diarize_full`. `engine/crates/ot-engine-diar/tests/bank_format.rs` reads what Python wrote (`py_written.*`), and
-`backend/tests/unit/test_speaker_bank_rust_format.py` reads what Rust wrote (`rust_written.safetensors`, regenerated with
+`backend/tests/unit/tooling/test_speaker_bank_rust_format.py` reads what Rust wrote (`rust_written.safetensors`, regenerated with
 `cargo test -p ot-engine-diar --test bank_format -- --ignored regenerate_rust_fixture`). The example
 needs the speakrs native weights (`segmentation-3.0.safetensors`, `wespeaker-multimask-tail.safetensors`,
 the PLDA `.npy` files) in `--models-dir`.

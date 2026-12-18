@@ -20,7 +20,7 @@
   "after" label, because the label depends on it while voiceprints are off. Voiceprint paths (auto-accept, propagation, retroactive
   matching, upload-time cluster joins: `join_cluster_identity(..., source="voiceprint")`) record machine; a person's action
   (typing, accepting, assigning, creating a profile, batch-verify, promote, cluster merge) records human. Merging two speakers
-  leaves the survivor's source alone (it keeps its own name and link). `tests/unit/test_speaker_identity_source_discipline.py` is an
+  leaves the survivor's source alone (it keeps its own name and link). `tests/unit/speakers/test_speaker_identity_source_discipline.py` is an
   AST gate: a function that assigns either field without calling the helpers or setting `identity_source` must be in its `_ALLOWED`
   table with a reason. Readers hide a voiceprint-made name/link while the file's voiceprints are off (`redact_view`,
   `machine_identity_clauses` for queries that never load rows: the speaker name directory and profile occurrences use them); a purge
@@ -53,7 +53,7 @@
   `clear_suggestion`: it snapshots the suggestion the person accepted. While a file's voiceprints are
   off the record of a machine identity and the detail of a voice suggestion are hidden with the name and
   link (`redact_view.hide_machine_identities`/`redact_speaker_rows`, `hides_provenance`), the purge clears
-  and counts them in the same UPDATE, and `tests/unit/test_speaker_provenance_never_indexed.py` fails if
+  and counts them in the same UPDATE, and `tests/unit/tooling/test_speaker_provenance_never_indexed.py` fails if
   an index or prompt builder names them. The API `identity`/`suggestion` objects are attached by
   `speaker_provenance_view.attach_speaker_provenance(db, rows, viewer)` AFTER the redaction;
   `identity.by` is shown only to the file's owner, an org admin of its organization and a platform admin whose reach covers the file (`_can_see_actor` asks `bypass.allows`: single mode any admin, multi mode only under a grant, which records the use; a bare `user_is_admin` is NOT the test), and an account named by an erasure request is the `{"erased": true}` marker, never a name.

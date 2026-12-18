@@ -19,14 +19,14 @@ CPU/redaction), so keep heavy imports lazy. `README.md` here is the short public
   `services/files/file_availability.py` (`is_notification_suppressed`,
   `is_notification_suppressed_for_uuid`, `filter_suppressed_file_uuids`) first. Exactly one
   selector is required (zero or several raises `TypeError`). Both return bool and never raise at
-  runtime. `tests/unit/test_ws_event_quarantine_discipline.py` AST-scans `app/` for a direct
+  runtime. `tests/unit/tooling/test_ws_event_quarantine_discipline.py` AST-scans `app/` for a direct
   `send_ws_event` call off its reasoned allowlist and for any raw
   `.publish("websocket_notifications", …)`.
 - `content_disposition.py` — `attachment_header(name, disposition=...)` is **the only place a
   `Content-Disposition` value is built** (#1283): Starlette encodes headers latin-1, so a raw
   non-ASCII filename is an HTTP 500 and a quote or CR/LF breaks out of the header. It emits an
   ASCII fallback plus `filename*=UTF-8''...` and strips control/bidi characters and path
-  separators. `tests/unit/test_content_disposition_convention.py` fails on any other value;
+  separators. `tests/unit/tooling/test_content_disposition_convention.py` fails on any other value;
   the presign path (`services/storage/presigned.py`) uses it too.
 - `speaker_labels.py` — **the only home for a speaker's canonical display label**
   (`canonical_speaker_label`; the row form is in `services/privacy/redact_view.py`). Priority:
@@ -89,7 +89,7 @@ CPU/redaction), so keep heavy imports lazy. `README.md` here is the short public
   deleted (#1226).
 - `benchmark_timing.py` — instrumentation gated on `ENABLE_BENCHMARK_TIMING`; production pays zero.
 - `audio_stream.py` — the one audio-track rule (#1263): **no Python code starts ffmpeg** (the
-  engine decodes; `tests/unit/test_audio_stream_choice.py` fails on any Python ffmpeg call).
+  engine decodes; `tests/unit/tooling/test_audio_stream_choice.py` fails on any Python ffmpeg call).
   Every engine request that decodes audio carries `audio_stream_index` (None = first stream);
   `effective_audio_index` resolves the ordinal. A non-first track also needs a playback rendition
   built from it; `api/endpoints/files/audio_track.py` drops the old rendition, cached audio and

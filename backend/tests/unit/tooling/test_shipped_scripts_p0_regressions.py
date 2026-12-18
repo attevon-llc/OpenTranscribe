@@ -1,0 +1,238 @@
+"""Pins for three defects found by an adversarial audit of the SHIPPED self-hosted scripts
+(`opentranscribe.sh`, `scripts/lib/common.sh`) — several regressions introduced by the diar-native
+branch. Fast, hermetic: no Docker, no network, no live stack, matching
+`test_install_upgrade_scripts.py`'s convention.
+
+Each test corresponds to one audit finding:
+
+1. `opentranscribe.sh`'s own `fix_model_cache_permissions()` always wins over
+   `scripts/lib/common.sh`'s (bash: last definition wins, and this IS the intended, pinned
+   behaviour — see `test_install_upgrade_scripts.py::test_local_fix_model_cache_permissions_still_wins`).
+   Because it always wins, it must stay behaviourally IDENTICAL to common.sh's: same
+   subdirectory list, same "check every subdirectory, not just the parent" ownership scan.
+   It had silently drifted (missing `diar-native`/`nltk_data`/`sentence-transformers`/
+   `opensearch-ml` from the mkdir list, and a parent-only ownership check), which meant an
+   install created before the diar-native branch never got a writable `diar-native` bind-mount
+   source and silently fell back to PyAnnote.
+2. `scripts/lib/common.sh`'s `read_env_value` anchored on `^KEY=` and missed two spellings
+   `docker compose` itself honours in a `.env` file: leading whitespace before the key, and an
+   `export KEY=` prefix. A value spelled either way reached the container correctly while every
+   `read_env_value` caller here read back empty.
+3. `fix_model_cache_permissions` returning 1 (a real, non-fatal "could not chown" outcome, with
+   its own warning already printed) aborted `opentranscribe.sh` outright under `set -e`, before
+   a later, more specific error ever had a chance to print.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+MANAGER = REPO_ROOT / "opentranscribe.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
+
+pytestmark = pytest.mark.skipif(
+    not MANAGER.exists(), reason="opentranscribe.sh not present in this checkout"
+)
+
+
+def _run_shell(snippet: str, env: dict[str, str] | None = None, cwd: Path | None = None) -> str:
+    proc = subprocess.run(
+        ["bash", "-c", snippet],
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin", **(env or {})},
+        cwd=str(cwd) if cwd else None,
+    )
+    return (proc.stdout + proc.stderr).strip()
+
+
+def _extract_function(script: Path, name: str) -> str:
+    fn = subprocess.run(
+        ["sed", "-n", f"/^{re.escape(name)}() {{/,/^}}/p", str(script)],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert fn.strip(), f"{name}() not found in {script}"
+    return fn
+
+
+def _mkdir_targets(fn_source: str, cache_var: str) -> set[str]:
+    """Every `.../<subdir>` literal that appears in an `mkdir -p ...` invocation, relative to
+    the model-cache variable, across possibly-multiple mkdir statements in the function.
+    """
+    targets: set[str] = set()
+    for mkdir_stmt in re.findall(r"mkdir -p(.*?)(?:\n\S|\Z)", fn_source, flags=re.S):
+        for m in re.finditer(rf'"\${{?{cache_var}\}}?/([a-zA-Z0-9_-]+)"', mkdir_stmt):
+            targets.add(m.group(1))
+    return targets
+
+
+# --------------------------------------------------------------------------- #
+# 1. fix_model_cache_permissions parity between opentranscribe.sh and common.sh
+# --------------------------------------------------------------------------- #
+
+
+def test_fix_model_cache_permissions_dir_lists_match():
+    """opentranscribe.sh's local definition always wins over common.sh's (bash: last
+    definition wins — intentional, see test_install_upgrade_scripts.py). Because it always
+    wins, the two subdirectory lists must not diverge, or an install gets a different set of
+    writable bind-mount sources depending on nothing but historical accident.
+    """
+    local_fn = _extract_function(MANAGER, "fix_model_cache_permissions")
+    common_fn = _extract_function(COMMON, "fix_model_cache_permissions")
+
+    local_dirs = _mkdir_targets(local_fn, "MODEL_CACHE_DIR")
+    common_dirs = _mkdir_targets(common_fn, "MODEL_CACHE_DIR")
+
+    assert local_dirs, "could not find any mkdir -p targets in opentranscribe.sh's version"
+    assert common_dirs, "could not find any mkdir -p targets in common.sh's version"
+    assert local_dirs == common_dirs, (
+        f"fix_model_cache_permissions()'s subdirectory list has diverged between "
+        f"opentranscribe.sh ({sorted(local_dirs)}) and scripts/lib/common.sh "
+        f"({sorted(common_dirs)}) — opentranscribe.sh's ALWAYS wins (last definition), so "
+        "a directory missing here is missing for every real install."
+    )
+    assert "engine" in local_dirs, (
+        "engine must be created unconditionally — dockerd creates it root-owned "
+        "otherwise, and the engine (appuser) cannot write a root-owned bind-mount source"
+    )
+
+
+def test_dir_list_parity_control_fires_on_a_synthetic_divergence(tmp_path: Path):
+    """Must-fire control: a copy of opentranscribe.sh missing engine from its mkdir list
+    (the exact regression this audit found) must be caught by the comparison above.
+    """
+    text = MANAGER.read_text()
+    fn = _extract_function(MANAGER, "fix_model_cache_permissions")
+    assert '"$MODEL_CACHE_DIR/engine"' in fn
+    regressed_fn = re.sub(r'"\$MODEL_CACHE_DIR/engine"\s*', "", fn)
+    regressed_text = text.replace(fn, regressed_fn)
+    broken = tmp_path / "opentranscribe.sh"
+    broken.write_text(regressed_text)
+
+    local_dirs = _mkdir_targets(
+        _extract_function(broken, "fix_model_cache_permissions"), "MODEL_CACHE_DIR"
+    )
+    common_dirs = _mkdir_targets(
+        _extract_function(COMMON, "fix_model_cache_permissions"), "MODEL_CACHE_DIR"
+    )
+    assert local_dirs != common_dirs, "fixture is wrong: this must reproduce the divergence"
+
+
+def test_fix_model_cache_permissions_checks_every_subdirectory_not_just_the_parent():
+    """A parent-only ownership check misses a root-owned SUBdirectory (e.g. engine,
+    created root-owned by dockerd before this fix existed) even when the parent itself is
+    correctly owned by UID 1000. Both scripts' versions must loop over subdirectories.
+    """
+    for script, label in ((MANAGER, "opentranscribe.sh"), (COMMON, "scripts/lib/common.sh")):
+        fn = _extract_function(script, "fix_model_cache_permissions")
+        assert re.search(r'"\$MODEL_CACHE_DIR"/\*/', fn), (
+            f"{label}'s fix_model_cache_permissions() does not appear to loop over "
+            f'subdirectories (expected a glob like "$MODEL_CACHE_DIR"/*/ in the ownership '
+            f"check) — a parent-only check misses a root-owned subdirectory"
+        )
+
+
+# --------------------------------------------------------------------------- #
+# 2. read_env_value must honour leading whitespace and `export KEY=`, like docker compose does
+# --------------------------------------------------------------------------- #
+
+
+def _read_env_value_snippet(env_contents: str, key: str, tmp_path: Path) -> str:
+    env_file = tmp_path / "dotenv"
+    env_file.write_text(env_contents)
+    snippet = f"""
+source {COMMON}
+read_env_value {key} {env_file}
+"""
+    return _run_shell(snippet)
+
+
+@pytest.mark.parametrize(
+    "line,key,expected",
+    [
+        ("  ENGINE_DIARIZER_BACKEND=pyannote\n", "ENGINE_DIARIZER_BACKEND", "pyannote"),
+        ("\tENGINE_DIARIZER_BACKEND=pyannote\n", "ENGINE_DIARIZER_BACKEND", "pyannote"),
+        ("export OT_IMAGE_TAG=v0.5.0\n", "OT_IMAGE_TAG", "v0.5.0"),
+        ("  export DEPLOYMENT_MODE=lite\n", "DEPLOYMENT_MODE", "lite"),
+        ("NORMAL=value\n", "NORMAL", "value"),  # must-stay-clean: unaffected by the fix
+    ],
+)
+def test_read_env_value_handles_spellings_docker_compose_honours(
+    tmp_path: Path, line: str, key: str, expected: str
+):
+    assert _read_env_value_snippet(line, key, tmp_path) == expected
+
+
+def test_read_env_value_does_not_match_a_key_that_is_only_a_suffix(tmp_path: Path):
+    """Must-stay-clean control: stripping leading whitespace/`export ` must not turn the
+    anchor into a substring match — `NOT_ENGINE_DIARIZER_BACKEND=x` must not satisfy a read
+    of `ENGINE_DIARIZER_BACKEND`.
+    """
+    out = _read_env_value_snippet(
+        "NOT_ENGINE_DIARIZER_BACKEND=x\n", "ENGINE_DIARIZER_BACKEND", tmp_path
+    )
+    assert out == ""
+
+
+def test_read_env_value_control_the_old_anchor_misses_these_spellings(tmp_path: Path):
+    """Must-fire control, reproducing the pre-fix regex: a bare `^KEY=` grep (no whitespace/
+    export stripping) misses both spellings that docker compose itself honours.
+    """
+    env_file = tmp_path / "dotenv"
+    env_file.write_text("  ENGINE_DIARIZER_BACKEND=pyannote\nexport OT_IMAGE_TAG=v0.5.0\n")
+    old_regex_snippet = f"""
+grep -E "^ENGINE_DIARIZER_BACKEND=" {env_file} | head -1 | cut -d= -f2-
+"""
+    assert _run_shell(old_regex_snippet) == "", "fixture is wrong: old anchor must miss this"
+
+
+# --------------------------------------------------------------------------- #
+# 3. fix_model_cache_permissions returning 1 must not abort a command
+# --------------------------------------------------------------------------- #
+
+
+def test_fix_model_cache_permissions_failure_does_not_abort_under_set_e():
+    """Every call site must tolerate a failed permission fix (fix_model_cache_permissions
+    already prints its own warning and returns 1) and continue — under `set -e`, a bare call
+    aborts the whole command before a later, more specific error ever gets a chance to run.
+    """
+    text = MANAGER.read_text()
+    call_lines = [
+        line for line in text.splitlines() if line.strip() == "fix_model_cache_permissions"
+    ]
+    assert not call_lines, (
+        f"found {len(call_lines)} unguarded `fix_model_cache_permissions` call(s) — each "
+        "must be `fix_model_cache_permissions || true` under this script's `set -e`:\n"
+        + "\n".join(call_lines)
+    )
+    guarded_calls = re.findall(r"^\s*fix_model_cache_permissions \|\| true\s*$", text, re.M)
+    assert len(guarded_calls) >= 4, (
+        f"expected at least 4 guarded fix_model_cache_permissions call sites, found "
+        f"{len(guarded_calls)}"
+    )
+
+
+def test_set_e_abort_control_an_unguarded_failing_call_does_abort(tmp_path: Path):
+    """Must-fire control: proves the hazard is real — an unguarded function returning 1 under
+    `set -e` DOES abort before a later statement runs.
+    """
+    script = tmp_path / "demo.sh"
+    script.write_text(
+        "#!/bin/bash\nset -e\nfail_fn() { return 1; }\nfail_fn\necho SHOULD_NOT_PRINT\n"
+    )
+    out = _run_shell(f"bash {script}")
+    assert "SHOULD_NOT_PRINT" not in out, "fixture is wrong: set -e must abort here"
+
+    script_guarded = tmp_path / "demo_guarded.sh"
+    script_guarded.write_text(
+        "#!/bin/bash\nset -e\nfail_fn() { return 1; }\nfail_fn || true\necho SHOULD_PRINT\n"
+    )
+    out_guarded = _run_shell(f"bash {script_guarded}")
+    assert "SHOULD_PRINT" in out_guarded

@@ -161,7 +161,7 @@ def msearch_profile_knn_batch(
         # Tenant gate on profile documents (org term, else exclude org-stamped).
         must_filters.extend(_speaker_org_filter_clauses(organization_id))
         # Profile documents carry no file, so this is a no-op today; it keeps every kNN body
-        # on the one helper (tests/unit/test_knn_bodies_exclude_unavailable.py).
+        # on the one helper (tests/unit/tooling/test_knn_bodies_exclude_unavailable.py).
         must_filters.append(exclude_unavailable_clause())
 
         # Build msearch body

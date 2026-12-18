@@ -43,7 +43,7 @@ BUILD_SCRIPT="$REPO_ROOT/scripts/build/docker-build-push.sh"
 
 # Every repo file this suite makes an assertion ABOUT — the same declared contract
 # scripts/test/selftests/test-publish-platforms.sh carries, read by
-# backend/tests/unit/test_precommit_hook_file_scope.py, which fails if this hook's `files:`
+# backend/tests/unit/tooling/test_precommit_hook_file_scope.py, which fails if this hook's `files:`
 # pattern in .pre-commit-config.yaml does not select every entry (or if this array omits a
 # path the script reads). This suite's pattern was already correct when the check was added;
 # the declaration exists so it CANNOT silently stop being correct, which is what happened to

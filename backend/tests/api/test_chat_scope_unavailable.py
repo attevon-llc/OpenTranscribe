@@ -3,7 +3,7 @@
 Real Postgres. ``scope_unavailable`` on the conversation detail is what the UI's banner reads;
 the send route refuses the next turn with 409 ``chat_scope_unavailable`` through the same rule
 (``context_resolver.scope_is_unavailable``, unit-pinned in
-``unit/test_chat_scope_unavailable_rule.py``). Before #1213 the detail had no such field and a
+``unit/chat/test_chat_scope_unavailable_rule.py``). Before #1213 the detail had no such field and a
 turn into a dead scope answered 200 with an empty answer.
 """
 

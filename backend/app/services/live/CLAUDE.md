@@ -46,13 +46,13 @@ the row that says whether the session is alive.
   restricted profile, and one that is not `granted` while `privacy.profile_consent_required` is on,
   and `profile_scope_queries.profiles_with_voiceprint(consent_required=)` applies the same clause
   (`profile_consent_gate.profile_consent_clause`) again, so live is never wider than batch
-  (`tests/unit/test_live_profile_scope_consent.py`). A grant publishes `scope_changed`
+  (`tests/unit/live/test_live_profile_scope_consent.py`). A grant publishes `scope_changed`
   (`consent_service.publish_scope_changed`, after the commit). `vp` is checked twice (the claim and a fresh policy read). Vectors are read by
   `mget` (real time, no query to plan), normalised, and a corrupt vector is dropped, never sent.
 - **Voiceprint change events** are published after the OpenSearch write has succeeded, from the
   choke points: `store_profile_embedding(_v4)` (upsert), `remove_profile_embedding` and the
   erasure paths (delete), `delete_speaker_docs_by_query` (scope_changed for everyone, because a
-  query cannot name its profiles). `tests/unit/test_voiceprint_change_publishers.py` scans
+  query cannot name its profiles). `tests/unit/tooling/test_voiceprint_change_publishers.py` scans
   `app/` and fails on a writer of profile documents that is neither publishing nor reviewed.
   `owner` equals the token's `fk`; delete events name nobody. A publish never raises. The
   Postgres row (`last_embedding_update`, `voice_state`) is committed just after the OpenSearch
@@ -62,7 +62,7 @@ the row that says whether the session is alive.
   `request_label_resync` (the one place every layer's voiceprint switch change ends) and by an
   administrator removing or restoring an account. The writers of `CollectionMember` and
   `UserGroupMember` are deliberately not publishers (a dozen of them); the 60 s re-validation
-  bounds their effect. `tests/unit/test_voiceprint_change_publishers.py` fails on a new writer
+  bounds their effect. `tests/unit/tooling/test_voiceprint_change_publishers.py` fails on a new writer
   of `CollectionShare`.
 - The private key is read from `OT_LIVE_TOKEN_KEY_FILE` (API container only). Public halves sit in
   `live-keys/<kid>.pub.pem` for the engine; `scripts/lib/live_keys.sh` makes both.

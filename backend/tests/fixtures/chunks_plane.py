@@ -11,7 +11,7 @@ places:
 A test that repointed only the setting wrote its documents into its throwaway index and then
 searched the live stack's ``transcript_search``: every search surface came back empty (v0.8.0
 T1 run 2, about 150 integration reds). This is the ONE place a test may move any of these;
-``tests/unit/test_chunks_plane_repoint_discipline.py`` fails on any other.
+``tests/unit/tooling/test_chunks_plane_repoint_discipline.py`` fails on any other.
 """
 
 from __future__ import annotations

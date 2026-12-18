@@ -4,7 +4,7 @@ Moved from `backend/app/tasks/CLAUDE.md`.
 
 - **A fan-out message carries its own ids, never the run's whole set** (#1337 load test:
   ~4,000 messages of ~117 MB, Redis at 52 GB). A batch names
-  only its own files' speakers (≤25 files, ≤400 speakers). `tests/unit/test_fanout_dispatch_payload_guard.py` fails on any dispatch loop
+  only its own files' speakers (≤25 files, ≤400 speakers). `tests/unit/tooling/test_fanout_dispatch_payload_guard.py` fails on any dispatch loop
   that passes a collection built outside the loop. A multi-task run flag is a **run-scoped
   lease** (token = run id, `redis_lease.adopt_lease_lock` in later tasks): renewed by the orchestrator's heartbeat and by each batch, released only by
   the batch completing THAT run; a batch of a superseded run stands down. Same rule as
@@ -24,7 +24,7 @@ Moved from `backend/app/tasks/CLAUDE.md`.
   `summarization._persist_summary`, `TopicExtractionService._persist_extraction`,
   `speaker_identification_task._store_speaker_predictions` (the LLM facts are resolved in the
   no-session phase and handed to the write). A new or replacement stage must keep the call;
-  `tests/unit/test_file_provenance_hooks.py` runs each site for real and
+  `tests/unit/transcription/test_file_provenance_hooks.py` runs each site for real and
   `test_pipeline_execution_matrix.py::test_every_stage_of_a_run_records_what_it_ran` runs the
   chain per executable plan cell.
 
@@ -34,7 +34,7 @@ Moved from `backend/app/tasks/CLAUDE.md`.
   notification card renders steps from it, never from the percent. Pass
   `stage=TranscriptionStage.X` to every `send_progress_notification` call, and give an
   engine-driven progress closure a `stage` parameter (defaulting to its task's stage) so
-  `adapt_legacy` forwards the engine's. `tests/unit/test_transcription_stage_wire.py` lists
+  `adapt_legacy` forwards the engine's. `tests/unit/notifications/test_transcription_stage_wire.py` lists
   every call site with its stage and fails on a new one without a row; the mapping
   (including `rediarize_task`'s diarize -> finalize -> speakers) is in
   `docs/design/consolidated_processing_notification_plan.md`.
@@ -49,7 +49,7 @@ Moved from `backend/app/tasks/CLAUDE.md`.
   path does). That is what lets the notification card say "Complete" truthfully; the old
   `enrichment_task_complete` reported search indexing done at dispatch time. Keys:
   `core/enums.PostProcessingTask`; a new key also needs a card tier (frontend
-  `POST_PROCESSING_TIERS`), pinned by `tests/unit/test_post_processing_status.py`.
+  `POST_PROCESSING_TIERS`), pinned by `tests/unit/speakers/test_post_processing_status.py`.
 - **Any WebSocket event naming a `MediaFile` must go through
   `app/services/notifications/file_ws_event.py:send_ws_event_for_file`, never the raw `send_ws_event`**
   (issue #908). `send_ws_event` has no notion of quarantine at all — a filename, title, or
@@ -58,7 +58,7 @@ Moved from `backend/app/tasks/CLAUDE.md`.
   `file_availability.is_notification_suppressed` (by file id), `_for_uuid` (by UUID — most
   tasks here hold only a UUID), or `filter_suppressed_file_uuids` (a multi-file event); pass
   exactly one of `file_id=`/`file_uuid=`/`file_uuids=` or it raises `TypeError`.
-  `tests/unit/test_ws_event_quarantine_discipline.py` is the structural gate — an
+  `tests/unit/tooling/test_ws_event_quarantine_discipline.py` is the structural gate — an
   allowlist-with-written-reason covers the small set of genuinely corpus-wide events
   (admin-migration progress counters, cache invalidation) that carry no single file's identity.
 - **A task that re-reads a `MediaFile` by id must re-apply the quarantine gate.**

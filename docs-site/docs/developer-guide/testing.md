@@ -206,7 +206,7 @@ Unit tests run against the backend without requiring the full dev environment:
 pytest backend/tests/ --ignore=backend/tests/e2e/ -v
 
 # Run specific test file
-pytest backend/tests/test_auth_config_service.py -v
+pytest backend/tests/api/test_auth_config_service.py -v
 
 # Run with coverage
 pytest backend/tests/ --ignore=backend/tests/e2e/ --cov=app -v
@@ -479,7 +479,7 @@ test and every hook still runs; only the wall clock changes.
   collects the whole suite once, each leg records the node ids it selected
   (`backend/tests/shard_manifest.py`), and `scripts/guards/check_shard_coverage.py` fails
   unless the legs are disjoint and their union is exactly the full collection.
-  `backend/tests/unit/test_ci_sharding.py` pins the same property over a synthetic suite with
+  `backend/tests/unit/tooling/test_ci_sharding.py` pins the same property over a synthetic suite with
   the real library, and that the matrix lists every group.
 - **The required checks keep their names.** `Backend Tests (pytest)` and `Run Pre-commit
   Hooks` are now aggregate jobs that are green only when every leg passed (plus, for the

@@ -52,7 +52,7 @@ Moved intact from `scripts/guards/audit_tests/CLAUDE.md`.
     --help` shows the live set via its `--category` flag's `choices=CATEGORIES`
     (`--list` prints every finding, not the detectors). There is no `--list-detectors` flag.
     **`--selftest` is not optional.** 82 cases (must-fire, must-stay-clean, path-tier,
-    fires-exactly-once and allowlist; the run prints the live count), run in-memory; `backend/tests/unit/test_audit_tests_selftest.py` runs the same cases under
+    fires-exactly-once and allowlist; the run prints the live count), run in-memory; `backend/tests/unit/tooling/test_audit_tests_selftest.py` runs the same cases under
     pytest so a dead detector fails the ordinary suite too, and the tree scan refuses to be
     trusted (prints `SELF-TEST BROKEN`) when a fixture stops firing. Three case tiers, and the
     last two exist because the fires/clean pair could not express what they check:
@@ -71,7 +71,7 @@ Moved intact from `scripts/guards/audit_tests/CLAUDE.md`.
     `Attribute(attr='object')`, so every `patch.object(...)` scored 2 and `_MAX_PATCH_REFS = 6`
     really meant "3 calls", while `monkeypatch.setattr` scored 0 and was invisible. Counting
     calls dropped 41 findings to **3** — 38 were artefacts of the double-count, not tests.
-    Exits 1 on any finding not in `backend/tests/audit-allowlist.txt`, whose keys are
+    Exits 1 on any finding not in `backend/tests/parity/audit-allowlist.txt`, whose keys are
     `<file>::<test>::<category>` with a mandatory reason. **The category is part of the key on
     purpose** — an entry keyed by test alone exempted one test from all six detectors at once.
     Two allowlist rules that make it safe to run as a gate over a pre-existing backlog:

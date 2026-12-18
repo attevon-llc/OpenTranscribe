@@ -2,7 +2,7 @@
 # Scenario C's demo leg: the public-demo overlay started on the lite stack's OWN images.
 #
 # What it proves that no other step does: deploy/compose/docker-compose.demo.yml starts and serves on the
-# SHIPPED bytes. The static test (backend/tests/unit/test_nginx_upstreams_exist_in_every_mode.py)
+# SHIPPED bytes. The static test (backend/tests/unit/tooling/test_nginx_upstreams_exist_in_every_mode.py)
 # reads configs; only a start shows the frontend actually comes up. S6v2 found the demo frontend
 # crash-looping because nginx could not resolve Flower, which the overlay scales to 0.
 #

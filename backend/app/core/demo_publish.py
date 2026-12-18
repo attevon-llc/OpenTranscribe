@@ -2,7 +2,7 @@
 
 The owner's acceptance test is "a demo session cannot enqueue any Celery task". The HTTP
 guard (``middleware/demo_readonly.py``) refuses writes, but several GET routes enqueue work
-(``tests/unit/test_inert_checker.py::GET_ROUTES_THAT_ENQUEUE``: the lazy redaction scan, the
+(``tests/unit/core/test_inert_checker.py::GET_ROUTES_THAT_ENQUEUE``: the lazy redaction scan, the
 download prepare, the on-demand GPU stats), and a route nobody has found yet would too. So the
 enqueue boundary refuses as well.
 

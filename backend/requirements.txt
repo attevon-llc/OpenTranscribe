@@ -151,7 +151,7 @@ yt-dlp[default]==2026.10.26
 # its streaming socket_client module even for our REST-only transcribe_file() call path, and
 # that module imports `websockets.legacy.client`, which imports `BINARY` from
 # `websockets.frames` — a symbol websockets removed in 15.0. Caught by
-# tests/unit/test_provider_sdk_compat.py::TestDeepgramSdkContract. 7.6.0 fixes it upstream
+# tests/unit/tooling/test_provider_sdk_compat.py::TestDeepgramSdkContract. 7.6.0 fixes it upstream
 # (same websockets>=12.0 floor, so it's the SDK's own import chain that changed, not a
 # websockets pin) — verified via a real import + client.listen.v1.media.transcribe_file check.
 deepgram-sdk==7.19.0

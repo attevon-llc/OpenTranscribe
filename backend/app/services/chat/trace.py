@@ -58,7 +58,7 @@ class QueryStage(StrEnum):
     a stage running out of sequence, which is exactly what is worth seeing.
 
     ⚠️ **Widening this enum is a deliberate contract change**, pinned by
-    ``tests/unit/test_chat_trace_seam.py::test_every_stage_in_the_documented_workflow_exists``.
+    ``tests/unit/chat/test_chat_trace_seam.py::test_every_stage_in_the_documented_workflow_exists``.
     The five stages beyond the original eleven (``REWRITTEN``, ``CACHE_LOOKUP``,
     ``SAMPLED``, ``EXPANDED``, ``BUDGETED``) name work the pipeline **already
     did** and never reported: a cache miss was invisible, and "48 candidates

@@ -55,7 +55,7 @@ used round-robin. `check_space` + `publish_check` turn a mismatch into
 `search_embedding_space_mismatch{space}` and `semantic_enabled(space_key) == False`: that space
 answers BM25 only and is never queried with the wrong model. Which tenant uses which space is
 DB-backed (`services/search/space_queries.py`, `services/search/space_registry.py` for the allow-list rules).
-`tests/unit/test_local_adapter_absent.py` fails on any torch / sentence-transformers import
+`tests/unit/core/test_local_adapter_absent.py` fails on any torch / sentence-transformers import
 under `services/embeddings/` or `services/search/` (D21).
 
 ### Per-tenant routing (#978 SM-B): `services/search/space_routing.py`
@@ -81,7 +81,7 @@ tenant; tenants share a space (and an index family) when they share a model. Rul
   (ACL, availability, rename, tags, backfill, erasure, surveys) go through `transcript_chunks_all`.
 - A flip during a read is retried once (`retried_across_flip`, on `search`, `search_summary_plane`
   and chat retrieval); the chat retrieval cache keys on `space_token` (space key + flip generation).
-- `tests/unit/test_chunks_index_read_write_discipline.py` polices all of it.
+- `tests/unit/tooling/test_chunks_index_read_write_discipline.py` polices all of it.
 
 ## Gotchas
 

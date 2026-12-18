@@ -16,7 +16,7 @@ from app.services.organizations.tenant_limits import RedactionFloor
 from app.services.organizations.tenant_limits import set_redaction_floor_resolver
 from app.services.redaction import config as cfgmod
 from app.services.redaction.config import resolve_effective_config
-from tests.state_resets import reset_resolvers
+from tests.fixtures.state_resets import reset_resolvers
 
 # The DB loaders are monkeypatched in every test, so the session is never used.
 _DB = cast(Session, None)
@@ -171,7 +171,7 @@ class TestTenantRedactionFloor:
     These cases isolate the resolver seam and the union with the global floor, using a
     database stand-in, so the STORED organization floor is stubbed to "none saved"; its own read
     and its union with a resolver are covered with a real database in
-    ``tests/api/test_org_admin_policy.py`` and ``tests/unit/test_org_floor_union.py``.
+    ``tests/api/test_org_admin_policy.py`` and ``tests/unit/organizations/test_org_floor_union.py``.
     """
 
     @pytest.fixture(autouse=True)

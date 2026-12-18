@@ -4,7 +4,7 @@ No parallel status system: a parked task is its own ``Task`` row with status ``w
 (``task_utils.TASK_STATUS_WAITING``) and an ``error_message`` written ONLY by
 :func:`waiting_message`, a fixed sentence that also names the role and reason codes so the
 re-drive and the API read them back with :func:`parse_waiting` (the one reader; the two are
-pinned against each other by ``tests/unit/test_engine_roles.py``). ``waiting`` is not an active
+pinned against each other by ``tests/unit/engine_roles/test_engine_roles.py``). ``waiting`` is not an active
 status, so the file's one-active-row-per-step index (``v448``) lets the re-driven run open a
 new row, and neither the search-index sweep nor the post-transcription recovery treats a waiting
 row as failed (they leave it to ``redrive``).

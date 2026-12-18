@@ -125,7 +125,7 @@ imports must be a direct pin in `requirements.txt` (not only transitive, not onl
 (`.pre-commit-config.yaml`: `rev` plus exact-pinned `additional_dependencies`). The hook runs in an
 isolated environment, so a `py.typed` package missing from it is `Any` there and the hook passes code
 this venv's mypy rejects (#1271). Change a pin in `requirements*.txt` and in the hook in the same
-commit; `tests/unit/test_precommit_mypy_env_parity.py` fails when they disagree, and when a newly
+commit; `tests/unit/tooling/test_precommit_mypy_env_parity.py` fails when they disagree, and when a newly
 imported typed package is neither a hook dependency nor in its `EXEMPT` table. Do not add a
 `types-X` stub for a package that ships inline types (it wins under PEP 561): the test rejects that
 too. `requirements-dev.txt` also pins a few packages backend code imports directly that would
@@ -179,7 +179,7 @@ backend startup via `app/db/migrations.py`.
   encoders, muxers, filters and protocols on its `REQUIRED_*` lists are built** (every decoder,
   demuxer, parser and bitstream filter stays). Naming a new one in code (`-c:a x`, `-f x`,
   `.filter("x")`, a new output or upload extension) fails
-  `tests/unit/test_ffmpeg_required_components.py` until it is added there, and `ffmpeg.sh verify`
+  `tests/unit/utils/test_ffmpeg_required_components.py` until it is added there, and `ffmpeg.sh verify`
   fails the image build if the binary lacks a listed one. To bump: change `FFMPEG_VERSION`, run
   `backend/docker/ffmpeg.sh check-signature` (needs gpg and git), pin the sha256 it prints. A
   new external library goes in `COMMON_FLAGS` and its packages in the `COMMON_*_PACKAGES` lists.

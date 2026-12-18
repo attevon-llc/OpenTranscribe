@@ -11,7 +11,7 @@ A plan test that needs thousands of rows declares `PLAN_SEED = Seed(recipe, ...)
 A gate test must seed what it asserts on and must not rest on a fixed wall-clock budget. The failure history and the rules: `backend/tests/notes/gate-tests-and-dev-data.md`.
 ## Platform access matrix (issue #1281)
 
-`unit/test_platform_access_matrix.py` compares `docs/security/platform-access-matrix.tsv` with
+`unit/auth/test_platform_access_matrix.py` compares `docs/security/platform-access-matrix.tsv` with
 what `fixtures/platform_access_matrix.py` derives from the live route table and an AST scan of
 `app/`; `api/test_support_access_matrix.py` drives the real routes (per-chokepoint grant quartet,
 a no-grant leak sweep over every parameterless GET, an org-grant list-scope test, the metadata

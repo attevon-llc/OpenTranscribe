@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from tests.query_budget import count_statements
+from tests.fixtures.query_budget import count_statements
 
 
 def test_system_stats_reads_each_hot_table_once(client, admin_token_headers, db_session):

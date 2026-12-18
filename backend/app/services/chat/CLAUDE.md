@@ -54,7 +54,7 @@ Detail lives in the notes directory `backend/app/services/chat/notes/` (reranker
 - Phase 4 returns **plain data, never an ORM instance** (`MaskedChunk`, `ChunkHit`, `FileSummary` are dataclasses); an ORM read after the block re-opens a session.
 - `aggregation_service`, `mask_chunks` and `mask_digests` take a **`session_factory`** (`db.session_utils.session_scope`), not a `Session`: gather, close, then mask (inline masking calls the engine's PII analyzer and can wait). `None` means no Postgres and the shapes decline.
 - Never use a closed session for a later read (it silently opens a new transaction nobody returns).
-- Pinned by `tests/unit/test_chat_session_phases.py` (with a control that masking still opens a session), `test_chat_redactor.py`, `test_chat_digest_masking.py`, `test_chat_recorded_date_filter.py`.
+- Pinned by `tests/unit/chat/test_chat_session_phases.py` (with a control that masking still opens a session), `test_chat_redactor.py`, `test_chat_digest_masking.py`, `test_chat_recorded_date_filter.py`.
 
 Measurements and the full phase table: the session-phases.md note.
 
@@ -79,7 +79,7 @@ Language support is DERIVED from the embedding model (`supported_rag_languages(d
 
 `context_resolver.py` expands collections and tags relationally and passes an explicit uuid list to retrieval; the index's denormalized access fields can lag a share change or quarantine.
 
-- ⚠️ **Empty resolved scope means match NOTHING**: `file_uuids == []` returns `[]`, `None` means "all accessible". Inverting them leaks the whole library. In project scope an empty pin must stay *empty*, not become `[]` (`tests/unit/test_chat_project_scope.py`).
+- ⚠️ **Empty resolved scope means match NOTHING**: `file_uuids == []` returns `[]`, `None` means "all accessible". Inverting them leaks the whole library. In project scope an empty pin must stay *empty*, not become `[]` (`tests/unit/chat/test_chat_project_scope.py`).
 - ⚠️ The exact-query retrieval cache (`retrieval_cache.py`) is scope-aware but ACL-blind; `tasks.search_indexing_task.update_file_access_index` bumps `bump_corpus_version()` after its rewrite. Never bump from the endpoint (it races the in-flight rewrite).
 - **All three axes (files, collections, tags) resolve against ACCESSIBLE files, no admin bypass**, through the existing sharing rules (`scope_queries.explicit_file_uuids`, `PermissionService.get_accessible_collection_ids`, `services/tags/tag_scope.py`). Don't write a fourth sharing rule. Quarantined files are excluded for every caller, admin included (`scope_queries._visible_files`).
 
@@ -104,7 +104,7 @@ Detail: the slots-streaming-hooks.md note.
 
 ```bash
 # From backend/, no stack required (LLM/OpenSearch/Redis are mocked):
-pytest tests/unit/test_llm_streaming.py tests/unit/test_chat_*.py -v
+pytest tests/unit/llm/test_llm_streaming.py tests/unit/test_chat_*.py -v
 ```
 
-`tests/unit/test_v374_migration_consistency.py` and the endpoint tests need the live stack (`./opentr.sh start dev`).
+`tests/unit/db/test_v374_migration_consistency.py` and the endpoint tests need the live stack (`./opentr.sh start dev`).

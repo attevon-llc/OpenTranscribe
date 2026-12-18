@@ -23,7 +23,7 @@ retained index with ITS spec, so the previous model must still be servable.
   alias) names the live index as `is_write_index` plus any building or retained index: bulk
   writes land only in the write index, `update_by_query`/`delete_by_query` reach every member,
   so an ACL revoke or an erasure mid-rebuild is not lost. A by-id read (`mget`) names the
-  concrete write index (`indexing/target.py`). `tests/unit/test_chunks_index_read_write_discipline.py`
+  concrete write index (`indexing/target.py`). `tests/unit/tooling/test_chunks_index_read_write_discipline.py`
   fails on a read through the write alias or a rewrite through the read alias. A legacy
   concrete `transcript_chunks` is cloned behind the aliases once (`chunk_index_migration.py`,
   hourly `search.chunk_index_maintain`). Every alias move is ONE atomic `_aliases` call through
@@ -104,7 +104,7 @@ in the ordinary run — which is why the provenance below exists.
   admin to POST two endpoints by hand — and those endpoints 404ed for every model anyway
   (`{model_name}` never matched the `/` every registry key contains), on top of
   `find_model_by_name` returning ML Commons *chunk* ids that made deploy 500. All three are
-  fixed and pinned by `tests/unit/test_embedding_model_admin_reachable.py`.
+  fixed and pinned by `tests/unit/search/test_embedding_model_admin_reachable.py`.
 
 ### `embedding_model` is the model, and `"neural"` means UNKNOWN
 

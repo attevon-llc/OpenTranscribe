@@ -7,7 +7,7 @@ Multiple auth methods run **simultaneously**, selected per-user by `User.auth_ty
 DB CHECK, `v377`, value set swapped by `v380`, widened by `v383`). The set the CHECK admits has ONE
 home, `core/auth_types.py:DB_ADMITTED_AUTH_TYPES` (`auth/constants.py` only re-exports it for the
 cloud seam); the model CHECK bodies are rendered from it and
-`tests/unit/test_auth_type_allowlist_single_source.py` pins the newest migration to it. Configure in
+`tests/unit/auth/test_auth_type_allowlist_single_source.py` pins the newest migration to it. Configure in
 Admin UI (Settings → Authentication): **DB `auth_config` wins over `.env`, which wins over the coded
 default** (`services/auth/auth_config_service.py`). Endpoints live in `api/endpoints/auth/` plus
 `auth_config.py`, not here.
@@ -60,13 +60,13 @@ remedy. Full rules, gated routes and the `auth_type == local` traps (#867, #910,
   grant header.
 - **Every platform-role path is a row in `docs/security/platform-access-matrix.tsv`** (#1281).
   Adding a route behind an admin dependency, a `.allows(` call, a `sees_all_in_scope` read or
-  anything that builds a bypass fails `tests/unit/test_platform_access_matrix.py` until you run
+  anything that builds a bypass fails `tests/unit/auth/test_platform_access_matrix.py` until you run
   `scripts/build/generate-platform-access-matrix.py --write`, read the diff and classify a
   platform-op route in `PLATFORM_OP_RULES` with a reason. A platform route returning another
   tenant's filenames must call `audit_metadata_access`; one acting on a row takes `ctx.bypass`.
 - **One definition each**: the super-admin gate is `get_current_active_superuser` in
   `api/endpoints/auth/dependencies.py`, imported under that name everywhere (no aliases).
-- `tests/unit/test_route_privilege_tiers.py` walks the live dependency tree and fails on a route at
+- `tests/unit/auth/test_route_privilege_tiers.py` walks the live dependency tree and fails on a route at
   the wrong tier or accidentally public. Add genuinely-public routes to `KNOWN_PUBLIC` **with a
   reason**.
 - Creating more super_admins is a UI action (Settings → Users role select;
@@ -104,7 +104,7 @@ remedy. Full rules, gated routes and the `auth_type == local` traps (#867, #910,
 - `provider_registry.py`: **cloud-edition seam**, empty in community. `constants.py` carries
   `CLOUD_SEAM_VERSION`; bump it on any seam signature change. Import paths an extension may rely on
   are in `tests/fixtures/extension_surface.txt`, enforced by
-  `tests/unit/test_extension_import_surface.py`: moving one needs a bump, a `moved` line and a row in
+  `tests/unit/auth/test_extension_import_surface.py`: moving one needs a bump, a `moved` line and a row in
   the release's `docs/design/v<release>_downstream_changes.md`.
 
 ## Rules
@@ -120,12 +120,12 @@ remedy. Full rules, gated routes and the `auth_type == local` traps (#867, #910,
 - **Changing a credential or privilege must revoke sessions**: go through
   `services/accounts/account_security_service.py`. Access tokens die via the per-user epoch.
 - `user_id` in an audit event is the ACTOR; the subject goes in `target_user_id` (access-control
-  invariant, enforced by `tests/unit/test_audit_actor_target.py`). Auth events never write directly
+  invariant, enforced by `tests/unit/auth/test_audit_actor_target.py`). Auth events never write directly
   from a request: they go through the audit outbox.
 - **Secrets never leave the auth-config API** (`config_value` is `None`, `is_set` carries the signal;
   never return a placeholder).
 - `get_optional_current_user` must stay in step with `get_current_user` on revocation and every
-  lifecycle gate (`tests/unit/test_optional_auth_lifecycle_gates.py`).
+  lifecycle gate (`tests/unit/auth/test_optional_auth_lifecycle_gates.py`).
 - **Negative login tests MUST use a nonexistent account**, never a wrong password for
   `admin@example.com` (progressive lockout poisons the suite).
 

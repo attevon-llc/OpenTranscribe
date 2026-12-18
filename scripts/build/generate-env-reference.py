@@ -324,7 +324,7 @@ def render_block(rows: list[tuple[str, str, str, str, str]]) -> str:
         'basic': ('Basic: in `.env.example`', 'Set these at install. The installer writes them.'),
         'admin': (
             'Admin: edited in the UI',
-            'Settings > the page named. A value in `.env` is still honoured until an admin saves one '
+            'Set in the admin settings page named in each row. A value in `.env` is still honoured until an admin saves one '
             '(the database, then `.env`, then the default).',
         ),
         'advanced': (

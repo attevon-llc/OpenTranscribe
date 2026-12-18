@@ -182,7 +182,7 @@ Usage: scripts/test/test-matrix.sh <1|2|3|4|all|pre-release> [options]
        scripts/test/test-matrix.sh --list
 
   1|2|3|4|all   Run the named stage (or all four) from full-test-matrix.md
-  pre-release   Only the legs `release.sh run` does not repeat (1.1b, 1.10, 2a-overlays, 2a-auth, 2b, 2c, 2d, 3-pki)
+  pre-release   Only the legs `release.sh run` does not repeat (1.1b, 1.10, 1.11, 2a-overlays, 2a-auth, 2b, 2c, 2d, 3-pki)
   --only <leg>  Run a single leg id (e.g. 1.2, 2b, 3-pki)
   --expect-head <sha>
                 Refuse (exit 3, no leg runs) unless the tree is clean and HEAD is <sha>
@@ -624,7 +624,7 @@ run_stage() {
 # so repeating those from the matrix runs the release twice. This is the remainder.
 # Union check: tests/unit/tooling/test_test_matrix_pre_release.py proves PRE_RELEASE_LEGS plus the release
 # stages cover every LEGS id.
-PRE_RELEASE_LEGS=(1.1b 1.10 2a-overlays 2a-auth 2b 2c 2d 3-pki)
+PRE_RELEASE_LEGS=(1.1b 1.10 1.11 2a-overlays 2a-auth 2b 2c 2d 3-pki)
 run_pre_release() {
     local id rc=0
     for id in "${PRE_RELEASE_LEGS[@]}"; do run_leg "$id" || rc=$?; done

@@ -56,6 +56,6 @@ can enrol again from **Settings → User Management → Reset MFA**.
 
 ## Sessions
 
-Each user sees their own sessions (device, address, last activity) in **Settings → Profile &
-Security** and can revoke any. Administrators can list and revoke another account's sessions
+Each user sees their own sessions (device, address, last activity) in
+**Settings → Profile & Security** and can revoke any. Administrators can list and revoke another account's sessions
 from the Users section. Changing a credential or a privilege revokes sessions automatically.

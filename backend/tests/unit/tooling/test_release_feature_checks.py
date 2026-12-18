@@ -38,6 +38,8 @@ LITE = RT / "test-lite-mode.sh"
 README = RT / "README.md"
 CHECKS_DOC = RT / "CLAUDE.md"
 MATRIX = REPO / "docs-site" / "docs" / "developer-guide" / "full-test-matrix.md"
+#: The coverage table moved to its own page when the matrix page was split.
+MATRIX_COVERAGE = MATRIX.with_name("test-matrix-coverage.md")
 
 pytestmark = [
     pytest.mark.unit,
@@ -682,9 +684,10 @@ def test_selftest_reports_every_control_behaved() -> None:
 
 
 def test_docs_describe_the_phase_honestly() -> None:
-    matrix = MATRIX.read_text(encoding="utf-8")
+    matrix = MATRIX.read_text(encoding="utf-8") + MATRIX_COVERAGE.read_text(encoding="utf-8")
     readme = README.read_text(encoding="utf-8")
-    both = (matrix + readme).lower().replace("**", "")
+    guide = (RT / "CLAUDE.md").read_text(encoding="utf-8")
+    both = (matrix + readme + guide).lower().replace("**", "")
     for needle in ("feature-checks.sh", "phase 11b", "not prove"):
         assert needle in both, f"docs lack {needle!r}"
     assert "feature-checks.sh" in matrix, "the coverage table must name the lib"

@@ -1182,3 +1182,7 @@ scripts/notes/audit-tests-detectors.md	keep	keep	-	-	-	keep	added by DOC-3A (3f5
 scripts/notes/release-pipeline-detail.md	keep	keep	-	-	-	keep	added by DOC-3A (3f5aa302c)	tst-8 s2: checked against git log on hardening/phase-2
 scripts/notes/scripts-reference.md	keep	keep	-	-	-	keep	added by DOC-3A (3f5aa302c)	tst-8 s2: checked against git log on hardening/phase-2
 scripts/release-tests/lib/footprint-row.sh	keep	keep	-	-	-	keep	added by FP-5 (953e9c12b)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/bench/rag-eval-datasets.tsv	keep	keep	-	-	-	keep	added by wavefix-13 (ENV-3, K8S-3 and later lanes)	wavefix-13: tracked file with no row
+scripts/build/generate-cli-reference.py	keep	keep	-	-	-	keep	added by wavefix-13 (ENV-3, K8S-3 and later lanes)	wavefix-13: tracked file with no row
+scripts/build/generate-env-reference.py	keep	keep	-	-	-	keep	added by wavefix-13 (ENV-3, K8S-3 and later lanes)	wavefix-13: tracked file with no row
+scripts/lib/admin-editable-env.txt	keep	keep	-	-	-	keep	added by wavefix-13 (ENV-3, K8S-3 and later lanes)	wavefix-13: tracked file with no row

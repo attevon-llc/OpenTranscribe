@@ -134,7 +134,9 @@ def test_prod_builds_all_succeed(tmp_path):
 @pytest.mark.unit
 def test_prod_builds_are_concurrent():
     body = _fn(PROD_IMAGES, "build_prod_images")
-    assert body.count('&\n  pids+=("$!")') == 2
+    # Two background jobs: one `bake` call (it builds backend, frontend and docs concurrently by
+    # design, https://docs.docker.com/build/bake/) and the engine build; indentation is shfmt's.
+    assert len(re.findall(r'&\n\s*pids\+=\("\$!"\)', body)) == 2
     assert 'wait "${pids[0]}"' in body and 'wait "${pids[1]}"' in body
 
 

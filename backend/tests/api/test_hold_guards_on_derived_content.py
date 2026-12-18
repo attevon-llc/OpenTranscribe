@@ -9,7 +9,6 @@ pairs the refusal with the control that the same call works once the hold is rel
 from __future__ import annotations
 
 import uuid
-from unittest.mock import patch
 
 import pytest
 from fastapi import status
@@ -17,7 +16,6 @@ from fastapi import status
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.models.media import MediaFile
-from app.models.speaker import Speaker
 from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
 
 
@@ -38,14 +36,6 @@ def _file(db_session, owner, *, held: bool, summary: bool = False) -> MediaFile:
     db_session.commit()
     db_session.refresh(mf)
     return mf
-
-
-def _speaker(db_session, owner, mf) -> Speaker:
-    speaker = Speaker(user_id=owner.id, media_file_id=mf.id, name="SPEAKER_00")
-    db_session.add(speaker)
-    db_session.commit()
-    db_session.refresh(speaker)
-    return speaker
 
 
 @pytest.fixture
@@ -90,37 +80,6 @@ def test_deleting_an_unheld_files_summary_works(
     assert response.status_code == status.HTTP_200_OK, response.text
     db_session.refresh(mf)
     assert mf.summary_data is None
-
-
-def test_deleting_a_held_files_speaker_is_refused(
-    client, user_token_headers, normal_user, db_session, events
-):
-    mf = _file(db_session, normal_user, held=True)
-    speaker = _speaker(db_session, normal_user, mf)
-    speaker_uuid = speaker.uuid
-    with patch("app.api.endpoints.speakers.speakers.capture_speaker_impact") as capture:
-        _refused(client.delete(f"/api/speakers/{speaker_uuid}", headers=user_token_headers))
-    capture.assert_not_called()
-    assert db_session.query(Speaker).filter(Speaker.uuid == speaker_uuid).count() == 1
-    refused = _refusals(events, "speaker_delete")
-    assert len(refused) == 1 and refused[0]["resource_uuid"] == str(mf.uuid)
-
-
-def test_deleting_an_unheld_files_speaker_works(
-    client, user_token_headers, normal_user, db_session
-):
-    mf = _file(db_session, normal_user, held=False)
-    speaker = _speaker(db_session, normal_user, mf)
-    speaker_uuid = speaker.uuid
-    with (
-        patch("app.api.endpoints.speakers.speakers.capture_speaker_impact"),
-        patch("app.api.endpoints.speakers.speakers.reconcile_speaker_impact"),
-        patch("app.api.endpoints.speakers.speakers.raise_if_incomplete"),
-    ):
-        response = client.delete(f"/api/speakers/{speaker_uuid}", headers=user_token_headers)
-    assert response.status_code == status.HTTP_204_NO_CONTENT, response.text
-    db_session.expire_all()
-    assert db_session.query(Speaker).filter(Speaker.uuid == speaker_uuid).count() == 0
 
 
 def test_dismissing_a_held_files_topic_suggestions_is_refused(

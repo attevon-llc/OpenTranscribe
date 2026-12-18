@@ -336,7 +336,6 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     ("speakers/speakers_merge.py", "merge_speakers"),  # source and target
     ("speakers/speakers_merge.py", "merge_speakers"),
     ("speakers/speakers.py", "update_speaker"),
-    ("speakers/speakers.py", "delete_speaker"),
     ("media_collections/media_collections.py", "update_collection"),
     ("media_collections/media_collections_membership.py", "add_media_to_collection"),
     ("media_collections/media_collections_membership.py", "remove_media_from_collection"),

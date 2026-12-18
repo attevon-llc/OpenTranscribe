@@ -1,0 +1,7 @@
+# BE-7e: tests of routes deleted as duplicates or without a caller (owner route ruling 2026-12-18)
+backend/tests/api/endpoints/test_speakers.py::test_delete_speaker	deleted with DELETE /api/speakers/{speaker_uuid} (no SPA caller, not public API); the cleanup it reached is covered by test_speaker_cleanup_routes.py
+backend/tests/api/test_hold_guards_on_derived_content.py::test_deleting_a_held_files_speaker_is_refused	deleted with DELETE /api/speakers/{speaker_uuid}; the other freeze routes keep their refusal tests
+backend/tests/api/test_hold_guards_on_derived_content.py::test_deleting_an_unheld_files_speaker_works	deleted with DELETE /api/speakers/{speaker_uuid}
+backend/tests/api/test_ownership_contracts.py::TestSpeakerOwnership.test_speaker_delete_403_other_user	deleted with DELETE /api/speakers/{speaker_uuid}; the update and confirm-gender 403 tests stay
+backend/tests/api/test_speaker_cleanup_routes.py::test_delete_speaker_rebuilds_cluster_and_profile_and_erases_the_voiceprint	backend/tests/api/test_speaker_cleanup_routes.py::test_removing_a_speaker_rebuilds_cluster_and_profile_and_erases_the_voiceprint (drives capture/reconcile_speaker_impact directly)
+backend/tests/api/test_speaker_cleanup_routes.py::test_delete_speaker_reports_a_surviving_copy_as_503_without_driver_text	backend/tests/api/test_speaker_cleanup_routes.py::test_removing_a_speaker_reports_a_surviving_copy_without_driver_text

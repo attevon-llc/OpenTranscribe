@@ -163,7 +163,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   `raise_if_incomplete(reconcile_speaker_impact(...))` after the commit. Hand-rolling
   `remove_speaker_embedding` / a cluster-centroid delete / a profile recompute is how every
   per-speaker path came to leave the removed voice inside a centroid or profile embedding. The routes covered:
-  `DELETE /speakers/{uuid}`, `POST /speakers/{uuid}/merge/{target}`,
+  `POST /speakers/{uuid}/merge/{target}`,
   `POST /speakers/{uuid}/verify`, `PUT /transcripts/segments/{uuid}/speaker` (orphan cleanup),
   `DELETE /speaker-profiles/profiles/{uuid}`, and `/speaker-clusters` unassign, split, merge,
   promote, batch-verify and `DELETE`. When the cleanup cannot finish they answer **503** with a

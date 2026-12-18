@@ -139,7 +139,6 @@ POST	/api/speakers/{speaker_uuid}/merge/{target_speaker_uuid}	merge_speakers
 GET	/api/speakers/{speaker_uuid}/identity-history	get_speaker_identity_history
 GET	/api/speakers/{speaker_uuid}	get_speaker
 PUT	/api/speakers/{speaker_uuid}	update_speaker
-DELETE	/api/speakers/{speaker_uuid}	delete_speaker
 GET	/api/speaker-profiles/profiles	list_speaker_profiles
 POST	/api/speaker-profiles/profiles	create_speaker_profile
 PUT	/api/speaker-profiles/profiles/{profile_uuid}	update_speaker_profile

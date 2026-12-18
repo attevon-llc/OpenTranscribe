@@ -10578,27 +10578,7 @@ export interface paths {
          */
         put: operations["update_speaker_api_speakers__speaker_uuid__put"];
         post?: never;
-        /**
-         * Delete Speaker
-         * @description Delete one speaker row from a media file's diarization result.
-         *
-         *     Consumed by the file-detail speaker panel. Authorization is broader than
-         *     ownership: the owner or an admin always passes, and a non-owner needs
-         *     ``editor`` on the underlying media file via ``PermissionService`` — a ``viewer``
-         *     on a shared file gets 403, since deleting a speaker rewrites the transcript's
-         *     attribution for everyone the file is shared with.
-         *
-         *     This removes the per-file speaker, not the cross-media ``SpeakerProfile`` it may
-         *     be assigned to; the profile and its other occurrences survive. After the row
-         *     delete commits, ``speaker_cleanup`` removes every copy of the voice (issue #1214):
-         *     the speaker's voiceprint from every speaker index (verified), its clusters'
-         *     centroids rebuilt from the remaining members (an emptied cluster is deleted with
-         *     its centroid), its profile's embedding rebuilt from the remaining members, and the
-         *     file re-indexed so no index plane still names the speaker. An aggregate that can be
-         *     neither rebuilt nor erased answers 503 with a fixed message — the delete itself has
-         *     committed — and is logged at ERROR for repair.
-         */
-        delete: operations["delete_speaker_api_speakers__speaker_uuid__delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -43475,35 +43455,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Speaker"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_speaker_api_speakers__speaker_uuid__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                speaker_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {

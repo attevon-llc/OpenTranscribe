@@ -159,7 +159,7 @@ Admin user administration (create, role, lock/unlock, MFA reset, password reset,
 
 ### Speakers
 ```
-/speakers                          # list/create; /{speaker_uuid} CRUD; /verify, /confirm-gender, /cross-media; POST /{uuid}/merge/{target_uuid}
+/speakers                          # list/create; /{speaker_uuid} read/update; /verify, /confirm-gender, /cross-media; POST /{uuid}/merge/{target_uuid}
 /speaker-profiles                  # Cross-file speaker profiles (/profiles, /speakers, /collections)
 /speaker-clusters                  # Clustering, batch-verify, recluster, stats
 PUT    /transcripts/segments/{segment_uuid}/speaker   # Reassign a segment's speaker

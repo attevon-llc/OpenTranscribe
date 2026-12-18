@@ -60909,45 +60909,6 @@
       }
     },
     "/api/speakers/{speaker_uuid}": {
-      "delete": {
-        "description": "Delete one speaker row from a media file's diarization result.\n\nConsumed by the file-detail speaker panel. Authorization is broader than\nownership: the owner or an admin always passes, and a non-owner needs\n``editor`` on the underlying media file via ``PermissionService`` — a ``viewer``\non a shared file gets 403, since deleting a speaker rewrites the transcript's\nattribution for everyone the file is shared with.\n\nThis removes the per-file speaker, not the cross-media ``SpeakerProfile`` it may\nbe assigned to; the profile and its other occurrences survive. After the row\ndelete commits, ``speaker_cleanup`` removes every copy of the voice (issue #1214):\nthe speaker's voiceprint from every speaker index (verified), its clusters'\ncentroids rebuilt from the remaining members (an emptied cluster is deleted with\nits centroid), its profile's embedding rebuilt from the remaining members, and the\nfile re-indexed so no index plane still names the speaker. An aggregate that can be\nneither rebuilt nor erased answers 503 with a fixed message — the delete itself has\ncommitted — and is logged at ERROR for repair.",
-        "operationId": "delete_speaker_api_speakers__speaker_uuid__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "speaker_uuid",
-            "required": true,
-            "schema": {
-              "title": "Speaker Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Delete Speaker",
-        "tags": [
-          "speakers"
-        ]
-      },
       "get": {
         "description": "Get details of a specific speaker with computed status",
         "operationId": "get_speaker_api_speakers__speaker_uuid__get",

@@ -1,6 +1,5 @@
 endpoint-no-caller::DELETE /api/admin/settings/registry/{env_name}	1	registry route of ENV-1 s1 (2026-12-18); its callers are the admin pages of ENV-2a/ENV-2b, which remove this line
 endpoint-no-caller::DELETE /api/files/{file_uuid}/suggestions	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
-endpoint-no-caller::DELETE /api/speakers/{speaker_uuid}	1	the SPA never had a caller; the method-less PUT literal in voiceprint_upgrade_rehearsal/seeding.py credited it until ROOT-3 moved that script under the excluded scripts/bench/ (WAVEFIX-3b); owner decision: delete the route (and its speaker_cleanup tests) or add a delete-speaker action to the file-detail panel
 endpoint-no-caller::DELETE /api/user-settings/chat	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::GET /api/files/{file_uuid}/thumbnail	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::GET /api/user-settings/speaker-attributes/system-defaults	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks

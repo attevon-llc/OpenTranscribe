@@ -34,7 +34,6 @@ CONTENT_GUARDS: dict[str, str] = {
     "DELETE /api/speaker-clusters/{cluster_uuid}": "caller",
     "DELETE /api/speaker-profiles/profiles/{profile_uuid}": "caller",
     "DELETE /api/speaker-profiles/profiles/{profile_uuid}/avatar": "caller",
-    "DELETE /api/speakers/{speaker_uuid}": "bypass",
     "DELETE /api/watch-sources/{source_uuid}": "caller",
     "DELETE /api/watch-sources/{source_uuid}/emails/{config_uuid}": "caller",
     "DELETE /api/watch-sources/{source_uuid}/files/{file_uuid}": "caller",

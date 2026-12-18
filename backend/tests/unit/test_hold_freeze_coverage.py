@@ -188,7 +188,6 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
         "tasks/redaction/redaction_task.py::_dispatch_reindex",
     ),
     # W46-W49, W51: guarded before the freeze, now through the shared helper.
-    _r("speakers/speakers.py::delete_speaker"): (_r("speakers/speakers.py::delete_speaker"),),
     _r("summaries/summarization.py::delete_summary"): (
         _r("summaries/summarization.py::delete_summary"),
     ),

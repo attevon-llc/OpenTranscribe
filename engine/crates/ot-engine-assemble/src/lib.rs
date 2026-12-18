@@ -27,7 +27,7 @@ mod recheck;
 mod resegment;
 mod sentences;
 mod smooth;
-mod text;
+pub mod text;
 mod types;
 
 pub use assemble::{

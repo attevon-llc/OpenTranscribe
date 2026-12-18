@@ -9,6 +9,7 @@
 //! `fancy-regex/fancy-regex/docs/syntax.md`.
 
 use fancy_regex::Regex;
+use ot_engine_assemble::text::py_split_whitespace;
 
 /// Python's `\s`: Unicode white space and the separator controls U+001C to U+001F.
 const S: &str = r"[\s\x1c-\x1f]";
@@ -129,10 +130,6 @@ impl Treebank {
         text = format!(" {text} ");
         text = apply(&self.ending, text)?;
         text = apply(&self.contractions, text)?;
-        Ok(text
-            .split(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
-            .filter(|t| !t.is_empty())
-            .map(str::to_owned)
-            .collect())
+        Ok(py_split_whitespace(&text).map(str::to_owned).collect())
     }
 }

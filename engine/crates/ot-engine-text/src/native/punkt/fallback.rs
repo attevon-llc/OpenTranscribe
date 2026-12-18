@@ -12,12 +12,9 @@
 //! so a space is Python's: Unicode `White_Space` plus the four separator controls `U+001C` to
 //! `U+001F`, which `str.isspace` counts and `char::is_whitespace` does not.
 
-use super::language::FOREIGN_TERMINATORS;
+pub(super) use ot_engine_assemble::text::is_py_space as is_space;
 
-/// Python's `str.isspace` for one character.
-pub(super) fn is_space(c: char) -> bool {
-    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
-}
+use super::language::FOREIGN_TERMINATORS;
 
 /// The non-blank pieces of `text`, as `(start, end)` in code points.
 pub(super) fn spans(text: &str) -> Vec<(usize, usize)> {

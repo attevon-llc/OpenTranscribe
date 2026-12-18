@@ -3663,11 +3663,14 @@ backend/tests/unit/tooling/test_guard_usage.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_yaml_lint.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_install_closure.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_installer_whisper_models.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_license_gate_cargo_policy.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_license_gates_deny.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_lite_dockerfile_parity.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_lite_requirements_parity.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_manager_layout_migration.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_manager_verifier_bootstrap.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_run_backend_tests_harness_verdict.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_runner_artifacts_dir.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_tests_move_ledger.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_tool_scope_complete.py	keep	keep	-	-	-	keep	-

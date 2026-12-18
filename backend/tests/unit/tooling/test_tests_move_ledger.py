@@ -175,8 +175,11 @@ def test_the_layout_guard_finds_nothing_loose_in_the_planned_tree() -> None:
     _, rows = _ledger()
     guard = _layout_guard()
     assert len(guard.rule_tests([row[0] for row in rows])) > 2000, "the guard sees today's tree"
-    left = guard.rule_tests(planned_tree(rows))
-    assert set(left) == set(rule.KEPT_PLUGINS), "only the plugin pytest loads by name stays loose"
+    assert guard.rule_tests(planned_tree(rows)) == {}, "nothing is loose after the planned move"
+    kept = {path.rsplit("/", 1)[1] for path in rule.KEPT_PLUGINS}
+    assert kept <= guard.TESTS_LOOSE_ALLOWED, (
+        "every plugin kept loose is allowed by the layout guard"
+    )
 
 
 def test_each_moving_file_that_finds_others_from_its_own_location_is_marked() -> None:

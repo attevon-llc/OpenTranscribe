@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
+
 from sqlalchemy.orm import Session
 
 from app.core.auth_types import AUTH_TYPE_SERVICE
+from app.models.group import MEMBERSHIP_SOURCE_SCIM
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
 from app.models.user import User
@@ -23,6 +26,24 @@ def get_group_members(db: Session, group_id: int) -> list[User]:
         .join(UserGroupMember, UserGroupMember.user_id == User.id)
         .filter(UserGroupMember.group_id == group_id)
         .all()
+    )
+
+
+def list_group_memberships(db: Session, group_id: int) -> list[UserGroupMember]:
+    """Every membership row of the group, whatever wrote it."""
+    return db.query(UserGroupMember).filter(UserGroupMember.group_id == group_id).all()
+
+
+def delete_scim_memberships(db: Session, group_id: int, user_ids: Collection[int]) -> int:
+    """Bulk-delete the group's SCIM-written rows for ``user_ids``; rows deleted."""
+    return (
+        db.query(UserGroupMember)
+        .filter(
+            UserGroupMember.group_id == group_id,
+            UserGroupMember.user_id.in_(user_ids),
+            UserGroupMember.source == MEMBERSHIP_SOURCE_SCIM,
+        )
+        .delete(synchronize_session=False)
     )
 
 

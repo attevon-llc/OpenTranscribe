@@ -48,6 +48,7 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import Token
 from app.schemas.user import TokenRefreshRequest
+from app.services.accounts.user_queries import get_user_by_id
 from app.services.accounts.user_queries import get_user_by_uuid
 from app.utils.websocket_notify import publish_token_revocation
 
@@ -302,7 +303,7 @@ def _revoke_presented_tokens(db: Session, request: Request, claims: dict | None)
 
 
 def _has_federated_session(db: Session, user_id: int) -> bool:
-    user = db.get(User, user_id)
+    user = get_user_by_id(db, user_id)
     return bool(user and user.auth_type == AUTH_TYPE_OIDC and user.oidc_refresh_token)
 
 
@@ -313,7 +314,7 @@ def _federated_logout_inputs(db: Session, user_id: int) -> tuple[str, Any]:
     does not hold it.
     """
     try:
-        user = db.get(User, user_id)
+        user = get_user_by_id(db, user_id)
         if user is None or not user.oidc_refresh_token:
             raise LookupError("the OIDC refresh token is gone")
         return MFAService.decrypt_totp_secret(user.oidc_refresh_token), OIDCConfig.from_db(db)
@@ -322,7 +323,7 @@ def _federated_logout_inputs(db: Session, user_id: int) -> tuple[str, Any]:
 
 
 def _clear_oidc_refresh_token(db: Session, user_id: int) -> None:
-    user = db.get(User, user_id)
+    user = get_user_by_id(db, user_id)
     if user is not None:
         user.oidc_refresh_token = None
         db.commit()

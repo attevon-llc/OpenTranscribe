@@ -201,3 +201,18 @@ def test_naming_leaks_runs_once_in_ci_through_seam_guard() -> None:
         assert tree_hook["entry"] in runs, f"{workflow} no longer runs {tree_hook['entry']!r}"
         assert tree_hook.get("pass_filenames") is False
         assert hook == _find(_hooks(cfg), hook, "pre-commit")["id"]
+
+
+def test_chart_gate_runs_once_in_ci_through_helm_workflow() -> None:
+    cfg, wf = _load()
+    assert wf["env"]["CHART_GATE_HOOKS"] == "helm-static"
+    steps = {s["name"]: s for s in wf["jobs"]["pre-commit-stage"]["steps"] if "name" in s}
+    assert "CHART_GATE_HOOKS" in steps["Run pre-commit (pre-push stage)"]["env"]["SKIP"]
+    hook = _find(_hooks(cfg), "helm-static", "pre-push")
+    assert hook.get("pass_filenames") is False
+    helm = yaml.safe_load((REPO_ROOT / ".github/workflows/helm.yml").read_text(encoding="utf-8"))
+    runs = [s.get("run", "") for job in helm["jobs"].values() for s in job["steps"]]
+    assert any(hook["entry"] in run for run in runs), (
+        f"helm.yml no longer runs {hook['entry']!r}, so skipping helm-static in pre-commit.yml "
+        "would leave the chart gate unrun in CI"
+    )

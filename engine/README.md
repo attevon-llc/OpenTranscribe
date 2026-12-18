@@ -161,7 +161,8 @@ build time.
   window is embedded, and `ot-engine-diar` refuses a speakrs without it at load
   (`src/recipe.rs`), so the engine never reports the new voiceprint identity for vectors of the
   old space. The model tests and the bank producer therefore run through
-  `scripts/lib/engine-patched-cargo.sh <engine dir> <scratch dir> <cargo args...>`, which
+  `cargo xtask patched <cargo args...>` (from `engine/`; `--scratch <dir>` moves the vendored
+  crates, default `<repo>/.claude/tmp/engine-patched`), which
   vendors the patches, passes them as command-line `[patch]`es and restores `Cargo.lock`.
 - **CI** builds and tests against crates.io with `--locked` and skips the features that need a
   patched API; the checker's `--online` mode proves that the patch files alone reproduce the

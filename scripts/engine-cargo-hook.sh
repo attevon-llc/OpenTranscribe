@@ -4,7 +4,7 @@
 # The one entry point for the pre-commit hooks `engine-*` and for .github/workflows/engine.yml,
 # so a hook, CI and a human run the same command. Each arm is one of the Rust gates:
 #
-#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|kernels|all
+#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|kernels|fixtures|all
 #
 #   fmt     cargo fmt --all -- --check
 #   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings, then the same on every
@@ -22,6 +22,8 @@
 #           each of which declares its own [workspace]); every workspace runs, then any failure
 #           fails the gate
 #   kernels cargo xtask kernels check (committed PTX/cubins, manifests, embeds, feature gate)
+#   fixtures cargo xtask fixtures check (the bytes of committed binaries under engine/ against
+#           engine/xtask/fixtures-budget.txt, a number that only goes down)
 #
 # Features are off by default, so the default leg never compiles the code they gate: the embedded
 # CUDA kernels (`kernels`), the native Whisper backend's CUDA lane, the speakrs backends
@@ -58,7 +60,7 @@ case "${1:-}" in
     -h | --help | help)
         usage; exit 0
         ;;
-    fmt | clippy | test | doc | deny | shear | kernels | all) gate="$1" ;;
+    fmt | clippy | test | doc | deny | shear | kernels | fixtures | all) gate="$1" ;;
     *)
         usage >&2; exit 2
         ;;
@@ -152,7 +154,9 @@ run_shear() {
     fi
 }
 
-run_kernels() { cargo xtask kernels check; }
+run_kernels() { cargo --locked xtask kernels check; }
+
+run_fixtures() { cargo --locked xtask fixtures check; }
 
 case "$gate" in
     fmt) run_fmt ;;
@@ -162,6 +166,7 @@ case "$gate" in
     deny) run_deny ;;
     shear) run_shear ;;
     kernels) run_kernels ;;
+    fixtures) run_fixtures ;;
     all)
         run_fmt
         run_clippy
@@ -170,5 +175,6 @@ case "$gate" in
         run_deny
         run_shear
         run_kernels
+        run_fixtures
         ;;
 esac

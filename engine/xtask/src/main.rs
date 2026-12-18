@@ -5,8 +5,10 @@
 
 #![forbid(unsafe_code)]
 
+mod fixtures;
 mod kernels;
 mod licences;
+mod patched;
 mod upstream;
 
 use std::path::PathBuf;
@@ -18,7 +20,13 @@ upstream check [--offline] [--local] [--online] [--engine-dir <dir>]\n          
 verify upstream/pins.toml; --local proves the patched clones, --online replays the patches\n                       \
 onto a fresh checkout of each upstream tag\n  \
 upstream vendor --registry-src <dir> --out <dir> [--engine-dir <dir>]\n                       \
-write <out>/<crate>: the crates.io package of each patched crate plus its ledger patches";
+write <out>/<crate>: the crates.io package of each patched crate plus its ledger patches\n  \
+patched [--scratch <dir>] [--engine-dir <dir>] <cargo args...>\n                       \
+run one cargo command against the patched upstream crates (vendored under\n                       \
+<repo>/.claude/tmp/engine-patched), restore Cargo.lock, exit with cargo's status\n  \
+fixtures check|tighten [--engine-dir <dir>]\n                       \
+the committed binaries under engine/ stay within xtask/fixtures-budget.txt;\n                       \
+tighten lowers the budget to today's total";
 
 /// A parsed command line.
 #[derive(Debug, PartialEq, Eq)]
@@ -36,6 +44,8 @@ enum Task {
         out: PathBuf,
         engine: Option<PathBuf>,
     },
+    Patched(patched::Request),
+    Fixtures(fixtures::Request),
     Kernels(kernels::Command),
 }
 
@@ -52,6 +62,12 @@ fn parse(args: &[String]) -> Result<Task, String> {
         ["licences", "--check"] => Ok(Task::Licences { check: true }),
         ["upstream", "check", rest @ ..] => parse_upstream(rest),
         ["upstream", "vendor", rest @ ..] => parse_vendor(rest),
+        ["patched", rest @ ..] => patched::parse(rest)
+            .map(Task::Patched)
+            .map_err(|message| format!("{message}\n{USAGE}")),
+        ["fixtures", rest @ ..] => fixtures::parse(rest)
+            .map(Task::Fixtures)
+            .map_err(|message| format!("{message}\n{USAGE}")),
         ["kernels", rest @ ..] => kernels::parse(rest)
             .map(Task::Kernels)
             .map_err(|message| format!("{message}\n{USAGE}\n{}", kernels::USAGE)),
@@ -167,6 +183,23 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Task::Patched(request) => match patched::run(&request, &workspace_root()) {
+            Ok(status) => ExitCode::from(status),
+            Err(error) => {
+                eprintln!("xtask patched: {error}");
+                ExitCode::FAILURE
+            }
+        },
+        Task::Fixtures(request) => match fixtures::run(&request, &workspace_root()) {
+            Ok(line) => {
+                println!("{line}");
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("xtask fixtures: {error}");
+                ExitCode::FAILURE
+            }
+        },
         Task::Kernels(command) => match kernels::run(&command, &workspace_root()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {

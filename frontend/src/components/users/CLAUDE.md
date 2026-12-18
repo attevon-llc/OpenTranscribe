@@ -8,9 +8,9 @@ Children of `components/users/UserManagementTable.svelte` (the coordinator). Cur
 
 ## Conventions / patterns
 
-- What a row may offer is decided in `$lib/users/rowPermissions.ts`, the one place the UI mirrors
-  the server's user-admin gates (see `src/lib/users/CLAUDE.md`). Don't re-implement a gate in a
-  component; change it there, with the backend, in one commit.
+- What a row may offer is the server's: `GET /admin/users` sends `allowed_actions` per row and the table renders
+  them (see `src/lib/users/CLAUDE.md`). Don't re-implement a gate in a component; `$lib/users/rowPermissions.ts`
+  holds only the viewer-level role checks.
 
 ## Parts of the table
 

@@ -1,6 +1,6 @@
 """A visual-baseline capture must photograph EXACTLY the seed corpus (#973, #1238).
 
-The gate is ``assert_corpus_is_the_seed`` in ``scripts/test/e2e/update-visual-baselines.sh``. Its
+The gate is ``assert_corpus_is_the_seed`` in ``scripts/lib/visual-corpus-gate.sh``. Its
 history is two defects of one shape -- the image measures the deployment, not the UI:
 
 * #973: it exited 0 on ``files and not busy``, so a corpus in which EVERY file failed passed as
@@ -27,7 +27,7 @@ import pytest
 from tests.unit._visual_corpus_stub import StubBackend
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-BASELINES_SCRIPT = REPO_ROOT / "scripts" / "test" / "e2e" / "update-visual-baselines.sh"
+CORPUS_GATE_LIB = REPO_ROOT / "scripts" / "lib" / "visual-corpus-gate.sh"
 SEED_SCRIPT = REPO_ROOT / "scripts" / "dev" / "seed-fresh-deployment.sh"
 
 #: Names chosen so the backend's sanitizer rewrites two of them (see the stub's docstring).
@@ -40,7 +40,7 @@ SEED = [
 
 def _gate_source() -> str:
     """The Python block ``assert_corpus_is_the_seed`` feeds to the venv interpreter, verbatim."""
-    text = BASELINES_SCRIPT.read_text(encoding="utf-8")
+    text = CORPUS_GATE_LIB.read_text(encoding="utf-8")
     fn = text.index("assert_corpus_is_the_seed() {")
     start = text.index("<<'PYEOF'", fn)
     body_start = text.index("\n", start) + 1

@@ -765,7 +765,7 @@ Exit codes:
 Environment Variables:
     OUTPUT_DIR              Report output directory (default: ./security/reports)
     SEVERITY_THRESHOLD      Minimum severity to report (default: MEDIUM)
-    FAIL_ON_CRITICAL        Fail if CRITICAL vulnerabilities found (default: true)
+    FAIL_ON_CRITICAL        Fail on HIGH and CRITICAL findings that have a published fix (default: true)
     DOCKERHUB_USERNAME      Docker Hub username (default: davidamacey)
     IMAGE_TAG               Image tag to scan (default: latest). Set to a
                             release-candidate tag like 0.4.0 to scan a

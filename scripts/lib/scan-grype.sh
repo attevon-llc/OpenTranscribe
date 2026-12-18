@@ -57,21 +57,21 @@ scan_grype() {
     print_info "  - JSON: ${json_output}"
     print_info "  - Text: ${txt_output}"
 
-    # Check for CRITICAL vulnerabilities
-    local critical_count
-    local high_count
+    # The gate (ruling R2): HIGH and CRITICAL findings that have a published fix, the set
+    # `grype --only-fixed` keeps (fix.state "fixed"). The report keeps every finding.
+    local gate_count total_count
     local shape='type == "object" and (.matches | type == "array")'
-    critical_count=$(scan_report_count "${json_output}" "${shape}" \
-        '[.matches[]? | select(.vulnerability.severity == "Critical")] | length') ||
+    gate_count=$(scan_report_count "${json_output}" "${shape}" \
+        '[.matches[]? | select(.vulnerability.severity == "Critical" or .vulnerability.severity == "High") | select(.vulnerability.fix.state == "fixed")] | length') ||
         return "${EXIT_COULD_NOT_SCAN}"
-    high_count=$(scan_report_count "${json_output}" "${shape}" \
-        '[.matches[]? | select(.vulnerability.severity == "High")] | length') ||
+    total_count=$(scan_report_count "${json_output}" "${shape}" \
+        '[.matches[]? | select(.vulnerability.severity == "Critical" or .vulnerability.severity == "High")] | length') ||
         return "${EXIT_COULD_NOT_SCAN}"
 
-    print_info "Found ${critical_count} Critical and ${high_count} High severity vulnerabilities"
+    print_info "Found ${total_count} High/Critical vulnerabilities, ${gate_count} of them with a published fix"
 
-    if [ "${FAIL_ON_CRITICAL}" = "true" ] && [ "${critical_count}" -gt 0 ]; then
-        print_error "CRITICAL vulnerabilities found - scan failed"
+    if [ "${FAIL_ON_CRITICAL}" = "true" ] && [ "${gate_count}" -gt 0 ]; then
+        print_error "High/Critical vulnerabilities with a published fix found - scan failed"
         return 1
     fi
 

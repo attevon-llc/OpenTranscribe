@@ -51,7 +51,7 @@ developer-guide/full-test-matrix.md	developer-guide	Developers	196	2440	7	0	56	k
 developer-guide/object-store-decision.md	developer-guide	Developers	101	893	6	0	11	keep	-	keep	-	AUD-7	-	Decision record; operations/object-storage links here for history	confirmed (exists, in sidebars.ts, wc -l=101, tsv 104)
 developer-guide/performance-testing.md	developer-guide	Developers	193	1338	8	0	90	keep	-	keep	-	AUD-7	-	AUD-7: density pass and split done	confirmed (exists, in sidebars.ts, wc -l=248, tsv 249)
 developer-guide/pki-testing.md	developer-guide	Developers	84	483	3	0	5	keep	-	keep	-	AUD-7	-	Receives the ldap/oidc development-test links	confirmed (exists, in sidebars.ts, wc -l=84, tsv 87)
-developer-guide/privacy-controls-internals.md	developer-guide	Developers	527	5361	6	0	45	split or cut	-	split	-	AUD-7	-	"733 lines. Leaves by split: purge pipeline, profile lifecycle, retention sweeps, access log (~208). Leaves by trim: ""API reference"" (243, link the OpenAPI contract), ""Data inventory"" (link compliance/data-inventory), ""For operators"" (link features/privacy-controls). ""Where each switch is enforced"" (199) shortens to the table"	confirmed (exists, in sidebars.ts, wc -l=733, tsv 736)
+developer-guide/privacy-controls-internals.md	developer-guide	Developers	90	960	4	0	11	split or cut	-	split	-	AUD-7	-	AUD-7: density pass and split done	AUD-7: built, counts measured
 developer-guide/privacy-purge-and-retention.md	developer-guide	Developers	146	1828	1	0	20	new	-	new	-	AUD-7	-	AUD-7: density pass and split done	AUD-10: built, counts measured
 developer-guide/queue-map.md	developer-guide	Developers	195	682	11	0	12	new	-	new	-	-	-	page not in the AUD-10 structure rows	AUD-10: built, counts measured
 developer-guide/rag-chat.md	developer-guide	Developers	164	1344	7	0	18	trim to budget	-	split	-	AUD-7	-	"281 lines. ""The query trace"" (119) leaves by split"	confirmed (exists, in sidebars.ts, wc -l=281, tsv 282)
@@ -195,3 +195,7 @@ developer-guide/diarization-boundary-benchmark.md	developer-guide	Developers	161
 developer-guide/architecture-pipeline.md	developer-guide	Developers	119	950	7	0	0	new	-	new	-	AUD-7	-	AUD-7: density pass and split done	AUD-7: built, counts measured
 developer-guide/response-cache.md	developer-guide	Developers	73	466	4	0	8	new	-	new	-	AUD-7	-	AUD-7: density pass and split done	AUD-7: built, counts measured
 developer-guide/response-cache-debugging.md	developer-guide	Developers	75	344	4	0	0	new	-	new	-	AUD-7	-	AUD-7: density pass and split done	AUD-7: built, counts measured
+developer-guide/privacy-enforcement-points.md	developer-guide	Developers	88	1285	1	0	11	new	-	new	-	AUD-7	-	AUD-7c split of privacy-controls-internals.md	AUD-7: built, counts measured
+developer-guide/privacy-voiceprint-identity.md	developer-guide	Developers	125	1496	2	0	11	new	-	new	-	AUD-7	-	AUD-7c split of privacy-controls-internals.md	AUD-7: built, counts measured
+developer-guide/privacy-api-reference.md	developer-guide	Developers	144	832	1	0	0	new	-	new	-	AUD-7	-	AUD-7c split of privacy-controls-internals.md	AUD-7: built, counts measured
+developer-guide/privacy-admin-api.md	developer-guide	Developers	111	963	4	0	18	new	-	new	-	AUD-7	-	AUD-7c split of privacy-controls-internals.md	AUD-7: built, counts measured

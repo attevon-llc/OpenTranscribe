@@ -13,6 +13,7 @@ import logging
 import threading
 import time
 import uuid as uuid_pkg
+from collections.abc import AsyncIterator
 from datetime import UTC
 from datetime import datetime
 
@@ -465,7 +466,7 @@ def _streaming_response(kwargs: dict, user_id: int) -> StreamingResponse:
     # Two aborted generations then locked the user out of chat entirely.
     kwargs["on_teardown"] = _release_once
 
-    async def guarded():
+    async def guarded() -> AsyncIterator[str]:
         # A stream may outlive the slot's leak window (a long reasoning answer); re-stamp
         # it while it is alive so the prune in acquire_stream_slot never frees it early.
         # Keepalive frames arrive during long silences, so this runs throughout.
@@ -495,7 +496,7 @@ def send_message(
     body: MessageCreate,
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
-):
+) -> StreamingResponse:
     """Send a message and stream the assistant's reply as SSE.
 
     Frames: ``start``, ``status``, ``sources``, ``delta``, ``usage``, ``done``,
@@ -524,7 +525,7 @@ def regenerate(
     conversation_uuid: str,
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
-):
+) -> StreamingResponse:
     """Re-answer the last user message, superseding the previous reply."""
     # A plain `def` for the reason given in send_message.
     conversation = get_owned_conversation(db, ctx, conversation_uuid)
@@ -569,7 +570,7 @@ def edit_message(
     body: MessageEdit,
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
-):
+) -> StreamingResponse:
     """Rewrite one of your questions and re-answer from there.
 
     A conversation is a chain: changing an earlier question invalidates every

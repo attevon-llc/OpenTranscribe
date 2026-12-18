@@ -1,5 +1,4 @@
-"""
-Files API module - refactored for modularity.
+"""Files API module - refactored for modularity.
 
 This module contains the refactored files endpoint split into modular components:
 - upload.py: File upload functionality
@@ -132,7 +131,7 @@ async def upload_media_file(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> JSONResponse:
-    """Upload a media file for transcription"""
+    """Upload a media file for transcription."""
     current_user = ctx.user
     # The legal processing gate, before the upload is stored. The caller owns the file.
     await run_in_threadpool(
@@ -167,7 +166,7 @@ async def upload_media_file(
     try:
         from app.services.system.redis_cache_service import redis_cache
 
-        redis_cache.invalidate_user_files(user_id)
+        await run_in_threadpool(redis_cache.invalidate_user_files, user_id)
     except RedisError as e:
         logger.warning(f"Cache invalidation failed (non-critical): {e}", exc_info=True)
 
@@ -198,7 +197,7 @@ def update_transcript_segment(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> TranscriptSegment:
-    """Update a specific transcript segment"""
+    """Update a specific transcript segment."""
     from .crud import update_single_transcript_segment
 
     # Update the transcript segment (tenant-gated via ctx.org_id)
@@ -226,7 +225,7 @@ def reprocess_media_file(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> MediaFile:
-    """Reprocess a media file for transcription with optional settings"""
+    """Reprocess a media file for transcription with optional settings."""
     stages: list[str] = list(reprocess_request.stages) if reprocess_request else []
     disable_diarization = bool(reprocess_request and reprocess_request.disable_diarization)
     whisper_model = require_servable_whisper_model(
@@ -251,7 +250,7 @@ def reprocess_media_file(
 
 
 def _clear_derived_cache(file_id: int, filename: str) -> None:
-    """Drop a file's regenerable derived cache. **Touches no database session.**
+    """Drop a file's regenerable derived cache, touching no database session.
 
     Deliberately module-level rather than inline in the handler below: five
     MinIO deletes plus the bucket check in ``VideoProcessingService.__init__``
@@ -276,7 +275,7 @@ def clear_video_cache(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> None:
-    """Clear cached processed videos for a file (e.g., after speaker name updates)"""
+    """Clear cached processed videos for a file (e.g., after speaker name updates)."""
     # Authorization runs OUTSIDE the try: get_media_file_by_uuid raises HTTPException
     # 403/404, and a broad `except Exception` around it re-wrapped that as a 500 — hiding
     # the authz result — then referenced the still-unassigned `file_id` in its own log

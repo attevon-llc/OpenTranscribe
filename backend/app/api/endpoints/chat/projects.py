@@ -62,6 +62,7 @@ def get_owned_project(db: Session, uuid: str, ctx: RequestContext) -> ChatProjec
 
 
 def to_project_summary(project: ChatProject, conversation_count: int = 0) -> ProjectSummary:
+    """Build the list-view summary of a chat project."""
     return ProjectSummary(
         uuid=str(project.uuid),
         name=project.name,
@@ -74,6 +75,7 @@ def to_project_summary(project: ChatProject, conversation_count: int = 0) -> Pro
 
 
 def to_project_detail(db: Session, project: ChatProject) -> ProjectDetail:
+    """Build the full detail view of a chat project."""
     count = conversation_counts(db, [int(project.id)]).get(int(project.id), 0)
     llm_uuid: str | None = None
     if project.llm_config_id is not None:

@@ -157,6 +157,7 @@ def get_grant(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> SupportGrantOut:
+    """Return one support-access grant."""
     grant = _require_grant(db, grant_uuid)
     if not _visible_to_staff(grant, current_user):
         raise _not_found()
@@ -171,6 +172,7 @@ def get_grant_uses(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> UsePage:
+    """List the recorded uses of one support-access grant."""
     grant = _require_grant(db, grant_uuid)
     if not _visible_to_staff(grant, current_user):
         raise _not_found()
@@ -225,6 +227,7 @@ def list_org_grants(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> GrantPage:
+    """List the support-access grants requested against the caller's organization."""
     where = [SupportAccessGrant.organization_id == ctx.org_id]
     return list_grants(db, where=where, status_filter=status_filter, limit=limit, cursor=cursor)
 
@@ -237,6 +240,7 @@ def list_org_grant_uses(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> UsePage:
+    """List the recorded uses of one of the organization's support-access grants."""
     return list_uses(db, _org_grant(db, grant_uuid, ctx), limit=limit, cursor=cursor)
 
 
@@ -247,6 +251,7 @@ def approve_org_grant(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> SupportGrantOut:
+    """Approve a pending support-access grant as an organization admin."""
     grant = _org_grant(db, grant_uuid, ctx)
     minutes = body.duration_minutes if body else None
     return to_out(
@@ -261,6 +266,7 @@ def deny_org_grant(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> SupportGrantOut:
+    """Deny a pending support-access grant as an organization admin."""
     grant = _org_grant(db, grant_uuid, ctx)
     note = body.note if body else None
     return to_out(db, lifecycle.deny(db, ctx.user, grant, org_route=True, note=note))
@@ -284,6 +290,7 @@ def list_my_workspace_grants(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ) -> GrantPage:
+    """List the support-access grants requested against the caller's own workspace."""
     where = [SupportAccessGrant.subject_user_id == current_user.id]
     return list_grants(db, where=where, status_filter=status_filter, limit=limit, cursor=cursor)
 
@@ -296,6 +303,7 @@ def list_my_workspace_grant_uses(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ) -> UsePage:
+    """List the recorded uses of one grant on the caller's own workspace."""
     return list_uses(db, _my_grant(db, grant_uuid, current_user), limit=limit, cursor=cursor)
 
 
@@ -306,6 +314,7 @@ def approve_my_workspace_grant(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ) -> SupportGrantOut:
+    """Approve a pending support-access grant on the caller's own workspace."""
     grant = _my_grant(db, grant_uuid, current_user)
     minutes = body.duration_minutes if body else None
     return to_out(
@@ -320,6 +329,7 @@ def deny_my_workspace_grant(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ) -> SupportGrantOut:
+    """Deny a pending support-access grant on the caller's own workspace."""
     grant = _my_grant(db, grant_uuid, current_user)
     note = body.note if body else None
     return to_out(db, lifecycle.deny(db, current_user, grant, org_route=False, note=note))

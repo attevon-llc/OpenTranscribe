@@ -39,8 +39,7 @@ router = APIRouter()
 
 
 def _cleanup_orphaned_speaker(db: Session, speaker_id: int) -> tuple[bool, list[dict]]:
-    """
-    Delete a speaker if it has no remaining segments.
+    """Delete a speaker if it has no remaining segments.
 
     This is called after a segment is reassigned to clean up speakers
     that are no longer used. This keeps the speaker list clean and
@@ -88,8 +87,7 @@ def _get_new_speaker_id(
     *,
     bypass: PlatformBypass = PlatformBypass.none(),
 ) -> int | None:
-    """
-    Resolve and validate the new speaker ID from the update request.
+    """Resolve and validate the new speaker ID from the update request.
 
     Args:
         db: Database session
@@ -98,6 +96,7 @@ def _get_new_speaker_id(
         current_user: Currently authenticated user
         organization_id: Active org id, None for personal, or UNSCOPED (legacy) —
             tenant-gates the shared-editor permission resolution.
+        bypass: Whether the caller may see across tenant scope.
 
     Returns:
         The speaker ID if valid, None if unassigning
@@ -151,8 +150,7 @@ def _handle_speaker_change(
     media_file_uuid: str | None = None,
     user_id: int | None = None,
 ) -> list[dict]:
-    """
-    Handle side effects of speaker assignment change.
+    """Handle side effects of speaker assignment change.
 
     Cleans up orphaned speakers, queues an analytics refresh, and dispatches
     a background task to update speaker embeddings.
@@ -255,8 +253,7 @@ def update_segment_speaker(
     *,
     request: Request,
 ) -> TranscriptSegmentSchema:
-    """
-    Update the speaker assignment for a transcript segment.
+    """Update the speaker assignment for a transcript segment.
 
     This endpoint allows users to reassign a transcript segment to a different speaker
     or unassign it completely. The segment must belong to a media file owned by the user.
@@ -266,6 +263,8 @@ def update_segment_speaker(
         update: SegmentSpeakerUpdate containing the new speaker UUID (or null)
         db: Database session
         current_user: Currently authenticated user
+        ctx: Request context (user, tenant and role).
+        request: The incoming request.
 
     Returns:
         Updated TranscriptSegment with speaker information

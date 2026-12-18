@@ -424,8 +424,7 @@ def get_optional_current_user(
 def get_current_admin_user(
     current_user: User = Depends(get_current_active_user),
 ) -> User:
-    """
-    Check if the current user is an admin or super_admin.
+    """Check if the current user is an admin or super_admin.
 
     Chains through ``get_current_active_user`` so the account-lifecycle gate
     applies here too — depending straight on ``get_current_user`` meant an admin
@@ -443,8 +442,7 @@ def get_current_admin_user(
 def get_current_active_superuser(
     current_user: User = Depends(get_current_active_user),
 ) -> User:
-    """
-    Check if the current user is a platform super_admin.
+    """Check if the current user is a platform super_admin.
 
     role is the authorization source of truth; is_superuser is its derived
     mirror (role == super_admin). We gate on role so this stays consistent

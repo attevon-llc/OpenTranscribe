@@ -44,9 +44,7 @@ def fix_all_inconsistent_files(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> Any:
-    """
-    Attempt to fix all media files with inconsistent state
-    """
+    """Attempt to fix all media files with inconsistent state."""
     try:
         inconsistent_files = task_detection_service.identify_inconsistent_media_files(db)
         if not inconsistent_files:
@@ -89,8 +87,7 @@ def retry_file_processing(
     current_user: User = Depends(get_current_active_user),  # Any user can retry their own files
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    Retry processing for a file that failed or got stuck
+    """Retry processing for a file that failed or got stuck.
 
     Dispatches inline rather than via ``background_tasks.add_task`` — a response built
     before the background task runs can never reflect its outcome (issue #906). Mirrors

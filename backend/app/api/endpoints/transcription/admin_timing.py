@@ -142,24 +142,23 @@ def list_recent_timings_summary(
     """
     rows = list_recent_timing_rows(db, limit)
     file_uuids, user_uuids = timing_public_ids(db, rows)
-    items = []
-    for r in rows:
-        items.append(
-            {
-                "task_id": r.task_id,
-                "file_uuid": file_uuids.get(r.file_id),
-                "user_uuid": user_uuids.get(r.user_id) if r.user_id is not None else None,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
-                "audio_duration_s": r.audio_duration_s,
-                "file_size_bytes": r.file_size_bytes,
-                "whisper_model": r.whisper_model,
-                "asr_provider": r.asr_provider,
-                "http_flow": r.http_flow,
-                "user_perceived_duration_ms": r.user_perceived_duration_ms,
-                "fully_indexed_duration_ms": r.fully_indexed_duration_ms,
-                "cpu_worker_cold": r.cpu_worker_cold,
-                "gpu_worker_cold": r.gpu_worker_cold,
-                "concurrent_files_at_dispatch": r.concurrent_files_at_dispatch,
-            }
-        )
+    items = [
+        {
+            "task_id": r.task_id,
+            "file_uuid": file_uuids.get(r.file_id),
+            "user_uuid": user_uuids.get(r.user_id) if r.user_id is not None else None,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "audio_duration_s": r.audio_duration_s,
+            "file_size_bytes": r.file_size_bytes,
+            "whisper_model": r.whisper_model,
+            "asr_provider": r.asr_provider,
+            "http_flow": r.http_flow,
+            "user_perceived_duration_ms": r.user_perceived_duration_ms,
+            "fully_indexed_duration_ms": r.fully_indexed_duration_ms,
+            "cpu_worker_cold": r.cpu_worker_cold,
+            "gpu_worker_cold": r.gpu_worker_cold,
+            "concurrent_files_at_dispatch": r.concurrent_files_at_dispatch,
+        }
+        for r in rows
+    ]
     return {"count": len(items), "items": items}

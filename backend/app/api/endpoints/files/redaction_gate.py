@@ -53,6 +53,11 @@ def _resolve_redaction_for_request(
             ``resolve_effective_config`` takes a strict ``int | None`` — never
             the sentinel itself (#988). The one production caller always passes
             the request's own ``ctx.org_id`` instead.
+        bypass: Whether the caller may see across tenant scope.
+        current_user: The authenticated user.
+        db: Database session.
+        db_file: The media file row.
+        redact: Redaction mode requested by the caller.
 
     Raises:
         HTTPException: 503 when the redaction policy cannot be resolved.

@@ -84,6 +84,8 @@ def update_auth_mail_designation(
     Args:
         request: Used for the audited source IP / user agent.
         body: ``config_uuid`` of an existing, enabled config; empty clears it.
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         The resulting designation.

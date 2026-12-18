@@ -85,8 +85,7 @@ def get_organization_context(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> OrganizationContextSettings:
-    """
-    Get user's organization context settings.
+    """Get user's organization context settings.
 
     Returns settings with defaults for any values not customized by the user.
 
@@ -104,13 +103,14 @@ def update_organization_context(
     settings_data: OrganizationContextUpdate,
     current_user: models.User = Depends(get_current_active_user),
 ) -> OrganizationContextSettings:
-    """
-    Update user's organization context settings.
+    """Update user's organization context settings.
 
     Validates input and updates only the provided fields.
 
     Args:
         settings_data: OrganizationContextUpdate with optional fields
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated OrganizationContextSettings with all current values
@@ -152,8 +152,7 @@ def reset_organization_context(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Reset user's organization context settings to defaults.
+    """Reset user's organization context settings to defaults.
 
     Deletes all user-specific organization context settings from the database.
 

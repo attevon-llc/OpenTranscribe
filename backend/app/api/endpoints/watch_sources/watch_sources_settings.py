@@ -1,5 +1,7 @@
-"""Watch-source routes that are not about one source: feature flags, the local folder picker,
-the multipart-regex tester, and the DB-backed global settings (super_admin).
+"""Watch-source routes that are not about one source.
+
+Feature flags, the local folder picker, the multipart-regex tester, and the DB-backed global
+settings (super_admin).
 
 Static paths, registered on the parent router before ``/{source_uuid}``.
 """

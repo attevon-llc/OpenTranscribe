@@ -204,7 +204,7 @@ def test_the_chunk_path_over_discloses_a_digest():
     with (
         patch("app.services.redaction.config.resolve_effective_config", return_value=_cfg()),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=lambda text, *_a, **_k: (text, []),
         ),
     ):
@@ -230,7 +230,7 @@ def test_the_digest_path_returns_only_the_digest_sentences():
     with (
         patch("app.services.redaction.config.resolve_effective_config", return_value=_cfg()),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=lambda text, *_a, **_k: (text, []),
         ),
     ):
@@ -345,7 +345,7 @@ def test_mask_digests_end_to_end_never_quotes_the_other_speaker():
     with (
         patch("app.services.redaction.config.resolve_effective_config", return_value=_cfg()),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=lambda text, *_a, **_k: (text, []),
         ),
     ):
@@ -374,7 +374,7 @@ def test_an_unset_speaker_filter_reproduces_the_pre_w23_behaviour_exactly():
     with (
         patch("app.services.redaction.config.resolve_effective_config", return_value=_cfg()),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=lambda text, *_a, **_k: (text, []),
         ),
     ):
@@ -422,7 +422,7 @@ def test_one_unmaskable_sentence_does_not_discard_the_others():
     with (
         patch("app.services.redaction.config.resolve_effective_config", return_value=_cfg()),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=lambda text, *_a, **_k: (text, []),
         ),
     ):
@@ -471,7 +471,7 @@ def test_the_inline_fallback_withholds_a_section_on_a_swallowed_detector_failure
             side_effect=_detect,
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=lambda text, *_a, **_k: (text, []),
         ),
     ):
@@ -510,7 +510,7 @@ def test_the_per_sentence_path_needs_no_detector_at_all():
             side_effect=_record_detect_call,
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             side_effect=lambda text, *_a, **_k: (text, []),
         ),
     ):
@@ -579,7 +579,7 @@ def test_the_digest_inline_fallback_runs_with_no_db_session_open():
             side_effect=_detect,
         ),
         patch(
-            "app.services.redaction.service.RedactionService.mask_segment",
+            "app.services.redaction.read_mask.mask_segment",
             return_value=("[MASKED]", []),
         ),
     ):

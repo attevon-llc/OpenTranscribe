@@ -1,7 +1,7 @@
 """One definition of "may this account use a local password?".
 
 The rule used to exist twice — in ``direct_auth._validate_user_can_authenticate``
-(raw SQL path) and in ``core.security.authenticate_user`` (ORM path) — and the
+(raw SQL path) and in ``auth.local_login.authenticate_user`` (ORM path) — and the
 two disagreed. Only the former hard-blocked LDAP. ``_authenticate_local_user``
 tries the raw path first and then *falls through* to the ORM path, so an LDAP
 account with ``allow_local_fallback`` set authenticated against a local bcrypt
@@ -72,8 +72,8 @@ class TestBothCallSitesDelegate:
         assert '("pki", "oidc")' not in source
 
     def test_orm_path_delegates(self):
-        from app.core import security
+        from app.auth import local_login
 
-        source = inspect.getsource(security.authenticate_user)
+        source = inspect.getsource(local_login.authenticate_user)
         assert "local_password_allowed" in source
         assert 'user.auth_type != "local"' not in source

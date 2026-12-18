@@ -27,7 +27,7 @@ Downgrade
 Drops both indexes.
 
 Revision ID: v523_erasure_ledger_complete_indexes
-Revises: v503_settings_registry
+Revises: v505_drop_model_licence_acceptance_recent_index
 Create Date: 2026-12-18
 """
 
@@ -35,7 +35,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "v523_erasure_ledger_complete_indexes"
-down_revision = "v503_settings_registry"
+down_revision = "v505_drop_model_licence_acceptance_recent_index"
 branch_labels = None
 depends_on = None
 

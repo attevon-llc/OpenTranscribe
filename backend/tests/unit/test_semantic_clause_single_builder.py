@@ -24,11 +24,11 @@ _VOICEPRINTS = "speaker-plane kNN over voiceprints in the speaker indices, not t
 
 #: Module (relative to ``app/``) -> why its ``knn`` is not a transcript semantic leg.
 _SPEAKER_PLANE: dict[str, str] = {
-    "services/opensearch_service/client.py": _VOICEPRINTS,
+    "services/opensearch_service/knn_health.py": _VOICEPRINTS,
     "services/opensearch_service/clusters.py": _VOICEPRINTS,
     "services/opensearch_service/matching.py": _VOICEPRINTS,
     "services/opensearch_service/profiles.py": _VOICEPRINTS,
-    "services/speakers/profile_embedding_service.py": _VOICEPRINTS,
+    "services/speakers/profile_similarity.py": _VOICEPRINTS,
     "services/speakers/similarity_service.py": _VOICEPRINTS,
     "services/speaker_matching/match_storage.py": _VOICEPRINTS,
 }

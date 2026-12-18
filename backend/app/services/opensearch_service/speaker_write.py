@@ -21,8 +21,8 @@ from app.core.embedding_models import get_speaker_index_v5
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
-from app.services.opensearch_service.client import _is_index_corruption_error
 from app.services.opensearch_service.indices import ensure_indices_exist
+from app.services.opensearch_service.knn_health import _is_index_corruption_error
 from app.services.opensearch_service.repair import request_index_selfheal
 from app.services.privacy.consent import has_voiceprint_consent_hooks
 from app.services.privacy.policy import assert_voiceprint_write_allowed

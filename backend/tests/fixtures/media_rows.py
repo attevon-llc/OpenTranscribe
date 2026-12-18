@@ -20,6 +20,7 @@ from app.models.organization import Organization
 from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
 from app.models.watch_source import WatchSource
+from app.models.watch_source import WatchSourceFile
 
 
 def add_organization(db, prefix: str = "org") -> Organization:
@@ -204,3 +205,17 @@ def add_speaker_row(
     db.commit()
     db.refresh(speaker)
     return speaker
+
+
+def add_watch_tracking_row(db, source: WatchSource, filename: str) -> WatchSourceFile:
+    """An ``importing`` tracking row for ``filename`` under ``source``, flushed only."""
+    row = WatchSourceFile(
+        uuid=uuid.uuid4(),
+        watch_source_id=source.id,
+        remote_path=f"/watch/{filename}",
+        filename=filename,
+        status="importing",
+    )
+    db.add(row)
+    db.flush()
+    return row

@@ -30,11 +30,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+#[cfg(test)]
+use cudakit::MATMUL_WORKSPACE_BYTES;
 use cudakit::cudarc::driver::CudaSlice;
-use cudakit::{
-    Epilogue, Library, MATMUL_WORKSPACE_BYTES, Math, Matmul, MatmulCache, MatmulPlan, Operands,
-    Options, Scale,
-};
+use cudakit::{Epilogue, Library, Math, Matmul, MatmulCache, MatmulPlan, Operands, Options, Scale};
 use ot_nn::kernels::NnRuntime;
 use ot_nn::kernels::lstm::{HeadRecurrence, HeadRun, HeadWeights};
 
@@ -48,7 +47,7 @@ use crate::model::VadModel;
 pub const CHUNK_ROWS: usize = 2048;
 
 /// What the engine leases for one device model through its VRAM governor: above
-/// [`SileroCuda::device_bytes`] with room for the module and the plans.
+/// `SileroCuda::device_bytes` with room for the module and the plans.
 pub const DEVICE_LEASE_BYTES: u64 = 64 << 20;
 
 /// The STFT magnitudes of one window, the first product's input width.
@@ -258,8 +257,9 @@ impl SileroCuda {
 
     /// Device memory the model allocates: weights, one chunk's activations, the probabilities,
     /// the states, the exchange words and cuBLASLt's workspace.
+    #[cfg(test)]
     #[must_use]
-    pub fn device_bytes() -> u64 {
+    pub(crate) fn device_bytes() -> u64 {
         let floats = |n: usize| (n * size_of::<f32>()) as u64;
         let widths = [STFT_WIDTH, 512, 128, 64, 128, GATES];
         let weights: usize =

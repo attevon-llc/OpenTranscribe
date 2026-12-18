@@ -1576,15 +1576,6 @@ ot-engine-text::offsets::CodePointIndex::span	1	unused pub items of the engine l
 ot-engine-text::roles::MissingRoles	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-engine-text::roles::RoleSelection::resolve	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-engine-text::tokenize::TokenizeError	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-engine-vad::endpoint::config::EndpointConfig::validate	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-engine-vad::endpoint::endpointer::Tick	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-engine-vad::endpoint::vad_iter::VadIterator::current_sample	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-engine-vad::endpoint::vad_iter::VadIterator::reset	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-engine-vad::frames::VadFrames::frame_range	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-engine-vad::frames::VadFrames::is_empty	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-engine-vad::frames::VadFrames::scanned_samples	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-engine-vad::silero::device::SileroCuda::device_bytes	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-engine-vad::silero::device::SileroGpu	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-nn::kernels::Act	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-nn::kernels::PROFILE	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-nn::kernels::attn::ENTRIES	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them

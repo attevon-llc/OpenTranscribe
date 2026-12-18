@@ -10,4 +10,7 @@ ot-cluster::geometry::ClusterGeometry	1	public-signature: named by the signature
 ot-diart::aggregate::Aggregated	1	public-signature: named by the signature of `DelayedAggregation::aggregate`; rustc private_interfaces rejects pub(crate)
 ot-diart::cluster::LocalMap	1	public-signature: named by the signature of `OnlineClustering::identify` and `OnlineDiarizer::assignment`; rustc private_interfaces rejects pub(crate)
 ot-diart::labels::Centroid	1	public-signature: named by the signature of `Labeller::centroids`; rustc private_interfaces rejects pub(crate)
+ot-engine-vad::endpoint::endpointer::Tick	1	public-signature: named by the signature of `Endpointer::push`; rustc private_interfaces rejects pub(crate)
+ot-engine-vad::frames::VadFrames::is_empty	1	lint-required: clippy::len_without_is_empty requires a pub is_empty beside the pub len other crates call
+ot-engine-vad::silero::device::SileroGpu	1	public-signature: named by the signature of `SileroCuda::model`; rustc private_interfaces rejects pub(crate)
 ot-pii::gliner::decode::DecodedSpan	1	public-signature: named by the signature of `gliner::decode::decode` and `decode::decode`; rustc private_interfaces rejects pub(crate)

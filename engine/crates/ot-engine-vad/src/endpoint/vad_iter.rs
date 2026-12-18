@@ -92,15 +92,6 @@ impl VadIterator {
         }
     }
 
-    /// Back to sample 0 with no speech, as the reference's `reset_states`.
-    pub fn reset(&mut self) {
-        self.triggered = false;
-        self.temp_end = 0;
-        self.current_sample = 0;
-        self.last_speech_end = 0;
-        self.silence_from = 0;
-    }
-
     /// Feeds the probability of the next 512-sample window; returns the event it caused, if any.
     pub fn push(&mut self, probability: f32) -> Option<VadEvent> {
         self.current_sample += self.window;
@@ -135,7 +126,7 @@ impl VadIterator {
 
     /// Samples consumed so far.
     #[must_use]
-    pub fn current_sample(&self) -> u64 {
+    pub(crate) fn current_sample(&self) -> u64 {
         as_sample(self.current_sample)
     }
 

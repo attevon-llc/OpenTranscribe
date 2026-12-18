@@ -21,6 +21,7 @@ from app.services.llm.bedrock_settings import BedrockConnection
 from app.services.llm.bedrock_settings import connection_from_encrypted
 from app.services.llm.bedrock_settings import merge_stored
 from app.services.llm.bedrock_settings import pack_stored
+from app.services.llm.bedrock_settings import public_view_of_row
 from app.services.llm.llm_config_queries import deactivate_other_llm_configs
 from app.services.llm.llm_config_queries import find_own_llm_config
 from app.services.llm.llm_config_queries import llm_config_is_visible
@@ -166,6 +167,9 @@ def _public_views(
     publics = [schemas.UserLLMSettingsPublic.model_validate(c) for c in configs]
     for config, public in zip(configs, publics, strict=True):
         fields = _view_fields(views[config.id])
+        public.aws_region, public.has_aws_credentials = public_view_of_row(
+            config.provider, config.api_key
+        )
         public.egress = fields["egress"]
         public.health = schemas.ConnectionHealthPublic.model_validate(fields["health"])
         public.tasks = fields["tasks"]
@@ -187,6 +191,7 @@ def _enrich_with_owner(
     view: ConnectionView | None = None,
 ) -> dict:
     """Build a UserLLMSettingsPublic-compatible dict with owner attribution."""
+    aws_region, has_aws_credentials = public_view_of_row(config.provider, config.api_key)
     return {
         **(_view_fields(view) if view is not None else {}),
         "uuid": config.uuid,
@@ -203,8 +208,8 @@ def _enrich_with_owner(
         "test_status": config.test_status,
         "test_message": config.test_message,
         "has_api_key": config.has_api_key,
-        "aws_region": config.aws_region,
-        "has_aws_credentials": config.has_aws_credentials,
+        "aws_region": aws_region,
+        "has_aws_credentials": has_aws_credentials,
         "provider_options": config.provider_options,
         "is_shared": config.is_shared,
         "shared_at": config.shared_at,

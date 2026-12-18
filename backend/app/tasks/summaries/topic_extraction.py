@@ -30,7 +30,6 @@ from typing import Any
 from celery.exceptions import Retry
 from kombu.exceptions import OperationalError as BrokerUnavailableError
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
 from app.core.enums import LLMTask
@@ -46,6 +45,7 @@ from app.services.files.post_processing_status import tracks_post_processing
 from app.services.llm.llm_budget import notification_extra
 from app.services.llm.llm_budget import refusal_of
 from app.services.llm.llm_usage import llm_usage_run
+from app.services.notifications.notification_service import send_topic_extraction_notification
 from app.services.redaction.llm_guard import LLMEgress
 from app.services.redaction.llm_guard import RedactionNotReadyError
 from app.services.redaction.llm_guard import defer_for_redaction
@@ -62,36 +62,6 @@ _EXTRACTION_FAILED = "Failed to extract topics from transcript"
 _EXTRACTION_ERROR_CODE = "topic_extraction_failed"
 #: A database error is usually transient (a dropped connection, a pool timeout).
 _DB_RETRY_COUNTDOWN_S = 30
-
-
-def send_topic_extraction_notification(
-    user_id: int,
-    file_id: int,
-    status: str,
-    message: str,
-    suggestion_id: str | None = None,
-    duration_seconds: float | None = None,
-    extra: dict[str, Any] | None = None,
-    db: Session | None = None,
-) -> bool:
-    """Send AI suggestion extraction status notification via WebSocket."""
-    from app.services.notifications.notification_service import send_task_notification
-
-    extra = dict(extra or {})
-    if status == "completed" and suggestion_id:
-        extra["suggestion_id"] = suggestion_id
-    if duration_seconds is not None:
-        extra["duration_seconds"] = duration_seconds
-
-    return send_task_notification(
-        user_id,
-        "topic_extraction_status",
-        status=status,
-        message=message,
-        file_id=file_id,
-        extra=extra,
-        db=db,
-    )
 
 
 def _load_file_context(file_uuid: str) -> dict[str, Any]:

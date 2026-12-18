@@ -18,7 +18,7 @@ scope                                                        slow work formerly 
                                                              ONE ``session_scope``
 ``process_speaker_merge_background``                         voiceprint average, MinIO
                                                              purge, index merge, ditto
-``speakers_profile_workflow._clear_video_cache_for_speaker`` / ``speakers_merge._clear_speaker_video_cache``
+``speakers_profile_workflow._clear_video_cache_for_speaker`` / ``speaker_merge_steps._clear_speaker_video_cache``
                                                              storage client + object
                                                              deletes on the caller's
                                                              session
@@ -64,13 +64,13 @@ from typing import Any
 import pytest
 from sqlalchemy.orm import Session
 
-from app.api.endpoints.speakers import speaker_update as su
-from app.api.endpoints.speakers import speakers_merge as spk_merge
-from app.api.endpoints.speakers import speakers_profile_workflow as spk_workflow
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.speakers import smart_speaker_suggestion_service as smart
+from app.services.speakers import speaker_merge_steps as spk_merge
+from app.services.speakers import speaker_update as su
+from app.services.speakers import speakers_profile_workflow as spk_workflow
 from app.tasks.speakers import speaker_merge_task as smt
 from app.tasks.speakers import speaker_update_task as spt
 from tests.unit._session_lifetime_trackers import ScopeTracker
@@ -86,8 +86,8 @@ _SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
 _KNOWN_RESIDUAL_SCOPES: set[str] = set()
 
 _SPEAKER_PLANE_FILES = (
-    "api/endpoints/speakers/speakers_profile_workflow.py",
-    "api/endpoints/speakers/speaker_update.py",
+    "services/speakers/speakers_profile_workflow.py",
+    "services/speakers/speaker_update.py",
     "tasks/speakers/speaker_update_task.py",
     "tasks/speakers/speaker_merge_task.py",
     "services/speakers/smart_speaker_suggestion_service.py",

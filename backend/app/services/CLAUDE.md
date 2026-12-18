@@ -18,7 +18,7 @@ tasks should stay thin and call in here.
   `stored_category(media_file.error_category)` — never `categorize_error` over stored prose.
   Read edges use `user_message_for` / `error_fields_for`; `scripts/audit-error-disclosure.py`
   (pre-commit) fails on an un-sanitized edge or a prose re-derivation.
-  `tasks/transcription/notifications.py::send_error_notification` is the one chokepoint every
+  `services/notifications/transcription_notifications.py::send_error_notification` is the one chokepoint every
   failure-notification caller routes through.
 - **Search / retrieval** — `search/` (transcript chunks + hybrid/neural; **has its own
   CLAUDE.md** with the critical `cosinesimil` score gotcha), `opensearch_service/` (the
@@ -202,7 +202,7 @@ tasks should stay thin and call in here.
   (`include_quarantined=unavailable_list_exempt(bypass)`); per row: `is_unavailable_for`/
   `is_unavailable(platform_reached=)`; index post-filters: `unavailable_among`; WS twin (#908):
   `is_notification_suppressed*`/`filter_suppressed_file_uuids`, called from
-  `utils/websocket_notify.send_ws_event_for_file`, the required site for any event naming a file.
+  `services/notifications/file_ws_event.send_ws_event_for_file`, the required site for any event naming a file.
   Never filter the flags by hand (`test_file_availability_single_source.py`); erasure/purge must
   not use the rule (`test_erasure_ignores_availability.py`). Re-applied on the async export plane.
 - **Abuse takedown / quarantine** — `takedown_service.py` is where quarantine is SET (facade,

@@ -168,7 +168,7 @@ def _handle_reprocess_action(
     # The single-file endpoint's pipeline-plan refusal (#1228), before anything is cleared:
     # the same decision, reported per file with the plan's fixed sentence.
     from app.api.endpoints.files.reprocess import unrunnable_rerun_code
-    from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
+    from app.core.pipeline_constants import ISSUE_MESSAGES
 
     refused_code = unrunnable_rerun_code(
         db,

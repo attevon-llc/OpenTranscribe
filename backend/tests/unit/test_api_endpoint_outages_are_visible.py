@@ -141,33 +141,6 @@ def test_document_export_guard_redis_outage_logs_traceback_and_proceeds(monkeypa
     assert _traceback_logged(caplog, export.__name__)
 
 
-@pytest.mark.asyncio
-async def test_publish_notification_redis_outage_logs_traceback(monkeypatch, caplog):
-    from app.api import websockets
-
-    class _Down:
-        async def publish(self, *_a):
-            raise RedisError("down")
-
-    monkeypatch.setattr(websockets, "redis_client", _Down())
-    with caplog.at_level(logging.ERROR, logger=websockets.__name__):
-        await websockets.publish_notification(1, "t", {"a": 1})
-    assert _traceback_logged(caplog, websockets.__name__)
-
-
-@pytest.mark.asyncio
-async def test_publish_notification_bug_propagates(monkeypatch):
-    from app.api import websockets
-
-    class _Bug:
-        async def publish(self, *_a):
-            raise AttributeError("bug")
-
-    monkeypatch.setattr(websockets, "redis_client", _Bug())
-    with pytest.raises(AttributeError):
-        await websockets.publish_notification(1, "t", {"a": 1})
-
-
 def test_complete_upload_fingerprint_storage_error_logs_traceback(monkeypatch, caplog):
     from minio.error import S3Error
     from urllib3 import HTTPResponse

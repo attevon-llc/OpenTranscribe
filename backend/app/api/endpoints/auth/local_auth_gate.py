@@ -26,8 +26,8 @@ from fastapi import HTTPException
 from fastapi import status
 from sqlalchemy.orm import Session
 
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_settings import get_auth_settings
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.db.base import get_db
 from app.models.user import User
 

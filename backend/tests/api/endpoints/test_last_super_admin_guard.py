@@ -35,8 +35,8 @@ from fastapi import status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import ROLE_USER
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_USER
 from app.core.security import get_password_hash
 from app.models.user import User
 from tests.conftest import engine
@@ -358,8 +358,8 @@ class TestTheGuardItself:
     """``assert_not_last_super_admin`` in isolation, since three routes rely on it."""
 
     def test_it_refuses_when_the_target_is_the_only_super_admin(self, db_session):
-        from app.auth.roles import ROLE_USER
         from app.core.exceptions import InvalidInputError
+        from app.core.role_names import ROLE_USER
         from app.services.accounts.account_security_service import assert_not_last_super_admin
 
         sole = _make_super_admin(db_session)
@@ -378,7 +378,7 @@ class TestTheGuardItself:
 
     def test_it_permits_the_change_when_another_super_admin_remains(self, db_session):
         """Positive control: the guard must not refuse unconditionally."""
-        from app.auth.roles import ROLE_USER
+        from app.core.role_names import ROLE_USER
         from app.services.accounts.account_security_service import assert_not_last_super_admin
         from tests.helpers import does_not_raise
 

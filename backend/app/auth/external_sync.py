@@ -20,10 +20,10 @@ from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.provider_registry import ExternalIdentity
 from app.auth.roles import ELEVATED_ROLES
-from app.auth.roles import ROLE_ADMIN
 from app.auth.roles import role_implies_superuser
 from app.core.exceptions import AuthenticationError
 from app.core.exceptions import ExternalIdentityLinkRefusedError
+from app.core.role_names import ROLE_ADMIN
 from app.models.user import User
 from app.utils.identity_email import normalize_identity_email
 

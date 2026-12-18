@@ -35,11 +35,11 @@ from app.db.session_utils import session_scope
 from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineBusyError
 from app.services.files import post_processing_status
+from app.services.notifications.file_ws_event import send_ws_event_for_file
 from app.services.speakers.speaker_attribute_settings import SpeakerAttributeFlags
 from app.services.speakers.speaker_gender import GenderVerdict
 from app.services.speakers.speaker_gender import classify_speakers
 from app.services.speakers.speaker_gender import store_verdicts
-from app.utils.websocket_notify import send_ws_event_for_file
 
 if TYPE_CHECKING:
     from redis import Redis

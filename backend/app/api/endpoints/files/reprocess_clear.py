@@ -96,8 +96,8 @@ def clear_selective_data(
 
     ``user_id`` is the person who asked for the reprocess, for the speaker identity history.
     """
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
     from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
 
     # Only the "speaker_llm" branch below writes to it — declared here so the
     # `except` path can safely `discard()` regardless of which branch ran.

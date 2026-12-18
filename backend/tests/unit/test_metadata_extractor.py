@@ -1,4 +1,4 @@
-"""Characterization tests for ``app/tasks/transcription/metadata_extractor.py``.
+"""Characterization tests for ``app/services/media/metadata_extractor.py``.
 
 This module turns the engine's probe fields into the fields the API and chat's
 recorded-date feature treat as ground truth (``MediaFile.creation_date``,
@@ -56,11 +56,11 @@ import datetime
 import pytest
 
 from app.models.media import MediaFile
-from app.tasks.transcription.metadata_extractor import _parse_quicktime_format
-from app.tasks.transcription.metadata_extractor import _try_parse_creation_date_from_fields
-from app.tasks.transcription.metadata_extractor import get_important_metadata
-from app.tasks.transcription.metadata_extractor import parse_media_date
-from app.tasks.transcription.metadata_extractor import update_media_file_metadata
+from app.services.media.metadata_extractor import _parse_quicktime_format
+from app.services.media.metadata_extractor import _try_parse_creation_date_from_fields
+from app.services.media.metadata_extractor import get_important_metadata
+from app.services.media.metadata_extractor import parse_media_date
+from app.services.media.metadata_extractor import update_media_file_metadata
 
 # --- 1. parse_media_date docstring vs. actual behaviour -------------------------
 

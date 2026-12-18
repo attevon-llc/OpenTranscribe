@@ -17,11 +17,6 @@ from typing import Any
 import numpy as np
 from sqlalchemy.orm import Session
 
-from app.api.endpoints.speaker_matching.speaker_match_notify import (
-    send_bulk_update_notification as _send_bulk_update_notification,
-)
-from app.api.endpoints.speakers.speakers_profile_workflow import _update_profile_embedding
-from app.api.endpoints.speakers.speakers_profile_workflow import _voiceprints_enabled
 from app.core.db_overload import reraise_db_overload
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerMatch
@@ -29,16 +24,21 @@ from app.services.access import permission_queries
 from app.services.embeddings.embedding_mode_service import voiceprint_model_id
 from app.services.opensearch_service import get_speaker_embedding
 from app.services.privacy import policy as privacy_policy
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.speaker_matching.speaker_match_errors import SuggestionSyncIncompleteError
+from app.services.speaker_matching.speaker_match_notify import (
+    send_bulk_update_notification as _send_bulk_update_notification,
+)
 from app.services.speakers import speaker_label_queries
 from app.services.speakers import speaker_lookup_queries
 from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
+from app.services.speakers.speakers_profile_workflow import _update_profile_embedding
+from app.services.speakers.speakers_profile_workflow import _voiceprints_enabled
 from app.utils.speaker_identity_detail import ORIGIN_VOICE_MATCH
 from app.utils.speaker_identity_detail import voiceprint_detail
 from app.utils.speaker_identity_source import record_machine_identity
 from app.utils.speaker_identity_source import record_suggestion
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 logger = logging.getLogger(__name__)
 

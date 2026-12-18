@@ -32,7 +32,7 @@ AVERAGES_ONE_FILE = {
 #: Averages something that is not a stored voiceprint, or reaches one only through a caller that
 #: excludes. Empty today; kept as the place a reason goes rather than a silent skip.
 NOT_VOICEPRINT_AVERAGING: dict[str, str] = {
-    "api/endpoints/speakers/speakers_merge.py": "_merge_speaker_embeddings averages two speakers; its only "
+    "services/speakers/speaker_merge_steps.py": "_merge_speaker_embeddings averages two speakers; its only "
     "caller, tasks/speaker_merge_task.process_speaker_merge_background, skips it when either "
     "file is declined (asserted below)",
 }
@@ -87,7 +87,7 @@ def test_the_scan_finds_the_known_averagers():
     assert "services/speakers/profile_embedding_service.py" in found
     assert "services/clustering/centroids.py" in found
     assert "tasks/embedding_migration_v4_finalize.py" in found
-    assert "api/endpoints/speakers/speakers_merge.py" in found
+    assert "services/speakers/speaker_merge_steps.py" in found
 
 
 def test_every_cross_file_averager_names_the_exclusion_rule():
@@ -115,7 +115,7 @@ def test_the_known_cross_file_averagers_really_use_it():
         "services/clustering/recluster_profiles.py",
         "services/clustering/similarity.py",
         "tasks/embedding_migration_v4_finalize.py",
-        "tasks/speakers/speaker_merge_task.py",  # the only caller of the speakers_merge.py average
+        "tasks/speakers/speaker_merge_task.py",  # the only caller of the speaker_merge_steps.py average
     ):
         assert _names_helper(rel), rel
 

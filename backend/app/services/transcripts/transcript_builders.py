@@ -14,8 +14,8 @@ from typing import Protocol
 
 from app.core import redaction_defaults
 from app.core.redaction_config import EffectiveRedactionConfig
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.utils.speaker_labels import canonical_speaker_label
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 from app.utils.speaker_stats import tally_by_speaker
 
 logger = logging.getLogger(__name__)

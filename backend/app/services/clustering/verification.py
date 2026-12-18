@@ -15,6 +15,7 @@ from app.models.speaker import SpeakerProfile
 from app.services.access.permission_service import org_scope_pred
 from app.services.clustering.queries import unverified_speakers_page
 from app.services.holds.hold_guard import hold_states
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.privacy.redact_view import hides_voiceprint_suggestion
 from app.services.privacy.redact_view import redact_speaker_rows
 from app.services.speakers.speaker_cleanup import SpeakerImpact
@@ -33,7 +34,6 @@ from app.utils.speaker_identity_detail import ORIGIN_TYPED
 from app.utils.speaker_identity_source import after_skip
 from app.utils.speaker_identity_source import mark_review_skipped
 from app.utils.speaker_identity_source import record_human_identity
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 if TYPE_CHECKING:
     from app.services.clustering.speaker_clustering_service import SpeakerClusteringService

@@ -287,7 +287,7 @@ def _handle_speaker_labeling_workflow(
     db.refresh(speaker)
 
     # Then trigger retroactive matching for all other speakers
-    from app.api.endpoints.speakers.speaker_update import trigger_retroactive_matching
+    from app.services.speakers.speaker_update import trigger_retroactive_matching
 
     return trigger_retroactive_matching(speaker, db)
 

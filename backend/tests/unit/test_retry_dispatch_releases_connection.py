@@ -116,11 +116,12 @@ def test_a_transient_engine_failure_dispatches_its_retry_on_a_two_connection_poo
 
     install_fake_redis(monkeypatch)
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_progress_notification",
+        "app.services.notifications.transcription_notifications.send_progress_notification",
         lambda *_a, **_kw: None,
     )
     monkeypatch.setattr(
-        "app.tasks.transcription.notifications.send_error_notification", lambda *_a: None
+        "app.services.notifications.transcription_notifications.send_error_notification",
+        lambda *_a: None,
     )
     file_id, task_id = failed_run
     held_at_dispatch: list[int] = []

@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import InvalidInputError
 from app.core.exceptions import ResourceNotFoundError
 from app.services.privacy.redact_view import PrivacyView
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade.repository import review_display as display
 from app.services.voiceprint_upgrade.repository.review_display import ReviewDisplayRow
@@ -36,7 +37,6 @@ from app.services.voiceprint_upgrade.vocab import ReviewNote
 from app.services.voiceprint_upgrade.vocab import ReviewReason
 from app.utils.speaker_identity_source import hides_link
 from app.utils.speaker_identity_source import hides_name
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 from app.utils.speaker_name_rules import is_assigned_speaker_name
 
 PAGE_DEFAULT = 25

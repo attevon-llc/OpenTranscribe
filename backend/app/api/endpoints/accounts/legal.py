@@ -21,8 +21,8 @@ from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.db.base import get_db
 from app.legal import acceptance
 from app.legal import registry

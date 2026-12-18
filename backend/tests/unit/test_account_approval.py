@@ -259,7 +259,7 @@ class TestTheBootstrapAdminIsNeverHeld:
         assert "approval_status=APPROVAL_APPROVED" in source
 
     def test_the_live_bootstrap_admin_is_approved(self, db_session):
-        from app.auth.roles import ROLE_SUPER_ADMIN
+        from app.core.role_names import ROLE_SUPER_ADMIN
 
         held = (
             db_session.query(User)

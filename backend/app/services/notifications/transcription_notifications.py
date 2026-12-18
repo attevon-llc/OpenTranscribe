@@ -11,7 +11,7 @@ from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.files.file_progress import clear_frame
 from app.services.files.file_progress import store_frame
-from app.utils.websocket_notify import send_ws_event_for_file
+from app.services.notifications.file_ws_event import send_ws_event_for_file
 
 logger = logging.getLogger(__name__)
 

@@ -595,8 +595,8 @@ def _probed(duration: float):
 
 def test_tier_b_probes_minio_when_metadata_has_no_duration(monkeypatch, db_session, normal_user):
     """No usable metadata Duration -> the MinIO object is re-probed in the engine."""
+    import app.services.media.probe_metadata as probe_metadata
     import app.services.storage.minio_service as minio_service
-    import app.tasks.transcription.probe_metadata as probe_metadata
 
     monkeypatch.setattr(
         minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"
@@ -619,8 +619,8 @@ def test_unrecoverable_leaves_duration_untouched_and_labels_it_transcript_extent
     monkeypatch, db_session, normal_user
 ):
     """When neither tier produces a duration, the row is labelled honestly, not silently skipped."""
+    import app.services.media.probe_metadata as probe_metadata
     import app.services.storage.minio_service as minio_service
-    import app.tasks.transcription.probe_metadata as probe_metadata
 
     monkeypatch.setattr(
         minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"

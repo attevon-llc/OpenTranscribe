@@ -47,10 +47,10 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.roles import ELEVATED_ROLES
-from app.auth.roles import ROLE_ADMIN
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
+from app.core.role_names import ROLE_ADMIN
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_USER
 from app.models.group import MAPPING_SOURCE_LDAP
 from app.models.group import MAPPING_SOURCES
 from app.models.group import MEMBERSHIP_SOURCES_PROTECTED

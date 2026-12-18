@@ -29,8 +29,8 @@ from app.api.rate_limit import limiter
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.roles import ELEVATED_ROLES
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_types import AUTH_TYPE_LOCAL
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.db.base import get_db
 from app.models.invitation import UserInvitation
 from app.models.user import User

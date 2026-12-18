@@ -27,9 +27,9 @@ from app.services.files.file_route_queries import get_segment_with_speaker
 from app.services.ingest_artifacts.recorded_date_service import set_manual_date
 from app.services.opensearch_service import update_transcript_title
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.privacy.redact_view import redact_speaker_rows
 from app.utils.speaker_labels import canonical_speaker_label
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 from app.utils.time_format import format_timestamp_simple as format_timestamp
 
 from .segment_edit_guard import refuse_masked_text_write

@@ -44,6 +44,7 @@ from sqlalchemy import select
 from sqlalchemy import text
 
 from app.models.media import MediaFile
+from app.models.media import Task
 from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.files import file_owner_queries
@@ -52,6 +53,7 @@ from app.services.jobs import task_endpoint_queries as teq
 from app.services.jobs.task_list_query import TaskListFilters
 from app.services.jobs.task_list_query import list_task_page
 from app.services.jobs.task_list_query import visible_files_query
+from app.services.transcription import cancelled_run_queries as crq
 from app.services.transcripts import transcript_segment_queries as tsq
 from tests.query_budget import count_at_two_sizes
 
@@ -473,3 +475,37 @@ def test_a_problem_list_is_capped(seed_session, seed_handle):
     times = [r.upload_time for r in rows]
     assert None not in times
     assert times == sorted((t for t in times if t is not None), reverse=True)
+
+
+def test_a_files_transcript_presence_is_an_index_probe_on_its_segments(seed_session, seed_handle):
+    db = seed_session
+    with_segments = int(
+        _one(db, "SELECT media_file_id FROM transcript_segment ORDER BY id LIMIT 1")
+    )
+    without = int(
+        _one(
+            db,
+            "SELECT id FROM media_file m WHERE NOT EXISTS "
+            "(SELECT 1 FROM transcript_segment t WHERE t.media_file_id = m.id) ORDER BY id LIMIT 1",
+        )
+    )
+    led_by = indexes_led_by(db, "transcript_segment", "media_file_id")
+
+    assert tsq.file_has_transcript(db, with_segments) is True
+    assert tsq.file_has_transcript(db, without) is False
+    assert tsq.files_with_transcript(db, [with_segments, without]) == {with_segments}
+    _point(db, lambda: tsq.file_has_transcript(db, with_segments), led_by)
+    plan = _plan(db, lambda: tsq.files_with_transcript(db, [with_segments, without]))
+    _reads_one_of(plan, led_by)
+
+
+def test_cancelling_a_run_reads_its_task_row_by_primary_key(seed_session, seed_handle):
+    db, h = seed_session, seed_handle
+    me = db.get(User, h["big_a"])
+    assert me is not None
+    task_id = f"plan-lib-transcription-{_a_file_of(db, me.id)}"
+
+    _point(db, lambda: crq.mark_task_cancelled(db, task_id), indexes_led_by(db, "task", "id"))
+    row = db.get(Task, task_id)
+    assert row is not None
+    assert (row.status, row.error_message) == ("failed", crq.CANCELLED_BY_USER)

@@ -25,9 +25,9 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
-from app.auth.roles import ROLE_USER
 from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_LOCAL
+from app.core.role_names import ROLE_USER
 from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.user import User

@@ -22,12 +22,12 @@ from app.auth.password_history import add_password_to_history
 from app.auth.password_history import check_password_against_history
 from app.auth.password_policy import password_policy
 from app.auth.refusal_audit import audit_user_update_refusal
-from app.auth.roles import ROLE_SUPER_ADMIN
-from app.auth.roles import ROLE_USER
-from app.auth.roles import VALID_ROLES
 from app.auth.roles import role_implies_superuser
 from app.auth.service_accounts import SERVICE_ACCOUNT_EDITABLE_FIELDS
 from app.auth.service_accounts import refuse_service_account_target
+from app.core.role_names import ROLE_SUPER_ADMIN
+from app.core.role_names import ROLE_USER
+from app.core.role_names import VALID_ROLES
 from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.user import User

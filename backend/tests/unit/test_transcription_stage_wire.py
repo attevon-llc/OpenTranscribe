@@ -21,7 +21,7 @@ import pytest
 
 from app.core.enums import FileStatus
 from app.core.enums import TranscriptionStage
-from app.tasks.transcription import notifications as notif
+from app.services.notifications import transcription_notifications as notif
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _APP = _BACKEND / "app"

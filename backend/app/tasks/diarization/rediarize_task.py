@@ -218,7 +218,7 @@ def _start(file_uuid: str, task_id: str, engine: str) -> dict:
 
     if engine == "local" and str(settings.DEPLOYMENT_MODE).lower() == "lite":
         from app.core.exceptions import PipelinePlanRefusedError
-        from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
+        from app.core.pipeline_constants import ISSUE_MESSAGES
 
         code = "local_diarization_unavailable"
         raise PipelinePlanRefusedError(code, ISSUE_MESSAGES[code])
@@ -487,7 +487,7 @@ def _finish(
                 success=True,
             )
 
-    from app.tasks.transcription.notifications import send_completion_notification
+    from app.services.notifications.transcription_notifications import send_completion_notification
 
     send_completion_notification(meta["user_id"], file_id)
 
@@ -499,7 +499,7 @@ def _dispatch_downstream(
     user_id: int | None = None,
 ) -> None:
     """Dispatch downstream tasks by stage name after rediarization completes."""
-    from app.api.endpoints.files.reprocess_dispatch import dispatch_task_by_name
+    from app.services.transcription.stage_dispatch import dispatch_task_by_name
 
     for stage in downstream_tasks:
         try:
@@ -620,7 +620,9 @@ def rediarize_task(
         logger.info(
             "Starting post-stage speaker detection for file %s (engine=%s)", file_uuid, engine
         )
-        from app.tasks.transcription.notifications import send_progress_notification
+        from app.services.notifications.transcription_notifications import (
+            send_progress_notification,
+        )
 
         send_progress_notification(
             user_id, file_id, 0.05, "Starting speaker detection", stage=TranscriptionStage.DIARIZE

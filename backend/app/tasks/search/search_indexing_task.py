@@ -53,8 +53,8 @@ def resolve_chunk_speaker_name(speaker: Any, *, voiceprint_names: bool) -> str:
         The canonical display label. Never the bare ``"Unknown"`` this writer
         used to emit for an unattributed segment.
     """
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
     from app.utils.speaker_labels import canonical_speaker_label
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
 
     if speaker is None:
         return canonical_speaker_label(None)

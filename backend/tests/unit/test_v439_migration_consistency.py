@@ -19,7 +19,7 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from app.utils.speaker_labels import canonical_speaker_label_for_row
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker

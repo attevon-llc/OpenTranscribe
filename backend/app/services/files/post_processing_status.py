@@ -144,7 +144,7 @@ def _fmt(ts: float) -> str:
 
 
 def _publish(ref: FileRef, payload: dict[str, Any], db: Session | None = None) -> bool:
-    from app.utils.websocket_notify import send_ws_event_for_file
+    from app.services.notifications.file_ws_event import send_ws_event_for_file
 
     return send_ws_event_for_file(
         ref.owner_id, NOTIFICATION_TYPE_POST_PROCESSING_STATUS, payload, file_id=ref.id, db=db

@@ -16,8 +16,8 @@ import pytest
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.api.endpoints.speakers import speakers_profile_workflow as spk
 from app.models.speaker import Speaker
+from app.services.speakers import speakers_profile_workflow as spk
 from app.tasks.speakers import speaker_update_task as spt
 
 
@@ -47,7 +47,7 @@ def task_env(monkeypatch):
     monkeypatch.setattr(spk, "_push_speaker_profile_info", lambda *a, **k: None)
     monkeypatch.setattr(spk, "_clear_video_cache_for_speaker", recorded["cache"].append)
     monkeypatch.setattr(
-        "app.utils.websocket_notify.send_ws_event_for_file",
+        "app.services.notifications.file_ws_event.send_ws_event_for_file",
         lambda user_id, event, data, file_uuid: recorded["ws"].append((event, data)),
     )
     return recorded

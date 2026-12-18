@@ -28,6 +28,7 @@ from app.core.task_liveness import mark_queued
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
+from app.services.jobs.task_endpoint_queries import file_status_counts
 from app.services.transcription.pipeline_plan import PipelinePlan
 from app.services.transcription.transcription_fairness import over_fair_share
 from app.utils.task_utils import create_task_record
@@ -43,6 +44,12 @@ from .pipeline_error import on_pipeline_error
 from .requested_options import resolve_dispatch_options
 
 logger = logging.getLogger(__name__)
+
+
+def _count_processing_files() -> int:
+    """Files in ``PROCESSING`` right now, for the benchmark snapshot taken at dispatch."""
+    with session_scope() as db:
+        return int(file_status_counts(db).processing)
 
 
 def _plan_for_dispatch(
@@ -141,7 +148,7 @@ def _mark_dispatch_failed(file_uuid: str, task_id: str, message: str) -> None:
         return
 
     with contextlib.suppress(Exception):
-        from .notifications import send_error_notification
+        from app.services.notifications.transcription_notifications import send_error_notification
 
         send_error_notification(user_id, file_id, truncated)
 
@@ -336,7 +343,7 @@ def dispatch_transcription_pipeline(
     from app.utils import benchmark_timing
 
     benchmark_timing.mark(task_id, "dispatch_timestamp")
-    benchmark_timing.capture_queue_depth(task_id)
+    benchmark_timing.capture_queue_depth(task_id, in_flight_count=_count_processing_files)
 
     # issue #1020: recovery must be able to tell a run waiting for a worker from a lost one.
     mark_queued(task_id)

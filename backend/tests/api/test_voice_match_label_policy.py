@@ -264,7 +264,7 @@ def test_a_name_a_person_gave_is_never_withheld_but_a_verified_voice_match_is(
     db_session, normal_user, world
 ):
     """The suggestion is the voice comparison, whoever verified the speaker; a typed name stays."""
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     world["matched"].verified = True
     db_session.commit()

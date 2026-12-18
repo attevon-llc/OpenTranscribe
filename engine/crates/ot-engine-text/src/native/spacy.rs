@@ -22,12 +22,11 @@ use crate::backend::{ModelInfo, NerOptions, SpanNer, TextSpan};
 pub struct CpuPool {
     free: Mutex<usize>,
     returned: Condvar,
-    size: usize,
 }
 
 /// Threads taken from a [`CpuPool`]; dropping gives them back.
 #[derive(Debug)]
-pub struct Threads<'p> {
+pub(crate) struct Threads<'p> {
     pool: &'p CpuPool,
     n: usize,
 }
@@ -35,7 +34,7 @@ pub struct Threads<'p> {
 impl Threads<'_> {
     /// How many.
     #[must_use]
-    pub fn count(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.n
     }
 }
@@ -59,20 +58,13 @@ impl CpuPool {
         Self {
             free: Mutex::new(size),
             returned: Condvar::new(),
-            size,
         }
-    }
-
-    /// The pool's size.
-    #[must_use]
-    pub fn size(&self) -> usize {
-        self.size
     }
 
     /// `f` over every item on up to `items.len()` threads of the pool (at least one, blocking
     /// until one is free), results in input order. Threads take items in order; a panic in `f`
     /// is the caller's thread's panic, as `std::thread::scope` propagates it.
-    pub fn map<T: Sync, R: Send>(&self, items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    pub(crate) fn map<T: Sync, R: Send>(&self, items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
         let threads = self.take(items.len());
         let slots: Vec<Mutex<Option<R>>> = items.iter().map(|_| Mutex::new(None)).collect();
         let next = AtomicUsize::new(0);
@@ -96,7 +88,7 @@ impl CpuPool {
     }
 
     /// Up to `want` threads (at least one), blocking until one is free.
-    pub fn take(&self, want: usize) -> Threads<'_> {
+    pub(crate) fn take(&self, want: usize) -> Threads<'_> {
         let mut free = self.free.lock().unwrap_or_else(PoisonError::into_inner);
         while *free == 0 {
             free = self
@@ -157,19 +149,19 @@ impl SpacyNlp {
 
     /// spaCy and the analyzer.
     #[must_use]
-    pub fn pipeline(&self) -> &Pipeline {
+    pub(crate) fn pipeline(&self) -> &Pipeline {
         &self.pipeline
     }
 
     /// The pool the calls run on.
     #[must_use]
-    pub fn pool(&self) -> &CpuPool {
+    pub(crate) fn pool(&self) -> &CpuPool {
         &self.pool
     }
 
     /// The model id and revision replies report.
     #[must_use]
-    pub fn info(&self) -> &ModelInfo {
+    pub(crate) fn info(&self) -> &ModelInfo {
         &self.info
     }
 
@@ -178,7 +170,7 @@ impl SpacyNlp {
     /// # Errors
     ///
     /// The first text spaCy refuses or fails on.
-    pub fn pipe(&self, texts: &[String]) -> Result<Vec<Document>, EngineError> {
+    pub(crate) fn pipe(&self, texts: &[String]) -> Result<Vec<Document>, EngineError> {
         let language = self.pipeline.language();
         self.pool
             .map(texts, |t| language.call(t).map_err(|e| status(&e)))
@@ -191,7 +183,7 @@ impl SpacyNlp {
 /// gives no confidence, so every entity scores 1.0 and a threshold up to 1.0 keeps them all;
 /// `flat_ner` always holds (spaCy's entities never overlap) and `multi_label` never applies.
 #[derive(Debug, Clone)]
-pub struct SpacyNer(pub Arc<SpacyNlp>);
+pub(crate) struct SpacyNer(pub Arc<SpacyNlp>);
 
 impl SpanNer for SpacyNer {
     fn model(&self) -> &ModelInfo {

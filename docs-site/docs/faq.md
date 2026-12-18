@@ -73,7 +73,7 @@ The bundled S3 object store (the `minio` service) now runs Silo, a maintained fo
 
 Not the bundled image: it cannot be pulled any more, and the last community release has
 unpatched advisories. You can point OpenTranscribe at your own S3-compatible store with
-`STORAGE_BACKEND=s3` instead. See [Object storage](./operations/object-storage.md#using-your-own-s3).
+`STORAGE_BACKEND=s3` instead. See [Object storage](./operations/s3-permissions.md#using-your-own-s3).
 
 ### Can I run OpenTranscribe offline?
 

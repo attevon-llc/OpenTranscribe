@@ -107,7 +107,7 @@ const movedPages: Array<[string, string]> = [
   ['installation/huggingface-setup', 'installation/docker-compose'],
   ['getting-started/screenshots', 'getting-started/first-transcription'],
   ['features/pipeline-optimization', 'developer-guide/architecture'],
-  ['configuration/embedding-migration', 'operations/upgrading-to-0-7-0'],
+  ['configuration/embedding-migration', 'operations/voiceprint-upgrade'],
   ['features/authentication', 'authentication/overview'],
   ['features/watch-sources', 'user-guide/watch-sources'],
   ['features/document-export', 'user-guide/uploading-files'],

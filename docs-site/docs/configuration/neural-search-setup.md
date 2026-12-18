@@ -43,7 +43,7 @@ Two other arrangements exist:
   ML Commons plugin runs the model on CPU inside the OpenSearch JVM. It adopts a model the cluster
   already has and never downloads one; the model then costs OpenSearch heap (1 GB runs the default
   model, 2 GB every English model), see
-  [Performance Tuning](../operations/performance-tuning.md#opensearch-heap-what-it-is-actually-for).
+  [Performance Tuning](../operations/opensearch-tuning.md#opensearch-heap-what-it-is-actually-for).
 
 ## Available Models
 

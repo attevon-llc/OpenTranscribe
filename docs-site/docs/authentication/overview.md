@@ -300,29 +300,7 @@ those providers an OIDC login will no longer take over a pre-existing local acco
 same address. Use one of the two remedies above.
 :::
 
-## Multi-factor authentication
-
-TOTP per RFC 6238 (Google Authenticator, Authy, Microsoft Authenticator), with one-time backup
-codes.
-
-| Setting | Default |
-|---|---|
-| `mfa_enabled` | `false` |
-| `mfa_required` | `false` |
-| `mfa_required_for_admins` | `false` (administrators must use MFA even when `mfa_required` is off; no effect while `mfa_enabled` is off) |
-| `mfa_issuer_name` | `OpenTranscribe` |
-| `mfa_backup_code_count` | 10 |
-| `mfa_token_expire_minutes` | 5 |
-
-- **`mfa_required` is enforced at the server**, not just in the SPA. A user who has not enrolled
-  receives a short-lived, enrolment-scoped half-token that authorizes only `/mfa/setup` and
-  `/mfa/verify-setup`; completing enrolment issues the session. An API client that ignores the
-  hint gets nothing.
-- **Every token carries a purpose claim and every consumer checks it.** Access, refresh and MFA
-  tokens are signed with the same key, so the claim is the only thing separating them.
-- **PKI and OIDC users bypass local MFA only when they used their native method.** If they fall
-  back to a local password, MFA applies.
-- TOTP codes are single-use; the MFA half-token's JTI is blacklisted after verification.
+Multi-factor authentication: see [Multi-factor authentication](./mfa.md).
 
 ## Password policy, lockout, rate limiting
 
@@ -360,46 +338,7 @@ Settings → Audit Logs (super_admin). Separately, **Settings → Authentication
 changes to the auth configuration itself, read from the `auth_config_audit` table in Postgres —
 including *who* made each change.
 
-## SCIM 2.0 provisioning
-
-For deployments that want their IdP to create, update and deactivate accounts directly (rather
-than relying on JIT provisioning at login), OpenTranscribe exposes a SCIM 2.0 (RFC 7643/7644)
-endpoint at **`/scim/v2`** — mounted at the application root, not under `/api`, because RFC 7644
-§3.1 fixes the base path and every connector appends `/Users` / `/Groups` to it itself.
-
-Authentication is a bearer token (`scim_token`, hashed at rest) issued and revoked by a
-super_admin at **Settings → Authentication → SCIM provisioning** (`/api/admin/scim-tokens`). A SCIM connector
-cannot create or touch a `super_admin`, and cannot write a role; group membership it creates is
-tagged `source='scim'`, which is shielded from directory-sync reconciliation and vice versa.
-
-### Service tokens for API clients
-
-SCIM tokens provision accounts. A program that needs to *use* the API (upload media, read
-transcripts, delete them) authenticates instead with a scoped, expiring, revocable **service
-token** that belongs to a non-person service account. See
-[Service tokens for API clients](./service-tokens.md).
-
-### Filter support
-
-Only `<attribute> eq "<value>"` is implemented (`userName` or `externalId` for `/Users`,
-`displayName` for `/Groups`); any other filter is refused with `400 invalidFilter`.
-
-### Rate limiting
-
-`/scim/v2` carries no per-IP rate limit: the bearer token is 256 random bits and a directory sync
-legitimately bursts from a few egress IPs.
-
-### Soft-disable semantics
-
-Both `PATCH .../Users/{id}` with `active: false` and `DELETE .../Users/{id}` **disable the
-account and revoke its sessions** — neither one deletes it. `DELETE` is a soft-disable, not a
-hard delete: a connector dropping someone from its assignment scope (removed from an Okta app
-group, for example) must not erase their transcripts, only their access. Re-adding the same
-identity to the connector's scope re-enables the same account rather than minting a duplicate.
-
-See `backend/app/auth/CLAUDE.md` for the exact `PATCH` surface that is supported — it is a
-closed, explicitly documented list; an unsupported path is `400 invalidPath`, never a silent
-200 for a change that did not happen.
+SCIM 2.0 provisioning: see [SCIM provisioning](./scim.md).
 
 ## Compliance
 

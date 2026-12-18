@@ -98,7 +98,7 @@ Verification needs network access to fetch Sigstore's trusted root (cosign does 
   Re-fetch the key from the tag's repository path; if it still fails, stop and report it at
   [the project's security advisories page](https://github.com/attevon-llc/OpenTranscribe/security/advisories/new).
 - Operators: how a release is signed and how the key is handled is in
-  [Releasing](../developer-guide/releasing.md#signing-the-published-images).
+  [Releasing](../developer-guide/release-signing.md#signing-the-published-images).
 
 ## Published scan reports and how they are made
 

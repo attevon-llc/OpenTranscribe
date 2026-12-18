@@ -201,7 +201,7 @@ else: not in a file response, an audit event, a notification or a refusal.
 
 `content.transcript.edit` was recorded for edits to held files before 0.7.0 and is no longer
 written; earlier rows stay and keep their label. To see everything that happened to one file, filter
-the audit log by its file ID (see [Audit Log Viewer](./admin-authentication-settings.md#audit-log-viewer)).
+the audit log by its file ID (see [Audit Log Viewer](../compliance/audit-log.md#audit-log-viewer)).
 
 ## Related
 

@@ -12,12 +12,13 @@ from move_map.ledger import Row
 from move_map.refs import ALIAS_CONFIGS, MIN_DOTTED_PARTS, Moves, dotted_names, read_aliases
 from move_map.text import rewrite_text
 
-#: Never rewritten and never checked: the plan and the ledger name old paths on purpose, the
-#: changelog is history, and the tool and its tests are full of example paths (some of them
+#: Never rewritten and never checked: the plan, the move ledgers and the test-parity ledgers
+#: name old paths on purpose, the changelog is history, and the tool and its tests are full of example paths (some of them
 #: real files) that must stay as written.
 EXCLUDED = (
     'docs/design/repo-hardening/',
     'CHANGELOG.md',
+    'backend/tests/parity/ledger/',
     'scripts/dev/apply-move-map.py',
     'scripts/dev/move_map/',
     'backend/tests/unit/tooling/test_apply_move_map',

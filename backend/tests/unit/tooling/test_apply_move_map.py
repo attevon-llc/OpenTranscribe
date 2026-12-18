@@ -142,6 +142,7 @@ def test_the_plan_the_ledger_and_the_changelog_are_never_rewritten(tree: Tree) -
     history = {
         "docs/design/repo-hardening/04-plan.md": f"ROOT-3 moves {OLD}.\n",
         "CHANGELOG.md": f"- added {OLD}\n",
+        "backend/tests/parity/ledger/fe-2.tsv": f"{OLD}\tmoved\n",
     }
     tree.write(history)
     ledger_before = tree.read(f"{INVENTORY}/move-map.tsv")

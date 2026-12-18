@@ -97,17 +97,15 @@ def index_transcript_search_task(
     Returns:
         Dict with indexing stats and timing.
     """
-    from sqlalchemy.orm import joinedload
-
     from app.db.session_utils import get_refreshed_object
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
     from app.services.jobs.task_status import create_task_record
     from app.services.jobs.task_status import update_task_status
     from app.services.search.index_inputs import read_index_inputs
     from app.services.search.index_inputs import requeue_if_inputs_moved
     from app.services.search.indexing_service import TranscriptIndexingService
+    from app.services.speakers.speaker_task_queries import segments_with_speakers
 
     task_id = self.request.id
     logger.info(f"Search indexing task {task_id} started for file {file_uuid}")
@@ -179,17 +177,7 @@ def index_transcript_search_task(
             # speaker-turn grouping, a different chunk count, and a different
             # nDCG@10. Ordering by (start_time, end_time, id) makes the sequence a
             # function of the data alone, so re-indexing is reproducible.
-            segments = (
-                db.query(TranscriptSegment)
-                .options(joinedload(TranscriptSegment.speaker))
-                .filter(TranscriptSegment.media_file_id == file_id)
-                .order_by(
-                    TranscriptSegment.start_time,
-                    TranscriptSegment.end_time,
-                    TranscriptSegment.id,
-                )
-                .all()
-            )
+            segments = segments_with_speakers(db, file_id)
 
             if not segments:
                 logger.warning(f"No segments found for file {file_uuid}, skipping indexing")

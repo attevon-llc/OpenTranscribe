@@ -20,8 +20,6 @@ from app.core.queues import GPUPriority
 from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.engine_client.errors import EngineError
-from app.models.media import TranscriptSegment
-from app.models.speaker import Speaker
 from app.services.engine_roles.backoff import DEFAULT_POLICY
 from app.services.engine_roles.roles import EngineRole
 from app.services.engine_roles.unavailable import RoleUnavailable
@@ -34,6 +32,7 @@ from app.services.files.file_provenance import voiceprint_facts
 from app.services.opensearch_service import speaker_space
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
+from app.services.speakers.speaker_task_queries import segment_rows_with_speaker_names
 from app.utils import benchmark_timing
 
 if TYPE_CHECKING:
@@ -113,23 +112,7 @@ def _load_speaker_embedding_inputs(file_uuid: str, task_id: str) -> dict:
         # Column-only select + explicit outer join: the previous full-entity
         # query plus a per-row ``seg.speaker`` lazy load kept ``transcript_segment``
         # under ACCESS SHARE for the whole task.
-        segment_rows = (
-            db.query(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.text,
-                TranscriptSegment.speaker_id,
-                Speaker.name,
-            )
-            .outerjoin(Speaker, Speaker.id == TranscriptSegment.speaker_id)
-            .filter(TranscriptSegment.media_file_id == file_id)
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
-        )
+        segment_rows = segment_rows_with_speaker_names(db, file_id)
 
     processed_segments = [
         {
@@ -260,17 +243,9 @@ def _complete_and_meter_parent(
     pipeline task id threaded in by ``finalize_transcription`` (never this task's transient
     celery request id), matching how ``finalize_transcription``/``rediarize_task`` meter.
     """
-    from app.models.media import Task as TaskModel
+    from app.services.transcription.pipeline_run_queries import open_transcription_task
 
-    parent_task = (
-        db.query(TaskModel)
-        .filter(
-            TaskModel.media_file_id == file_id,
-            TaskModel.task_type == "transcription",
-            TaskModel.status == "in_progress",
-        )
-        .first()
-    )
+    parent_task = open_transcription_task(db, file_id)
     if not parent_task:
         return
     parent_task.status = "completed"

@@ -3,15 +3,16 @@ import logging
 import uuid as uuid_module
 from typing import Any
 
-from sqlalchemy import insert
 from sqlalchemy.orm import Session
 
 from app.core.enums import DurationSource
 from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.services.files.file_provenance import record_transcription_run
+from app.services.files.file_route_queries import delete_file_segments
+from app.services.transcription.pipeline_run_queries import bulk_insert_segments
+from app.services.transcription.pipeline_run_queries import count_file_segments
 from app.utils.language import normalize_language
 
 logger = logging.getLogger(__name__)
@@ -40,9 +41,7 @@ def save_transcript_segments(db: Session, file_id: int, segments: list[dict[str,
     # Delete any existing segments for this file to prevent duplicates.
     # Recovery/retry code paths may re-run transcription without cleanup,
     # so this is the defensive single point of truth.
-    existing_count = (
-        db.query(TranscriptSegment).filter(TranscriptSegment.media_file_id == file_id).count()
-    )
+    existing_count = count_file_segments(db, file_id)
     live_draft = None
     if existing_count > 0:
         logger.warning(
@@ -54,9 +53,7 @@ def save_transcript_segments(db: Session, file_id: int, segments: list[dict[str,
         from app.services.live.identity_carry import stash_live_draft
 
         live_draft = stash_live_draft(db, file_id)
-        db.query(TranscriptSegment).filter(TranscriptSegment.media_file_id == file_id).delete(
-            synchronize_session=False
-        )
+        delete_file_segments(db, file_id)
 
     logger.info(f"Saving {len(segments)} transcript segments to database (bulk insert)")
 
@@ -105,7 +102,7 @@ def save_transcript_segments(db: Session, file_id: int, segments: list[dict[str,
         )
 
     # Execute bulk insert - single database roundtrip for all segments
-    db.execute(insert(TranscriptSegment), records)
+    bulk_insert_segments(db, records)
     # A re-run replaced the speakers the user had corrected; their corrections go to the
     # new speakers of the same audio before anything matches them (issue #1233). In the
     # same transaction, so the voiceprint stage never sees the segments without them.

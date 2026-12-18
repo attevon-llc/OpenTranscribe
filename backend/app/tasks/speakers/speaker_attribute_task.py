@@ -145,16 +145,16 @@ def _create_and_start_task_record(task_id: str, user_id: int, file_id: int) -> N
 
     Best-effort: a bookkeeping failure here must never block detection itself.
     """
-    from app.models.media import Task
     from app.services.jobs.task_status import create_task_record
     from app.services.jobs.task_status import update_task_status
+    from app.services.transcription.pipeline_run_queries import task_exists
 
     try:
         with session_scope() as db:
             # A retry (a deferral for a free inference slot, or a re-delivery) runs under
             # the same task id, so its row already exists; re-inserting it only to hit the
             # IntegrityError path would roll back the session.
-            if db.query(Task.id).filter(Task.id == task_id).first() is None:
+            if not task_exists(db, task_id):
                 create_task_record(db, task_id, user_id, file_id, "speaker_attribute_detection")
             update_task_status(db, task_id, "in_progress", progress=0.1)
     except SQLAlchemyError as exc:  # tracking must never block detection
@@ -381,15 +381,15 @@ def _attributes_already_predicted(file_uuid: str) -> bool:
     Partial coverage returns False so a file whose speakers were only half-classified still
     gets a full pass rather than being left inconsistent.
     """
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
+    from app.services.files.file_route_queries import get_file_by_public_uuid
+    from app.services.files.file_route_queries import list_file_speakers
 
     try:
         with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+            media_file = get_file_by_public_uuid(db, file_uuid)
             if media_file is None:
                 return False
-            speakers = db.query(Speaker).filter(Speaker.media_file_id == media_file.id).all()
+            speakers = list_file_speakers(db, media_file.id)
             return bool(speakers) and all(s.attributes_predicted_at is not None for s in speakers)
     except SQLAlchemyError:  # never block detection on a bookkeeping read
         logger.warning(
@@ -407,9 +407,9 @@ def _load_detection_inputs(file_uuid: str) -> dict | None:
     audio/model phase with no session (and therefore no transaction) open.
     Returns None when the media file does not exist.
     """
-    from app.models.media import TranscriptSegment
-    from app.models.speaker import Speaker
     from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.speakers.speaker_task_queries import file_speaker_ids_ordered
+    from app.services.speakers.speaker_task_queries import speaker_time_spans
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -420,32 +420,13 @@ def _load_detection_inputs(file_uuid: str) -> dict | None:
         storage_path = str(media_file.storage_path)
         audio_stream_index = media_file.audio_stream_index
 
-        speaker_ids = [
-            int(row[0])
-            # ORDER BY is not cosmetic: this list drives `work_items`, and therefore the
-            # order segments are batched into the wav2vec2 forward pass. Without it
-            # Postgres may return the rows in any order, so two runs over identical data
-            # can batch differently. Assignment is keyed by speaker_id and stays correct
-            # either way, but reproducibility is worth an index scan.
-            for row in db.query(Speaker.id)
-            .filter(Speaker.media_file_id == file_id)
-            .order_by(Speaker.id)
-            .all()
-        ]
-        segment_rows = (
-            db.query(
-                TranscriptSegment.speaker_id,
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-            )
-            .filter(TranscriptSegment.media_file_id == file_id)
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
-        )
+        # ORDER BY is not cosmetic: this list drives `work_items`, and therefore the
+        # order segments are batched into the wav2vec2 forward pass. Without it
+        # Postgres may return the rows in any order, so two runs over identical data
+        # can batch differently. Assignment is keyed by speaker_id and stays correct
+        # either way, but reproducibility is worth an index scan.
+        speaker_ids = file_speaker_ids_ordered(db, file_id)
+        segment_rows = speaker_time_spans(db, file_id)
 
     # Grouping is pure CPU over values already fetched — deliberately outside
     # the session above.
@@ -506,7 +487,6 @@ def _detect_speaker_attributes(file_uuid: str, user_id: int, task_id: str) -> di
     queues behind it, it pins the vacuum horizon on the largest table in the
     product, and it consumes a pool connection for as long as it lives.
     """
-    from app.models.speaker import Speaker
     from app.services.speakers.speaker_attribute_settings import (
         resolve_speaker_attribute_flags_for_file,
     )
@@ -574,7 +554,9 @@ def _detect_speaker_attributes(file_uuid: str, user_id: int, task_id: str) -> di
             # Re-read it at the write and drop the verdicts rather than store them (#1280).
             late = resolve_speaker_attribute_flags_for_file(db, file_id, user_id=user_id)
             if late.gender_detection_enabled:
-                speakers = db.query(Speaker).filter(Speaker.media_file_id == file_id).all()
+                from app.services.files.file_route_queries import list_file_speakers
+
+                speakers = list_file_speakers(db, file_id)
                 updated_count = _store_gender_results(speakers, verdicts)
                 total_speakers = len(speakers)
         if not late.gender_detection_enabled:

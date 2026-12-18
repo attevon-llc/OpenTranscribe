@@ -32,7 +32,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-BUILD_PUSH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
+SCAN_MODULE = REPO_ROOT / "scripts" / "lib" / "docker-build-push" / "security-scan.sh"
 PUBLISH_STAGE = REPO_ROOT / "scripts" / "release" / "80-publish.sh"
 
 #: The guard that decides the scan target. Must admit push mode, not only local.
@@ -45,7 +45,7 @@ _SCAN_TAG_GUARD = re.compile(
 
 def test_the_scripts_exist():
     """GUARD THE GUARD: a moved file would make every check below vacuous."""
-    assert BUILD_PUSH.is_file(), f"missing {BUILD_PUSH}"
+    assert SCAN_MODULE.is_file(), f"missing {SCAN_MODULE}"
     assert PUBLISH_STAGE.is_file(), f"missing {PUBLISH_STAGE}"
 
 
@@ -70,7 +70,7 @@ def test_publish_still_withholds_latest():
 
 def test_push_mode_scans_the_version_it_pushed_not_latest():
     """THE property. In push mode the scan target must be the version tag."""
-    source = BUILD_PUSH.read_text(encoding="utf-8")
+    source = SCAN_MODULE.read_text(encoding="utf-8")
 
     assert _SCAN_TAG_GUARD.search(source), (
         "the publish-time scan target is chosen without considering BUILD_MODE=push, so "

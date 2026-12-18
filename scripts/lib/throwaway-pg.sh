@@ -92,8 +92,8 @@ tpg_port_is_stock() {
 
 # The library world (backend/tests/plan_worlds.py LIBRARY_SEED) does not fit the 2 GB default.
 # Measured 2026-12-13 on a run of the auth and admin plan modules: the seed template is 392 MB, every
-# module copies it (CREATE DATABASE ... STRATEGY WAL_LOG, so the copy is also written to pg_wal, which
-# reached 1.0 GB), and the data directory held 2.2 GB with one template and three copies. So: the
+# module copies it (then with STRATEGY WAL_LOG, so the copy was also written to pg_wal, which
+# reached 1.0 GB; a template that large is now copied with FILE_COPY, which writes no such WAL), and the data directory held 2.2 GB with one template and three copies. So: the
 # default, plus 512 MB (392 MB rounded up for the rows a test writes) for the template, the copy a
 # build renames into it, and one copy per xdist worker, each of which holds its module's copy at once.
 TPG_LIBRARY_COPY_MB=512

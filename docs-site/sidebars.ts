@@ -144,6 +144,10 @@ const sidebars: SidebarsConfig = {
       label: 'Deploy and operate',
       items: [
         'installation/offline-installation',
+        'installation/offline-building-package',
+        'installation/offline-install-and-manage',
+        'installation/offline-troubleshooting',
+        'installation/offline-windows-installer',
         'configuration/nginx-setup',
         'configuration/multi-gpu-scaling',
         'operations/production-deployment',

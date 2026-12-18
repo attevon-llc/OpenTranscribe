@@ -171,7 +171,7 @@ class TestTenantRedactionFloor:
     These cases isolate the resolver seam and the union with the global floor, using a
     database stand-in, so the STORED organization floor is stubbed to "none saved"; its own read
     and its union with a resolver are covered with a real database in
-    ``tests/api/test_org_admin_policy.py`` and ``tests/unit/test_org_floor_union.py``.
+    ``tests/api/test_org_admin_policy.py`` and ``tests/unit/organizations/test_org_floor_union.py``.
     """
 
     @pytest.fixture(autouse=True)

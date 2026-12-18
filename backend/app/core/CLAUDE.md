@@ -15,7 +15,7 @@ should import `app.api` or `app.services` at module scope.
   subclasses). Put a new field in the mixin of its concern; a validator must live in the class
   that declares every field it names (pydantic checks that at class creation), so the
   cross-mixin pool/batch floor validator and the `validate_auth_settings` model validator stay in
-  `config.py`. `tests/unit/test_settings_split_characterization.py` pins the field set, defaults
+  `config.py`. `tests/unit/core/test_settings_split_characterization.py` pins the field set, defaults
   and validators.
   **Gate every security control on `settings.is_hardened`, never on
   `ENVIRONMENT in ("production", "prod")`.** `ENVIRONMENT` defaults to `production` and only the
@@ -49,7 +49,7 @@ should import `app.api` or `app.services` at module scope.
   `LLMProvider` member holding every static fact a seam reads (endpoint/URL builder, auth scheme,
   credential kind, wire dialect, `stream_options`, discovery, health/connection-test style, env
   prefix, payload quirks, catalog copy). Lives in `core` because `schemas` and `models` read it.
-  **Never** add an `if provider == ...` anywhere else: `tests/unit/test_no_provider_branches_outside_registry.py`
+  **Never** add an `if provider == ...` anywhere else: `tests/unit/core/test_no_provider_branches_outside_registry.py`
   fails on it. Locality is NOT a field (`redaction.llm_guard.is_local_provider` is the authority).
   `OptionField`/`validate_options`/`effective_base_url` hold a provider's non-secret settings (Vertex
   project, region) and derive its endpoint from them; `rejected_params`, `listed_model_prefix` and
@@ -182,7 +182,7 @@ should import `app.api` or `app.services` at module scope.
   sees the old spelling. The legacy name **wins** when both are set. No removal is planned —
   renaming a user-owned `.env` is not something this project gets to do — but
   `deprecated_oidc_env_names()` drives one startup log line. This is one of only two files under
-  `backend/app/` allowed to name the retired provider; `tests/unit/test_oidc_naming_invariant.py`
+  `backend/app/` allowed to name the retired provider; `tests/unit/auth/test_oidc_naming_invariant.py`
   fails the build otherwise.
 - `request_context.py` — **the** per-request correlation `ContextVar`, in one place. There were
   two objects both *named* `"request_id"` (`middleware/audit.py` set one, `auth/audit.py` read
@@ -216,7 +216,7 @@ should import `app.api` or `app.services` at module scope.
   3. **Beat plane.** `celery_beat.BEAT_ENTRY_EFFECT` classifies every entry as `read-only`,
      `mutating` or `ingest` (a separate table because `celery.beat.ScheduleEntry(**entry)`
      rejects unknown keys). Adding a beat entry means classifying it here.
-  Gate: `tests/unit/test_inert_checker.py` + `test_beat_entry_effects.py`.
+  Gate: `tests/unit/core/test_inert_checker.py` + `test_beat_entry_effects.py`.
   `GET_ROUTES_THAT_ENQUEUE` there is a **ratchet**: a new safe-method route that reaches a
   publish fails it; a route made inert leaves the fixture in the same change. On a deployment:
   `python -m app.scripts.assert_inert [--json]` inside the backend container (`app.core` may not
@@ -281,7 +281,7 @@ should import `app.api` or `app.services` at module scope.
   queue is shared, and a 15 GB backlog was once copied into the cpu-worker every 60 s.
 - **Every user-triggered (`CPUPriority.USER_TRIGGERED`) and `download.*` task is classified**
   (#1159): on `task_replay.REPLAYABLE_TASKS`, or in `_USER_TASKS_NOT_REPLAYED`
-  (`tests/unit/test_lost_task_replay.py`) with a written reason. The guard reads the Celery
+  (`tests/unit/jobs/test_lost_task_replay.py`) with a written reason. The guard reads the Celery
   registry, so a new task of either kind fails it until decided. Replay needs no `acks_late`
   (it re-sends from its own heartbeat record; `acks_late` would add the broker's redelivery as a
   second path to the same duplicate). Idempotence evidence: `test_user_task_replay_idempotence.py`.
@@ -342,7 +342,7 @@ purpose, so do not add UI fields or `SystemSettings` keys for them without a new
 
 What did move (DB-backed, seeded once from the old env value, which is never read again): the
 five `youtube.*` policy keys (`core/youtube_defaults.py`) and the `transcription.default_vad_*`
-keys. `tests/unit/test_moved_env_settings_not_in_template.py` fails if any of those names comes
+keys. `tests/unit/media_sources/test_moved_env_settings_not_in_template.py` fails if any of those names comes
 back as an active line in `.env.example`.
 
 ## Caching rule

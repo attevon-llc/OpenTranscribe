@@ -164,7 +164,7 @@ def scope_speaker_digest_hits(
     ``redactor_digest_plans._digest_sentences_from_row``, keyed off ``ChunkHit.speaker`` —
     set below to every requested name, pipe-joined — so it can be re-applied
     with no session held. See that function's docstring and
-    ``tests/unit/test_chat_digest_masking.py``'s must-fire guard.
+    ``tests/unit/chat/test_chat_digest_masking.py``'s must-fire guard.
 
     Args:
         db: Session.

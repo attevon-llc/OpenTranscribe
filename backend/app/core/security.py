@@ -49,7 +49,7 @@ def _get_pbkdf2_iterations() -> int:
 
 #: The algorithm every deployment signed with before any of this was configurable,
 #: and still the default of ``JWT_ALGORITHM`` (asserted by
-#: ``tests/unit/test_jwt_issuer_verifier_agreement.py``).
+#: ``tests/unit/auth/test_jwt_issuer_verifier_agreement.py``).
 #:
 #: It stays in the dual-accept set while the migration window is open, and that is
 #: load-bearing rather than belt-and-braces. Without it, an operator following the

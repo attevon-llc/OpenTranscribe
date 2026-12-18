@@ -1,6 +1,6 @@
 """Pins the SSRF/egress gate of ``POST /api/files/process-url`` end to end.
 
-The unit tests in ``tests/unit/test_ssrf_url_validation.py`` pin ``is_safe_url`` itself;
+The unit tests in ``tests/unit/watch_sources/test_ssrf_url_validation.py`` pin ``is_safe_url`` itself;
 these pin that the endpoint actually routes every submission through it, BEFORE any
 metadata extraction, task dispatch or placeholder row, and that the URL it validated is
 the URL it later fetches. DNS is stubbed for test hostnames only (literal IPs and

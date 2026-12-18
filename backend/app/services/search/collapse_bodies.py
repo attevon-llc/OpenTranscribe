@@ -294,7 +294,7 @@ def _bm25_leg_is_starved(
             (`_build_filters`), but this count explicitly ANDs it in again
             itself rather than trusting that — a reader of this index must
             decide its own plane, not inherit the caller's (#403 Stage 3
-            addendum G3/G4; `tests/unit/test_chunk_plane_compat_arm.py`).
+            addendum G3/G4; `tests/unit/search/test_chunk_plane_compat_arm.py`).
 
     Returns:
         True if the keyword leg would match nothing. Fails open to False

@@ -14,7 +14,7 @@ The images and compose files set the same values; this module is the backstop fo
 process started some other way (a bare ``docker run``, a script, a custom deployment).
 ``setdefault`` keeps an operator's explicit choice. It must stay stdlib-only and be the FIRST
 import of every process entry point (``app.main``, ``app.core.celery``) —
-``tests/unit/test_telemetry_disabled.py`` enforces both.
+``tests/unit/system/test_telemetry_disabled.py`` enforces both.
 """
 
 import os

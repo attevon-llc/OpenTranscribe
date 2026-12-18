@@ -85,7 +85,7 @@ _PRIORITY_STEPS = range(10)
 
 #: Bound on how many `unacked` entries we will attribute to queues in one
 #: scrape. This app's real ceiling is Σ(prefetch × concurrency) across every
-#: worker ≈ 37 (see backend/tests/unit/test_celery_queue_depth.py's cap test) —
+#: worker ≈ 37 (see backend/tests/unit/system/test_celery_queue_depth.py's cap test) —
 #: 10_000 is a wide safety margin over that, not a tuned value. Above it we
 #: skip attribution rather than pay an unbounded per-entry json.loads on an
 #: endpoint whose docstring is about not blocking.

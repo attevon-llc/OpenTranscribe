@@ -263,7 +263,7 @@ def _finalize_media_ingest(
     THROUGH?" is a property a caller can only observe by watching execution reach
     this point. Running the real body to find out drags in a MinIO upload — an
     undeclared storage dependency that passes wherever a dev stack happens to be
-    up and fails in CI. ``tests/unit/test_watch_source_dedup.py`` documents that
+    up and fails in CI. ``tests/unit/watch_sources/test_watch_source_dedup.py`` documents that
     exact failure and patches this seam rather than the upload, so the whole tail
     stops rather than half of it running against no object store.
 

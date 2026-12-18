@@ -2,7 +2,7 @@
 
 The status read behind the admin Data Integrity panel had **no functional
 coverage** — the only mention of the path anywhere in ``tests/`` was
-``unit/test_route_has_a_caller.py``, which asserts a path exists and never issues
+``unit/startup/test_route_has_a_caller.py``, which asserts a path exists and never issues
 a request. It is the operator's only view of whether an OpenSearch orphan sweep is
 under way, and the panel enables or disables its Start button off that one flag.
 

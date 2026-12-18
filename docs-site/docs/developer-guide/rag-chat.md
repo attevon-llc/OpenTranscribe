@@ -179,7 +179,7 @@ built specifically so that text can never steer the assistant:
   shared redaction queue the way summarization does, it masks inline via
   `redactor.mask_chunks()` rather than gating on a cached `redaction_status`. Masking **fails
   closed**: if a chunk cannot be masked, its content becomes `""` — never the raw text.
-  `tests/unit/test_chat_redactor.py` pins this; don't "fix" a failing test here by falling
+  `tests/unit/chat/test_chat_redactor.py` pins this; don't "fix" a failing test here by falling
   back to the original content.
 
 A related trap lives in `context_resolver.py`: scope resolves **relationally in Postgres**,
@@ -273,9 +273,9 @@ placed in the wrong `finally` leaks a slot on every Stop.
 
 ```bash
 # From backend/, no live stack required (LLM/OpenSearch/Redis are mocked):
-pytest tests/unit/test_llm_streaming.py tests/unit/test_chat_*.py -v
+pytest tests/unit/llm/test_llm_streaming.py tests/unit/test_chat_*.py -v
 ```
 
-`tests/unit/test_v374_migration_consistency.py` and the chat endpoint tests need the live
+`tests/unit/db/test_v374_migration_consistency.py` and the chat endpoint tests need the live
 stack (`./opentr.sh start dev`, optionally with `--with-mock-llm` so LLM calls resolve
 without a real provider).

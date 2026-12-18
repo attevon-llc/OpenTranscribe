@@ -27,7 +27,7 @@ There is no SQL bootstrap file: the legacy `database/init_db.sql` was removed in
   only a data-only revision's `DETECT_SQL` uses `has_row`); the test fake implements it too.
 - `base.py` — `engine`, `SessionLocal`, `Base`, `get_db()`, `build_libpq_options()`.
   `session_utils.py` — `session_scope()` (tasks), `session_or_own(db)` (a route passes its session, a worker
-  none), `get_refreshed_object`. One session per request: `tests/unit/test_request_paths_use_one_session.py`.
+  none), `get_refreshed_object`. One session per request: `tests/unit/db/test_request_paths_use_one_session.py`.
 - `keyset.py` — the one keyset (seek) paging helper, never `OFFSET` (`list_indexes.py`: the `(scope, sort, id)` indexes of the user-facing keyset lists, the two `legal_acceptance` recency indexes, the admin name order and the partial takedown review indexes; `lookup_indexes.py`: the `lower(email)` index (UNIQUE `uq_user_lower_email` when no two accounts differ only in case, else the plain `ix_user_lower_email`, `ensure_email_index`, audit D9) and the super-admin partial index on `user`; all built by `_retry_concurrent_indexes`, no revision, each proved by a natural plan test; `trigram_indexes.py`: the four `gin_trgm_ops` GIN indexes behind the `ILIKE '%x%'` pickers and user searches, `IndexSpec.requires_extension` skips them with a warning until v500's `pg_trgm` exists); `README.md` — layering prose, the keyset section and the **SQL layer** rules (what may hold SQL outside `app/db`, how to leave `baselines/sql_layer.txt`).
 
 ## Adding a schema change
@@ -173,7 +173,7 @@ in the consistency test), plus every prose reference to the old numbers across (
 except `test_user_deletion_fk_coverage.py` and this file exist only on `origin/feat/doc-ingestion`,
 not on `master`)
 `app/tasks/document_tasks.py`, `app/services/watch_sources/document_ingest.py`,
-`app/models/document.py`, `tests/unit/test_user_deletion_fk_coverage.py`,
+`app/models/document.py`, `tests/unit/models/test_user_deletion_fk_coverage.py`,
 `docs-site/docs/developer-guide/documents.md`, `docs/handoff/*.md`, and this file.
 `v393_add_overlap_timing_columns` had **no detection-arm marker of its own** in
 `_detect_schema_version()` — a pre-existing gap on `master`, out of scope for that
@@ -231,7 +231,7 @@ referenced them (detection arms, consistency tests, this file).
   the API's `RUN_MIGRATIONS_ON_STARTUP=false` (dev too); `migrate` keeps them. Nothing in the
   API may connect as `POSTGRES_USER`: the password login (`auth/direct_auth.get_db_connection`)
   did, with its own psycopg2 connection, until it moved to `engine.raw_connection()`.
-  Pinned by `tests/unit/test_runtime_role_least_privilege.py`. The runtime-role check
+  Pinned by `tests/unit/auth/test_runtime_role_least_privilege.py`. The runtime-role check
   (`role_check.enforce_runtime_role`) is unchanged: it measures the connected role on the
   server and already refuses an owner/superuser runtime role when the split is requested.
 - **Reconcile** (`roles.py`) runs at the end of `run_migrations()` and as
@@ -279,7 +279,7 @@ Two things keep it from coming back, and neither replaces the other:
 `tests/integration/test_idle_in_transaction_backstop.py` proves it against a live server with
 controls (same idle duration, no GUC -> survives; `pg_sleep` inside a statement is not killed), that
 an app-engine session `SHOW`s the configured value on a default install, and that `ALTER ROLE`
-storage is set and reset. `tests/unit/test_idle_in_transaction_backstop.py` asserts no startup
+storage is set and reset. `tests/unit/db/test_idle_in_transaction_backstop.py` asserts no startup
 `options` and the connect listener.
 
 ## Request connection lifecycle (the scale foundations design notes)
@@ -321,7 +321,7 @@ storage is set and reset. `tests/unit/test_idle_in_transaction_backstop.py` asse
   `engine.dispose()` then closes — drops the lock *before* the upgrade runs, and unlocking
   from a fresh connection is a no-op because a session cannot release a lock it never held.
   Concurrent replicas then race Alembic. Pinned by
-  `tests/unit/test_celery_reliability.py::test_lock_is_held_on_a_dedicated_connection_across_the_upgrade` (lock acquired before the upgrade, on
+  `tests/unit/db/test_celery_reliability.py::test_lock_is_held_on_a_dedicated_connection_across_the_upgrade` (lock acquired before the upgrade, on
   `lock_conn`, with the `engine.dispose()` ordered so it cannot touch the lock engine) and
   `::test_unlock_uses_the_same_session` (no second engine for the unlock). If you refactor the runner, do not move the
   acquire into a context manager and do not introduce an `unlock_engine`.
@@ -330,7 +330,7 @@ storage is set and reset. `tests/unit/test_idle_in_transaction_backstop.py` asse
   and v379's data marker is the retired config-key prefix (`schema_detect/auth_identity.py`);
   they are the only possible fingerprints for those revisions. Those two modules and
   `core/legacy_auth_env.py` are what the OIDC naming invariant
-  (`tests/unit/test_oidc_naming_invariant.py`) exempts on that basis.
+  (`tests/unit/auth/test_oidc_naming_invariant.py`) exempts on that basis.
 - **A superseded revision's detection test compares chain position, not identity.**
   `assert _detect_schema_version(...) == REVISION` is only true while that revision is
   head, so each new revision silently turned its predecessor's test red (three were
@@ -345,7 +345,7 @@ storage is set and reset. `tests/unit/test_idle_in_transaction_backstop.py` asse
   test_compose_migrate_service.py` enforces both, and that `migrate` gets the backend's
   image/build and migration-relevant env in every file and chain. With it `false`,
   readiness asserts the schema is at head and fails 503 otherwise
-  (`tests/unit/test_readiness_schema_gate.py`). A migration failure in the lifespan calls
+  (`tests/unit/db/test_readiness_schema_gate.py`). A migration failure in the lifespan calls
   `SystemExit(1)`; the container aborts rather than serving a half-migrated schema.
 - **The advisory-lock wait is bounded** (`MIGRATION_LOCK_TIMEOUT_S`, default 900 s, `0` =
   forever). `_acquire_migration_lock` polls `pg_try_advisory_lock(42)` every 2 s, logs the
@@ -353,7 +353,7 @@ storage is set and reset. `tests/unit/test_idle_in_transaction_backstop.py` asse
   every 30 s, and raises `MigrationLockTimeoutError` at the deadline (migrate step exit 3).
   `lock_timeout` DOES apply to `pg_advisory_lock` (measured on postgres 17.5); the poll loop
   is kept for the progress/holder logging and because it needs no session GUC through a
-  pooler. Real-Postgres tests: `tests/unit/test_migration_lock_timeout.py`.
+  pooler. Real-Postgres tests: `tests/unit/db/test_migration_lock_timeout.py`.
 - **Migrate step exit codes are a contract** (compose and Job controllers only see them):
   `0` ok, `1` migration failed, `3` lock timeout, `4` database unreachable within
   `DB_STARTUP_WAIT_S`. It lives in `app/startup/` (not here) because it also seeds via
@@ -397,4 +397,4 @@ Celery, or deliberately per process. Add a new startup step to this table with i
 | embedding normalization dispatch | elected (concurrency audit M12) | |
 | voiceprint upgrade detection (`_run_voiceprint_upgrade_detect`) | elected (`voiceprint_upgrade_detect`) | reads v5 `_meta.migrated_from` and the legacy indices; `create_run_if_absent`'s one-open-run index makes a second asker read the first run; only a new run gets a step |
 
-Pinned by `tests/unit/test_startup_elections.py`.
+Pinned by `tests/unit/startup/test_startup_elections.py`.

@@ -159,7 +159,7 @@ output.
 
 | Output | Source | Regenerate | Drift check |
 | --- | --- | --- | --- |
-| `docs/installation/_generated/*.md` | build/scan scripts, ASR provider catalog, pipeline plan | `backend/venv/bin/python scripts/build/generate-pipeline-docs.py --write` (repo root) | `scripts/build/generate-pipeline-docs.py --check` in CI, `backend/tests/unit/test_pipeline_docs_tables.py` |
+| `docs/installation/_generated/*.md` | build/scan scripts, ASR provider catalog, pipeline plan | `backend/venv/bin/python scripts/build/generate-pipeline-docs.py --write` (repo root) | `scripts/build/generate-pipeline-docs.py --check` in CI, `backend/tests/unit/transcription/test_pipeline_docs_tables.py` |
 | `static/architecture/*.html` (the `/architecture` page) | `architecture-diagrams/specs/*.json` | `scripts/build/generate-architecture-diagrams.sh [name]`; needs the Archify skill, see [`architecture-diagrams/README.md`](architecture-diagrams/README.md) | `architecture-diagram-drift` pre-commit hook, `backend/tests/unit/tooling/test_architecture_diagram_drift.py` |
 | `src/data/roadmap.json` (the `/roadmap` page) | GitHub milestones and `epic:*` issue labels | `python3 scripts/build/generate-roadmap.py` (repo root, needs an authenticated `gh`) | none; the deploy workflow regenerates it on every build |
 

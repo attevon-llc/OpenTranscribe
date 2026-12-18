@@ -6,7 +6,7 @@ Multiple auth methods run **simultaneously**, selected per-user by `User.auth_ty
 (`local`, `ldap`, `oidc`, `pki`, `proxy`, `saml` — `core/auth_types.py:VALID_AUTH_TYPES`, enforced by a
 DB CHECK, `v377`, value set swapped by `v380`, widened by `v383`). The value set the CHECK admits has ONE home, `core/auth_types.py:DB_ADMITTED_AUTH_TYPES` (`auth/constants.py` only re-exports it for the cloud seam) (a superset of
 `VALID_AUTH_TYPES`); the model CHECK bodies are rendered from it and
-`tests/unit/test_auth_type_allowlist_single_source.py` pins the newest migration to it. Configure in the Admin UI
+`tests/unit/auth/test_auth_type_allowlist_single_source.py` pins the newest migration to it. Configure in the Admin UI
 (Settings → Authentication): **DB `auth_config` wins over `.env`, which wins over the coded
 default** (`services/auth_config_service.py`). Endpoints live in the `api/endpoints/auth/`
 package + `auth_config.py`, not here.
@@ -39,7 +39,7 @@ with a password / still self-register?":
   `is_active`, never `local_enabled`. The break-glass chain completing is the point: an
   operator who disabled local auth while their IdP was misconfigured, and who has also lost
   the break-glass password, has no other way back into the super_admin-gated auth config
-  (issue #910; pinned by `tests/unit/test_identity_source_policy.py` and, over HTTP, by
+  (issue #910; pinned by `tests/unit/auth/test_identity_source_policy.py` and, over HTTP, by
   `tests/api/test_local_auth_disabled_surface.py`). `/token` and the invitation routes are
   NOT gated: LDAP signs in through `/token`, and invitations also provision external-IdP
   accounts.
@@ -83,7 +83,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
 - **Every platform-role path is a row in `docs/security/platform-access-matrix.tsv`** (#1281),
   derived from the route table and an AST scan by `tests/fixtures/platform_access_matrix.py`.
   Adding a route behind an admin dependency, a `.allows(` call, a `sees_all_in_scope` read or
-  anything that builds a bypass fails `tests/unit/test_platform_access_matrix.py` until you run
+  anything that builds a bypass fails `tests/unit/auth/test_platform_access_matrix.py` until you run
   `scripts/build/generate-platform-access-matrix.py --write`, read the diff and, for a platform-op
   route, classify it in `PLATFORM_OP_RULES` with a reason. A platform route that returns another
   tenant's filenames must call `audit_metadata_access`; one that acts on a row takes
@@ -91,9 +91,9 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   tenant per chokepoint kind and sweeps every parameterless GET for leaks.
 - **One definition each.** The super-admin gate is `get_current_active_superuser` in
   `api/endpoints/auth/dependencies.py`, imported under that name everywhere (no aliases;
-  `tests/unit/test_route_privilege_tiers.py` checks the admin and auth-config modules). It used to be declared three times, each comparing
+  `tests/unit/auth/test_route_privilege_tiers.py` checks the admin and auth-config modules). It used to be declared three times, each comparing
   against its own `"super_admin"` literal.
-- `tests/unit/test_route_privilege_tiers.py` walks the live dependency tree and fails if a new
+- `tests/unit/auth/test_route_privilege_tiers.py` walks the live dependency tree and fails if a new
   route lands at the wrong tier or is accidentally public. Add genuinely-public routes to its
   `KNOWN_PUBLIC` set **with a reason**.
 - **Creating more super_admins is a UI action, not a secret**: Settings → Users, role select
@@ -177,7 +177,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
 - `provider_registry.py` — **cloud-edition seam**, empty in community. `constants.py`
   carries `CLOUD_SEAM_VERSION`; bump it on any seam signature change. The import paths an
   extension may rely on are listed in `tests/fixtures/extension_surface.txt` and enforced by
-  `tests/unit/test_extension_import_surface.py`: moving one needs a bump, a `moved` line and a
+  `tests/unit/auth/test_extension_import_surface.py`: moving one needs a bump, a `moved` line and a
   row in the release's `docs/design/v<release>_downstream_changes.md`.
   ⚠️ `get_optional_current_user` (`api/endpoints/auth/dependencies.py`) must stay in step with
   `get_current_user` on the revocation check: both pass the token's `iat` as `issued_at`, which
@@ -189,7 +189,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   `lifecycle_gates.admitted_on_optional_auth`, and serves a refused account as **anonymous**
   (never a 403/500). The WebSocket handshake asks the same function and closes with 4003; the
   SPA reconnects the socket and re-reads capabilities when a banner/password hold clears.
-  `tests/unit/test_optional_auth_lifecycle_gates.py::TestNoGateIsLeftOut` fails when a new
+  `tests/unit/auth/test_optional_auth_lifecycle_gates.py::TestNoGateIsLeftOut` fails when a new
   `_enforce_*` gate is added to the strict dependency without a predicate on this path.
 - `direct_auth.py`, `external_sync.py`, `cookies.py`, `password_policy.py` (what a password must contain), `password_aging.py` (expiry, minimum age), `user_create.py` (the `UserCreate` body with the policy applied; `schemas.user.UserCreateBase` has none),
   `password_history.py` (history rows and the reuse check), `token_verify.py` (`verify_token`, audits the FIPS legacy fallback), `password_reset.py`, `identity_email_queries.py` (email lookups, D9), `account_queries.py` (provider-identifier lookups, auth type, upgraded hash), `password_history_queries.py`, `local_login.py` (`authenticate_user`, the ORM password path; moved out of `core/security.py`, which may not import `app.auth`).
@@ -233,7 +233,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   admin missed every IdP-driven promotion. For a **system** actor — the directory-sync sweep,
   IdP reconciliation, a SCIM token — `user_id` is `None`, never the subject. The target fields
   are omitted when unset (absent, not null) so pre-#443 documents stay shape-compatible.
-  `tests/unit/test_audit_actor_target.py` enforces it by AST over every administrative emitter;
+  `tests/unit/auth/test_audit_actor_target.py` enforces it by AST over every administrative emitter;
   putting the subject only in `details` is what failed before, because `details` is a dynamic
   mapping no single query can search.
 - **Privacy audit events (#1280):** `ORG_POLICY_CHANGE` (`org.policy.change`, organization admin PATCH; `details` is
@@ -269,7 +269,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   hardened deployment logs a `logging.warning` at import time so the relaxation is visible in
   the boot log, not silent. Because it is a module-level constant, a test that needs a different
   combination must `importlib.reload(cookies)` after monkeypatching `settings` — see
-  `tests/unit/test_cookie_secure_flag.py`. Self-signed HTTPS, a real reverse proxy, and future
+  `tests/unit/api/test_cookie_secure_flag.py`. Self-signed HTTPS, a real reverse proxy, and future
   cloud/EC2 deployments all already work under the default and need no override — `Secure` only
   requires the `https:` scheme, not a browser-trusted CA.
   `stores/auth.ts:login()` on the frontend treats a failed `/auth/me` immediately after a 200

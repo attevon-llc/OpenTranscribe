@@ -79,8 +79,8 @@ Samba test share. Seed data: `bash scripts/test/setup-watch-source-test-data.sh 
   (stepper modal; `svelte-multiselect` for tags/collections), `lib/api/watchSourcesApi.ts`.
 - `services/watch_email_service.py` (SMTP / M365 Graph / Exchange) is **separate** from the
   password-reset `email_service.py`; delivery is **experimental**, unverified against a live provider.
-- Tests: `tests/unit/test_watch_multipart_detection.py`,
-  `tests/unit/test_watch_fs_event_detection.py`, `tests/unit/test_watch_fs_event_supervisor.py`,
+- Tests: `tests/unit/watch_sources/test_watch_multipart_detection.py`,
+  `tests/unit/watch_sources/test_watch_fs_event_detection.py`, `tests/unit/watch_sources/test_watch_fs_event_supervisor.py`,
   `tests/api/test_watch_sources_endpoints.py`, `tests/e2e/test_watch_sources_e2e.py`; live
   in-container run `./scripts/test/test-watch-e2e.sh`.
 

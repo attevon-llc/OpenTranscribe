@@ -59,7 +59,7 @@ class _LocalEndpointSpec:
 #: issue #839 made `custom` a selectable provider in the admin UI.
 #:
 #: ⚠️ This table WILL rot as overlays are added or renamed — the drift test
-#: (`tests/unit/test_llm_local_endpoints.py`) parses the two compose files and asserts
+#: (`tests/unit/llm/test_llm_local_endpoints.py`) parses the two compose files and asserts
 #: these service names/ports still match, so a rename here fails loudly instead of
 #: silently pointing at a service that no longer exists.
 _LOCAL_ENDPOINT_TABLE: tuple[_LocalEndpointSpec, ...] = (

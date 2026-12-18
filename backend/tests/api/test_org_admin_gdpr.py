@@ -1228,7 +1228,7 @@ class TestPartialErasureIsReportedAsPartial:
         "document", not "chunk": since index v6 the count spans **both** planes,
         so a surviving digest section — verbatim transcript text — is reported
         here too. Which plane the count means is pinned behaviourally in
-        ``unit/test_file_erasure_plane_verification.py``.
+        ``unit/privacy/test_file_erasure_plane_verification.py``.
 
         The count reads the rewrite alias ``all_alias()`` (``transcript_chunks_all``), which
         holds every concrete chunk index of every vector space, so a survivor in any tenant's

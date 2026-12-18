@@ -70,7 +70,7 @@ risk and dependencies.
 | SpeakerTimeline accessibility ratchet red | `bb011bdb3`. |
 | #779 test-audit BACKLOG allowlist | `backend/tests/parity/audit-allowlist.txt` has no `BACKLOG` entries. |
 | #1232 search-ready latency metric | `backend/app/core/metrics.py:136` `search_ready_latency_seconds`. |
-| #1213 404 concealment across the file API | `backend/tests/unit/test_file_route_conceal_guard.py`. |
+| #1213 404 concealment across the file API | `backend/tests/unit/files/test_file_route_conceal_guard.py`. |
 | #1171 stage waterfall | `4a890e824`, `9ab744463`. |
 | One LLM egress classifier | `c81555d33`. |
 | `LLMApiKeyField` key toggle reachable by keyboard | fixed in the v0.10.0 UI fixes. |

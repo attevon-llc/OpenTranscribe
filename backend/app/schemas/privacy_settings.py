@@ -6,7 +6,7 @@ every privacy setting (``settings``), the settings other screens edit (``linked`
 the last preset applied (``preset``) and the platform's bounds (``bounds``, empty in core).
 
 The ``settings`` models mirror ``services/privacy/settings_registry.PRIVACY_SETTINGS`` field for
-field (schemas may not import services); ``tests/unit/test_privacy_settings_registry.py`` pins them.
+field (schemas may not import services); ``tests/unit/privacy/test_privacy_settings_registry.py`` pins them.
 
 Error bodies (``detail``):
 
@@ -54,7 +54,7 @@ class PrivacySettingsOut(BaseModel):
     """Every privacy setting's effective value (after the platform bounds), by wire field.
 
     One field per ``settings_registry.PRIVACY_SETTINGS`` entry, the key minus ``privacy.``;
-    ``tests/unit/test_privacy_settings_registry.py`` pins the two equal (names, types, choices).
+    ``tests/unit/privacy/test_privacy_settings_registry.py`` pins the two equal (names, types, choices).
     """
 
     voiceprint_matching_enabled: bool

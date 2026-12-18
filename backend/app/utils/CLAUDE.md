@@ -86,7 +86,7 @@ so keep heavy imports lazy.
   process derives each v3 key once: never call `_derive_key_v3` on a read path directly, and never
   cache plaintext. Nothing re-encrypts on read; a row becomes v4 when its owner saves it. Changing
   `HKDF_INFO_V4`, `SALT_SIZE` or `PBKDF2_ITERATIONS_V3` orphans stored ciphertext
-  (`tests/unit/test_encryption_key_derivation.py` pins golden vectors of both versions).
+  (`tests/unit/llm/test_encryption_key_derivation.py` pins golden vectors of both versions).
 - `task_secret_handoff.py` — **the only way a secret reaches a Celery task.** A task argument is
   written to the broker, survives retries and shows in monitoring, so a credential is never one:
   `stash_task_secret({...}, context=...)` stores it AES-GCM encrypted (the context, e.g. user+file, is the
@@ -94,7 +94,7 @@ so keep heavy imports lazy.
   (`TASK_SECRET_HANDOFF_TTL_SECONDS`, derived from the retry/queue budget in `constants.py`) and
   returns an opaque ref; the task calls `fetch_task_secret(ref, context=...)` (non-consuming, so retries work)
   and `discard_task_secret(ref)` on success or terminal failure, but not while a `Retry` is
-  propagating. `tests/unit/test_media_credentials_handoff.py` AST-scans `app/` and fails on any
+  propagating. `tests/unit/media_sources/test_media_credentials_handoff.py` AST-scans `app/` and fails on any
   task parameter or `.delay`/`apply_async` argument named like a secret.
 - `uuid7.py` — RFC 9562 UUIDv7, the `default=` for every model `uuid` column (index locality).
 - `scratch_volume.py` — cross-worker WAV handoff at `/scratch/opentranscribe`. **Presence of the

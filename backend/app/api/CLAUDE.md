@@ -44,7 +44,7 @@ business logic belongs in `app/services`, pipeline work in `app/tasks`.
   `reasoning_content` are masked at persist time by `chat/output_redactor`, a snippet is
   masked only by the *egress* policy and a local-model deployment leaves that unmasked by
   design. The argument, and why there is deliberately no `?redact=false` here, is in
-  `endpoints/chat/export_redaction.py`. `tests/unit/test_export_plane_resolves_a_policy.py`
+  `endpoints/chat/export_redaction.py`. `tests/unit/startup/test_export_plane_resolves_a_policy.py`
   walks the live route table so the next export route cannot be missed the way this one was.
 - `endpoints/files/` — the oversized files router split into a package (`upload`, `crud`,
   `listing`, `single_file`, `media_delivery`, `streaming`, `subtitles`, `reprocess`, `url_processing`, `waveform`, …).
@@ -60,7 +60,7 @@ business logic belongs in `app/services`, pipeline work in `app/tasks`.
 - **Path params are UUIDs, never DB integers** (`/{file_uuid}`, `/{speaker_uuid}`). Resolve via
   `app/services/access/uuid_helpers.py` — `get_file_by_uuid_with_permission` also applies the takedown
   and tenant gates and **conceals by default** (`conceal_inaccessible=True`: a file the caller cannot
-  open is a 404 "File not found", never a 403, issue #1213; `tests/unit/test_file_route_conceal_guard.py`
+  open is a 404 "File not found", never a 403, issue #1213; `tests/unit/files/test_file_route_conceal_guard.py`
   fails on an unlisted opt-out or a bare `get_file_by_uuid` in a route), `require_resource_owner` replaces copy-pasted 403 checks. The platform-admin
   bypass is **evaluated on the loaded row** (`ctx.bypass.allows(org_id=row.organization_id, ...)`),
   never in front of the lookup; pass `bypass=ctx.bypass` through the chokepoints and never read
@@ -282,7 +282,7 @@ See `backend/CLAUDE.md`, `backend/app/auth/CLAUDE.md`, `backend/app/services/CLA
   `list_tasks` has a `status` **query param that shadows `fastapi.status`**, so raise with a
   literal code inside that handler.
 - **Depend on `get_current_active_user`, never `get_current_user`, on an ordinary route** —
-  and `tests/unit/test_lifecycle_gate_coverage.py` now enforces it by walking every route's real
+  and `tests/unit/startup/test_lifecycle_gate_coverage.py` now enforces it by walking every route's real
   dependency tree. `get_current_user` answers "is this credential valid?"; the *lifecycle* gate
   (deactivated, unapproved, rejected, expired, `must_change_password`, unacknowledged banner)
   lives only in `get_current_active_user`, so depending on the credential layer silently opts a

@@ -193,7 +193,7 @@ about 150%) and record `uptime` before each run. Fresh stacks only: never set th
 `routes.py` maps every OpenAPI tag group to the personas that call it (`GROUP_PERSONAS`) or
 gives the reason it is left out (`EXCLUDED_GROUPS`: health probes, SCIM provisioning, one-off
 migrations, watch sources, directory sync, storage audit, support-access grants).
-`backend/tests/unit/test_load_scenario_routes.py` derives the same map from a recorded run and
+`backend/tests/unit/startup/test_load_scenario_routes.py` derives the same map from a recorded run and
 fails when they differ, when a new group appears, or when a request is not in `openapi.json`.
 
 ## Who the people are (the realistic mix)

@@ -34,7 +34,7 @@ Every `transcription_status` processing frame carries a `stage` key
 `app.core.enums.TranscriptionStage`, which the engine's `ProgressEvent` also uses (`adapt_legacy`
 forwards it to a stage-aware task callback). Terminal frames omit it. Every
 `send_progress_notification` call site is pinned to its stage, and the enum to the frontend's
-`TRANSCRIPTION_STAGES`, by `backend/tests/unit/test_transcription_stage_wire.py`. The frontend
+`TRANSCRIPTION_STAGES`, by `backend/tests/unit/notifications/test_transcription_stage_wire.py`. The frontend
 reads the stage; the percent never decides a step.
 
 Silent LLM paths (an unconfigured LLM sends no `summarization_status`; a user who turned
@@ -134,7 +134,7 @@ through the same decorators, so an open card shows them, but they are not part o
   known).
 - The plan is sent from `enrich_and_dispatch` after every dispatch decision. A task not
   dispatched at all is absent, so nothing waits for it. Pinned by
-  `backend/tests/unit/test_post_processing_status.py` (enum <-> card tiers, a reporter per key,
+  `backend/tests/unit/speakers/test_post_processing_status.py` (enum <-> card tiers, a reporter per key,
   ordering, quarantine, Redis semantics, the REST fallback, the retroactive auto-label run).
 
 ### Frontend
@@ -259,6 +259,6 @@ shortening in `lib/notifications/display.ts`.
 
 `npx vitest run src/lib/notifications src/stores/websocket src/components/NotificationsPanel.test.ts src/components/notifications src/components/Navbar.notificationsMount.test.ts`,
 `npm run check`, `npm run check:i18n`, `npm run build`; backend
-`pytest tests/unit/test_post_processing_status.py`. Visual: inject frames with Playwright
+`pytest tests/unit/speakers/test_post_processing_status.py`. Visual: inject frames with Playwright
 `routeWebSocket` on `/api/ws` (normal flow, finishing after AI done, skipped tasks, failure,
 no LLM; light + dark, `ar` RTL, 1440 and 390), or open the bell during a real upload.

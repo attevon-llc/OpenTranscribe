@@ -99,7 +99,7 @@ services:
       # uploads" (docs.min.io/aistor/administration/object-lifecycle-management/
       # lifecycle-rule-patterns/). Pinned here so the deadline is visible: it must stay above the
       # longest allowed session (8h) plus sweeper downtime, which
-      # backend/tests/unit/test_minio_stale_upload_expiry.py enforces.
+      # backend/tests/unit/core/test_minio_stale_upload_expiry.py enforces.
       - MINIO_API_STALE_UPLOADS_EXPIRY=${MINIO_API_STALE_UPLOADS_EXPIRY:-24h}
     command: server /data --console-address ":9001"
     healthcheck:
@@ -635,7 +635,7 @@ services:
       # Small DB pool (issue #284 A1.5), sized PER PROCESS: this worker runs a threads
       # pool, one process whose task threads share this pool, so it keeps a little
       # overflow for threads that need a connection at the same time.
-      # tests/unit/test_db_connection_budget.py checks the total against max_connections.
+      # tests/unit/core/test_db_connection_budget.py checks the total against max_connections.
       - DB_POOL_SIZE=${WORKER_DB_POOL_SIZE:-2}
       - DB_MAX_OVERFLOW=${THREADED_WORKER_DB_MAX_OVERFLOW:-3}
     healthcheck:
@@ -706,7 +706,7 @@ services:
       # its MainProcess and each --concurrency child build their own pool and the
       # service can hold (DB_POOL_SIZE + DB_MAX_OVERFLOW) x (concurrency + 1)
       # connections. A child runs one task at a time, so 2 + 0 is ample.
-      # tests/unit/test_db_connection_budget.py checks the total against max_connections.
+      # tests/unit/core/test_db_connection_budget.py checks the total against max_connections.
       - DB_POOL_SIZE=${WORKER_DB_POOL_SIZE:-2}
       - DB_MAX_OVERFLOW=${WORKER_DB_MAX_OVERFLOW:-0}
     healthcheck:
@@ -841,7 +841,7 @@ services:
       # Small DB pool (issue #284 A1.5), sized PER PROCESS: this worker runs a threads
       # pool, one process whose task threads share this pool, so it keeps a little
       # overflow for threads that need a connection at the same time.
-      # tests/unit/test_db_connection_budget.py checks the total against max_connections.
+      # tests/unit/core/test_db_connection_budget.py checks the total against max_connections.
       - DB_POOL_SIZE=${WORKER_DB_POOL_SIZE:-2}
       - DB_MAX_OVERFLOW=${THREADED_WORKER_DB_MAX_OVERFLOW:-3}
     healthcheck:
@@ -1005,7 +1005,7 @@ services:
       - OPENSEARCH_PORT=9200
       - TEMP_DIR=/app/temp
       # Small DB pool (issue #284 A1.5); beat is a single process.
-      # tests/unit/test_db_connection_budget.py checks the total against max_connections.
+      # tests/unit/core/test_db_connection_budget.py checks the total against max_connections.
       - DB_POOL_SIZE=${WORKER_DB_POOL_SIZE:-2}
       - DB_MAX_OVERFLOW=${WORKER_DB_MAX_OVERFLOW:-0}
     healthcheck:
@@ -1087,7 +1087,7 @@ services:
       # Small DB pool (issue #284 A1.5), sized PER PROCESS: this worker runs a threads
       # pool, one process whose task threads share this pool, so it keeps a little
       # overflow for threads that need a connection at the same time.
-      # tests/unit/test_db_connection_budget.py checks the total against max_connections.
+      # tests/unit/core/test_db_connection_budget.py checks the total against max_connections.
       - DB_POOL_SIZE=${WORKER_DB_POOL_SIZE:-2}
       - DB_MAX_OVERFLOW=${THREADED_WORKER_DB_MAX_OVERFLOW:-3}
     volumes:
@@ -1135,7 +1135,7 @@ services:
       - OPENSEARCH_PORT=9200
       - TEMP_DIR=/app/temp
       # One pooled connection per database thread (server.DB_THREADS), so a call never waits for
-      # a connection; tests/unit/test_db_connection_budget.py counts it against max_connections.
+      # a connection; tests/unit/core/test_db_connection_budget.py counts it against max_connections.
       - DB_POOL_SIZE=4
       - DB_MAX_OVERFLOW=0
       - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}

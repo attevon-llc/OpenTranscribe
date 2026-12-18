@@ -29,7 +29,7 @@ three are needed, and dropping any one reproduces a defect that shipped.
   the delete (`NO ACTION`) or null the column (`SET NULL`) — and nulling it destroys the
   only key the reconciliation sweep has. Referential integrity is the property these
   columns must not have. `actor_user_id` **is** an FK, `ON DELETE SET NULL` like every
-  actor FK since v387; `tests/unit/test_user_deletion_fk_coverage.py` records the
+  actor FK since v387; `tests/unit/models/test_user_deletion_fk_coverage.py` records the
   disposition.
 - **The ledger cannot only be a table.** It lives in Postgres, so restoring a dump taken
   *before* an erasure destroys the record of the erasure along with the erasure — it
@@ -52,7 +52,7 @@ three are needed, and dropping any one reproduces a defect that shipped.
   `summary["errors"]`, which is what keeps `complete` false and the ledger entry open. A store the
   registry cannot count is `unverified`, never 0 (`measure.measure_all` maps a raise to `None`). A
   new Postgres table reachable from a user, file, speaker or organization needs a `PgStore` in
-  `stores_pg.py` or an `EXEMPT_TABLES` reason (`tests/unit/test_erasure_inventory_coverage.py`
+  `stores_pg.py` or an `EXEMPT_TABLES` reason (`tests/unit/erasure_receipt/test_erasure_inventory_coverage.py`
   derives the foreign-key closure and fails otherwise); a new OpenSearch index needs a pattern in
   `stores_external.INDEX_PATTERNS`; an edition's own stores use `register_erasure_store`. The
   deletes the canonical per-file destroy never made (lockout record, noncurrent versions, the

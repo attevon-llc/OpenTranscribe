@@ -17,7 +17,7 @@ Ported from the shared standards kit's ``templates/alembic/test_migrations.py`` 
   ``alembic_version`` is ``test_schema_detection_untracked_legacy_db.py``'s, not repeated here.
 
 What the kit's other tests became here: one head and one base are
-``tests/unit/test_alembic_chain.py``; "revisions import no application code" and explicit
+``tests/unit/db/test_alembic_chain.py``; "revisions import no application code" and explicit
 names are rules R8 and R7 of ``scripts/guards/check_migration_safety.py`` (a static check needs
 no database); ``op.f()`` does not apply, the models use no naming convention by design.
 

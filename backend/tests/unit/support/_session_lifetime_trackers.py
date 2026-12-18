@@ -3,7 +3,7 @@
 # signatures that declare Session/Path. Declared once here rather than as a cast at
 # every call site: a cast buries the thing being asserted, and widening a production
 # signature to suit a test is worse. Same convention as
-# tests/unit/test_proxy_identity_consistency.py.
+# tests/unit/auth/test_proxy_identity_consistency.py.
 """Shared stand-ins for the session-lifetime tests (Celery tasks and API handlers).
 
 The tests swap a module's ``session_scope`` for ``ScopeTracker`` (a depth-tracking

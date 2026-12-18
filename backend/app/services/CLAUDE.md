@@ -79,7 +79,7 @@ tasks should stay thin and call in here.
   `get_file_permission` (answers `viewer`) and `get_accessible_file_ids_subquery` (gallery, tags,
   chat scope) both include. The index side of the same route is
   `search/access_filter.access_filter_clause` (see `search/CLAUDE.md`). Don't add a raw
-  `Collection` join beside any of this: `tests/unit/test_collection_visibility_discipline.py`
+  `Collection` join beside any of this: `tests/unit/models/test_collection_visibility_discipline.py`
   fails on one that has no written reason. Never answer a hidden collection with a different
   status than a missing one (404, or an empty page).
 - **Content audit** — `content_audit.py` is the ONE write path for content-access and governance
@@ -102,7 +102,7 @@ tasks should stay thin and call in here.
   `audit.outbox_relay` beat task, which retries with backoff; the sink id is the event uuid and the
   write is create-only, so a resend never duplicates). `content.hold.refused` and the opt-in events
   stay best-effort through `record_content_event`.
-  `tests/api/test_content_audit_events.py` pins one event per emit site; `tests/unit/test_audit_outbox.py`
+  `tests/api/test_content_audit_events.py` pins one event per emit site; `tests/unit/audit/test_audit_outbox.py`
   pins commit/rollback, retry and exactly-once delivery.
 - **Holds** — `hold_guard.py` is the ONE answer to "is this file held by anyone" (takedown
   flag `media_file.legal_hold` OR an active `content_hold`, authority `organization` or `platform`,
@@ -114,7 +114,7 @@ tasks should stay thin and call in here.
   it never commits. The endpoint stages the audit event with `record_hold_change` BEFORE its
   commit; what must follow the commit (storage object lock, the erasure-sweep nudge, delivering the
   staged event) is a `HoldChange` that `finish_hold_change` performs. **A hold freezes the file's content**
-  (v0.7.0): writes refuse via `api/hold_refusal.refuse_if_frozen` / `assert_content_mutable` / `unheld_file_ids()`, tasks skip a frozen file (`tasks/hold_skip.py`), a new comment is staged as `content.hold.annotation`; `tests/unit/test_hold_freeze_coverage.py` must classify every write route and task. `content_hold_queries.py` holds the read-side questions.
+  (v0.7.0): writes refuse via `api/hold_refusal.refuse_if_frozen` / `assert_content_mutable` / `unheld_file_ids()`, tasks skip a frozen file (`tasks/hold_skip.py`), a new comment is staged as `content.hold.annotation`; `tests/unit/holds/test_hold_freeze_coverage.py` must classify every write route and task. `content_hold_queries.py` holds the read-side questions.
 - **Org audit view** — `org_audit_view.py` resolves `actor_display` / `target_display` /
   `resource_display` for the organization admin's audit screen at READ time (three queries per page), and
   only inside the org: a non-member (left, operator, failed login) or another tenant's / personal /
@@ -334,7 +334,7 @@ Owner decisions it encodes (do not re-open): lite has no local transcription and
 speaker detection; Automatic with a text-only model detects speakers on this server (full only);
 **no forced alignment / wav2vec2** — a model with `timing == "none"` is refused for every speaker
 detector (`asr_no_timing_for_speakers`); voiceprints are never taken from a vendor. Every cell is
-pinned by `tests/unit/test_pipeline_plan.py` (full and lite tables). On lite a local
+pinned by `tests/unit/transcription/test_pipeline_plan.py` (full and lite tables). On lite a local
 detector is never planned to run: the cell keeps `engine: local` and its blocking issue but
 plans `execution: none` (no queue, no voiceprint step), and "this server" is refused even when
 transcription is local too (#1228). Consumers: the settings
@@ -342,7 +342,7 @@ PUT (409 on a NEW selection with a diarization-step error), the ASR-side switche
 (`services/asr_switch_plan`: diarization-step errors the switch introduces, and every
 transcription-step error), `GET /user-settings/pipeline`, and every pipeline
 stage (#1225: dispatch resolves it once and carries it in the chain context; what each cell
-then does is pinned by `tests/unit/test_pipeline_execution_matrix.py`).
+then does is pinned by `tests/unit/transcription/test_pipeline_execution_matrix.py`).
 
 ## Per-file processing provenance (#1229): one writer, one reader
 
@@ -353,7 +353,7 @@ where it ran. Steps: `transcription`, `diarization`, `voiceprints`, `summary`, `
 
 - **Write ONLY through `file_provenance.record_stage(db, file_id, stage, **facts)`.** It is one
   `UPDATE ... jsonb_set` statement (never read-modify-write: the LLM tasks finish concurrently
-  for one file; `tests/unit/test_file_provenance_record.py` holds a row lock to prove it) inside
+  for one file; `tests/unit/files/test_file_provenance_record.py` holds a row lock to prove it) inside
   a savepoint, and it logs and swallows a DB error so provenance can never fail the stage write
   it rides in. Unknown fact names raise `TypeError` (`base_url`, `api_key` are refused by
   construction); a URL-shaped value is dropped. `new_run=True` (the transcript save) starts a

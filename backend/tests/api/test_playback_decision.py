@@ -5,7 +5,7 @@ video whose picture plays but whose sound does not ("picture, no sound": AC-3 in
 was classified as playable. The probes below carry the names ffprobe prints for those files
 (``format_name``, ``codec_name``, ``major_brand``, ``profile``, ``level``); the engine passes them
 on unchanged (``ot-engine-audio/tests/ffmpeg_probe.rs::the_probe_reports_what_ffprobe_reports``)
-and ``unit/test_playback_probe.py`` maps its answer. The real files through the real engine are
+and ``unit/playback/test_playback_probe.py`` maps its answer. The real files through the real engine are
 the e2e matrix (``e2e/test_media_playback.py``).
 """
 

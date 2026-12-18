@@ -225,7 +225,7 @@ def _apply_pending_additive_steps(index_name: str) -> None:
     **Deliberately never starts a rebuild.** Nothing an additive step needs to do
     requires a second index, and reaching for one here would turn a live,
     zero-downtime field addition into a full re-embed. See
-    ``tests/unit/test_index_additive_version.py`` for the structural guard.
+    ``tests/unit/search/test_index_additive_version.py`` for the structural guard.
 
     Args:
         index_name: The chunks index to check and, if needed, update.

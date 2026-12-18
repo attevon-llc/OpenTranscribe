@@ -23,8 +23,8 @@ test on ``ddl_session`` runs in its module's own copy and needs no marker at all
   every worker and checkout on the server shares (advisory locks are local to their database).
 - Templates with another key are evicted after ``EVICT_AFTER_S``.
 
-The logic runs against ``AdminSql`` so it is unit-tested with a fake (``unit/test_db_template.py``);
-the real path is proven by ``unit/test_ddl_clone_isolation.py``.
+The logic runs against ``AdminSql`` so it is unit-tested with a fake (``unit/startup/test_db_template.py``);
+the real path is proven by ``unit/db/test_ddl_clone_isolation.py``.
 """
 
 from __future__ import annotations

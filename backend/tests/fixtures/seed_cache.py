@@ -44,7 +44,7 @@ on its path). A second module object (``fixtures.seed_cache``) has a second ``Se
 ``seeded_db`` would refuse a ``PLAN_SEED`` made with the other one; that import is refused below.
 
 The logic runs against ``AdminSql`` so it is unit-tested with a fake (``unit/tooling/test_seed_cache.py``);
-the real path is proven by ``unit/test_seed_cache_db.py``.
+the real path is proven by ``unit/core/test_seed_cache_db.py``.
 """
 
 from __future__ import annotations

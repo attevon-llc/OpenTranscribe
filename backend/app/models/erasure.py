@@ -25,7 +25,7 @@ the thing that was supposed to be destroyed, in a table designed to outlive it. 
 - **There is no free-text column at all.** Every textual column is a short enum with a
   DB ``CHECK`` behind it (``subject_type``, ``status``, ``actor_kind``, ``deferred_reason``).
   There is nowhere to put an email even by accident, and
-  ``tests/unit/test_erasure_ledger.py`` fails if a future column adds one.
+  ``tests/unit/privacy/test_erasure_ledger.py`` fails if a future column adds one.
 - The subject is named by **surrogate keys only** (``id`` + ``uuid``). Those are
   meaningless once the row they point at is destroyed — which is exactly the property
   that makes them safe to keep *and* the property that makes them work for restore
@@ -109,7 +109,7 @@ def _sql_in(column: str, values: tuple[str, ...]) -> str:
 #: Postgres normalizes and stores a ``jsonpath``. The natural spelling
 #: ``$.* ? (@.type() ...)`` is accepted and means the same thing, but comes back out
 #: of ``pg_get_constraintdef`` without the spaces — and
-#: ``tests/unit/test_orm_ddl_divergence.py`` compares the two texts, so the readable
+#: ``tests/unit/db/test_orm_ddl_divergence.py`` compares the two texts, so the readable
 #: form fails the drift gate for a difference that is purely Postgres's formatting.
 #: Match what the database stores rather than allowlisting the mismatch.
 COUNTERS_NUMERIC_SQL = """NOT jsonb_path_exists(counters, '$.*?(@.type() != "number")')"""

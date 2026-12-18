@@ -5,7 +5,7 @@ The trash commit is the truth; the index learns it right after through
 leaves documents unstamped never undoes the commit: it dispatches
 ``search.availability_reconcile`` for those files, and the beat tick covers a failed dispatch.
 The stamp is recorded here, not sent: its OpenSearch bodies are pinned in
-``tests/unit/test_availability_stamp.py`` and live in
+``tests/unit/search/test_availability_stamp.py`` and live in
 ``tests/integration/test_trash_index_lifecycle_opensearch.py``.
 """
 

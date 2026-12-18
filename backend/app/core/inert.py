@@ -23,7 +23,7 @@ any Celery task". This module is the machine-checkable form of that, in three pa
 
 Run as a gate: ``python -m app.scripts.assert_inert [--json]`` in the backend container. Exit codes:
 ``0`` inert, ``1`` not inert, ``2`` usage error, ``3`` NOT MEASURED. The unit gate is
-``tests/unit/test_inert_checker.py``. This module holds the framework-free parts and the
+``tests/unit/core/test_inert_checker.py``. This module holds the framework-free parts and the
 report; ``app/api/inert_routes.check`` composes them.
 """
 

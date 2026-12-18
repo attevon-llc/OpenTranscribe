@@ -16,10 +16,10 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError
 
+from tests.unit.db.test_v498_migration_consistency import REVISION
+from tests.unit.db.test_v498_migration_consistency import scratch_parents_sql
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
-from tests.unit.test_v498_migration_consistency import REVISION
-from tests.unit.test_v498_migration_consistency import scratch_parents_sql
 
 _INSERT = text(
     """

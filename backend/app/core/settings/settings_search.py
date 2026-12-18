@@ -74,7 +74,7 @@ class SearchSettings(BaseSettings):
         that default (and its clamp) entirely whenever the var is actually set. A negative
         ``OPENSEARCH_CHUNKS_INDEX_SHARDS`` env var reached ``settings.OPENSEARCH_CHUNKS_INDEX_
         SHARDS`` unclamped until this validator was added — caught by
-        ``tests/unit/test_index_topology.py::test_negative_values_are_clamped_to_the_topology_floor``
+        ``tests/unit/search/test_index_topology.py::test_negative_values_are_clamped_to_the_topology_floor``
         failing against the ``max()``-only version of this field.
         """
         floor = 1 if info.field_name == "OPENSEARCH_CHUNKS_INDEX_SHARDS" else 0

@@ -204,7 +204,7 @@ New:
   plus `jsonb_typeof(...) = 'array'` CHECKs. Downgrade: `DROP TABLE IF EXISTS organization_policy`.
   Docstring: community has no orgs, so the table stays empty. Detection arm at the top of
   `_detect_schema_version()` (`app/db/migrations.py`) keyed on the table. Consistency test
-  `tests/unit/test_v445_migration_consistency.py` (shape of `test_v37{7,8}`; use
+  `tests/unit/db/test_v445_migration_consistency.py` (shape of `test_v37{7,8}`; use
   `assert_detected_at_or_after`, never `== REVISION`).
 - `app/models/organization_policy.py` `OrganizationPolicy`; register in `app/models/__init__.py`.
 - `app/services/privacy/__init__.py`, `policy.py` (resolver, `voiceprints_allowed_for_file`,
@@ -227,7 +227,7 @@ Changed:
 - `auth/constants.py`: `CLOUD_SEAM_VERSION = 10`, entry (additive): consent hook, privacy ceiling
   resolver, and the floor union semantics.
 - `core/capabilities.py`: move `org.defaults` to tier 1 (server-enforced, `/org-admin/policy`, no
-  platform-admin bypass) in the docstring; `tests/unit/test_capability_contract.py` follows.
+  platform-admin bypass) in the docstring; `tests/unit/core/test_capability_contract.py` follows.
 - `api/router.py`: mount `org_admin_policy.router` at `/org-admin/policy` with `capability="org.defaults",
   platform_admin_bypass=False`; `privacy.user_router` at `/privacy`; `privacy.admin_router` at
   `/admin/privacy-policy` (super_admin dependency, like `redaction_settings.admin_router`).
@@ -363,8 +363,8 @@ test files in). Behavioural tests set state directly in the DB (`system_settings
 red by ImportError, and that is acceptable only for those.
 
 Backend (pytest, live stack for OpenSearch-backed ones):
-1. `tests/unit/test_pipeline_plan_privacy.py::test_voiceprints_disallowed_plans_no_speaker_id`.
-2. `tests/unit/test_privacy_policy.py`: the layer matrix, `locked_by` precedence, resolver error → off,
+1. `tests/unit/transcription/test_pipeline_plan_privacy.py::test_voiceprints_disallowed_plans_no_speaker_id`.
+2. `tests/unit/privacy/test_privacy_policy.py`: the layer matrix, `locked_by` precedence, resolver error → off,
    ceiling resolver, hook raise → deny, community = unchanged.
 3. `tests/integration/test_voiceprint_policy_pipeline.py`: native inline path, embedding stage, rediarize
    `_voiceprint_stage`, reassignment task. Each with the policy off → 0 docs for the file in

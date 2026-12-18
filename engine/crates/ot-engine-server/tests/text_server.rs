@@ -280,7 +280,7 @@ async fn bounds_models_and_classes_reach_the_wire_with_their_codes() {
 }
 
 /// The request the backend's remote provider sends, and the reply and `/info` it parses: the
-/// same files `backend/tests/unit/test_engine_openai_embeddings_shape.py` feeds the provider.
+/// same files `backend/tests/unit/embeddings/test_engine_openai_embeddings_shape.py` feeds the provider.
 #[tokio::test]
 async fn openai_embeddings_match_the_backend_provider_fixtures() {
     let mut e = engine(&[TextRole::Embed], fake::all()).await;

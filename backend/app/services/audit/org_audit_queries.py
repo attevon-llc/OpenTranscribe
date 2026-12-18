@@ -1,7 +1,7 @@
 """The organization audit screen's Postgres reads: members by uuid, the scope set, labels.
 
 Split from ``org_audit_view`` (which decides what a label may say) so each statement is
-plan-tested over the library world (``tests/unit/test_user_query_plans.py``). Every read is
+plan-tested over the library world (``tests/unit/accounts/test_user_query_plans.py``). Every read is
 bounded by the organization: a label never comes from another tenant's row.
 """
 

@@ -7,7 +7,7 @@ identity without ``s3:PutObjectTagging`` gets ``AccessDenied`` from ``set_object
 used to produce a WARNING and a clean 200. Errors are real ``minio.error.S3Error`` instances,
 so the production ``except S3Error`` branches are the ones exercised.
 
-Shared by the unit suite (``unit/test_media_revocation.py``) and the route suites, so the two
+Shared by the unit suite (``unit/storage/test_media_revocation.py``) and the route suites, so the two
 cannot model S3 differently. A live-MinIO counterpart with a genuinely under-privileged
 identity is ``integration/test_quarantine_tag_permissions_live.py``.
 """

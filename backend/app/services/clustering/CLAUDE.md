@@ -22,4 +22,4 @@ inside a module goes through the class (`self._update_cluster_centroid(...)`) an
 Patch targets: a method -> `SpeakerClusteringService`; a module-level name (e.g.
 `canonical_speaker_label_for_row`) -> the module here that calls it. OpenSearch functions are imported
 inside the functions that use them, so patch them on `app.services.opensearch_service`.
-Behaviour of `batch_recluster` is pinned by `tests/unit/test_batch_recluster_characterization.py`.
+Behaviour of `batch_recluster` is pinned by `tests/unit/clustering/test_batch_recluster_characterization.py`.

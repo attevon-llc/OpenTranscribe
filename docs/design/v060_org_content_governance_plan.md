@@ -310,7 +310,7 @@ Route these through it:
   result with 200. The filter must not become a membership oracle.
 - `_build_filters` (D-3).
 
-A scan test `tests/unit/test_collection_visibility_discipline.py` AST-scans `app/` for
+A scan test `tests/unit/models/test_collection_visibility_discipline.py` AST-scans `app/` for
 `query(Collection` / `select(Collection` outside an allowlist (with reasons): `gdpr_erasure_service`,
 `admin.py` user delete, migrations and the predicate module itself. Pattern:
 `test_platform_bypass_discipline.py`.
@@ -452,7 +452,7 @@ Service `app/services/holds/content_hold_service.py`: `place_file_hold`, `place_
   - `org.audit_logs` (org_admin, False).
   - `org.legal_hold` (org_admin, False).
   - Update `CAPABILITY_AUDIENCE` and the frontend `cap:` contract
-    (`tests/unit/test_capability_contract.py`).
+    (`tests/unit/core/test_capability_contract.py`).
 - Super-admin toggle: extend the existing audit settings surface with `GET/PUT
   /admin/audit/content-access` (super_admin, audited `ADMIN_SETTINGS_CHANGE`).
 
@@ -594,7 +594,7 @@ Prove every must-fail-first test red on HEAD with the root `CLAUDE.md` `git arch
 | `tests/api/test_org_audit_ui_api.py`: export scoping, capability 404, uuid filters, display fields | route absent |
 | `tests/api/test_org_legal_hold.py`: one test per path. Interactive delete, bulk action, cancel-upload, account delete, retention sweep, GDPR user / org-member / org erasure, orphan cleanup, reprocess, collection delete, remove-from-held-collection. Each asserts the file survives and the documented refusal; release restores, and fires `notify_hold_released` | no org holds |
 | `tests/unit/tooling/test_hold_guard_single_source.py`, `test_collection_visibility_discipline.py` | scanners new; each ships a must-fire and a must-stay-clean self-test case |
-| `tests/unit/test_platform_access_matrix.py` (WP-0): unlisted admin route fails; stale row fails; every `.allows(` site has a `G` row; self-test with a synthetic route | matrix absent |
+| `tests/unit/auth/test_platform_access_matrix.py` (WP-0): unlisted admin route fails; stale row fails; every `.allows(` site has a `G` row; self-test with a synthetic route | matrix absent |
 | `tests/api/test_support_access_matrix.py`: parametrized over one representative route per `G` chokepoint (file, collection, speaker, profile, comment, watch source, task, thumbnail): no grant → refused; expired → `support_grant_expired`; revoked → `support_grant_revoked`; valid → 200 + `support_access_use` row | today only `media_file` is covered |
 | `test_superuser_capability_bypass_still_needs_grant_for_content` (class S) | not pinned |
 
@@ -609,7 +609,7 @@ and release a hold. Clean up everything created, per the dev-data rule.
 
 | WP | Issue | Size | Depends | Files (disjoint lanes) |
 |---|---|---|---|---|
-| **WP-0** Grant matrix + tests | #1281 | M | none | `docs/security/platform-access-matrix.{tsv,md}`, `tests/unit/test_platform_access_matrix.py`, `tests/api/test_support_access_matrix.py`. If a path without a grant is found: **stop, file a private security report, no public detail**, then fix |
+| **WP-0** Grant matrix + tests | #1281 | M | none | `docs/security/platform-access-matrix.{tsv,md}`, `tests/unit/auth/test_platform_access_matrix.py`, `tests/api/test_support_access_matrix.py`. If a path without a grant is found: **stop, file a private security report, no public detail**, then fix |
 | **WP-1** Visibility predicate + F1 fix (D-3) | #1275 | L | Q1 | `services/collection_visibility.py`, `permission_service.py`, `uuid_helpers.py`, `chat/context_resolver.py`, `hybrid_search_service._build_filters`, `search.py`, `auto_label_service.py`, `topic_extraction_service.py`, `files/crud.py:get_file_collections`, upload targets, discipline test |
 | **WP-2** Restricted mode | #1275 | M | WP-1 | migration, `models/media.py`, schemas, `media_collections.py`, cache epoch, WS allowlist |
 | **WP-3** Audit schema + writer + F5 | #1277 | S | none | `auth/audit.py`, `services/content_audit.py`, `core/constants.py`, `core/capabilities.py`, admin toggle route |

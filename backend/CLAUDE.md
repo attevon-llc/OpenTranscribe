@@ -179,7 +179,7 @@ backend startup via `app/db/migrations.py`.
   encoders, muxers, filters and protocols on its `REQUIRED_*` lists are built** (every decoder,
   demuxer, parser and bitstream filter stays). Naming a new one in code (`-c:a x`, `-f x`,
   `.filter("x")`, a new output or upload extension) fails
-  `tests/unit/test_ffmpeg_required_components.py` until it is added there, and `ffmpeg.sh verify`
+  `tests/unit/utils/test_ffmpeg_required_components.py` until it is added there, and `ffmpeg.sh verify`
   fails the image build if the binary lacks a listed one. To bump: change `FFMPEG_VERSION`, run
   `backend/docker/ffmpeg.sh check-signature` (needs gpg and git), pin the sha256 it prints. A
   new external library goes in `COMMON_FLAGS` and its packages in the `COMMON_*_PACKAGES` lists.

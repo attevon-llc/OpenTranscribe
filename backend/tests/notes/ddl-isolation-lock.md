@@ -29,7 +29,7 @@ A test whose DDL and assertions use only the connection it is handed takes `ddl_
   (true for the dev, `--fresh`, throwaway and CI servers); otherwise `ddl_template` fails with the
   `ALTER ROLE ... CREATEDB` fix line, never a skip.
 
-`unit/test_ddl_marker_discipline.py` sees class-level markers (decorator or `pytestmark`) and
+`unit/db/test_ddl_marker_discipline.py` sees class-level markers (decorator or `pytestmark`) and
 autouse fixtures, module or class level, that run DDL, as well as the module-level kinds.
 It checks a fourth direction: DDL on `ddl_session`/`ddl_engine`
 with the marker fails (`test_ddl_in_a_clone_does_not_carry_the_marker`). The marker below is for
@@ -51,7 +51,7 @@ test, EXCLUSIVE for a `ddl_exclusive` test — which is real cross-worker mutual
 queues every new one behind it. Applying the marker at module scope therefore turns each
 read-only schema assertion in the module into a full-suite barrier — that is how the
 `migration_ddl` group came to be 414 s of a 511 s wall clock with 111 tests marked and ~12
-actually running DDL (issue #431). `unit/test_ddl_marker_discipline.py` enforces both
+actually running DDL (issue #431). `unit/db/test_ddl_marker_discipline.py` enforces both
 directions by AST: DDL without the marker fails, and the marker without DDL fails. It
 discriminates *executed* DDL from DDL merely mentioned in a string, because three suites
 assert on a migration's own source text and one passes `"'; DROP TABLE media_file; --"` as an
@@ -79,7 +79,7 @@ Locking each connection instead let a new connection's first statement wait out 
 worker's drain between two steps a race test was timing, which failed
 `test_trash_restore_purge_race` (the restore ran after `purge_after` had passed). Not covered: raw DBAPI
 connections, and a transaction that began under this process's hold and outlives it.
-Pinned by `unit/test_app_connection_ddl_lock.py`.
+Pinned by `unit/db/test_app_connection_ddl_lock.py`.
 Measured 2026-09-05, at ~12,900 tests total: the barrier now costs **6-13 s of a ~154 s
 suite**, across 43 `ddl_exclusive` tests with ~4 s of actual DDL work — the rest is lock
 queueing, not execution. **A two-pass split (running `ddl_exclusive` tests in a separate
@@ -89,7 +89,7 @@ a net loss. Don't re-propose it without new evidence the collection cost can be 
 
 ## What still carries the marker (DB-T2)
 
-One test: `unit/test_app_connection_ddl_lock.py::test_app_code_in_a_ddl_exclusive_test_does_not_wait_on_its_own_lock`.
+One test: `unit/db/test_app_connection_ddl_lock.py::test_app_code_in_a_ddl_exclusive_test_does_not_wait_on_its_own_lock`.
 It tests the lock itself: it takes the EXCLUSIVE lock on `db_session`, then opens `SessionLocal()`
 (the global engine, on the shared database) and asserts that session does not wait on it. A clone
 cannot stand in, because the lock and the app engine are the shared database's. Everything else

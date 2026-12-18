@@ -35,7 +35,7 @@ def _public_media_host_dns(monkeypatch):
     ``m.example.com`` hosts these tests use must resolve to something public or the
     guard refuses them for a reason unrelated to what is being tested.
 
-    The guard's own behaviour is covered in ``unit/test_media_source_ssrf.py``, which
+    The guard's own behaviour is covered in ``unit/media_sources/test_media_source_ssrf.py``, which
     does **not** stub DNS for its hostile hosts.
     """
     stub_public_dns(monkeypatch)

@@ -71,7 +71,7 @@ export const capabilities = writable<CapabilitiesState>(COMMUNITY_DEFAULTS);
  * blank/failed capabilities fetch must not blank the self-hosted UI) but it
  * hides drift: a `cap:` key the backend has never declared renders here
  * forever and vanishes the moment someone declares it as `False`. Hence
- * `backend/tests/unit/test_capability_contract.py`, which pins every `cap:`
+ * `backend/tests/unit/core/test_capability_contract.py`, which pins every `cap:`
  * string in SettingsModal.svelte to a declared backend capability.
  */
 export function isCapabilityEnabled(state: CapabilitiesState, key: string): boolean {

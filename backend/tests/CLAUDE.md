@@ -220,7 +220,7 @@ What matters when you are writing a test here:
     `redaction/spans.py` is a mutation target *for*.
   - `assert some_local` where the local is an `or` chain → assert the value you mean.
   - only `mock.assert_called_once_with(...)` → assert real state as well. See
-    `unit/test_dispatch.py`: it patched `update_media_file_status`/`update_task_status`/
+    `unit/transcription/test_dispatch.py`: it patched `update_media_file_status`/`update_task_status`/
     `send_error_notification` — **the effects `on_pipeline_error` exists to produce** — so a
     handler that left a file `processing` forever kept 13 of 15 tests green. It now creates real
     `MediaFile`/`Task` rows and asserts on them, patching only `session_scope` (the handler
@@ -249,7 +249,7 @@ A plan test that needs thousands of rows declares `PLAN_SEED = Seed(recipe, ...)
 A gate test must seed what it asserts on and must not rest on a fixed wall-clock budget. The failure history and the rules: `backend/tests/notes/gate-tests-and-dev-data.md`.
 ## Platform access matrix (issue #1281)
 
-`unit/test_platform_access_matrix.py` compares `docs/security/platform-access-matrix.tsv` with
+`unit/auth/test_platform_access_matrix.py` compares `docs/security/platform-access-matrix.tsv` with
 what `fixtures/platform_access_matrix.py` derives from the live route table and an AST scan of
 `app/`; `api/test_support_access_matrix.py` drives the real routes (per-chokepoint grant quartet,
 a no-grant leak sweep over every parameterless GET, an org-grant list-scope test, the metadata
@@ -355,9 +355,9 @@ A flapping backend and similar stack faults mimic a flaky test (the runner only 
   into the live dev cluster.
 - `--dist loadgroup`: tests sharing mutable global state need
   `pytestmark = pytest.mark.xdist_group("<name>")` (`test_auth_config_integration.py`,
-  `unit/test_media_mirror_service.py`, `api/test_proxy_auth_endpoint.py`,
+  `unit/backup/test_media_mirror_service.py`, `api/test_proxy_auth_endpoint.py`,
   and — group per overlapping `SystemSettings` key namespace, issue #389 — `"backup_system_settings"`
-  on `unit/test_backup_metrics.py` + `unit/test_backup_service.py` + `unit/test_backup_alerts.py`,
+  on `unit/backup/test_backup_metrics.py` + `unit/backup/test_backup_service.py` + `unit/backup/test_backup_alerts.py`,
   `"engine_system_settings"` on `test_engine_settings.py` + `api/test_engine_settings_endpoints.py`)
   or they interleave across workers and can deadlock on `system_settings_key_key`
   (two workers inserting the same overlapping keys in reversed order). User fixtures

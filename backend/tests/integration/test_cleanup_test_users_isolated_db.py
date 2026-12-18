@@ -204,8 +204,8 @@ def seeded_db(throwaway_pg: dict[str, Any]) -> Iterator[dict[str, Any]]:
     # Guard the DDL below against drift: it is meant to MIRROR these two live FK rules.
     # If a future migration changes either, test_user_deletion_fk_coverage's own test
     # goes red AND this precondition goes red together — they check each other.
-    from tests.unit.test_user_deletion_fk_coverage import NO_ACTION
-    from tests.unit.test_user_deletion_fk_coverage import REGISTRY
+    from tests.unit.models.test_user_deletion_fk_coverage import NO_ACTION
+    from tests.unit.models.test_user_deletion_fk_coverage import REGISTRY
 
     assert REGISTRY["media_file.user_id"].rule == NO_ACTION
     assert REGISTRY["tag.user_id"].rule == NO_ACTION

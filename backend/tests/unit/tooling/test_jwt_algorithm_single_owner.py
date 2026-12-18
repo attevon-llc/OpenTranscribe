@@ -1,7 +1,7 @@
 """There is exactly ONE place that decides which algorithm signs a token, and ONE
 that decides which are accepted. This fails if either decision reappears elsewhere.
 
-Modelled on ``tests/unit/test_oidc_naming_invariant.py``: a closed allow-list, every
+Modelled on ``tests/unit/auth/test_oidc_naming_invariant.py``: a closed allow-list, every
 entry carrying a written reason, a hard failure for anything else, and a stale-entry
 check so the list cannot quietly accumulate permission.
 
@@ -55,7 +55,7 @@ FIPS_GATE_ALLOWED: dict[str, str] = {}
 #: FOLLOW-UP copies that used to sit here (direct_auth, mfa_tokens, mfa_enrollment and
 #: the logout decode in sessions.py) now call the owners; the logout one was a real
 #: gap — a token signed before a JWT_ALGORITHM change was never revoked at logout
-#: (``tests/unit/test_jwt_migration_window_consumers.py``).
+#: (``tests/unit/auth/test_jwt_migration_window_consumers.py``).
 ALGORITHM_LIST_ALLOWED: dict[str, str] = {
     "auth/oidc/claims.py": (
         "Not this decision at all. These are the IDENTITY PROVIDER's signing "

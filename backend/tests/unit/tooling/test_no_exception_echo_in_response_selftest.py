@@ -13,14 +13,16 @@ from __future__ import annotations
 import ast
 import textwrap
 
-from tests.unit.test_no_exception_echo_in_response import _APP_ROOT
-from tests.unit.test_no_exception_echo_in_response import _collect_class_bases
-from tests.unit.test_no_exception_echo_in_response import _ContainerTaintWalker
-from tests.unit.test_no_exception_echo_in_response import _derive_error_subclasses
-from tests.unit.test_no_exception_echo_in_response import _open_transcribe_error_subclasses_under
-from tests.unit.test_no_exception_echo_in_response import _scan
-from tests.unit.test_no_exception_echo_in_response import _scan_container_returns
-from tests.unit.test_no_exception_echo_in_response import _TaintWalker
+from tests.unit.llm.test_no_exception_echo_in_response import _APP_ROOT
+from tests.unit.llm.test_no_exception_echo_in_response import _collect_class_bases
+from tests.unit.llm.test_no_exception_echo_in_response import _ContainerTaintWalker
+from tests.unit.llm.test_no_exception_echo_in_response import _derive_error_subclasses
+from tests.unit.llm.test_no_exception_echo_in_response import (
+    _open_transcribe_error_subclasses_under,
+)
+from tests.unit.llm.test_no_exception_echo_in_response import _scan
+from tests.unit.llm.test_no_exception_echo_in_response import _scan_container_returns
+from tests.unit.llm.test_no_exception_echo_in_response import _TaintWalker
 
 #: A minimal, synthetic OpenTranscribeError-shaped hierarchy for the must-fire cases
 #: that need a real registered subclass. Kept separate from the app's real hierarchy

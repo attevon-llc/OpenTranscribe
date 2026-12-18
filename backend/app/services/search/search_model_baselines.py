@@ -2,7 +2,7 @@
 
 The org-admin card says "the multilingual model scored X against Y on MIRACL-es". Those numbers
 are copied here from the baselines checked into ``backend/tests/eval/baselines`` and are NEVER
-measured live; ``tests/unit/test_search_model_baselines.py`` reads those files and fails when a
+measured live; ``tests/unit/search/test_search_model_baselines.py`` reads those files and fails when a
 value here drifts from them, so a re-measured baseline cannot leave a stale claim in the UI.
 """
 

@@ -104,7 +104,7 @@ in the ordinary run — which is why the provenance below exists.
   admin to POST two endpoints by hand — and those endpoints 404ed for every model anyway
   (`{model_name}` never matched the `/` every registry key contains), on top of
   `find_model_by_name` returning ML Commons *chunk* ids that made deploy 500. All three are
-  fixed and pinned by `tests/unit/test_embedding_model_admin_reachable.py`.
+  fixed and pinned by `tests/unit/search/test_embedding_model_admin_reachable.py`.
 
 ### `embedding_model` is the model, and `"neural"` means UNKNOWN
 

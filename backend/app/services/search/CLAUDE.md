@@ -157,7 +157,7 @@ summary plane, gallery transcript filter). Chat never passes it. Every speaker k
 `availability_field.exclude_unavailable_clause()` with no exemption
 (`tests/unit/tooling/test_knn_bodies_exclude_unavailable.py` guards new ones): matching and suggestions
 are not review surfaces. Writers stamp the value from the row
-(`file_availability.index_availability`; `tests/unit/test_index_writers_stamp_availability.py`),
+(`file_availability.index_availability`; `tests/unit/opensearch_service/test_index_writers_stamp_availability.py`),
 and `trash_service` / `takedown_service` rewrite it in place through
 `availability_stamp.restamp` (update_by_query, `refresh=True`, value read from the row); a
 failure converges via `search.availability_reconcile` (dispatched on failure, once per boot, and
@@ -355,7 +355,7 @@ plane's mapping additions (`summary_key_path` keyword, `summary_leaf_index` inte
   3.4 matches fine) — it is broken by **every document already indexed carrying no `doc_type`
   at all**, which makes the #400 prune count return 0 for the whole installed corpus. An
   explicit keyword mapping does nothing for documents written before it existed.
-  `tests/unit/test_chunk_plane_compat_arm.py` sweeps every function in `app/` that queries
+  `tests/unit/search/test_chunk_plane_compat_arm.py` sweeps every function in `app/` that queries
   this index and requires each one to have *decided*; the deliberate exceptions
   (`update_file_access_index`, the tenant backfill, the whole-file orphan sweeps) are an
   allowlist with written reasons, and a stale entry fails.

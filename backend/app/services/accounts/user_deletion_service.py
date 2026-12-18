@@ -75,7 +75,7 @@ def _delete_user_owned_records(db: Session, user_id: int) -> None:
     ``services/gdpr_erasure_steps._delete_owner_scoped_rows``.** Nothing in the
     application compares the two, and neither is derived from the schema, so a new
     table with a plain ``user_id`` FK breaks account deletion with no code change
-    here. ``tests/unit/test_user_deletion_fk_coverage.py`` derives every NO-ACTION
+    here. ``tests/unit/models/test_user_deletion_fk_coverage.py`` derives every NO-ACTION
     foreign key into ``user`` / ``media_file`` from the live schema and fails when
     one is not accounted for by *both* paths — add the branch here, or record the
     FK there with a reason.

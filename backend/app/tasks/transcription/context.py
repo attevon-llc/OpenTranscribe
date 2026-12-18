@@ -87,7 +87,7 @@ def requeue_after_abort(file_uuid: str, abort: Exception, *, stage: str) -> NoRe
     ``Reject`` also does not fire the chain's ``link_error`` errback (celery's tracer handles
     it in its own ``except Reject`` arm, which never reaches ``handle_failure``), so a
     graceful shutdown does not present to the user as a pipeline failure. Pinned by
-    ``tests/unit/test_cooperative_abort.py::TestRejectDoesNotFireErrbacks``.
+    ``tests/unit/transcription/test_cooperative_abort.py::TestRejectDoesNotFireErrbacks``.
 
     Redis is not AMQP, so #809 required this be verified rather than inferred from the AMQP
     contract. Measured against a real celery worker on a real Redis broker with

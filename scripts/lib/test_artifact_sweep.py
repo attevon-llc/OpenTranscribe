@@ -82,7 +82,7 @@ TEST_INDEX_SPECS: list[ArtifactSpec] = [
         'transcripts-tenancy',
         rf'test_transcripts_(tenancy|pre_tenant|meta)_{_H10}',
         TIER_A,
-        'test_transcripts_index_tenancy.py, unit/test_speaker_metadata.py',
+        'test_transcripts_index_tenancy.py, unit/opensearch_service/test_speaker_metadata.py',
     ),
     _spec(
         'chunks-plane',
@@ -251,7 +251,7 @@ TEST_BUCKET_SPECS: list[ArtifactSpec] = [
         'erasure-journal',
         rf'test-erasure-journal-{_H10}',
         TIER_A,
-        'unit/test_erasure_journal_object_storage.py',
+        'unit/privacy/test_erasure_journal_object_storage.py',
     ),
     _spec('watch-e2e', rf'e2e-watch-{_H8}', TIER_A, 'backend/scripts/e2e_watch_sources.py'),
     _spec(
@@ -348,7 +348,7 @@ TEST_TMP_SPECS: list[ArtifactSpec] = [
         'backup-status',
         rf'ot-backup-status-test-{_MKDTEMP}',
         TIER_A,
-        'unit/test_admin_status_surfaces_are_opaque.py',
+        'unit/backup/test_admin_status_surfaces_are_opaque.py',
     ),
     _spec(
         'docker-stub',
@@ -369,7 +369,7 @@ TEST_TMP_SPECS: list[ArtifactSpec] = [
         'context-managed',
         rf'(faithfulness_judge_|otredcheck_llm_json_repair_){_MKDTEMP}',
         TIER_A,
-        'tests/eval/harness/faithfulness_judge.py, unit/test_llm_summary_json_repair.py',
+        'tests/eval/harness/faithfulness_judge.py, unit/llm/test_llm_summary_json_repair.py',
     ),
     # Release-harness scratch: each is removed by its own script on a normal exit.
     _spec(
@@ -420,7 +420,7 @@ TEST_CONTAINER_SPECS: list[ArtifactSpec] = [
         'throwaway-redis',
         rf'ot-test-redis-(mps|backup-tasks)-{_H10}',
         TIER_B,
-        'unit/test_migration_progress_service.py, unit/test_backup_tasks.py',
+        'unit/embeddings/test_migration_progress_service.py, unit/backup/test_backup_tasks.py',
     ),
 ]
 TEST_NETWORK_SPECS: list[ArtifactSpec] = [

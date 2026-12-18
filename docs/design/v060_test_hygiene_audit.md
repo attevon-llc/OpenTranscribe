@@ -54,7 +54,7 @@ a LEAK if it left something behind on failure or interruption before this branch
 | `integration/test_voiceprint_erasure_opensearch.py` | `test_vp_erase_<hex10>_{v3,v4,v3_backup}` + alias | 3 creates + alias before try | FIXED |
 | `unit/test_speaker_{metadata,maintenance (2),write}.py` | `test_speakers_*_<hex10>_{v3,v4}`, `test_transcripts_meta_<hex10>` | ensures/alias/asserts before try | FIXED |
 | 7 chunk-index suites (quarantine, chat-cache, digest, chunk-prune, label-drift, rename-chunks, rename-sites) | `test_*_<hex12>` | monkeypatches between create and try | FIXED |
-| `test_knn_probe_live.py`, `test_orphan_reconcile_opensearch.py`, `test_deletion_residue_live.py`, `unit/test_speaker_id_fields.py`, `test_reindex_on_mutation_666.py` | `knn_probe_live_test_*`, `delres-*`, `test_speaker_id_fields_*`, `test_reindex666_*` | correct | SWEPT |
+| `test_knn_probe_live.py`, `test_orphan_reconcile_opensearch.py`, `test_deletion_residue_live.py`, `unit/search/test_speaker_id_fields.py`, `test_reindex_on_mutation_666.py` | `knn_probe_live_test_*`, `delres-*`, `test_speaker_id_fields_*`, `test_reindex666_*` | correct | SWEPT |
 | `integration/deletion_seed.py` | docs in the REAL transcripts/chunks/speaker indexes | `teardown_seed` in finally | PASS (orphans are Tier C: data-integrity reconcile) |
 | `fixtures/search_corpus_stack.py` | chunks in real `transcript_chunks` | setup failure orphaned chunks | FIXED |
 | `integration/test_corpus_injection_synthetic_e2e.py` | rows + chunks on the targeted stack | injection before yield, no try | FIXED; FIXED (#1222): teardown is `corpus_injection.purge.purge_injected`, i.e. `purge_media_file`, so chunks and speaker embeddings go too |
@@ -63,7 +63,7 @@ a LEAK if it left something behind on failure or interruption before this branch
 
 | location | artifact | before | status |
 |---|---|---|---|
-| `unit/test_erasure_journal_object_storage.py` | bucket `test-erasure-journal-<hex10>` | monkeypatch between create and try | FIXED + SWEPT |
+| `unit/privacy/test_erasure_journal_object_storage.py` | bucket `test-erasure-journal-<hex10>` | monkeypatch between create and try | FIXED + SWEPT |
 | `integration/test_presign_revocation.py` | `tests/presign-revocation-907/<hex32>[-bystander].txt` in the media bucket | post-yield delete | SWEPT |
 | `api/endpoints/test_user_delete_storage_reclaim.py` | `tests/issue695/...` objects, `derived/<id>_issue695_*` | puts before try (5 tests) | FIXED + SWEPT (derived render Tier B) |
 | `test_media_security.py` | `media/test/thumbs/<uuid>.webp` | put + commit before yield | FIXED + SWEPT |
@@ -76,7 +76,7 @@ a LEAK if it left something behind on failure or interruption before this branch
 | `integration/conftest.py` → `throwaway_pg.py` | `ot-shared-throwaway-pg-<hex12>` | start outside try | FIXED; label `ot-test-artifact=1`; sweep Tier B |
 | `test_cleanup_test_{data,users}_isolated*.py` | `ot-cleanup[-data]-test-<hex12>` | unlabelled | FIXED (label, start in try); Tier B |
 | `test_scheduled_backup_restore_roundtrip.py`, `test_voiceprint_backup_roundtrip.py` | `ot-restore600-*`, `ot-vp658-*` containers + networks | unlabelled, creates before try | FIXED; Tier B |
-| `unit/test_migration_progress_service.py`, `unit/test_backup_tasks.py` | `ot-test-redis-*-<hex10>` | client-side timeout + retry could leave a running container | FIXED (`docker_ops.remove_container` in finally) |
+| `unit/embeddings/test_migration_progress_service.py`, `unit/backup/test_backup_tasks.py` | `ot-test-redis-*-<hex10>` | client-side timeout + retry could leave a running container | FIXED (`docker_ops.remove_container` in finally) |
 | `unit/tooling/test_opentr_stop_container_scoping.py` | `*-pytest-<hex32>` compose projects | post-yield | PASS; sweep lists by project label, Tier B |
 | `integration/test_dockerfile_targetarch_build.py` | image built by the passing-form test | none | FIXED (#1222): the build carries `ot-test-artifact=1` plus a per-test `ot-test-build=<hex12>` label and a `finally` removes images by that label (never a bare name, never a prune). The pre-fix leak was one deduplicated dangling image (same ID every run, so the host's dangling count did not grow); the labelled image is distinct and is now removed. A SIGKILL between build and `finally` still leaves one labelled image: no sweep plane lists images, so it is removed by hand with `docker rmi` on the label |
 | `e2e/test_ldap_oidc.py` | LLDAP/Keycloak overlays it starts | none | FIXED (#1222), decision below: stopped/removed only when THIS fixture started them (`e2e/idp_overlay.py`) |
@@ -101,7 +101,7 @@ a LEAK if it left something behind on failure or interruption before this branch
 |---|---|---|---|
 | `tests/conftest.py` | `opentranscribe_test_*` per process (7,358 found) | never removed | FIXED (atexit) + SWEPT |
 | e2e storage state (7 fixtures) | `tmp*.json` holding a session cookie | unlinked post-yield; login failure leaked | FIXED: `ot-e2e-storage-*.json`, finally + SWEPT |
-| `unit/test_admin_status_surfaces_are_opaque.py` | `ot-backup-status-test-*` | never removed | FIXED (`tmp_path`) |
+| `unit/backup/test_admin_status_surfaces_are_opaque.py` | `ot-backup-status-test-*` | never removed | FIXED (`tmp_path`) |
 | `unit/tooling/test_guardrail_volume_prefix_match.py`, `unit/tooling/test_e2e_runner_skip_accounting.py`, `unit/tooling/test_run_auth_e2e_idp_cleanup.py` | bash `mktemp` trees/files | never removed | FIXED |
 | `test_fedramp_controls.py` (5), `integration/test_boundary_regression.py` | `NamedTemporaryFile(delete=False)` | finally; killed leaks | FIXED (`tmp_path`) |
 | `integration/test_export_toolchain_in_shipped_images.py` | `/tmp/export-capability-probe` in the backend container | rm not in finally | FIXED |

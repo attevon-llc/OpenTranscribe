@@ -1,7 +1,7 @@
 """Endpoint-level audit-record tests for the admin account-management surface.
 
 These are FedRAMP AU-2/AU-3/AU-12 and GDPR Art. 30 assertions, and they are
-deliberately **per ENDPOINT**. ``unit/test_audit_event_emitters.py`` asserts each
+deliberately **per ENDPOINT**. ``unit/auth/test_audit_event_emitters.py`` asserts each
 ``AuditEventType`` member is emitted *somewhere*, which is per MEMBER — that is
 exactly why an unaudited admin delete-user endpoint went unnoticed while
 ``ADMIN_USER_DELETE`` had an emitter elsewhere. Every member exercised below

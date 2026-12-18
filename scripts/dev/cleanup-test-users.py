@@ -220,7 +220,7 @@ def classify(
 
 #: Every FK into "user" that will actually REFUSE a DELETE, derived at query time
 #: rather than hardcoded — the same lesson
-#: backend/tests/unit/test_user_deletion_fk_coverage.py encodes about the app's own
+#: backend/tests/unit/models/test_user_deletion_fk_coverage.py encodes about the app's own
 #: two deletion paths. Hardcoding this list is exactly how it would drift the moment
 #: a migration adds another one.
 #:

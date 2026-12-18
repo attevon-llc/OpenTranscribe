@@ -152,7 +152,7 @@ indexing → WebSocket notification.
   `summarization._persist_summary`, `TopicExtractionService._persist_extraction`,
   `speaker_identification_task._store_speaker_predictions` (the LLM facts are resolved in the
   no-session phase and handed to the write). A new or replacement stage must keep the call;
-  `tests/unit/test_file_provenance_hooks.py` runs each site for real and
+  `tests/unit/transcription/test_file_provenance_hooks.py` runs each site for real and
   `test_pipeline_execution_matrix.py::test_every_stage_of_a_run_records_what_it_ran` runs the
   chain per executable plan cell.
 
@@ -162,7 +162,7 @@ indexing → WebSocket notification.
   notification card renders steps from it, never from the percent. Pass
   `stage=TranscriptionStage.X` to every `send_progress_notification` call, and give an
   engine-driven progress closure a `stage` parameter (defaulting to its task's stage) so
-  `adapt_legacy` forwards the engine's. `tests/unit/test_transcription_stage_wire.py` lists
+  `adapt_legacy` forwards the engine's. `tests/unit/notifications/test_transcription_stage_wire.py` lists
   every call site with its stage and fails on a new one without a row; the mapping
   (including `rediarize_task`'s diarize -> finalize -> speakers) is in
   `docs/design/consolidated_processing_notification_plan.md`.
@@ -177,7 +177,7 @@ indexing → WebSocket notification.
   path does). That is what lets the notification card say "Complete" truthfully; the old
   `enrichment_task_complete` reported search indexing done at dispatch time. Keys:
   `core/enums.PostProcessingTask`; a new key also needs a card tier (frontend
-  `POST_PROCESSING_TIERS`), pinned by `tests/unit/test_post_processing_status.py`.
+  `POST_PROCESSING_TIERS`), pinned by `tests/unit/speakers/test_post_processing_status.py`.
 - **Any WebSocket event naming a `MediaFile` must go through
   `app/services/notifications/file_ws_event.py:send_ws_event_for_file`, never the raw `send_ws_event`**
   (issue #908). `send_ws_event` has no notion of quarantine at all — a filename, title, or
@@ -211,7 +211,7 @@ indexing → WebSocket notification.
   **`task_create_missing_queues=False`** — a queue-name typo raises at
   dispatch instead of creating a phantom queue. **Every registered task needs a
   `task_routes` entry**, or an entry in `celery_routing.py:INTENTIONALLY_UNROUTED_TASKS` with a
-  written reason (call-time routing only) — `tests/unit/test_task_routes_complete.py` fails
+  written reason (call-time routing only) — `tests/unit/core/test_task_routes_complete.py` fails
   otherwise (issue #1268); `celery._validate_task_routes()` logs the same check at worker startup.
   **Never put `queue=` in a task decorator**: Celery merges the route UNDER the task's own
   options, so a decorator queue silently overrides `task_routes` (the same test forbids it).
@@ -234,8 +234,8 @@ indexing → WebSocket notification.
   route), and `rediarize_task(engine="local")` refuses at its top as defence in depth. Voiceprints still run on `cpu` (`embedding_stage`) after
   every cloud detector. `rediarize` runs on the `engine` queue (it calls the engine and holds no
   GPU slot, like `transcription.engine_job`); it is no longer in `GPU_PREFERRED_TASKS`.
-  `tests/unit/test_lite_dispatch_refusals.py` pins the dispatch half.
-  `tests/unit/test_lite_mode_queue_consumers.py` derives the lite consumer set
+  `tests/unit/transcription/test_lite_dispatch_refusals.py` pins the dispatch half.
+  `tests/unit/transcription/test_lite_mode_queue_consumers.py` derives the lite consumer set
   from the compose files and fails on any new route into a dead queue; an exemption
   there requires a written reason.
   This is deliberately NOT the live `inspect().active_queues()` probe that

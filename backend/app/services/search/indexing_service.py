@@ -138,7 +138,7 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
                 ``file_availability.index_availability`` (issues #1101, #1253). Stamped on
                 every chunk, digest and summary document, so a reindex of a trashed or
                 quarantined file writes documents that stay excluded. Every production caller passes it
-                (``tests/unit/test_index_writers_stamp_availability.py``).
+                (``tests/unit/opensearch_service/test_index_writers_stamp_availability.py``).
             chunking: Chunk size and overlap resolved once by a batch caller; ``None`` resolves
                 the admin setting for this file.
 

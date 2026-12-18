@@ -121,9 +121,9 @@ def _assert_no_fixture_lookup_errors(result: subprocess.CompletedProcess) -> Non
 # cause.
 MIXED_SELECTION = [
     "tests/api/test_user_settings.py",
-    "tests/unit/test_ddl_marker_discipline.py",
+    "tests/unit/db/test_ddl_marker_discipline.py",
     "tests/shard_manifest.py",
-    "tests/unit/test_celery_reliability.py",
+    "tests/unit/db/test_celery_reliability.py",
     "tests/api/test_groups_tenancy.py",
 ]
 
@@ -137,9 +137,9 @@ MIXED_PIVOT = 2
 # run is fixed cost (interpreter + root conftest + `app.main`), and before this
 # these were the two slowest tests in the whole backend suite at 14 s and 41 s.
 UNIT_FIXTURE_TESTS = [
-    "tests/unit/test_celery_reliability.py::test_ssl_options_are_set_for_rediss",
-    "tests/unit/test_celery_reliability.py::test_gate_is_env_driven[true]",
-    "tests/unit/test_celery_reliability.py::test_gate_is_env_driven[false]",
+    "tests/unit/db/test_celery_reliability.py::test_ssl_options_are_set_for_rediss",
+    "tests/unit/db/test_celery_reliability.py::test_gate_is_env_driven[true]",
+    "tests/unit/db/test_celery_reliability.py::test_gate_is_env_driven[false]",
 ]
 API_FIXTURE_TEST = (
     "tests/api/test_groups_tenancy.py::test_create_group_stamps_the_active_organization"
@@ -310,9 +310,9 @@ def test_the_pinned_selection_really_spans_a_subdirectory_conftest():
         "conftest, or delete this module if none do."
     )
 
-    consumer = (BACKEND_ROOT / "tests" / "unit" / "test_celery_reliability.py").read_text()
+    consumer = (BACKEND_ROOT / "tests" / "unit" / "db" / "test_celery_reliability.py").read_text()
     assert "run_in_clean_process" in consumer, (
-        "tests/unit/test_celery_reliability.py no longer requests the "
+        "tests/unit/db/test_celery_reliability.py no longer requests the "
         "subdirectory fixture, so MIXED_SELECTION cannot detect the bug."
     )
 

@@ -34,9 +34,9 @@ So the honest position: the *count* is not currently meaningful, but the
 buried under 293 index renames.
 
 The always-on protections that came out of the same work and DO gate:
-  * tests/unit/test_model_registration.py — every model reaches Base.metadata
+  * tests/unit/db/test_model_registration.py — every model reaches Base.metadata
     (this found system_settings missing from app/models/__init__.py)
-  * tests/unit/test_alembic_chain.py — single head, reachability, id conventions
+  * tests/unit/db/test_alembic_chain.py — single head, reachability, id conventions
 
 Usage:
     ./scripts/guards/check-schema-drift.py                 # human report

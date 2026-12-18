@@ -35,7 +35,7 @@ def resolve_chunk_speaker_name(speaker: Any, *, voiceprint_names: bool) -> str:
 
     A pure function (no I/O) so it is directly testable and directly reused —
     see this module's own docstring note and
-    ``tests/unit/test_canonical_speaker_label.py``'s cross-plane agreement
+    ``tests/unit/search/test_canonical_speaker_label.py``'s cross-plane agreement
     tests, which import and call this exact function rather than a copy of
     its logic.
 

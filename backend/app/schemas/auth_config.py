@@ -78,7 +78,7 @@ class AuthConfigAuditPage(BaseModel):
 
 # Category-specific configuration schemas
 #
-# Invariants enforced by tests/unit/test_auth_config_validation.py:
+# Invariants enforced by tests/unit/auth/test_auth_config_validation.py:
 #   * every field has a default (the write path validates PARTIAL payloads, so a
 #     required field would make an unrelated single-field save fail);
 #   * no config key appears in two categories — ``auth_config.config_key`` is

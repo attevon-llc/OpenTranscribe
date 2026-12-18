@@ -41,7 +41,7 @@ The new CHECK set is ``('local', 'ldap', 'oidc', 'pki', 'proxy')``. ``'proxy'`` 
 implementation yet — ``auth/constants.VALID_AUTH_TYPES`` deliberately does not list
 it, so nothing offers or accepts it — but trusted-header authentication is the next
 phase, and swapping a CHECK constraint on a live ``user`` table is worth doing once
-rather than twice. ``tests/unit/test_v380_migration_consistency.py`` pins the
+rather than twice. ``tests/unit/auth/test_v380_migration_consistency.py`` pins the
 subset relationship so the application constant can only ever be narrower.
 
 COMMUNITY EDITION: a deployment that never used OIDC has no ``'keycloak'`` rows and no

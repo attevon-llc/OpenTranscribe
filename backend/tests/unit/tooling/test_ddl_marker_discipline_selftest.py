@@ -21,12 +21,12 @@ from __future__ import annotations
 import ast
 import textwrap
 
-from tests.unit import test_ddl_marker_discipline as discipline
-from tests.unit.test_ddl_marker_discipline import _any_revision_ddl_constants
-from tests.unit.test_ddl_marker_discipline import _ddl_attributes
-from tests.unit.test_ddl_marker_discipline import _ddl_constants
-from tests.unit.test_ddl_marker_discipline import _executes_ddl
-from tests.unit.test_ddl_marker_discipline import _revision_ddl_constants
+from tests.unit.db import test_ddl_marker_discipline as discipline
+from tests.unit.db.test_ddl_marker_discipline import _any_revision_ddl_constants
+from tests.unit.db.test_ddl_marker_discipline import _ddl_attributes
+from tests.unit.db.test_ddl_marker_discipline import _ddl_constants
+from tests.unit.db.test_ddl_marker_discipline import _executes_ddl
+from tests.unit.db.test_ddl_marker_discipline import _revision_ddl_constants
 
 
 def _scan(source: str) -> bool:

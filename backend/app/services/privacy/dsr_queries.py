@@ -3,7 +3,7 @@
 The repository layer for ``data_subject_request``: helpers never commit. Lists are keyset-paged
 newest first; a status change is ONE conditional ``UPDATE ... RETURNING`` whose predicate names the
 statuses it may leave, so two administrators acting at once cannot both win (the loser gets None).
-Plans are pinned by ``tests/unit/test_privacy_rights_query_plans.py``.
+Plans are pinned by ``tests/unit/privacy/test_privacy_rights_query_plans.py``.
 """
 
 from __future__ import annotations

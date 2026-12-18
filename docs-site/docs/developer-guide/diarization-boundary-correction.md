@@ -259,4 +259,4 @@ cd backend && PYTHONPATH=. python -m pytest \
 ```
 
 Unit tests for the resolver itself live in
-`backend/tests/unit/test_boundary_resolver.py`.
+`backend/tests/unit/diarization/test_boundary_resolver.py`.

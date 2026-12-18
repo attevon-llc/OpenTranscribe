@@ -235,7 +235,7 @@ def uncached_metrics_page(monkeypatch):
     """Make every ``GET /metrics`` render the page again.
 
     The endpoint reuses a rendered page for ``METRICS_PAGE_TTL_SECONDS`` (covered by
-    ``tests/unit/test_metrics_page_ttl.py``). A test that scrapes to observe what changed
+    ``tests/unit/system/test_metrics_page_ttl.py``). A test that scrapes to observe what changed
     between two scrapes (a gauge, a TTL-gated refresh) must see each scrape's own render.
     Autouse because the page cache is process-wide: a scrape in an earlier test of this xdist
     worker, under 5 s ago, would otherwise answer a later test's scrape (an order- and

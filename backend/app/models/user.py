@@ -242,7 +242,7 @@ class User(Base):
         # since returned by the time it raises. ``deferrable=``/``initially=`` are
         # not decoration: dropping them would declare a constraint that surfaces
         # at a different time from the one the database enforces.
-        # ``tests/unit/test_schema_constraint_rejections.py`` pins it as the
+        # ``tests/unit/auth/test_schema_constraint_rejections.py`` pins it as the
         # schema's only deferred constraint, in both directions.
         UniqueConstraint(
             "pki_serial_number",

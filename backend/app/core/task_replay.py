@@ -63,7 +63,7 @@ CLAIM_KEY = "task_replay_claim:{task_id}"
 #: a file plus fixed arguments) and overwrites its own output, so a second run reaches the
 #: same end state. The cost of a duplicate is compute (or one LLM call), never data.
 #: Every task the per-file pipeline dispatches is either here or excluded with a reason in
-#: ``tests/unit/test_lost_task_replay.py`` (``_NOT_REPLAYED_ON_PURPOSE``); the same holds for
+#: ``tests/unit/jobs/test_lost_task_replay.py`` (``_NOT_REPLAYED_ON_PURPOSE``); the same holds for
 #: every user-triggered and ``download.*`` task (``_USER_TASKS_NOT_REPLAYED``).
 REPLAYABLE_TASKS: frozenset[str] = frozenset(
     {
@@ -85,7 +85,7 @@ REPLAYABLE_TASKS: frozenset[str] = frozenset(
         # Search-index rewrites a user action dispatches (issue #1159). Each recomputes its
         # target from Postgres at run time and assigns it whole (or, for a rename, replaces
         # names that a finished run has already replaced), so a second run converges.
-        # Pinned by tests/unit/test_user_task_replay_idempotence.py.
+        # Pinned by tests/unit/speakers/test_user_task_replay_idempotence.py.
         "update_file_access_index",
         "update_file_access_index_for_collection",
         "update_file_tags_index",
@@ -94,10 +94,10 @@ REPLAYABLE_TASKS: frozenset[str] = frozenset(
         "regenerate_rename_digests",
         # The trash's index stamp (issue #1101): reads each file's current row and assigns
         # the matching value, so a second run converges. Pinned by
-        # tests/unit/test_search_availability_task.py.
+        # tests/unit/search/test_search_availability_task.py.
         "search.availability_reconcile",
         # Speaker edits and the playlist import (issue #1159); each is run twice in
-        # tests/unit/test_user_task_replay_idempotence.py. The merge stamps the source on the
+        # tests/unit/speakers/test_user_task_replay_idempotence.py. The merge stamps the source on the
         # averaged voiceprint and never averages a stamped source again; the update's matching
         # pass skips a row its same match already labeled, and everything else it writes is an
         # overwrite or a rebuild from Postgres; the playlist claims each download before

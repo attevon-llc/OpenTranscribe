@@ -72,8 +72,8 @@ was finding nothing at all.
   runs on `celery-cpu-worker`, and if that process disagreed with `backend` about the cap it
   would evict the dev stack's sessions back to 5 every night. Don't add a session-cap e2e test
   either — it would exercise the relaxation, not the cap; that control is covered at unit/API
-  level only (`backend/tests/unit/test_session_ceiling.py`,
-  `backend/tests/unit/test_session_cap_sweep.py`).
+  level only (`backend/tests/unit/auth/test_session_ceiling.py`,
+  `backend/tests/unit/auth/test_session_cap_sweep.py`).
 
 ## Failure traces for custom contexts
 

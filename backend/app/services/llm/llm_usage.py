@@ -16,7 +16,7 @@ file cost" wants one number. ``event_type`` is ``<stage>.tokens`` (see
 it makes (success or failure) to the run that is open on the current context via
 :func:`note_call`. A task therefore only has to open :func:`llm_usage_run` around
 the work; it never counts tokens itself. A static guard
-(``tests/unit/test_llm_usage_guard.py``) fails when a module outside chat calls the
+(``tests/unit/llm/test_llm_usage_guard.py``) fails when a module outside chat calls the
 LLM service without opening a run.
 
 **Idempotency.** ``llm:<stage>:<file_id>:<task id>:<attempt>`` where ``attempt`` is

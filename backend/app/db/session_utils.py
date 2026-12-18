@@ -39,7 +39,7 @@ def session_or_own(db: Session | None) -> Iterator[Session]:
 
     The idiom for a helper shared by request code and workers: a request passes the session
     it got from ``get_db`` (the one-session-per-request rule, enforced by
-    ``tests/unit/test_request_paths_use_one_session.py``); a worker or script passes
+    ``tests/unit/db/test_request_paths_use_one_session.py``); a worker or script passes
     ``None``. A borrowed session is never committed, closed or rolled back here: its owner
     decides. An own session is closed without a commit, so use it for reads.
     """

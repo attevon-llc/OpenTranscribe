@@ -3774,7 +3774,7 @@ export interface paths {
          *             than as dependencies** because they raise 403; nginx's
          *             ``auth_request`` treats only 401 as "not authenticated" and forwards
          *             403 verbatim, so every denial is normalized to 401 here. That is why
-         *             this route is waived in ``tests/unit/test_lifecycle_gate_coverage.py``
+         *             this route is waived in ``tests/unit/startup/test_lifecycle_gate_coverage.py``
          *             — it enforces the gate, just not through the dependency tree.
          */
         get: operations["flower_authz_api_auth_flower_authz_get"];
@@ -3991,7 +3991,7 @@ export interface paths {
          *     gating it would leave a rejected or expired account's refresh tokens rotating
          *     with no way for the user to kill them. ``dependencies.py`` already lists this
          *     path in both ``PASSWORD_CHANGE_EXEMPT_PATHS`` and ``BANNER_EXEMPT_PATHS`` for
-         *     the same reason. Waived in ``tests/unit/test_lifecycle_gate_coverage.py``.
+         *     the same reason. Waived in ``tests/unit/startup/test_lifecycle_gate_coverage.py``.
          *
          *     Args:
          *         request: FastAPI request object
@@ -12897,7 +12897,7 @@ export interface paths {
          *
          *     Deliberately source-scoped rather than a second listing under ``/email-configs``:
          *     that prefix is in ``SUPER_ADMIN_PREFIXES``
-         *     (``tests/unit/test_route_privilege_tiers.py``), and a non-super_admin route beneath
+         *     (``tests/unit/auth/test_route_privilege_tiers.py``), and a non-super_admin route beneath
          *     it would fail that gate — correctly, since the gate exists to stop exactly this
          *     kind of quiet tier drift. Scoping it here also lets the server exclude what is
          *     already linked instead of making the client subtract two lists.
@@ -20759,7 +20759,7 @@ export interface components {
          *     WebSocket event and of ``GET /api/files/{uuid}/post-processing``
          *     (``app/services/files/post_processing_status.py``). The notification card files each key under
          *     a tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,
-         *     pinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member
+         *     pinned to this enum by ``tests/unit/speakers/test_post_processing_status.py``), so a new member
          *     without a tier fails there rather than rendering nowhere.
          *
          *     Voiceprints and speaker matching are not here: the stage that owns them sends
@@ -21091,7 +21091,7 @@ export interface components {
          * @description Every privacy setting's effective value (after the platform bounds), by wire field.
          *
          *     One field per ``settings_registry.PRIVACY_SETTINGS`` entry, the key minus ``privacy.``;
-         *     ``tests/unit/test_privacy_settings_registry.py`` pins the two equal (names, types, choices).
+         *     ``tests/unit/privacy/test_privacy_settings_registry.py`` pins the two equal (names, types, choices).
          */
         PrivacySettingsOut: {
             /**

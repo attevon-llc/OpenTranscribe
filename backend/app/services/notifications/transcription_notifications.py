@@ -227,7 +227,7 @@ def send_progress_notification(
         progress: 0.0-1.0, sent as a whole percent.
         message: English step text.
         stage: The sub-stage the client files this frame under. Every call site in
-            ``app/`` passes one (``tests/unit/test_transcription_stage_wire.py`` fails on a
+            ``app/`` passes one (``tests/unit/notifications/test_transcription_stage_wire.py`` fails on a
             new site without it); optional only so an older caller keeps working, in which
             case the client keeps its current stage.
     """

@@ -92,7 +92,7 @@ class TestCapabilities:
         assert caps["billing"] is True
         assert caps["engine.settings"] is True
         # A key the resolver omits is denied, not defaulted (#868) — see
-        # tests/unit/test_capability_fail_closed.py for the full contract.
+        # tests/unit/api/test_capability_fail_closed.py for the full contract.
         set_capability_resolver(lambda _req: {"billing": True})
         assert get_capabilities()["engine.settings"] is False
 

@@ -13,7 +13,7 @@ curator, team lead, status poller, watcher tab) in a realistic mix.
 read-only. The runbook is ``scripts/bench/perf/load/README.md``.
 
 Every HTTP request goes through ``routes.ROUTES``, which
-``backend/tests/unit/test_load_scenario_routes.py`` checks against ``backend/openapi.json``.
+``backend/tests/unit/startup/test_load_scenario_routes.py`` checks against ``backend/openapi.json``.
 """
 
 from __future__ import annotations

@@ -140,7 +140,7 @@ against the live model, with a negative control that fails if the window ever gr
   vintage corpus is being measured as if it were one thing.
 - `index_mapping.py` still **writes nothing** — it builds dicts. Stage 3 applied it:
   `_INDEX_VERSION` is assigned *from* `TARGET_INDEX_VERSION`, and
-  `tests/unit/test_digest_index_mapping.py` (retargeted, not deleted) asserts the live mapping
+  `tests/unit/ingest_artifacts/test_digest_index_mapping.py` (retargeted, not deleted) asserts the live mapping
   contains every pinned field. The invariant it guards was never "Stage 2 has not shipped" but
   "the mapping and the version never disagree": a field without a bump reaches fresh installs
   only, a bump without the field costs every deployment a reindex.

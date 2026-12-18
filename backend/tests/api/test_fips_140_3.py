@@ -38,7 +38,7 @@ from tests.fixtures.jwt_compat import jwt
 
 #: Published explicitly rather than read from the ambient environment, so each case
 #: exercises a real branch and gives the same verdict whichever mode the suite was
-#: launched in — the rule ``tests/unit/test_jwt_algorithm_downgrade.py`` established.
+#: launched in — the rule ``tests/unit/auth/test_jwt_algorithm_downgrade.py`` established.
 FIPS_MODE_MATRIX = [
     pytest.param(False, "140-2", id="non-fips-140-2"),
     pytest.param(False, "140-3", id="non-fips-140-3"),

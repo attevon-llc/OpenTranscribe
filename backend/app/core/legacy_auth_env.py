@@ -13,7 +13,7 @@ translates one set of environment-variable *names* into the canonical ones befor
 ``auth_config_keys.ENV_TO_CONFIG_MAPPING`` maps only ``OIDC_*`` env names onto
 ``oidc_*`` config keys. That distinction is what keeps the repo's "if you replace an
 implementation, delete the old one" rule honest, and
-``tests/unit/test_oidc_naming_invariant.py`` enforces it: this file is one of exactly
+``tests/unit/auth/test_oidc_naming_invariant.py`` enforces it: this file is one of exactly
 two under ``backend/app/`` permitted to name the old provider at all.
 
 Precedence

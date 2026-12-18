@@ -46,21 +46,21 @@ Status key: **done** (evidence), **partial** (what is missing), **missing**.
 |---|---|---|---|
 | 1 | R1. Consent record (who, when, notice version, purpose) checked before any embedding is generated or stored | **partial** | Per-file state only: `media_file.voiceprint_consent` (`unspecified`/`granted`/`declined`), `voiceprint_consent_at`, `voiceprint_consent_by_user_id` (`backend/app/models/media.py:397-403`, migration `v454_add_media_file_voiceprint_consent`), enforced as the "file" layer (`services/privacy/policy.py:359` `_file_consent_allows`) and by `privacy.voiceprint_upload_consent_required` (`core/constants.py:678-682`). Extension seam `services/privacy/consent.py` (hooks; "Core ships no consent record", `:3-5`). **Missing:** a record table with notice key/version/hash, purpose, lawful basis, method; any profile-level consent; history of grant/withdraw |
 | 2 | R1. Instance-wide and per-user switch for cross-recording speaker identification | **done** | Instance `privacy.voiceprint_matching_enabled` (`core/constants.py:669`), organization `organization_policy` (v445), user `privacy_voiceprint_matching_enabled` (`constants.py:709`); routes `GET/PUT /api/privacy/me`, `GET/PUT /api/admin/privacy-policy` (`api/endpoints/privacy.py:183-297`); UI `UserPrivacyCard.svelte`, `InstancePrivacyCard.svelte`, `OrgPrivacyPolicyPanel.svelte` |
-| 3 | R1. Per-upload `disable_diarization` takes effect on the upload path | **done** | Stored at prepare (`api/endpoints/files/prepare_upload.py:110`), accepted at complete (`complete_upload.py:100,420`), replayed by `tasks/transcription/requested_options.py:37-86`, applied in `tasks/transcription/dispatch.py:407`; tests `backend/tests/api/test_per_file_options.py`, `tests/unit/test_requested_options.py` |
+| 3 | R1. Per-upload `disable_diarization` takes effect on the upload path | **done** | Stored at prepare (`api/endpoints/files/prepare_upload.py:110`), accepted at complete (`complete_upload.py:100,420`), replayed by `tasks/transcription/requested_options.py:37-86`, applied in `tasks/transcription/dispatch.py:407`; tests `backend/tests/api/test_per_file_options.py`, `tests/unit/transcription/test_requested_options.py` |
 | 4 | R2. Profile owner, created, last-used | **done** | `SpeakerProfile.user_id`, `organization_id`, `created_at`, `last_interaction_at` (`models/speaker.py:46,47,89,67`; v450 backfill + `ix_speaker_profile_last_interaction_at`) |
 | 5 | R2. Consent reference on each profile | **missing** | No column, no record |
 | 6 | R2/Acceptance. Deleting a profile removes the profile, its averaged embedding and its per-file embeddings in DB and index; test asserts DB, index and object store are empty of it | **partial** | `DELETE /api/speaker-profiles/profiles/{uuid}` (`api/endpoints/speaker_profiles.py:439-520`) deletes the row, unlinks speakers, erases and verifies the profile embedding (`speaker_cleanup.reconcile_speaker_impact`). **Missing:** per-file voiceprints of the linked speakers stay in the speaker index; avatar delete failure is only logged (`:497-503`, `StorageError` swallowed) so the object store can keep a copy; no deletion report; no test asserting all three stores are empty |
 | 7 | R2. Inactivity-based profile expiry (default off, documented recommended value) | **partial** | `privacy.voiceprint_retention_months` (`constants.py:757-759`, default 0) drives `privacy.voiceprint_retention_sweep` (`tasks/voiceprint_retention.py`, beat `celery_beat.py:233`): it purges **file** voiceprints whose linked profiles are stale and only **lists** stale profiles (`stale_profiles_left_empty`, `:188`). No profile expiry setting or action. No API or UI edits `privacy.voiceprint_retention_months` today (`rg voiceprint_retention_months backend/app/api` finds nothing) |
-| 8 | R3. Account, user and organization erasure removes media, transcripts, embeddings, index docs, summaries, chat, objects; deletion report; backups window documented | **done** | `services/gdpr_erasure_service.py`, `services/erasure_receipt/` (receipt per store, `INVENTORY_VERSION`), v452; routes `api/endpoints/erasure_receipts.py:191,210`, `org_admin_erasure.py`, self-service `self_erasure.py` (`router.py:218`); doc `docs-site/docs/operations/gdpr-erasure.md` (backups: "until they rotate", resurrection re-erasure); tests `tests/integration/test_erasure_receipt_e2e.py`, `tests/api/test_chat_gdpr_erasure.py`, `tests/unit/test_erasure_inventory_coverage.py` |
+| 8 | R3. Account, user and organization erasure removes media, transcripts, embeddings, index docs, summaries, chat, objects; deletion report; backups window documented | **done** | `services/gdpr_erasure_service.py`, `services/erasure_receipt/` (receipt per store, `INVENTORY_VERSION`), v452; routes `api/endpoints/erasure_receipts.py:191,210`, `org_admin_erasure.py`, self-service `self_erasure.py` (`router.py:218`); doc `docs-site/docs/operations/gdpr-erasure.md` (backups: "until they rotate", resurrection re-erasure); tests `tests/integration/test_erasure_receipt_e2e.py`, `tests/api/test_chat_gdpr_erasure.py`, `tests/unit/erasure_receipt/test_erasure_inventory_coverage.py` |
 | 9 | R4. Retention configurable per data type (files, profiles, chat, audit logs) | **partial** | Files `files.retention_*` (`services/system_settings_service.py:449-489`, `tasks/cleanup.py`), trash `files.trash_retention_days` (`constants.py:830`), chat `chat.retention_days` (`tasks/chat_retention.py`), voiceprints (row 7), legal acceptance `legal.acceptance_retention_days` (`tasks/legal_retention.py`), audit (row 10). **Missing:** profiles, consent records, request log, export archives; no single place shows or edits them |
 | 10 | R4. Honor `AUDIT_LOG_RETENTION_DAYS` | **partial** | Read and enforced for the Postgres audit tables (`core/settings_security.py:147`, startup floor `core/config.py:360`, `tasks/audit_retention.py:49-60`, `audit_prune` SQL function v453). **Missing:** the OpenSearch audit indices `audit-logs-YYYY.MM` (`auth/audit.py:56`) are never pruned ("OpenSearch index retention is separate", `docs-site/docs/operations/audit-integrity.md`, Retention) |
-| 11 | R4. Legal-hold behaviour intact | **done** | `content_hold` (v447/v467), `hold_guard`, `api/hold_refusal.refuse_if_frozen`, `tests/unit/test_hold_freeze_coverage.py` (every write route and task classified); erasure defers on hold |
+| 11 | R4. Legal-hold behaviour intact | **done** | `content_hold` (v447/v467), `hold_guard`, `api/hold_refusal.refuse_if_frozen`, `tests/unit/holds/test_hold_freeze_coverage.py` (every write route and task classified); erasure defers on hold |
 | 12 | R5. Whole-account export (media metadata, transcripts, summaries, speaker labels, profile metadata), JSON | **missing** | #796 open. Only per-file transcript export (`services/transcript_export_service.py`, v2 JSON `schemas/transcript_export_v2.TranscriptExportV2`) and a 100-file subtitle bulk export |
 | 13 | R5. Profile export, JSON | **missing** | None |
 | 14 | R6. Inferred gender: a switch, default per owner | **done** | `privacy.gender_inference_enabled` instance/org/user layers (`constants.py:671-677`, default ON per owner 2026-10-25, **kept ON by the 2026-12-09 ruling**). `DIAR_NATIVE_GENDER` no longer exists: the engine is asked per job (`transcription/config.py:42` `request_gender`, `engine_client/request_builder.py:234`), from the policy. The EU-strict preset turns it off (section 5.3) |
 | 15 | R6. Disclosed when on | **partial** | Vendored privacy notice section 4 discloses it (`backend/app/legal/documents/privacy-notice.md:61,71`); in-app `components/privacy/SpeakerPrivacyNotice.svelte`. **Missing:** a clause in the operator templates (notice, consent texts) this plan adds |
 | 16 | R6. Excluded from text sent to external AI providers | **done** | `tasks/speaker_identification_task.py:462-469` (`is_local_provider`, fails closed); internals doc "For operators" |
-| 17 | R7. No package sends usage data without opt-in | **done** | `core/privacy_env.py`, compose `HF_HUB_DISABLE_TELEMETRY=1` on every service (`docker-compose.yml:379,464,...`), `Dockerfile.lite:171-176`, opt-in usage report `api/endpoints/admin_telemetry.py` (#1019), test `tests/unit/test_telemetry_disabled.py`. pyannote is gone from the v0.8.0 engine |
+| 17 | R7. No package sends usage data without opt-in | **done** | `core/privacy_env.py`, compose `HF_HUB_DISABLE_TELEMETRY=1` on every service (`docker-compose.yml:379,464,...`), `Dockerfile.lite:171-176`, opt-in usage report `api/endpoints/admin_telemetry.py` (#1019), test `tests/unit/system/test_telemetry_disabled.py`. pyannote is gone from the v0.8.0 engine |
 | 18 | R8. Data inventory page (every personal-data category, where, why, retention, third parties), kept in sync by a test | **partial** | Feature-limited table in `privacy-controls-internals.md` ("Data inventory", voiceprint and gender only). Machine-readable store registry `services/erasure_receipt/inventory.py` (`STORES` = `stores_pg.PG_STORES` + `stores_external.EXTERNAL_STORES`) with an FK-closure coverage test. No full page, no sync test |
 | 19 | R9. Consent text, privacy notice template, retention schedule template | **partial** | The vendored `backend/app/legal/documents/privacy-notice.md` describes the software and says "The Software does not include a biometric consent-capture step or a published retention schedule" (`:89-91`); it is pinned by `MANIFEST.json` and must not be edited. The upload checkbox wording lives in `frontend/src/components/upload/UploadStepSpeakers.svelte` (a statement by the uploader). No operator templates |
 | 20 | R9. Admin screen showing consent status | **missing** | None |
@@ -95,7 +95,7 @@ Reference checks the brief asked for (no separate requirement):
 | Org and tenant models | `models/organization.py`, `organization_policy` (v445), tenancy mode (`TENANCY_MODE`), capability `org.defaults` gates org-admin privacy routes (404 when off) |
 | Audit log | `auth/audit.py` (OpenSearch `audit-logs-YYYY.MM`), outbox v459 (`services/audit_outbox.py`), org audit log `GET /api/org-admin/audit-logs` |
 | Export endpoints | per-file only (row 12) |
-| 404 concealment | `backend/app/api/CLAUDE.md:60-61`: a resource the caller cannot open is a 404, never a 403 (`tests/unit/test_file_route_conceal_guard.py`). Every new route in this plan follows it |
+| 404 concealment | `backend/app/api/CLAUDE.md:60-61`: a resource the caller cannot open is a 404, never a 403 (`tests/unit/files/test_file_route_conceal_guard.py`). Every new route in this plan follows it |
 
 ## 2. Scope
 
@@ -373,7 +373,7 @@ Classification:
   CASCADE); `pg.data_subject_request` `de_attributed` (FK SET NULL + trigger);
   `pg.voiceprint_consent_record` `de_attributed` with reason `consent_evidence`; bump
   `INVENTORY_VERSION` to 2 (meaning of a receipt changes: new stores). The FK-closure test
-  (`tests/unit/test_erasure_inventory_coverage.py`) must pass with them.
+  (`tests/unit/erasure_receipt/test_erasure_inventory_coverage.py`) must pass with them.
 
 ### 4.3 Models
 
@@ -581,7 +581,7 @@ SQL lives only here (`services/*_queries.py`, the repo's repository layer); help
   speaker by `NOT EXISTS`), `profile_ids_linked_speakers(db, profile_id)`.
 
 Every function above gets a query-plan test with `tests/query_plan.plan_of` (no `Seq Scan` on the
-large tables), in `backend/tests/unit/test_privacy_rights_query_plans.py` (needs Postgres: DB
+large tables), in `backend/tests/unit/privacy/test_privacy_rights_query_plans.py` (needs Postgres: DB
 wave).
 
 ### 7.2 Consent gate placement (L3)
@@ -695,7 +695,7 @@ Package `services/privacy/export/`:
   writing.
 - `service.py`: request (dedupe via the unique index), status, presign
   (`minio_service.get_presigned_download_url`), redaction: the handler calls
-  `resolve_effective_config` (the export-plane rule, `tests/unit/test_export_plane_resolves_a_policy.py`)
+  `resolve_effective_config` (the export-plane rule, `tests/unit/startup/test_export_plane_resolves_a_policy.py`)
   and the builder masks exactly as `transcript_export_service` does for `export_locked` /
   forced-redacted files; quarantined (takedown) files are excluded and listed; held files are
   included (a hold freezes changes, not reading).
@@ -761,7 +761,7 @@ Read first: `frontend/CLAUDE.md`, `frontend/src/components/settings/CLAUDE.md`,
 | File | Lane | Content |
 |---|---|---|
 | `docs-site/docs/compliance/data-inventory.md` | L5 | Every personal-data category: what, store (named by erasure store key, e.g. `pg.speaker_profile`, `os.speakers`, `s3.media.exports`), why (purpose), lawful basis (operator to fill), retention control (registry key or "life of account"), deleted by (which erasure/purge), third parties (link to the vendored data-flows annex for egress; optional cloud ASR/LLM providers) |
-| `backend/tests/unit/test_data_inventory_docs.py` | L5 | Parses the page's table; fails when a store key in `erasure_receipt.inventory.STORES` or a retention key in `settings_registry.PRIVACY_SETTINGS` is missing from the page, or the page names a key that does not exist |
+| `backend/tests/unit/privacy/test_data_inventory_docs.py` | L5 | Parses the page's table; fails when a store key in `erasure_receipt.inventory.STORES` or a retention key in `settings_registry.PRIVACY_SETTINGS` is missing from the page, or the page names a key that does not exist |
 | `docs-site/docs/compliance/data-subject-requests.md` | L5 | How each request kind is handled in-app, deadlines, extension, linking, what is logged |
 | `docs-site/docs/compliance/presets.md` | L5 | The three presets, every value, why, citations marked "counsel to confirm" |
 | `docs-site/docs/compliance/templates/privacy-notice-template.md` | L5 | Operator privacy notice template incl. voiceprints, gender inference disclosure when on, no model training on customer voice data, retention schedule reference, rights and contact placeholders |
@@ -791,12 +791,12 @@ test first) and reports the failing output once.
 | Deleting a file leaves its named speaker profiles | `tests/integration/test_profile_survives_file_delete.py`: seed file + profile linked to a speaker, delete the file, assert profile row and profile doc present | DB/integration | green today (guard test; record it as a regression guard, not a red-green) |
 | Deleting a profile removes every copy: DB, index, object store | `tests/integration/test_profile_delete_every_copy.py`: profile with avatar, two linked speakers in two files; DELETE; wait for the purge task; assert no `speaker_profile` row, no profile doc, no voiceprint docs of the linked speakers (`os.speakers` count by ids = 0), no avatar object (`object_exists_and_size` None), purge status `completed`, `residual_ok` | DB/integration (OpenSearch + MinIO) | red: linked speakers' docs remain today |
 | Avatar delete failure does not report success | `tests/api/test_profile_delete_storage_failure.py` (StorageError injected -> 503, row kept) | DB | red: 204 today |
-| With consent absent or withdrawn, no embedding is written | unit `tests/unit/test_profile_consent_gate.py` (clause truth table; `assert_profile_embedding_allowed` with required on/off, granted/withdrawn/restricted; fail closed on read error) + `tests/integration/test_consent_gate_no_embedding.py` (required on, file `unspecified` -> run the speaker stage on a fixture: zero speaker docs; profile `unspecified` -> `update_profile_embedding` writes no profile doc; grant -> written; withdraw -> purged) + live: `tests/unit/test_live_profile_scope_consent.py` (scope SQL compiled contains the clause; parity with batch helper) | unit + DB/integration | red: no profile layer today |
+| With consent absent or withdrawn, no embedding is written | unit `tests/unit/privacy/test_profile_consent_gate.py` (clause truth table; `assert_profile_embedding_allowed` with required on/off, granted/withdrawn/restricted; fail closed on read error) + `tests/integration/test_consent_gate_no_embedding.py` (required on, file `unspecified` -> run the speaker stage on a fixture: zero speaker docs; profile `unspecified` -> `update_profile_embedding` writes no profile doc; grant -> written; withdraw -> purged) + live: `tests/unit/live/test_live_profile_scope_consent.py` (scope SQL compiled contains the clause; parity with batch helper) | unit + DB/integration | red: no profile layer today |
 | Withdrawal deletes the voiceprints | `tests/integration/test_consent_withdraw_purges.py` | DB/integration | red |
 | Account erasure end to end leaves no personal data, with a report | extend `tests/integration/test_erasure_receipt_e2e.py` with a consent record, a DSR row, a ready export object: receipt `verified`, `s3.media.exports` deleted, `pg.voiceprint_consent_record` and `pg.data_subject_request` de-attributed (subject columns NULL, `message` blank) | DB/integration | red: stores unknown today |
-| Retention settings run and are covered by tests | unit `tests/unit/test_privacy_retention_steps.py` (cutoffs, bounds, step isolation, disabled = no-op) + DB `tests/integration/test_privacy_retention_sweep.py` (expiry erase vs delete, held profile skipped, consent record deleted only past `retain_until`, export object removed, DSR rows) + unit `tests/unit/test_audit_index_retention.py` (name parsing, floor, never wildcard) | unit + DB | red |
-| Export round-trips | unit `tests/unit/test_export_archive_roundtrip.py` (models -> writer -> zip -> `model_validate_json` equal; transcript members parsed by `transcript_import` `opentranscribe_json` parser equal to the source v2 document) + DB `tests/integration/test_account_export_roundtrip.py` (seeded account: counts match DB, quarantined file excluded and listed, `export_locked` file masked, no secrets present: grep the archive for the seeded password hash, MFA secret, API key) | unit + DB | red |
-| Docs describe each control and the defaults | `tests/unit/test_data_inventory_docs.py`, `tests/unit/test_privacy_presets_docs.py` (every preset key and value in `presets.md` equals `presets.PRESETS`) | unit | red (pages missing) |
+| Retention settings run and are covered by tests | unit `tests/unit/privacy/test_privacy_retention_steps.py` (cutoffs, bounds, step isolation, disabled = no-op) + DB `tests/integration/test_privacy_retention_sweep.py` (expiry erase vs delete, held profile skipped, consent record deleted only past `retain_until`, export object removed, DSR rows) + unit `tests/unit/audit/test_audit_index_retention.py` (name parsing, floor, never wildcard) | unit + DB | red |
+| Export round-trips | unit `tests/unit/privacy/test_export_archive_roundtrip.py` (models -> writer -> zip -> `model_validate_json` equal; transcript members parsed by `transcript_import` `opentranscribe_json` parser equal to the source v2 document) + DB `tests/integration/test_account_export_roundtrip.py` (seeded account: counts match DB, quarantined file excluded and listed, `export_locked` file masked, no secrets present: grep the archive for the seeded password hash, MFA secret, API key) | unit + DB | red |
+| Docs describe each control and the defaults | `tests/unit/privacy/test_data_inventory_docs.py`, `tests/unit/privacy/test_privacy_presets_docs.py` (every preset key and value in `presets.md` equals `presets.PRESETS`) | unit | red (pages missing) |
 
 ### 10.2 Other tests per lane
 
@@ -868,7 +868,7 @@ Creates:
 `.../export_queries.py`, `.../profile_privacy_queries.py`, `.../settings_registry.py`,
 `.../presets.py`, `.../settings_bounds.py`, `backend/app/services/privacy/CLAUDE.md` (module map
 of the whole package incl. the modules L2-L4 will add, as planned here),
-`backend/tests/unit/test_v498_migration_consistency.py`, `test_v499_migration_consistency.py`,
+`backend/tests/unit/db/test_v498_migration_consistency.py`, `test_v499_migration_consistency.py`,
 `test_privacy_settings_registry.py`, `test_privacy_presets.py`,
 `test_privacy_settings_bounds_seam.py`, `test_privacy_rights_query_plans.py`,
 `test_consent_record_guard.py`, `backend/tests/api/test_admin_privacy_policy_settings.py`.
@@ -884,8 +884,8 @@ Edits: `backend/app/models/speaker.py`, `backend/app/models/__init__.py`,
 `docs/design/v080_downstream_changes.md`, `backend/app/db/CLAUDE.md`, `backend/alembic/CLAUDE.md`.
 
 Verify: `backend/venv/bin/pytest -q -m unit backend/tests/unit/tooling/test_schema_detection_ladder.py
-backend/tests/unit/test_privacy_settings_registry.py backend/tests/unit/test_privacy_presets.py
-backend/tests/unit/test_privacy_settings_bounds_seam.py backend/tests/unit/test_audit_protection_registry.py`
+backend/tests/unit/privacy/test_privacy_settings_registry.py backend/tests/unit/privacy/test_privacy_presets.py
+backend/tests/unit/privacy/test_privacy_settings_bounds_seam.py backend/tests/unit/db/test_audit_protection_registry.py`
 (the registry test may need DB: then list it as wave), `scripts/dev/lane-check.sh`,
 `scripts/dev/safe-precommit.sh run --files <touched>`. Pending wave: migration consistency, guard,
 query plans, API test, `./opentr.sh reset dev`-path and restart-path migration (coordinator).
@@ -896,9 +896,9 @@ query plans, API test, `./opentr.sh reset dev`-path and restart-path migration (
 
 Creates: `backend/app/services/privacy/profile_lifecycle.py`, `.../retention_steps.py`,
 `backend/app/tasks/privacy/privacy_retention.py`, `backend/app/api/endpoints/privacy/speaker_profile_privacy.py`,
-`backend/app/schemas/profile_privacy.py`, tests: `tests/unit/test_privacy_purge_profile_scope.py`,
-`tests/unit/test_privacy_retention_steps.py`, `tests/unit/test_audit_index_retention.py`,
-`tests/unit/test_profile_access_log.py`, `tests/api/test_profile_withdraw_restrict.py`,
+`backend/app/schemas/profile_privacy.py`, tests: `tests/unit/privacy/test_privacy_purge_profile_scope.py`,
+`tests/unit/privacy/test_privacy_retention_steps.py`, `tests/unit/audit/test_audit_index_retention.py`,
+`tests/unit/audit/test_profile_access_log.py`, `tests/api/test_profile_withdraw_restrict.py`,
 `tests/api/test_profile_delete_storage_failure.py`, `tests/integration/test_profile_delete_every_copy.py`,
 `tests/integration/test_profile_survives_file_delete.py`, `tests/integration/test_consent_withdraw_purges.py`,
 `tests/integration/test_privacy_retention_sweep.py`.
@@ -913,10 +913,10 @@ events), the other `speaker_profiles_*.py` read routes (view events only),
 `backend/app/api/router.py`, `backend/app/tasks/CLAUDE.md`,
 `docs-site/docs/developer-guide/privacy-controls-internals.md`,
 `docs-site/docs/operations/gdpr-erasure.md`, `docs-site/docs/operations/audit-integrity.md`,
-`backend/tests/unit/test_hold_freeze_coverage.py` classifications for its new routes/tasks,
+`backend/tests/unit/holds/test_hold_freeze_coverage.py` classifications for its new routes/tasks,
 generated contract files.
 
-Verify: unit tests above, `tests/unit/test_hold_freeze_coverage.py`, `tests/unit/test_beat_entry_effects.py`, lane-check, precommit on files. Pending wave: the
+Verify: unit tests above, `tests/unit/holds/test_hold_freeze_coverage.py`, `tests/unit/core/test_beat_entry_effects.py`, lane-check, precommit on files. Pending wave: the
 `tests/api` and `tests/integration` files above, `test_erasure_receipt_e2e.py`.
 
 **L3 - Consent records, notices and the gate (batch and live)**
@@ -925,8 +925,8 @@ Creates: `backend/app/services/privacy/notices.py`, `.../consent_service.py`,
 `.../profile_consent_gate.py`, `backend/app/privacy_templates/voiceprint-upload-statement.md`,
 `us-biometric-release.md`, `eu-art9-explicit-consent.md`,
 `backend/app/api/endpoints/privacy/privacy_consent.py`, `backend/app/schemas/privacy_consent.py`,
-tests: `tests/unit/test_privacy_notices.py`, `tests/unit/test_profile_consent_gate.py`,
-`tests/unit/test_live_profile_scope_consent.py`, `tests/api/test_upload_consent_notice.py`,
+tests: `tests/unit/privacy/test_privacy_notices.py`, `tests/unit/privacy/test_profile_consent_gate.py`,
+`tests/unit/live/test_live_profile_scope_consent.py`, `tests/api/test_upload_consent_notice.py`,
 `tests/api/test_profile_consent_grant.py`, `tests/integration/test_consent_gate_no_embedding.py`.
 
 Edits: `backend/app/services/privacy/policy.py`, `consent.py` (docstring), `file_consent.py`,
@@ -941,8 +941,8 @@ Edits: `backend/app/services/privacy/policy.py`, `consent.py` (docstring), `file
 `docs-site/docs/features/privacy-controls.md`, `backend/app/services/live/CLAUDE.md`
 (profile clause), generated contract files.
 
-Verify: unit tests above, `tests/unit/test_privacy_voiceprint_decisions_batched.py`,
-`tests/unit/test_pipeline_plan_privacy.py`, `tests/unit/test_privacy_file_consent.py`,
+Verify: unit tests above, `tests/unit/privacy/test_privacy_voiceprint_decisions_batched.py`,
+`tests/unit/transcription/test_pipeline_plan_privacy.py`, `tests/unit/privacy/test_privacy_file_consent.py`,
 `tests/unit/tooling/test_voiceprint_change_publishers.py`, lane-check, precommit on files. Pending wave:
 API and integration files above, live e2e.
 
@@ -953,20 +953,20 @@ Creates: `backend/app/services/privacy/dsr_service.py`,
 `writer.py`, `service.py`, `backend/app/tasks/privacy/privacy_export_task.py`,
 `backend/app/api/endpoints/privacy/privacy_rights.py` (self, admin and org-admin routers for exports and
 requests), `backend/app/schemas/privacy_rights.py`, tests:
-`tests/unit/test_dsr_transitions.py`, `tests/unit/test_export_archive_roundtrip.py`,
-`tests/unit/test_export_writer_bounds.py`, `tests/api/test_privacy_requests_api.py`,
+`tests/unit/privacy/test_dsr_transitions.py`, `tests/unit/privacy/test_export_archive_roundtrip.py`,
+`tests/unit/privacy/test_export_writer_bounds.py`, `tests/api/test_privacy_requests_api.py`,
 `tests/api/test_privacy_exports_api.py`, `tests/integration/test_account_export_roundtrip.py`.
 
 Edits: `backend/app/core/constants.py` **only** the export block (`PRIVACY_EXPORT_MAX_BYTES`,
 `DSR_MAX_EXTENSION_DAYS`; L1 has merged, L4 is the only Wave-B editor of constants),
 `backend/app/core/celery.py`, `backend/app/core/celery_routing.py`, `backend/app/api/router.py`,
-`backend/tests/unit/test_export_plane_resolves_a_policy.py` (only if a route is EXEMPT with a
-reason; the export routes must reach the resolver instead), `backend/tests/unit/test_hold_freeze_coverage.py`
+`backend/tests/unit/startup/test_export_plane_resolves_a_policy.py` (only if a route is EXEMPT with a
+reason; the export routes must reach the resolver instead), `backend/tests/unit/holds/test_hold_freeze_coverage.py`
 (its new write routes and task; coordinate with L2 by adding entries in a separate block),
 generated contract files.
 
-Verify: unit tests above, `tests/unit/test_export_plane_resolves_a_policy.py`,
-`tests/unit/test_hold_freeze_coverage.py`, lane-check, precommit on files. Pending wave: API and
+Verify: unit tests above, `tests/unit/startup/test_export_plane_resolves_a_policy.py`,
+`tests/unit/holds/test_hold_freeze_coverage.py`, lane-check, precommit on files. Pending wave: API and
 integration files.
 
 ### Wave C (after Wave B merged)
@@ -979,8 +979,8 @@ Creates: `frontend/src/components/settings/PrivacyDataSection.svelte` (shell),
 `RequestsTab.svelte`, `RequestDialog.svelte`, `MyDataTab.svelte`, `ExportPanel.svelte`, each with
 a test where it has logic), `frontend/src/components/privacy/ProfileConsentPanel.svelte`,
 `frontend/src/lib/settings/privacyDataTabs.ts` (+ test), `frontend/src/lib/api/privacyRights.ts`
-(+ test), the docs files of section 9 marked L5, `backend/tests/unit/test_data_inventory_docs.py`,
-`backend/tests/unit/test_privacy_presets_docs.py`, `backend/tests/e2e/test_privacy_data_rights.py`.
+(+ test), the docs files of section 9 marked L5, `backend/tests/unit/privacy/test_data_inventory_docs.py`,
+`backend/tests/unit/privacy/test_privacy_presets_docs.py`, `backend/tests/e2e/test_privacy_data_rights.py`.
 
 Edits: `frontend/src/components/settings/SettingsModal.svelte` (nav row, `SECTION_MIN_ROLE`),
 `frontend/src/lib/settings/sectionLoaders.ts`, `sectionAliases` file, `privacyRedactionTabs.ts`

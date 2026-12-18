@@ -581,7 +581,7 @@ def test_provider_error_is_delivered_in_band(client, auth_headers):
 
     assert "event: error" in body
     # Provider prose stays in the server log, never on the wire (issue #1049). The
-    # persisted row is pinned in tests/unit/test_chat_provider_error_frames.py —
+    # persisted row is pinned in tests/unit/chat/test_chat_provider_error_frames.py —
     # this harness's savepoint session is invisible to the turn's own persistence.
     assert "provider exploded" not in body
 

@@ -305,7 +305,7 @@ def _run_prepare_context(monkeypatch, db, *, file_uuids, chunk_file_uuids):
     # here and see none of the rows this test seeded — the fixture's transaction is
     # never committed. Point the phase factory at the fixture session so the phases
     # read the rows under test; the lifetime property itself is covered by
-    # tests/unit/test_chat_session_phases.py.
+    # tests/unit/chat/test_chat_session_phases.py.
     @contextmanager
     def _fixture_session():
         yield db

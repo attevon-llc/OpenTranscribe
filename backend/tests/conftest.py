@@ -930,7 +930,7 @@ def db_session(request):
     other workers and queues every new one behind it, so a read-only schema assertion
     that carries the marker costs a full drain for nothing. Module-scope application is
     what made the `migration_ddl` group 414 s of a 511 s wall clock — 111 tests marked,
-    ~12 actually running DDL (issue #431). `tests/unit/test_ddl_marker_discipline.py`
+    ~12 actually running DDL (issue #431). `tests/unit/db/test_ddl_marker_discipline.py`
     enforces both directions and fails on either mistake.
 
     A DDL test whose DDL and assertions use only the connection it is handed takes

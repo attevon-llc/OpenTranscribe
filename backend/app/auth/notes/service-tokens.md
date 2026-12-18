@@ -21,7 +21,7 @@ the service token design notes. User docs: `docs-site/docs/authentication/servic
 
 - **Closed by default.** `get_current_user` passes `SecurityScopes.scopes` to the resolver, which
   refuses an empty list. A route is open only when EVERY auth path declares the same
-  `Security(..., scopes=[...])`; `tests/unit/test_service_token_scope_declarations.py` fails when
+  `Security(..., scopes=[...])`; `tests/unit/auth/test_service_token_scope_declarations.py` fails when
   a route and the table disagree or only some paths were converted.
 - **Three short-circuits before the external-verifier seam:** `get_current_user` (header only;
   a cookie-borne `otst_` value is a 401), `get_optional_current_user` (anonymous), the WebSocket

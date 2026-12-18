@@ -37,7 +37,7 @@ class TranscriptionStage(enum.StrEnum):
     The single source of truth for the ``stage`` key on the wire. Member order is the
     display order; the values are the step keys the notification card renders
     (``frontend/src/lib/notifications/processingJob.ts`` ``TRANSCRIPTION_STAGES``, pinned by
-    ``tests/unit/test_transcription_stage_wire.py``). The engine emits these directly, so
+    ``tests/unit/notifications/test_transcription_stage_wire.py``). The engine emits these directly, so
     there is no second, engine-internal stage vocabulary to translate.
 
     ``SPEAKERS`` is the pipeline tail after the transcript is saved: voiceprint matching,
@@ -61,7 +61,7 @@ class PostProcessingTask(enum.StrEnum):
     WebSocket event and of ``GET /api/files/{uuid}/post-processing``
     (``app/services/files/post_processing_status.py``). The notification card files each key under
     a tier (``frontend/src/lib/notifications/processingJob.ts`` ``POST_PROCESSING_TIERS``,
-    pinned to this enum by ``tests/unit/test_post_processing_status.py``), so a new member
+    pinned to this enum by ``tests/unit/speakers/test_post_processing_status.py``), so a new member
     without a tier fails there rather than rendering nowhere.
 
     Voiceprints and speaker matching are not here: the stage that owns them sends

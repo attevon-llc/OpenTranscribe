@@ -5,7 +5,7 @@ person, scope, profile and organization collapses onto the one active job throug
 ``INSERT ... ON CONFLICT DO NOTHING`` on the partial unique index ``uq_privacy_export_active``
 (SQLAlchemy docs, PostgreSQL dialect, "INSERT...ON CONFLICT (Upsert)": ``index_elements`` plus
 ``index_where`` name a partial index). Status moves are conditional ``UPDATE``s. Plans are pinned by
-``tests/unit/test_privacy_rights_query_plans.py``.
+``tests/unit/privacy/test_privacy_rights_query_plans.py``.
 """
 
 from __future__ import annotations

@@ -231,7 +231,7 @@ REBUILD_STEP_VERSION = max(
 # does not let an existing index change its shard count in place. A rebuild
 # (chunk_rebuild.py) creates its new versioned index with the current values.
 # Defaults (1 shard, 0 replicas) are the shipped single-node topology and are pinned by
-# tests/unit/test_index_topology.py — do not change them here.
+# tests/unit/search/test_index_topology.py — do not change them here.
 TRANSCRIPT_CHUNKS_INDEX_BODY: dict[str, Any] = {
     "settings": {
         "index": {

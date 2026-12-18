@@ -451,7 +451,7 @@ class MediaFile(OwnerSinceMixin, Base):
 
     # Declared here, not only in v391, because a constraint the database enforces and
     # Python never states is invisible until it fires at runtime — see
-    # ``tests/unit/test_orm_ddl_divergence.py``, whose allowlist is empty by
+    # ``tests/unit/db/test_orm_ddl_divergence.py``, whose allowlist is empty by
     # measurement. The two that carry design rather than hygiene:
     #
     #   * ``ck_media_file_recorded_date_provenance`` makes a date with no recorded

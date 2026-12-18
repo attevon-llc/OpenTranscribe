@@ -24,7 +24,7 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
   the pipeline plan (`services/pipeline_plan.py`, #1224) is built on, each **pinned to the
   provider module's code, never to vendor docs**:
   - `timestamp_granularity` — `word` | `segment` | `none`.
-    `tests/unit/test_asr_catalog_timestamp_granularity.py` feeds each parser a fixture response
+    `tests/unit/asr/test_asr_catalog_timestamp_granularity.py` feeds each parser a fixture response
     and fails when the parsed result cannot honour the declared value. OpenAI is `none` at
     provider level (`gpt-4o-transcribe`/`-mini` are asked for `json`, which has no times) with
     `whisper-1` and `-diarize` overriding to `segment`; Azure is `segment` until a live
@@ -121,7 +121,7 @@ confined to the factory. Call sites branch only on `provider_name != "local"`, n
 transcription** (#1226): `services/diarization/asr_adapter.py` wraps a saved configuration and
 keeps only its turns. Nothing in this package changes for it; a new provider becomes usable that
 way as soon as its catalog entry says `supports_diarization` and its parser fills
-`ASRSegment.speaker` (add it to `RUNNERS` in `tests/unit/test_asr_diarization_adapter.py`).
+`ASRSegment.speaker` (add it to `RUNNERS` in `tests/unit/asr/test_asr_diarization_adapter.py`).
 
 ## Selection & failure
 

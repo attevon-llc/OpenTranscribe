@@ -138,7 +138,7 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   never-scanned file defers and `defer_for_redaction` dispatches the scan, so a redaction-off user's first
   remote summary waits for a PII scan. Chat: `chat/masking._egress_kwargs` sends `remote_llm=True`, and
   `redactor._gather` floors the REQUESTER's policy before the per-file union (the recurrence leg too).
-  No LLM at all (#403 D6) is not remote. Tests: `tests/unit/test_remote_llm_masking_floor.py`,
+  No LLM at all (#403 D6) is not remote. Tests: `tests/unit/redaction/test_remote_llm_masking_floor.py`,
   `test_chat_remote_llm_floor.py`, `test_llm_guard_egress_style.py`.
 - Reveal via `?redact=false` → `cfg.reveal_categories(...)` in `api/endpoints/files/redaction_gate.py`
   (`_resolve_redaction_for_request`) and `files/subtitles.py`; both audited as
@@ -213,8 +213,8 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
   fails closed. **The subject differs between them and that is deliberate**: `llm_guard` resolves
   the FILE OWNER's policy (the content is theirs), chat resolves owner ∪ requester per file
   (task #40, strictest-wins; see `chat/CLAUDE.md`). Pinned for chunks by
-  `tests/unit/test_chat_redactor.py::test_the_cached_path_refuses_a_scan_that_never_ran_pii`, and
-  for digests by `tests/unit/test_chat_redactor_fail_closed_branches.py`.
+  `tests/unit/chat/test_chat_redactor.py::test_the_cached_path_refuses_a_scan_that_never_ran_pii`, and
+  for digests by `tests/unit/chat/test_chat_redactor_fail_closed_branches.py`.
   ⚠️ That guard's predecessor was **unfalsifiable**: it used `555-1234`, which Presidio does not
   recognise as a phone number, so it passed whether the cached path or the inline path ran — it
   asserted the hazard with a string that could not demonstrate it either way. Any test here that
@@ -361,7 +361,7 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
 - **The `llm` detector is LOCAL-ONLY** (v0.10.0 §6.4): it sends unmasked text to find PII, so on a
   provider `is_local_provider` calls remote it makes no call, logs `llm_detector_skipped_remote`, counts
   `redaction_llm_detector_skipped_total{reason="remote_provider"}` and reports `llm` in `failures` (a
-  coverage gap, never a clean scan). Pinned by `tests/unit/test_llm_redaction_detector_local_only.py`.
+  coverage gap, never a clean scan). Pinned by `tests/unit/redaction/test_llm_redaction_detector_local_only.py`.
 - PII is detected and cached but **not** in `DEFAULT_REDACTION_CATEGORIES` (too aggressive on
   conversation); `ORGANIZATION` is excluded from default entities (spaCy over-tags acronyms).
 - Profanity and PII are **English-only** (`REDACTION_*_LANGUAGES`); unsupported languages come

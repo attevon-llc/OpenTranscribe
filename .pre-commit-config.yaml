@@ -44,7 +44,7 @@ repos:
       # test_saml_sp.py hands the SP config builder a placeholder PEM whose body is the word
       # `fake`: the header is real, the key is not.
       - id: detect-private-key
-        exclude: ^backend/tests/unit/test_saml_sp\.py$
+        exclude: ^backend/tests/unit/auth/test_saml_sp\.py$
 
   # Python formatting and linting with Ruff (replaces Black, isort, flake8). One lint base, the root
   # pyproject.toml (single quotes); backend/pyproject.toml `extend`s it and changes only what the

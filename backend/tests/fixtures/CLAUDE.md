@@ -38,8 +38,8 @@ Moved intact from `backend/tests/CLAUDE.md` "Gotchas".
 
 | File | Needs |
 |---|---|
-| `unit/test_llm_streaming.py`, `unit/test_chat_{prompting,retrieval,citations,redactor,hooks,limits}.py` | nothing — mocks only |
-| `unit/test_v374_migration_consistency.py`, `test_chat_{context_resolver,endpoints,user_settings,gdpr_erasure}.py` | Postgres |
+| `unit/llm/test_llm_streaming.py`, `unit/test_chat_{prompting,retrieval,citations,redactor,hooks,limits}.py` | nothing — mocks only |
+| `unit/db/test_v374_migration_consistency.py`, `test_chat_{context_resolver,endpoints,user_settings,gdpr_erasure}.py` | Postgres |
 | `e2e/test_chat.py` (marker `chat`) | full stack + an LLM provider + a completed transcript |
 | `e2e/test_chat_grounding.py` (marker `chat`) | full stack + `--with-mock-llm` + a completed transcript |
 
@@ -175,7 +175,7 @@ can't be changed mid-pytest-module without breaking that module's own `ok`
 happy-path tests (all tests in the module share one mock-asr container,
 serialized via `xdist_group`). The mock's own scenario contract IS covered at
 the unit level against `GladiaProvider` directly, in
-`backend/tests/unit/test_gladia_provider.py`. A bash-driven harness (unlike a
+`backend/tests/unit/asr/test_gladia_provider.py`. A bash-driven harness (unlike a
 shared pytest module) can restart the container between phases —
 `scripts/release-tests/test-lite-mode.sh`'s negative-path phase does exactly
 that. Fixing the live-pipeline pytest gap remains follow-on work.
@@ -188,7 +188,7 @@ with the test's own session and recorders for storage, presigning and Redis, so 
 BYTES a user would download (`docx_text`, `pdf_text`, `document_text`), never an internal flag.
 `fixtures/redaction_export_world.py` is the shared profane, redactable file and policy toggles
 used by both the sync and the document gate suites. `fixtures/fonts/` holds pinned Noto test
-fonts (OFL); layout tests use `unit/_monospace_measurer.py` so they never depend on host fonts.
+fonts (OFL); layout tests use `unit/transcript_document/_monospace_measurer.py` so they never depend on host fonts.
 Red-checks of the layout, policy and write-back tests were done by mutation on a `git archive`
 tree; the PDF tests need `pypdf` (`requirements-test.txt`).
 

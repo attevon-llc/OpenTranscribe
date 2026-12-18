@@ -25,7 +25,7 @@ deployment keeps no transcript versions (issue #46), so an edit to a held file w
 the only copy of what was held. Every content write therefore refuses a held file
 (:func:`assert_content_mutable`, or ``app.api.hold_refusal.refuse_if_frozen`` on a route) and
 every background write skips a frozen one (:func:`frozen_states`, :func:`not_held_pred`);
-``tests/unit/test_hold_freeze_coverage.py`` fails on a write path that does neither. Revisit
+``tests/unit/holds/test_hold_freeze_coverage.py`` fails on a write path that does neither. Revisit
 when #46 ships: with append-only versions, edits could be allowed and every version preserved.
 """
 

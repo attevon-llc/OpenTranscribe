@@ -45,7 +45,7 @@ every difference between the two backends (issue #284 A1.11/A1.12):
   `_complete_multipart_upload`, `_abort_multipart_upload`, `_list_parts`,
   `_list_multipart_uploads`). Driving them keeps the one-SDK rule above; boto3 would mean a
   second client with its own copy of the endpoint/credential policy.
-  `tests/unit/test_multipart_upload.py` asserts they still exist so an SDK bump fails in CI.
+  `tests/unit/storage/test_multipart_upload.py` asserts they still exist so an SDK bump fails in CI.
   Part *signing* is the public `get_presigned_url(..., extra_query_params=...)`.
 - Don't reintroduce a second host-rewrite. `MinIOService.get_presigned_url` used to
   hardcode `http://minio:9000` → `localhost:5178`/`EXTERNAL_MINIO_URL`; it now shares

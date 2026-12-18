@@ -71,7 +71,7 @@ down_revision = "v391_add_recorded_date_provenance"
 branch_labels = None
 depends_on = None
 
-#: Module-level so ``tests/unit/test_v391_migration_consistency.py`` replays the real
+#: Module-level so ``tests/unit/db/test_v391_migration_consistency.py`` replays the real
 #: statement instead of asserting on this file's source text (the convention v387/v388
 #: established after v386 shipped without one).
 UPGRADE_SQL = """

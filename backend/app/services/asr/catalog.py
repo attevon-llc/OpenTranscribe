@@ -14,7 +14,7 @@ from app.core.local_asr_catalog import provider_model_dicts
 # differs), filled from what the provider MODULE does, never from vendor docs: ``word``
 # (per-word times), ``segment`` (segment times only) or ``none`` (text with no usable times,
 # so speakers cannot be assigned to it).
-# ``tests/unit/test_asr_catalog_timestamp_granularity.py`` feeds each parser a fixture
+# ``tests/unit/asr/test_asr_catalog_timestamp_granularity.py`` feeds each parser a fixture
 # response and fails when the parsed result cannot honour the declared value.
 #
 # ``services/pipeline_plan.py`` reads it to decide how speaker turns reach the text.

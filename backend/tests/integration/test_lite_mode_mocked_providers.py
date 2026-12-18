@@ -887,6 +887,6 @@ class TestPostProcessingOnRealWorkers:
 # MOCK_ASR_SCENARIO — which would break this module's xdist-serialized "ok"
 # happy-path tests sharing that same container. The mock's own scenario
 # contract IS covered at the unit level, against GladiaProvider directly, in
-# backend/tests/unit/test_gladia_provider.py. Tracked as follow-on work rather
+# backend/tests/unit/asr/test_gladia_provider.py. Tracked as follow-on work rather
 # than faked here with an always-skipping test (the audit-tests.py
 # `no-assertion` detector correctly rejects that shape).

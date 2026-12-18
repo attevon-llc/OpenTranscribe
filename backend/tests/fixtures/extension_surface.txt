@@ -1,6 +1,6 @@
 # Documented extension surface: the import paths an out-of-tree extension may rely on.
 #
-# Read by tests/unit/test_extension_import_surface.py. Every entry must resolve on this tree.
+# Read by tests/unit/auth/test_extension_import_surface.py. Every entry must resolve on this tree.
 # Moving, renaming or deleting one is a seam change: bump CLOUD_SEAM_VERSION
 # (app/auth/constants.py), set "seam_version" below to match, add a "moved" line, and record
 # the move in docs/design/v<release>_downstream_changes.md.

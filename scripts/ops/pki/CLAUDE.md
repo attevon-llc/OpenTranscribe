@@ -23,7 +23,7 @@ Moved intact from `scripts/CLAUDE.md`.
   nginx configs **clear** `X-Client-Cert`/`-Verify`/`-DN` on every backend-facing `location`
   that is not the mTLS one — the plain-HTTP listener had no `/api/auth/pki` block, so a forged
   DN reached the backend from a peer the allowlist trusts by design, which no CIDR narrowing
-  could have fixed. `backend/tests/unit/test_pki_trusted_proxies_default.py` and
+  could have fixed. `backend/tests/unit/auth/test_pki_trusted_proxies_default.py` and
   `test_pki_lan_exposure_guards.py` fail on any of the three regressing.
   ⚠️ **The docker gateway is never a proxy.** A host process, and any client Docker's userland
   proxy relays to a published port, reaches the backend FROM the bridge gateway, which sits in

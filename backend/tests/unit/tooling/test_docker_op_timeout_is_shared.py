@@ -106,8 +106,8 @@ def test_the_scanner_can_fire(tmp_path: Path):
 def test_the_two_redis_fixtures_go_through_the_shared_helper():
     """Named explicitly, because these are the two that regressed."""
     for rel in (
-        "backend/tests/unit/test_migration_progress_service.py",
-        "backend/tests/unit/test_backup_tasks.py",
+        "backend/tests/unit/embeddings/test_migration_progress_service.py",
+        "backend/tests/unit/backup/test_backup_tasks.py",
     ):
         text = (REPO_ROOT / rel).read_text(encoding="utf-8")
         assert "run_container(" in text, f"{rel} no longer uses the shared container starter"

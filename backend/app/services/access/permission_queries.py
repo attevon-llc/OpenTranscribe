@@ -2,7 +2,7 @@
 
 ``permission_service`` (files, profiles) and ``collection_visibility`` (collections) decide who
 may do what; the statements they decide with live here, in the repository layer, so each one is
-plan-tested (``tests/unit/test_permission_query_plans.py``) and none hides in a service. These
+plan-tested (``tests/unit/access/test_permission_query_plans.py``) and none hides in a service. These
 run on most requests. None of them commits.
 
 A rank is an integer: 0 none, 1 viewer, 2 editor, 3 owner (``permission_service``'s

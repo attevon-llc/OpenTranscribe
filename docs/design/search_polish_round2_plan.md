@@ -130,7 +130,7 @@ handler or prop is missing for transcript hits; summary hits have no Details but
 Backend: `app/services/media_collections/collection_visibility.py` (new), `app/api/endpoints/search/search.py`,
 `app/api/endpoints/files/crud.py`, `app/schemas/search.py`,
 `app/services/search/hybrid_search_service.py` (`_collection_filter_clause`); tests
-`tests/unit/test_collection_visibility.py` (new), `tests/api/endpoints/test_search.py`,
+`tests/unit/media_collections/test_collection_visibility.py` (new), `tests/api/endpoints/test_search.py`,
 `tests/integration/test_search_completeness_opensearch.py`.
 
 Frontend: `routes/search/+page.svelte`, `components/search/SearchResultsBody.svelte`,

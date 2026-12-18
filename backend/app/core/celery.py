@@ -519,7 +519,7 @@ def unrouted_task_names() -> list[str]:
 def _validate_task_routes():
     """Log a warning per registered task missing from task_routes (worker startup).
 
-    The enforcing version of this check is ``tests/unit/test_task_routes_complete.py``;
+    The enforcing version of this check is ``tests/unit/core/test_task_routes_complete.py``;
     this log line is the backstop for a deployment that loads extra task modules.
     """
     unrouted = unrouted_task_names()

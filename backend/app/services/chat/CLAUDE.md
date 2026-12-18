@@ -106,7 +106,7 @@ beginning a new transaction on a newly checked-out connection — measured with
 Every turn leaked one such backend until the GC reached the connection. It has its own short
 session now.
 
-`tests/unit/test_chat_session_phases.py` drives the real `stream_reply` and asserts zero live
+`tests/unit/chat/test_chat_session_phases.py` drives the real `stream_reply` and asserts zero live
 sessions at each slow stage — with a control asserting masking still OPENS one (from the factory
 it is handed), because "zero sessions everywhere" is also satisfied by deleting the session and
 failing closed on every chunk. The same pairing is in `test_chat_redactor.py`
@@ -297,7 +297,7 @@ the conversation's own pinned recordings, else the project's, else empty.
 explicitly-resolved-but-empty file list means "match nothing". A project that
 pins no recordings must therefore leave the scope *empty* rather than substitute
 an empty `file_uuids` list — do the latter and every answer in that project
-reports no relevant excerpts. `tests/unit/test_chat_project_scope.py` pins it.
+reports no relevant excerpts. `tests/unit/chat/test_chat_project_scope.py` pins it.
 Speakers are a separate axis and survive inheriting the project's recordings.
 
 ## Per-request setting layers
@@ -390,8 +390,8 @@ persist the partial answer.
 
 ```bash
 # From backend/, no stack required (LLM/OpenSearch/Redis are mocked):
-pytest tests/unit/test_llm_streaming.py tests/unit/test_chat_*.py -v
+pytest tests/unit/llm/test_llm_streaming.py tests/unit/test_chat_*.py -v
 ```
 
-`tests/unit/test_v374_migration_consistency.py` and the endpoint tests need the
+`tests/unit/db/test_v374_migration_consistency.py` and the endpoint tests need the
 live stack (`./opentr.sh start dev`).

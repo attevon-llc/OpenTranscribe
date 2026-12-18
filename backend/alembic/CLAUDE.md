@@ -90,7 +90,7 @@ the one in the next section, which rots.
 - Docstring first: **why**, which deployments are affected, and what "community edition"
   behaviour is. These docstrings are the change log for the schema.
 - Core stays vendor-neutral: the CI seam guard greps for `clerk|stripe`. A migration mentioning
-  them fails the build (`tests/unit/test_v373_migration_consistency.py` asserts this).
+  them fails the build (`tests/unit/db/test_v373_migration_consistency.py` asserts this).
 
 ## Data migrations on protected audit tables
 

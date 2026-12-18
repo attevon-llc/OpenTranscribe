@@ -51,7 +51,7 @@ class ChatWarningCode(StrEnum):
     exactly — a code present on only one side means either the server reports
     a problem nobody ever sees (missing from the TS union, silently dropped by
     the client) or the client claims to handle a code the server never sends.
-    `tests/unit/test_chat_sse_contract.py` checks both directions.
+    `tests/unit/schemas/test_chat_sse_contract.py` checks both directions.
 
     The chat service builds every ``warning`` frame's ``code`` from this enum
     (`tests/unit/chat/test_warning_frames_use_the_enum.py` fails on a literal).

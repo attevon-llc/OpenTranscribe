@@ -1,6 +1,6 @@
 """``PgCatalog`` against a REAL Postgres: every question, its scope, and a missing table.
 
-The unit file ``tests/unit/test_schema_catalog.py`` pins the reflection half on SQLite and the
+The unit file ``tests/unit/db/test_schema_catalog.py`` pins the reflection half on SQLite and the
 text and bound parameters of the ``pg_catalog`` lookups. This proves the lookups answer
 correctly on the engine itself, on a throwaway container (see ``test_v436_lite_settings_migration``).
 """

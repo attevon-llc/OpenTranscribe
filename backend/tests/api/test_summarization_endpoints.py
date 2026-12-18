@@ -10,7 +10,7 @@ Covers ``summarization.py`` (mounted at ``/api/files`` + ``/api/files/...``):
 ``POST /api/files/search`` used to be covered here. It searched the retired
 ``transcript_summaries`` OpenSearch index and was unmounted with it (#67); the
 404 and the wider retirement are pinned in
-``tests/unit/test_transcript_summaries_index_retired.py``.
+``tests/unit/startup/test_transcript_summaries_index_retired.py``.
 
 This stack has NO LLM provider configured, so the live default for the
 LLM-gated endpoints is the 503 unconfigured path — that is the primary thing we

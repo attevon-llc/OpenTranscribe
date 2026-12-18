@@ -110,7 +110,7 @@ def dispatch_uses_test_session(monkeypatch, db_session):
     ``dispatch_transcription_pipeline`` runs unmocked in every test in this file — it
     opens its own session via ``session_scope()``, which by default is a brand new
     connection outside the test's savepoint and would not see rows the test just
-    created. Same seam ``tests/unit/test_dispatch.py`` patches, for the same reason.
+    created. Same seam ``tests/unit/transcription/test_dispatch.py`` patches, for the same reason.
     """
     monkeypatch.setattr(dispatch_module, "session_scope", lambda: _yield_session(db_session))
     return db_session

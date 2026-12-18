@@ -82,7 +82,7 @@ The rules it applies are the product's existing ones, written once:
   row lock, and a merge's `DELETE FROM speaker` of that row waits on it. The label task's
   `_update_profile_embedding` once flushed, ran the privacy and impact reads, and committed
   inside the rebuild. Its callers now read first and it commits before the rebuild
-  (`tests/unit/test_speaker_profile_assignment_lock_scope.py`).
+  (`tests/unit/speakers/test_speaker_profile_assignment_lock_scope.py`).
 - **A merge is split in two on purpose.** The endpoint rebuilds the SOURCE's clusters and
   profile synchronously but does not erase its voiceprint — `process_speaker_merge_background`
   reads it to average into the target, then `_reconcile_speakers_after_merge` rebuilds the
@@ -208,7 +208,7 @@ suggestion UIs with its confidence and nothing more; accepting it writes `displa
   "after" label, because the label depends on it while voiceprints are off. Voiceprint paths (auto-accept, propagation, retroactive
   matching, upload-time cluster joins: `join_cluster_identity(..., source="voiceprint")`) record machine; a person's action
   (typing, accepting, assigning, creating a profile, batch-verify, promote, cluster merge) records human. Merging two speakers
-  leaves the survivor's source alone (it keeps its own name and link). `tests/unit/test_speaker_identity_source_discipline.py` is an
+  leaves the survivor's source alone (it keeps its own name and link). `tests/unit/speakers/test_speaker_identity_source_discipline.py` is an
   AST gate: a function that assigns either field without calling the helpers or setting `identity_source` must be in its `_ALLOWED`
   table with a reason. Readers hide a voiceprint-made name/link while the file's voiceprints are off (`redact_view`,
   `machine_identity_clauses` for queries that never load rows: the speaker name directory and profile occurrences use them); a purge

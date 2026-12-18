@@ -29,7 +29,7 @@ shed it. `chat/redactor_chunk_plans._effective_cfg_for_owner` resolves this **pe
 per digest section**, not once for the whole turn — a single global union
 across a many-file scope would over-mask every file to the strictest owner in
 the set, which per-file resolution avoids
-(`tests/unit/test_chat_redactor_strictest_wins.py::test_multi_file_scope_resolves_strictest_wins_per_file_not_globally`
+(`tests/unit/redaction/test_chat_redactor_strictest_wins.py::test_multi_file_scope_resolves_strictest_wins_per_file_not_globally`
 is the test that would catch a regression back to a global union). Unresolvable
 owner (missing scan row, missing `user_id`, or their own policy read raising)
 unions in `redaction/config.py`'s `most_restrictive_config()` — fails closed,
@@ -68,7 +68,7 @@ this one.
 
 Masking **fails closed**. If the policy cannot be resolved, or a chunk cannot be
 masked, the chunk's content becomes `""` and contributes nothing — never the raw
-text. Tests in `tests/unit/test_chat_redactor.py` pin this; do not "fix" them by
+text. Tests in `tests/unit/chat/test_chat_redactor.py` pin this; do not "fix" them by
 falling back to the original content.
 
 ### Masking is conditional on WHERE the model runs — BUILT
@@ -123,7 +123,7 @@ before the per-file strictest-wins union; the union ORs `enabled`, `redact_befor
 categories, so every file in the turn is masked for PII whatever its owner chose. The
 recurrence leg takes the same flag (`fanout._run_plan_fanout` -> `answer_recurrence`). An admin
 can switch it off: SystemSettings `redaction.mask_pii_for_remote_llm` (default on). Pinned by
-`tests/unit/test_chat_remote_llm_floor.py` (real masker, real outgoing text) and the kwargs
+`tests/unit/chat/test_chat_remote_llm_floor.py` (real masker, real outgoing text) and the kwargs
 assertions in `test_chat_redactor_provider_locality.py`.
 
 ### Output redaction: masking what the model WRITES (`output_redactor.py`)
@@ -176,7 +176,7 @@ not a dependency — an absent Presidio still fails closed exactly as before. Re
 CLAUDE.md before touching it: the warm-up is only safe because `_get_analyzer` now holds a build
 lock, without which a request arriving mid-warm-up built a *second* engine.
 
-Pinned by `tests/unit/test_chat_output_redaction.py`, whose `models`-marked test is the only one
+Pinned by `tests/unit/chat/test_chat_output_redaction.py`, whose `models`-marked test is the only one
 that proves the *detector* — not the plumbing — catches a paraphrase.
 
 ### ⚠️ There are TWO maskers on the INPUT side and they are not interchangeable
@@ -197,6 +197,6 @@ verbatim** — strictly more text than the digest held, from a function whose na
 it. Nothing about a call to `mask_*` invites a second look in review, and under the current
 redaction policy this is the path that egresses to a third-party provider.
 
-`tests/unit/test_chat_digest_masking.py::test_the_chunk_path_over_discloses_a_digest` is a
+`tests/unit/chat/test_chat_digest_masking.py::test_the_chunk_path_over_discloses_a_digest` is a
 **must-fire** guard: it asserts the wrong path still produces *more* text than the digest. If
 someone folds `mask_digests` into `mask_chunks`, that test goes red while its twin goes green.

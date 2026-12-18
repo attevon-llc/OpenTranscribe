@@ -81,187 +81,187 @@ BY_HAND = {
         "records; the tool's default path moves with it",
     ),
     # The 84 ties ruled by TST-8 s2: a test lives with the code whose behaviour it asserts.
-    "backend/tests/unit/test_cleanup_failure_visibility.py": (
+    "backend/tests/unit/files/test_cleanup_failure_visibility.py": (
         "backend/tests/unit/files/test_cleanup_failure_visibility.py",
         "by hand: subject tasks.files.cleanup; access.uuid_helpers is a helper",
     ),
-    "backend/tests/unit/test_collection_access_reindex_task.py": (
+    "backend/tests/unit/search/test_collection_access_reindex_task.py": (
         "backend/tests/unit/search/test_collection_access_reindex_task.py",
         "by hand: subject tasks.search.search_file_field_tasks.update_file_access_index_for_collection",
     ),
-    "backend/tests/unit/test_collection_permission_ranks_plan.py": (
+    "backend/tests/unit/media_collections/test_collection_permission_ranks_plan.py": (
         "backend/tests/unit/media_collections/test_collection_permission_ranks_plan.py",
         "by hand: collection_permission_ranks is in services.media_collections.collection_visibility",
     ),
-    "backend/tests/unit/test_collection_query_plans.py": (
+    "backend/tests/unit/media_collections/test_collection_query_plans.py": (
         "backend/tests/unit/media_collections/test_collection_query_plans.py",
         "by hand: the collection routes' statements",
     ),
-    "backend/tests/unit/test_constants_single_home.py": (
+    "backend/tests/unit/core/test_constants_single_home.py": (
         "backend/tests/unit/core/test_constants_single_home.py",
         "by hand: subject app.core.constants, pipeline_constants; the three only re-export",
     ),
-    "backend/tests/unit/test_demo_seed_import_count.py": (
+    "backend/tests/unit/scripts/test_demo_seed_import_count.py": (
         "backend/tests/unit/scripts/test_demo_seed_import_count.py",
         "by hand: subject app.scripts.demo_seed",
     ),
-    "backend/tests/unit/test_document_export_side_effect_failures.py": (
+    "backend/tests/unit/transcript_document/test_document_export_side_effect_failures.py": (
         "backend/tests/unit/transcript_document/test_document_export_side_effect_failures.py",
         "by hand: subject tasks.transcript_document.transcript_document",
     ),
-    "backend/tests/unit/test_engine_settings_and_index_health_outages.py": (
+    "backend/tests/unit/search/test_engine_settings_and_index_health_outages.py": (
         "backend/tests/unit/search/test_engine_settings_and_index_health_outages.py",
         "by hand: subject api.endpoints.search.search_index_health",
     ),
-    "backend/tests/unit/test_error_category_wire_separation.py": (
+    "backend/tests/unit/transcription/test_error_category_wire_separation.py": (
         "backend/tests/unit/transcription/test_error_category_wire_separation.py",
         "by hand: subject services.transcription.error_categorization_service",
     ),
-    "backend/tests/unit/test_file_erasure_plane_verification.py": (
+    "backend/tests/unit/privacy/test_file_erasure_plane_verification.py": (
         "backend/tests/unit/privacy/test_file_erasure_plane_verification.py",
         "by hand: subject services.privacy.opensearch_erasure",
     ),
-    "backend/tests/unit/test_finalize_stage_timer.py": (
+    "backend/tests/unit/transcription/test_finalize_stage_timer.py": (
         "backend/tests/unit/transcription/test_finalize_stage_timer.py",
         "by hand: subject tasks.transcription.finalize",
     ),
-    "backend/tests/unit/test_garbage_cleanup_user_setting.py": (
+    "backend/tests/unit/transcription/test_garbage_cleanup_user_setting.py": (
         "backend/tests/unit/transcription/test_garbage_cleanup_user_setting.py",
         "by hand: subject tasks.transcription.finalize.apply_garbage_cleanup",
     ),
-    "backend/tests/unit/test_inert_checker.py": (
+    "backend/tests/unit/core/test_inert_checker.py": (
         "backend/tests/unit/core/test_inert_checker.py",
         "by hand: the checker's parts are core.inert, core.inert_reach, core.celery_beat (the rule skips core as a setup layer)",
     ),
-    "backend/tests/unit/test_l2_gf_error_handlers.py": (
+    "backend/tests/unit/api/test_l2_gf_error_handlers.py": (
         "backend/tests/unit/api/test_l2_gf_error_handlers.py",
         "by hand: subject app.api.error_handlers.ErrorHandler",
     ),
-    "backend/tests/unit/test_language_normalization.py": (
+    "backend/tests/unit/utils/test_language_normalization.py": (
         "backend/tests/unit/utils/test_language_normalization.py",
         "by hand: subject app.utils.language.normalize_language",
     ),
-    "backend/tests/unit/test_lexical_engine_callers.py": (
+    "backend/tests/unit/engine_client/test_lexical_engine_callers.py": (
         "backend/tests/unit/engine_client/test_lexical_engine_callers.py",
         "by hand: subject app.engine_client.text and its three callers",
     ),
-    "backend/tests/unit/test_list_indexes_specs.py": (
+    "backend/tests/unit/db/test_list_indexes_specs.py": (
         "backend/tests/unit/db/test_list_indexes_specs.py",
         "by hand: subject app.db.list_indexes, lookup_indexes",
     ),
-    "backend/tests/unit/test_live_session_ended_handler.py": (
+    "backend/tests/unit/internal_rpc/test_live_session_ended_handler.py": (
         "backend/tests/unit/internal_rpc/test_live_session_ended_handler.py",
         "by hand: subject internal_rpc.live_control.handle_session_ended (a new folder)",
     ),
-    "backend/tests/unit/test_media_delivery_handler_wiring.py": (
+    "backend/tests/unit/files/test_media_delivery_handler_wiring.py": (
         "backend/tests/unit/files/test_media_delivery_handler_wiring.py",
         "by hand: same module as 29",
     ),
-    "backend/tests/unit/test_media_revocation_copies_and_ordering.py": (
+    "backend/tests/unit/takedown/test_media_revocation_copies_and_ordering.py": (
         "backend/tests/unit/takedown/test_media_revocation_copies_and_ordering.py",
         "by hand: subject services.takedown.media_revocation",
     ),
-    "backend/tests/unit/test_pipeline_docs_tables.py": (
+    "backend/tests/unit/transcription/test_pipeline_docs_tables.py": (
         "backend/tests/unit/transcription/test_pipeline_docs_tables.py",
         "by hand: the tables are generated from services.transcription.pipeline_plan",
     ),
-    "backend/tests/unit/test_preprocess_engine_reads_the_object.py": (
+    "backend/tests/unit/transcription/test_preprocess_engine_reads_the_object.py": (
         "backend/tests/unit/transcription/test_preprocess_engine_reads_the_object.py",
         "by hand: subject tasks.transcription.preprocess",
     ),
-    "backend/tests/unit/test_processing_gate_coverage.py": (
+    "backend/tests/unit/privacy/test_processing_gate_coverage.py": (
         "backend/tests/unit/privacy/test_processing_gate_coverage.py",
         "by hand: the gate is app/legal/processing_gate.py (layer legal is folder privacy), beside test_processing_gate.py",
     ),
-    "backend/tests/unit/test_processing_gate_task_backstops.py": (
+    "backend/tests/unit/privacy/test_processing_gate_task_backstops.py": (
         "backend/tests/unit/privacy/test_processing_gate_task_backstops.py",
         "by hand: same gate",
     ),
-    "backend/tests/unit/test_profile_embedding_clear_uses_uuid.py": (
+    "backend/tests/unit/speakers/test_profile_embedding_clear_uses_uuid.py": (
         "backend/tests/unit/speakers/test_profile_embedding_clear_uses_uuid.py",
         "by hand: subject services.speakers.profile_embedding_service",
     ),
-    "backend/tests/unit/test_recluster_clear_defers_erasure.py": (
+    "backend/tests/unit/clustering/test_recluster_clear_defers_erasure.py": (
         "backend/tests/unit/clustering/test_recluster_clear_defers_erasure.py",
         "by hand: subject services.clustering.recluster, with the four other recluster tests",
     ),
-    "backend/tests/unit/test_recovery_handlers_visible_failures.py": (
+    "backend/tests/unit/storage/test_recovery_handlers_visible_failures.py": (
         "backend/tests/unit/storage/test_recovery_handlers_visible_failures.py",
         "by hand: the handlers are tasks.storage.recovery_tasks; OpenSearch is the dependency made to fail",
     ),
-    "backend/tests/unit/test_remove_embedding_callers_honour_result.py": (
+    "backend/tests/unit/speakers/test_remove_embedding_callers_honour_result.py": (
         "backend/tests/unit/speakers/test_remove_embedding_callers_honour_result.py",
         "by hand: the callers are the subject",
     ),
-    "backend/tests/unit/test_rename_handlers_visible_failures.py": (
+    "backend/tests/unit/search/test_rename_handlers_visible_failures.py": (
         "backend/tests/unit/search/test_rename_handlers_visible_failures.py",
         "by hand: subject tasks.search.rename_propagation_task",
     ),
-    "backend/tests/unit/test_request_paths_use_one_session.py": (
+    "backend/tests/unit/db/test_request_paths_use_one_session.py": (
         "backend/tests/unit/db/test_request_paths_use_one_session.py",
         "by hand: subject: one database session per request",
     ),
-    "backend/tests/unit/test_scheduled_job_settings_characterization.py": (
+    "backend/tests/unit/system/test_scheduled_job_settings_characterization.py": (
         "backend/tests/unit/system/test_scheduled_job_settings_characterization.py",
         "by hand: the shared plumbing is services.system.system_settings_service",
     ),
-    "backend/tests/unit/test_semantic_fallback.py": (
+    "backend/tests/unit/search/test_semantic_fallback.py": (
         "backend/tests/unit/search/test_semantic_fallback.py",
         "by hand: search degrades to BM25",
     ),
-    "backend/tests/unit/test_speaker_index_v5_mapping.py": (
+    "backend/tests/unit/opensearch_service/test_speaker_index_v5_mapping.py": (
         "backend/tests/unit/opensearch_service/test_speaker_index_v5_mapping.py",
         "by hand: subject services.opensearch_service.indices",
     ),
-    "backend/tests/unit/test_ssrf_connection_pinning.py": (
+    "backend/tests/unit/utils/test_ssrf_connection_pinning.py": (
         "backend/tests/unit/utils/test_ssrf_connection_pinning.py",
         "by hand: subject app.utils.url_validation",
     ),
-    "backend/tests/unit/test_startup_preserves_live_locks.py": (
+    "backend/tests/unit/startup/test_startup_preserves_live_locks.py": (
         "backend/tests/unit/startup/test_startup_preserves_live_locks.py",
         "by hand: subject app.startup.maintenance._clear_stale_task_state",
     ),
-    "backend/tests/unit/test_temp_audio_exists_outage.py": (
+    "backend/tests/unit/media/test_temp_audio_exists_outage.py": (
         "backend/tests/unit/media/test_temp_audio_exists_outage.py",
         "by hand: subject services.media.temp_audio_probe.temp_audio_exists",
     ),
-    "backend/tests/unit/test_topic_extraction_factory_settings_outage.py": (
+    "backend/tests/unit/summaries/test_topic_extraction_factory_settings_outage.py": (
         "backend/tests/unit/summaries/test_topic_extraction_factory_settings_outage.py",
         "by hand: TopicExtractionService is in services.summaries",
     ),
-    "backend/tests/unit/test_topic_extraction_parse_and_store.py": (
+    "backend/tests/unit/summaries/test_topic_extraction_parse_and_store.py": (
         "backend/tests/unit/summaries/test_topic_extraction_parse_and_store.py",
         "by hand: same",
     ),
-    "backend/tests/unit/test_transcription_config_single_source.py": (
+    "backend/tests/unit/core/test_transcription_config_single_source.py": (
         "backend/tests/unit/core/test_transcription_config_single_source.py",
         "by hand: subject app.core.config.Settings (issue 1206)",
     ),
-    "backend/tests/unit/test_transcription_env_knobs.py": (
+    "backend/tests/unit/core/test_transcription_env_knobs.py": (
         "backend/tests/unit/core/test_transcription_env_knobs.py",
         "by hand: subject app.core.env",
     ),
-    "backend/tests/unit/test_trigram_indexes.py": (
+    "backend/tests/unit/db/test_trigram_indexes.py": (
         "backend/tests/unit/db/test_trigram_indexes.py",
         "by hand: subject app.db.trigram_indexes",
     ),
-    "backend/tests/unit/test_utils_outages_are_visible.py": (
+    "backend/tests/unit/utils/test_utils_outages_are_visible.py": (
         "backend/tests/unit/utils/test_utils_outages_are_visible.py",
         "by hand: subject app.utils",
     ),
-    "backend/tests/unit/test_uuid_parse_callers.py": (
+    "backend/tests/unit/utils/test_uuid_parse_callers.py": (
         "backend/tests/unit/utils/test_uuid_parse_callers.py",
         "by hand: the shared core is app.utils.uuid_parse",
     ),
-    "backend/tests/unit/test_v457_migration_consistency.py": (
+    "backend/tests/unit/db/test_v457_migration_consistency.py": (
         "backend/tests/unit/db/test_v457_migration_consistency.py",
         "by hand: migration consistency: 69 of its family are in db",
     ),
-    "backend/tests/unit/test_voiceprint_erasure_event.py": (
+    "backend/tests/unit/privacy/test_voiceprint_erasure_event.py": (
         "backend/tests/unit/privacy/test_voiceprint_erasure_event.py",
         "by hand: subject services.privacy.gdpr_voiceprint_erasure",
     ),
-    "backend/tests/unit/test_vpu_reembed_gate.py": (
+    "backend/tests/unit/voiceprint_upgrade/test_vpu_reembed_gate.py": (
         "backend/tests/unit/voiceprint_upgrade/test_vpu_reembed_gate.py",
         "by hand: subject services.voiceprint_upgrade.reembed",
     ),

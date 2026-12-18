@@ -17,7 +17,7 @@ would otherwise be a broadcast bus between strangers.
 
 The setting is read per request so tests (and nothing else) can flip it; the middleware is
 registered on every deployment and is a pass-through unless ``DEMO_MODE`` is on.
-``tests/unit/test_demo_readonly_coverage.py`` drives every route of the real app through it.
+``tests/unit/middleware/test_demo_readonly_coverage.py`` drives every route of the real app through it.
 """
 
 from __future__ import annotations

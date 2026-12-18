@@ -25,9 +25,9 @@ from app.services.chat.router import Route
 from app.services.chat.settings import ChatSettings
 from app.services.search import chunk_retrieval
 from tests.fixtures import state_resets
-from tests.unit.test_chat_permissions_aggregation import MARCH
-from tests.unit.test_chat_permissions_aggregation import _add_file
-from tests.unit.test_chat_permissions_aggregation import _add_segment
+from tests.unit.chat.test_chat_permissions_aggregation import MARCH
+from tests.unit.chat.test_chat_permissions_aggregation import _add_file
+from tests.unit.chat.test_chat_permissions_aggregation import _add_segment
 
 pytestmark = pytest.mark.unit
 

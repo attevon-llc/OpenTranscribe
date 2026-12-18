@@ -241,8 +241,9 @@ QUERY_ALLOWED: dict[str, str] = {
     "services/speakers/speaker_cleanup_queries.py::speaker_label_rows": (
         "same speaker-document sync: the voiceprint index is erased by the purge, not hidden"
     ),
-    "services/opensearch_service/speaker_metadata.py::sync_speaker_profiles_to_opensearch": (
-        "same speaker-document sync (nightly drift repair): it only updates voiceprint documents "
+    "services/opensearch_service/search_sync_queries.py::speaker_profile_page": (
+        "the page read of sync_speaker_profiles_to_opensearch, its only caller: the same "
+        "speaker-document sync (nightly drift repair): it only updates voiceprint documents "
         "that already exist (mget, skipped when absent), so a purged scope stays empty, and the "
         "index's reads are closed while voiceprints are off"
     ),

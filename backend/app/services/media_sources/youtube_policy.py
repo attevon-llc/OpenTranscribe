@@ -83,6 +83,7 @@ class YoutubePolicy:
     recovery_batch_size: int
 
     def as_dict(self) -> dict[str, Any]:
+        """Return the policy as a plain dict."""
         return asdict(self)
 
 

@@ -125,34 +125,42 @@ class MaskedChunk:
 
     @property
     def file_uuid(self) -> str:
+        """Return the file UUID of the chunk."""
         return self.source.file_uuid
 
     @property
     def title(self) -> str:
+        """Return the title of the chunk's file."""
         return self.source.title
 
     @property
     def speaker(self) -> str | None:
+        """Return the speaker label of the chunk, if any."""
         return self.source.speaker
 
     @property
     def start_time(self) -> float:
+        """Return the chunk start time in seconds."""
         return self.source.start_time
 
     @property
     def end_time(self) -> float | None:
+        """Return the chunk end time in seconds, if known."""
         return self.source.end_time
 
     @property
     def chunk_index(self) -> int:
+        """Return the chunk's index within its file."""
         return self.source.chunk_index
 
     @property
     def expanded(self) -> bool:
-        """Issue #526: whether ``context_expansion`` widened this chunk's own
-        time range before masking. Read by :func:`citations.build_citation` so
-        the citation payload can say so — see :class:`ChunkHit`'s docstring for
-        why this can never disagree with ``start_time``/``end_time``."""
+        """Whether ``context_expansion`` widened this chunk's time range before masking.
+
+        Read by :func:`citations.build_citation` so the citation payload can say so — see
+        :class:`ChunkHit`'s docstring for why this can never disagree with
+        ``start_time``/``end_time``.
+        """
         return bool(getattr(self.source, "expanded", False))
 
 
@@ -227,6 +235,10 @@ def _gather(
             ``redact_before_llm`` and the categories, so every file in the turn is
             masked for PII whatever either side chose, unless an admin switched
             ``redaction.mask_pii_for_remote_llm`` off.
+        chunks: Chunks to read the policy for.
+        digests: Digests to read the policy for.
+        session_factory: Opens the short-lived session.
+        user_id: The requesting user's id.
     """
     from app.services.redaction.config import resolve_effective_config
     from app.services.redaction.egress_policy import for_remote_llm

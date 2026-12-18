@@ -1,0 +1,8 @@
+# Context of the standalone WebAssembly build (build.sh). The build reads Dockerfile,
+# build-scripts/ and src/; local build output, test dependencies, secrets and VCS data stay out.
+dist/
+test/
+**/node_modules
+**/.env
+**/.env.*
+**/.git

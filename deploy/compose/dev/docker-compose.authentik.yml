@@ -34,7 +34,7 @@
 ---
 services:
   authentik-postgresql:
-    image: docker.io/library/postgres:16-alpine
+    image: docker.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     security_opt:
       - no-new-privileges:true
     environment:
@@ -51,7 +51,7 @@ services:
       start_period: 20s
 
   authentik-redis:
-    image: docker.io/library/redis:8.10.3-alpine
+    image: docker.io/library/redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
     security_opt:
       - no-new-privileges:true
     volumes:
@@ -64,7 +64,7 @@ services:
       start_period: 10s
 
   authentik-server:
-    image: ghcr.io/goauthentik/server:2024.10
+    image: ghcr.io/goauthentik/server:2024.10@sha256:c4aa2113d0c2379faa9e8a28f4ab13816b4e6f2847b272e37d68e518fdf76880
     command: server
     security_opt:
       - no-new-privileges:true
@@ -111,7 +111,7 @@ services:
       start_period: 60s
 
   authentik-worker:
-    image: ghcr.io/goauthentik/server:2024.10
+    image: ghcr.io/goauthentik/server:2024.10@sha256:c4aa2113d0c2379faa9e8a28f4ab13816b4e6f2847b272e37d68e518fdf76880
     command: worker
     security_opt:
       - no-new-privileges:true

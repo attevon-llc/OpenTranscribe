@@ -1,5 +1,4 @@
-"""
-Redis-based migration lock service.
+"""Redis-based migration lock service.
 
 Pauses transcription tasks while any GPU migration is running so the GPU
 is fully available for migration processing. Reference-counted — multiple
@@ -42,6 +41,7 @@ class MigrationLockService:
     """
 
     def __init__(self) -> None:
+        """Initialize the MigrationLockService."""
         self._client: redis.Redis | None = None
 
     @property

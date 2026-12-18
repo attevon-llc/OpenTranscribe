@@ -245,6 +245,7 @@ class RecurrenceGroup:
     leaf: str
 
     def as_metadata(self) -> dict[str, Any]:
+        """Return the recurrence as a metadata dict for the trace."""
         return {
             "member_count": self.member_count,
             "files": len(self.file_uuids),

@@ -92,7 +92,7 @@ services:
     # Pinned to the current stable Grafana 12.x (12.4.4, 2026-06-02). Bump the
     # minor as new 12.x releases land; Grafana 12's strict provisioned-datasource
     # UID validation is why the datasource UIDs are plain (prometheus / opentranscribe-pg).
-    image: grafana/grafana:12.4.4
+    image: grafana/grafana:12.4.4@sha256:378f94b054e5384cd74322cbf7542cff6a43e068e4011f81ea5e75323247df02
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true

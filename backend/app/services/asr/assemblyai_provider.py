@@ -6,9 +6,9 @@ Targets assemblyai >= 0.30.0 (SDK v2 synchronous Transcriber API).
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from app.core.pipeline_constants import ASR_SEGMENT_MAX_DURATION_SECONDS
 from app.core.pipeline_constants import ASR_SEGMENT_MIN_GAP_SECONDS
@@ -32,18 +32,24 @@ logger.addFilter(MessageFreeTracebackFilter())
 
 
 class AssemblyAIProvider(ASRProvider):
+    """ASR provider for AssemblyAI."""
+
     def __init__(self, api_key: str, model_name: str = "universal"):
+        """Initialize the AssemblyAIProvider."""
         self._api_key = api_key
         self._model_name = model_name
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "assemblyai"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def validate_connection(self) -> tuple[bool, str, float]:
@@ -89,6 +95,7 @@ class AssemblyAIProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             import assemblyai as aai
         except ImportError as err:
@@ -97,10 +104,10 @@ class AssemblyAIProvider(ASRProvider):
             ) from err
 
         # Validate the file exists before attempting network I/O.
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "AssemblyAI transcribe start: file=%s model=%s diarize=%s lang=%s",

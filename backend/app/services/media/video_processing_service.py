@@ -1,5 +1,4 @@
-"""
-Video processing service for embedding subtitles into video files.
+"""Video processing service for embedding subtitles into video files.
 
 **Session-lifetime note** (``app/tasks/CLAUDE.md``): the ffmpeg/MinIO entry
 points here — ``process_video_with_subtitles``, ``embed_subtitles_in_video`` and
@@ -48,6 +47,7 @@ class VideoProcessingService(VideoSubtitleBurnMixin, AudioExtractionMixin):
     DERIVED_CACHE_PREFIX = "derived/"
 
     def __init__(self, minio_service: MinIOService):
+        """Initialize the VideoProcessingService."""
         self.minio_service = minio_service
         self.cache_bucket = settings.CACHE_BUCKET_NAME
         self._ensure_cache_bucket_exists()
@@ -360,7 +360,7 @@ class VideoProcessingService(VideoSubtitleBurnMixin, AudioExtractionMixin):
             ) from e
 
     def clear_derived_cache(self, file_id: int, filename: str) -> RemovalResult:
-        """Delete a file's derived-cache objects. **Takes no DB session.**
+        """Delete a file's derived-cache objects. **Takes no DB session.**.
 
         Five MinIO round trips plus one listing, so callers must not be holding a
         transaction: take the filename in the read phase and call this afterwards.

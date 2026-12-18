@@ -52,6 +52,7 @@ class HiddenLimitError(ConflictError):
     """409: hiding these files would take the caller past the per-user cap."""
 
     def __init__(self) -> None:
+        """Initialize the HiddenLimitError."""
         super().__init__(
             {
                 "error": HIDDEN_LIMIT_ERROR_CODE,

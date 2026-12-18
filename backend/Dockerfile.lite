@@ -11,14 +11,14 @@
 # Deno JS runtime, required by yt-dlp for YouTube proof-of-origin tokens. Same pinned image as
 # Dockerfile.prod (issue #792); the copy keeps the runtime stage free of network calls. Lite
 # means no GPU, not fewer features, so URL import works here as it does on the CUDA image.
-FROM denoland/deno:bin-2.9.8 AS deno-bin
+FROM denoland/deno:bin-2.9.8@sha256:b507583d3c68ba69f3ed2ce5969ae5b8b70f43421c781279c7aea06435263543 AS deno-bin
 
 # -----------------------------------------------------------------------------
 # FFmpeg from the signed upstream source release — see Dockerfile.prod's ffmpeg-build stage.
 # docker/ffmpeg.sh holds the version, sha256, configure flags and runtime package list. Only the
 # runtime stage consumes /opt/ffmpeg. Built natively per TARGETARCH.
 # -----------------------------------------------------------------------------
-FROM python:3.13-slim-trixie AS ffmpeg-build
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS ffmpeg-build
 # Parallel make jobs of the FFmpeg build (ffmpeg.sh reads it); empty = every core.
 ARG FFMPEG_MAKE_JOBS=""
 COPY docker/ffmpeg.sh /usr/local/bin/ot-ffmpeg
@@ -30,7 +30,7 @@ RUN ot-ffmpeg build backend
 # -----------------------------------------------------------------------------
 # Stage 1: Build Stage - Install Python dependencies with compilation
 # -----------------------------------------------------------------------------
-FROM python:3.13-slim-trixie AS builder
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS builder
 
 WORKDIR /build
 
@@ -69,7 +69,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # copyright files), unmodified. The checksum file pins the CONTENT: if Debian rebuilds a
 # package the build fails here, loudly, instead of the PDFs silently changing glyphs.
 # Lite means "no GPU", not "small", so lite carries the CJK collection too.
-FROM python:3.13-slim-trixie AS fonts
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS fonts
 RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-noto-core \
     fonts-noto-cjk \
@@ -88,7 +88,7 @@ RUN set -eux; \
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime Stage - Minimal production image with non-root user
 # -----------------------------------------------------------------------------
-FROM python:3.13-slim-trixie
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
 
 # OCI annotations for container metadata and compliance
 LABEL org.opencontainers.image.title="OpenTranscribe Backend Lite" \

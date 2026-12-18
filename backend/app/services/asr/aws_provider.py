@@ -21,11 +21,11 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import threading
 import time
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
@@ -120,6 +120,8 @@ def _aws_language_code(language: str) -> str | None:
 
 
 class AWSTranscribeProvider(ASRProvider):
+    """ASR provider for AWSTranscribe."""
+
     def __init__(
         self,
         region: str = "us-east-1",
@@ -128,6 +130,7 @@ class AWSTranscribeProvider(ASRProvider):
         secret_access_key: str | None = None,
         api_key: str | None = None,
     ):
+        """Initialize the AWSTranscribeProvider."""
         self._region = region
         self._model_name = model_name
         self._access_key_id = access_key_id
@@ -135,12 +138,15 @@ class AWSTranscribeProvider(ASRProvider):
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "aws"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     @staticmethod
@@ -251,19 +257,20 @@ class AWSTranscribeProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             from botocore.exceptions import ClientError
         except ImportError as err:
             raise RuntimeError("boto3 not installed. Run: pip install boto3") from err
 
         # Validate the file exists before attempting network I/O.
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
         # Fail before any network I/O, and before the job is billed or any object exists.
         bucket = self._configured_bucket()
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "AWS Transcribe start: file=%s model=%s diarize=%s lang=%s",

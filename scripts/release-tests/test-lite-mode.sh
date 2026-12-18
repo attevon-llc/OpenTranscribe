@@ -2,11 +2,11 @@
 # Scenario C — lite-mode full pipeline rehearsal (mocked cloud ASR + mocked LLM).
 #
 # Where test-fresh-install.sh proves the one-liner install path and
-# scripts/lite-smoke.sh proves lite/cpu-only TOPOLOGY (no GPU worker, no GPU
+# scripts/test/lite-smoke.sh proves lite/cpu-only TOPOLOGY (no GPU worker, no GPU
 # memory resident), NEITHER exercises the lite deployment's actual pipeline:
 # upload -> cloud ASR -> segments/speakers -> search -> chat. This scenario
-# does, using the mocked Gladia stand-in (scripts/mock-asr-server.py) and the
-# mocked LLM (scripts/mock-llm-server.py) so it needs no GPU, no vendor API
+# does, using the mocked Gladia stand-in (scripts/test/mock-asr-server.py) and the
+# mocked LLM (scripts/test/mock-llm-server.py) so it needs no GPU, no vendor API
 # key, and no network egress — see backend/tests/integration/
 # test_lite_mode_mocked_providers.py (Phase 3 of this same effort), whose
 # proven-correct request/response shapes this script reuses via
@@ -61,7 +61,7 @@
 # Idempotent: phases are tracked under $TEST_ROOT/.phase/<phase>.done so
 # re-running picks up where it left off. Pass --force to clear them.
 #
-# Exit codes — the contract scripts/release.sh and scripts/test-matrix.sh share:
+# Exit codes — the contract scripts/release.sh and scripts/test/test-matrix.sh share:
 #   0 every assertion PASSed · 1 an assertion FAILed or a guardrail refused ·
 #   2 misuse (unknown argument) · 4 operator abort (declined the I UNDERSTAND prompt)
 # Preconditions that a real operator can clear (live containers up, ports bound, disk
@@ -335,8 +335,8 @@ phase_03_pin_and_layer_overlays() {
     cp "$REPO_ROOT/deploy/compose/dev/docker-compose.mock-asr.yml" "$target/deploy/compose/dev/docker-compose.mock-asr.yml"
     cp "$REPO_ROOT/deploy/compose/dev/docker-compose.mock-llm.yml" "$target/deploy/compose/dev/docker-compose.mock-llm.yml"
     mkdir -p "$target/scripts" "$target/backend/tests/fixtures/media"
-    cp "$REPO_ROOT/scripts/mock-asr-server.py" "$target/scripts/mock-asr-server.py"
-    cp "$REPO_ROOT/scripts/mock-llm-server.py" "$target/scripts/mock-llm-server.py"
+    cp "$REPO_ROOT/scripts/test/mock-asr-server.py" "$target/scripts/test/mock-asr-server.py"
+    cp "$REPO_ROOT/scripts/test/mock-llm-server.py" "$target/scripts/test/mock-llm-server.py"
     cp "$REPO_ROOT/backend/tests/fixtures/media/sample_transcript.json" \
         "$target/backend/tests/fixtures/media/sample_transcript.json"
 
@@ -441,7 +441,7 @@ phase_06_topology_check() {
     : > "$report"
 
     local verdict_json
-    if verdict_json=$("$REPO_ROOT/scripts/lite-smoke.sh" --project "$TEST_PROJECT_NAME" --json 2>&1); then
+    if verdict_json=$("$REPO_ROOT/scripts/test/lite-smoke.sh" --project "$TEST_PROJECT_NAME" --json 2>&1); then
         echo "lite-smoke.sh: PASS" | tee -a "$report"
         echo "$verdict_json" >> "$report"
     else

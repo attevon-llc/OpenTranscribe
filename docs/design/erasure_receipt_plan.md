@@ -279,7 +279,7 @@ Then `python3 scripts/guards/audit-tests.py backend/tests` to 0 open findings.
 2. Manual curl drill on a fresh stack: create a throwaway user, upload a file, `POST
    /api/admin/gdpr/erase-user/{uuid}`, then `GET .../receipts`. Check `outcome: verified`, and that
    MinIO (`mc ls --versions`) and OpenSearch (`_count`) agree. Never against dev data (root CLAUDE.md).
-3. `./scripts/run-integration-tests.sh` green. Pre-commit on both stages.
+3. `./scripts/test/run-integration-tests.sh` green. Pre-commit on both stages.
 
 ## 7. Upgrade and rollback
 

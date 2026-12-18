@@ -1416,7 +1416,7 @@ Folded into packages instead of filed: the lite docs line and A7 hazard (WP6),
 - [ ] On a lite stack (`./opentr.sh start dev --lite --fresh <name>`): no local option visible
       anywhere, every E10 endpoint 409s, a cloud ASR + pyannote.ai (or `--with-mock-asr` adapter)
       file completes with speakers and voiceprints.
-- [ ] `./scripts/run-dev-tests.sh --full` green on each WP branch with the stack up via
+- [ ] `./scripts/test/run-dev-tests.sh --full` green on each WP branch with the stack up via
       `./opentr.sh start dev` (or `--fresh` when other agents are active).
 - [ ] One real file per new combination on the dev stack (local GPU + pyannote.ai only with an
       owner-provided key); its file details and file-status modal show the provenance of every

@@ -24,7 +24,7 @@ Total: ~520 KB.
 Verified by `rg -l "sample_short|sample_transcript" backend scripts`: among others
 `backend/tests/integration/test_lite_mode_mocked_providers.py`,
 `backend/tests/api/test_dedup_sharing_tenancy.py`,
-`scripts/release-tests/test-lite-mode.sh`, `scripts/gpu-scale-smoke.sh` and `scripts/mock-asr-server.py`
+`scripts/release-tests/test-lite-mode.sh`, `scripts/test/gpu-scale-smoke.sh` and `scripts/test/mock-asr-server.py`
 (the mock cloud ASR reshapes `sample_transcript.json`).
 
 ## Source material (NOT committed)

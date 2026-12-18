@@ -3,7 +3,7 @@
 A "pixel-identical" claim is only evidence if the tool that makes it can say no. These tests
 pin the pure parts: the manifest validator, the computed-style diff, the verdict rules, the
 heat-map writer and the negative-control rule. The browser half needs a stack and is
-exercised by ``scripts/e2e/styling-ab.sh --selfcheck`` / ``--negative-control``.
+exercised by ``scripts/test/e2e/styling-ab.sh --selfcheck`` / ``--negative-control``.
 
 The e2e helpers import each other flat (``from _visual_diff import ...``) because they run
 under ``tests/e2e``'s own rootdir, so this loads them with that directory on ``sys.path``

@@ -39,7 +39,7 @@ def test_reset_checks_the_stack_once_after_up_wait() -> None:
 
 
 def test_matrix_does_not_poll_ports_after_a_synchronous_stop() -> None:
-    live = _live("scripts/test-matrix.sh")
+    live = _live("scripts/test/test-matrix.sh")
     assert not re.search(r"service_reachable localhost 5174 \|\| break", live)
 
 

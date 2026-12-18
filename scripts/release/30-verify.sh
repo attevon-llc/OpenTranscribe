@@ -250,7 +250,7 @@ else
         else
             record visual-baselines-fresh fail \
                 "frontend/src has ${ui_drift} commit(s) newer than the baselines in $VISUAL_BASELINE_DIR" \
-                "./scripts/e2e/update-visual-baselines.sh --reason \"<what changed in the UI>\"   (stands up the isolated seeded stack, refuses a library that is not exactly the seed corpus, shows every diff before accepting, and records provenance; review each image)"
+                "./scripts/test/e2e/update-visual-baselines.sh --reason \"<what changed in the UI>\"   (stands up the isolated seeded stack, refuses a library that is not exactly the seed corpus, shows every diff before accepting, and records provenance; review each image)"
         fi
     fi
 fi

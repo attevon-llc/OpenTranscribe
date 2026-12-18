@@ -3,7 +3,7 @@
 The sweep decides what it may delete by time: anything a test created at or after the start
 of the oldest live run might still be in use, and is left alone. Until this module, only the
 wrapper scripts (``run-integration-tests.sh``, ``e2e/run-e2e.sh``) registered a run, through
-``scripts/testrun-registry.sh``. A bare ``pytest`` (how most agents and developers run a
+``scripts/test/testrun-registry.sh``. A bare ``pytest`` (how most agents and developers run a
 file) registered nothing, so a concurrent sweep could not see it and would remove the
 throwaway OpenSearch index, scratch database or ``/tmp`` tree it was in the middle of using.
 
@@ -15,7 +15,7 @@ stale on the next sweep and its leftovers become sweepable.
 The registry directory is shared by every git worktree of the checkout (it resolves through
 ``git rev-parse --git-common-dir``), because two worktrees can target one stack; a marker in a
 per-worktree directory would be invisible to a sweep started from another one.
-``scripts/testrun-registry.sh`` and ``scripts/dev/cleanup-test-data.py`` resolve the same path,
+``scripts/test/testrun-registry.sh`` and ``scripts/dev/cleanup-test-data.py`` resolve the same path,
 and ``unit/test_testrun_registry_location.py`` fails if the three ever disagree.
 """
 

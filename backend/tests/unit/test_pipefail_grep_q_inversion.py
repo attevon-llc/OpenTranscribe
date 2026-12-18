@@ -38,7 +38,7 @@ fine:
   recorded ``live-stack pass`` when the pipeline failed. Its sibling ``65-rehearse.sh`` carries
   a comment explaining why it deliberately does NOT do this; preflight did it anyway.
 
-``scripts/tests/test-scan-not-a-pass.sh`` states the rule in a comment. A comment is not a gate,
+``scripts/test/selftests/test-scan-not-a-pass.sh`` states the rule in a comment. A comment is not a gate,
 and the file it names as its sibling contained four violations. So the rule lives here now.
 
 The fix is always ``[ "$(producer | grep -c PATTERN)" -gt 0 ]``: ``grep -c`` consumes the whole
@@ -97,7 +97,7 @@ def _logical_lines(source: str) -> list[tuple[int, str]]:
 
     Without this the producer sits on a different physical line from its `grep -q` and comes
     back empty — a finding that names no command, which nobody can act on and which cannot be
-    given an allowlist key. Four such sites existed in `scripts/tests/test-publish-platforms.sh`.
+    given an allowlist key. Four such sites existed in `scripts/test/selftests/test-publish-platforms.sh`.
     """
     joined: list[tuple[int, str]] = []
     buf, start = "", 0

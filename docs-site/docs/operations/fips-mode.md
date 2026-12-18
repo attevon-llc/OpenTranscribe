@@ -160,7 +160,7 @@ TOTP_ALGORITHM=SHA256  # or SHA512
 ## Verification
 
 Run the FIPS 140-3 test suite (it runs by default with the backend suite and is part of the
-full pre-merge gate; see `./scripts/run-integration-tests.sh`):
+full pre-merge gate; see `./scripts/test/run-integration-tests.sh`):
 
 ```bash
 cd backend && pytest tests/test_fips_140_3.py -v

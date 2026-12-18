@@ -806,9 +806,9 @@ from the active upstream). Use a `--fresh` stack (`./opentr.sh start dev --fresh
 | Phase | Commit | Contents | Tests made green | Gate before committing |
 |---|---|---|---|---|
 | 1 | `feat(tenancy): add TENANCY_MODE and fail-closed mode detection` | §5.1, A1, A12 (compose + `.env.example`) | 1-6 | `pytest tests/unit/test_tenancy_mode.py -v`; pre-commit commit tier via `scripts/dev/safe-precommit.sh run --all-files` |
-| 2 | `security(tenancy): evaluate platform bypass on the loaded row` | §5.2 `PlatformBypass` + context split (grant resolution stubbed to "no grant"), §5.3 chokepoints, §5.4 inline sites, thumbnail, reveal, redaction subject, presign clamp, guards 38-39 | 7-18, 38, 39 | `./scripts/run-backend-tests.sh` (full unit/API) + `python3 scripts/guards/audit-tests.py backend/tests` at 0 + commit tier |
+| 2 | `security(tenancy): evaluate platform bypass on the loaded row` | §5.2 `PlatformBypass` + context split (grant resolution stubbed to "no grant"), §5.3 chokepoints, §5.4 inline sites, thumbnail, reveal, redaction subject, presign clamp, guards 38-39 | 7-18, 38, 39 | `./scripts/test/run-backend-tests.sh` (full unit/API) + `python3 scripts/guards/audit-tests.py backend/tests` at 0 + commit tier |
 | 3 | `feat(tenancy): support-access grants, use log and lifecycle API` | §5.5-5.6 (models, migration with derived number, detection arm, consistency test, service, routes, WS, audit types, seam bump), §6 contract | 19-37 | `./opentr.sh start dev` restart applies the migration cleanly over an existing DB **and** `./opentr.sh reset dev` on a `--fresh` stack (full chain); `alembic-head.py backend` prints exactly one head; full backend suite; audit-tests 0 |
-| 4 | `docs(tenancy): document operator access and the TENANCY_MODE escape hatch` | §5.7 docs, CHANGELOG, docs-site page | none | `./scripts/run-integration-tests.sh` (the pre-merge gate), then both pre-commit tiers (`--all-files` and `--hook-stage pre-push`) |
+| 4 | `docs(tenancy): document operator access and the TENANCY_MODE escape hatch` | §5.7 docs, CHANGELOG, docs-site page | none | `./scripts/test/run-integration-tests.sh` (the pre-merge gate), then both pre-commit tiers (`--all-files` and `--hook-stage pre-push`) |
 
 Phase 2 must not merge without Phase 3. Without grants, MULTI operators would have only the
 escape hatch. Phases 1-4 go on one branch and one PR.

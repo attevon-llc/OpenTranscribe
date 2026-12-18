@@ -85,7 +85,7 @@ published and `engine/Cargo.toml` never names a path.
 ## GPU test rules
 
 - GPU tests are `#[ignore]`d or env-gated: a plain `cargo test` passes or skips without a card.
-  Run them with `scripts/run-diarization-gpu-tests.sh`, not by hand.
+  Run them with `scripts/test/run-diarization-gpu-tests.sh`, not by hand.
 - Set `CUDA_DEVICE_ORDER=PCI_BUS_ID` beside every `CUDA_VISIBLE_DEVICES`: CUDA's default order
   is fastest first, which is not nvidia-smi's.
 - `OT_FORBIDDEN_GPUS` names the cards the tests must refuse; the repository's scripts pass it.

@@ -24,7 +24,7 @@
 # `filename` is NOT usable for this -- the backend sanitizes it
 # (`sanitize_filename`), which rewrites 11 of the 40 files in the benchmark
 # corpus -- but `title` keeps the original stem. A replaced file of the same name
-# is not detected here; scripts/e2e/update-visual-baselines.sh also compares
+# is not detected here; scripts/test/e2e/update-visual-baselines.sh also compares
 # sizes before it photographs anything. Do not "fix" this into a hash: the
 # server-side fingerprint is imohash, which is not available to a bash script.
 #

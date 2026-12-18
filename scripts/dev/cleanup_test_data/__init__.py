@@ -31,7 +31,7 @@ Safety tiers (see the issue #629 plan for the full reasoning):
   growth (a separate bug — see the issue this script's docstring references).
 
 A run's own data is distinguished from a concurrently LIVE run's data by TIME, not by
-name — see ``scripts/testrun-registry.sh``. Every candidate table already carries a
+name — see ``scripts/test/testrun-registry.sh``. Every candidate table already carries a
 creation timestamp, so the sweep cutoff is ``min(started_at)`` across every currently
 live run marker (including this run's own), and only rows older than that are ever
 touched.

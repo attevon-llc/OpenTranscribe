@@ -139,7 +139,7 @@ End-to-end tests use **pytest-playwright** to drive a real Chromium browser agai
 Run the browser suite headless through the wrapper script, which is the supported entry point:
 
 ```bash
-./scripts/e2e/run-e2e.sh        # quick subset: ./scripts/e2e/run-e2e-smoke.sh
+./scripts/test/e2e/run-e2e.sh        # quick subset: ./scripts/test/e2e/run-e2e-smoke.sh
 ```
 
 Fixtures, markers and the `RUN_*` gates are described in the [Testing Guide](./testing.md). The

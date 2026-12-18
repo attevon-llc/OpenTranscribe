@@ -1,7 +1,7 @@
 """Integration: the full upload->ASR->search->chat pipeline against MOCKED providers.
 
-⚠️ This module uses MOCKED cloud ASR (``scripts/mock-asr-server.py``, a Gladia
-stand-in) and a MOCKED LLM (``scripts/mock-llm-server.py``) — never a real
+⚠️ This module uses MOCKED cloud ASR (``scripts/test/mock-asr-server.py``, a Gladia
+stand-in) and a MOCKED LLM (``scripts/test/mock-llm-server.py``) — never a real
 vendor. It exists to prove the app's real code paths (upload -> MinIO ->
 download -> preprocessing -> multipart request construction -> polling ->
 segment/speaker persistence -> search indexing -> chat retrieval/citations)

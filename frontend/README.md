@@ -188,7 +188,7 @@ workflow greps for that. Full rules: [`src/lib/cloud/README.md`](src/lib/cloud/R
   `import()` rather than raising the budget.
 - **End-to-end** (pytest + Playwright, against the running dev stack): lives in
   `backend/tests/e2e/`, not here. Start the stack with `./opentr.sh start dev`, then run
-  `./scripts/e2e/run-e2e.sh`. See `backend/tests/e2e/README.md`.
+  `./scripts/test/e2e/run-e2e.sh`. See `backend/tests/e2e/README.md`.
 
 ## Environment variables
 

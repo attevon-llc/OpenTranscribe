@@ -7,7 +7,7 @@ description: Fix, verify, or speed up the dev gate, release pipeline, or release
 
 Three things must work — **properly, correctly, completely.** Not one, not two:
 
-1. **Dev gate** — `./scripts/run-dev-tests.sh --full`
+1. **Dev gate** — `./scripts/test/run-dev-tests.sh --full`
 2. **Release pipeline** — `./scripts/release.sh`
 3. **Release rehearsal** — fresh-install and upgrade builds and tests
 

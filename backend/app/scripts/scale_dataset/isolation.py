@@ -71,7 +71,7 @@ def _prove_throwaway(get: Reader) -> None:
     proven = get("OT_THROWAWAY_PG")
     if not proven or actual != proven or get("POSTGRES_HOST") not in LOOPBACK_HOSTS:
         raise NotIsolatedError(
-            f"--throwaway-db needs the database `scripts/run-backend-tests.sh --throwaway-db` "
+            f"--throwaway-db needs the database `scripts/test/run-backend-tests.sh --throwaway-db` "
             f"provisioned ({proven or 'OT_THROWAWAY_PG is not set'}); this process would connect "
             f"to {actual!r}."
         )

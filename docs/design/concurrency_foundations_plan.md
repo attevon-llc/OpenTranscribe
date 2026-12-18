@@ -331,7 +331,7 @@ Searched for process-wide locks, advisory locks and row locks on shared rows.
 
 Red = the new test run against a `git archive HEAD` tree (`mktemp -d -t ot-redcheck.XXXXXX`) with
 only the test files copied in; green = the same test on the fixed tree. Runs used
-`scripts/run-backend-tests.sh --throwaway-db ... -m "integration or not integration"`.
+`scripts/test/run-backend-tests.sh --throwaway-db ... -m "integration or not integration"`.
 
 | Commit | Test | Red (old code) | Green |
 |---|---|---|---|

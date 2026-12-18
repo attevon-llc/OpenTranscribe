@@ -288,7 +288,7 @@ Tokens live in `src/styles/theme.css`; the light values are on `:root`, the dark
 - **Token families and consumption rules** (space, radius, type, elevation, motion, status roles; no
   literals, no `var(--x, literal)` fallbacks, logical properties) are in `src/styles/CLAUDE.md`. The
   `guard-style-literals` ratchet (`scripts/guards/check_style_literals.py`) blocks new literals; run
-  `--tighten` when a count falls. Before/after screenshots: `scripts/e2e/styling-ab.sh` (fresh stack only).
+  `--tighten` when a count falls. Before/after screenshots: `scripts/test/e2e/styling-ab.sh` (fresh stack only).
 
 - **A global element rule can out-specify a component's scoped rule, so don't set colours on
   `button:<pseudo-class>` in `src/styles/form-elements.css`.** Svelte compiles `.foo { … }` to

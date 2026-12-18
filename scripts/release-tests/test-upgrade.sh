@@ -67,7 +67,7 @@
 # hop at a time). `--list-sources` prints the derived (or overridden) list and
 # exits, starting nothing.
 #
-# Exit codes — the contract scripts/release.sh and scripts/test-matrix.sh share:
+# Exit codes — the contract scripts/release.sh and scripts/test/test-matrix.sh share:
 #   0 every assertion PASSed (every hop, for a multi-hop dispatch) ·
 #   1 an assertion FAILed or a guardrail refused (in any hop) ·
 #   2 misuse (unknown argument, --only-rollback without a completed TEST_ROOT,

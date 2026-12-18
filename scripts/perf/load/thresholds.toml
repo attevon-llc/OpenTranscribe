@@ -39,7 +39,7 @@ exempt_profiles = ["smoke", "steady", "ramp", "spike", "soak", "pipeline", "herd
 
 [stream]                 # SSE rows: a chat answer read to its end
 first_token_p95_ms = 5000
-# mock-slow sleeps this long by design (scripts/mock-llm-server.py SLOW_FIRST_TOKEN_DELAY_S), so its
+# mock-slow sleeps this long by design (scripts/test/mock-llm-server.py SLOW_FIRST_TOKEN_DELAY_S), so its
 # first token is judged as delay + first_token_p95_ms; the 5 s limit still binds the app's own part.
 slow_first_token_delay_ms = 45000
 p95_ms = 60000           # mock-slow holds a stream for most of a minute by design

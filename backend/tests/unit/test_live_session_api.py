@@ -1,6 +1,6 @@
 """``/api/live/*``: the gates in the plan's order, the token it mints and the rows it writes.
 
-Real Postgres (``scripts/run-backend-tests.sh --throwaway-db``). The engine is the one
+Real Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``). The engine is the one
 substitute: a fake client answers ``AdminService.Capacity`` with a real ``CapacityResponse``. The v0.8.0 live transcription design notes.
 """
 
@@ -705,7 +705,7 @@ def test_a_held_file_is_not_recovered(
 
 
 # --- an incomplete engine recording may be replaced by the backup (owner decision O-4) ------
-# Pending wave run: these need Postgres (``scripts/run-backend-tests.sh --throwaway-db``).
+# Pending wave run: these need Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``).
 
 INCOMPLETE = {"layout": "segments", "complete": False, "holes": [[0, 16000]]}
 

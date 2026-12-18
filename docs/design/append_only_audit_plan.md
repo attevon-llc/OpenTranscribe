@@ -333,7 +333,7 @@ because a worker started with an old `.env` would otherwise silently keep runnin
 1. WP-A1 settings and F1 (env.py/runner use `MIGRATION_DATABASE_URL`; conftest on the owner URL).
    No behaviour change with the split off.
 2. WP-A2 registry plus trigger migration plus consistency test. Run the full backend suite
-   (`./scripts/run-integration-tests.sh`) with the trigger on: every failure is either a real
+   (`./scripts/test/run-integration-tests.sh`) with the trigger on: every failure is either a real
    mutation (fix the code) or a lifecycle column to add with a reason.
 3. WP-A3 reconcile plus boot check.
 4. WP-A4 status endpoint plus UI plus i18n.
@@ -364,14 +364,14 @@ rolled back. `CREATE ROLE` is transactional, so nothing persists. Test files go 
 | A13 | `test_alembic_env_uses_migration_url.py` | env.py's URL equals `settings.MIGRATION_DATABASE_URL`, including `sslmode` (F1) | HEAD: env.py hand-builds from POSTGRES_* |
 | A14 | `test_v<next>_migration_consistency.py` | Chain, head, vendor-neutrality, `assert_detected_at_or_after`, idempotent double upgrade, downgrade drops triggers, the revision constant equals the registry | Standard |
 | A15 | `tests/api/test_audit_integrity_status.py` | super_admin only (403 for admin, 401 anonymous); `enforced` is false as owner and true when the engine is the app role (`SET ROLE` on a connection-bound session) | |
-| A16 | Integration: a stack started with the split (`POSTGRES_APP_USER=ot_app POSTGRES_APP_PASSWORD=... ./opentr.sh start dev --fresh auditsplit --port-offset 100`, exported in the shell) | `SELECT current_user` from backend and from a celery worker is `ot_app`; the status endpoint reports `enforced: true`; `./scripts/run-dev-tests.sh --backend-only` with the `*_PORT` vars exported is green. **This is the oracle that no app path needs a forbidden privilege** | |
+| A16 | Integration: a stack started with the split (`POSTGRES_APP_USER=ot_app POSTGRES_APP_PASSWORD=... ./opentr.sh start dev --fresh auditsplit --port-offset 100`, exported in the shell) | `SELECT current_user` from backend and from a celery worker is `ot_app`; the status endpoint reports `enforced: true`; `./scripts/test/run-dev-tests.sh --backend-only` with the `*_PORT` vars exported is green. **This is the oracle that no app path needs a forbidden privilege** | |
 | A17 | (D3a) `test_audit_prune.py` | The app role deletes only rows older than the floor; a younger row survives with `keep_days=1`; ledger refused | |
 
 Then run `python3 scripts/guards/audit-tests.py backend/tests` to 0 open findings.
 
 ## 7. Verification steps
 
-1. `./opentr.sh start dev`, then `./scripts/run-integration-tests.sh` green (Layer 1 on, split off).
+1. `./opentr.sh start dev`, then `./scripts/test/run-integration-tests.sh` green (Layer 1 on, split off).
 2. `./opentr.sh reset dev` path on a `--fresh` stack (full chain), and a restart over an existing
    database (migration applied on startup).
 3. A16 on a fresh stack. Then `./opentr.sh fresh-destroy auditsplit`.

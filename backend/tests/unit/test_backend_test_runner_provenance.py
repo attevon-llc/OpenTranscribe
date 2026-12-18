@@ -1,7 +1,7 @@
 """``run-backend-tests.sh`` must never stamp fresh provenance onto evidence it did not produce.
 
 ``--summary`` runs NO tests: it re-reports ``$OT_TEST_OUT_DIR/last.xml``. ``--require-fresh``
-exists because ``scripts/test-matrix.sh`` leg 1.2 IS that command, and on 2026-09-06 the
+exists because ``scripts/test/test-matrix.sh`` leg 1.2 IS that command, and on 2026-09-06 the
 matrix's "backend test summary" leg passed by reading a 986-byte, two-day-old, 5-test artifact
 from a different commit.
 
@@ -30,10 +30,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-RUNNER = REPO_ROOT / "scripts" / "run-backend-tests.sh"
+RUNNER = REPO_ROOT / "scripts" / "test" / "run-backend-tests.sh"
 
 pytestmark = pytest.mark.skipif(
-    not RUNNER.is_file(), reason="scripts/run-backend-tests.sh not present in this checkout"
+    not RUNNER.is_file(), reason="scripts/test/run-backend-tests.sh not present in this checkout"
 )
 
 #: A JUnit document the script's own summary reader accepts. Deliberately not empty: a

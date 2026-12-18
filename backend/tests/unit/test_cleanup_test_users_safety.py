@@ -2,7 +2,7 @@
 
 The script had ZERO test coverage — 14 hits for its name across the whole test tree, every
 one prose (docstrings/comments). Nothing imports it, invokes it, or statically inspects it.
-Its only caller is ``scripts/run-integration-tests.sh``'s dry-run cleanup phase, wrapped in
+Its only caller is ``scripts/test/run-integration-tests.sh``'s dry-run cleanup phase, wrapped in
 ``|| true``, which swallows a crash.
 
 Investigating the "zero coverage" framing surfaced three real bugs, fixed alongside these

@@ -202,10 +202,10 @@ Thumbs.db
 .docker/
 backend/VERSION  # Ghost file created by Docker bind mount (real VERSION is at repo root)
 
-# Frozen test-timing baseline for scripts/analyze-test-timing.py --baseline.
+# Frozen test-timing baseline for scripts/test/analyze-test-timing.py --baseline.
 # Deliberately NOT committed: it is a measurement of one machine at one moment, and a
 # checked-in copy would rot exactly the way expected-schemas.tsv did. Regenerate with
-#   ./scripts/run-backend-tests.sh && cp /tmp/ot-backend-tests/last.xml baseline.xml
+#   ./scripts/test/run-backend-tests.sh && cp /tmp/ot-backend-tests/last.xml baseline.xml
 baseline.xml
 
 # Test files
@@ -364,10 +364,10 @@ test-results/
 # Release orchestrator ledger (scripts/release.sh) — per-release stage state
 .release/
 
-# Local test matrix ledger (scripts/test-matrix.sh) — per-run leg state
+# Local test matrix ledger (scripts/test/test-matrix.sh) — per-run leg state
 .test-matrix/
 
-# Test-run liveness markers (scripts/testrun-registry.sh, issue #629) — flock files only,
+# Test-run liveness markers (scripts/test/testrun-registry.sh, issue #629) — flock files only,
 # not /tmp: a reboot clearing /tmp once silently disarmed the mutation ratchet, and the
 # same hazard applies here.
 .testruns/
@@ -376,14 +376,14 @@ test-results/
 # Legal/licensing planning — internal, not for public repo
 .legal/
 
-# Mutation testing (scripts/run-mutation-tests.sh). mutmut 3 copies the source tree
+# Mutation testing (scripts/test/run-mutation-tests.sh). mutmut 3 copies the source tree
 # into backend/mutants/ and mutates the copy; both it and the older cache are
 # regenerated on every run and must never be committed.
 backend/mutants/
 backend/.mutmut-cache
 .mutmut-cache
 # Run logs + test-list fingerprints. These are the EVIDENCE `--check-baseline` compares
-# against scripts/mutation-baselines.tsv (which IS committed). They live in the repo rather
+# against scripts/test/mutation-baselines.tsv (which IS committed). They live in the repo rather
 # than /tmp because /tmp is cleared on reboot, which silently disarmed the ratchet.
 .mutation/
 

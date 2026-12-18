@@ -17,7 +17,7 @@ from cleanup_test_data.settings import _REPO_ROOT
 def default_testruns_dir() -> Path:
     """The liveness registry: the MAIN checkout's ``.testruns`` (shared by every worktree).
 
-    Same resolution as ``scripts/testrun-registry.sh`` and ``backend/tests/testrun_marker.py``
+    Same resolution as ``scripts/test/testrun-registry.sh`` and ``backend/tests/testrun_marker.py``
     (``unit/test_testrun_registry_location.py`` pins the three together). A per-worktree
     directory hid a run in one worktree from a sweep started in another against the same
     stack. ``TESTRUN_REGISTRY_DIR`` overrides it, for tests that need a throwaway registry.

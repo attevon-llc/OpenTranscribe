@@ -31,7 +31,7 @@ grpcio-tools==1.85.3
 # Lives here and not in requirements-test.txt on purpose: the CI `backend-tests` job
 # installs requirements.txt plus requirements-test.txt, and a mutation run is minutes
 # to tens of minutes per module. Config is [tool.mutmut] in pyproject.toml; the
-# entry point is scripts/run-mutation-tests.sh, which is not part of any gate.
+# entry point is scripts/test/run-mutation-tests.sh, which is not part of any gate.
 mutmut==3.8.1
 
 # E2E (Playwright) test infrastructure
@@ -67,6 +67,6 @@ python-slugify==8.0.4  # tests/e2e/trace_capture.py names trace folders the way 
 # only; no app code and no image imports it.
 nvidia-ml-py==13.615.71
 
-# Dev-loop only change-aware selection (scripts/run-backend-tests.sh --affected). MIT licence,
+# Dev-loop only change-aware selection (scripts/test/run-backend-tests.sh --affected). MIT licence,
 # never installed in CI or an image, never used by a gate (-p no:testmon on every gate call).
 pytest-testmon==2.3.0

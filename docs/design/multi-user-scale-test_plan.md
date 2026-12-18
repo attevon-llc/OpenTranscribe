@@ -60,7 +60,7 @@ file has a path, and every phase has exit criteria and verification.
 | Existing | Where | Used for |
 |---|---|---|
 | Fresh isolated stacks, port offsets, overlay isolation | `./opentr.sh start dev --fresh <name> --port-offset N` | Every run (never the live data paths) |
-| Mock LLM (`mock-gpt`, `mock-slow`, `mock-error`, SSE) | `scripts/mock-llm-server.py`, `--with-mock-llm` | Deterministic chat load |
+| Mock LLM (`mock-gpt`, `mock-slow`, `mock-error`, SSE) | `scripts/test/mock-llm-server.py`, `--with-mock-llm` | Deterministic chat load |
 | Real local LLM (vLLM, OpenAI-compatible) | `--with-llm-test` | Realistic chat latency; bot brain |
 | Multi-GPU workers | `--gpu-scale`, `docker-compose.gpu-split.yml` | Corpus ingest (extended to N GPUs, §11 P0) |
 | Direct-row corpus injection with deterministic ids and run manifest | `backend/app/scripts/corpus_injection/` | Pattern and code for the builder |

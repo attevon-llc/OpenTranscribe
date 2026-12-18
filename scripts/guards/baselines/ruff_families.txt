@@ -146,7 +146,7 @@ backend/app/utils/transcript_comparison.py::PTH123	3	ruff families PERF, DTZ, ER
 backend/scripts/benchmark_boundary.py::DTZ005	2	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 backend/scripts/benchmark_boundary.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 backend/scripts/nlp_to_rttm.py::PTH201	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-scripts/analyze-test-timing.py::S314	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
+scripts/test/analyze-test-timing.py::S314	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/audit-error-disclosure.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/audit-route-coverage.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/audit-route-coverage.py::S108	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
@@ -230,8 +230,8 @@ scripts/live_goldens/gen_voiceprint.py::PERF401	1	ruff families PERF, DTZ, ERA, 
 scripts/live_goldens/gen_voiceprint.py::S311	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/live_goldens/manifest.py::DTZ011	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/measure_embedding_window.py::S310	2	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-scripts/mock-asr-server.py::S105	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-scripts/mock-llm-server.py::S105	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
+scripts/test/mock-asr-server.py::S105	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
+scripts/test/mock-llm-server.py::S105	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/ops/model_download/nltk.py::PTH118	2	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/ops/model_download/nltk.py::PTH123	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/ops/model_download/nltk.py::S310	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
@@ -283,7 +283,7 @@ scripts/speaker_bank/producers/v070_native.py::PTH108	1	ruff families PERF, DTZ,
 scripts/speaker_stitch/bed.py::S311	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/speaker_stitch/compose.py::S311	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/speaker_stitch/words.py::S314	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
-scripts/stack-images.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
+scripts/test/stack-images.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/stack_app/soak_db.py::S608	4	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/stack_app/soak_report.py::PERF401	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file
 scripts/stage_timing_report.py::PTH123	1	ruff families PERF, DTZ, ERA, PTH and S (scripts) measured 2026-12-17 by PY-1b; each needs hand work, owners are the phase 3c tree items that touch the file

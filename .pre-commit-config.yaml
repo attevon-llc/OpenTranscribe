@@ -598,7 +598,7 @@ repos:
         language: python
         additional_dependencies: *mypy_env
         pass_filenames: false
-        files: ^(scripts/(guards|lib|audit_tests|model_download|cleanup_test_data)/.*\.py|pyproject\.toml|backend/requirements-dev\.txt)$
+        files: ^(scripts/(guards|lib|ops/model_download|dev/cleanup_test_data)/.*\.py|pyproject\.toml|backend/requirements-dev\.txt)$
       # What `type: ignore` hides (the v0.7.0 code-debt design notes G-c). Strips every ignore from a temp
       # copy of backend/ and runs the pinned mypy over it, so it needs the mypy hook's typed
       # world: the `*mypy_env` alias is that hook's dependency list. Whole-tree mypy takes about
@@ -1110,7 +1110,7 @@ repos:
         #     fetch-rag-eval-data.sh (which also has unquoted array keys shfmt cannot parse).
         # To bring one in: update the tests that parse it, split it under its size baseline, then
         # delete it from this list.
-        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/lib/common\.sh|scripts/docker\-build\-push\.sh|scripts/e2e/update\-visual\-baselines\.sh|scripts/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/run\-dev\-tests\.sh|scripts/run\-integration\-tests\.sh|scripts/run\-mutation\-tests\.sh|scripts/test\-matrix\.sh|setup\-opentranscribe\.sh)$
+        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/lib/common\.sh|scripts/docker\-build\-push\.sh|scripts/test/e2e/update\-visual\-baselines\.sh|scripts/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/run\-dev\-tests\.sh|scripts/run\-integration\-tests\.sh|scripts/run\-mutation\-tests\.sh|scripts/test\-matrix\.sh|setup\-opentranscribe\.sh)$
 
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html
@@ -1176,10 +1176,10 @@ repos:
     hooks:
       - id: scan-not-a-pass
         name: an unscanned component cannot report a passing security scan
-        entry: scripts/tests/test-scan-not-a-pass.sh
+        entry: scripts/test/selftests/test-scan-not-a-pass.sh
         language: system
         pass_filenames: false
-        files: ^scripts/(docker-build-push\.sh|security-scan\.sh|lib/scan-db\.sh|lib/scan-grype\.sh|lib/scan-trivy\.sh|lib/scan-verdict\.sh|release/50-scan\.sh|tests/test-scan-not-a-pass\.sh)$
+        files: ^scripts/(docker-build-push\.sh|security-scan\.sh|lib/scan-db\.sh|lib/scan-grype\.sh|lib/scan-trivy\.sh|lib/scan-verdict\.sh|release/50-scan\.sh|test/selftests/test-scan-not-a-pass\.sh)$
 
       # ⚠️ This `files:` list is NOT free-form — it must select every file the suite makes
       # an assertion about, or a change to one of them runs with the guard silent. It was
@@ -1196,10 +1196,10 @@ repos:
       # subject to the suite and forget either place and the unit suite fails.
       - id: publish-platforms-not-a-pass
         name: a published multi-arch tag cannot report equivalence it does not have (#680)
-        entry: scripts/tests/test-publish-platforms.sh
+        entry: scripts/test/selftests/test-publish-platforms.sh
         language: system
         pass_filenames: false
-        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(docker-build-push\.sh|engine-image-build\.sh|security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|tests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
+        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(docker-build-push\.sh|engine-image-build\.sh|security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|test/selftests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
 
   # Rust gates of the native Whisper spike crate (fmt, clippy -D warnings, test --locked, doc,
   # deny). Scoped to that crate only: workspace-wide hooks for `tools/engine-spikes/` replace

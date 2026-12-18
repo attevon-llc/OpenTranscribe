@@ -367,7 +367,7 @@ with the reason in the release notes. Nothing is claimed as measured that was no
 
 Both pre-commit tiers on all files; engine workspace gates (tests, clippy, doc, deny) and GPU legs
 (diarization GPU tests, batch invariance incl. int8, the identity test, new GPU tests of FU-09/13/20);
-`./scripts/run-integration-tests.sh` with coverage and a measured mutation phase; full e2e plus first-run,
+`./scripts/test/run-integration-tests.sh` with coverage and a measured mutation phase; full e2e plus first-run,
 visual recapture then the visual phase, the PKI leg; browser checks of every new UI item in light/dark/RTL,
 live sessions on each engine; the lite shape with the CPU engine on one cleared recording; speed rows
 before/after.

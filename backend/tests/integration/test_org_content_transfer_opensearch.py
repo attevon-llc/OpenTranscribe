@@ -3,7 +3,7 @@
 Runs only when OpenSearch is reachable (the conftest probe on ``OPENSEARCH_PORT``, default 5180).
 It works on two throwaway indices it creates and deletes, never on the live ones::
 
-    OPENSEARCH_PORT=5280 ./scripts/run-backend-tests.sh --throwaway-db \\
+    OPENSEARCH_PORT=5280 ./scripts/test/run-backend-tests.sh --throwaway-db \\
         tests/integration/test_org_content_transfer_opensearch.py -m integration -n0
 """
 

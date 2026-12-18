@@ -361,7 +361,7 @@ jobs:
     # Best-effort safety net: runs the unit/API suite (the FIPS_MODE re-run is the sibling backend-fips-tests job)
     # against a fresh Postgres with the shipped pins (requirements.txt plus requirements-test.txt — no
     # Docker app images, no GPU wheels). The COMPLETE suite (S3/OpenSearch/
-    # integration/E2E) runs locally via scripts/run-integration-tests.sh,
+    # integration/E2E) runs locally via scripts/test/run-integration-tests.sh,
     # which remains the pre-merge source of truth.
     #
     # SHARDED (issue #1099): the suite is split by recorded durations into 8 contiguous groups

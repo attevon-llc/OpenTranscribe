@@ -22,7 +22,7 @@ with the `./opentr.sh start dev [--fresh NAME] --with-<flag>` line); `TestLDAPLo
 `test_ldap_oidc.py` create the LLDAP accounts and set their passwords themselves
 (`lldap_accounts.seed_fixture_accounts`, needs `ldap-utils`), so a direct pytest call works.
 
-The auth e2e driver takes the same isolation: `scripts/run-auth-e2e.sh --fresh <name>` targets
+The auth e2e driver takes the same isolation: `scripts/test/run-auth-e2e.sh --fresh <name>` targets
 the `otfresh-<name>` stack, starts any missing IdP overlay inside that project, and points the
 tests at the ports it publishes. Without `--fresh` it drives the live dev stack, and a stock
 3890/8180 probe from a fresh run would find the live stack's IdPs.
@@ -33,7 +33,7 @@ tests at the ports it publishes. Without `--fresh` it drives the live dev stack,
 ./opentr.sh start dev --with-mock-llm        # OpenAI-compatible mock at http://mock-llm:5199/v1
 ```
 
-Runs `scripts/mock-llm-server.py` on the app network so chat, summarization and
+Runs `scripts/test/mock-llm-server.py` on the app network so chat, summarization and
 topic extraction work with **no GPU, API key, or internet**. Only token generation
 is canned — retrieval, redaction masking, citations, SSE and usage recording all
 take their real paths. Scenario models drive the app's real error handling:

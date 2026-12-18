@@ -14,7 +14,7 @@ import pytest
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _REPO = _BACKEND.parent
-_GATE = (_REPO / "scripts" / "run-integration-tests.sh").read_text(encoding="utf-8")
+_GATE = (_REPO / "scripts" / "test" / "run-integration-tests.sh").read_text(encoding="utf-8")
 _TAIL = (_REPO / "scripts" / "lib" / "gate-tail-phases.sh").read_text(encoding="utf-8")
 
 #: Phases that read no live service, allowed to run beside the live lane (T4).
@@ -102,7 +102,9 @@ def test_sw1_nested_entry_sweep_runs_once(tmp_path: Path) -> None:
     # the child branch in the real script is exactly that token test, under the same title
     assert 'elif [ "${OT_TEST_DATA_SWEEP_AT_ENTRY:-}" = "parent" ]' in _GATE
     assert 'run_phase "Test-data sweep (Tier A)"' in _GATE
-    assert "tds_own_entry_sweep_for_children" in (_REPO / "scripts/run-dev-tests.sh").read_text()
+    assert (
+        "tds_own_entry_sweep_for_children" in (_REPO / "scripts/test/run-dev-tests.sh").read_text()
+    )
 
 
 def test_d4_junit_failed_ids_and_replay_refusal(tmp_path: Path) -> None:
@@ -121,7 +123,7 @@ def test_d4_junit_failed_ids_and_replay_refusal(tmp_path: Path) -> None:
     p = "tests/unit/test_gate_effb_phase_changes.py"
     assert out == [f"{p}::test_a", f"{p}::test_c[x]"]
     # no .argv beside it: refuses
-    r = subprocess.run(["bash", str(_REPO / "scripts/rerun-failed.sh"), str(tmp_path)],
+    r = subprocess.run(["bash", str(_REPO / "scripts/test/rerun-failed.sh"), str(tmp_path)],
                        capture_output=True, text=True, timeout=60, check=False)  # fmt: skip
     assert r.returncode == 2 and "REFUSED" in r.stderr and "NOT EVIDENCE" in r.stdout
 
@@ -138,7 +140,7 @@ def test_d4_replay_substitutes_ids_and_env(tmp_path: Path) -> None:
     )
     rec = tmp_path / "rec"
     env = {**os.environ, "MY_TOKEN": "s3", "OUT": str(rec)}
-    r = subprocess.run(["bash", str(_REPO / "scripts/rerun-failed.sh"), str(tmp_path)],
+    r = subprocess.run(["bash", str(_REPO / "scripts/test/rerun-failed.sh"), str(tmp_path)],
                        capture_output=True, text=True, env=env, timeout=60, check=False)  # fmt: skip
     assert r.returncode == 0, r.stderr
     got = rec.read_text()
@@ -180,10 +182,10 @@ def test_d2_hook(args, env, want, monkeypatch) -> None:
 
 
 def test_affected_refuses_coverage_and_never_publishes() -> None:
-    r = subprocess.run(["bash", str(_REPO / "scripts/run-backend-tests.sh"), "--affected", "--cov=app"],
+    r = subprocess.run(["bash", str(_REPO / "scripts/test/run-backend-tests.sh"), "--affected", "--cov=app"],
                        capture_output=True, text=True, timeout=60, check=False)  # fmt: skip
     assert r.returncode == 2
-    src = (_REPO / "scripts/run-backend-tests.sh").read_text()
+    src = (_REPO / "scripts/test/run-backend-tests.sh").read_text()
     assert src.index('if $AFFECTED; then\n    echo -e "${YELLOW}$AFFECTED_BANNER') < src.index(
         'publish_last "$RUN_LOG" "$LOG"'
     )

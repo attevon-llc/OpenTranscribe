@@ -75,7 +75,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   `nvidia-smi` are missing, so a green run always measured something. `--smoke` runs
   `engine-smoke.sh` against the stack; `--parity RUN_DIR DB` runs `./opentr.sh bench parity --family diar`.
   `backend/Dockerfile.test` now only builds the `gate` target (`lib/gate-container.sh`).
-- **E2E** — `e2e/run-e2e.sh` (two phases: non-visual in parallel, then visual serially) and `e2e/run-e2e-smoke.sh`. Phase behaviour, exit codes and the zero-collected rules: `scripts/e2e/CLAUDE.md`.
+- **E2E** — `e2e/run-e2e.sh` (two phases: non-visual in parallel, then visual serially) and `e2e/run-e2e-smoke.sh`. Phase behaviour, exit codes and the zero-collected rules: `scripts/test/e2e/CLAUDE.md`.
 - **Test-suite quality tooling** (issue #431) — `audit-tests.py` (21 AST detectors, allowlist-gated, `--selftest`), `analyze-test-timing.py`, `run-mutation-tests.sh` and the other auditors. Every detector, allowlist rule, selftest and the mutation-harness traps: `scripts/guards/audit_tests/CLAUDE.md`. **Speed (measured 2026-11-12):** `audit-tests.py` memoizes `ast.walk` per node (`audit_tests/cli.py`) and scans files in a `concurrent.futures` process pool (`OT_AUDIT_WORKERS`, default `min(8, cpus)`, `1` = serial): whole `backend/tests` 128 s -> 45 s serial -> 6 s at 8 workers, findings byte-identical (`test_audit_tests_parallel_parity.py`). `check_scripts_mypy.py` / `check_hidden_mypy.py` keep a per-checkout mypy cache (and, for hidden-mypy, the stripped tree, rewritten only when a file changed) under the git-ignored `.cache/ot-guards/<guard>/`, serialised by a flock: scripts-mypy 135 s -> 111 s cold -> 4 s warm, hidden-mypy 202 s -> 177 s cold -> 12 s warm, same findings. Deleting `.cache/ot-guards/` is always safe (cold run).
 - **Summary-merge quality gate** — `run-summary-eval.sh --fresh NAME --arm old=@module --arm new=<file>`
   (design: "Summary-merge quality gate" in `backend/tests/eval/CLAUDE.md`; package `summary_bench/`, entry
@@ -153,7 +153,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   first, return `EXIT_COULD_NOT_SCAN` (2) when the tool fails, and read counts only through `lib/scan-verdict.sh`'s
   `scan_report_count` (a missing, empty or wrong-shaped report is 2, never a clean 0). The stage collector scores a tool status of
   0 clean, 1 findings, anything else could-not-scan. Self-test: the "scanner that failed" section of
-  `scripts/tests/test-scan-not-a-pass.sh` (stubbed scanners, no Docker).
+  `scripts/test/selftests/test-scan-not-a-pass.sh` (stubbed scanners, no Docker).
 - **Install-path gate** — `verify-install-paths.sh` (issue #683): the only check that compares the scripts at the tip against the published releases. Details: `scripts/release/CLAUDE.md`.
 - **Image hygiene** — `check-image-hygiene.sh <image>...` (exit 0 clean / 1 found / 2 could not
   check). Reads the image via `docker create --pull never` + `docker export | tar -t` (never runs
@@ -263,7 +263,7 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
     prefix, so `e2e-tag-notes` a human typed by hand survives); `--execute` adds Tier B
     (currently none defined for this script — every registered signature here is
     unambiguous by construction).
-  - **Liveness cutoff, not a name-embedded seed** (`scripts/testrun-registry.sh`): every
+  - **Liveness cutoff, not a name-embedded seed** (`scripts/test/testrun-registry.sh`): every
     candidate table already carries a creation timestamp, so a row created by a
     CONCURRENTLY LIVE run is protected by comparing its timestamp against
     `min(started_at)` across every currently-held `.testruns/*.lock` flock marker — a

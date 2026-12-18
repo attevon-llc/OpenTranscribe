@@ -2,7 +2,7 @@
 
 Redis is replaced by a small in-memory stand-in that honours the one property the design
 relies on, a ``MULTI``/``EXEC`` pipeline running its commands as a unit. The database tests use
-the savepoint-isolated ``db_session`` and need Postgres (``scripts/run-backend-tests.sh
+the savepoint-isolated ``db_session`` and need Postgres (``scripts/test/run-backend-tests.sh
 --throwaway-db``).
 """
 

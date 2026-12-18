@@ -25,7 +25,7 @@ from tests.conftest import _selection_may_run_gpu_tests
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-GATE = (REPO_ROOT / "scripts" / "run-integration-tests.sh").read_text(encoding="utf-8")
+GATE = (REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh").read_text(encoding="utf-8")
 
 
 def _unit_selection() -> str:

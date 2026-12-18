@@ -162,7 +162,7 @@ Service tests live under `backend/tests/` (`tests/unit/`, `tests/services/`, `te
 3. **Errors**: raise `app/core/exceptions.py` types; never leak raw exception text to clients
 4. **Tenancy and permissions**: go through `PermissionService`, `collection_visibility` and `utils/db_helpers` instead of hand-written filters
 5. **Queues**: a service imported by a Celery task must not load models onto the wrong queue's worker (GPU, CPU and redaction workers load different models)
-6. **Tests**: add unit tests with a failing case, then run `./scripts/run-backend-tests.sh tests/unit`
+6. **Tests**: add unit tests with a failing case, then run `./scripts/test/run-backend-tests.sh tests/unit`
 
 ```python
 from sqlalchemy.orm import Session

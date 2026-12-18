@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/run-dev-tests.sh: the engine role smoke as the dev gate's FIRST phase.
+# Sourced by scripts/test/run-dev-tests.sh: the engine role smoke as the dev gate's FIRST phase.
 #
 # scripts/engine-smoke.sh checks readiness, residency and a real call to every served role
 # (embeddings, rerank, toxicity, PII, transcribe+diarize). An engine that answers "ready" while

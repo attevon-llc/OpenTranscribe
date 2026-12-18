@@ -2458,7 +2458,7 @@ start_app() {
     # Keycloak (issue #630): this list previously covered every aux test overlay except
     # keycloak-test/authentik-test, so a bound 8180 failed deep inside `compose up --wait`
     # instead of failing fast here. Only Keycloak is added — Authentik is out of scope
-    # (scripts/run-dev-tests.sh's overlay table deliberately excludes it; see that file).
+    # (scripts/test/run-dev-tests.sh's overlay table deliberately excludes it; see that file).
     [ -n "$WITH_KEYCLOAK_TEST_FLAG" ] && _pf_ports+=("${FRESH_KEYCLOAK_PORT_VARS[@]}")
     # Drop ports whose service is profile-gated and not being started -- see
     # OT_PROFILE_GATED_PORT_VARS. Checking them refuses the run over a port nothing in

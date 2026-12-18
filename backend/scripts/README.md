@@ -47,7 +47,7 @@ Normally unnecessary: backend startup creates the bucket and indexes.
 
 | Script | Purpose |
 |--------|---------|
-| `e2e_watch_sources.py` | End-to-end runner for Watch Sources (issue #26); run it through `../scripts/test-watch-e2e.sh`. |
+| `e2e_watch_sources.py` | End-to-end runner for Watch Sources (issue #26); run it through `../scripts/test/test-watch-e2e.sh`. |
 | `test_cloud_asr.py` | One-off test of a cloud ASR provider using its DB-configured key (`python -m scripts.test_cloud_asr`). Not a pytest test. |
 
 ## Performance benchmarks

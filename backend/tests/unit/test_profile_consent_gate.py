@@ -1,6 +1,6 @@
 """The profile layer of the privacy gate: consent and restriction of a speaker profile (#1132, L3).
 
-Needs Postgres (``scripts/run-backend-tests.sh --throwaway-db``): the layer is a clause over
+Needs Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``): the layer is a clause over
 ``speaker_profile``, and a gate that is only tested against doubles is not evidence.
 
 What this holds:

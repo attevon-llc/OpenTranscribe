@@ -1,6 +1,6 @@
 """A visual-baseline capture must photograph EXACTLY the seed corpus (#973, #1238).
 
-The gate is ``assert_corpus_is_the_seed`` in ``scripts/e2e/update-visual-baselines.sh``. Its
+The gate is ``assert_corpus_is_the_seed`` in ``scripts/test/e2e/update-visual-baselines.sh``. Its
 history is two defects of one shape -- the image measures the deployment, not the UI:
 
 * #973: it exited 0 on ``files and not busy``, so a corpus in which EVERY file failed passed as
@@ -27,7 +27,7 @@ import pytest
 from tests.unit._visual_corpus_stub import StubBackend
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-BASELINES_SCRIPT = REPO_ROOT / "scripts" / "e2e" / "update-visual-baselines.sh"
+BASELINES_SCRIPT = REPO_ROOT / "scripts" / "test" / "e2e" / "update-visual-baselines.sh"
 SEED_SCRIPT = REPO_ROOT / "scripts" / "dev" / "seed-fresh-deployment.sh"
 
 #: Names chosen so the backend's sanitizer rewrites two of them (see the stub's docstring).

@@ -340,7 +340,7 @@ Write them, watch them fail with the `git archive HEAD` red-check tree described
   `\d legal_acceptance` and `\d speaker_profile`. `./opentr.sh reset dev` **only on a `--fresh`
   stack** (`./opentr.sh start dev --fresh legal450`) to prove the full chain from scratch.
 - `scripts/dev/safe-precommit.sh run --all-files` plus `--hook-stage pre-push`;
-  `python3 scripts/guards/audit-tests.py backend/tests`; `./scripts/run-integration-tests.sh`.
+  `python3 scripts/guards/audit-tests.py backend/tests`; `./scripts/test/run-integration-tests.sh`.
 - Upgrade rehearsal: the `rehearse` stage of `scripts/release.sh` (fresh + upgrade + lite).
 - Rollback: deploy the previous image. v0.6.0 code ignores the new columns. The only v0.6.0
   constraint that changed is the user-scope UNIQUE, which became partial (strictly more

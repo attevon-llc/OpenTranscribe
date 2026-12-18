@@ -26970,7 +26970,7 @@
  "tests/unit/test_test_data_sweep_at_exit.py::test_a_failing_sweep_never_turns_a_green_run_red": 0.018,
  "tests/unit/test_test_data_sweep_at_exit.py::test_a_passing_run_sweeps_at_exit_and_still_exits_zero": 0.019,
  "tests/unit/test_test_data_sweep_at_exit.py::test_a_terminated_run_sweeps_before_it_dies": 0.068,
- "tests/unit/test_test_data_sweep_at_exit.py::test_each_gate_script_installs_the_exit_sweep[scripts/e2e/run-e2e.sh-False]": 0.007,
+ "tests/unit/test_test_data_sweep_at_exit.py::test_each_gate_script_installs_the_exit_sweep[scripts/test/e2e/run-e2e.sh-False]": 0.007,
  "tests/unit/test_test_data_sweep_at_exit.py::test_each_gate_script_installs_the_exit_sweep[scripts/run-dev-tests.sh-True]": 0.007,
  "tests/unit/test_test_data_sweep_at_exit.py::test_each_gate_script_installs_the_exit_sweep[scripts/run-integration-tests.sh-False]": 0.005,
  "tests/unit/test_test_data_sweep_at_exit.py::test_the_escape_hatch_skips_the_sweep_but_not_the_handler": 0.016,

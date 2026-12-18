@@ -323,7 +323,7 @@ testpaths = ["tests"]
 # `gpu` sat unregistered and silently ungated for months: the modules using it carried no
 # `integration` marker, so they ran in the fast suite AND in CPU-only CI, passing only on
 # their own runtime skip guards, while the gate's `-m integration` phase never selected
-# them. Register every marker you use — see scripts/run-integration-tests.sh for the phases.
+# them. Register every marker you use — see scripts/test/run-integration-tests.sh for the phases.
 # --durations surfaces the slow tail every run. Without it, a 40 s test that is really 40 s
 # of lock queue is invisible; that is how one worker came to own 81% of the wall clock.
 # --timeout converts a hang into a failure. DDL tests serialise behind a Postgres advisory
@@ -393,7 +393,7 @@ exclude_also = [
 #
 # Scoped to security-critical modules ONLY. A whole-codebase run on ~40k lines is
 # hours of GPU-idle CPU and is not what this is for; the point is a small set where
-# a survivor is unambiguously a bug. `scripts/run-mutation-tests.sh` reads
+# a survivor is unambiguously a bug. `scripts/test/run-mutation-tests.sh` reads
 # `paths_to_mutate` from here, so this list is the single source of truth.
 #
 # `runner` deliberately carries NO test paths and NO -n: the script supplies both
@@ -407,7 +407,7 @@ exclude_also = [
 # into backend/mutants/ and runs pytest THERE; listing only the six files left
 # mutants/app/ holding 6 modules out of hundreds, and tests/conftest.py died with
 # ModuleNotFoundError: No module named 'app.core.config'. Narrow the MUTATION set
-# with only_mutate — that is also what scripts/run-mutation-tests.sh reads to build
+# with only_mutate — that is also what scripts/test/run-mutation-tests.sh reads to build
 # its per-module list.
 source_paths = ["app"]
 only_mutate = [
@@ -422,7 +422,7 @@ only_mutate = [
     "app/auth/lockout_admin.py",
     "app/auth/session.py",
 ]
-# Test SELECTION is per-module and comes from scripts/run-mutation-tests.sh via
+# Test SELECTION is per-module and comes from scripts/test/run-mutation-tests.sh via
 # PYTEST_ADDOPTS, not from here: mutating spans.py should only run the redaction
 # tests, and one static list cannot express that.
 #

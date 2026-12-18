@@ -16,18 +16,18 @@ fresh-install/upgrade/lite legs *are* `release.sh rehearse <v>`, and Stage 4 her
 matrix on a branch before opening a PR; run `release.sh` when you are actually cutting a version.
 
 Every leg here wraps an existing script. This doc does not introduce new test logic — it
-sequences `scripts/validate-deployments.sh`, `scripts/run-integration-tests.sh`,
-`scripts/run-auth-e2e.sh`, `scripts/engine-smoke.sh`,
+sequences `scripts/validate-deployments.sh`, `scripts/test/run-integration-tests.sh`,
+`scripts/test/run-auth-e2e.sh`, `scripts/engine-smoke.sh`,
 `scripts/release-tests/{test-fresh-install,test-upgrade}.sh`, and `scripts/release.sh` itself.
-`scripts/test-matrix.sh` is a thin dispatcher over exactly this table — see
+`scripts/test/test-matrix.sh` is a thin dispatcher over exactly this table — see
 ["Anti-staleness"](#anti-staleness) below.
 
-## `scripts/test-matrix.sh` RUNS every leg
+## `scripts/test/test-matrix.sh` RUNS every leg
 
 **Every stage executes its leg's real command and reports a real verdict.** This has not always
 been true: stages 2, 3 and 4 used to check a precondition (dev stack up / stopped / scanners on
 `PATH`) and then write `NOT-MEASURED … execution is a separate, future effort` to the report and
-return 0. `scripts/test-matrix.sh all` therefore exited 0 having proven the eight Stage 1 checks
+return 0. `scripts/test/test-matrix.sh all` therefore exited 0 having proven the eight Stage 1 checks
 and the leg table's own doc-sync — and nothing whatsoever about GPU scaling, diarization, lite
 mode, auth, PKI, fresh install or upgrade, while listing every one of them. A green checklist
 that measured none of that is worse than having no leg at all, and it is gone.
@@ -114,14 +114,14 @@ still exits 0?" and write that test first.
 |---|---|---|
 | 1 | `scripts/dev/safe-precommit.sh run --all-files` | Exit 0, no `files were modified by this hook`. Runs with `SKIP` set to the workflow's `SUPERSEDED_COMMIT_HOOKS` (the commit-stage hooks leg 1b supersedes, such as `frontend-check`), as CI does. Includes the backend test auditor and its self-test (`audit-tests`, `audit-tests-selftest`; the DEFERRED count must not rise) and the version-consistency check (`--mode ci`, all version sources agree, single Alembic head) |
 | 1b | `scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push` | Exit 0. `--all-files` alone runs the commit-stage hooks only; this is the push tier CI runs as its second pre-commit step (frontend production build, whole-tree bandit, the whole-tree guards). The frontend build hook runs i18n parity, svelte-check, vitest with the coverage floors, the frontend test auditor and its self-test and the vite build (`guard-eslint-ratchet` lints the same tree in this stage); the `docs-build` hook runs the docs-site build |
-| 2 | `./scripts/run-backend-tests.sh --require-fresh --summary` | Exit 0, 0 failures. ⚠️ `--summary` runs **no tests** — it re-reports `/tmp/ot-backend-tests/<checkout-hash>/last.xml`. `--require-fresh` refuses an artifact from a different commit or older than `OT_SUMMARY_MAX_AGE_S` (default 7200s); without it this leg passed on a two-day-old, 5-test artifact from another commit. Run the suite first: `./scripts/run-backend-tests.sh` |
+| 2 | `./scripts/test/run-backend-tests.sh --require-fresh --summary` | Exit 0, 0 failures. ⚠️ `--summary` runs **no tests** — it re-reports `/tmp/ot-backend-tests/<checkout-hash>/last.xml`. `--require-fresh` refuses an artifact from a different commit or older than `OT_SUMMARY_MAX_AGE_S` (default 7200s); without it this leg passed on a two-day-old, 5-test artifact from another commit. Run the suite first: `./scripts/test/run-backend-tests.sh` |
 | 6 | `./scripts/validate-deployments.sh --json` | Every permutation `ok`, no "documented flag with no matrix entry" |
 | 8 | `backend/venv/bin/python3 scripts/audit-route-coverage.py --json` | Uncovered-route count not increased vs the prior run |
 | 9 | `python3 scripts/dependency-audit.py` | Exit 0: no critical or high advisory in the locked npm, pip or cargo dependencies that is not in `security/dependency-audit-allowlist.yaml`. Exit 3 (a tool did not run, for example no network) is not a pass |
-| 10 | `scripts/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration` | Exit 0, 0 failures, 0 skipped. Runs on a throwaway Postgres migrated with this tree's own alembic, so it needs no dev stack: fresh upgrade to head, round trip down to the last release and back, upgrade of each released schema dump. Does not prove the live dev database |
+| 10 | `scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration` | Exit 0, 0 failures, 0 skipped. Runs on a throwaway Postgres migrated with this tree's own alembic, so it needs no dev stack: fresh upgrade to head, round trip down to the last release and back, upgrade of each released schema dump. Does not prove the live dev database |
 
 Leg ids are `1.<row>`: row `1b` is leg `1.1b`. Rows 3, 4, 5 and 7 are gone: each was a check a hook leg above already runs (audit-tests and version-consistency in leg 1, the frontend check and the docs build in leg 1b), so a stage-1 run executed it two or three times. `--only 1.3`, `1.4`, `1.5` or `1.7` now exits 2 and names the hook that runs the check. The G0 command of a gated round is
-`scripts/test-matrix.sh 1 --expect-head <sha>`, which runs both hook stages and the dependency audit.
+`scripts/test/test-matrix.sh 1 --expect-head <sha>`, which runs both hook stages and the dependency audit.
 
 ### The gated round: one pinned commit, one verdict file
 
@@ -131,7 +131,7 @@ that executes legs writes, beside `REPORT.md` in `.test-matrix/<timestamp>/`, a 
 line per leg, tab-separated `leg`, `verdict`, `commit`, `seconds`. The verdict is one of the
 words `REPORT.md` uses: `PASS`, `FAIL`, `SKIP` (not measured), `BLOCKED` (a precondition was not
 met) or `ABORT` (the operator declined). A red leg is never retried into green. A fix round reruns
-only the legs the fix touched, `scripts/test-matrix.sh --only <leg> --expect-head <new sha>`, and
+only the legs the fix touched, `scripts/test/test-matrix.sh --only <leg> --expect-head <new sha>`, and
 writes its own `status.tsv` for the new commit. Nothing reads the file yet; the release round
 reads it by hand.
 
@@ -191,10 +191,10 @@ Run these legs serially against that one stack. LLM provider and auth method are
 single-valued DB-backed `SystemSettings`, so concurrent legs would race each other's config —
 each leg restores its own configuration on exit.
 
-`scripts/test-matrix.sh --only 2a` runs legs 1, 2, 3 and 5 of this table as one command:
+`scripts/test/test-matrix.sh --only 2a` runs legs 1, 2, 3 and 5 of this table as one command:
 
 ```
-scripts/run-dev-tests.sh --full --all-overlays --search-quality && scripts/run-auth-e2e.sh --cleanup --skip-pki
+scripts/test/run-dev-tests.sh --full --all-overlays --search-quality && scripts/test/run-auth-e2e.sh --cleanup --skip-pki
 ```
 
 `run-dev-tests.sh` is what supplies the overlay orchestration (it starts mock-llm / lldap /
@@ -209,11 +209,11 @@ confirmed-fitting `LLM_TEST_MODEL`.
 
 | # | Command | Pass criterion |
 |---|---|---|
-| 1 | `./scripts/run-integration-tests.sh --coverage --search-quality --cleanup` | Exit 0; the search-quality phase reports a non-zero collected-test count |
-| 2 | `./scripts/e2e/run-e2e.sh` | 0 failed. Visual-regression baseline failures must be explicitly triaged before release — never ignored as "known flaky" |
+| 1 | `./scripts/test/run-integration-tests.sh --coverage --search-quality --cleanup` | Exit 0; the search-quality phase reports a non-zero collected-test count |
+| 2 | `./scripts/test/e2e/run-e2e.sh` | 0 failed. Visual-regression baseline failures must be explicitly triaged before release — never ignored as "known flaky" |
 | 3 | `pytest backend/tests/e2e/test_chat.py test_chat_grounding.py test_chat_trace_panel.py` against `mock-gpt`/`mock-echo`/`mock-error`/`mock-reasoning` | Citations resolve, redaction masks apply, SSE completes, each error model surfaces the error it models |
 | 4 | Same three files, provider repointed at `http://llm-test-vllm:8000/v1` | Real citations resolve to real segment ids; the local-provider redaction exemption fires (no masking of local-model input). **⊘ NOT MEASURED on a single 12 GB GPU** — the default model does not fit at any tested setting ([#608](https://github.com/attevon-llc/OpenTranscribe/issues/608), see above); run it on a multi-GPU host or a confirmed-fitting `LLM_TEST_MODEL` |
-| 5 | `./scripts/run-auth-e2e.sh --cleanup --skip-pki` (PKI is Stage 3 only — no dev-mode PKI variant exists) | Per-method summary green; `GET /api/auth/session` returns 200 anonymous afterward, proving config was restored |
+| 5 | `./scripts/test/run-auth-e2e.sh --cleanup --skip-pki` (PKI is Stage 3 only — no dev-mode PKI variant exists) | Per-method summary green; `GET /api/auth/session` returns 200 anonymous afterward, proving config was restored |
 | 6 | — | The `RUN_*`-gated security suites (both FIPS modes) already run inside leg 1's `run-integration-tests.sh` — do not re-run them separately here |
 
 ### Cycle 2B — GPU scaling (separate stack cycle, mandatory, ~30-45 min)
@@ -234,7 +234,7 @@ vLLM first — both want VRAM.
 (`.env` is shared with the live stack and must not be edited). Use `0` when the engine runs on another card so the default `celery-worker` does not consume the `gpu` queue. Only `0` or `1`
 are accepted and it requires `--gpu-scale`; misuse exits 2.
 
-Run via `scripts/gpu-scale-smoke.sh`. `deploy/compose/docker-compose.gpu-scale.yml` runs exactly ONE celery
+Run via `scripts/test/gpu-scale-smoke.sh`. `deploy/compose/docker-compose.gpu-scale.yml` runs exactly ONE celery
 process (`gpu-scaled@%h`) with `--concurrency=GPU_SCALE_WORKERS`, so "N workers register in
 Flower" was never the right pass criterion — it checks the pool's `max-concurrency` on that one
 process instead, plus the optional default worker (`gpu-transcription@%h`) when
@@ -296,7 +296,7 @@ diarization path, so an engine that is down fails the transcription instead of d
 ./opentr.sh start dev --lite --fresh litecheck --port-offset 200
 ```
 
-Run via `scripts/lite-smoke.sh`. Pass: stack healthy, no `celery-worker-gpu*` container in
+Run via `scripts/test/lite-smoke.sh`. Pass: stack healthy, no `celery-worker-gpu*` container in
 `docker ps`, no stack process holding memory on any GPU (`nvidia-smi`). A transcription pass needs
 a cloud ASR key — if one isn't configured, record `⊘ NOT MEASURED`, never a pass. Cover `--cpu`
 mode with the same script and the same criteria.
@@ -325,7 +325,7 @@ Pass: every assertion in each scenario's `REPORT.md` is `PASS`. This sequence is
 ledger and records the run against a real version. Use the raw commands above only when
 rehearsing outside a release cut.
 
-`scripts/test-matrix.sh --only 3 --yes` runs the same sequence by calling the stage script both
+`scripts/test/test-matrix.sh --only 3 --yes` runs the same sequence by calling the stage script both
 callers share:
 
 ```
@@ -364,8 +364,8 @@ There is deliberately **no separate `3-lite` matrix leg**. There used to be, fro
 because leg `3` must stay exactly what `./scripts/release.sh rehearse` runs.
 
 Runs the real `deploy/compose/docker-compose.lite.yml` (no-GPU, cloud-ASR-only) topology against a **mocked**
-cloud ASR provider (`scripts/mock-asr-server.py`, a Gladia stand-in) and a **mocked** LLM
-(`scripts/mock-llm-server.py`), so it needs no GPU, vendor API key, or network egress. Where Cycle
+cloud ASR provider (`scripts/test/mock-asr-server.py`, a Gladia stand-in) and a **mocked** LLM
+(`scripts/test/mock-llm-server.py`), so it needs no GPU, vendor API key, or network egress. Where Cycle
 2D's `lite-smoke.sh` only proves the no-GPU **topology**, this leg drives the real pipeline: ASR
 config creation, file upload, transcription completion against the canned mock transcript, segment
 count / speaker count / distinctive-token assertions, hybrid search, an OpenSearch ML
@@ -392,7 +392,7 @@ RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py -v
 ```
 
 Before a release, run the leg on the images `./scripts/release.sh build vX.Y.Z` already made:
-`OT_LOCAL_IMAGES_TAG=vX.Y.Z scripts/test-matrix.sh --only 3-pki --yes` (or
+`OT_LOCAL_IMAGES_TAG=vX.Y.Z scripts/test/test-matrix.sh --only 3-pki --yes` (or
 `scripts/ops/pki/run-pki-e2e-leg.sh --yes --local-images vX.Y.Z`). Without a tag the leg builds prod images
 itself (`start prod --build`).
 
@@ -400,7 +400,7 @@ Pass: a client cert from `scripts/ops/pki/test-certs/clients/*.p12` authenticate
 `https://localhost:5182`; a request with no cert is rejected at the TLS layer (nginx), not served
 as an anonymous 200.
 
-`scripts/test-matrix.sh --only 3-pki --yes` runs
+`scripts/test/test-matrix.sh --only 3-pki --yes` runs
 [`scripts/ops/pki/run-pki-e2e-leg.sh`](https://github.com/attevon-llc/OpenTranscribe/blob/master/scripts/ops/pki/run-pki-e2e-leg.sh),
 which owns those three commands plus the orchestration they need and nothing else: it clears any
 release-test stack still holding the stock `opentranscribe-*` names from an earlier Stage 3 leg
@@ -446,10 +446,10 @@ already in the repo:
 |---|---|---|
 | Stage 1, Cycle 2C | none (config/compose validation, or GPU memory check only) | no media needed |
 | Cycle 2A (e2e, chat) | `backend/tests/e2e/conftest.py`'s `owned_media_factory` — uploads an ephemeral file per test, deleted in its own teardown | e2e tests must never persist changes to dev data (root `CLAUDE.md`) |
-| Cycle 2A legs 3-4 (chat) | canned scenario responses from `scripts/mock-llm-server.py` (`mock-gpt`/`mock-echo`/`mock-error`/`mock-reasoning`), or a real `llm-test-vllm` model for leg 4 | exercises the app's actual error handling, not a stub that always succeeds |
+| Cycle 2A legs 3-4 (chat) | canned scenario responses from `scripts/test/mock-llm-server.py` (`mock-gpt`/`mock-echo`/`mock-error`/`mock-reasoning`), or a real `llm-test-vllm` model for leg 4 | exercises the app's actual error handling, not a stub that always succeeds |
 | Cycle 2D | none — `lite-smoke.sh` is topology-only (no GPU worker, no resident GPU memory); it does not upload anything | see the "TOPOLOGY-only" warning above |
 | Stage 3 fresh-install / upgrade | `scripts/release-tests/provision-test-media.sh` — derives small (under 5 MB) real-speech clips from real-speech assets **already in the repo** via `ffmpeg`, never a network fetch. Rejects the e2e suite's synthetic 440 Hz sine and `watch/podcast.mp3` (both silent-of-speech) specifically because the scenario's core assertion is "transcript is non-empty," which a tone or synthetic clip can't honestly prove | reproducible on any checkout, no decaying external URL, and the assertion means something because the source audio genuinely has speech |
-| Stage 3 lite-mode | `scripts/mock-asr-server.py`'s canned Gladia-shaped response, reshaped from `backend/tests/fixtures/media/sample_transcript.json`, containing the distinctive token "Zylofenix" so search/citation assertions can confirm the right content actually round-tripped | no GPU, vendor API key, or network egress required for the whole `--lite` pipeline rehearsal |
+| Stage 3 lite-mode | `scripts/test/mock-asr-server.py`'s canned Gladia-shaped response, reshaped from `backend/tests/fixtures/media/sample_transcript.json`, containing the distinctive token "Zylofenix" so search/citation assertions can confirm the right content actually round-tripped | no GPU, vendor API key, or network egress required for the whole `--lite` pipeline rehearsal |
 | Stage 3 PKI | `scripts/ops/pki/test-certs/clients/*.p12`, generated by `scripts/ops/pki/setup-test-pki.sh` (gitignored, contains private keys — never commit) | real client-cert auth, not a stub |
 
 If a future leg's fixture needs are **not** covered by one of the above (e.g., a rehearsal that
@@ -474,7 +474,7 @@ not new work.**
 `trivy`, `grype`, or `syft` on `PATH` silently reduces scan coverage rather than failing the
 stage. Verify all three are installed before starting Stage 4.
 
-`scripts/test-matrix.sh --only 4` runs the scan for real:
+`scripts/test/test-matrix.sh --only 4` runs the scan for real:
 
 ```
 scripts/release/50-scan.sh "$(tr -d '[:space:]' < VERSION)"
@@ -507,7 +507,7 @@ Stage 4 happens naturally as part of an actual `release.sh run` — don't schedu
 ## Before a release: `test-matrix.sh pre-release`
 
 `release.sh run` already runs Stage 1 (`preflight`/`verify`, except leg `1.1b`, which no release stage runs), the backend gate and smoke e2e (`test`),
-Stage 3's rehearsal (`rehearse`) and Stage 4's scan (`scan`). `scripts/test-matrix.sh pre-release` runs only
+Stage 3's rehearsal (`rehearse`) and Stage 4's scan (`scan`). `scripts/test/test-matrix.sh pre-release` runs only
 the rest: `1.1b` (the push-stage hooks), `2a-overlays` (`run-dev-tests.sh --overlay-only --search-quality`: only the tests marked `overlay_gated`, the watch-sources e2e and the mock-ASR lite-mode integration tests, with their overlays up, plus the search harness; the rest of the backend gate is not repeated; `release.sh test` runs without the watch overlay, so the watch tests only execute here; add the marker to any new test that skips without an overlay and `test_overlay_gated_selection.py` enforces it), `2a-auth`, `2b`, `2c`, `2d` and
 `3-pki`. Those two `2a-*` legs carry stage `pre`, so `all` and stage 2 do not run them a second time.
 
@@ -522,7 +522,7 @@ checkable:
 | `./opentr.sh start dev\|prod ... --local-images vX.Y.Z` | Runs those legs; builds nothing (dev builds only its dev-only frontend/docs images, unless `--no-build`) |
 | `./opentr.sh start ... --no-build` | `up --no-build --pull never`: the images already in the daemon, never a build |
 | `./opentr.sh fresh-destroy <name> --yes --keep-images` | New database, same images |
-| `python3 scripts/stack-images.py record\|assert --fresh <name>` | Writes, then later asserts, the image ID of every service |
+| `python3 scripts/test/stack-images.py record\|assert --fresh <name>` | Writes, then later asserts, the image ID of every service |
 | `OT_GATE_START_FLAGS="--local-images vX.Y.Z"` | Makes every stack start `run-dev-tests.sh` makes keep those images |
 
 The order, with `N` a free port offset:
@@ -532,24 +532,24 @@ The order, with `N` a free port offset:
 ./scripts/release.sh build vX.Y.Z
 # 2. The pre-soak test wave on those images, then record their IDs.
 ./opentr.sh start dev --fresh gs --port-offset N --gpu-device 1 --local-images vX.Y.Z
-python3 scripts/stack-images.py record --fresh gs --out .release/vX.Y.Z/wave-images.tsv
+python3 scripts/test/stack-images.py record --fresh gs --out .release/vX.Y.Z/wave-images.tsv
 scripts/dev/safe-precommit.sh run --all-files
 scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push
-OT_GATE_START_FLAGS="--local-images vX.Y.Z" ./scripts/run-dev-tests.sh --full --fresh gs
+OT_GATE_START_FLAGS="--local-images vX.Y.Z" ./scripts/test/run-dev-tests.sh --full --fresh gs
 ./opentr.sh stop --fresh gs                # never fresh-destroy without --keep-images here
 # 3. The multi-GPU soak on the SAME images, asserted.
 ./opentr.sh start dev --fresh gs --gpu-scale --local-images vX.Y.Z --no-build
-python3 scripts/stack-images.py assert --fresh gs --in .release/vX.Y.Z/wave-images.tsv
+python3 scripts/test/stack-images.py assert --fresh gs --in .release/vX.Y.Z/wave-images.tsv
 # 4. Final release checks: build is reused, test and scan run on the legs.
 ./scripts/release.sh run vX.Y.Z --only build,test,scan
-OT_LOCAL_IMAGES_TAG=vX.Y.Z scripts/test-matrix.sh pre-release --yes
+OT_LOCAL_IMAGES_TAG=vX.Y.Z scripts/test/test-matrix.sh pre-release --yes
 # 5. Rehearse the unpushed commit (the live stack stopped).
 RELEASE_REHEARSE_SOURCE=local ./scripts/release.sh rehearse vX.Y.Z --yes
 ```
 
 ## Anti-staleness
 
-`scripts/test-matrix.sh` parses this document's leg tables and fails loudly if a documented leg
+`scripts/test/test-matrix.sh` parses this document's leg tables and fails loudly if a documented leg
 has no matching implementation in the script, or vice versa — the same technique
 `scripts/validate-deployments.sh` uses to keep its deployment matrix from drifting out of sync
 with `opentr.sh`. Don't add a row here without adding its leg to the dispatcher in the same
@@ -568,7 +568,7 @@ change, and don't add a leg to the dispatcher without a row here.
 - **No AWS-specific logic, credentials, registry names, or pipeline definitions belong in this
   repo.** The core is vendor-clean (see `backend/CLAUDE.md`'s note on the absence of
   `app/services/cloud`). A future consumer, such as a separate deployment repo or a CI job,
-  shells out to `scripts/test-matrix.sh <stage> --json --yes` and reads the exit code. That's
+  shells out to `scripts/test/test-matrix.sh <stage> --json --yes` and reads the exit code. That's
   the entire contract surface this repo owns, in the same spirit
   `scripts/release/release-criteria.yaml` states for its own gates: "If a second consumer ever
   appears (a CI job, an AWS promotion job), add its stage here and wire it the same way —

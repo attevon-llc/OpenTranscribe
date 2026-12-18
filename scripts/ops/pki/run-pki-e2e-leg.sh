@@ -3,7 +3,7 @@
 # scripts/ops/pki/run-pki-e2e-leg.sh — the PKI/mTLS leg of the full test matrix (leg `3-pki`),
 # executed end to end.
 #
-# It exists so scripts/test-matrix.sh can RUN that leg instead of printing it. The matrix
+# It exists so scripts/test/test-matrix.sh can RUN that leg instead of printing it. The matrix
 # dispatcher owns no test logic by design, and this leg is the one that needs real
 # orchestration: three commands from full-test-matrix.md's "PKI/mTLS is prod+nginx ONLY"
 # section, around a stack that is neither the dev stack nor a release-test stack.
@@ -21,7 +21,7 @@
 # be invented (that sentence is in the doc verbatim). nginx does the client-cert termination,
 # which only the prod+nginx+pki overlay chain provides.
 #
-# Exit codes — the STANDARD contract shared with scripts/release.sh and scripts/test-matrix.sh:
+# Exit codes — the STANDARD contract shared with scripts/release.sh and scripts/test/test-matrix.sh:
 #   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 4 operator abort
 #
 # Usage: scripts/ops/pki/run-pki-e2e-leg.sh [--yes] [--keep-stack] [--local-images <tag>]

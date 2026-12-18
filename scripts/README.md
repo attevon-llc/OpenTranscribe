@@ -27,10 +27,10 @@ The test-gate, e2e and release-rehearsal scripts are listed in [All other script
 below; [scripts/CLAUDE.md](CLAUDE.md)'s "Which script to reach for" has the long-form detail.
 
 ```bash
-./scripts/run-dev-tests.sh --full     # quick "does my branch work" check (backend+e2e+frontend,
+./scripts/test/run-dev-tests.sh --full     # quick "does my branch work" check (backend+e2e+frontend,
                                        # one command, one consolidated report; minutes)
-./scripts/run-integration-tests.sh    # the pre-merge gate (needs the live dev stack)
-./scripts/test-matrix.sh all          # exhaustive deployment-mode rehearsal (dev/prod/lite/PKI/
+./scripts/test/run-integration-tests.sh    # the pre-merge gate (needs the live dev stack)
+./scripts/test/test-matrix.sh all          # exhaustive deployment-mode rehearsal (dev/prod/lite/PKI/
                                        # GPU-scale/fresh-install/upgrade); run before a release
 python3 scripts/check-requirements-resolve.py   # prove every backend requirements file resolves
                                        # (pip --dry-run) and lite/CI match prod; ~5 min, needs network

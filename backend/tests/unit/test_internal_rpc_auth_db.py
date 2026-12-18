@@ -1,5 +1,5 @@
 """Who may send a control call (issue #69): the live token against the session row. Real Postgres
-(``scripts/run-backend-tests.sh --throwaway-db``)."""
+(``scripts/test/run-backend-tests.sh --throwaway-db``)."""
 
 from __future__ import annotations
 

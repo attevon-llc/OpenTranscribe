@@ -20,11 +20,11 @@ FORBIDDEN = re.compile(
     r"|--lf|--ff|--sw|--affected|rerun-failed)(?![\w-])"
 )
 GATE_SCRIPTS = (
-    "scripts/run-integration-tests.sh",
-    "scripts/run-dev-tests.sh",
-    "scripts/test-matrix.sh",
+    "scripts/test/run-integration-tests.sh",
+    "scripts/test/run-dev-tests.sh",
+    "scripts/test/test-matrix.sh",
 )
-GATE_GLOBS = ("scripts/release/*.sh", "scripts/release-tests/**/*.sh", "scripts/e2e/*.sh")
+GATE_GLOBS = ("scripts/release/*.sh", "scripts/release-tests/**/*.sh", "scripts/test/e2e/*.sh")
 
 
 def find_tokens(text: str) -> list[str]:
@@ -75,7 +75,7 @@ def test_detector_stays_clean_on_lookalikes() -> None:
 
 def test_every_gate_pytest_call_disables_selection_plugins() -> None:
     # 025397df8 moved the tail phases into a sourced library; they are gate pytest calls too.
-    text = (REPO / "scripts/run-integration-tests.sh").read_text() + "\n"
+    text = (REPO / "scripts/test/run-integration-tests.sh").read_text() + "\n"
     text += (REPO / "scripts/lib/gate-tail-phases.sh").read_text()
     calls = [
         ln for ln in text.splitlines() if "-m pytest" in ln and not ln.lstrip().startswith("#")
@@ -127,7 +127,7 @@ def test_entry_scripts_refuse_before_doing_anything(script: str) -> None:
     import os
 
     r = subprocess.run(
-        ["bash", str(REPO / "scripts" / script), "--help"],
+        ["bash", str(REPO / "scripts" / "test" / script), "--help"],
         capture_output=True,
         text=True,
         timeout=60,

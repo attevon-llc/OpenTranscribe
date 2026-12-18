@@ -71,7 +71,7 @@ Rules for a component `<style>`:
 Guard: `python3 scripts/guards/check_style_literals.py` (baseline `scripts/guards/baselines/style_literals.txt`) counts
 colour, fallback, shadow, radius, spacing, font-size, font-weight, z-index, duration and physical-direction literals
 per file. Counts may only fall; run with `--tighten` in the same commit that removes literals.
-Screenshot A/B for any restyle: `scripts/e2e/styling-ab.sh` against a `--fresh` stack (never the live one), and the
+Screenshot A/B for any restyle: `scripts/test/e2e/styling-ab.sh` against a `--fresh` stack (never the live one), and the
 `/a11y-fixtures/ui-kit` page shows every shared component in every state.
 
 ## Stylelint

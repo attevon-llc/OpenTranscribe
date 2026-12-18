@@ -402,7 +402,7 @@ def test_create_resource(client, auth_headers):
 - **Test client**: `client` fixture (FastAPI TestClient)
 - **Auth headers**: `auth_headers` / `admin_token_headers` fixtures
 - **Database**: `db_session` fixture against the live dev stack's PostgreSQL
-- Run with `./scripts/run-backend-tests.sh tests/api`; see `backend/README.md` and `backend/tests/CLAUDE.md`
+- Run with `./scripts/test/run-backend-tests.sh tests/api`; see `backend/README.md` and `backend/tests/CLAUDE.md`
 
 ## 📈 Performance Considerations
 

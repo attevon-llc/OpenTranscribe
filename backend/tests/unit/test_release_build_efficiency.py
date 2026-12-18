@@ -174,7 +174,7 @@ def test_dev_only_attestation_opt_out():
 
 @pytest.mark.unit
 def test_auth_e2e_polls_instead_of_sleeping():
-    text = (ROOT / "scripts" / "run-auth-e2e.sh").read_text()
+    text = (ROOT / "scripts" / "test" / "run-auth-e2e.sh").read_text()
     assert "sleep 5" not in text
     assert re.search(r"wait_for_http \"[^\"]*openid-configuration\" 60 ", text)
 

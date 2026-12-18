@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Sourced by scripts/e2e/update-visual-baselines.sh: the library every baseline is photographed
+# Sourced by scripts/test/e2e/update-visual-baselines.sh: the library every baseline is photographed
 # against. Needs the caller's log(), die(), colours, REPO_ROOT, REPORT_PY, WORKDIR, DRY_RUN and
 # EXIT_PRECONDITION, and (for seed_capture_corpus) stack-target.sh's st_container on a resolved
 # capture stack.
 #
-# The corpus is a fixed slice of the public demo's seed bundle (scripts/e2e/visual-seed-corpus.json),
+# The corpus is a fixed slice of the public demo's seed bundle (scripts/test/e2e/visual-seed-corpus.json),
 # never the benchmark recordings: every committed image is public, and the benchmark corpus is
 # podcast clips with political talk whose filenames leaked into the images (#43). The slice is
 # imported with its PRECOMPUTED transcripts and conversations (`demo_seed import`), so the seed
@@ -14,7 +14,7 @@
 # REPORT_PY is enough here: `demo_seed subset` is stdlib-only, so the manifest can be derived in
 # CI and in a checkout without backend/venv.
 
-VISUAL_SEED_CORPUS="${VISUAL_SEED_CORPUS:-$REPO_ROOT/scripts/e2e/visual-seed-corpus.json}"
+VISUAL_SEED_CORPUS="${VISUAL_SEED_CORPUS:-$REPO_ROOT/scripts/test/e2e/visual-seed-corpus.json}"
 #: The account the capture logs in as (test_visual_regression.py reads the same E2E_ADMIN_*
 #: variables, defaulting to the dev stack's seeded admin); the slice is imported into it.
 VISUAL_SEED_EMAIL="${E2E_ADMIN_EMAIL:-admin@example.com}"

@@ -18,7 +18,7 @@
 # Defaults: the AMI test split (16 meetings, CC BY 4.0) from /mnt/nas/datasets/speech, clip
 # lengths 3,5,8,12 s, 5 clips per speaker and length. Never GPU 0 (OT_FORBIDDEN_GPUS, default 0);
 # CUDA_DEVICE_ORDER=PCI_BUS_ID so --gpu is nvidia-smi's index. Models: the manifest's `diar` set
-# under MODEL_CACHE_DIR, as scripts/run-diarization-gpu-tests.sh resolves it.
+# under MODEL_CACHE_DIR, as scripts/test/run-diarization-gpu-tests.sh resolves it.
 #
 # Exit codes: 0 both runs finished; 1 a run failed; 2 bad input or a refused card.
 

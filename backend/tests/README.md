@@ -19,25 +19,25 @@ source venv/bin/activate
 pytest
 
 # Or capture the run once and re-read it without re-running (full suite, no e2e)
-../scripts/run-backend-tests.sh
-../scripts/run-backend-tests.sh --summary     # re-report the LAST run; runs no tests
-../scripts/run-backend-tests.sh --failures
+../scripts/test/run-backend-tests.sh
+../scripts/test/run-backend-tests.sh --summary     # re-report the LAST run; runs no tests
+../scripts/test/run-backend-tests.sh --failures
 ```
 
 Run `pytest` from `backend/` so `pyproject.toml` is the rootdir config. The `e2e/` suite has its
-own `pytest.ini` and is run through `scripts/e2e/` (see [e2e/README.md](e2e/README.md)).
+own `pytest.ini` and is run through `scripts/test/e2e/` (see [e2e/README.md](e2e/README.md)).
 
 ## The test gates
 
 | Command | What it runs |
 |---------|--------------|
-| `./scripts/run-integration-tests.sh` | **The pre-merge gate** against the live stack: unit/API suite, the security suites under `FIPS_MODE=true`, `-m integration`, `-m gpu`, model-vs-schema drift, and the dependency-parity, session-lifetime, collection-determinism and mutation-ratchet phases. Flags: `--coverage`, `--e2e-smoke`, `--search-quality`, `--cleanup`, `--skip-gpu`. Exit 4 means a phase reported NOT MEASURED (not a pass). |
-| `./scripts/run-dev-tests.sh --full` | Quick branch check: backend gate, then e2e, then the frontend check, with one consolidated report. `--fast`, `--backend-only`, `--e2e-only`, `--frontend-only` select phases. |
-| `./scripts/run-diarization-gpu-tests.sh` | The engine's real-GPU diarization tests (cargo `--include-ignored` on one idle card, never GPU 0). |
-| `./scripts/e2e/run-e2e.sh`, `./scripts/e2e/run-e2e-smoke.sh` | Playwright suite and a smoke subset. |
+| `./scripts/test/run-integration-tests.sh` | **The pre-merge gate** against the live stack: unit/API suite, the security suites under `FIPS_MODE=true`, `-m integration`, `-m gpu`, model-vs-schema drift, and the dependency-parity, session-lifetime, collection-determinism and mutation-ratchet phases. Flags: `--coverage`, `--e2e-smoke`, `--search-quality`, `--cleanup`, `--skip-gpu`. Exit 4 means a phase reported NOT MEASURED (not a pass). |
+| `./scripts/test/run-dev-tests.sh --full` | Quick branch check: backend gate, then e2e, then the frontend check, with one consolidated report. `--fast`, `--backend-only`, `--e2e-only`, `--frontend-only` select phases. |
+| `./scripts/test/run-diarization-gpu-tests.sh` | The engine's real-GPU diarization tests (cargo `--include-ignored` on one idle card, never GPU 0). |
+| `./scripts/test/e2e/run-e2e.sh`, `./scripts/test/e2e/run-e2e-smoke.sh` | Playwright suite and a smoke subset. |
 | GitHub Actions `backend-tests` | A safety net only: fresh Postgres, `requirements.txt` plus `requirements-test.txt`, `SKIP_S3`/`SKIP_OPENSEARCH` forced on. |
 
-`scripts/test-matrix.sh` is the separate, exhaustive deployment-mode rehearsal run before a
+`scripts/test/test-matrix.sh` is the separate, exhaustive deployment-mode rehearsal run before a
 release, not a development loop.
 
 ## Test Layout
@@ -108,7 +108,7 @@ of trusting a number written here:
 
 ```bash
 rg -n "fail_under" backend/pyproject.toml
-cd backend && pytest --cov=app --cov-report=term-missing        # or: ../scripts/run-integration-tests.sh --coverage
+cd backend && pytest --cov=app --cov-report=term-missing        # or: ../scripts/test/run-integration-tests.sh --coverage
 ```
 
 The floor is a ratchet: raise it when coverage rises, never lower it to make a run pass.
@@ -122,10 +122,10 @@ A test that cannot fail is worse than no test. These keep the suite honest:
 python3 scripts/guards/audit-tests.py backend/tests              # AST detectors; exits 1 on a new finding
 python3 scripts/guards/audit-tests.py --selftest                 # run after touching a detector
 python3 scripts/guards/audit-tests.py --help                     # lists the detector categories
-python3 scripts/analyze-test-timing.py <junit.xml>        # barriers / slow tail
+python3 scripts/test/analyze-test-timing.py <junit.xml>        # barriers / slow tail
 python3 scripts/audit-route-coverage.py                   # API routes no test references
 cd frontend && npm run test:audit && npm run test:audit:selftest   # the vitest sibling
-./scripts/run-mutation-tests.sh --module spans            # opt-in mutation testing, never in CI
+./scripts/test/run-mutation-tests.sh --module spans            # opt-in mutation testing, never in CI
 ```
 
 The pytest auditor is a pre-commit hook and runs in the `backend-tests` CI job. Findings are

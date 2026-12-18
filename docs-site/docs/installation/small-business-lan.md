@@ -153,7 +153,7 @@ that HTTPS port, not to 443.
 
 ## Check the install from a phone or laptop
 
-`scripts/test-lan-install.sh` checks the install from the **client's** side of the network. Run it
+`scripts/test/test-lan-install.sh` checks the install from the **client's** side of the network. Run it
 on a laptop on the same network as the server (not on the server: there every port answers). It
 is read-only and never signs in. It needs `bash`, `curl` and `openssl`.
 
@@ -161,8 +161,8 @@ is read-only and never signs in. It needs `bash`, `curl` and `openssl`.
 2. Run it with the address you will really use (name and IP are separate runs):
 
    ```bash
-   scripts/test-lan-install.sh --host opentranscribe.local --ca ./ca.crt
-   scripts/test-lan-install.sh --host 192.168.1.50 --ca ./ca.crt --expect-untrusted
+   scripts/test/test-lan-install.sh --host opentranscribe.local --ca ./ca.crt
+   scripts/test/test-lan-install.sh --host 192.168.1.50 --ca ./ca.crt --expect-untrusted
    ```
 
    Add `--https-port 8443` if you changed `NGINX_HTTPS_PORT`.

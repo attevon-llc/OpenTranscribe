@@ -124,8 +124,8 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   image. `lite` is in it as of #680. **The platform table's key set must EQUAL
   that list** — `assert_platform_table_matches_scan_components` checks it on every run, because
   a component in one table and not the other is either unscanned or built with an empty platform
-  list. Guarded by `scripts/tests/test-scan-not-a-pass.sh` (prints its own pass count) and
-  `scripts/tests/test-publish-platforms.sh` (25 sections, each with an observed red state —
+  list. Guarded by `scripts/test/selftests/test-scan-not-a-pass.sh` (prints its own pass count) and
+  `scripts/test/selftests/test-publish-platforms.sh` (25 sections, each with an observed red state —
   it prints its own assertion count, don't transcribe one here),
   both offline, both wired as pre-commit hooks.
   ⚠️ `test-scan-not-a-pass.sh` uses **`bogus`** as its "unknown component" placeholder. It used

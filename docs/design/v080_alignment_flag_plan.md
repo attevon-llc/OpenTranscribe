@@ -278,5 +278,5 @@ Otherwise the flag ships OFF and the report says by how much it missed.
 
 ## 11. Pending wave runs (not run in the lane)
 
-Full backend unit suite, `scripts/run-integration-tests.sh`, e2e, `--all-files` pre-commit and
+Full backend unit suite, `scripts/test/run-integration-tests.sh`, e2e, `--all-files` pre-commit and
 pre-push, the engine workspace test sweep, the engine image build with the new crate.

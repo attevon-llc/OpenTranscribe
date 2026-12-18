@@ -349,9 +349,9 @@ Tests run against the **live dev stack** (real PostgreSQL on `localhost:5176`, M
 ### Test Suite
 ```bash
 # Whole backend suite (no e2e); keeps the log and JUnit XML so results can be re-read without re-running
-./scripts/run-backend-tests.sh
-./scripts/run-backend-tests.sh tests/unit      # a subset (path relative to backend/)
-./scripts/run-backend-tests.sh --summary       # re-report the last run
+./scripts/test/run-backend-tests.sh
+./scripts/test/run-backend-tests.sh tests/unit      # a subset (path relative to backend/)
+./scripts/test/run-backend-tests.sh --summary       # re-report the last run
 
 # Direct pytest from the host venv (parallelism, timeout and marker filters come from pyproject addopts)
 cd backend && source venv/bin/activate
@@ -360,10 +360,10 @@ pytest tests/api/endpoints/test_auth_comprehensive.py -v
 pytest --cov=app tests/ --ignore=tests/e2e
 
 # Pre-merge gate (unit/API + security suites + integration-marked tests)
-./scripts/run-integration-tests.sh
+./scripts/test/run-integration-tests.sh
 
 # E2E (Playwright; requires the dev stack)
-./scripts/e2e/run-e2e.sh
+./scripts/test/e2e/run-e2e.sh
 ```
 
 ### Test Structure
@@ -501,7 +501,7 @@ OpenTranscribe backend follows Docker security best practices:
 ./opentr.sh reset dev           # Reset database (deletes data)
 
 # Testing
-./scripts/run-backend-tests.sh  # Run the backend suite
+./scripts/test/run-backend-tests.sh  # Run the backend suite
 ```
 
 ---

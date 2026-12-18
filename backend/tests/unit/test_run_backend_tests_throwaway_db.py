@@ -65,7 +65,7 @@ def fake_repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     (root / "scripts" / "lib").mkdir(parents=True)
     for rel in (
-        "scripts/run-backend-tests.sh",
+        "scripts/test/run-backend-tests.sh",
         "scripts/lib/throwaway-pg.sh",
         "scripts/lib/stock-port-owners.sh",
     ):
@@ -124,7 +124,9 @@ def _start(root: Path, *args: str, **env: str) -> subprocess.Popen[str]:
     }
     full.pop("OT_TEST_PYTHON", None)
     return subprocess.Popen(  # fixed argv; bash from PATH, script under tmp_path
-        with_default_sigint(["bash", str(root / "scripts" / "run-backend-tests.sh"), *args]),
+        with_default_sigint(
+            ["bash", str(root / "scripts" / "test" / "run-backend-tests.sh"), *args]
+        ),
         env=full,
         cwd=root,
         text=True,
@@ -417,7 +419,7 @@ def test_a_worktree_without_a_venv_borrows_the_main_checkouts(fake_repo: Path) -
         [*git, "worktree", "add", "-q", str(wt), "-b", "wt-branch"], check=True
     )  # fixed argv; git from PATH on a tmp repo
     for rel in (
-        "scripts/run-backend-tests.sh",
+        "scripts/test/run-backend-tests.sh",
         "scripts/lib/throwaway-pg.sh",
         "scripts/lib/stock-port-owners.sh",
     ):

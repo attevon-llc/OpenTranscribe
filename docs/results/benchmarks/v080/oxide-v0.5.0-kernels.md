@@ -70,7 +70,7 @@ leg passed, so the old toolchain was not re-run as a control.
 | nn kernel legs | `OT_NN_REQUIRE_GPU=1 cargo test -p ot-nn --features kernels --test kernels_gpu` | 1 passed |
 | encoders against their oracles | `OT_ENCODER_REQUIRE_GPU=1 cargo test -p ot-encoder --features kernels --test device_gpu` (with `OT_ENCODER_REAL_DIR`, `OT_ENCODER_RELPOS_DIR`) | 9 passed |
 | GLiNER-PII spans | `OT_ENCODER_REQUIRE_GPU=1 cargo test --release -p ot-encoder --features kernels --test span_gpu` (with `OT_GLINER_REFS_DIR`, `MODEL_PARITY_WORK`) | 3 passed |
-| diarization gate | `scripts/run-diarization-gpu-tests.sh --gpu 1` (real_device, models_cuda, models_cpu) | 3, 6 and 8 passed |
+| diarization gate | `scripts/test/run-diarization-gpu-tests.sh --gpu 1` (real_device, models_cuda, models_cpu) | 3, 6 and 8 passed |
 
 ## PTX size per variant
 

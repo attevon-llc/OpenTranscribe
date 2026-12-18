@@ -210,22 +210,22 @@ Manual frontend check: `./scripts/dev/frontend-check.sh [--no-claude] [--check-o
 **Local-first.** GitHub Actions runs the unit/API suite (`backend-tests` job, fresh Postgres + `backend/requirements.txt` plus `backend/requirements-test.txt`) and vitest as a safety net; the COMPLETE suite needs the live stack and runs locally:
 
 ```bash
-./scripts/run-integration-tests.sh        # THE pre-merge gate: unit/API suite, the
+./scripts/test/run-integration-tests.sh        # THE pre-merge gate: unit/API suite, the
                                           # security suites re-run under FIPS_MODE=true,
                                           # integration + gpu marked tests, schema drift
                                           # flags: --coverage --e2e-smoke --cleanup (+ more: see its header)
 ```
 
-**Testing from a git worktree without the dev stack:** `scripts/run-backend-tests.sh --throwaway-db <pytest args>` starts a throwaway Postgres on a free port, migrates it with that worktree's own alembic, and removes it on every exit (`backend/tests/notes/db-tests-without-stack.md`).
+**Testing from a git worktree without the dev stack:** `scripts/test/run-backend-tests.sh --throwaway-db <pytest args>` starts a throwaway Postgres on a free port, migrates it with that worktree's own alembic, and removes it on every exit (`backend/tests/notes/db-tests-without-stack.md`).
 
 For a quick "does my current branch work" check during normal development — backend gate + e2e
-+ frontend check, chained, one consolidated report — use `./scripts/run-dev-tests.sh --full`
++ frontend check, chained, one consolidated report — use `./scripts/test/run-dev-tests.sh --full`
 (or `--fast` for a smoke-e2e variant, `--backend-only`/`--e2e-only`/`--frontend-only` for a
 single phase; mode flags compose). It auto-starts/stops whatever auth/LLM test overlays the
 requested phase needs (mock-LLM, Keycloak, LDAP) and reconciles the DB config it flips back on
 exit — `--all-overlays`/`--with-gpu-scale`/`--no-overlays`/`--list-overlays`/`--dry-run` control
 this; see `scripts/notes/dev-test-gate.md` for the full flag table. This is **not** the same job as
-`scripts/test-matrix.sh` (the exhaustive deployment-mode rehearsal across
+`scripts/test/test-matrix.sh` (the exhaustive deployment-mode rehearsal across
 dev/prod/lite/PKI/GPU-scale/fresh-install/upgrade, run before cutting a release, not during
 ordinary development).
 
@@ -233,11 +233,11 @@ MinIO/OpenSearch-backed tests **auto-enable** when the dev stack is reachable (c
 
 ### Four tools that keep the suite honest (issue #431)
 
-A test that cannot fail is worse than no test. `python3 scripts/guards/audit-tests.py backend/tests` (21 AST detectors, exits 1 on new offenders), `cd frontend && npm run test:audit`, `python3 scripts/analyze-test-timing.py <junit.xml>`, and the opt-in `./scripts/run-mutation-tests.sh --module <m>`. Allowlists are keyed `<file>::<test>::<category>` with a written reason; never loosen a test to kill a mutant. Detail and the measured lessons: `scripts/guards/audit_tests/CLAUDE.md` (root text moved intact to its end).
+A test that cannot fail is worse than no test. `python3 scripts/guards/audit-tests.py backend/tests` (21 AST detectors, exits 1 on new offenders), `cd frontend && npm run test:audit`, `python3 scripts/test/analyze-test-timing.py <junit.xml>`, and the opt-in `./scripts/test/run-mutation-tests.sh --module <m>`. Allowlists are keyed `<file>::<test>::<category>` with a written reason; never loosen a test to kill a mutant. Detail and the measured lessons: `scripts/guards/audit_tests/CLAUDE.md` (root text moved intact to its end).
 
 ### E2E (pytest + Playwright)
 
-`./scripts/e2e/run-e2e.sh` (full, headless), `run-e2e-smoke.sh`, `DISPLAY=:11 pytest backend/tests/e2e/ -v --headed`. **E2E suites must never persist changes to dev data**; negative login tests use a nonexistent account, never wrong passwords for `admin@example.com`. Fixtures, markers, auth-vs-testing rules and the `RUN_*` gates: `backend/tests/CLAUDE.md`, `backend/tests/e2e/CLAUDE.md` (root text moved intact to its end).
+`./scripts/test/e2e/run-e2e.sh` (full, headless), `run-e2e-smoke.sh`, `DISPLAY=:11 pytest backend/tests/e2e/ -v --headed`. **E2E suites must never persist changes to dev data**; negative login tests use a nonexistent account, never wrong passwords for `admin@example.com`. Fixtures, markers, auth-vs-testing rules and the `RUN_*` gates: `backend/tests/CLAUDE.md`, `backend/tests/e2e/CLAUDE.md` (root text moved intact to its end).
 
 ### Browser automation (interactive debugging)
 

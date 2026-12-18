@@ -155,8 +155,8 @@ def test_the_scan_finds_the_known_callers() -> None:
         f"bulk-processing-cheatsheet.sh), found {len(sites)} — the scan is not scanning"
     )
     relative_paths = {key.split(":", 1)[0] for key in sites}
-    assert "scripts/gpu-scale-smoke.sh" in relative_paths, (
-        "the scan no longer finds scripts/gpu-scale-smoke.sh's own /api/workers call — "
+    assert "scripts/test/gpu-scale-smoke.sh" in relative_paths, (
+        "the scan no longer finds scripts/test/gpu-scale-smoke.sh's own /api/workers call — "
         "either the file moved or the regex broke"
     )
     assert "scripts/dev/bulk-processing-cheatsheet.sh" in relative_paths, (

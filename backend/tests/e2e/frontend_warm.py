@@ -5,7 +5,7 @@ need it and, for a while, each carried its own copy — one correct, one not:
 
   * ``backend/tests/e2e/conftest.py``'s ``_warm_frontend_module_graph`` (session
     preflight), and
-  * ``scripts/run-dev-tests.sh``'s quiesce step (before the browser suite).
+  * ``scripts/test/run-dev-tests.sh``'s quiesce step (before the browser suite).
 
 ⚠️ **Why the obvious pattern is wrong.** SvelteKit references its client entry from
 an **inline** script, not from ``<script src="..." type="module">``. A probe matching

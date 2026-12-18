@@ -212,7 +212,7 @@ def test_stage_uses_the_lib_and_never_probes_the_dev_stack() -> None:
 
 def test_dev_tests_probe_the_offset_ports_not_the_stock_ones() -> None:
     """A fresh stack lives on offset ports; a hard-coded :5174 probe reports it unreachable."""
-    text = (REPO_ROOT / "scripts" / "run-dev-tests.sh").read_text(encoding="utf-8")
+    text = (REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh").read_text(encoding="utf-8")
     probes = [ln for ln in text.splitlines() if re.search(r'curl -sf "?http://localhost:', ln)]
     assert probes, "run-dev-tests.sh no longer probes the stack"
     for ln in probes:
@@ -349,7 +349,7 @@ def test_opensearch_check_names_each_way_it_can_be_unusable(tmp_path: Path) -> N
 
 def test_competitor_check_sees_other_gates_and_other_fresh_stacks(tmp_path: Path) -> None:
     quiet_ps = 'echo "    1     0 /sbin/init"'
-    busy_ps = 'echo "  4242     1 /bin/bash ./scripts/run-dev-tests.sh --full"'
+    busy_ps = 'echo "  4242     1 /bin/bash ./scripts/test/run-dev-tests.sh --full"'
     docker_none = "true"
     docker_ours = "echo otfresh-rel-x; echo transcribe-app"
     docker_other = "echo otfresh-rel-x; echo otfresh-v061gate"
@@ -582,8 +582,8 @@ def test_competitor_check_lets_build_and_scan_run_beside_test_but_not_other_gate
     for rival in (
         "/bin/bash ./scripts/release.sh test 0.6.1",
         "/bin/bash ./scripts/release.sh rehearse 0.6.1 --yes",
-        "/bin/bash ./scripts/run-dev-tests.sh --full",
-        "/bin/bash ./scripts/run-integration-tests.sh",
+        "/bin/bash ./scripts/test/run-dev-tests.sh --full",
+        "/bin/bash ./scripts/test/run-integration-tests.sh",
         "/bin/bash scripts/release/65-rehearse.sh 0.6.1",
         "/bin/bash ./scripts/release.sh run 0.6.1",
     ):

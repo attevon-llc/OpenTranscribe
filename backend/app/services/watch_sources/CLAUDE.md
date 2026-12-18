@@ -6,7 +6,7 @@ Poll a local mounted folder, an S3-compatible bucket (boto3), or an SMB/CIFS sha
 (smbprotocol) and auto-import + transcribe new media through the same tail a manual upload
 uses. Run with `./opentr.sh start dev --with-watch` (mounts `WATCH_HOST_PATH`, default
 `./watch`, at `/watch`; sets container `WATCH_FOLDER_PATH=/watch`); `--with-smb-test` starts a
-Samba test share. Seed data: `bash scripts/setup-watch-source-test-data.sh ./watch`.
+Samba test share. Seed data: `bash scripts/test/setup-watch-source-test-data.sh ./watch`.
 
 ## Key files
 
@@ -82,7 +82,7 @@ Samba test share. Seed data: `bash scripts/setup-watch-source-test-data.sh ./wat
 - Tests: `tests/unit/test_watch_multipart_detection.py`,
   `tests/unit/test_watch_fs_event_detection.py`, `tests/unit/test_watch_fs_event_supervisor.py`,
   `tests/api/test_watch_sources_endpoints.py`, `tests/e2e/test_watch_sources_e2e.py`; live
-  in-container run `./scripts/test-watch-e2e.sh`.
+  in-container run `./scripts/test/test-watch-e2e.sh`.
 
 ## Gotchas
 

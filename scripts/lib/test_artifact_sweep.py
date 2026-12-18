@@ -20,7 +20,7 @@ Safety model, in the order it is applied to every name:
    heuristic: an unregistered leftover is reported by nobody, and the fix is to register it
    (``unit/test_test_artifact_sweep.py`` fails when a fixture mints an unregistered name).
 3. **Not possibly live.** Anything created at or after the liveness cutoff (the start of the
-   oldest live test run, see ``scripts/testrun-registry.sh``) minus a grace window is left
+   oldest live test run, see ``scripts/test/testrun-registry.sh``) minus a grace window is left
    alone; a database with any open connection is left alone.
 4. **Tiers.** Tier A (``--execute-unambiguous``) is a registered shape whose content cannot
    matter: an EMPTY index, a uniquified test database or bucket, a test tmp tree. Tier B
@@ -388,7 +388,7 @@ TEST_TMP_SPECS: list[ArtifactSpec] = [
         'integration-scratch',
         r'ot-integration-scratch\.[A-Za-z0-9]{6}',
         TIER_A,
-        'scripts/run-integration-tests.sh',
+        'scripts/test/run-integration-tests.sh',
     ),
 ]
 

@@ -302,7 +302,7 @@ services:
       - "${DOCS_PORT:-5183}:8080"
 
   # The engine runs at most playback.max_sessions transcode jobs across every viewer (2 in
-  # production, sized for a small server). scripts/e2e/run-e2e.sh runs E2E_WORKERS (3) pytest-xdist
+  # production, sized for a small server). scripts/test/e2e/run-e2e.sh runs E2E_WORKERS (3) pytest-xdist
   # workers at once and each can hold a playback session, so the default left the third without a
   # slot (playback_busy). One slot per worker; keep this default equal to run-e2e.sh's
   # (test_dev_engine_playback_slots.py checks it). Export OT_ENGINE_PLAYBACK_MAX_SESSIONS when

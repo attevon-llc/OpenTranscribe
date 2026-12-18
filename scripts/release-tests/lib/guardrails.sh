@@ -87,7 +87,7 @@ gr_colliding_container_names() {
     comm -12 <(printf '%s\n' "$wanted") <(printf '%s\n' "$existing" | sort -u)
 }
 # An operator declining a confirmation is NOT a gate failure, and the difference is the shared
-# exit-code contract scripts/release.sh and scripts/test-matrix.sh both publish: 0 pass, 1 gate
+# exit-code contract scripts/release.sh and scripts/test/test-matrix.sh both publish: 0 pass, 1 gate
 # failed, 2 misuse, 3 precondition unmet, 4 OPERATOR ABORT. The confirmation gate used to
 # gr_die (exit 1), so declining the `I UNDERSTAND` prompt was reported all the way up as a
 # failed rehearsal — a matrix leg 3 FAIL that nothing had actually tested.

@@ -27,7 +27,7 @@
 #     sweeping yet; set it to 1 once the run is about to touch the stack, so a --dry-run or a
 #     failed precondition does not sweep.
 
-# shellcheck source=scripts/testrun-registry.sh
+# shellcheck source=scripts/test/testrun-registry.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/testrun-registry.sh"
 
 TDS_PYTHON=""

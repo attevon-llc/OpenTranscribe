@@ -26,7 +26,7 @@ Every database here is a private scratch database (``tests/unit/_migration_scrat
 test-cleanup`` if a run dies). Its schema changes lock nothing any other worker uses, so the
 tests carry no ``ddl_exclusive`` (``tests/notes/ddl-isolation-lock.md``; the marker acts only
 through ``db_session``, which these tests do not take). Run them on their own server with
-``scripts/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration``.
+``scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration``.
 
 The released dumps are ``pg_dump --schema-only --no-owner --no-privileges`` of a throwaway
 Postgres migrated by each tag's own Alembic, plus the one ``alembic_version`` row. They are

@@ -2,13 +2,13 @@
 # OpenTranscribe Backend — GATE image (issue #577)
 #
 # A layer over the production image that adds pytest and the host tooling the backend suite
-# drives (git, docker CLI, jq, shellcheck, ...), so scripts/run-integration-tests.sh can run
+# drives (git, docker CLI, jq, shellcheck, ...), so scripts/test/run-integration-tests.sh can run
 # EVERY backend pytest phase on the shipped Python, packages and ffmpeg. Build it with
 # scripts/lib/gate-container.sh (opentranscribe-backend-test:gate-<base tag>; never published):
 #
 #     docker build -f backend/Dockerfile.test --target gate -t opentranscribe-backend-test:gate backend/
 #
-# The v0.8.0 engine's GPU diarization tests are cargo tests (scripts/run-diarization-gpu-tests.sh);
+# The v0.8.0 engine's GPU diarization tests are cargo tests (scripts/test/run-diarization-gpu-tests.sh);
 # nothing builds a GPU test image from this file any more.
 #
 # -----------------------------------------------------------------------------
@@ -162,7 +162,7 @@ RUN grep -E '^(identify|ruff|mypy|mypy-extensions|vulture|grpcio-tools|python-sl
     && python -m pip install --user --no-cache-dir --no-warn-script-location -r /tmp/gate-pins.txt \
     && rm /tmp/requirements-dev.txt /tmp/gate-pins.txt
 
-# scripts/dev/lane-check.sh and scripts/rerun-failed.sh default to backend/venv/bin/python, a host
+# scripts/dev/lane-check.sh and scripts/test/rerun-failed.sh default to backend/venv/bin/python, a host
 # venv whose interpreter (/usr/bin/python3.12) does not exist in here; their tests run them for
 # real. Both scripts document an override for exactly this, and in the gate the image's own
 # interpreter (with the pins above) is the venv's counterpart.

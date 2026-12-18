@@ -8,7 +8,7 @@
 survivor_locations() {
     local key=$1 log=$2
     echo "=== OT-MUTATION-SURVIVOR-LOCATIONS key=$key (mutant<TAB>file:line<TAB>mutated line) ==="
-    python3 "$SCRIPT_DIR/lib/mutation_survivor_lines.py" --backend "$BACKEND" --log "$log" \
+    python3 "$SCRIPT_DIR/../lib/mutation_survivor_lines.py" --backend "$BACKEND" --log "$log" \
         --module-path "${MODULE_PATH[$key]}"
 }
 

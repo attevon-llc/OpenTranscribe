@@ -1,4 +1,4 @@
-"""Real crash-simulation proof for ``scripts/testrun-registry.sh`` + the liveness probe
+"""Real crash-simulation proof for ``scripts/test/testrun-registry.sh`` + the liveness probe
 in ``scripts/dev/cleanup-test-data.py`` (issue #629).
 
 The whole safety argument for the flock-liveness marker scheme is "the kernel releases
@@ -27,7 +27,7 @@ from types import ModuleType
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_REGISTRY_SCRIPT = _REPO_ROOT / "scripts" / "testrun-registry.sh"
+_REGISTRY_SCRIPT = _REPO_ROOT / "scripts" / "test" / "testrun-registry.sh"
 _CLEANUP_DATA_SCRIPT = _REPO_ROOT / "scripts" / "dev" / "cleanup-test-data.py"
 
 

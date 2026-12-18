@@ -17,7 +17,7 @@ Run:
     DISPLAY=:13 pytest backend/tests/e2e/test_mfa.py -v --headed
 
 Automated run (via master script):
-    ./scripts/run-auth-e2e.sh --skip-ldap --skip-pki
+    ./scripts/test/run-auth-e2e.sh --skip-ldap --skip-pki
 """
 
 import uuid

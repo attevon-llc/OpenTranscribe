@@ -7,7 +7,7 @@ is not reported as an internal error (issue #431). Neither branch had a test, so
 dropping the re-raise, leaking the exception text, or losing the failure audit
 record on either path would have passed the suite.
 
-Run: ``../scripts/run-backend-tests.sh --throwaway-db tests/api/endpoints/test_auth_config_error_branches.py``
+Run: ``../scripts/test/run-backend-tests.sh --throwaway-db tests/api/endpoints/test_auth_config_error_branches.py``
 """
 
 from __future__ import annotations

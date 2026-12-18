@@ -95,14 +95,14 @@ _verify_survivor_locked() {
     # offset (the function already starts at column 0), which is why this went unnoticed
     # until the first `--verify` of a class-method mutant: the context block was searched
     # for at the wrong indentation and matched nowhere. Root-caused and fixed in
-    # scripts/mutation-verify-apply.py (issue #459) -- read that file's docstring, not a
+    # scripts/test/mutation-verify-apply.py (issue #459) -- read that file's docstring, not a
     # copy inlined here, so the two never drift.
     mut_func="${mutant##*.}"
     mut_func="${mut_func%%__mutmut_*}"
     mut_func="${mut_func#x}"
     out=$("$VENV_BIN/mutmut" show "$mutant" 2>/dev/null | MUT_TARGET="$BACKEND/$path" \
         MUT_FUNC="$mut_func" \
-        "$VENV_BIN/python" "$REPO_ROOT/scripts/mutation-verify-apply.py")
+        "$VENV_BIN/python" "$REPO_ROOT/scripts/test/mutation-verify-apply.py")
 
     case "$out" in
         APPLIED) : ;;

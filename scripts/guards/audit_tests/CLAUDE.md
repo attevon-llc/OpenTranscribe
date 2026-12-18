@@ -180,7 +180,7 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/guards/audit-tests.
     # in each worktree: its OWN --fresh deployment (own Postgres/Redis, own ports) —
     ./opentr.sh start dev --fresh "mutate-$m" --port-offset <unique-per-run>
     # then, inside that worktree, against ITS OWN stack:
-    ./scripts/run-mutation-tests.sh --fresh "mutate-$m" --module "$m"   # resolves that stack (ports included)
+    ./scripts/test/run-mutation-tests.sh --fresh "mutate-$m" --module "$m"   # resolves that stack (ports included)
     ```
 
     ⚠️ **`-n0` still applies WITHIN each run — the parallelism is ACROSS runs, never inside
@@ -199,7 +199,7 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/guards/audit-tests.
 
     ```bash
     cp .claude/worktrees/mutate-$m/.mutation/$m.{log,meta,testhash} .mutation/
-    ./scripts/run-mutation-tests.sh --check-baseline      # must print "✓ holding at N"
+    ./scripts/test/run-mutation-tests.sh --check-baseline      # must print "✓ holding at N"
     ```
 
     Measured 2026-09-12: with the rows merged but the sidecars left behind, the gate still said
@@ -256,8 +256,8 @@ no test referenced.
 python3 scripts/guards/audit-tests.py backend/tests        # 21 AST detectors, exits 1 on new offenders
 cd frontend && npm run test:audit                   # the vitest sibling, 10 detectors
 npm run test:audit:selftest                         #   ...and ITS self-test (prints its case count; 32 when last counted)
-python3 scripts/analyze-test-timing.py <junit.xml> [--baseline baseline.xml]
-./scripts/run-mutation-tests.sh --module spans      # opt-in, never in the gate or CI
+python3 scripts/test/analyze-test-timing.py <junit.xml> [--baseline baseline.xml]
+./scripts/test/run-mutation-tests.sh --module spans      # opt-in, never in the gate or CI
 ```
 
 - **The auditors are allowlist-gated**, keyed `<file>::<test>::<category>` with a mandatory
@@ -276,7 +276,7 @@ python3 scripts/analyze-test-timing.py <junit.xml> [--baseline baseline.xml]
   measurement cycles on the Redis-retry bug; `python -m cProfile -o out.prof -m pytest <test>`
   found it in one.
 
-Current (measured 2026-09-12 via `./scripts/run-integration-tests.sh`'s unit/API phase, under
+Current (measured 2026-09-12 via `./scripts/test/run-integration-tests.sh`'s unit/API phase, under
 load — quote the command, not the number, if you are unsure): backend
 **14,746 passed / 79 skipped** in that phase. A prior entry here read 12,882/148 (2026-09-05);
 that is not this run under-reporting, it is the same rot this section warns about — re-derive,
@@ -285,7 +285,7 @@ lists ~20,200 test ids across all markers, so the 14,746 above predates ~6 weeks
 count of the unit/API phase itself was not re-run.)
 
 **These numbers rot — re-derive rather than trust them.** Prior values in this file have been
-wrong by over a thousand tests when checked. `./scripts/run-backend-tests.sh --summary` and
+wrong by over a thousand tests when checked. `./scripts/test/run-backend-tests.sh --summary` and
 `cd frontend && npm run test` answer in seconds. The root `baseline.xml` referenced by
 `analyze-test-timing.py --baseline` is gitignored and untracked: a fresh worktree has none, and
 the main checkout may hold a stale local copy (an Aug-11, 5,473-test artifact was still there on

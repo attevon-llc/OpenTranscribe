@@ -229,7 +229,7 @@ docstring. Per root CLAUDE.md, don't leave two paths doing one job.
 3. 4.3 migration + model indexes + migration test; then 4.5; then 4.6 only if needed.
 4. 4.7 deletion.
 5. Docs + CHANGELOG (section 7).
-6. Gates: `./scripts/run-integration-tests.sh` (includes schema drift), then
+6. Gates: `./scripts/test/run-integration-tests.sh` (includes schema drift), then
    `scripts/dev/safe-precommit.sh run --all-files` and `... --hook-stage pre-push`. One writer commits.
 Suggested commits: `fix(storage): key URL-import thumbnails per media file`,
 `fix(speakers): give each avatar upload its own key and swap under a row lock`,

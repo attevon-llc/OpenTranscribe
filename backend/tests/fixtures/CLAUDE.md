@@ -71,7 +71,7 @@ the patch, persistence fails on a foreign key that is perfectly valid in product
 
 ## Mock LLM provider (no GPU, no API key)
 
-`scripts/mock-llm-server.py` is a real OpenAI-compatible server that cans only
+`scripts/test/mock-llm-server.py` is a real OpenAI-compatible server that cans only
 token generation. Everything else stays real — retrieval, redaction masking,
 citation assembly, SSE parsing, usage recording — which is why it is preferred
 over monkeypatching `LLMService`: a patched client proves the mock behaves, not
@@ -124,7 +124,7 @@ either value and pin the exact one in your own suite.
 
 ## Mock cloud ASR provider (no GPU, no vendor account)
 
-`scripts/mock-asr-server.py` is a stdlib Gladia API v2 stand-in
+`scripts/test/mock-asr-server.py` is a stdlib Gladia API v2 stand-in
 (`GET /v2/live`, `POST /v2/upload`, `POST /v2/transcription`,
 `GET /v2/transcription/<id>`). Only the returned transcript is canned — upload
 validates real RIFF/WAVE structure, and the submitted diarization/language/

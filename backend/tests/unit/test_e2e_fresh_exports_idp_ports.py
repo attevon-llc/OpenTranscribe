@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-RUNNER = REPO / "scripts" / "e2e" / "run-e2e.sh"
+RUNNER = REPO / "scripts" / "test" / "e2e" / "run-e2e.sh"
 LDAP_E2E = REPO / "backend" / "tests" / "e2e" / "test_ldap_oidc.py"
 
 

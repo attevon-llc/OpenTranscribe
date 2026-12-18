@@ -205,7 +205,7 @@ cd ../frontend && npm install && npm run dev
 ```
 
 - **Pre-commit gates** (`scripts/dev/safe-precommit.sh run --all-files`, plus `--hook-stage pre-push`) run the same checks as CI. Never bypass them.
-- **Tests** are local-first: `./scripts/run-integration-tests.sh` is the pre-merge gate against the live stack; `./scripts/run-dev-tests.sh` chains backend, e2e and frontend checks; `./scripts/e2e/run-e2e.sh` runs the browser suite. See [Testing](docs-site/docs/developer-guide/testing.md).
+- **Tests** are local-first: `./scripts/test/run-integration-tests.sh` is the pre-merge gate against the live stack; `./scripts/test/run-dev-tests.sh` chains backend, e2e and frontend checks; `./scripts/test/e2e/run-e2e.sh` runs the browser suite. See [Testing](docs-site/docs/developer-guide/testing.md).
 - **Engine:** the Rust workspace lives in `engine/`; see [engine/README.md](engine/README.md).
 - **Releases** run through `./scripts/release.sh` only: [Releasing](docs-site/docs/developer-guide/releasing.md).
 - **Contributing:** [CONTRIBUTING.md](docs/CONTRIBUTING.md). Each directory with a `CLAUDE.md` documents its own conventions.

@@ -23,7 +23,7 @@ Safety posture:
 
 Deliberately **no** ``RUN_*`` env-var gate — this repo has been burned before by a stale gate
 hiding a real test (issue #431: 240 security tests gated off behind stale env vars).
-``scripts/run-integration-tests.sh`` already globs ``tests/integration/``, so this needs no
+``scripts/test/run-integration-tests.sh`` already globs ``tests/integration/``, so this needs no
 harness change; it only needs Docker, which the module-level ``skipif`` checks for.
 
 Run directly: ``cd backend && PYTHONPATH=. pytest -m integration

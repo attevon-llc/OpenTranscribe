@@ -112,7 +112,7 @@ ORPHAN_PATTERNS_UNAMBIGUOUS = [
     # integration/test_reindex_on_mutation_666.py's real_db owner (and, through the owner
     # sweep in cleanup-test-data.py, its reindex666-<hex8>.wav file). Issue #1195.
     'reindex666-%@example.invalid',
-    # scripts/test-fedramp.sh registers one account per run and never deletes it.
+    # scripts/test/test-fedramp.sh registers one account per run and never deletes it.
     'fedramp-e2e-%@example.com',
 ]
 

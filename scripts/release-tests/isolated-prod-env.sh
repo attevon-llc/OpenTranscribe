@@ -153,7 +153,7 @@ prepare_tree() {
         }
     # frontend/static/fonts is gitignored, so the clone has none and stack_target's
     # asset:frontend-fonts (and the PKI e2e preflight) refuse. Same provisioning as
-    # scripts/e2e/styling-ab.sh: copy the checkout's fonts; fall back to the project's own
+    # scripts/test/e2e/styling-ab.sh: copy the checkout's fonts; fall back to the project's own
     # `npm run setup-fonts`. Never operator state: fonts are public assets.
     if compgen -G "$REPO_ROOT/frontend/static/fonts/*.woff2" >/dev/null; then
         mkdir -p "$tree/frontend/static" &&

@@ -1,6 +1,6 @@
 """One liveness registry for every writer and the sweep (issue #1195).
 
-Three things resolve where live test runs register themselves: ``scripts/testrun-registry.sh``
+Three things resolve where live test runs register themselves: ``scripts/test/testrun-registry.sh``
 (the gate scripts), ``backend/tests/testrun_marker.py`` (every pytest process, via conftest)
 and ``scripts/dev/cleanup-test-data.py`` (the sweep reading them). If any of them disagrees, the
 sweep cannot see a live run and deletes its throwaway stores mid-use — so all three are
@@ -37,7 +37,7 @@ def _bash_dir() -> Path:
         [
             _BASH,
             "-c",
-            f'source "{_REPO_ROOT}/scripts/testrun-registry.sh"; printf %s "$_TESTRUN_REGISTRY_DIR"',
+            f'source "{_REPO_ROOT}/scripts/test/testrun-registry.sh"; printf %s "$_TESTRUN_REGISTRY_DIR"',
         ],
         env=_env_without_override(),
         capture_output=True,

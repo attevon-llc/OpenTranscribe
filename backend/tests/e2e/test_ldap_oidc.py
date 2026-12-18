@@ -64,7 +64,7 @@ pytestmark = [
 # tests/e2e/conftest.py rather than module-level constants: a constant is evaluated at import
 # time, so it can never see `--base-url` / `--backend-url` and a run aimed at an isolated stack
 # silently drove the LIVE stack instead (issue #431). The IdP URLs below are host-published
-# ports: `./scripts/e2e/run-e2e.sh --fresh <name>` exports them with the stack's port offset.
+# ports: `./scripts/test/e2e/run-e2e.sh --fresh <name>` exports them with the stack's port offset.
 LLDAP_URL = os.environ.get("LLDAP_URL", "http://localhost:17170")
 LLDAP_LDAP_PORT = int(os.environ.get("LLDAP_LDAP_PORT", "3890"))
 # What the BACKEND (inside the compose network) uses. The backend refuses plaintext binds and

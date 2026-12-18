@@ -950,7 +950,7 @@ main() {
 
 # Run main function — but only when EXECUTED, not when sourced.
 #
-# Sourcing is how scripts/tests/test-scan-not-a-pass.sh exercises the `all`
+# Sourcing is how scripts/test/selftests/test-scan-not-a-pass.sh exercises the `all`
 # aggregation (the path the release `scan` stage runs) with stubbed scanners:
 # doing it for real needs the three published multi-gigabyte images.
 if [ "${BASH_SOURCE[0]}" = "${0}" ]; then

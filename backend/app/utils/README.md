@@ -157,7 +157,7 @@ In endpoints, validate input and raise `fastapi.HTTPException` (400) directly or
 
 ## 🧪 Testing Utilities
 
-Utility tests live in `backend/tests/unit/` and run with `./scripts/run-backend-tests.sh tests/unit` (see `backend/README.md`). For example:
+Utility tests live in `backend/tests/unit/` and run with `./scripts/test/run-backend-tests.sh tests/unit` (see `backend/README.md`). For example:
 
 ```python
 def test_not_found_error():

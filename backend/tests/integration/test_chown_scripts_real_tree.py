@@ -20,7 +20,7 @@ volume isn't worth the blast radius next to volumes one typo away from the live
 plus the image-GID test below cover what can actually be wrong.
 
 No ``RUN_*`` env-var gate (issue #431: a stale gate has hidden a real test here before).
-``scripts/run-integration-tests.sh`` already globs ``tests/integration/``.
+``scripts/test/run-integration-tests.sh`` already globs ``tests/integration/``.
 """
 
 from __future__ import annotations

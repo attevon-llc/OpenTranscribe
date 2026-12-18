@@ -6,8 +6,8 @@ in ``.github/workflows/pre-commit.yml`` — CI only. ``scripts/dev/frontend-chec
 ``check:i18n``, ``svelte-check`` and (outside ``--check-only``) ``vite build``, and nothing in
 ``.pre-commit-config.yaml`` ran vitest either.
 
-Both local callers pass ``--check-only``: ``scripts/run-dev-tests.sh``'s frontend phase, and
-``scripts/test-matrix.sh``'s leg 1.4. So a green ``run-dev-tests.sh --full`` said nothing
+Both local callers pass ``--check-only``: ``scripts/test/run-dev-tests.sh``'s frontend phase, and
+``scripts/test/test-matrix.sh``'s leg 1.4. So a green ``run-dev-tests.sh --full`` said nothing
 whatsoever about 1,750 frontend tests, and the **pre-release rehearsal was equally blind** —
 a defect could reach a release tag with every local gate green and only the PR's CI job able to
 see it. Measured 2026-09-07 the moment it was wired in: 2 real failures in
@@ -265,7 +265,7 @@ def test_only_the_commit_stage_hook_runs_the_related_subset():
     assert "--related-only" not in entries["frontend-build"], (
         "the push-stage hook is where the full vitest suite and coverage floors run"
     )
-    for caller in ("scripts/run-dev-tests.sh", "scripts/test-matrix.sh"):
+    for caller in ("scripts/test/run-dev-tests.sh", "scripts/test/test-matrix.sh"):
         text = (REPO_ROOT / caller).read_text(encoding="utf-8")
         assert "--related-only" not in text, f"{caller} must run the full frontend suite"
 

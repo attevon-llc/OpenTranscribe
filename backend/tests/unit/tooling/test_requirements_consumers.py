@@ -84,7 +84,7 @@ DEV_PIN_CONSUMERS: dict[str, tuple[str, str]] = {
     "shellcheck-py": ("scripts/guards/check_shell_dead_code.py", "shellcheck"),
     "grpcio-tools": ("scripts/gen-engine-proto.sh", "grpcio-tools=="),
     "mutmut": ("backend/pyproject.toml", "[tool.mutmut]"),
-    "pytest-playwright": ("scripts/e2e/run-e2e.sh", "playwright"),
+    "pytest-playwright": ("scripts/test/e2e/run-e2e.sh", "playwright"),
     "axe-playwright-python": ("backend/tests/e2e/a11y_lib.py", "axe_playwright_python"),
     "pre-commit": ("scripts/dev/safe-precommit.sh", "pre-commit"),
     "nodeenv": ("via", "pre-commit"),
@@ -97,7 +97,7 @@ DEV_PIN_CONSUMERS: dict[str, tuple[str, str]] = {
     "playwright": ("scripts/release/warm_frontend.py", "playwright"),
     "python-slugify": ("backend/tests/e2e/trace_capture.py", "slugify"),
     "nvidia-ml-py": ("scripts/bench_parallel/gpu_telemetry.py", "pynvml"),
-    "pytest-testmon": ("scripts/run-backend-tests.sh", "testmon"),
+    "pytest-testmon": ("scripts/test/run-backend-tests.sh", "testmon"),
 }
 
 _PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?==", re.MULTILINE)

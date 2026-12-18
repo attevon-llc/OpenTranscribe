@@ -504,7 +504,7 @@ class TestGetClientInfoResolvesThroughTrustedProxies:
 # ── MUTKB (#1373): survivors of the first whole-module measurement of lifecycle_gates ──
 #
 # 61 survivors at wave-d 48318538d. The ones below are killed; the rest are EQUIVALENT and
-# listed with their proof in scripts/mutation-baselines.tsv (lifecycle_gates row).
+# listed with their proof in scripts/test/mutation-baselines.tsv (lifecycle_gates row).
 
 
 def _fake_banner_db() -> Any:

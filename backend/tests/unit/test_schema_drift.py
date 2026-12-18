@@ -21,7 +21,7 @@ runtime. Type and index drift is reported by the script but not gated yet.
 
 Gated behind RUN_SCHEMA_DRIFT_TESTS because it needs a live, migrated database —
 the same convention as the other service-dependent suites (see
-scripts/run-integration-tests.sh).
+scripts/test/run-integration-tests.sh).
 """
 
 from __future__ import annotations

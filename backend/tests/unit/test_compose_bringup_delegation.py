@@ -41,8 +41,8 @@ SCRIPTS = REPO_ROOT / "scripts"
 # The choice is per-script and follows who runs the command in real life — see the module
 # docstring. Adding a script here is the point: it is how a new one inherits the rule.
 DELEGATING_SCRIPTS = {
-    "run-auth-e2e.sh": "opentr.sh",
-    "run-dev-tests.sh": "opentr.sh",
+    "test/run-auth-e2e.sh": "opentr.sh",
+    "test/run-dev-tests.sh": "opentr.sh",
     "lib/dev-test-overlays.sh": "opentr.sh",
     "release-tests/test-fresh-install.sh": "opentranscribe.sh",
     "release-tests/test-upgrade.sh": "opentranscribe.sh",

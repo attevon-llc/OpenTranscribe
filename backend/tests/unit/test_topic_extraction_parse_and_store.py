@@ -6,7 +6,7 @@ three were reached only through other suites, so a regression in one would have 
 whichever caller happened to trip over it.
 
 The parser tests need no database; the writer tests are DB-backed, so run the file through
-``scripts/run-backend-tests.sh --throwaway-db``.
+``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations

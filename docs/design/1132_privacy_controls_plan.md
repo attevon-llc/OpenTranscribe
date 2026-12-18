@@ -1001,11 +1001,11 @@ light and dark. Pending wave: e2e file, `npm run check`, `npm run build`.
 
 - Wave A: `./opentr.sh start dev` (migrations on startup over the existing DB) and the reset path
   `./opentr.sh reset dev` **only on a `--fresh` stack** (`./opentr.sh start dev --fresh p1132`),
-  then `scripts/run-backend-tests.sh` on the L1 pending files, `scripts/dev/safe-precommit.sh run
+  then `scripts/test/run-backend-tests.sh` on the L1 pending files, `scripts/dev/safe-precommit.sh run
   --all-files` and `--hook-stage pre-push`.
-- Wave B: `./scripts/run-integration-tests.sh` (covers unit/API, integration, schema drift), plus
+- Wave B: `./scripts/test/run-integration-tests.sh` (covers unit/API, integration, schema drift), plus
   the L2-L4 pending files.
-- Wave C: `./scripts/run-dev-tests.sh --full` (backend gate + e2e + frontend check), the new e2e
+- Wave C: `./scripts/test/run-dev-tests.sh --full` (backend gate + e2e + frontend check), the new e2e
   file headed once with `DISPLAY=:11` for screenshots, `npm run check` + `npm run build`.
 - Phase exit: an Opus review of the test/CI pipeline as the global rules require.
 

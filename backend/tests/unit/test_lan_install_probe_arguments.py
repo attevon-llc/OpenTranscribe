@@ -1,4 +1,4 @@
-"""``scripts/test-lan-install.sh`` argument parsing: a value flag with no value must fail fast.
+"""``scripts/test/test-lan-install.sh`` argument parsing: a value flag with no value must fail fast.
 
 ``shift 2`` fails without shifting when one argument is left, so the parser spun forever
 on a trailing ``--ca`` (found by running it under ``timeout``).
@@ -15,7 +15,7 @@ from tests.unit._shell_extract import REPO_ROOT
 
 pytestmark = pytest.mark.unit
 
-SCRIPT = REPO_ROOT / "scripts" / "test-lan-install.sh"
+SCRIPT = REPO_ROOT / "scripts" / "test" / "test-lan-install.sh"
 VALUE_FLAGS = ["--host", "--ca", "--https-port", "--http-port", "--plain-app-port", "--api-port"]
 
 

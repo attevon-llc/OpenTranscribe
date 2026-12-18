@@ -15,7 +15,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
-MATRIX = REPO / "scripts" / "test-matrix.sh"
+MATRIX = REPO / "scripts" / "test" / "test-matrix.sh"
 
 # Legs whose command `release.sh run` already executes: preflight/verify (stage 1), `test` (the
 # backend gate, whose superset 2a is), `rehearse` (3) and `scan` (4).

@@ -525,7 +525,7 @@ must report 0 findings.
   stack. It asserts no nav rows and no banner, and a `page.on('request')` recorder over a gallery
   + file visit sees zero `x-support-access-grant` headers.
 - **Marker `support_access`** covers everything else. Register it in `tests/e2e/pytest.ini` and
-  deselect it in both `scripts/e2e/run-e2e.sh` phase expressions
+  deselect it in both `scripts/test/e2e/run-e2e.sh` phase expressions
   (`... and not support_access`): deselect, never skip. A module preflight **fails** if
   `tenancy_mode != "multi"`. Run it on an isolated stack (needs A12):
   `TENANCY_MODE=multi ./opentr.sh start dev --fresh support --port-offset 200`, export the
@@ -600,7 +600,7 @@ must report 0 findings.
 | `src/routes/+layout.svelte` | edit | +15 (banner mount, offset var, `restore()`) |
 | `src/lib/i18n/locales/*.json` ×12 | edit | ≈110 keys each |
 | `components/settings/CLAUDE.md`, `lib/api/CLAUDE.md`, `stores/CLAUDE.md` | edit | 1 bullet each |
-| `backend/tests/e2e/test_support_access.py`, `tests/e2e/pytest.ini`, `scripts/e2e/run-e2e.sh`, cleanup scripts | new/edit | 300 / +1 / +2 / +2 |
+| `backend/tests/e2e/test_support_access.py`, `tests/e2e/pytest.ini`, `scripts/test/e2e/run-e2e.sh`, cleanup scripts | new/edit | 300 / +1 / +2 / +2 |
 
 `SettingsModal.svelte` is already 1,786 lines. Add only the rows and render blocks there. All
 logic lives in the two panels.

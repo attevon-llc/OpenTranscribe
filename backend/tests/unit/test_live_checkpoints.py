@@ -1,6 +1,6 @@
 """Checkpoints of a live session against Postgres (issue #69): stored once per ``seq``, read in
 ``seq`` order whatever the arrival order, and the draft is built from them. Run with
-``scripts/run-backend-tests.sh --throwaway-db``."""
+``scripts/test/run-backend-tests.sh --throwaway-db``."""
 
 from __future__ import annotations
 

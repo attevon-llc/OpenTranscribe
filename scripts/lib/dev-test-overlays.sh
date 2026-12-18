@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # scripts/lib/dev-test-overlays.sh — the declarative overlay table + detection/setup/teardown
-# logic scripts/run-dev-tests.sh drives (issue #630). Split out to keep run-dev-tests.sh under
+# logic scripts/test/run-dev-tests.sh drives (issue #630). Split out to keep run-dev-tests.sh under
 # this repo's ~300-line convention (root CLAUDE.md) — sourced, not a standalone entry point.
 #
 # Expects the caller to have already set: REPO_ROOT, VENV_PY, AUTH_CONFIG_CLI, RED/GREEN/
@@ -83,7 +83,7 @@ start_stack_or_die() {
 
 # ---------------------------------------------------------------- overlay table (issue #630)
 #
-# Model: opentr.sh's own leg-table convention (scripts/test-matrix.sh's LEGS array) — one
+# Model: opentr.sh's own leg-table convention (scripts/test/test-matrix.sh's LEGS array) — one
 # declarative source of truth instead of a hardcoded per-overlay if-block. Every overlay this
 # script manages gets: which compose SERVICE to detect it by (empty string for the one overlay
 # that has no dedicated service — see watch_overlay_active below), which auto_config.py KEY (if
@@ -190,7 +190,7 @@ declare -A EXEMPT_WITH_FLAGS=(
 )
 
 # compose_project_name / overlay_container_name moved to scripts/lib/compose-project.sh so
-# scripts/run-auth-e2e.sh can use them too. They were the ONLY two functions here with no
+# scripts/test/run-auth-e2e.sh can use them too. They were the ONLY two functions here with no
 # dependency on this file's caller globals (or its EXIT trap), and run-auth-e2e.sh was guessing
 # both the project and container names on its own — see that lib's header for the two bugs each
 # guess has already caused. Sourced, not duplicated.

@@ -1257,7 +1257,7 @@ main() {
 
 # Run main function — but only when EXECUTED, not when sourced.
 #
-# Sourcing is how scripts/tests/test-scan-not-a-pass.sh exercises
+# Sourcing is how scripts/test/selftests/test-scan-not-a-pass.sh exercises
 # run_security_scan / evaluate_scan_statuses / run_parallel_scans directly. The
 # alternative — driving those branches through a real build — needs Docker Hub
 # credentials and multi-gigabyte images, i.e. they would not be tested at all.

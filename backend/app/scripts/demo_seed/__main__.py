@@ -27,7 +27,7 @@ ordinary ``user``: never an administrator.
 
 ``subset`` (``subset.py``) prints ``<media file><TAB><bytes>`` for a validated selection of
 items and, with ``--out``, writes that selection as a bundle of its own. The visual-baseline
-wrapper (``scripts/e2e/update-visual-baselines.sh``) imports such a slice into a throwaway
+wrapper (``scripts/test/e2e/update-visual-baselines.sh``) imports such a slice into a throwaway
 stack's admin account with ``--if-empty``, which leaves an account that already owns files
 alone, so a reused capture stack is never seeded twice (#43).
 """

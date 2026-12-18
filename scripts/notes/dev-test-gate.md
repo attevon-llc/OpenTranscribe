@@ -22,7 +22,7 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   login page (`client_id=` in the authorize URL — the deterministic v0.8.0 T1 OIDC red).
   `test_ldap_oidc.py` provisions the Keycloak realm, client and users and configures the app
   itself, and is the one OIDC login suite; for a fresh stack run it with
-  `scripts/run-auth-e2e.sh --fresh <name>`. `--all-overlays` also brings up
+  `scripts/test/run-auth-e2e.sh --fresh <name>`. `--all-overlays` also brings up
   `--with-watch` (the only `all`-tier overlay; `mock-asr` is `auto`-tier, started
   by the phase that needs them); `--with-gpu-scale` exercises the multi-GPU worker topology
   and auto-skips with a clear message on a single-GPU deployment (never auto-started under any
@@ -69,7 +69,7 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   worktree, only symlinked in by hand alongside `.env`/`backend/venv`; a worktree missing any of
   them fails the wrapped script's own precondition check (not a bug in the flag itself). GPU diarization
   targets a card through `ENGINE_GPU_DEVICE_ID` (`ENGINE_GPU_DEVICE_ID=2
-  ./scripts/run-dev-tests.sh --with-gpu-diarization`); `--with-pipeline-smoke` from a cold `llm-test-vllm` — real model load, real
+  ./scripts/test/run-dev-tests.sh --with-gpu-diarization`); `--with-pipeline-smoke` from a cold `llm-test-vllm` — real model load, real
   10s-clip transcription (1 segment, 19 words), real diarization, real search hit on a word
   pulled from the actual transcript, real chat answer from the real model — 3/3 passed (99s),
   llm-test-vllm correctly stopped afterward since this run started it.
@@ -82,7 +82,7 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   (`sha=`/`epoch=`) when it publishes.
 
 - **A wave on a throwaway stack goes through `run-dev-tests.sh`, with a durable artifact directory.**
-  `scripts/run-dev-tests.sh --full --fresh NAME --all-overlays --search-quality --artifacts DIR`
+  `scripts/test/run-dev-tests.sh --full --fresh NAME --all-overlays --search-quality --artifacts DIR`
   (`--fresh`/`--project` name the stack; the overlays are started in that project and the DB config
   reconciled there). A bare `--fresh` stack has no mock LLM, mock ASR, identity providers or watch
   overlay, so `run-e2e.sh --fresh NAME` or `run-integration-tests.sh --fresh NAME` called directly skip
@@ -107,10 +107,10 @@ packages, the `backend/docker/ffmpeg.sh` ffmpeg and the model caches that ship. 
 classification test on host ffmpeg, GLiNER weights missing.
 
 ```bash
-./scripts/run-dev-tests.sh --full                       # container (default)
-./scripts/run-integration-tests.sh --fresh v080t1       # container, image of otfresh-v080t1
-./scripts/run-dev-tests.sh --backend-only --host-venv   # quick loop on backend/venv; NOT evidence
-GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (default 1; 0 refused)
+./scripts/test/run-dev-tests.sh --full                       # container (default)
+./scripts/test/run-integration-tests.sh --fresh v080t1       # container, image of otfresh-v080t1
+./scripts/test/run-dev-tests.sh --backend-only --host-venv   # quick loop on backend/venv; NOT evidence
+GATE_GPU_DEVICE=2 ./scripts/test/run-integration-tests.sh    # GPU phases on card 2 (default 1; 0 refused)
 ```
 
 - **Image.** `scripts/lib/gate-container.sh` (`gc_setup`) reads the image the stack's backend
@@ -146,7 +146,7 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
   install read-only and forwards `OT_ENGINE_TEST_FFMPEG`; `tests/fixtures/lavfi_ffmpeg.py` turns
   that into an argv and environment (its `lib/` goes on `LD_LIBRARY_PATH` for that child only,
   never the container). A test that needs lavfi and finds none FAILS.
-- **Running.** Each phase calls `scripts/gate-container-python.sh` in place of `venv/bin/python`.
+- **Running.** Each phase calls `scripts/test/gate-container-python.sh` in place of `venv/bin/python`.
   It `docker run`s the gate image with:
   - `--network host`: conftest pins `POSTGRES_HOST=localhost` and probes the stack's
     *published* ports (`MINIO_PORT`, `OPENSEARCH_PORT`, ... as `st_target` exported them), and
@@ -229,14 +229,14 @@ GATE_GPU_DEVICE=2 ./scripts/run-integration-tests.sh    # GPU phases on card 2 (
 - **The mutation ratchet phase is a reader, not a measurement.** Phase 7 (`run-mutation-tests.sh
   --check-baseline`, in `scripts/lib/gate-tail-phases.sh`) compares the last 30-90 minute run per
   module, kept in the MAIN checkout's `.mutation/` (`<key>.log` plus a `<key>.meta` of the source
-  and test hashes it was measured against), with `scripts/mutation-baselines.tsv`. A module whose
+  and test hashes it was measured against), with `scripts/test/mutation-baselines.tsv`. A module whose
   source or test list changed since its run is NOT MEASURED (exit 4), and the phase is NOT MEASURED
   unless every module is measured (a partial pass is refused on purpose). That is the correct
   answer for a tree that changed those files; it is not a harness fault, and no gate run produces
   the evidence (the opt-in `--with-mutation-tests` measures one module). To make the phase
   measure, the coordinator runs the stale modules ONCE on the merged tree, beside the wave and
   never inside a lane (CPU-bound, Postgres and Redis from a `--fresh` stack, no GPU):
-  `OT_MUTATION_OUT_DIR=<main checkout>/.mutation ./scripts/run-mutation-tests.sh --fresh <name>
+  `OT_MUTATION_OUT_DIR=<main checkout>/.mutation ./scripts/test/run-mutation-tests.sh --fresh <name>
   --parallel --modules <the keys the phase named>`, then `--clean`. The 2026-12-07 run named
   `dependencies external_token lifecycle_gates security session spans`
   (last measured 2026-11-29).

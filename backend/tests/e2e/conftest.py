@@ -196,7 +196,7 @@ def base_url(request: pytest.FixtureRequest) -> str:
     (issue #431).
 
     Honouring the flag first makes the documented invocation work; ``E2E_FRONTEND_URL``
-    remains for callers that set it (``scripts/e2e/run-e2e.sh``).
+    remains for callers that set it (``scripts/test/e2e/run-e2e.sh``).
     """
     from_flag = request.config.getoption("base_url", default=None)
     if from_flag:

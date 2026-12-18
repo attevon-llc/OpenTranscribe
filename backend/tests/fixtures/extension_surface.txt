@@ -44,7 +44,7 @@ app.auth.audit:AuditLogger
 app.auth.audit:audit_logger
 app.auth.audit_events:AuditEventType
 app.auth.audit_events:AuditOutcome
-app.auth.audit_query:query_audit_logs(start_date, end_date, event_type, user_id, target_user_id, outcome, resource_type, resource_uuid, scope_user_ids, scope_org_id, limit, offset, index_pattern)
+app.auth.audit_query:query_audit_logs(start_date, end_date, event_type, user_id, target_user_id, outcome, resource_type, resource_uuid, scope_user_ids, scope_org_id, limit, cursor, index_pattern)
 app.utils.client_ip:resolve_client_ip
 
 # Capabilities

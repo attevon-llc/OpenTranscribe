@@ -168,12 +168,6 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "image=${repo}:${version}" >> "$GITHUB_OUTPUT"
 
-      - name: Trivy report (Security tab) and gate
-        uses: ./.github/actions/trivy-report-gate
-        with:
-          image-ref: ${{ steps.build.outputs.image }}
-          name: ${{ matrix.component }}
-
       # The release `scan` stage's scanner, with the pinned Trivy, Grype, Syft, Hadolint and
       # Dockle of scripts/lib/scan-tools.pin and the OpenVEX documents of security/vex/. Exit 0
       # clean, 1 findings (fixable HIGH and CRITICAL), 2 could not scan; the last two fail the job.
@@ -201,6 +195,15 @@ jobs:
             *) echo "::error::$COMPONENT: COULD NOT SCAN (exit $rc); this is not a pass" ;;
           esac
           exit "$rc"
+
+      # The Security tab gets the SARIF of the scan above, converted from its JSON report: the
+      # image is scanned once. A scan that could not run leaves no report, so nothing is uploaded.
+      - name: Trivy report (Security tab)
+        if: always()
+        uses: ./.github/actions/trivy-report-gate
+        with:
+          report: ${{ runner.temp }}/scan-reports/${{ matrix.component }}-trivy.json
+          name: ${{ matrix.component }}
 
       - name: Upload scan reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

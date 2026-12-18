@@ -131,12 +131,22 @@ def test_a_scanner_that_fails_is_could_not_scan_not_clean(tmp_path: Path) -> Non
     assert _run(tmp_path, "grype", None, _grype_call()) == 2
 
 
-def test_the_ci_action_gates_on_fixable_high_and_critical() -> None:
-    action = (ROOT / ".github" / "actions" / "trivy-report-gate" / "action.yml").read_text("utf-8")
-    gate = action[action.index("name: Fail on") :]
-    assert 'severity: "CRITICAL,HIGH"' in gate
-    assert "ignore-unfixed: true" in gate
-    assert 'exit-code: "1"' in gate
+def test_ci_scans_each_image_once_and_the_script_holds_the_gate() -> None:
+    """One Trivy scan per image: the SARIF is converted from the script's own JSON report.
+
+    Docs: ``trivy convert --format sarif RESULT_JSON``
+    (https://trivy.dev/docs/latest/guide/references/configuration/cli/trivy_convert/).
+    """
+    root = ROOT / ".github"
+    action = (root / "actions" / "trivy-report-gate" / "action.yml").read_text("utf-8")
+    workflow = (root / "workflows" / "security-scan.yml").read_text("utf-8")
+    assert "image-ref" not in action + workflow, "a Trivy action scan of the image"
+    assert "aquasecurity/trivy-action" not in action
+    assert "trivy convert" in action
+    assert "--format sarif" in action
+    assert "exit-code" not in action, "the gate decision stays in security-scan.sh"
+    scan = workflow.index('./scripts/security/security-scan.sh "$COMPONENT"')
+    assert scan < workflow.index("uses: ./.github/actions/trivy-report-gate")
 
 
 def _repo_scan_gates() -> list[str]:

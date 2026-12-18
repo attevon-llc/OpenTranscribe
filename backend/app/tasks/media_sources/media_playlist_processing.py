@@ -28,6 +28,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
 from app.core.queues import DownloadPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
@@ -282,7 +283,9 @@ def _dispatch_playlist_video_task(
 # Replayable (issue #1159, ``core/task_replay.py``): placeholders already created are adopted by
 # the replay (``media_download_playlist._is_unstarted_playlist_placeholder``) and a download is
 # claimed once per placeholder before it is sent (``_claim_playlist_dispatch``).
-@celery_app.task(name="download.media_playlist", bind=True, priority=DownloadPriority.PLAYLIST)
+@celery_app.task(
+    name="download.media_playlist", base=OneShotTask, bind=True, priority=DownloadPriority.PLAYLIST
+)
 def process_youtube_playlist_task(
     self: Any,
     url: str,

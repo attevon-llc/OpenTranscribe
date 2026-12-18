@@ -27,6 +27,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.celery import celery_app
 from app.core.queues import EmbeddingPriority
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.search import chunk_rebuild
 from app.services.search import chunk_rebuild_run as runs
@@ -176,7 +177,9 @@ def copy_files_into(
     return gone
 
 
-@celery_app.task(name="search.chunk_rebuild_start", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="search.chunk_rebuild_start", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def start_chunk_rebuild_task(
     model_name: str,
     ml_model_id: str | None,
@@ -228,7 +231,9 @@ def start_chunk_rebuild_task(
     return {"status": "dispatched", "run_id": run.run_id, "batches": run.total_batches}
 
 
-@celery_app.task(name="search.chunk_rebuild_batch", priority=EmbeddingPriority.REBUILD)
+@celery_app.task(
+    name="search.chunk_rebuild_batch", base=OneShotTask, priority=EmbeddingPriority.REBUILD
+)
 def chunk_rebuild_batch_task(run_id: str, file_ids: list[int]) -> dict[str, Any]:
     """Copy one batch into the run's target index; the last batch triggers the swap."""
     run = runs.load_run(run_id)
@@ -257,7 +262,9 @@ def chunk_rebuild_batch_task(run_id: str, file_ids: list[int]) -> dict[str, Any]
     return {"status": "copied", "files": len(file_ids), "failed": len(failed)}
 
 
-@celery_app.task(name="search.chunk_rebuild_finalize", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="search.chunk_rebuild_finalize", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def finalize_chunk_rebuild_task(run_id: str) -> dict[str, Any]:
     """Catch up, verify and swap. Idempotent: only a BUILDING run is swapped."""
     with _structure_lock(_SWAP_LOCK_SECONDS, _SWAP_LOCK_WAIT_SECONDS) as acquired:
@@ -278,7 +285,9 @@ def finalize_chunk_rebuild_task(run_id: str) -> dict[str, Any]:
     return {"status": "swapped", "live": run.target_index}
 
 
-@celery_app.task(name="search.chunk_rebuild_rollback", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="search.chunk_rebuild_rollback", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def rollback_chunk_rebuild_task(run_id: str) -> dict[str, Any]:
     """Swap back to the retained index after re-copying what changed since the swap."""
     with _structure_lock(_SWAP_LOCK_SECONDS, _SWAP_LOCK_WAIT_SECONDS) as acquired:
@@ -294,7 +303,9 @@ def rollback_chunk_rebuild_task(run_id: str) -> dict[str, Any]:
     return {"status": "rolled_back", "live": run.source_index}
 
 
-@celery_app.task(name="search.chunk_index_maintain", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="search.chunk_index_maintain", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def maintain_chunk_index_task() -> dict[str, Any]:
     """Hourly: migrate a legacy index, end an expired rollback window, re-drive a lost swap."""
     from app.services.search.chunk_index_migration import migrate_legacy_index

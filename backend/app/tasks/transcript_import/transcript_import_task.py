@@ -17,9 +17,8 @@ import logging
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy.exc import OperationalError
-
 from app.core.celery import celery_app
+from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.services.transcript_import import staging
 from app.services.transcript_import.parsers.base import TranscriptParseError
@@ -41,9 +40,7 @@ _UNREADABLE = "The transcript could not be imported."
 
 @celery_app.task(
     name="imports.ingest_transcript",
-    max_retries=2,
-    autoretry_for=(ConnectionError, TimeoutError, OperationalError),
-    retry_backoff=True,
+    base=TransientTask,
     ignore_result=True,
 )
 def ingest_transcript_task(

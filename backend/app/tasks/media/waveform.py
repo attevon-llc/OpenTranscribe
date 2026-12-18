@@ -11,6 +11,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import TransientTask
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.engine_client import media as engine_media
@@ -56,6 +57,7 @@ def _save_waveform_data(file_id: int, waveform_data: dict) -> None:
 
 @celery_app.task(
     name="media.generate_waveform",
+    base=TransientTask,
     bind=True,
     max_retries=3,
     default_retry_delay=60,

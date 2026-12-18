@@ -22,6 +22,7 @@ from typing import Any
 import app.core.constants.live as live_constants
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.live import archive_orphans
 from app.services.live import assembly_redispatch
@@ -33,7 +34,7 @@ from app.tasks.live.live_handoff import discard_file
 logger = logging.getLogger(__name__)
 
 
-@celery_app.task(name="live.sweep_sessions", priority=UtilityPriority.OPERATIONAL)
+@celery_app.task(name="live.sweep_sessions", base=OneShotTask, priority=UtilityPriority.OPERATIONAL)
 def sweep_live_sessions() -> dict[str, Any]:
     """Close the stale live sessions, a bounded batch per kind."""
     with session_scope() as db:
@@ -56,7 +57,9 @@ def sweep_live_sessions() -> dict[str, Any]:
     }
 
 
-@celery_app.task(name="live.sweep_orphan_archives", priority=UtilityPriority.OPERATIONAL)
+@celery_app.task(
+    name="live.sweep_orphan_archives", base=OneShotTask, priority=UtilityPriority.OPERATIONAL
+)
 def sweep_orphan_live_archives() -> dict[str, Any]:
     """Discard the live archives (``live/``, ``live-parts/``) of revoked, erased or recovered sessions.
 
@@ -69,7 +72,9 @@ def sweep_orphan_live_archives() -> dict[str, Any]:
     return {"examined": report.examined, "removed": report.removed, "refused": report.refused}
 
 
-@celery_app.task(name="live.redispatch_assembly", priority=UtilityPriority.OPERATIONAL)
+@celery_app.task(
+    name="live.redispatch_assembly", base=OneShotTask, priority=UtilityPriority.OPERATIONAL
+)
 def redispatch_live_assembly() -> dict[str, Any]:
     """Queue ``live.assemble_archive`` again for sessions whose parts still wait for it.
 

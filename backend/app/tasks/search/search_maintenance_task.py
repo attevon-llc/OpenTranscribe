@@ -17,6 +17,7 @@ from app.core.queues import CPUPriority
 from app.core.queues import NLPPriority
 from app.core.queues import UtilityPriority
 from app.core.redis import get_redis
+from app.core.task_policy import OneShotTask
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.search.chunk_index_topology import all_alias
 from app.utils.task_lock import with_task_lock
@@ -173,7 +174,9 @@ def _dispatch_reindex_tasks(unindexed_by_user: dict[int, list[str]]) -> int:
 MAINTENANCE_LOCK_KEY = "search_index_maintenance"
 
 
-@celery_app.task(name="search_index_maintenance", priority=CPUPriority.MAINTENANCE)
+@celery_app.task(
+    name="search_index_maintenance", base=OneShotTask, priority=CPUPriority.MAINTENANCE
+)
 @with_task_lock(MAINTENANCE_LOCK_KEY, timeout=3600)
 def search_index_maintenance_task() -> dict[str, Any]:
     """
@@ -202,7 +205,9 @@ def search_index_maintenance_task() -> dict[str, Any]:
 INDEX_SELFHEAL_LOCK_KEY = "opensearch_index_selfheal"
 
 
-@celery_app.task(name="search_index_selfheal", priority=UtilityPriority.OPERATIONAL)
+@celery_app.task(
+    name="search_index_selfheal", base=OneShotTask, priority=UtilityPriority.OPERATIONAL
+)
 @with_task_lock(INDEX_SELFHEAL_LOCK_KEY, timeout=900)
 def search_index_selfheal_task() -> list[str]:
     """Probe the speaker, legacy and chunk indices and repair only what the probe finds damaged.
@@ -226,7 +231,7 @@ def search_index_selfheal_task() -> list[str]:
 NEURAL_BOOTSTRAP_LOCK_KEY = "neural_search_bootstrap"
 
 
-@celery_app.task(name="neural_search_bootstrap", priority=UtilityPriority.ROUTINE)
+@celery_app.task(name="neural_search_bootstrap", base=OneShotTask, priority=UtilityPriority.ROUTINE)
 @with_task_lock(NEURAL_BOOTSTRAP_LOCK_KEY, timeout=NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS)
 def neural_search_bootstrap_task() -> dict[str, Any]:
     """Self-heal neural search every 10 minutes (issue #625).

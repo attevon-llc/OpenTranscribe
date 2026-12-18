@@ -25,6 +25,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.celery import celery_app
 from app.core.constants.transcript_document import DOCUMENT_EXPORT_SOFT_TIME_LIMIT_S
 from app.core.queues import DownloadPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.schemas.transcript_export import TranscriptDocumentExportRequest
 from app.services.files.download_events import DOCUMENT_EXPORT_ERRORS
@@ -90,9 +91,9 @@ def _fail(job_id: str, reason: str) -> dict:
 
 @celery_app.task(
     name="download.prepare_transcript_document",
+    base=OneShotTask,
     bind=True,
     priority=DownloadPriority.SINGLE_URL,
-    max_retries=0,
     soft_time_limit=DOCUMENT_EXPORT_SOFT_TIME_LIMIT_S,
 )
 def prepare_transcript_document_task(

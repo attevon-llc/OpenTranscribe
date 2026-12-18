@@ -11,6 +11,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.media.thumbnail import generate_thumbnail_from_url
@@ -21,7 +22,9 @@ from app.services.storage.minio_service import upload_file
 logger = logging.getLogger(__name__)
 
 
-@celery_app.task(name="generate_thumbnail", bind=True, priority=CPUPriority.PIPELINE_CRITICAL)
+@celery_app.task(
+    name="generate_thumbnail", base=OneShotTask, bind=True, priority=CPUPriority.PIPELINE_CRITICAL
+)
 def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path: str) -> dict:
     """
     Generate and upload a WebP thumbnail for a video file.

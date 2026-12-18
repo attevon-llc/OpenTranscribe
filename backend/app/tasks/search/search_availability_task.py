@@ -27,6 +27,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import TransientTask
 from app.services.search.availability_stamp import AVAILABILITY_RECONCILE_TASK
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,8 @@ def _countdown(retries: int) -> int:
 @celery_app.task(
     bind=True,
     name=AVAILABILITY_RECONCILE_TASK,
+    base=TransientTask,
+    autoretry_for=(),
     priority=UtilityPriority.ROUTINE,
     max_retries=MAX_SCOPED_RETRIES,
 )

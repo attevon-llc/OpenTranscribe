@@ -14,6 +14,7 @@ import logging
 from app.auth.token_service import token_service
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.utils.task_lock import task_lock_manager
 
@@ -24,7 +25,11 @@ SESSION_ROW_CLEANUP_LOCK = "expired_session_row_cleanup"
 SESSION_ROW_CLEANUP_LOCK_TIMEOUT = 1800
 
 
-@celery_app.task(name="auth.cleanup_expired_refresh_tokens", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="auth.cleanup_expired_refresh_tokens",
+    base=OneShotTask,
+    priority=UtilityPriority.BACKGROUND,
+)
 def cleanup_expired_refresh_tokens_task() -> dict:
     """Delete refresh tokens whose ``expires_at`` has passed and report how many."""
     with task_lock_manager.acquire_lock(

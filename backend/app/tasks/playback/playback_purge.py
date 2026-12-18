@@ -18,6 +18,8 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import TRANSIENT_EXCEPTIONS
+from app.core.task_policy import DurableTask
 from app.engine_client import playback as engine_playback
 from app.engine_client.client import engine_registered
 
@@ -26,14 +28,12 @@ logger = logging.getLogger(__name__)
 
 @celery_app.task(
     name="media.purge_playback_cache",
+    base=DurableTask,
+    autoretry_for=(*TRANSIENT_EXCEPTIONS, engine_playback.PlaybackUnavailableError),
     priority=CPUPriority.SYSTEM,
-    acks_late=True,
-    reject_on_worker_lost=True,
-    autoretry_for=(engine_playback.PlaybackUnavailableError,),
     max_retries=10,
     retry_backoff=5,
     retry_backoff_max=300,
-    retry_jitter=True,
 )
 def purge_playback_cache_task(file_uuid: str) -> dict[str, Any]:
     """End every playback session of ``file_uuid`` and delete its cached source and segments.

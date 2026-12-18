@@ -26,6 +26,7 @@ from kombu.exceptions import KombuError
 from app.core.celery import celery_app
 from app.core.enums import PostProcessingTask
 from app.core.queues import NLPPriority
+from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.services.files.post_processing_status import tracks_post_processing
 from app.services.ingest_artifacts.recorded_date_service import resolve_for_file
@@ -38,10 +39,8 @@ logger = logging.getLogger(__name__)
 @celery_app.task(
     bind=True,
     name="artifacts.generate_file_facts",
+    base=TransientTask,
     priority=NLPPriority.AUTO_PIPELINE,
-    max_retries=2,
-    autoretry_for=(ConnectionError, TimeoutError),
-    retry_backoff=True,
     ignore_result=True,
 )
 @tracks_post_processing(PostProcessingTask.FILE_FACTS, file_param="file_id")

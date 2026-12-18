@@ -9,6 +9,7 @@ from app.core.constants.notifications import NOTIFICATION_TYPE_REINDEX_PROGRESS
 from app.core.redis import get_redis
 from app.services.search.reindex_cancel import cancel_requested
 from app.services.search.reindex_lock import REINDEX_LOCK_KEY
+from app.services.search.reindex_lock import REINDEX_LOCK_TTL_SECONDS
 from app.utils.websocket_notify import send_ws_event
 
 logger = logging.getLogger(__name__)
@@ -108,6 +109,29 @@ def _release_reindex_lock(redis_client: Any, user_id: int, run_id: str | None) -
             )
             return False
     redis_client.delete(lock_key)
+    return True
+
+
+def _renew_reindex_lock(redis_client: Any, user_id: int, run_id: str | None) -> bool:
+    """Extend ``reindex_lock:{user_id}`` to a full lease, but only while ``run_id`` holds it.
+
+    The coordinator takes the lock and returns once the batches are queued, so the batches
+    renew it as they work: a reindex that outlives one lease must not let the next maintenance
+    tick start a second run beside it. A legacy batch message (no run id) and a lock another
+    run now holds are left alone.
+
+    Returns:
+        True if the lease was extended.
+    """
+    if not run_id:
+        return False
+    lock_key = REINDEX_LOCK_KEY.format(user_id=user_id)
+    holder = redis_client.get(lock_key)
+    if isinstance(holder, bytes):
+        holder = holder.decode()
+    if holder != run_id:
+        return False
+    redis_client.expire(lock_key, REINDEX_LOCK_TTL_SECONDS)
     return True
 
 

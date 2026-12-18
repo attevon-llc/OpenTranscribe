@@ -33,6 +33,8 @@ from app.core.queues import UtilityPriority
 from app.core.task_liveness import clear_infra_requeues
 from app.core.task_liveness import clear_run_markers
 from app.core.task_liveness import run_heartbeat
+from app.core.task_policy import DurableTask
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.files.file_provenance import record_inline_voiceprints
 from app.services.privacy.gates import voiceprints_allowed
@@ -63,14 +65,11 @@ logger = logging.getLogger(__name__)
 @celery_app.task(
     bind=True,
     name="transcription.postprocess",
+    base=DurableTask,
     priority=CPUPriority.PIPELINE_CRITICAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
     max_retries=2,
-    autoretry_for=(ConnectionError, TimeoutError, IOError),
     retry_backoff=True,
     retry_backoff_max=60,
-    retry_jitter=True,
 )
 def finalize_transcription(self: Any, gpu_result: dict) -> dict:
     """Stage 3 of the pipeline: :func:`_finalize`, run under the run's lease.
@@ -498,7 +497,9 @@ def _schedule_timing_tail_flush(task_id: str, file_id: int, user_id: int) -> Non
         logger.warning("Timing tail flush not scheduled for file %s", file_id, exc_info=True)
 
 
-@celery_app.task(name="pipeline_timing.flush_tail", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="pipeline_timing.flush_tail", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def flush_pipeline_timing_tail(task_id: str, file_id: int, user_id: int) -> dict:
     """Fold the enrichment tail's markers into the durable timing row.
 

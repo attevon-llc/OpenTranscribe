@@ -12,12 +12,14 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 
 logger = logging.getLogger(__name__)
 
 
 @celery_app.task(
     name="erasure.receipt_reverify",
+    base=OneShotTask,
     priority=UtilityPriority.BACKGROUND,
 )
 def erasure_receipt_reverify(

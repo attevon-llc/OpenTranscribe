@@ -30,26 +30,21 @@ from app.core.celery import celery_app
 from app.core.exceptions import EmailDeliveryError
 from app.core.exceptions import EmailTransientError
 from app.core.queues import UtilityPriority
+from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 
 logger = logging.getLogger(__name__)
 
-MAX_RETRIES = 4
-
-_RETRY: dict[str, Any] = {
-    "autoretry_for": (EmailTransientError,),
-    "retry_backoff": 30,
-    "retry_backoff_max": 600,
-    "retry_jitter": True,
-    "max_retries": MAX_RETRIES,
-}
+MAX_RETRIES = TransientTask.max_retries
 
 
 def _is_final_attempt(task: Any) -> bool:
     return int(task.request.retries) >= int(task.max_retries)
 
 
-@celery_app.task(name=RESET_MAIL_TASK, bind=True, priority=UtilityPriority.OPERATIONAL, **_RETRY)
+@celery_app.task(
+    name=RESET_MAIL_TASK, bind=True, base=TransientTask, priority=UtilityPriority.OPERATIONAL
+)
 def send_password_reset_mail(self: Any, user_id: int | None, ip_address: str) -> None:
     """Issue and mail a password-reset link for ``user_id`` (``None`` = no such account)."""
     from app.services.auth.password_reset import deliver_password_reset
@@ -61,8 +56,8 @@ def send_password_reset_mail(self: Any, user_id: int | None, ip_address: str) ->
 @celery_app.task(
     name=EMAIL_VERIFICATION_TASK,
     bind=True,
+    base=TransientTask,
     priority=UtilityPriority.OPERATIONAL,
-    **_RETRY,
 )
 def send_email_verification_mail(self: Any, user_id: int | None, ip_address: str) -> None:
     """Issue and mail an address-verification link for ``user_id`` (``None`` = no account)."""
@@ -72,7 +67,9 @@ def send_email_verification_mail(self: Any, user_id: int | None, ip_address: str
         deliver_verification(db, user_id, ip_address, final_attempt=_is_final_attempt(self))
 
 
-@celery_app.task(name=INVITATION_TASK, bind=True, priority=UtilityPriority.OPERATIONAL, **_RETRY)
+@celery_app.task(
+    name=INVITATION_TASK, bind=True, base=TransientTask, priority=UtilityPriority.OPERATIONAL
+)
 def send_invitation_mail(self: Any, invitation_id: int, expires_in_hours: int) -> None:
     """Mint the single-use link for an invitation row and mail it."""
     from app.services.auth.invitations import deliver_invitation
@@ -84,7 +81,7 @@ def send_invitation_mail(self: Any, invitation_id: int, expires_in_hours: int) -
 
 
 @celery_app.task(
-    name=SECURITY_NOTICE_TASK, bind=True, priority=UtilityPriority.OPERATIONAL, **_RETRY
+    name=SECURITY_NOTICE_TASK, bind=True, base=TransientTask, priority=UtilityPriority.OPERATIONAL
 )
 def send_security_notice_mail(self: Any, to_email: str, subject: str, message: str) -> None:
     """Tell an account owner a security-relevant change was made to the account."""
@@ -95,6 +92,8 @@ def send_security_notice_mail(self: Any, to_email: str, subject: str, message: s
     except EmailTransientError:
         if not _is_final_attempt(self):
             raise
-        logger.error("Security notice could not be delivered after %d retries", MAX_RETRIES)
+        logger.error(
+            "Security notice could not be delivered after %d retries", TransientTask.max_retries
+        )
     except EmailDeliveryError:
         logger.error("Security notice could not be delivered")

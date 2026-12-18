@@ -21,15 +21,15 @@ import logging
 from typing import Any
 
 from app.core.celery import celery_app
-from app.core.exceptions import StorageUnavailableError
 from app.core.queues import UtilityPriority
+from app.core.task_policy import TRANSIENT_EXCEPTIONS
+from app.core.task_policy import DurableTask
 from app.db.session_utils import session_scope
 from app.engine_client.errors import EngineBusyError
 from app.engine_client.errors import EngineDeadlineError
 from app.engine_client.errors import EngineUnavailableError
 from app.engine_client.media import MediaUnavailableError
 from app.services.live import assembly_run
-from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
 from app.tasks.live.live_handoff import PORTS
 from app.tasks.live.live_handoff import notify_assembly_failed
 
@@ -42,19 +42,16 @@ TIME_LIMIT_S = 2100
 
 @celery_app.task(
     name="live.assemble_archive",
-    priority=UtilityPriority.OPERATIONAL,
-    acks_late=True,
+    base=DurableTask,
     autoretry_for=(
-        *STORAGE_UNAVAILABLE_ERRORS,
-        StorageUnavailableError,
+        *TRANSIENT_EXCEPTIONS,
         EngineBusyError,
         EngineDeadlineError,
         EngineUnavailableError,
         MediaUnavailableError,
     ),
-    retry_backoff=30,
+    priority=UtilityPriority.OPERATIONAL,
     retry_backoff_max=900,
-    retry_jitter=True,
     max_retries=MAX_RETRIES,
     soft_time_limit=SOFT_TIME_LIMIT_S,
     time_limit=TIME_LIMIT_S,

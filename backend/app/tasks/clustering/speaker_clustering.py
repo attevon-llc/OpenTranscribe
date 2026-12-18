@@ -13,6 +13,7 @@ from app.core.constants.notifications import NOTIFICATION_TYPE_CLUSTERING_PROGRE
 from app.core.enums import PostProcessingTask
 from app.core.queues import CPUPriority
 from app.core.queues import GPUPriority
+from app.core.task_policy import DurableTask
 from app.db.session_utils import session_scope
 from app.services.files.post_processing_status import tracks_post_processing
 from app.services.privacy.policy import voiceprints_allowed_for_file
@@ -82,12 +83,11 @@ def _send_clustering_error(user_id: int, error_message: str) -> None:
 
 @celery_app.task(
     name="speaker.cluster_for_file",
+    base=DurableTask,
     bind=True,
     max_retries=2,
     default_retry_delay=30,
     priority=CPUPriority.PIPELINE_CRITICAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
 )
 @tracks_post_processing(PostProcessingTask.SPEAKER_CLUSTERING, file_param="file_uuid")
 def cluster_speakers_for_file(self: Any, file_uuid: str, user_id: int) -> dict[str, Any]:
@@ -159,12 +159,11 @@ def cluster_speakers_for_file(self: Any, file_uuid: str, user_id: int) -> dict[s
 
 @celery_app.task(
     name="speaker.recluster_all",
+    base=DurableTask,
     bind=True,
     max_retries=1,
     default_retry_delay=60,
     priority=GPUPriority.USER_RECLUSTER,
-    acks_late=True,
-    reject_on_worker_lost=True,
 )
 def recluster_all_speakers(
     self: Any, user_id: int, threshold: float | None = None

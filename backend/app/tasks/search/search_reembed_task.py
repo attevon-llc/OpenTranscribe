@@ -24,6 +24,7 @@ from kombu.exceptions import OperationalError as BrokerUnavailableError
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.utils.task_lock import with_task_lock
 from app.utils.task_utils import TASK_STATUS_COMPLETED
@@ -114,7 +115,9 @@ def _reembed_degraded_files(self: Any, triggered_by: int, limit: int = 500) -> d
     }
 
 
-@celery_app.task(bind=True, name="search.reembed_degraded", priority=CPUPriority.MAINTENANCE)
+@celery_app.task(
+    bind=True, name="search.reembed_degraded", base=OneShotTask, priority=CPUPriority.MAINTENANCE
+)
 @with_task_lock(REEMBED_LOCK_KEY, timeout=300)
 def reembed_degraded_files_task(self: Any, triggered_by: int, limit: int = 500) -> dict[str, Any]:
     """Celery entry point: ``_reembed_degraded_files`` under the redis dispatch lock."""

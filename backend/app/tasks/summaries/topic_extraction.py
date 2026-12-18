@@ -38,6 +38,8 @@ from app.core.enums import PostProcessingTask
 from app.core.exceptions import ResourceNotFoundError
 from app.core.queues import NLPPriority
 from app.core.redaction_config import EffectiveRedactionConfig
+from app.core.task_policy import OneShotTask
+from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.services.files.post_processing_status import announce_started
 from app.services.files.post_processing_status import tracks_post_processing
@@ -290,7 +292,11 @@ def _handle_task_error(e: Exception, file_uuid: str) -> dict[str, Any]:
 
 
 @celery_app.task(
-    bind=True, name="ai.extract_topics", priority=NLPPriority.AUTO_PIPELINE, max_retries=2
+    bind=True,
+    name="ai.extract_topics",
+    base=TransientTask,
+    priority=NLPPriority.AUTO_PIPELINE,
+    max_retries=2,
 )
 @tracks_post_processing(PostProcessingTask.TOPICS, file_param="file_uuid", announce_start=False)
 def extract_topics_task(self, file_uuid: str, force_regenerate: bool = False):
@@ -472,7 +478,9 @@ def extract_topics_task(self, file_uuid: str, force_regenerate: bool = False):
         return _handle_task_error(e, file_uuid)
 
 
-@celery_app.task(bind=True, name="ai.extract_topics_batch", priority=NLPPriority.ADMIN_BATCH)
+@celery_app.task(
+    bind=True, name="ai.extract_topics_batch", base=OneShotTask, priority=NLPPriority.ADMIN_BATCH
+)
 def batch_extract_topics_task(self, file_uuids: list[str], force_regenerate: bool = False):
     """
     Extract AI suggestions for multiple files in batch.

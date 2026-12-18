@@ -16,6 +16,7 @@ from app.core.celery import celery_app
 from app.core.env import env_str
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
+from app.core.task_policy import OneShotTask
 from app.services.system.gpu_stats import engine_gpu_device_id
 from app.services.system.gpu_stats import query_gpu_stats
 
@@ -49,7 +50,9 @@ def engine_cards() -> list[int]:
     return cards or [engine_gpu_device_id()]
 
 
-@celery_app.task(name="system.update_gpu_stats", bind=True, priority=CPUPriority.SYSTEM)
+@celery_app.task(
+    name="system.update_gpu_stats", base=OneShotTask, bind=True, priority=CPUPriority.SYSTEM
+)
 def update_gpu_stats(self: Any) -> list[dict[str, Any]]:
     """Periodic task to update GPU statistics in Redis.
 

@@ -482,6 +482,7 @@ def _wire_recovery(monkeypatch, locks, problem_files_by_user, recovered):
     monkeypatch.setattr(recovery, "session_scope", lambda: nullcontext(MagicMock()))
     monkeypatch.setattr(recovery.task_detection_service, "find_user_problem_files", _find)
     monkeypatch.setattr(recovery.task_recovery_service, "recover_user_files", _recover)
+    monkeypatch.setattr(recovery.recover_user_files_task, "apply_async", lambda **_options: None)
     return recovery
 
 

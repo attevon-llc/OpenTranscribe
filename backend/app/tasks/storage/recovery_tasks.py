@@ -34,6 +34,8 @@ from app.core.celery import celery_app
 from app.core.enums import DurationSource
 from app.core.enums import FileStatus
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
+from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.storage import storage_recovery_service as recovery
@@ -73,6 +75,7 @@ def _load_sidecar_or_retry(task: Any, svc: Any) -> dict[str, dict[str, Any]]:
 
 @celery_app.task(
     name="recovery.youtube_metadata_fetch",
+    base=TransientTask,
     bind=True,
     max_retries=3,
     priority=CPUPriority.ADMIN_BATCH,
@@ -143,6 +146,7 @@ def youtube_metadata_fetch(self: Any, user_id: int, limit: int | None = None) ->
 
 @celery_app.task(
     name="recovery.youtube_metadata_backfill",
+    base=TransientTask,
     bind=True,
     max_retries=3,
     priority=CPUPriority.ADMIN_BATCH,
@@ -331,6 +335,7 @@ def _resolve_durations(
 
 @celery_app.task(
     name="recovery.media_duration_backfill",
+    base=OneShotTask,
     bind=True,
     priority=CPUPriority.ADMIN_BATCH,
 )

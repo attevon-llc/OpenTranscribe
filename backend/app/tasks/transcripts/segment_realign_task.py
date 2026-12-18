@@ -17,6 +17,7 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.constants.engine_roles import FORCED_ALIGNMENT_LANGUAGES_KEY
 from app.core.queues import CPUPriority
+from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.engine_client.config import parse_alignment_languages
 from app.engine_client.errors import EngineError
@@ -34,6 +35,7 @@ MAX_RETRIES = 3
 @celery_app.task(
     bind=True,
     name="realign_edited_segment",
+    base=TransientTask,
     priority=CPUPriority.USER_TRIGGERED,
     max_retries=MAX_RETRIES,
     default_retry_delay=10,

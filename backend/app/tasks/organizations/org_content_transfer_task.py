@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from opensearchpy.exceptions import OpenSearchException
-
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import TRANSIENT_EXCEPTIONS
+from app.core.task_policy import DurableTask
 from app.services.organizations.org_content_transfer import RESTAMP_TASK
 from app.services.organizations.org_content_transfer import RestampIncompleteError
 from app.services.organizations.org_content_transfer import restamp_documents
@@ -24,13 +24,10 @@ from app.services.organizations.org_content_transfer import restamp_documents
 @celery_app.task(
     name=RESTAMP_TASK,
     priority=UtilityPriority.ROUTINE,
-    autoretry_for=(OpenSearchException, RestampIncompleteError),
-    retry_backoff=30,
+    base=DurableTask,
+    autoretry_for=(*TRANSIENT_EXCEPTIONS, RestampIncompleteError),
     retry_backoff_max=900,
-    retry_jitter=True,
     max_retries=8,
-    acks_late=True,
-    reject_on_worker_lost=True,
 )
 def restamp(
     to_user_id: int,

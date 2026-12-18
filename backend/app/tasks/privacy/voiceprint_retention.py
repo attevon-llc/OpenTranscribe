@@ -44,6 +44,7 @@ from app.core.celery import celery_app
 from app.core.constants.privacy import DEFAULT_PRIVACY_VOICEPRINT_RETENTION_MONTHS
 from app.core.constants.privacy import PRIVACY_VOICEPRINT_RETENTION_MONTHS_KEY
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 
 logger = logging.getLogger(__name__)
 
@@ -289,7 +290,7 @@ def run_sweep(
     }
 
 
-@celery_app.task(bind=True, name=TASK_NAME, priority=UtilityPriority.BACKGROUND)
+@celery_app.task(bind=True, name=TASK_NAME, base=OneShotTask, priority=UtilityPriority.BACKGROUND)
 def voiceprint_retention_sweep(self: Any) -> dict:  # bind=True signature
     """Daily: destroy the voiceprints of files nobody has used for the configured months."""
     from app.db.session_utils import session_scope

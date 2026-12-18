@@ -16,6 +16,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.privacy.label_reindex import run_label_resync
 
@@ -24,7 +25,7 @@ logger = logging.getLogger(__name__)
 TASK_NAME = "privacy.label_resync"
 
 
-@celery_app.task(name=TASK_NAME, priority=CPUPriority.MAINTENANCE)
+@celery_app.task(name=TASK_NAME, base=OneShotTask, priority=CPUPriority.MAINTENANCE)
 def privacy_label_resync_task() -> dict[str, Any]:
     """Finish every pending voiceprint-switch relabelling. Returns the measured counts."""
     with session_scope() as db:

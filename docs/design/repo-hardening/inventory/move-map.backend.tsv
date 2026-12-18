@@ -1995,3 +1995,6 @@ backend/app/tasks/jobs/notes/task-conventions.md	keep	keep	-	-	-	keep	added by D
 backend/app/tasks/jobs/notes/task-modules.md	keep	keep	-	-	-	keep	added by DOC-3B (7ca5ad41b)	tst-8 s2: checked against git log on hardening/phase-2
 backend/app/utils/notes/gpu-device-selection.md	keep	keep	-	-	-	keep	added by DOC-3B (7ca5ad41b)	tst-8 s2: checked against git log on hardening/phase-2
 backend/app/utils/notes/secrets-and-dedup.md	keep	keep	-	-	-	keep	added by DOC-3B (7ca5ad41b)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/services/auth/idp_login_sync.py	keep	keep	-	-	-	keep	added by wavefix-13 (BE-2b and later lanes)	wavefix-13: tracked file with no row
+backend/app/services/files/file_status.py	keep	keep	-	-	-	keep	added by wavefix-13 (BE-2b and later lanes)	wavefix-13: tracked file with no row
+backend/app/services/transcription/orphan_reaper.py	keep	keep	-	-	-	keep	added by wavefix-13 (BE-2b and later lanes)	wavefix-13: tracked file with no row

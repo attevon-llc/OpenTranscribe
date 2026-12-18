@@ -36,7 +36,6 @@ tasks/
 │   ├── speaker_attribute_task.py, speaker_attribute_migration_task.py
 │   ├── speaker_clustering.py, rename_propagation_task.py, rediarize_task.py
 │   ├── embedding_migration_v4_scope.py, embedding_migration_v4_finalize.py, speaker_embedding_migration.py, migration_pipeline.py
-│   └── speaker_tasks.py                     # Re-export shim; keeps legacy task names alive (no logic here)
 ├── Search
 │   ├── search_indexing_task.py              # Index a completed transcript (retries over a horizon)
 │   ├── search_file_field_tasks.py           # Partial index rewrites: ACL, tags, summary plane
@@ -110,7 +109,7 @@ Enrichment (speaker embeddings, indexing, summarization, topics, facts, redactio
 
 ## Speaker Tasks
 
-`speaker_tasks.py` is a re-export shim only. The implementations live in dedicated modules:
+The speaker tasks live in dedicated modules:
 - `speaker_identification_task.py`: LLM name suggestions from conversation context (`ai.identify_speakers`, nlp queue). Suggestions are never auto-applied; they need manual verification.
 - `speaker_update_task.py` / `speaker_merge_task.py`: background speaker record updates and merges.
 - `speaker_embedding_task.py`: voiceprint extraction (`extract_speaker_embeddings`), on the `cpu` queue.
@@ -210,7 +209,7 @@ Related API: `GET /api/tasks`, `GET /api/tasks/{task_id}`, `GET /api/tasks/progr
 ## 🛡️ Error Handling
 
 ### Retry
-Pipeline tasks declare `autoretry_for` with a narrow exception tuple (for example `ConnectionError`, `TimeoutError`), `acks_late=True`, `reject_on_worker_lost=True` and bounded `max_retries` with backoff; see `transcription/preprocess.py` for the decorator. Whole-run retry after a failure is decided by `services/transcription_retry.py`, not by ad-hoc `self.retry()` calls.
+Every task names a policy base class from `app/core/task_policy.py` with `base=` instead of repeating retry options: `OneShotTask` (one attempt, early ack), `TransientTask` (retries the transient errors, backoff 30 s up to 600 s with jitter, 4 retries) or `DurableTask` (`TransientTask` plus `acks_late` and `reject_on_worker_lost`, only for tasks that are safe to run twice). A task that needs another value keeps it on its decorator and is listed with its reason in `TASK_POLICY_EXCEPTIONS`. Whole-run retry after a failure is decided by `services/transcription_retry.py`, not by ad-hoc `self.retry()` calls.
 
 ### Error Notification
 Failure handlers classify the error once (`ErrorCategorizationService.classify_failure`), store the fixed user-facing sentence on the task and file, log the raw text server-side only, and notify the user through `transcription/notifications.send_error_notification`. Never put raw exception text on the wire.

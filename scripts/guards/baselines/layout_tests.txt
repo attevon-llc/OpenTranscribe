@@ -1928,7 +1928,6 @@ backend/tests/unit/test_speaker_stats.py	1	a loose test file that TST-8 moves in
 backend/tests/unit/test_speaker_stitch.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_speaker_stitch_score.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_speaker_task_gates_policy.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_speaker_tasks.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_speaker_tenant_discipline.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_speaker_tenant_from_file.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_speaker_threshold_cosine_space.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty

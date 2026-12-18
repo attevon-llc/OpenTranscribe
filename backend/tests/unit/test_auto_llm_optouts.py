@@ -90,7 +90,8 @@ def queued(db_session, monkeypatch):
 
     monkeypatch.setattr(sat.detect_speaker_attributes_task, "delay", rec("detect_attributes"))
     monkeypatch.setattr(
-        "app.tasks.speaker_tasks.identify_speakers_llm_task.delay", rec("llm_speaker_id")
+        "app.tasks.speakers.speaker_identification_task.identify_speakers_llm_task.delay",
+        rec("llm_speaker_id"),
     )
     monkeypatch.setattr(
         "app.tasks.summaries.topic_extraction.extract_topics_task.delay", rec("topics")

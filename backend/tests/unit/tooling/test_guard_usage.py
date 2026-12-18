@@ -195,6 +195,39 @@ def test_a_task_no_test_names_is_found_and_a_named_one_is_not(tmp_path: Path) ->
     assert "task-no-test::t.by_name" not in found, "named by its task name"
 
 
+def test_a_docstring_or_a_patch_target_that_only_names_a_task_is_not_a_test_of_it(
+    tmp_path: Path,
+) -> None:
+    tests = (
+        '"""Notes: t.unused and unused_task are mentioned here, never run."""\n'
+        "TABLE = {'t.unused': 'unused_task'}\n"
+        "def test_a(monkeypatch):\n"
+        '    """Covers unused_task (t.unused)."""\n'
+        '    monkeypatch.setattr("app.tasks.jobs.unused_task", lambda: None)\n'
+        "    fake = {'unused_task': 1}\n"
+        "    assert fake\n"
+    )
+    found = _findings(_tree(tmp_path, **{"backend/tests/test_jobs.py": tests}))
+    assert "task-no-test::t.unused" in found
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "unused_task()",
+        "unused_task.run()",
+        "unused_task.apply(args=[1])",
+        "jobs.unused_task.delay(1)",
+        "sent.assert_called_once_with('t.unused')",
+        "assert sent == ['t.unused']",
+    ],
+)
+def test_a_call_a_run_or_an_asserted_dispatch_is_a_test(tmp_path: Path, body: str) -> None:
+    tests = f"def test_a(jobs, sent):\n    {body}\n"
+    found = _findings(_tree(tmp_path, **{"backend/tests/test_jobs.py": tests}))
+    assert "task-no-test::t.unused" not in found
+
+
 def test_a_planted_untested_task_fails_the_guard(tmp_path: Path) -> None:
     root = _tree(tmp_path)
     base = tmp_path / "baseline.txt"

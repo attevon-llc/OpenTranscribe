@@ -19,7 +19,10 @@ be resolved exits 2 (fails closed). A task has a caller when ``backend/app`` has
 ``signature``, a dispatch helper), a beat entry (``"task": name``) or a ``.tasks[name]`` lookup.
 A routing table that merely lists the name is not a caller.
 
-A task has a *test* when some ``test_*.py`` under ``backend/tests`` names the task or its function.
+A task has a *test* when some ``test_*.py`` under ``backend/tests`` calls its function (``fn()``,
+``fn.run()``, ``fn.apply()``...) or asserts its dispatch (the name in an ``assert`` or an
+``assert_called*``/``send_task`` call). A docstring, a table row or a patch target that only names it
+is not a test.
 
 Findings are keyed ``<kind>::<subject>`` (kinds: ``endpoint-no-caller``, ``endpoint-no-test``,
 ``task-no-caller``, ``task-no-test``) in ``baselines/usage.txt``. The baseline only shrinks (BE-7 empties the
@@ -576,16 +579,78 @@ def task_findings(root: Path) -> dict[str, int]:
     return found
 
 
+_RUN_ATTRS = _CALL_ATTRS | frozenset({'run', 'retry', '__call__'})
+_DISPATCH_ASSERTS = frozenset(
+    {
+        'assert_called_once_with',
+        'assert_called_with',
+        'assert_any_call',
+        'assert_has_calls',
+        'send_task',
+    }
+)
+
+
+class _Exercised(ast.NodeVisitor):
+    """What one test file exercises: functions it calls or runs, task names it asserts on.
+
+    A docstring, a table row, a ``monkeypatch.setattr`` target or a fake that only names a task is
+    not a test of it. A test calls the task (``fn()``, ``fn.run()``, ``fn.apply()``), or asserts
+    its dispatch (the name in an ``assert`` or an ``assert_called*``/``send_task`` call).
+    """
+
+    def __init__(self) -> None:
+        self.functions: set[str] = set()
+        self.names: set[str] = set()
+
+    def visit_Call(self, node: ast.Call) -> None:
+        func = node.func
+        if isinstance(func, ast.Name):
+            self.functions.add(func.id)
+        elif isinstance(func, ast.Attribute):
+            self.functions.add(func.attr)
+            if func.attr in _RUN_ATTRS:
+                base = func.value
+                if isinstance(base, ast.Name):
+                    self.functions.add(base.id)
+                elif isinstance(base, ast.Attribute):
+                    self.functions.add(base.attr)
+            if func.attr in _DISPATCH_ASSERTS:
+                self._strings(node)
+        self.generic_visit(node)
+
+    def visit_Assert(self, node: ast.Assert) -> None:
+        self._strings(node)
+        self.generic_visit(node)
+
+    def _strings(self, node: ast.AST) -> None:
+        self.names.update(
+            n.value
+            for n in ast.walk(node)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str)
+        )
+
+
+def _exercised(root: Path) -> _Exercised:
+    found = _Exercised()
+    for path in _files(root, 'backend/tests', ('.py',)):
+        if not path.name.startswith('test_'):
+            continue
+        try:
+            found.visit(ast.parse(_read(path)))
+        except SyntaxError as exc:
+            msg = f'{path} does not parse: {exc}'
+            raise bl.ScanError(msg) from exc
+    return found
+
+
 def _untested_tasks(root: Path, defs: dict[str, str]) -> dict[str, int]:
-    """``task-no-test`` findings: tasks whose name or function no backend test mentions."""
-    corpus = '\n'.join(
-        _read(p) for p in _files(root, 'backend/tests', ('.py',)) if p.name.startswith('test_')
-    )
-    identifiers = set(re.findall(r'\w+', corpus))
+    """``task-no-test`` findings: tasks no backend test calls, runs or asserts the dispatch of."""
+    seen = _exercised(root)
     return {
         f'task-no-test::{name}': 1
         for name, where in sorted(defs.items())
-        if name not in corpus and where.rsplit('::', 1)[1] not in identifiers
+        if name not in seen.names and where.rsplit('::', 1)[1] not in seen.functions
     }
 
 

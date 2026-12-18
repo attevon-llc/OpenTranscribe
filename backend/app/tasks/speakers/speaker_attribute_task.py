@@ -239,7 +239,7 @@ def _dispatch_llm_speaker_identification(
                 state = PostProcessingState.SKIPPED
                 return
 
-        from app.tasks.speaker_tasks import identify_speakers_llm_task
+        from app.tasks.speakers.speaker_identification_task import identify_speakers_llm_task
 
         identify_speakers_llm_task.delay(file_uuid=file_uuid)
         state = PostProcessingState.QUEUED

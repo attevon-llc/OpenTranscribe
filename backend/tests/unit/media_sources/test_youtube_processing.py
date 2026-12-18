@@ -44,6 +44,7 @@ from typing import Any
 
 import pytest
 from celery.app.task import Task
+from sqlalchemy.orm import Session
 
 import app.services.notifications.file_created_event as file_created_event
 import app.services.notifications.notification_service as notification_service
@@ -88,8 +89,10 @@ def _make_media_file(
 def test_all_three_explicit_returns_them_unchanged_without_touching_the_db(db_session, normal_user):
     """The one case allowed to skip the DB lookup entirely."""
 
-    class _ExplodingSession:
-        def query(self, *_a, **_kw):
+    class _ExplodingSession(Session):
+        # query(), scalars() and scalar() all run through execute(); an unbound Session would
+        # raise too, but this names the reason.
+        def execute(self, *_a, **_kw):
             raise AssertionError("all three explicit must not query the DB at all")
 
     result = _resolve_download_quality(_ExplodingSession(), normal_user.id, "1080p", True, "192")

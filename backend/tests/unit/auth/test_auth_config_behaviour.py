@@ -405,30 +405,29 @@ def test_pki_revocation_soft_fail_decides_the_inconclusive_verdict(db_session, s
 def test_pki_ca_cert_path_is_the_file_the_issuer_is_loaded_from(
     db_session, super_admin_user, tmp_path
 ):
-    """An unset path yields no issuer; a saved path is the file actually opened."""
+    """An unset path yields no issuer; a saved path is the file the issuer is read from."""
+    from cryptography.hazmat.primitives import hashes
+
     from app.auth.pki_revocation import _load_issuer_certificate
+    from tests.fixtures.pki_chain import make_ca
+    from tests.fixtures.pki_chain import pem
 
     save(db_session, super_admin_user, "pki", {"pki_enabled": True, "pki_ca_cert_path": ""})
     assert _load_issuer_certificate() is None, "an unset CA path still produced an issuer"
 
-    # A path that exists but is not a certificate: _load_issuer_certificate
-    # returns None either way, so assert on WHICH path was opened instead —
-    # that is the part the config key controls.
+    # A freshly minted CA at the saved path: the issuer that comes back must be that CA, so
+    # the assertion holds whichever file API the loader reads it with.
+    ca_cert, _ = make_ca(cn="Saved Path CA")
     ca_file = tmp_path / "ca.pem"
-    ca_file.write_text("not a certificate")
-    opened: list[str] = []
-    real_open = open
-
-    def recording_open(path, *args, **kwargs):
-        opened.append(str(path))
-        return real_open(path, *args, **kwargs)
+    ca_file.write_text(pem(ca_cert))
 
     save(db_session, super_admin_user, "pki", {"pki_ca_cert_path": str(ca_file)})
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr("builtins.open", recording_open)
-        _load_issuer_certificate()
+    issuer = _load_issuer_certificate()
 
-    assert str(ca_file) in opened, f"the saved CA path was never opened; opened={opened}"
+    assert issuer is not None, "the saved CA path did not yield an issuer"
+    assert issuer.fingerprint(hashes.SHA256()) == ca_cert.fingerprint(hashes.SHA256()), (
+        "the issuer was not loaded from the saved CA path"
+    )
 
 
 def test_pki_ocsp_timeout_seconds_reaches_the_http_client(db_session, super_admin_user):

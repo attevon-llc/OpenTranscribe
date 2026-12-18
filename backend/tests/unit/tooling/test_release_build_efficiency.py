@@ -201,8 +201,15 @@ def test_release_build_logs_per_leg_timestamps_and_keeps_failure_closed():
 @pytest.mark.unit
 def test_ci_cache_changes():
     scan = (ROOT / ".github/workflows/security-scan.yml").read_text()
+    # The scan builds each image with the release build script in local mode (--load, no cache
+    # export); a GitHub cache export, if one comes back, stays mode=min: mode=max uploads every
+    # intermediate layer of the multi-GB images.
     assert "mode=max" not in scan
-    assert scan.count("cache-to: type=gha,mode=min") == 2
+    assert scan.count("cache-to:") == scan.count("cache-to: type=gha,mode=min")
+    joined = re.sub(r"\\\n\s*", " ", scan)
+    assert re.search(
+        r'BUILD_MODE=local [^\n]*\./scripts/build/docker-build-push\.sh "\$COMPONENT"', joined
+    ), "the scan no longer builds through the release build script in local mode"
     pre = (ROOT / ".github/workflows/pre-commit.yml").read_text()
     assert "path: frontend/static/ffmpeg" in pre
     assert "hashFiles('frontend/ffmpeg-wasm-build/**'" in pre

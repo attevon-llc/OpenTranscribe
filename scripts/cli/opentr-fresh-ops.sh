@@ -295,7 +295,7 @@ fresh_destroy() {
         if [ -d "$engine_dir" ] && command -v docker &>/dev/null; then
             local dir_abs
             dir_abs="$(cd "$engine_dir" && pwd)"
-            docker run --rm --entrypoint chown --user 0:0 -v "${dir_abs}:/reclaim" "$OT_HELPER_IMAGE" \
+            docker run --rm --entrypoint chown --user 0:0 -v "${dir_abs}:/reclaim" "${OT_HELPER_IMAGE:?set by scripts/lib/common.sh}" \
                 -R "$(id -u):$(id -g)" /reclaim >/dev/null 2>&1 || true
             rm -rf "$engine_dir" 2>/dev/null || true
         fi

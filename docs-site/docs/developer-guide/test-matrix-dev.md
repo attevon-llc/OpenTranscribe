@@ -38,7 +38,7 @@ container stopped first so the *entire* card was free):
   `--max-num-seqs`, or `--max-model-len` either.
 
 So on a host whose only usable GPU has 12 GB, leg 4 (real vLLM) of this cycle is currently **⊘ NOT
-MEASURED** — do not spend time chasing a `GPU_UTIL` value that will fit; none does. Two options,
+MEASURED** — do not spend time chasing a `LLM_TEST_VLLM_GPU_UTIL` value that will fit; none does. Two options,
 neither verified yet:
 
 1. Set `LLM_TEST_VLLM_EXTRA_ARGS=--enforce-eager` (compose passthrough added alongside this doc
@@ -104,7 +104,7 @@ process (`gpu-scaled@%h`) with `--concurrency=GPU_SCALE_WORKERS`, so "N workers 
 Flower" was never the right pass criterion — it checks the pool's `max-concurrency` on that one
 process instead, plus the optional default worker (`gpu-transcription@%h`) when
 `GPU_SCALE_DEFAULT_WORKER=1`. Pass: the `gpu-scaled@*` worker is present in Flower's
-`/api/workers?refresh=1` (⚠️ **not** the unrefreshed `/api/workers` — that endpoint is a one-shot
+`/api/workers?refresh=1` (⚠️ **not** the same URL without `?refresh=1` — that endpoint is a one-shot
 snapshot cached at Flower's own process startup and never re-inspects on a timer, so a worker
 still importing torch/whisperx when Flower booted is absent from it forever; see
 [#609](https://github.com/attevon-llc/OpenTranscribe/issues/609)) with `stats.pool.max-concurrency

@@ -920,7 +920,7 @@ compose_overlay_footprint() {
     args=$(footprint_overlay_args "$name") || return 2
     [ -n "$args" ] || return 0
     printf ' %s' "$args"
-    echo -e "${BLUE}🏠 Footprint $name: home layout ($FOOTPRINT_HOME_OVERLAY)${NC}" >&2
+    echo -e "${BLUE}🏠 Footprint $name: home layout (${FOOTPRINT_HOME_OVERLAY:?set by scripts/lib/footprint.sh})${NC}" >&2
 }
 
 get_compose_files() {

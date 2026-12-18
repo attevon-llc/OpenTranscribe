@@ -36,11 +36,29 @@ def test_prometheus_loads_rules_and_talks_to_alertmanager():
     } <= jobs
 
 
+def _always_on_celery_workers() -> set[str]:
+    """Base-compose services that run a Celery worker and are not profile-gated."""
+    services = _yaml(REPO_ROOT / "docker-compose.yml")["services"]
+    return {
+        name
+        for name, svc in services.items()
+        if " worker " in f" {svc.get('command') or ''} " and not svc.get("profiles")
+    }
+
+
 def test_worker_scrape_targets_the_worker_metrics_port():
+    """Workers are found by DNS (FP-2): one name per worker service, all on the metrics port."""
     cfg = _yaml(PROM / "prometheus.yml")
     job = next(j for j in cfg["scrape_configs"] if j["job_name"] == "opentranscribe-workers")
-    targets = job["static_configs"][0]["targets"]
-    assert targets and all(t.endswith(":9808") for t in targets)
+    assert "static_configs" not in job, "workers are discovered by DNS, not listed"
+    discovered = job["dns_sd_configs"]
+    assert discovered and all(d["type"] == "A" and d["port"] == 9808 for d in discovered)
+    names = {name for d in discovered for name in d["names"]}
+    workers = _always_on_celery_workers()
+    assert len(workers) >= 5, f"found almost no worker services in compose: {workers}"
+    assert names == workers, (
+        f"not scraped: {sorted(workers - names)}; no such worker: {sorted(names - workers)}"
+    )
 
 
 def test_every_alert_has_a_firing_and_a_quiet_promtool_case():

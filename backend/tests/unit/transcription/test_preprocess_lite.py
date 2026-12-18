@@ -10,6 +10,7 @@ Python path serves is unchanged (the last part of this file).
 from __future__ import annotations
 
 import contextlib
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -57,12 +58,13 @@ def stubs(monkeypatch):
         "app.services.storage.temp_audio.upload_temp_audio", calls.hit("upload_temp")
     )
 
-    def _media(*_args, extract_audio, **_kwargs):
+    def _media(_storage_path, temp_audio_path, *_args, extract_audio, **_kwargs):
         # Preprocess reads the metadata in the engine always, and has it write the WAV only
-        # when the pipeline needs one.
+        # when the pipeline needs one; the fake writes it where the real call would.
         calls.names.append("metadata")
         if extract_audio:
             calls.names.append("wav")
+            Path(temp_audio_path).write_bytes(b"\0" * 4096)
         return
 
     monkeypatch.setattr(preprocess, "_preprocess_media", _media)
@@ -70,7 +72,6 @@ def stubs(monkeypatch):
         "app.services.storage.presigned.get_internal_presigned_url",
         lambda *_a, **_k: "http://minio/x",
     )
-    monkeypatch.setattr(preprocess.os.path, "getsize", lambda _p: 4096)
     monkeypatch.setattr(
         preprocess.shutil, "copy2", lambda *_a, **_k: calls.names.append("copy_wav")
     )

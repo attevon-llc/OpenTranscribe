@@ -7,3 +7,6 @@ ot-cluster::components::PairSource	1	public-signature: named by the signature of
 ot-cluster::components::PairStats	1	public-signature: named by the signature of `components::PairSource::edges` and `<gram::BlockedGram as components::PairSource>::edges` (+2 more); rustc private_interfaces rejects pub(crate)
 ot-cluster::flat::Flat	1	public-signature: named by the signature of `flat::flat_cut` and `flat_cut`; rustc private_interfaces rejects pub(crate)
 ot-cluster::geometry::ClusterGeometry	1	public-signature: named by the signature of `Reply::clusters`; rustc private_interfaces rejects pub(crate)
+ot-diart::aggregate::Aggregated	1	public-signature: named by the signature of `DelayedAggregation::aggregate`; rustc private_interfaces rejects pub(crate)
+ot-diart::cluster::LocalMap	1	public-signature: named by the signature of `OnlineClustering::identify` and `OnlineDiarizer::assignment`; rustc private_interfaces rejects pub(crate)
+ot-diart::labels::Centroid	1	public-signature: named by the signature of `Labeller::centroids`; rustc private_interfaces rejects pub(crate)

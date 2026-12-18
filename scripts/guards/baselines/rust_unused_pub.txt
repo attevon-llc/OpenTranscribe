@@ -1,16 +1,3 @@
-ot-diart::aggregate::Aggregated	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::cluster::LocalMap	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::cluster::LocalMap::apply	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::frames::Embeddings::dim	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::frames::Embeddings::speakers	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::frames::Scores::speakers	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::labels::Centroid	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::window::Buffer::extent	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::window::Buffer::scores	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::window::Buffer::window	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::window::Segment::duration	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::window::SlidingWindow::extent	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-diart::window::SlidingWindow::middle	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-encoder::arena::BUDGET_BYTES	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-encoder::arena::DeviceArena	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-encoder::arena::DeviceArena::bytes	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them

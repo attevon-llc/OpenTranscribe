@@ -283,7 +283,6 @@ still a review question (cap it, page it, or aggregate it).
 
 ### Debug Tools
 - `scripts/db_inspect.py` - Dump the tag tables
-- `scripts/query_tags.py` - Debug tag-related tables
 - Database logs via `./opentr.sh logs postgres`
 
 ## Performance Considerations

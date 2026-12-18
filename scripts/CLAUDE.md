@@ -225,10 +225,6 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
 `80-publish.sh` pushes the BUILT legs and never builds; its manifest gate has two document shapes and three exit codes. Both: `scripts/release/CLAUDE.md`.
 ## DESTRUCTIVE — never run casually
 
-- `reset-retries.sh` — bare `UPDATE media_file SET retry_count = 0` on the live DB: **no WHERE clause,
-  no confirmation, no dry-run.**
-- `fix-database-issues.sql` / `fix-false-error-files.sql` — mass status UPDATEs; both are stale one-offs
-  superseded by `backend/app/tasks/recovery.py`. (`comprehensive-database-review.sql` is read-only.)
 - `cleanup-test-users.py` — `DELETE FROM "user"`; dry-run unless `--execute`. Targets
   `POSTGRES_HOST`/`POSTGRES_PORT` (env var, or `.env` fallback for the port only — `POSTGRES_HOST`
   is env-var-only, see the script's `_host_setting` docstring for why), never the orphaned
@@ -381,8 +377,8 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
 ## Gotchas
 
 - Stack must be up (`./opentr.sh start dev`) for `run-integration-tests.sh` (probes Postgres on 5176),
-  `e2e/run-e2e.sh` (5173+5174), `test-watch-e2e.sh`, `speaker-profiles-backup.sh`, and the recovery
-  `test-*.sh`. Others — `reset-retries.sh`, the benchmarks, the `.sql` files — have **no precondition
+  `e2e/run-e2e.sh` (5173+5174), `test-watch-e2e.sh` and `speaker-profiles-backup.sh`. Others (the
+  benchmarks) have **no precondition
   check** and just fail with cryptic docker errors.
 - `run-integration-tests.sh --cleanup` runs `cleanup-test-users.py` in **dry-run only**; it reports,
   it does not delete.

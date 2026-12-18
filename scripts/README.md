@@ -884,9 +884,6 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 
 | Script | What it does |
 |--------|--------------|
-| `reset-retries.sh [file_uuid]` | `UPDATE media_file SET retry_count = 0` in the `opentranscribe-postgres` container. With no argument it hits every file; no confirmation or dry-run. |
-| `fix-database-issues.sql`, `fix-false-error-files.sql` | Manual status-repair SQL. The backend recovery tasks (`backend/app/tasks/recovery.py`) now do this automatically; run only for emergency repair, by hand through `psql`. |
-| `comprehensive-database-review.sql` | Read-only duplicate/stuck-task/index/integrity report. |
 | `cleanup-test-users.py` | Removes orphaned test users. Dry-run by default; `--execute-unambiguous` or `--execute` deletes. Prints its `Target:` first; check it. |
 | `cleanup-test-data.py` | Signature-scoped sweep of orphaned test media, collections, tags, watch sources, speaker profiles, conversations and test stores. Dry-run by default; `--execute-unambiguous` (Tier A) / `--execute` (Tier A + B), `--planes`, `--min-age-minutes`. |
 | `cleanup-test-leftovers.sh` | Unattended wrapper around the Tier A sweep; also `./opentr.sh test-cleanup`. Requires `--project` or `--fresh`. |
@@ -924,7 +921,6 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 | `testrun-registry.sh`, `lib/test-data-sweep.sh`, `lib/test_artifact_sweep.py`, `lib/dev-test-overlays.sh`, `lib/compose-project.sh` | Shared helpers sourced by the runners above (liveness registry, end-of-run sweep, overlay orchestration). |
 | `tests/test-publish-platforms.sh`, `tests/test-scan-not-a-pass.sh`, `tests/test-verify-apply-mutant.sh` | Offline tests for the publish-platform table, the scan exit codes and the mutant-apply helper (the first two are pre-commit hooks). |
 | `lite-smoke.sh`, `gpu-scale-smoke.sh` | Smoke checks for `--lite`/`--cpu` and `--gpu-scale` deployments. |
-| `test-download-recovery.sh`, `test-playlist-recovery-fix.sh`, `test-search-indexing-recovery.sh` | Recovery-path verification scripts; need the stack up. |
 | `test-watch-e2e.sh`, `setup-watch-source-test-data.sh` | Watch-source end-to-end test and its test-data seeder (needs `--with-watch`). |
 | `pki/setup-test-pki.sh`, `pki/generate-test-env.sh`, `pki/test-pki-auth.sh`, `pki/run-pki-e2e-leg.sh`, `pki/nginx-pki-dev.conf` | Test PKI generation, env/overlay generation, curl smoke test, the e2e matrix leg, and the dev nginx config. |
 | `mock-llm-server.py`, `mock-asr-server.py` | OpenAI-compatible and Gladia-style mock servers. Start them through `./opentr.sh start dev --with-mock-llm` / `--with-mock-asr`, never by hand. |
@@ -935,7 +931,6 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 | Script | Purpose |
 |--------|---------|
 | `release.sh`, `release/NN-*.sh`, `release/*.yaml|py|sh` | The release pipeline and its stage scripts, criteria and helpers. The only supported way to cut a release. |
-| `release-rehearse-safe.sh` | Entry point for the rehearsal-only stages (preflight to rehearse); cannot reach tag/publish/promote/finish. |
 | `release-tests/` | Fresh-install, upgrade and lite-mode rehearsals; see `release-tests/README.md`. |
 | `verify-install-paths.sh` | Proves the checked-out installer can install and update every published release. |
 | `security-scan.sh`, `generate-sbom-report.py`, `push-security-reports.sh` | Image scanning (per leg), SBOM report, and publishing the reports. |
@@ -952,7 +947,6 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 | `fix-shared-volume-perms.sh` | Repairs ownership of the pipeline's shared named volumes; idempotent. |
 | `generate-ssl-cert.sh` | Local CA and server certificate for HTTPS access (needed for browser microphone recording). |
 | `download-password-blocklist.sh` | Builds the breached-password list under `<model_cache_dir>/password-blocklist/`. |
-| `diagnose-file-integrity.sh` | Diagnostic for files stuck or inconsistent in the database. |
 | `bulk-processing-cheatsheet.sh` | Cheatsheet of commands for monitoring large batch imports. |
 | `gpu-device-order-probe.py` | Prints the CUDA ordinal to physical card mapping without touching a GPU. |
 | `inject-eval-corpus.sh`, `fetch-rag-eval-data.sh`, `reindex_eval_corpus.py`, `verify-eval-corpus-settled.py`, `rag-eval-manifests/` | RAG evaluation corpus fetch, injection (no ASR), reindex and settle-wait, with corpus manifests. |
@@ -980,7 +974,7 @@ orchestrator. They upload files to the live stack and generally do not delete th
 | Script | Purpose |
 |--------|---------|
 | `run_benchmark.py`, `collate_benchmark.py`, `compare_baseline.py` | Engine-optimization benchmark orchestrator, master-table collation, and the upload-speed A/B comparison. `run_benchmark.py` runs `docker compose down -v` on project `otbench` only (its legacy `transcribe-app` cleanup was removed). |
-| `benchmark_e2e.py`, `benchmark_parallel.py`, `benchmark_concurrency_sweep.sh`, `benchmark_concurrent_uploads.py`, `benchmark_upload_baseline.py`, `benchmark_upload_matrix.py`, `benchmark_transcription.sh`, `benchmark_projection.py` | Pipeline, parallelism, concurrency and upload benchmarks. |
-| `benchmark_rag.py`, `benchmark_router.py`, `probe_chat_rag.py`, `judge_chat_answers.py`, `compare_probe_arms.py`, `rag_corpus_agreement.py`, `overview_content_oracle.py`, `build_probe_question_set.py`, `build-elitr-question-set.py`, `measure_embedding_window.py`, `verify-embedding-models.py` | RAG retrieval and chat-quality evaluation tooling. |
+| `benchmark_e2e.py`, `benchmark_parallel.py`, `benchmark_concurrency_sweep.sh`, `benchmark_concurrent_uploads.py`, `benchmark_upload_baseline.py`, `benchmark_projection.py` | Pipeline, parallelism, concurrency and upload benchmarks. |
+| `benchmark_rag.py`, `benchmark_router.py`, `probe_chat_rag.py`, `judge_chat_answers.py`, `compare_probe_arms.py`, `rag_corpus_agreement.py`, `overview_content_oracle.py`, `build_probe_question_set.py`, `measure_embedding_window.py`, `verify-embedding-models.py` | RAG retrieval and chat-quality evaluation tooling. |
 | `bench-transcript-document.py` | Times DOCX/PDF transcript rendering on a synthetic recording (manual only). |
 | `soak_seed_audio.py` | Seeds `benchmark/test_audio/` with a tier-distributed subset of production audio. |

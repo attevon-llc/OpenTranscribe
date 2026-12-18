@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import get_current_active_superuser
 from app.api.endpoints.auth import get_current_admin_user
-from app.auth.password_policy import password_expiry_cutoff
+from app.auth.password_aging import password_expiry_cutoff
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.user import User

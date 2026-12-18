@@ -41,6 +41,11 @@ def list_mappings(db: Session, source: str | None) -> list[GroupMapping]:
     return query.order_by(GroupMapping.source, GroupMapping.id).all()
 
 
+def list_memberships_of_user(db: Session, user_id: int) -> list[UserGroupMember]:
+    """Every group membership the account holds, whatever its source."""
+    return db.query(UserGroupMember).filter(UserGroupMember.user_id == user_id).all()
+
+
 def get_groups_by_ids(db: Session, group_ids: Collection[int]) -> list[UserGroup]:
     """Every group whose primary key is in ``group_ids``."""
     return db.query(UserGroup).filter(UserGroup.id.in_(group_ids)).all()

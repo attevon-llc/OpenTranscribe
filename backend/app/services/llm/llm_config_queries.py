@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.models.user_llm_settings import UserLLMSettings
 from app.services.access.tenant_sharing import owner_in_tenant
+from app.services.access.tenant_sharing import shared_usable_by
 from app.services.access.tenant_sharing import shared_visible_in_tenant
 
 
@@ -77,6 +78,19 @@ def find_visible_llm_config_by_uuid(
             shared_visible_in_tenant(
                 UserLLMSettings.user_id, UserLLMSettings.is_shared, user_id, org_id
             ),
+        )
+        .first()
+    )
+
+
+def find_usable_llm_config(db: Session, config_id: int, user_id: int) -> UserLLMSettings | None:
+    """The ENABLED configuration with this id when the user owns it or it is shared with them."""
+    return (
+        db.query(UserLLMSettings)
+        .filter(
+            UserLLMSettings.id == config_id,
+            UserLLMSettings.is_enabled.is_(True),
+            shared_usable_by(UserLLMSettings.user_id, UserLLMSettings.is_shared, user_id),
         )
         .first()
     )

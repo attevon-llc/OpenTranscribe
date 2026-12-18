@@ -23,8 +23,6 @@ import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
-from app.legal import processing_gate
-from app.legal.registry import LegalDocument
 from app.services.access import permission_queries
 from app.services.access import support_access_queries
 from app.services.accounts import user_queries
@@ -35,8 +33,8 @@ from app.services.live import checkpoint_queries
 from app.services.media_collections import collection_queries
 from app.services.privacy import consent_record_queries
 from app.services.privacy import dsr_queries
-from app.services.privacy import erasure_ledger_service
 from app.services.privacy import export_queries
+from app.services.privacy import ledger_queries
 from app.services.search import tenant_move_queries
 from app.services.system import stats_helpers
 from app.services.transcription import pipeline_timing_queries
@@ -76,9 +74,9 @@ def _last_order_key(sql: str) -> str:
 
 
 _PAGED: dict[str, Callable[[Session], object]] = {
-    "open_entries": lambda db: erasure_ledger_service.open_entries(db, limit=5),
-    "due_grace_entries": lambda db: erasure_ledger_service.due_grace_entries(db, limit=5),
-    "completed_entries": lambda db: erasure_ledger_service.completed_entries(db, limit=5),
+    "open_entries": lambda db: ledger_queries.open_entries(db, limit=5),
+    "due_grace_entries": lambda db: ledger_queries.due_grace_entries(db, limit=5),
+    "completed_entries": lambda db: ledger_queries.completed_entries(db, limit=5),
     "list_invitations": lambda db: invitation_queries.list_invitations(db, True),
     "expired_records_batch": lambda db: consent_record_queries.expired_records_batch(db, _NOW, 5),
     "expired_closed_batch": lambda db: dsr_queries.expired_closed_batch(db, _NOW, 5),
@@ -118,13 +116,6 @@ def test_the_order_by_ends_on_a_unique_key(name: str) -> None:
 _PROBES: dict[str, Callable[[Session], object]] = {
     "user_has_asr_config": lambda db: asr_config_queries.user_has_asr_config(db, 1),
     "collection_has_active_hold": lambda db: content_hold_queries.collection_has_active_hold(db, 1),
-    "user_accepted": lambda db: processing_gate._user_accepted(
-        db,
-        1,
-        LegalDocument(
-            key="terms", title="t", version="1", status="active", audience="user", content=b"x"
-        ),
-    ),
 }
 
 

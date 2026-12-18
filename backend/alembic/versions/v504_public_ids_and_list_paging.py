@@ -35,7 +35,7 @@ mints new ones), so nothing a user wrote is lost.
 Community edition: same behaviour; nothing here is edition-specific.
 
 Revision ID: v504_public_ids_and_list_paging
-Revises: v503_settings_registry
+Revises: v505_drop_model_licence_acceptance_recent_index
 Create Date: 2026-12-18
 """
 
@@ -43,7 +43,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "v504_public_ids_and_list_paging"
-down_revision = "v503_settings_registry"
+down_revision = "v505_drop_model_licence_acceptance_recent_index"
 branch_labels = None
 depends_on = None
 

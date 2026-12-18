@@ -79,7 +79,7 @@ from tests.unit._session_lifetime_trackers import leak
 _SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
 
 #: EMPTY, and that is the point. This held
-#: ``ProfileEmbeddingService.calculate_profile_similarity``, whose ``db`` parameter was
+#: ``profile_similarity.calculate_profile_similarity``, whose ``db`` parameter was
 #: DEAD — nothing in the body read it — so the fix was to delete the parameter, not to
 #: restructure anything. Closing it made this test fail, which forced the allowlist line
 #: to be deleted in the same change. Add a scope here only while it cannot be fixed.
@@ -92,6 +92,7 @@ _SPEAKER_PLANE_FILES = (
     "tasks/speakers/speaker_merge_task.py",
     "services/speakers/smart_speaker_suggestion_service.py",
     "services/speakers/profile_embedding_service.py",
+    "services/speakers/profile_similarity.py",
 )
 
 

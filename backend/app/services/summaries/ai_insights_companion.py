@@ -29,11 +29,11 @@ from app.core.celery import celery_app
 from app.core.enums import LLMTask
 from app.core.queues import NLPPriority
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.topic import TopicSuggestion
 from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
 from app.services.llm.llm_service import LLMService
 from app.services.notifications.notification_service import send_topic_extraction_notification
+from app.services.summaries.topic_suggestion_queries import suggestion_for_file
+from app.services.summaries.topic_suggestion_queries import topic_extraction_in_flight
 
 logger = logging.getLogger(__name__)
 
@@ -61,17 +61,7 @@ class TopicCompanion(StrEnum):
 
 def _extraction_in_flight(db: Session, file_id: int) -> bool:
     cutoff = datetime.now(UTC) - ACTIVE_TASK_WINDOW
-    row = (
-        db.query(Task.id)
-        .filter(
-            Task.media_file_id == file_id,
-            Task.task_type == "topic_extraction",
-            Task.status.in_(("pending", "in_progress")),
-            Task.created_at >= cutoff,
-        )
-        .first()
-    )
-    return row is not None
+    return topic_extraction_in_flight(db, file_id, cutoff)
 
 
 def _claim_guard(file_id: int) -> bool | None:
@@ -124,7 +114,7 @@ def queue_topic_extraction_with_summary(
     file_id = int(media_file.id)
     owner_id = int(media_file.user_id)
 
-    if db.query(TopicSuggestion.id).filter(TopicSuggestion.media_file_id == file_id).first():
+    if suggestion_for_file(db, file_id) is not None:
         return TopicCompanion.ALREADY_EXTRACTED
     if not resolve_auto_llm_flags(db, owner_id).topic_extraction:
         return TopicCompanion.DISABLED_BY_SETTING

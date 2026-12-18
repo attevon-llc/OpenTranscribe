@@ -4,7 +4,7 @@ from collections.abc import Collection
 
 from sqlalchemy.orm import Session
 
-from app.models.media import MediaFile
+from app.services.summaries.file_summary_queries import clear_columns
 
 SUMMARY_COLUMNS = ("summary_data", "summary_opensearch_id")
 
@@ -19,6 +19,4 @@ def clear_summary_columns(db: Session, file_id: int, columns: Collection[str]) -
     if unknown:
         msg = f"not summary columns: {sorted(unknown)}"
         raise ValueError(msg)
-    db.query(MediaFile).filter(MediaFile.id == file_id).update(
-        {getattr(MediaFile, name): None for name in columns}, synchronize_session=False
-    )
+    clear_columns(db, file_id, columns)

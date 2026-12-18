@@ -31,6 +31,7 @@ from app.models.speaker import SpeakerProfile
 from app.models.speaker_identity_event import SpeakerIdentityEvent
 from app.models.user import User
 from app.services.privacy import identity_reverify
+from app.services.privacy import identity_reverify_queries
 from app.services.privacy.identity_reverify import ReverifyScope
 from app.services.privacy.identity_reverify import reverify_identity_sources
 from tests.fixtures.speaker_cleanup_seams import make_file
@@ -176,7 +177,7 @@ def test_the_evidence_predicate_correlates_every_level_to_the_outer_speaker():
     """The innermost EXISTS must read the OUTER speaker, not a second, uncorrelated ``speaker``."""
     sql = str(
         select(Speaker.id)
-        .where(identity_reverify.evidence_clause())
+        .where(identity_reverify_queries.evidence_clause())
         .compile(dialect=postgresql.dialect())
     )
     froms = re.findall(r"FROM ([^\n]*?)\s*(?:\n|WHERE)", sql)

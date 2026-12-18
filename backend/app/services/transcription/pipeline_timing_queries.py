@@ -15,6 +15,7 @@ from sqlalchemy import insert
 from sqlalchemy import literal
 from sqlalchemy import select
 from sqlalchemy import tuple_
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
@@ -129,3 +130,20 @@ def stage_record_position(
         )
     ).one_or_none()
     return (row[0], row[1]) if row else None
+
+
+def upsert_pipeline_timing(db: Session, payload: dict[str, Any]) -> None:
+    """Insert the timing row, merging into the one for the same ``task_id`` (ON CONFLICT).
+
+    ``payload`` carries ``task_id``, ``file_id`` and the parsed marker columns; every column but
+    the identity ones is overwritten on a repeat, so a retry or an error-path flush merges.
+    """
+    stmt = pg_insert(FilePipelineTiming).values(**payload)
+    update_cols = {
+        c: stmt.excluded[c] for c in payload if c not in ("task_id", "file_id", "user_id")
+    }
+    if update_cols:
+        stmt = stmt.on_conflict_do_update(index_elements=["task_id"], set_=update_cols)
+    else:
+        stmt = stmt.on_conflict_do_nothing(index_elements=["task_id"])
+    db.execute(stmt)

@@ -118,9 +118,10 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # (``auth.email_case_normalisation``) only where system_settings exists, the v496 shape:
     # one more for a head schema, none for an empty one. v503 asks for its record row
     # (``settings.registry_seed_check``) the same way: one more for a head schema. v504 keys on
-    # its email config paging index: one more index probe, asked of every schema.
-    assert len(head.calls) == 146
-    assert len(empty.calls) == 126
+    # its email config paging index and v505 on the absence of the licence index: one index probe
+    # each, asked of every schema.
+    assert len(head.calls) == 147
+    assert len(empty.calls) == 127
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

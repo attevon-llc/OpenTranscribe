@@ -2,7 +2,7 @@ r"""Retention of the OpenSearch audit indices ``audit-logs-YYYY.MM`` (issue #113
 
 ``AUDIT_LOG_RETENTION_DAYS`` already prunes the Postgres audit tables (``tasks/audit_retention``,
 the ``audit_prune`` SQL function). The audit TRAIL lives in one OpenSearch index per month
-(``auth/audit._audit_index_name``) and was never pruned. This module deletes a monthly index once
+(``auth/audit_sink.audit_index_name``) and was never pruned. This module deletes a monthly index once
 its month ENDED more than the retention ago: a month's index is never touched while any of its
 events is younger than the retention.
 

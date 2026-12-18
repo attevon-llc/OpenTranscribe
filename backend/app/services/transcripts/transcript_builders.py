@@ -72,9 +72,9 @@ def mask_segment_text(
     if redaction_cfg is None or not getattr(redaction_cfg, "enabled", False):
         return text
     try:
-        from app.services.redaction.service import RedactionService
+        from app.services.redaction import read_mask
 
-        masked, _ = RedactionService.mask_segment(
+        masked, _ = read_mask.mask_segment(
             text, segment.redactions or [], segment.words, redaction_cfg, set()
         )
         return masked

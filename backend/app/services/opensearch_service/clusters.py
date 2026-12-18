@@ -11,9 +11,9 @@ from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_HIGH
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.aliases import get_active_speaker_index
 from app.services.opensearch_service.client import OpenSearchUnavailableError
-from app.services.opensearch_service.client import _speaker_org_filter_clauses
 from app.services.opensearch_service.client import query_embedding_dimension_mismatch
 from app.services.opensearch_service.indices import ensure_indices_exist
+from app.services.opensearch_service.speaker_tenancy import _speaker_org_filter_clauses
 from app.services.privacy.policy import assert_voiceprint_write_allowed
 from app.services.search.availability_field import exclude_unavailable_clause
 from app.utils.cosine_space import raw_cosine_from_opensearch_score

@@ -467,7 +467,7 @@ class Settings(
     # Storage paths (container paths, mounted from host via docker-compose volumes)
     DATA_DIR: Path = Path(os.getenv("DATA_DIR", "/app/data"))
 
-    # Where the GDPR erasure journal (services/erasure_ledger_service) is written — the
+    # Where the GDPR erasure journal (services/privacy/ledger_journal) is written — the
     # out-of-database copy of every erasure request that lets a restore of an older dump
     # be detected and the erasure re-run. "file" (default): DATA_DIR/gdpr/ on the data
     # volume, unchanged. "object_storage": one object per entry under

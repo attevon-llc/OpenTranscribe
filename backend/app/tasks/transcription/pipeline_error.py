@@ -15,7 +15,8 @@ from app.core.celery import celery_app
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
-from app.models.media import MediaFile
+from app.services.files.file_route_queries import get_file_by_public_uuid
+from app.services.jobs.task_endpoint_queries import get_task
 from app.services.jobs.task_status import update_task_status
 from app.utils.task_utils import update_media_file_status
 
@@ -96,9 +97,7 @@ def on_pipeline_error(file_uuid: str, task_id: str) -> None:
                 flushed_user_id = int(media_file.user_id)
 
             # Check task error to determine failure stage
-            from app.models.media import Task
-
-            task = db.query(Task).filter(Task.id == task_id).first()
+            task = get_task(db, task_id)
 
             is_postprocess_only = task and task.status == "completed"
 
@@ -152,7 +151,7 @@ def _cancelled_run_owner(file_uuid: str, task_id: str) -> tuple[int, int] | None
 
     try:
         with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+            media_file = get_file_by_public_uuid(db, file_uuid)
             if media_file is None:
                 return None
             ids = (int(media_file.id), int(media_file.user_id))

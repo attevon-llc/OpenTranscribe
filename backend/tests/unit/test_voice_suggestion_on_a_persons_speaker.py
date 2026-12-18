@@ -32,7 +32,7 @@ import pytest
 import app.core.constants.privacy as privacy_constants
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
-from app.services.privacy import purge
+from app.services.privacy import purge_scope
 from app.services.privacy.purge_residual import measure_voiceprint_residual
 from app.services.privacy.purge_voiceprints import VoiceprintTargets
 from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
@@ -400,7 +400,7 @@ def opensearch(monkeypatch) -> FakeOpenSearch:
 
 def _measure(db: Session, user):
     return measure_voiceprint_residual(
-        purge.PurgeScope(kind="user", user_id=user.id),
+        purge_scope.PurgeScope(kind="user", user_id=user.id),
         VoiceprintTargets(),
         session_factory=lambda: cast("Session", _KeepOpen(db)),
         errors=[],
@@ -425,7 +425,7 @@ def test_a_purge_clears_the_voice_suggestion_of_a_person_verified_speaker_and_no
     llm = _legacy_suggested(db_session, normal_user, suggestion_source="llm_analysis")
     llm.suggestion_detail = {"origin": "llm", "provider": "p", "model": "m"}
     db_session.commit()
-    scope = purge.PurgeScope(kind="user", user_id=normal_user.id)
+    scope = purge_scope.PurgeScope(kind="user", user_id=normal_user.id)
     before = _measure(db_session, normal_user).counts
 
     done = purge_voiceprints_postgres(db_session, scope)

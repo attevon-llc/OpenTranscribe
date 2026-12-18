@@ -110,7 +110,7 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
     so celery mints its own ids while `active_task_id` holds the separate application `uuid4`.
     The id being revoked had never belonged to a celery message anywhere. Don't "restore" it.
 - `recovery.py` / `recovery_tasks.py` — `system.startup_recovery` and the periodic
-  `cleanup.health_check` reclaim files stuck in PROCESSING with no live Celery task.
+  `system.health_check` reclaim files stuck in PROCESSING with no live Celery task.
   ⚠️ **A transcription's Task row is created at DISPATCH, so neither its age nor "last
   touched before this process started" says it is dead** (issue #1020 — both failed or
   duplicated runs that were only waiting for a GPU worker). Its liveness is

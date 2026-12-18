@@ -39,7 +39,7 @@ from app.api.endpoints.auth.dependencies import get_current_active_user
 from app.api.endpoints.auth.dependencies import get_current_admin_user
 from app.api.endpoints.auth.lifecycle_gates import ERROR_CODE_ACCOUNT_EXPIRED
 from app.api.endpoints.auth.lifecycle_gates import ERROR_CODE_PASSWORD_CHANGE_REQUIRED
-from app.auth import password_policy as policy_module
+from app.auth import password_aging as aging_module
 from app.auth.audit_events import AuditEventType
 from app.core.config import settings
 from app.core.process_auth_settings import get_process_auth_settings
@@ -399,22 +399,22 @@ class TestExpiryRuleHasOneImplementation:
     """``admin.py``'s report re-derived the cutoff instead of asking the policy."""
 
     def test_cutoff_matches_the_row_check(self, expiry_enforced):
-        cutoff = policy_module.password_expiry_cutoff()
+        cutoff = aging_module.password_expiry_cutoff()
         assert cutoff is not None  # the fixture enables expiry
 
-        assert policy_module.is_password_expired(cutoff - timedelta(seconds=1)) is True
-        assert policy_module.is_password_expired(cutoff + timedelta(minutes=1)) is False
+        assert aging_module.is_password_expired(cutoff - timedelta(seconds=1)) is True
+        assert aging_module.is_password_expired(cutoff + timedelta(minutes=1)) is False
 
     def test_cutoff_is_none_when_expiry_is_disabled(self):
         _publish_policy(password_policy_enabled=False)
 
-        assert policy_module.password_expiry_cutoff() is None
+        assert aging_module.password_expiry_cutoff() is None
 
     def test_days_until_expiration_has_a_module_level_wrapper(self, expiry_enforced):
         """The missing wrapper was the tell that this build was abandoned."""
         changed = datetime.now(UTC) - timedelta(days=61)
 
-        days = policy_module.get_days_until_expiration(changed)
+        days = aging_module.get_days_until_expiration(changed)
         assert days is not None and days < 0
 
 

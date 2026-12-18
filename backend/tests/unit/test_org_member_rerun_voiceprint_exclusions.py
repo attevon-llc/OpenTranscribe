@@ -26,8 +26,8 @@ from app.models.organization import OrganizationMembership
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.organizations import org_content_transfer
-from app.services.privacy import erasure_ledger_service as ledger
 from app.services.privacy import gdpr_erasure_service
+from app.services.privacy import ledger
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user

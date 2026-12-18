@@ -188,6 +188,8 @@ import pytest
 from joserfc import jwt as _jwt
 from joserfc.jwk import OctKey
 
+from app.auth import local_login
+from app.auth import token_verify
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.direct_auth import create_access_token
@@ -332,7 +334,7 @@ class TestAuthenticateUserAllowLocalFallbackReachesTheCheck:
     def test_the_real_per_user_flag_being_true_allows_local_auth(self, db_session):
         user = self._user(db_session, allow_local_fallback=True)
 
-        result = security.authenticate_user(db_session, user.email, PROBE_PASSWORD)
+        result = local_login.authenticate_user(db_session, user.email, PROBE_PASSWORD)
 
         assert result is not None
         assert result.id == user.id
@@ -342,7 +344,7 @@ class TestAuthenticateUserAllowLocalFallbackReachesTheCheck:
         pass the test above too."""
         user = self._user(db_session, allow_local_fallback=False)
 
-        result = security.authenticate_user(db_session, user.email, PROBE_PASSWORD)
+        result = local_login.authenticate_user(db_session, user.email, PROBE_PASSWORD)
 
         assert result is None
 
@@ -377,7 +379,7 @@ class TestCreateAccessTokenClaims:
         (which would mint an already-expired token)."""
         token = create_access_token({"sub": "subject-b"}, expires_delta=timedelta(minutes=42))
 
-        payload = security.verify_token(token)
+        payload = token_verify.verify_token(token)
 
         expected = time.time() + 42 * 60
         assert abs(payload["exp"] - expected) < 10  # generous slack for test wall-clock
@@ -387,7 +389,7 @@ class TestCreateAccessTokenClaims:
         with a POSITIVE delta must not already be in the past."""
         token = create_access_token({"sub": "subject-c"}, expires_delta=timedelta(minutes=5))
 
-        payload = security.verify_token(token)  # must not raise
+        payload = token_verify.verify_token(token)  # must not raise
 
         assert payload["exp"] > time.time()
 
@@ -412,7 +414,7 @@ class TestVerifyTokenWrongTypeResponseBody:
         )
 
         with pytest.raises(AuthenticationError) as exc:
-            security.verify_token(refresh_like, expected_type=TOKEN_TYPE_ACCESS)
+            token_verify.verify_token(refresh_like, expected_type=TOKEN_TYPE_ACCESS)
 
         assert exc.value.detail == "Invalid authentication credentials"
 
@@ -425,7 +427,7 @@ class TestVerifyTokenDecodeFailureResponseBody:
 
     def test_the_headers_are_exactly_this_dict(self):
         with pytest.raises(AuthenticationError) as exc:
-            security.verify_token("not-a-jwt")
+            token_verify.verify_token("not-a-jwt")
 
         assert exc.value.status_code == 401
         assert exc.value.headers == {"WWW-Authenticate": "Bearer"}
@@ -472,7 +474,7 @@ class TestVerifyTokenLegacyAlgorithmAuditRecord:
         )
 
     def test_the_call_carries_the_exact_event_type_and_outcome(self, fips_legacy_fallback, audited):
-        security.verify_token(fips_legacy_fallback)
+        token_verify.verify_token(fips_legacy_fallback)
 
         assert len(audited) == 1
         assert audited[0]["event_type"] == AuditEventType.AUTH_TOKEN_VERIFY
@@ -481,7 +483,7 @@ class TestVerifyTokenLegacyAlgorithmAuditRecord:
     def test_the_details_dict_carries_both_algorithm_fields_under_their_exact_keys(
         self, fips_legacy_fallback, audited
     ):
-        security.verify_token(fips_legacy_fallback)
+        token_verify.verify_token(fips_legacy_fallback)
 
         assert len(audited) == 1
         details = audited[0]["details"]
@@ -518,7 +520,7 @@ class TestAuthenticateUserBeforeHashReceivesTheUser:
         )
         seen: list[object] = []
 
-        result = security.authenticate_user(
+        result = local_login.authenticate_user(
             self._db_returning(user),
             "someone@example.com",
             PROBE_PASSWORD,

@@ -13,9 +13,9 @@ from typing import TYPE_CHECKING
 
 from joserfc import jwt
 from joserfc.jwk import OctKey
-from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.auth import account_queries
 from app.auth import identity_email_queries
 from app.auth.utils import local_password_allowed
 from app.auth.utils import mask_identifier
@@ -123,7 +123,7 @@ def _validate_user_can_authenticate(user_tuple: tuple, masked_email: str) -> boo
     """Check if user can authenticate with password.
 
     Delegates to :func:`app.auth.utils.local_password_allowed`, which is the one
-    definition of this rule — the ORM path in ``core.security.authenticate_user``
+    definition of this rule — the ORM path in ``auth.local_login.authenticate_user``
     calls the same function, so the two can no longer drift.
 
     Args:
@@ -150,10 +150,7 @@ def _store_upgraded_hash(user_id: int, new_hash: str, masked_email: str) -> None
     """
     try:
         with get_db_connection() as conn:
-            conn.execute(
-                text('UPDATE "user" SET hashed_password = :h, updated_at = :t WHERE id = :i'),
-                {"h": new_hash, "t": datetime.now(UTC), "i": user_id},
-            )
+            account_queries.store_password_hash(conn, user_id, new_hash, datetime.now(UTC))
             conn.commit()
         logger.info("Password hash upgraded for user %s", masked_email)
     except SQLAlchemyError as upgrade_error:

@@ -13,8 +13,8 @@ import time
 from datetime import timedelta
 
 from app.auth.direct_auth import create_access_token
+from app.auth.token_verify import verify_token
 from app.core.auth_types import TOKEN_TYPE_ACCESS
-from app.core.security import verify_token
 
 SUBJECT = "4b1d6f8e-0000-4000-8000-000000000001"
 FAR_FUTURE = 4_102_444_800  # 2100-01-01

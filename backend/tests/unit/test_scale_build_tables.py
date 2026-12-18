@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import app.models  # noqa: F401  (registers every table on the metadata)
 from app.db.base import Base
-from app.scripts.scale_dataset.clean import _RUN_TABLES
+from app.scripts.scale_dataset.clean_queries import _RUN_TABLES
 from app.scripts.scale_dataset.tables import COPY_COLUMNS
 from app.scripts.scale_dataset.tables import FK_ORDER
 from app.scripts.scale_dataset.tables import SEED_FILE_COLUMNS

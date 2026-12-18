@@ -20,6 +20,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from app.auth.account_linking import emails_agree
+from app.auth.account_queries import find_user_by_column
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.roles import role_implies_superuser
@@ -79,7 +80,7 @@ def _create_saml_user(db: Session, saml_data: SAMLUserData, *, is_admin: bool) -
     except IntegrityError:
         db.rollback()
         logger.info(f"User {subject} was created by concurrent request, fetching existing user")
-        existing = db.query(User).filter(User.saml_subject == subject).first()
+        existing = find_user_by_column(db, "saml_subject", subject)
         if not existing:
             existing = find_user_by_identity_email(db, email)
         if not existing:
@@ -178,7 +179,6 @@ def sync_saml_user_to_db(
     from app.auth.saml.admission import assert_saml_admission_permitted
     from app.auth.saml.config import SAMLConfig
     from app.core.auth_types import AUTH_TYPE_LOCAL
-    from app.models.user import User
 
     if cfg is None:
         cfg = SAMLConfig.from_db(db)
@@ -188,7 +188,7 @@ def sync_saml_user_to_db(
     email = saml_data["email"]
     is_admin = bool(saml_data["is_admin"])
 
-    user = db.query(User).filter(User.saml_subject == subject).first()
+    user = find_user_by_column(db, "saml_subject", subject)
     if user:
         # A stored saml_subject is not necessarily a deliberate admin link — JIT
         # provisioning stamps it on ordinary first logins too, so a replayed or

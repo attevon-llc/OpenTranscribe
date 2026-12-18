@@ -16,20 +16,14 @@ auth_mail.invitation	utility
 auth_mail.password_reset	utility
 auth_mail.security_notice	utility
 backfill_missing_thumbnails	cpu
-backfill_speaker_id_fields	utility
 backup.check_schedule	utility
 backup.mirror_check_schedule	utility
 backup.mirror_run	download
 backup.run	utility
 chat.retention_sweep	utility
-cleanup.deep_cleanup	utility
-cleanup.emergency_recovery	utility
-cleanup.health_check	utility
 cleanup.orphan_upload_sweeper	utility
-cleanup.run_periodic_cleanup	utility
 cleanup.scratch_janitor	cpu
 cleanup_expired_files	utility
-compare_transcript_baseline	utility
 detect_speaker_attributes	cpu
 detect_speaker_attributes_batch	gpu
 directory.sync_check_schedule	cpu
@@ -40,7 +34,6 @@ download.prepare_bulk_subtitles	download
 download.prepare_media	download
 download.prepare_transcript_document	download
 erasure.receipt_reverify	utility
-export_transcript_baseline	utility
 extract_speaker_embeddings	cpu
 files.purge_trash	utility
 files.purge_trash_now	utility
@@ -120,7 +113,6 @@ system.recover_user_files	utility
 system.startup_recovery	utility
 system.update_gpu_stats	cpu
 telemetry.usage_report	utility
-tenant_backfill_organization_id	cpu
 transcription.engine_job	engine
 transcription.engine_save	cpu
 transcription.enrich_and_dispatch	cpu

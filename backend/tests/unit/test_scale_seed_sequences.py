@@ -15,11 +15,11 @@ from sqlalchemy import Table
 from sqlalchemy import text
 
 from app.schemas.chat import Citation
-from app.scripts.scale_dataset import pg_synthetic as pg
-from app.scripts.scale_dataset.pg_governance import seed_activity_only
-from app.scripts.scale_dataset.pg_governance import seed_all
-from app.scripts.scale_dataset.pg_synthetic import SEEDED_TABLES
-from app.scripts.scale_dataset.pg_synthetic import realign_sequences
+from app.scripts.scale_dataset import pg_synthetic_queries as pg
+from app.scripts.scale_dataset.pg_governance_queries import seed_activity_only
+from app.scripts.scale_dataset.pg_governance_queries import seed_all
+from app.scripts.scale_dataset.pg_synthetic_queries import SEEDED_TABLES
+from app.scripts.scale_dataset.pg_synthetic_queries import realign_sequences
 
 # Seeds write fixed natural keys (perf-N@loadtest.invalid) into uncommitted rows, so two of
 # these open on different workers block on each other's unique index while each still holds the

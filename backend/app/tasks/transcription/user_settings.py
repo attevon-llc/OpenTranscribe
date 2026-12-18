@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.services.accounts.user_setting_queries import list_user_settings
+
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
@@ -23,21 +25,15 @@ def _get_user_language_settings(db: Session, user_id: int) -> dict:
     Returns:
         Dict with source_language and translate_to_english keys
     """
-    from app import models
     from app.core.languages import DEFAULT_SOURCE_LANGUAGE
 
-    user_settings = (
-        db.query(models.UserSetting)
-        .filter(
-            models.UserSetting.user_id == user_id,
-            models.UserSetting.setting_key.in_(
-                [
-                    "transcription_source_language",
-                    "transcription_translate_to_english",
-                ]
-            ),
-        )
-        .all()
+    user_settings = list_user_settings(
+        db,
+        user_id,
+        [
+            "transcription_source_language",
+            "transcription_translate_to_english",
+        ],
     )
 
     # A NULL value means "not set": the default below applies.
@@ -58,7 +54,6 @@ def _get_user_language_settings(db: Session, user_id: int) -> dict:
 
 def _get_user_transcription_settings(db: Session, user_id: int) -> dict:
     """Retrieve user's transcription tuning settings from the database."""
-    from app import models
     from app.core.constants.transcription import DEFAULT_HALLUCINATION_SILENCE_THRESHOLD
     from app.core.constants.transcription import DEFAULT_REPETITION_PENALTY
     from app.services.transcription.transcription_defaults import effective_asr_family
@@ -73,14 +68,7 @@ def _get_user_transcription_settings(db: Session, user_id: int) -> dict:
         "transcription_repetition_penalty",
         "transcription_asr_family",
     ]
-    user_settings = (
-        db.query(models.UserSetting)
-        .filter(
-            models.UserSetting.user_id == user_id,
-            models.UserSetting.setting_key.in_(setting_keys),
-        )
-        .all()
-    )
+    user_settings = list_user_settings(db, user_id, setting_keys)
     # Values the deployment has locked (issue #1109) fall back to the defaults below,
     # including ones the user stored before the lock.
     from app.core.locked_settings import locked_transcription_db_keys
@@ -125,24 +113,7 @@ def load_vocabulary_terms(db: Session, user_id: int, file_id: int) -> list[str]:
     tenant. Community edition: nothing is stamped, so this is the owner's terms
     plus the system terms, as before.
     """
-    from app.models.custom_vocabulary import CustomVocabulary
-    from app.models.media import MediaFile
-    from app.utils.db_helpers import org_stamp_is
+    from app.services.transcription.pipeline_run_queries import active_vocabulary_terms
+    from app.services.transcription.pipeline_run_queries import file_organization_id
 
-    file_org_id = db.query(MediaFile.organization_id).filter(MediaFile.id == file_id).scalar()
-    shared_stamp = CustomVocabulary.organization_id.is_(None)
-    if file_org_id is not None:
-        shared_stamp = shared_stamp | (CustomVocabulary.organization_id == file_org_id)
-    return [
-        row.term
-        for row in db.query(CustomVocabulary.term)
-        .filter(
-            (
-                (CustomVocabulary.user_id == user_id)
-                & org_stamp_is(CustomVocabulary.organization_id, file_org_id)
-            )
-            | (CustomVocabulary.user_id.is_(None) & shared_stamp),
-            CustomVocabulary.is_active.is_(True),
-        )
-        .all()
-    ]
+    return active_vocabulary_terms(db, user_id, file_organization_id(db, file_id))

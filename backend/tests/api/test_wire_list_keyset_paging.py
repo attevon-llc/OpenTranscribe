@@ -19,6 +19,7 @@ from app.models.email_notification_config import EmailNotificationConfig
 from app.models.email_notification_config import WatchSourceEmail
 from app.models.speaker import SpeakerProfile
 from app.services.scim import scim_token_service
+from app.services.scim.scim_token_queries import token_page
 from app.services.speakers import speaker_profile_queries as spq
 from app.services.watch_sources import watch_email_queries as weq
 from tests.fixtures.cursor_pages import walk_pages
@@ -61,7 +62,7 @@ def test_scim_tokens_walk_newest_first(db_session):
 def test_scim_token_page_reads_the_primary_key(db_session):
     _seed_tokens(db_session)
     plan = explain_last(
-        db_session, lambda: scim_token_service.list_tokens(db_session, limit=LIMIT), forced=True
+        db_session, lambda: token_page(db_session, limit=LIMIT, cursor=None), forced=True
     )
     assert_no_seq_scan(plan, ("scim_token",))
 

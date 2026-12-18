@@ -22,3 +22,18 @@ def find_user_diarization_settings(
         )
         .first()
     )
+
+
+def find_active_user_diarization(
+    db: Session, user_id: int, provider: str
+) -> UserDiarizationSettings | None:
+    """The user's active row for diarization ``provider``, or ``None``."""
+    return (
+        db.query(UserDiarizationSettings)
+        .filter(
+            UserDiarizationSettings.user_id == user_id,
+            UserDiarizationSettings.provider == provider,
+            UserDiarizationSettings.is_active.is_(True),
+        )
+        .first()
+    )

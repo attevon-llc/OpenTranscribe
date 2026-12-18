@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 # Subject identifiers can sit in exception text: frames only.
 logger.addFilter(MessageFreeTracebackFilter())
 
-#: The same reason as ``privacy.purge.SECOND_PASS_DELAY_SECONDS``: a debounced reindex or a late
+#: The same reason as ``privacy.purge_scope.SECOND_PASS_DELAY_SECONDS``: a debounced reindex or a late
 #: write can land after the first measurement.
 REVERIFY_DELAY_SECONDS = 60
 

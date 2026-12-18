@@ -29,9 +29,10 @@ from sqlalchemy.orm import Session
 
 from app.auth.bearer_secret import sha256_hex
 from app.db.keyset import PAGE_LIMIT_DEFAULT
-from app.db.keyset import Keyset
-from app.db.keyset import split_page
 from app.models.scim_token import SCIMToken
+from app.services.scim.scim_token_queries import find_token_by_hash
+from app.services.scim.scim_token_queries import find_token_by_uuid
+from app.services.scim.scim_token_queries import token_page
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +102,7 @@ def verify_token(db: Session, raw_token: str | None) -> SCIMToken | None:
     if not raw_token:
         return None
 
-    row = db.query(SCIMToken).filter(SCIMToken.token_hash == hash_token(raw_token)).first()
+    row = find_token_by_hash(db, hash_token(raw_token))
     if row is None:
         return None
     if row.revoked_at is not None:
@@ -127,7 +128,7 @@ def revoke_token(db: Session, token_uuid: str) -> SCIMToken | None:
     Returns:
         The row, or ``None`` when no such token exists.
     """
-    row = db.query(SCIMToken).filter(SCIMToken.uuid == token_uuid).first()
+    row = find_token_by_uuid(db, token_uuid)
     if row is None:
         return None
     if row.revoked_at is None:
@@ -136,11 +137,6 @@ def revoke_token(db: Session, token_uuid: str) -> SCIMToken | None:
         db.refresh(row)
         logger.info("Revoked SCIM token %r (uuid=%s)", row.name, row.uuid)
     return row
-
-
-#: Newest token first; ``id`` is the primary key, so the order is total and the page is a
-#: backward range scan of the primary key index.
-TOKEN_KEYSET = Keyset([SCIMToken.id], ["desc"])
 
 
 def list_tokens(
@@ -153,9 +149,4 @@ def list_tokens(
     Raises:
         InvalidCursorError: ``cursor`` is not a token-list cursor (the API answers 422).
     """
-    query = db.query(SCIMToken)
-    parsed = TOKEN_KEYSET.parse(cursor)
-    if parsed is not None:
-        query = query.filter(TOKEN_KEYSET.predicate(parsed))
-    rows = query.order_by(*TOKEN_KEYSET.order_by()).limit(limit + 1).all()
-    return split_page(rows, limit, TOKEN_KEYSET)
+    return token_page(db, limit=limit, cursor=cursor)

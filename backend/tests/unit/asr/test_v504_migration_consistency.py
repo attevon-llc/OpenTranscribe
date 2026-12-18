@@ -20,7 +20,7 @@ from tests.unit._migration_detection import load_revision_module
 pytestmark = pytest.mark.unit
 
 REVISION = "v504_public_ids_and_list_paging"
-DOWN_REVISION = "v503_settings_registry"
+DOWN_REVISION = "v505_drop_model_licence_acceptance_recent_index"
 INDEXES = {
     "custom_vocabulary": "uq_custom_vocabulary_uuid",
     "speaker_profile": "ix_speaker_profile_org_id_id",
@@ -91,5 +91,5 @@ def test_detection_keys_on_the_email_config_index(ddl_session):
     tables = inspect(conn).get_table_names()
     assert_detected_at_or_after(conn, tables, REVISION)
     conn.execute(text("DROP INDEX ix_email_notification_config_name_id"))
-    # Every later arm builds on matches_v504, so without the index the answer is v503 for good.
+    # Every later arm builds on matches_v504, so without the index the answer is v505 for good.
     assert _detect_schema_version(conn, tables) == DOWN_REVISION

@@ -31,6 +31,8 @@ USERS = (
     "scripts/ops/fix-model-permissions.sh",
     "scripts/cli/opentr-fresh.sh",
     "scripts/cli/opentr-fresh-ops.sh",
+    "scripts/lib/fresh-synonyms.sh",
+    "scripts/ops/fix-shared-volume-perms.sh",
 )
 _DEFINITION = re.compile(r'^OT_HELPER_IMAGE="([^"]+)"$', re.M)
 _HAND_NAMED = re.compile(r"\bdocker\s+run\b[^\n]*\b(busybox|alpine)(:\S+)?\s", re.I)

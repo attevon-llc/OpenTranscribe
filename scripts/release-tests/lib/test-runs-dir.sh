@@ -23,6 +23,7 @@ case "$OT_TEST_RUNS_DIR" in
     /?*) ;;
     *)
         echo "OT_TEST_RUNS_DIR must be an absolute path other than /, got '$OT_TEST_RUNS_DIR'" >&2
+        # shellcheck disable=SC2317 # the sourced-or-run idiom: `return` works when sourced, `exit` when run, and ShellCheck reads the `exit` as unreachable
         return 1 2>/dev/null || exit 1
         ;;
 esac

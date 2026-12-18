@@ -100,7 +100,9 @@ NODE_EOL: dict[int, date] = {
 #: Matches a Dockerfile `FROM node:<major>[.minor[.patch]]-alpine` build-stage line. Anchored
 #: on the literal `node:` image name so it does not match `FROM nginx:...`,
 #: `FROM emscripten/emsdk:...`, or an internal stage alias like `FROM ffmpeg-base AS ...`.
-FROM_NODE_RE = re.compile(r"^FROM\s+node:(\d+)(?:\.\d+){0,2}-alpine\b", re.MULTILINE)
+FROM_NODE_RE = re.compile(
+    r"^FROM\s+(?:--platform=\S+\s+)?node:(\d+)(?:\.\d+){0,2}-alpine\b", re.MULTILINE
+)
 
 
 def _node_major_from_dockerfile(path: Path) -> int:

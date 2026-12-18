@@ -90,7 +90,8 @@ build_backend_lite() {
         [ -n "${arch}" ] || continue
         # Assign first: `legs+=("$(...)")` exits 0 whatever the substitution did, so a failed
         # docker build was reported "built" (the v0.6.0 lite arm64 leg).
-        leg_tag="$(build_one_leg "${component}" "${REPO_BACKEND_LITE}" "backend" "Dockerfile.lite" "${arch}" "${identity_build_args[@]}")" || return 1
+        leg_tag="$(build_one_leg "${component}" "${REPO_BACKEND_LITE}" "backend" "Dockerfile.prod" "${arch}" \
+            --target lite --build-arg REQUIREMENTS=requirements-lite.txt "${identity_build_args[@]}")" || return 1
         legs+=("${leg_tag}")
     done < <(build_platform_list "${component}")
 

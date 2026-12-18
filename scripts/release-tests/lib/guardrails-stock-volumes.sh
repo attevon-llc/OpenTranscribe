@@ -145,7 +145,7 @@ gr_reclaim_aborted_run_holders() {
 # refused all three scenarios at phase 00 and could never proceed. `--platform`
 # is what makes it immune to whatever a previous build left behind; the pin
 # keeps `:latest` from reintroducing it.
-GR_PROBE_IMAGE="${GR_PROBE_IMAGE:-alpine:3.20}"
+GR_PROBE_IMAGE="${GR_PROBE_IMAGE:-alpine:3.20.9@sha256:a4f4213abb84c497377b8544c81b3564f313746700372ec4fe84653e4fb03805}"
 
 gr_host_platform() {
     local p

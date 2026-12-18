@@ -17,3 +17,20 @@
   and assert them. Such a module imports no app code: it loads before the suite's mocks are registered.
 - Two suites of one component with the same mocks are one file with a `describe` per concern; a moved test gets a
   row in `backend/tests/parity/ledger/`.
+
+files to `environment: 'node'` measures ~1.3 s faster, and was rejected: this is a
+client-only SPA, several modules under test branch on `typeof window === 'undefined'`
+(`$lib/utils/url`, `$lib/axios`), and a test running the SSR branch of code that has no SSR
+in production passes while proving nothing. Correctness over 1.3 s.
+
+## Unit tests may not touch the network
+
+`src/test-setup.ts` installs `src/test-mocks/test-network-guard.ts`: any XHR (axios) or `fetch` that reaches
+the real network layer throws immediately with `Unmocked network request in a unit test: GET /api/...`
+and is also recorded, so an `afterEach` fails the test even when the component catches the error.
+An unmocked request used to fail as an async "Network Error" that, under host load, logged after the
+file tore down and aborted the whole run (`EnvironmentTeardownError: Closing rpc`). Fix a hit by
+mocking the module that issues the call (`vi.mock('$lib/api/...')` or a `$testMocks/*` helper), never
+by weakening the guard. This is Vitest's "Mocking requests" contract (unhandled requests are errors)
+without adding MSW, because this suite stubs at module level. `src/test-mocks/test-network-guard.test.ts` is
+the permanent control. Module mocks: see above.

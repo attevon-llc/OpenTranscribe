@@ -34,12 +34,7 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 # genuinely unchecked, and the library exits 2 for that — which would turn "gate failed" (1)
 # into "pipeline misuse" (2) and break the stable exit-code contract.
 fail_out() {
-    local rc="$1"
-    if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"tag","version":"%s","status":"fail","criteria":[%s],"next":["fix the finding, then re-run: ./scripts/release/release.sh tag %s --yes"]}\n' \
-            "$VERSION" "$(criteria_json)" "$VERSION"
-    fi
-    exit "$rc"
+    criteria_fail_out "$1" "\"fix the finding, then re-run: ./scripts/release/release.sh tag $VERSION --yes\""
 }
 
 if [[ -n "$(git status --porcelain)" ]]; then

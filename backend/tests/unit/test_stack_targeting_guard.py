@@ -103,6 +103,10 @@ D4_OWNERS = (
     *sorted(f"scripts/cli/{p.name}" for p in (REPO / "scripts" / "cli").glob("opentr-*.sh")),
     "opentranscribe.sh",
     "scripts/lib/common.sh",
+    "scripts/lib/pg-restore.sh",
+    "scripts/lib/stack-health.sh",
+    "scripts/lib/voiceprint-backup.sh",
+    "scripts/lib/backup.sh",
 )
 
 

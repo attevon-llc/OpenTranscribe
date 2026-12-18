@@ -458,22 +458,6 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: "docker"
-    directory: "/frontend/ffmpeg-wasm-build"
-    schedule:
-      interval: "monthly"
-    cooldown:
-      default-days: 7
-    groups:
-      ffmpeg-wasm-docker:
-        applies-to: version-updates
-        patterns:
-          - "*"
-      ffmpeg-wasm-docker-security:
-        applies-to: security-updates
-        patterns:
-          - "*"
-
   # Python tooling with its own requirements file (not installed into the backend image).
 
   - package-ecosystem: "pip"

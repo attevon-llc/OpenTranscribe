@@ -279,7 +279,7 @@ indexing → WebSocket notification.
   the worker has a hub: the children forked when the pool is **first populated** predate it, and
   a hub blocked inside a long callback cannot fire it either. Anything slow on `worker_ready`
   runs in the MainProcess main thread and blocks exactly that loop — which is why
-  `preload_models`' calls are bounded (`hf_hub_offline.load_with_timeout` for a Hub load),
+  the redaction probe on `worker_ready` (`redaction/redaction_task.py`) is one bounded call,
   not just for tidiness. When a worker looks
   wedged with **no** such line in its logs, read `init_worker_process`'s `fork init
   started`/`fork init finished` pairs instead — those are emitted from the child and do not

@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from app.core.constants.accounts import VALID_RECORDING_DURATIONS
+from tests.fixtures.env_documented import reference_default
 
 pytestmark = pytest.mark.unit
 
@@ -44,5 +45,6 @@ def test_expiry_is_set_explicitly_and_outlasts_the_longest_session():
 
 
 def test_expiry_is_documented_in_env_example():
-    env_example = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
-    assert "MINIO_API_STALE_UPLOADS_EXPIRY" in env_example
+    """Documented, with the compose default, on the generated env reference page (plan 04
+    ENV-3 moved it out of the short ``.env.example``)."""
+    assert reference_default("MINIO_API_STALE_UPLOADS_EXPIRY") == "24h"

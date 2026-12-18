@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.env_documented import reference_rows
 from tests.unit._shell_extract import COMMON
 from tests.unit._shell_extract import MANAGER
 from tests.unit._shell_extract import REPO_ROOT
@@ -318,6 +319,8 @@ uc_assert_oneshot_tidy "{install}"
 
 
 def test_the_opt_out_is_documented_in_env_example():
-    assert re.search(
-        r"^#OT_KEEP_ONESHOT_CONTAINERS=false$", (REPO_ROOT / ".env.example").read_text(), re.M
-    )
+    """The opt-out has a row on the generated env reference page, read by the managers' scripts
+    (plan 04 ENV-3 moved it out of the short ``.env.example``)."""
+    rows = reference_rows()
+    assert "OT_KEEP_ONESHOT_CONTAINERS" in rows
+    assert "scripts" in rows["OT_KEEP_ONESHOT_CONTAINERS"]

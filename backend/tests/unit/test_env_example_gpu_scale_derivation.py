@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tests.fixtures.env_documented import reference_default
+
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _ENV_EXAMPLE = _REPO_ROOT / ".env.example"
 
@@ -50,8 +52,16 @@ class TestGpuScaleWorkersDerivation:
 
     def test_effective_workers_never_exceeds_engine_max_inflight(self):
         """Simulates the compose derivation directly: with GPU_SCALE_WORKERS unset, the
-        effective worker count IS OT_ENGINE_MAX_INFLIGHT — never more."""
+        effective worker count IS OT_ENGINE_MAX_INFLIGHT — never more.
+
+        The short template sets neither name, so the values are the template's when it sets
+        them and otherwise the defaults the generated env reference records from compose.
+        """
         values = _parse_env_example()
-        max_inflight = int(values["OT_ENGINE_MAX_INFLIGHT"])
+        derived = reference_default("GPU_SCALE_WORKERS")
+        assert derived == "${OT_ENGINE_MAX_INFLIGHT:-2}", derived
+        documented = reference_default("OT_ENGINE_MAX_INFLIGHT")
+        assert documented is not None, "the env reference records no OT_ENGINE_MAX_INFLIGHT default"
+        max_inflight = int(values.get("OT_ENGINE_MAX_INFLIGHT") or documented)
         effective_workers = int(values.get("GPU_SCALE_WORKERS", max_inflight))
         assert effective_workers <= max_inflight

@@ -29,6 +29,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.env_documented import documented_names
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 BASE_COMPOSE = REPO_ROOT / "docker-compose.yml"
@@ -65,46 +67,10 @@ _NAME_RE = re.compile(r"[A-Z_][A-Z0-9_]*")
 # scanner, so this dict can only shrink or turn over, never grow silently.
 # ---------------------------------------------------------------------------------------------
 _ALLOWLIST: dict[str, str] = {
-    "AWS_DEFAULT_REGION": (
-        "Standard AWS SDK convention var, read only as BEDROCK_REGION's secondary fallback "
-        "behind the already-documented AWS_REGION. Not OpenTranscribe-specific."
-    ),
-    "DATA_DIR": (
-        "Hardcoded container path default (/app/data). No compose service sets it and no "
-        "volume exists for another value, so a .env override breaks upload persistence."
-    ),
-    "DEPLOYMENT_EDITION": (
-        "Managed-edition seam value ('community'|'cloud'), set only by the private cloud "
-        "build. A self-hosted .env never needs it — see backend/app/core/CLAUDE.md."
-    ),
-    "ENCRYPTION_ALGORITHM_V3": (
-        "Validated at boot against IMPLEMENTED_ENCRYPTION_ALGORITHMS = {'AES-256-GCM'}, the "
-        "only algorithm utils/encryption.py's v3 envelope actually implements — setting it to "
-        "anything else refuses production startup, and setting it to the only valid value is a "
-        "no-op versus the default. Not a real operator knob; see config.py's IMPLEMENTED_"
-        "ENCRYPTION_ALGORITHMS comment for why adding a second algorithm here without writing "
-        "the decrypt code would silently orphan every existing ciphertext."
-    ),
-    "MODELS_DIR": (
-        "Internal container path default (/app/models). Base compose sets a differently-"
-        "named MODELS_DIRECTORY instead, which nothing reads — not wired to any override."
-    ),
     "PWD": (
         "Set by the POSIX shell, not by an operator. docker-compose.yml interpolates it only as "
         "the per-tree default of ENGINE_TARGET_CACHE_ID (opentr.sh runs compose from the repo "
         "root), so a .env value would only break that per-tree cache split."
-    ),
-    "TEMP_DIR": (
-        "Hardcoded to /app/temp by every service's `environment:` block in base compose — "
-        "not sourced from host env, so a .env value would be silently ignored."
-    ),
-    "TESTING": (
-        "Test-harness-only flag (config.py's own pydantic Config class) that decides "
-        "whether Settings loads a .env file AT ALL — never itself a .env setting."
-    ),
-    "WATCH_FOLDER_PATH": (
-        "Internal container path, set unconditionally to /watch by deploy/compose/docker-compose.watch.yml. "
-        "WATCH_HOST_PATH (already documented) is the actual user-facing knob."
     ),
 }
 
@@ -268,17 +234,19 @@ def _settings_mixin_files() -> list[Path]:
 
 @pytest.mark.unit
 def test_reader_vars_are_documented_or_allowlisted():
-    """(a) Everything base compose or config.py reads must appear in the template.
+    """(a) Everything base compose or config.py reads must be documented.
 
-    A commented `# KEY=value` line counts (module docstring) — fails only on a name
-    absent from `.env.example` entirely.
+    Documented means the template (a commented `# KEY=value` line counts, module
+    docstring) or a row of the generated env reference page, where plan 04 ENV-3 moved
+    every name outside the basic set.
     """
-    documented = _documented_keys(ENV_EXAMPLE.read_text(encoding="utf-8"))
+    documented = documented_names()
     offenders = sorted(_reader_names() - documented - set(_ALLOWLIST))
     assert not offenders, (
         f"{len(offenders)} var(s) read by docker-compose.yml or config.py but absent from "
-        f".env.example (commented counts as present): {offenders}\n"
-        "Add a (optionally commented) template entry, or an _ALLOWLIST reason."
+        f".env.example and the env reference page: {offenders}\n"
+        "Regenerate the reference (scripts/build/generate-env-reference.py), or add an "
+        "_ALLOWLIST reason."
     )
 
 
@@ -296,8 +264,8 @@ def test_documented_vars_are_consumed_or_allowlisted():
 @pytest.mark.unit
 def test_no_stale_allowlist_entries():
     """An exemption whose offense is gone is an exemption nobody will ever delete."""
-    documented = _documented_keys(ENV_EXAMPLE.read_text(encoding="utf-8"))
-    offending = (_reader_names() - documented) | (documented - _broad_surface_names())
+    template = _documented_keys(ENV_EXAMPLE.read_text(encoding="utf-8"))
+    offending = (_reader_names() - documented_names()) | (template - _broad_surface_names())
     stale = sorted(set(_ALLOWLIST) - offending)
     assert not stale, f"{len(stale)} allowlist entry(ies) no longer offend either check: {stale}"
 
@@ -399,10 +367,11 @@ def test_reader_and_documented_scans_are_nonempty_on_the_real_repo():
 
     The floor is a sanity check that the scan isn't vacuous, not a target count: it
     was 200 back when .env.example was ~1900 lines. `8ca346a2` and later commits cut
-    it to secrets/system-config only (currently ~165-170 documented keys) — most of
-    what it used to list is now UI-configurable `SystemSettings`, not `.env`. Lower
+    it to secrets/system-config only, and plan 04 ENV-3 cut it to the basic set (about
+    25 names) with the rest on the generated reference page (over 600 rows). Lower
     this again only if a future trim drops the real count below it for the same
     legitimate reason; don't raise it back to chase a stale historical number.
     """
     assert len(_reader_names()) > 50
-    assert len(_documented_keys(ENV_EXAMPLE.read_text(encoding="utf-8"))) > 100
+    assert len(documented_names()) > 400
+    assert len(_documented_keys(ENV_EXAMPLE.read_text(encoding="utf-8"))) >= 20

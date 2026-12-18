@@ -32,6 +32,7 @@ import yaml
 
 from app.core.constants.audit import AUDIT_SPOOL_MAX_OVERFLOW
 from app.core.constants.audit import AUDIT_SPOOL_POOL_SIZE
+from tests.fixtures.env_documented import reference_default
 
 _REPO = Path(__file__).resolve().parents[3]
 _COMPOSE = _REPO / "docker-compose.yml"
@@ -257,13 +258,16 @@ def test_the_budget_arithmetic_catches_an_overrun() -> None:
 
 
 def test_env_example_matches_the_compose_defaults(compose) -> None:
-    """The documented values are the ones the budget was computed from."""
-    example = (_REPO / ".env.example").read_text()
+    """The documented values are the ones the budget was computed from.
+
+    They are documented as the defaults of the generated env reference page (plan 04 ENV-3
+    moved these names out of the short ``.env.example``).
+    """
 
     def documented(key: str) -> str:
-        match = re.search(rf"^{key}=(\S+)", example, re.MULTILINE)
-        assert match, f".env.example does not set {key}"
-        return match.group(1)
+        value = reference_default(key)
+        assert value is not None, f"the env reference documents no default for {key}"
+        return value
 
     assert documented("PG_MAX_CONNECTIONS") == str(_max_connections(compose))
     assert documented("WORKER_DB_POOL_SIZE") == "2"

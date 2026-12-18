@@ -50,6 +50,14 @@ def waveform_candidates(db: Session, *, file_id: int | None, skip_existing: bool
     return list(db.execute(stmt).all())
 
 
+def media_filename(db: Session, file_id: int) -> str | None:
+    """The file's original name, or ``None`` when the row is gone."""
+    name: str | None = db.execute(
+        select(MediaFile.filename).where(MediaFile.id == file_id)
+    ).scalar()
+    return name
+
+
 def audio_stream_index(db: Session, file_id: int) -> int | None:
     """The audio track the user chose for the file (``None`` = the first)."""
     index: int | None = db.execute(

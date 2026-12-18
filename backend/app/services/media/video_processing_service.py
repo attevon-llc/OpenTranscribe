@@ -28,6 +28,7 @@ from app.core.exceptions import StorageError
 from app.core.redis import get_async_redis
 from app.db.session_utils import session_scope
 from app.services.captions.video_subtitle_burn import VideoSubtitleBurnMixin
+from app.services.media import media_task_queries as media_queries
 from app.services.media.audio_extraction import AudioExtractionMixin
 from app.services.storage.minio_bucket_admin import MinIOService
 from app.services.storage.storage_absence import is_absent_error
@@ -215,24 +216,17 @@ class VideoProcessingService(VideoSubtitleBurnMixin, AudioExtractionMixin):
         Raises:
             Exception: If the media file does not exist.
         """
-        from app.models.media import MediaFile
-
         with session_scope() as db:
-            row = db.query(MediaFile.filename).filter(MediaFile.id == file_id).first()
-            if not row:
+            name = media_queries.media_filename(db, file_id)
+            if name is None:
                 raise Exception(f"Media file {file_id} not found")
-            return str(row[0])
+            return str(name)
 
     @staticmethod
     def _media_audio_stream_index(file_id: int) -> int | None:
         """The audio track the user chose for this file (None = the first), in its own session."""
-        from app.models.media import MediaFile
-
         with session_scope() as db:
-            index: int | None = (
-                db.query(MediaFile.audio_stream_index).filter(MediaFile.id == file_id).scalar()
-            )
-            return index
+            return media_queries.audio_stream_index(db, file_id)
 
     def _upload_to_cache(
         self,

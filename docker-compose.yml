@@ -433,7 +433,7 @@ services:
       # Shared scratch for cross-worker preprocessed-WAV handoff
       - pipeline_scratch:/scratch/opentranscribe
       # DATA_DIR (issue #870): the GDPR erasure journal
-      # (gdpr/erasure-journal.jsonl, app/services/privacy/erasure_ledger_service.py) is
+      # (gdpr/erasure-journal.jsonl, app/services/privacy/ledger_journal.py) is
       # append-only and lives here. Before this, NO overlay mounted DATA_DIR at all —
       # only dev was durable, by the accident of deploy/compose/dev/docker-compose.dev.yml's
       # ./backend:/app bind covering this subpath too. prod/lite/nginx/offline had
@@ -948,42 +948,18 @@ services:
         required: false
     security_opt:
       - no-new-privileges:true
-    # Dedicated embedding worker: concurrency=1 keeps one model loaded in memory.
-    # Same pattern as GPU worker - sequential processing, model stays warm.
-    # High max-tasks-per-child avoids model reload overhead.
+    # Dedicated search-indexing worker (queue `embedding`). It loads no model: embeddings come from
+    # the engine. concurrency=1 is what makes writes run one at a time: two overlapping index
+    # writes for one file are not serialised by anything else and leave stale chunks
+    # (app/services/search/indexing/chunk_plane.py), so do not raise it or add a replica without
+    # a per-file lock around the write.
     command: celery -A app.core.celery worker --loglevel=info -Q embedding --concurrency=1 --max-tasks-per-child=500 --hostname search-indexer@%h -E
     volumes:
       # Shared scratch — so embedding worker can use the temp WAV if needed
       - pipeline_scratch:/scratch/opentranscribe
     secrets:
       - ot_engine_internal_secret
-    environment:
-      # The engine (ot-engine below), the only processing path: its URL and the internal
-      # secret file. engine_client.client.engine_registered() reads the secret path.
-      - OT_ENGINE_URL=http://ot-engine:8710
-      - OT_ENGINE_INTERNAL_SECRET_FILE=/run/secrets/ot_engine_internal_secret
-      # Third-party telemetry / update checks OFF by default (app/core/privacy_env.py has the
-      # per-switch evidence). A self-hosted install must not report to anyone on its own.
-      - HF_HUB_DISABLE_TELEMETRY=${HF_HUB_DISABLE_TELEMETRY:-1}
-      - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
-      - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}
-      # Internal Docker network settings (same as backend)
-      - POSTGRES_HOST=postgres
-      - POSTGRES_PORT=5432
-      - MINIO_HOST=minio
-      - MINIO_PORT=9000
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - OPENSEARCH_HOST=opensearch
-      - OPENSEARCH_PORT=9200
-      - TEMP_DIR=/app/temp
-      # Small DB pool (issue #284 A1.5), sized PER PROCESS: this worker is prefork, so
-      # its MainProcess and each --concurrency child build their own pool and the
-      # service can hold (DB_POOL_SIZE + DB_MAX_OVERFLOW) x (concurrency + 1)
-      # connections. A child runs one task at a time, so 2 + 0 is ample.
-      # tests/unit/test_db_connection_budget.py checks the total against max_connections.
-      - DB_POOL_SIZE=${WORKER_DB_POOL_SIZE:-2}
-      - DB_MAX_OVERFLOW=${WORKER_DB_MAX_OVERFLOW:-0}
+    environment: *prefork-worker-environment
     healthcheck:
       # prefork pool: see the cpu-processor healthcheck comment above.
       test:

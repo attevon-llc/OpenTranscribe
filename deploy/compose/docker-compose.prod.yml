@@ -113,7 +113,8 @@ services:
       dockerfile: Dockerfile.prod # Production build
     pull_policy: always
     volumes:
-      # RAG chat loads a CPU cross-encoder here to rerank retrieval results.
+      # The indexing path reads the embedding model's tokenizer.json from this cache
+      # (app/services/embeddings/truncation.py load_tokenizer). Reranking runs in the engine.
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
 
   celery-beat:

@@ -66,6 +66,12 @@ deploy/compose/docker-compose.lite.yml	optional
 deploy/compose/docker-compose.db-roles.yml	optional
 # Public read-only demo (issue #628): selected by get_compose_files() when DEMO_MODE=true.
 deploy/compose/docker-compose.demo.yml	optional
+# The home layout of the tiny and small footprints (FP-2): the overlay, the footprint table and its
+# one reader, which the managers source. `optional`: releases before them have none, and an
+# install with no OT_FOOTPRINT runs the standard layout without them.
+deploy/compose/docker-compose.home.yml	optional
+deploy/footprints.tsv	optional
+scripts/lib/footprint.sh	optional,exec
 
 # --- Reverse proxy -------------------------------------------------------------
 nginx/site.conf.template

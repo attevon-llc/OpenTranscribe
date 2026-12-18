@@ -29,17 +29,17 @@ import logging
 from dataclasses import dataclass
 from dataclasses import field
 
-from sqlalchemy import not_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.services.tags.tag_fold import higher_confidence
 from app.services.tags.tag_fold import stronger_origin
-from app.services.tags.tag_scope import system_tag
 from app.services.tags.tag_service import TagChange
+from app.services.tags.tag_tenant_repair_queries import find_tag
+from app.services.tags.tag_tenant_repair_queries import links_for_pairs
+from app.services.tags.tag_tenant_repair_queries import stray_links
 
 logger = logging.getLogger(__name__)
 
@@ -56,22 +56,12 @@ class TagTenantRepairReport:
     file_ids: list[int] = field(default_factory=list)
 
 
-def _find_target(db: Session, name: str, org_id: int | None, owner_id: int | None) -> Tag | None:
-    query = db.query(Tag).filter(Tag.name == name)
-    if org_id is not None:
-        query = query.filter(Tag.organization_id == org_id)
-    else:
-        query = query.filter(Tag.organization_id.is_(None), Tag.user_id == owner_id)
-    target: Tag | None = query.order_by(Tag.id).first()
-    return target
-
-
 def _tenant_row(
     db: Session, stray: Tag, file_org: int | None, file_owner: int, report: TagTenantRepairReport
 ) -> Tag:
     """The file tenant's row for ``stray``'s word, created when that tenant has none."""
     owner_id = stray.user_id if file_org is not None else (stray.user_id or file_owner)
-    target = _find_target(db, stray.name, file_org, owner_id)
+    target = find_tag(db, stray.name, file_org, owner_id)
     if target is not None:
         return target
     nested = db.begin_nested()
@@ -89,7 +79,7 @@ def _tenant_row(
     except IntegrityError:
         # A request created the same row meanwhile (the partial unique indexes); use it.
         nested.rollback()
-        target = _find_target(db, stray.name, file_org, owner_id)
+        target = find_tag(db, stray.name, file_org, owner_id)
         if target is None:
             raise
         return target
@@ -117,28 +107,21 @@ def repair_cross_tenant_file_tags(
     report = TagTenantRepairReport()
     last_id = 0
     while True:
-        rows = (
-            db.query(FileTag, Tag, MediaFile.organization_id, MediaFile.user_id)
-            .join(Tag, FileTag.tag_id == Tag.id)
-            .join(MediaFile, FileTag.media_file_id == MediaFile.id)
-            .filter(
-                FileTag.id > last_id,
-                not_(system_tag()),
-                Tag.organization_id.is_distinct_from(MediaFile.organization_id),
-            )
-            .order_by(FileTag.id)
-            .limit(batch_size)
-            .all()
-        )
+        rows = stray_links(db, last_id, batch_size)
         if not rows:
             break
-        for link, stray, file_org, file_owner in rows:
-            target = _tenant_row(db, stray, file_org, int(file_owner), report)
-            kept = (
-                db.query(FileTag)
-                .filter(FileTag.media_file_id == link.media_file_id, FileTag.tag_id == target.id)
-                .first()
-            )
+        targets: dict[tuple[str, int | None, int | None], Tag] = {}
+        resolved: list[tuple[FileTag, int, Tag]] = []
+        for link, stray, file_id, file_org, file_owner in rows:
+            # An organization's row is found by name alone; a personal one by name and owner.
+            owner_key = None if file_org is not None else (stray.user_id or file_owner)
+            key = (stray.name, file_org, owner_key)
+            if key not in targets:
+                targets[key] = _tenant_row(db, stray, file_org, file_owner, report)
+            resolved.append((link, file_id, targets[key]))
+        holders = links_for_pairs(db, {(file_id, target.id) for _, file_id, target in resolved})
+        for link, file_id, target in resolved:
+            kept = holders.get((file_id, target.id))
             if kept is not None:
                 kept.source = stronger_origin(kept.source, link.source)
                 kept.ai_confidence = higher_confidence(kept.ai_confidence, link.ai_confidence)
@@ -146,10 +129,11 @@ def repair_cross_tenant_file_tags(
                 report.collapsed += 1
             else:
                 link.tag_id = target.id
+                holders[(file_id, target.id)] = link
                 report.repointed += 1
-            report.file_ids.append(int(link.media_file_id))
+            report.file_ids.append(file_id)
             db.flush()
-        last_id = int(rows[-1][0].id)
+        last_id = int(rows[-1].link.id)
         db.commit()
 
     if report.file_ids:

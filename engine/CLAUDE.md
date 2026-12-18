@@ -80,7 +80,7 @@ published and `engine/Cargo.toml` never names a path.
   `engine/upstream/UPSTREAM_PRS.md`.
 - Tests that load the speakrs models need the patched crate: run them through
   `cargo xtask patched <cargo args...>`, which vendors, patches and restores `Cargo.lock`.
-- Never commit a `Cargo.lock` changed by a path patch, and never `engine/.cargo/patches.local.toml`.
+- Never commit a `Cargo.lock` changed by a path patch, and never the git-ignored `engine/.cargo/patches.local.toml`.
 
 ## GPU test rules
 

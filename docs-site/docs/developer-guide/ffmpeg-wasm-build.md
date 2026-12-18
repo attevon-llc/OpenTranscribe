@@ -115,18 +115,15 @@ emsdk release; check the built files for current numbers.
   aren't already present and above the size floor, and copies the result in. If Docker isn't
   available, it warns and skips — client-side extraction is an optional, lazily-loaded feature,
   so a missing core doesn't fail the build.
-- **Production images**: `frontend/Dockerfile.prod` compiles the same FFmpeg configuration as its own
-  early build stage (kept in sync by hand with `ffmpeg-wasm-build/Dockerfile` — see the comment
-  at the top of each file). Both pin the same emsdk base image (`emscripten/emsdk:6.0.13`);
-  `backend/tests/unit/test_ffmpeg_wasm_emsdk_pin.py` fails if they drift. The prod build `COPY`s the output into the image before `npm run build` runs.
+- **Production images**: `frontend/Dockerfile.prod` is the one build of the core. Its image stage
+  `COPY`s the output before `npm run build` runs, and its `ffmpeg-wasm-export` target writes the same
+  core and the LGPL configure record to the host. `frontend/ffmpeg-wasm-build/build.sh` drives that
+  target for local iteration (there is no standalone Dockerfile any more).
   **No CDN fetch happens anywhere in the production build.**
 
 ## Rebuilding after a configure-flag change
 
-Any change to the enabled demuxers/muxers/parsers/bitstream-filters must be made in **both**
-`frontend/ffmpeg-wasm-build/Dockerfile` (the standalone entry point for local iteration and
-`frontend/ffmpeg-wasm-build/test/run-matrix.mjs`) and `frontend/Dockerfile.prod`'s early build
-stages (what actually ships) — they are not generated from a shared source, by design (keeping
-the production Dockerfile self-contained, with no dependency on a sibling directory's Docker
-context, was judged more important than eliminating the duplication). After changing either,
-regenerate `configure-summary.txt` and re-run the compatibility matrix before shipping.
+Any change to the enabled demuxers/muxers/parsers/bitstream-filters is made once, in the
+`ffmpeg-wasm` stages of `frontend/Dockerfile.prod`. Then run `frontend/ffmpeg-wasm-build/build.sh`,
+which regenerates `configure-summary.txt`, and re-run the compatibility matrix
+(`frontend/ffmpeg-wasm-build/test/run-matrix.mjs`) before shipping.

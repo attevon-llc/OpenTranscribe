@@ -35,10 +35,14 @@ router = APIRouter()
 
 
 class OwnershipTransfer(BaseModel):
+    """Request body that transfers organization ownership."""
+
     to_user_uuid: UUID
 
 
 class OwnershipReceipt(BaseModel):
+    """Receipt of a completed ownership transfer."""
+
     owner_user_uuid: UUID
 
 

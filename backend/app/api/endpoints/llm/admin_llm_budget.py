@@ -93,6 +93,8 @@ class UserSpendRow(BaseModel):
 
 
 class UserSpendReport(BaseModel):
+    """One user's LLM spend against their budget."""
+
     users: list[UserSpendRow]
     rates_verified_on: str
 

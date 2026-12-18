@@ -59,6 +59,8 @@ class DirectorySyncResultModel(BaseModel):
 
 
 class DirectorySyncSettings(BaseModel):
+    """Directory-sync settings as stored, with the last run."""
+
     enabled: bool
     schedule: str
     dry_run: bool
@@ -68,6 +70,8 @@ class DirectorySyncSettings(BaseModel):
 
 
 class DirectorySyncSettingsUpdate(BaseModel):
+    """Partial update of the directory-sync settings."""
+
     enabled: bool | None = None
     schedule: str | None = None
     dry_run: bool | None = None
@@ -75,6 +79,8 @@ class DirectorySyncSettingsUpdate(BaseModel):
 
 
 class DirectorySyncStatus(BaseModel):
+    """Directory-sync settings plus whether a run is due."""
+
     enabled: bool
     schedule: str
     dry_run: bool
@@ -85,6 +91,8 @@ class DirectorySyncStatus(BaseModel):
 
 
 class DirectorySyncRunResponse(BaseModel):
+    """Acknowledgement of a manually triggered directory-sync run."""
+
     task_id: str
     status: str
     message: str

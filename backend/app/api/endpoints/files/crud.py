@@ -1,3 +1,5 @@
+"""File lookup, update and delete helpers shared by the file routes."""
+
 import logging
 from typing import Any
 
@@ -47,8 +49,7 @@ def get_media_file_by_uuid(
     min_permission: str = "viewer",
     conceal_inaccessible: bool = True,
 ) -> MediaFile:
-    """
-    Get a media file by UUID and user ID.
+    """Get a media file by UUID and user ID.
 
     Always delegates to ``get_file_by_uuid_with_permission``: there is no admin
     short-cut around the tenant gate here (the old bare lookup let ``/stream-url``
@@ -96,8 +97,7 @@ def get_media_file_by_id(
     bypass: PlatformBypass = PlatformBypass.none(),
     organization_id: OrgScope = UNSCOPED,
 ) -> MediaFile:
-    """
-    Get a media file by ID and user ID (legacy - internal use only).
+    """Get a media file by ID and user ID (legacy - internal use only).
 
     Args:
         db: Database session
@@ -165,8 +165,7 @@ def update_media_file(
     organization_id: OrgScope = UNSCOPED,
     bypass: PlatformBypass = PlatformBypass.none(),
 ) -> MediaFile:
-    """
-    Update a media file's metadata.
+    """Update a media file's metadata.
 
     Args:
         db: Database session
@@ -377,8 +376,7 @@ def update_single_transcript_segment(
     request: Request | None = None,
     background: BackgroundTasks | None = None,
 ) -> TranscriptSegmentSchema:
-    """
-    Update a single transcript segment for a media file.
+    """Update a single transcript segment for a media file.
 
     Args:
         db: Database session
@@ -513,8 +511,7 @@ def get_stream_url_info(
     organization_id: OrgScope = UNSCOPED,
     bypass: PlatformBypass = PlatformBypass.none(),
 ) -> dict[str, Any]:
-    """
-    Get streaming URL information for a media file.
+    """Get streaming URL information for a media file.
 
     Args:
         db: Database session

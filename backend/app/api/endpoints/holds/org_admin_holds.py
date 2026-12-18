@@ -66,9 +66,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _ERROR_STATUS = {
-    "reason_length": status.HTTP_422_UNPROCESSABLE_ENTITY,
-    "no_files": status.HTTP_422_UNPROCESSABLE_ENTITY,
-    "too_many_files": status.HTTP_422_UNPROCESSABLE_ENTITY,
+    "reason_length": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "no_files": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "too_many_files": status.HTTP_422_UNPROCESSABLE_CONTENT,
     "already_released": status.HTTP_409_CONFLICT,
     # Not-in-your-organization and not-found are one answer by design.
     "not_org_file": status.HTTP_404_NOT_FOUND,

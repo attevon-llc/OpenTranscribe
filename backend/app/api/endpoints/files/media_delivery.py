@@ -173,6 +173,10 @@ def _download_redaction_variant(
         organization_id: The requester's active tenant scope (``ctx.org_id``),
             threaded into ``resolve_effective_config`` so a registered per-org
             redaction floor (issue #982/#987) is actually consulted (#988).
+        db: Database session.
+        db_file: The media file row.
+        mode: Download mode (for example an audio or video variant).
+        user_id: Internal id of the requesting user.
 
     Raises:
         HTTPException: 503 when the policy cannot be resolved, 409 while the file's
@@ -555,8 +559,7 @@ def get_thumbnail(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_optional_current_user),
 ) -> StreamingResponse:
-    """
-    Get the thumbnail image for a media file.
+    """Get the thumbnail image for a media file.
 
     Security: an abuse/DMCA takedown outranks every other rule here; after that,
     requires authentication OR the file must be public. Authenticated org users

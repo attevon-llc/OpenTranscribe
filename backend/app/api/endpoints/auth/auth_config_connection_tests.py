@@ -56,6 +56,7 @@ async def test_auth_connection(
         category: Configuration category (ldap or oidc)
         config: Configuration values to test
         db: Database session, read for the saved LDAP bind password
+        current_user: The authenticated user.
 
     Returns:
         Test result with success status and message
@@ -351,10 +352,12 @@ async def _test_oidc_connection(config: dict[str, Any]) -> AuthMethodTestRespons
         # because an IdP on the LAN or the compose network is a legitimate
         # deployment; what this blocks is cloud instance metadata and friends.
         try:
-            assert_safe_outbound_url(
-                well_known_url,
-                purpose="OIDC discovery test-connection",
-                allow_private=True,
+            await run_in_threadpool(
+                lambda: assert_safe_outbound_url(
+                    well_known_url,
+                    purpose="OIDC discovery test-connection",
+                    allow_private=True,
+                )
             )
         except (HTTPException, DomainError):
             return AuthMethodTestResponse(

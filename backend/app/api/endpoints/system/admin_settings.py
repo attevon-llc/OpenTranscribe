@@ -56,8 +56,7 @@ def get_retry_configuration(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> RetryConfig:
-    """
-    Get retry configuration settings (admin only).
+    """Get retry configuration settings (admin only).
 
     Returns the current retry configuration including:
     - max_retries: Maximum retry attempts (0 = unlimited)
@@ -74,11 +73,12 @@ def update_retry_configuration(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> RetryConfig:
-    """
-    Update retry configuration settings (admin only).
+    """Update retry configuration settings (admin only).
 
     Args:
         config: New configuration values (only provided values are updated)
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated retry configuration
@@ -100,8 +100,7 @@ def get_garbage_cleanup_configuration(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> GarbageCleanupConfig:
-    """
-    Get garbage cleanup configuration settings (admin only).
+    """Get garbage cleanup configuration settings (admin only).
 
     Returns the current garbage cleanup configuration including:
     - garbage_cleanup_enabled: Whether garbage cleanup is active
@@ -118,11 +117,12 @@ def update_garbage_cleanup_configuration(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> GarbageCleanupConfig:
-    """
-    Update garbage cleanup configuration settings (admin only).
+    """Update garbage cleanup configuration settings (admin only).
 
     Args:
         config: New configuration values (only provided values are updated)
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated garbage cleanup configuration
@@ -153,8 +153,7 @@ def get_retention_configuration(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> RetentionConfig:
-    """
-    Get file retention configuration settings (admin only).
+    """Get file retention configuration settings (admin only).
 
     Returns the current retention configuration including:
     - retention_enabled: Whether automatic deletion is active
@@ -176,11 +175,12 @@ def update_retention_configuration(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> RetentionConfig:
-    """
-    Update file retention configuration settings (admin only).
+    """Update file retention configuration settings (admin only).
 
     Args:
         config: New configuration values (only provided values are updated)
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Updated retention configuration
@@ -284,8 +284,7 @@ def preview_retention_deletion(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> RetentionPreviewResponse:
-    """
-    Dry-run preview of files that would be deleted (admin only).
+    """Dry-run preview of files that would be deleted (admin only).
 
     Returns count, total size, and a sample list of files that would be deleted
     with the given retention parameters. No files are modified.
@@ -344,8 +343,7 @@ def trigger_retention_run(
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> RetentionRunResponse:
-    """
-    Manually trigger a retention cleanup run (admin only).
+    """Manually trigger a retention cleanup run (admin only).
 
     Dispatches the cleanup task immediately with force=True, bypassing
     the time-window check and the retention_enabled flag. Useful for
@@ -374,8 +372,7 @@ def get_retention_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> RetentionConfig:
-    """
-    Get retention configuration with last-run status (admin only).
+    """Get retention configuration with last-run status (admin only).
 
     Same as GET /retention-config but intended for status polling after
     a manual run to refresh last_run and last_run_deleted values.

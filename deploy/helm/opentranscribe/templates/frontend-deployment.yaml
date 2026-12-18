@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-frontend
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "frontend") | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.frontend | int }}
+  selector:
+    matchLabels:
+      {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "frontend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentranscribe.labels" (dict "root" . "component" "frontend") | nindent 8 }}
+      {{- include "opentranscribe.podAnnotations" . | nindent 6 }}
+    spec:
+      {{- include "opentranscribe.podCommon" (dict "root" . "placement" true) | nindent 6 }}
+      securityContext:
+        {{- include "opentranscribe.podSecurity" (dict "user" 101 "group" 101 "fsGroup" 101) | nindent 8 }}
+      containers:
+        - name: frontend
+          image: {{ include "opentranscribe.image" (dict "root" . "repo" .Values.image.frontend) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: FLOWER_USER
+              value: {{ .Values.env.FLOWER_USER | default "admin" | quote }}
+            {{- include "opentranscribe.secretEnv" (dict "root" . "name" "FLOWER_PASSWORD" "key" "FLOWER_PASSWORD") | nindent 12 }}
+            - name: NODE_ENV
+              value: production
+            {{- /* The web server resolves its upstreams by short name; a pod needs the namespace suffix (K8S-F1). */}}
+            - name: OT_UPSTREAM_SUFFIX
+              value: {{ printf ".%s.svc.cluster.local" .Release.Namespace | quote }}
+          {{- include "opentranscribe.probes" (dict "start" 30 "period" 10 "timeout" 5 "retries" 5 "handler" (dict "httpGet" (dict "path" "/" "port" "http"))) | nindent 10 }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          {{- with index .Values.resources "frontend" }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}

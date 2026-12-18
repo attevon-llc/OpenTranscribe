@@ -51,8 +51,7 @@ def get_file_summary(
     ctx: RequestContext = Depends(get_current_context),
     db: Session = Depends(get_db),
 ) -> SummaryResponse:
-    """
-    Retrieve the latest AI-generated summary for a file
+    """Retrieve the latest AI-generated summary for a file.
 
     Returns the most recent structured summary with BLUF format,
     including speaker analysis, action items, decisions, and more.
@@ -333,8 +332,7 @@ def delete_summary(
     ctx: RequestContext = Depends(get_current_context),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """
-    Delete a file's summary
+    """Delete a file's summary.
 
     Clears ``summary_data`` — the summary itself — and, on a deployment upgraded
     across #67, the vestigial ``summary_opensearch_id`` pointer into the retired

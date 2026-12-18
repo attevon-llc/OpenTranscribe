@@ -31,8 +31,7 @@ def _capture_file_speakers(db: Session, media_file_id: int) -> SpeakerImpact:
 
 
 def clear_existing_transcription_data(db: Session, media_file: MediaFile) -> None:
-    """
-    Clear existing transcription data for reprocessing.
+    """Clear existing transcription data for reprocessing.
 
     Args:
         db: Database session

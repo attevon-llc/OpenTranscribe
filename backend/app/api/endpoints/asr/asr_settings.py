@@ -1,5 +1,4 @@
-"""
-API endpoints for user ASR (Automatic Speech Recognition) settings management.
+"""API endpoints for user ASR (Automatic Speech Recognition) settings management.
 
 Follows the same pattern as llm_settings.py for consistency. Pinning the local Whisper model
 lives in ``asr_local_model`` (a different capability gate). The provider catalog/status and
@@ -277,7 +276,6 @@ def _apply_name_update(
     db: Session, config: Any, settings_in: schemas.UserASRSettingsUpdate, user_id: int
 ) -> None:
     """Rename the config, refusing a name another of the user's configs already holds."""
-
     new_name = settings_in.name
     if new_name != config.name:
         dup = find_own_asr_config_by_name(db, user_id, new_name, exclude_id=config.id)
@@ -550,7 +548,6 @@ def delete_all_asr_configs(
     and nothing is deleted, if any member would be stranded), and the members' active
     pointers are cleared with it.
     """
-
     rows = list_own_asr_configs(db, current_user.id)
     uuids = [str(row.uuid) for row in rows]
     if uuids:

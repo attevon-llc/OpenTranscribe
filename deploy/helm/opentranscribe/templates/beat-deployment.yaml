@@ -1,0 +1,45 @@
+{{- /* One beat only: two would send every schedule twice. No replicas value, Recreate. */ -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-beat
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "beat") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "beat") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentranscribe.labels" (dict "root" . "component" "beat") | nindent 8 }}
+      {{- include "opentranscribe.podAnnotations" . | nindent 6 }}
+    spec:
+      {{- include "opentranscribe.podCommon" (dict "root" . "placement" true) | nindent 6 }}
+      securityContext:
+        {{- include "opentranscribe.podSecurity" (dict "user" 1000 "group" 999 "fsGroup" 999) | nindent 8 }}
+      initContainers:
+        {{- include "opentranscribe.waitSchema" . | nindent 8 }}
+      containers:
+        - name: beat
+          image: {{ include "opentranscribe.image" (dict "root" . "repo" .Values.image.backend) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["celery", "-A", "app.core.celery", "beat", "--loglevel=info"]
+          envFrom:
+            {{- include "opentranscribe.backendEnvFrom" . | nindent 12 }}
+          env:
+            - name: DB_POOL_SIZE
+              value: {{ .Values.env.WORKER_DB_POOL_SIZE | default "2" | quote }}
+            - name: DB_MAX_OVERFLOW
+              value: "0"
+            {{- include "opentranscribe.extraSecretEnv" . | nindent 12 }}
+          {{- include "opentranscribe.probes" (dict "start" 40 "period" 30 "timeout" 10 "retries" 3 "handler" (dict "exec" (dict "command" (list "python3" "-c" "import glob,os,time,sys; files=glob.glob(\"/app/celerybeat-schedule*\"); sys.exit(1 if not files else (0 if time.time()-max(os.path.getmtime(f) for f in files)<300 else 1))")))) | nindent 10 }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          {{- with index .Values.resources "beat" }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}

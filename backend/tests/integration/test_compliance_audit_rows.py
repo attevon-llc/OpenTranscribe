@@ -325,7 +325,7 @@ def case_transcript_export(w, h) -> Expect:
 
 def case_subtitles_export(w, h) -> Expect:
     f = make_redactable_file(w.db, w.owner)
-    _ok(w.client.get(f"/api/files/{f.uuid}/subtitles?subtitle_format=srt", headers=w.owner_headers))
+    _ok(w.client.get(f"/api/files/{f.uuid}/export?format=srt", headers=w.owner_headers))
     return Expect(AuditEventType.CONTENT_EXPORT, w.owner.id, (("resource_uuid", str(f.uuid)),))
 
 
@@ -607,7 +607,7 @@ def case_hold_refused_retry(w, h) -> Expect:
     # Retry answers 400 for a completed file before it asks about holds; a failed one reaches it.
     f.status = "error"
     w.db.commit()
-    return _refused(w, w.client.post(f"/api/files/{f.uuid}/retry", headers=w.owner_headers))
+    return _refused(w, w.client.post(f"/api/my-files/{f.uuid}/retry", headers=w.owner_headers))
 
 
 def case_hold_refused_bulk(w, h) -> Expect:

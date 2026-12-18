@@ -287,11 +287,6 @@ def get_task_and_timing_stats(db: Session) -> tuple[dict[str, Any], dict[str, An
     return task_stats, timing
 
 
-def get_task_stats(db: Session) -> dict[str, Any]:
-    """Task status counts, success rate and average processing time (admin dashboard)."""
-    return get_task_and_timing_stats(db)[0]
-
-
 def get_recent_tasks(db: Session, limit: int = 10) -> list[dict[str, Any]]:
     """Get the most recent tasks with elapsed time.
 

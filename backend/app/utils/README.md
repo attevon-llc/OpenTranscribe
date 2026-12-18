@@ -129,7 +129,6 @@ get_task_summary_for_media_file(db, file_id)
 cancel_active_task(db, file_id)  # phase one of a two-phase stop (writes CANCELLING)
 check_for_stuck_files(db, stuck_threshold_hours=2.0)
 recover_stuck_file(db, file_id)
-is_file_safe_to_delete(db, file_id)
 reset_file_for_retry(db, file_id, reset_retry_count=False)
 ```
 

@@ -115,12 +115,3 @@ def own_term_pairs(db: Session, user_id: int, org_id: int | None) -> set[tuple[s
         .filter(_own_terms(user_id, org_id))
         .all()
     }
-
-
-def delete_own_vocabulary(
-    db: Session, user_id: int, org_id: int | None, *, domain: str | None = None
-) -> None:
-    """Bulk-delete the user's terms in the tenant, optionally only one domain."""
-    _narrow(db.query(CustomVocabulary).filter(_own_terms(user_id, org_id)), domain, False).delete(
-        synchronize_session=False
-    )

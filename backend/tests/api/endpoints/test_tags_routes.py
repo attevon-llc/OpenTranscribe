@@ -7,7 +7,6 @@ other tests and seeded system tags never decide an assertion.
 
 from __future__ import annotations
 
-import logging
 import uuid
 
 import pytest
@@ -24,7 +23,6 @@ from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.services.access.permission_service import PermissionService
 from app.services.files.formatting_service import FormattingService
-from app.services.tags.tag_operations import TagMutations
 from tests.state_resets import reset_tenancy_mode_cache
 
 _ANY_UUID = "00000000-0000-7000-8000-000000000001"
@@ -179,7 +177,7 @@ def test_each_scope_returns_only_rows_with_that_ownership(
     assert refused.json() == {"detail": "Tag not found"}
 
 
-def test_unused_filter_and_unused_route_agree_on_usage(
+def test_the_unused_filter_agrees_with_the_usage_count(
     client, db_session, normal_user, other_user, user_token_headers
 ):
     stem = word("unu")
@@ -190,7 +188,6 @@ def test_unused_filter_and_unused_route_agree_on_usage(
 
     listed = _listed(client, user_token_headers, stem)
     unused_filter = _listed(client, user_token_headers, stem, unused="true")
-    unused_route = client.get("/api/tags/unused", headers=user_token_headers)
 
     assert (
         listed[on_own_file.name]["usage_count"],
@@ -200,22 +197,17 @@ def test_unused_filter_and_unused_route_agree_on_usage(
         0,
     )
     assert set(unused_filter) == {on_hidden_file.name}
-    assert unused_route.status_code == 200
-    assert [r["name"] for r in unused_route.json() if r["name"].startswith(stem)] == [
-        on_hidden_file.name
-    ]
 
 
-@pytest.mark.parametrize("path", ["/api/tags?unused=true", "/api/tags/unused"])
 def test_a_failing_access_query_propagates_instead_of_an_empty_list(
-    client, user_token_headers, monkeypatch, path
+    client, user_token_headers, monkeypatch
 ):
     def broken(*args, **kwargs):
         raise RuntimeError("access query failed")
 
     monkeypatch.setattr(PermissionService, "get_accessible_file_ids_subquery", broken)
     with pytest.raises(RuntimeError, match="access query failed"):
-        client.get(path, headers=user_token_headers)
+        client.get("/api/tags?unused=true", headers=user_token_headers)
 
 
 # ---------------------------------------------------------------------------
@@ -406,137 +398,6 @@ def test_promote_by_a_single_tenant_admin_moves_the_tag_into_the_shared_vocabula
     db_session.expire_all()
     row = db_session.get(Tag, tag.id)
     assert (row.user_id, row.organization_id) == (None, None)
-
-
-# ---------------------------------------------------------------------------
-# DELETE /api/tags/cleanup
-# ---------------------------------------------------------------------------
-
-
-def test_cleanup_is_admin_only(client, db_session, normal_user, user_token_headers):
-    unused = make_tag(db_session, word("cu"), user_id=normal_user.id)
-    response = client.delete("/api/tags/cleanup", headers=user_token_headers)
-    assert response.status_code == 403
-    assert response.json() == {"detail": "Only admin users can clean up unused tags"}
-    assert _exists(db_session, unused.id)
-
-
-def test_cleanup_mine_removes_only_the_callers_unreferenced_tags(
-    client, db_session, admin_user, normal_user, admin_token_headers, monkeypatch
-):
-    record_reindex(monkeypatch)
-    own_unused = make_tag(db_session, word("own"), user_id=admin_user.id)
-    own_used = make_tag(db_session, word("used"), user_id=admin_user.id)
-    others = make_tag(db_session, word("other"), user_id=normal_user.id)
-    system = make_tag(db_session, word("sys"), user_id=None)
-    attach(db_session, make_file(db_session, normal_user), own_used)
-
-    ids = [t.id for t in (own_unused, own_used, others, system)]
-
-    response = client.delete("/api/tags/cleanup", headers=admin_token_headers)
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["scope"] == "mine"
-    assert body["message"] == f"{body['deleted_count']} unused tags deleted successfully"
-    assert body["deleted_count"] == 1
-    assert [_exists(db_session, tag_id) for tag_id in ids] == [
-        False,
-        True,
-        True,
-        True,
-    ]
-
-
-def test_cleanup_with_an_unknown_scope_is_a_422(client, admin_token_headers):
-    response = client.delete(
-        "/api/tags/cleanup", headers=admin_token_headers, params={"scope": "everyone"}
-    )
-    assert response.status_code == 422
-
-
-def test_a_deployment_wide_cleanup_needs_confirmation_then_sweeps_every_account(
-    client, db_session, admin_user, normal_user, admin_token_headers, single_tenant, monkeypatch
-):
-    record_reindex(monkeypatch)
-    others_unused = make_tag(db_session, word("ou"), user_id=normal_user.id)
-    others_used = make_tag(db_session, word("ok"), user_id=normal_user.id)
-    system = make_tag(db_session, word("ks"), user_id=None)
-    attach(db_session, make_file(db_session, normal_user), others_used)
-    ids = [t.id for t in (others_unused, others_used, system)]
-
-    unconfirmed = client.delete(
-        "/api/tags/cleanup", headers=admin_token_headers, params={"scope": "all_users"}
-    )
-    assert unconfirmed.status_code == 400
-    assert unconfirmed.json() == {
-        "detail": "Deployment-wide tag cleanup deletes other users' tags and cannot be "
-        "undone. Retry with confirm=true, or use scope=mine."
-    }
-    assert _exists(db_session, ids[0])
-
-    confirmed = client.delete(
-        "/api/tags/cleanup",
-        headers=admin_token_headers,
-        params={"scope": "all_users", "confirm": "true"},
-    )
-    assert confirmed.status_code == 200, confirmed.text
-    assert confirmed.json()["scope"] == "all_users"
-    assert [_exists(db_session, tag_id) for tag_id in ids] == [
-        False,
-        True,
-        True,
-    ]
-
-
-def test_cleanup_passes_the_sweep_width_by_keyword(
-    client, admin_user, admin_token_headers, single_tenant, monkeypatch
-):
-    calls: list[dict] = []
-
-    def sweep(self, *, all_users):
-        calls.append(
-            {
-                "acting_user_id": self.scope.user_id,
-                "organization_id": self.scope.organization_id,
-                "all_users": all_users,
-            }
-        )
-        return 7
-
-    monkeypatch.setattr(TagMutations, "sweep_unused", sweep)
-    mine = client.delete("/api/tags/cleanup", headers=admin_token_headers)
-    wide = client.delete(
-        "/api/tags/cleanup",
-        headers=admin_token_headers,
-        params={"scope": "all_users", "confirm": "true"},
-    )
-
-    assert mine.json() == {
-        "deleted_count": 7,
-        "scope": "mine",
-        "message": "7 unused tags deleted successfully",
-    }
-    assert wide.status_code == 200
-    assert calls == [
-        {"acting_user_id": admin_user.id, "organization_id": None, "all_users": False},
-        {"acting_user_id": admin_user.id, "organization_id": None, "all_users": True},
-    ]
-
-
-def test_a_failing_cleanup_is_a_fixed_500_and_the_error_is_logged(
-    client, admin_token_headers, monkeypatch, caplog
-):
-    def sweep(self, *, all_users):
-        raise RuntimeError("sweep exploded at row 42")
-
-    monkeypatch.setattr(TagMutations, "sweep_unused", sweep)
-    with caplog.at_level(logging.ERROR):
-        response = client.delete("/api/tags/cleanup", headers=admin_token_headers)
-
-    assert response.status_code == 500
-    assert response.content == b'{"detail":"Could not clean up unused tags."}'
-    assert "sweep exploded at row 42" in caplog.text
 
 
 # ---------------------------------------------------------------------------

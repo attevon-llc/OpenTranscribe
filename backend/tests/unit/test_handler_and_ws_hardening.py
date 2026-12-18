@@ -1,6 +1,6 @@
 """Handler correctness, WebSocket auth, and startup assertions (#284 A0.6/A0.7/A0.8).
 
-A0.6 — `clear_video_cache` and `refresh_analytics` wrapped their ownership lookup in a
+A0.6 — `clear_video_cache` wrapped their ownership lookup in a
 broad `except Exception`, so a legitimate 403/404 from `get_media_file_by_uuid` was
 re-wrapped as a 500 (hiding the authz result) and the handler then referenced the
 still-unassigned `file_id` in its own log line, crashing a second time with `NameError`.
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 # ── A0.6: authorization must not be swallowed ────────────────────────────────────
 
 
-@pytest.mark.parametrize("func_name", ["clear_video_cache", "refresh_analytics"])
+@pytest.mark.parametrize("func_name", ["clear_video_cache"])
 def test_ownership_lookup_is_outside_the_try(func_name):
     """The lookup must precede the try, so its HTTPException propagates untouched."""
     from app.api.endpoints import files as files_module
@@ -47,7 +47,7 @@ def test_ownership_lookup_is_outside_the_try(func_name):
     )
 
 
-@pytest.mark.parametrize("func_name", ["clear_video_cache", "refresh_analytics"])
+@pytest.mark.parametrize("func_name", ["clear_video_cache"])
 def test_http_exceptions_are_re_raised(func_name):
     from app.api.endpoints import files as files_module
 
@@ -57,7 +57,7 @@ def test_http_exceptions_are_re_raised(func_name):
     )
 
 
-@pytest.mark.parametrize("func_name", ["clear_video_cache", "refresh_analytics"])
+@pytest.mark.parametrize("func_name", ["clear_video_cache"])
 def test_file_id_is_assigned_before_the_handler_can_log_it(func_name):
     """The NameError half: file_id was logged in a handler that could run before it existed.
 
@@ -99,7 +99,7 @@ def test_file_id_is_assigned_before_the_handler_can_log_it(func_name):
     )
 
 
-@pytest.mark.parametrize("func_name", ["clear_video_cache", "refresh_analytics"])
+@pytest.mark.parametrize("func_name", ["clear_video_cache"])
 def test_internal_error_detail_does_not_leak_exception_text(func_name):
     """500 bodies should not echo str(e) back to the caller."""
     from app.api.endpoints import files as files_module

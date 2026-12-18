@@ -50,7 +50,6 @@ from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
 from app.models.media import MediaFile
 from app.models.user import User
-from app.schemas.summary import SpeakerIdentificationResponse
 from app.schemas.summary import SummaryResponse
 from app.schemas.summary import SummaryTaskRequest
 from app.services.access.platform_bypass import PlatformBypass
@@ -69,7 +68,6 @@ from app.services.summaries.summary_in_flight import mark_summary_queued
 from app.services.summaries.summary_in_flight import summary_in_flight
 from app.services.summaries.summary_template_resolution import template_is_outdated
 from app.services.transcripts.transcript_segment_queries import file_has_transcript
-from app.tasks.speaker_tasks import identify_speakers_llm_task
 from app.tasks.summaries.summarization import summarize_transcript_task
 from app.utils.content_disposition import attachment_header
 from app.utils.download_names import download_base_name
@@ -574,114 +572,6 @@ def _redacted_summary(
 # (``OpenSearchSummaryService.get_summary_analytics``) was kept at the time for a
 # future correctly-mounted endpoint; it aggregated over the now-retired
 # ``transcript_summaries`` index and went with it (#67).
-
-
-@router.post(
-    "/{file_uuid}/identify-speakers",
-    response_model=SpeakerIdentificationResponse,
-    dependencies=[Depends(refuse_under_support_grant)],
-)
-async def identify_speakers(
-    file_uuid: str = Path(..., description="UUID of the media file"),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-    db: Session = Depends(get_db),
-) -> SpeakerIdentificationResponse:
-    """
-    Generate LLM-based speaker identification suggestions
-
-    Uses AI analysis to provide speaker identification suggestions based on:
-    - Content analysis and expertise areas
-    - Role indicators and decision-making patterns
-    - Speech patterns and language usage
-    - Context clues and references
-
-    **Important Notes:**
-    - Suggestions are NOT automatically applied
-    - Users must manually review and approve suggestions
-    - Confidence scores indicate reliability
-    - Cross-references with known speaker profiles
-
-    **Analysis Process:**
-    1. Analyzes conversation content for role indicators
-    2. Compares against known speaker profiles
-    3. Generates confidence-scored predictions
-    4. Provides reasoning and evidence for each suggestion
-
-    **Use Cases:**
-    - Help identify speakers in large meetings
-    - Suggest matches with existing speaker profiles
-    - Provide context clues for manual identification
-    """
-    # The checks and the dispatch run through ``run_in_threadpool``, and the request
-    # transaction is released before the provider health check: only that check is
-    # awaited on the event loop (FastAPI, "Concurrency and async / await").
-    user_id = int(current_user.id)
-    file_id, file_ref, speaker_count = await run_in_threadpool(
-        _identify_speakers_preconditions, db, file_uuid, current_user, ctx
-    )
-
-    # Check the connection of the task the worker resolves its provider for, not the summary's.
-    with llm_settings_outage_as_503():
-        llm_available = await is_llm_available(user_id=user_id, task=LLMTask.SPEAKER_SUGGESTIONS)
-    if not llm_available:
-        raise HTTPException(
-            status_code=503,
-            detail="AI speaker identification is currently unavailable. Please configure an LLM provider or check your server configuration. You can still manually update speaker names.",
-        )
-
-    try:
-        # Start speaker identification task (a broker publish: off the loop too)
-        task = await run_in_threadpool(
-            lambda: identify_speakers_llm_task.delay(file_uuid=file_uuid)
-        )
-
-        logger.info(f"Started speaker identification task {task.id} for file {file_id}")
-
-        return SpeakerIdentificationResponse(
-            message="Speaker identification task started",
-            task_id=task.id,
-            file_id=UUID(file_ref),
-            speaker_count=speaker_count,
-        )
-
-    except (HTTPException, DomainError):
-        # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
-        # anything it catches into a 500, which would report a deliberate 401/403/404/422
-        # raised inside this block as an internal server error (issue #431).
-        raise
-    except Exception as e:
-        logger.error(
-            "Failed to start speaker identification for file %s: %s", file_id, e, exc_info=True
-        )
-        raise HTTPException(
-            status_code=500,
-            detail="An internal error occurred. Please try again.",
-        ) from e
-
-
-def _identify_speakers_preconditions(
-    db: Session, file_uuid: str, current_user: User, ctx: RequestContext
-) -> tuple[int, str, int]:
-    """Refuse a request the file cannot take; return ``(id, uuid, speaker count)``, release."""
-    # Verify file exists and belongs to user (tenant-gated via ctx.org_id)
-    media_file = get_file_by_uuid_with_permission(
-        db,
-        file_uuid,
-        current_user.id,
-        bypass=ctx.bypass,
-        organization_id=ctx.org_id,
-        min_permission="editor",
-    )
-    require_processing_allowed_for_file(db, media_file)
-    refuse_if_frozen(db, int(media_file.id), actor=current_user, action="identify_speakers")
-
-    # Check if file has speakers to identify
-    if not media_file.speakers:
-        raise HTTPException(status_code=400, detail="No speakers found in this file to identify")
-    result = (int(media_file.id), str(media_file.uuid), len(media_file.speakers))
-    db.close()
-    return result
 
 
 @router.delete("/{file_uuid}/summary")

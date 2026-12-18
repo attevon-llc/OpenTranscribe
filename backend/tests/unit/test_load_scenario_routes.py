@@ -116,7 +116,15 @@ def coverage_problems(
             problems.append(f"{group}: excluded but not an OpenAPI group (stale)")
     as_declared = {group: set(personas) for group, personas in declared.items()}
     if as_declared != observed:
-        problems.append(f"GROUP_PERSONAS differs from the recorded run: {observed}")
+        changed = {
+            group: {
+                "declared": sorted(as_declared.get(group, ())),
+                "observed": sorted(observed.get(group, ())),
+            }
+            for group in sorted(set(as_declared) | set(observed))
+            if as_declared.get(group) != observed.get(group)
+        }
+        problems.append(f"GROUP_PERSONAS differs from the recorded run: {changed}")
     return problems
 
 
@@ -221,7 +229,7 @@ def test_an_upload_is_purged_only_after_the_pipeline_finished_it(run):
 
     assert seen[first : first + 4] == [
         "files.upload",
-        "files.status_detail",
+        "files.detail",
         "files.delete",
         "files.purge",
     ]

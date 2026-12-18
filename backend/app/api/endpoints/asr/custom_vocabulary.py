@@ -32,7 +32,6 @@ from app.schemas.custom_vocabulary import CustomVocabularyResponse
 from app.schemas.custom_vocabulary import CustomVocabularyUpdate
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import require_resource_owner
-from app.services.asr.custom_vocabulary_queries import delete_own_vocabulary
 from app.services.asr.custom_vocabulary_queries import find_own_term
 from app.services.asr.custom_vocabulary_queries import find_vocabulary_term
 from app.services.asr.custom_vocabulary_queries import list_own_vocabulary
@@ -214,23 +213,6 @@ def update_vocabulary_term(
     db.refresh(term)
 
     return _term_to_dict(term)
-
-
-@router.delete("/all", status_code=204)
-def delete_all_user_vocabulary(
-    domain: str | None = None,
-    db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
-) -> None:
-    """Delete the current user's terms in the active tenant (optionally filter by domain)."""
-    if domain and domain not in SUPPORTED_DOMAINS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid domain '{domain}'. Supported: {', '.join(SUPPORTED_DOMAINS)}",
-        )
-
-    delete_own_vocabulary(db, ctx.user.id, ctx.org_id, domain=domain)
-    db.commit()
 
 
 @router.delete("/{term_id}", status_code=204)

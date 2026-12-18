@@ -17,7 +17,6 @@ from personas_base import SeededUser, _items
 
 SORT_FIELDS = ('upload_time', 'duration', 'file_size', 'completed_at', 'filename')
 EXPORT_FORMATS = ('txt', 'json', 'csv', 'srt', 'vtt', 'md')
-SUBTITLE_FORMATS = ('srt', 'webvtt')
 GALLERY = {'limit': 20}
 
 
@@ -43,9 +42,6 @@ class Viewer(SeededUser):
                 )
             )
             if row.get('display_name') or row.get('name')
-        ]
-        self.profile_uuids = [
-            row['uuid'] for row in _items(self._call('profiles.list')) if row.get('uuid')
         ]
 
     # --- the gallery ----------------------------------------------------------------------
@@ -134,8 +130,6 @@ class Viewer(SeededUser):
         if file_uuid is None:
             return
         fill = {'file_uuid': file_uuid}
-        fmt = random.choice(SUBTITLE_FORMATS)
-        self._call('files.subtitles', fill=fill, params={'subtitle_format': fmt}, label=fmt)
         fmt = random.choice(EXPORT_FORMATS)
         self._call('files.export', fill=fill, params={'format': fmt}, label=fmt)
         self._call('files.captions', fill=fill)
@@ -156,10 +150,6 @@ class Viewer(SeededUser):
         self._call('speakers.list', params={'limit': 100}, label='paged unfiltered')
         self._call('profiles.list')
         self._call('clusters.list')
-        self._call('clusters.stats')
-        if self.profile_uuids:
-            fill = {'profile_uuid': random.choice(self.profile_uuids)}
-            self._call('profiles.occurrences', fill=fill)
 
     @task(2)
     def tasks_page(self) -> None:
@@ -216,7 +206,6 @@ class Administrator(Viewer):
 
     @task(3)
     def statistics(self) -> None:
-        self._call('admin.stats')
         self._call('system.stats')
         self._call('tasks.system_health')
         self._call('admin.timing_recent')
@@ -247,7 +236,7 @@ class Administrator(Viewer):
             'admin.transcription_defaults',
             'admin.chat_settings',
             'admin.redaction_policy',
-            'admin.auth_config_status',
+            'admin.auth_config',
             'admin.first_run',
             'admin.group_mappings',
             'admin.scim_tokens',

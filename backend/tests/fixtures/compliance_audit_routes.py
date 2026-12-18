@@ -128,7 +128,6 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
     ),
     # Exports (content.export is opt-in; the live cases switch content auditing on).
     ("GET", "/api/files/{file_uuid}/export"): A(("CONTENT_EXPORT",), "transcript-export"),
-    ("GET", "/api/files/{file_uuid}/subtitles"): A(("CONTENT_EXPORT",), "subtitles-export"),
     ("POST", "/api/files/{file_uuid}/export/document"): A(("CONTENT_EXPORT",), "document-export"),
     ("GET", "/api/files/{file_uuid}/summary/export"): A(
         ("CONTENT_EXPORT",), pinned_by="api/test_content_audit_events.py"
@@ -269,12 +268,7 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
     ("POST", "/api/files/batch-extract"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
-    ("POST", "/api/files/{file_uuid}/apply"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
-    ("POST", "/api/files/{file_uuid}/auto-label"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
     ("POST", "/api/files/{file_uuid}/extract"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
-    ("POST", "/api/files/{file_uuid}/identify-speakers"): A(
-        ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
-    ),
     ("POST", "/api/files/{file_uuid}/recover"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
     # A live session's recovery replaces the file's recording and transcript, so a hold refuses it.
     ("POST", "/api/live/sessions/{session_uuid}/recover"): A(
@@ -285,9 +279,6 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
     ),
     ("POST", "/api/files/{file_uuid}/summarize"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
     ("POST", "/api/my-files/{file_uuid}/retry"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
-    ("POST", "/api/speaker-profiles/speakers/{speaker_uuid}/assign-profile"): A(
-        ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
-    ),
     ("POST", "/api/speakers"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
     ("POST", "/api/speaker-reviews/{review_uuid}/resolve"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by="api/test_speaker_reviews_api.py"
@@ -296,9 +287,6 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
     ("POST", "/api/speakers/{speaker_uuid}/merge/{target_speaker_uuid}"): A(
-        ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
-    ),
-    ("POST", "/api/speakers/{speaker_uuid}/verify"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
     ("POST", "/api/tags/files/{file_uuid}/tags"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),

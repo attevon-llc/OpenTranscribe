@@ -4,10 +4,7 @@ import logging
 import time
 
 import urllib3
-from celery.result import AsyncResult
-from kombu.exceptions import OperationalError as KombuOperationalError
 from minio.error import MinioException
-from redis.exceptions import RedisError
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -20,74 +17,6 @@ from app.models.media import Task
 from app.services.jobs.task_cancel import cancel_active_task
 
 logger = logging.getLogger(__name__)
-
-
-def is_file_safe_to_delete(db: Session, file_id: int) -> tuple[bool, str]:
-    """Check if a file is safe to delete (no active processing).
-
-    Args:
-        db: Database session
-        file_id: ID of the file to check
-
-    Returns:
-        Tuple of (is_safe, reason)
-    """
-    media_file = get_refreshed_object(db, MediaFile, file_id)
-    if not media_file:
-        return False, "File not found"
-
-    # Check if file has an active task. Deliberately NOT gated on
-    # `media_file.status == FileStatus.PROCESSING` — a selective reprocess of an
-    # already-completed file (search_indexing/analytics/speaker_llm/summarization/
-    # topic_extraction/speaker_clustering) sets `active_task_id` via
-    # `create_task_record`, but that function only flips status to PROCESSING when
-    # the file was previously PENDING, so an in-flight downstream stage on a
-    # completed file leaves status="completed" with a genuinely live task. Requiring
-    # both conditions let `purge_media_file` run concurrently with that task, which
-    # could delete the file (and its OpenSearch chunks, via a delete-by-query that
-    # finds nothing yet) moments before the task's own async write landed — leaving
-    # a permanently orphaned chunk with no MediaFile or Speaker row left to clean it
-    # up. `active_task_id` alone is enough to warrant the Celery check below; the
-    # check itself is what actually confirms liveness, so this only adds coverage,
-    # it never skips a check that used to run.
-    active_task_id = media_file.active_task_id
-    if active_task_id:
-        # Double-check with Celery
-        try:
-            task_result = AsyncResult(str(active_task_id))
-            if task_result.state in ["PENDING", "STARTED", "RETRY"]:
-                return (
-                    False,
-                    f"File is currently being processed (task: {active_task_id})",
-                )
-        except (RedisError, KombuOperationalError) as e:
-            # Fail closed: this gates a destructive purge, and an unreadable result
-            # backend is not evidence that the task has finished.
-            logger.warning(
-                f"Could not check Celery task status for {active_task_id}: {e}. "
-                "Refusing to treat the file as safe to delete.",
-                exc_info=True,
-            )
-            return (
-                False,
-                f"Could not confirm that task {active_task_id} has finished; try again shortly",
-            )
-
-    # Safe to delete in these states
-    safe_states = [
-        FileStatus.COMPLETED,
-        FileStatus.ERROR,
-        FileStatus.CANCELLED,
-        FileStatus.ORPHANED,
-    ]
-    if media_file.status in safe_states:
-        return True, "File is not actively processing"
-
-    # Pending files might be picked up soon
-    if media_file.status == FileStatus.PENDING:
-        return True, "File is pending but not yet processing"
-
-    return False, f"File status is {media_file.status}"
 
 
 #: SQLSTATE 40P01 (deadlock_detected) — the standard Postgres code, checked instead of a

@@ -120,7 +120,6 @@ def test_the_secret_never_appears_in_a_log_record_or_an_error(secret_file, caplo
 def test_the_probes_carry_the_bearer_when_configured(secret_file, server):
     handler, url = server
     health.engine_health(url)
-    assert health.engine_live(url) is True
     assert health.engine_ready(url) is True
     assert {p for p, _ in handler.seen} == {"/healthz", "/readyz"}
     assert {h for _, h in handler.seen} == {f"Bearer {SECRET}"}

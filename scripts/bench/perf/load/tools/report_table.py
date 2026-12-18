@@ -56,7 +56,6 @@ GROUPS = [
                 'files.stream_url',
                 'files.waveform',
                 'files.segments',
-                'files.subtitles',
                 'files.export',
                 'files.captions',
             )

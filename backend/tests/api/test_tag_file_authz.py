@@ -210,17 +210,6 @@ def test_promote_under_a_write_grant_is_refused(support_world):
     assert w.db.get(Tag, tag.id).organization_id == w.org.id
 
 
-def test_cleanup_under_a_write_grant_is_refused(support_world):
-    w = support_world
-    unused = make_tag(w.db, name=_word("sa-cleanup"), user_id=w.admin.id, org_id=w.org.id)
-    headers = w.with_grant(w.active_grant(level="write"))
-
-    response = w.client.delete("/api/tags/cleanup", headers=headers)
-
-    _refused_by_grant(response)
-    assert _exists(w.db, unused)
-
-
 def test_tag_reads_under_a_write_grant_are_still_answered(support_world):
     """Control: only mutations are refused."""
     w = support_world

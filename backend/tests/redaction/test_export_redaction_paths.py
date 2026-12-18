@@ -1,6 +1,6 @@
 """The three export surfaces must apply the reader's redaction policy (issue #85).
 
-``GET /files/{uuid}/subtitles`` has resolved a policy since ``0eecd839``. The other two
+``GET /files/{uuid}/export`` has resolved a policy since ``0eecd839``. The other two
 export paths are Celery tasks and resolved **nothing** — ``build_subtitle_archive`` (the
 bulk-export ZIP) and ``video_processing_service`` (burned-in subtitles) called the
 subtitle generators with no config, which ``_redact_segments_inplace`` reads as
@@ -441,7 +441,7 @@ class TestExportMaskingIsPending:
         assert export_masking_is_pending(None, "processing") is False
 
 
-class TestSubtitleRevealAudit:
+class TestExportRevealAudit:
     """``?redact=false`` on an export writes the same compliance event as the page."""
 
     def test_revealing_an_export_is_audited(self, client, auth_headers, db_session, sample_user):
@@ -452,7 +452,7 @@ class TestSubtitleRevealAudit:
         with patch("app.auth.audit.audit_logger") as fake_audit:
             fake_audit.log.side_effect = lambda **kw: calls.append(kw)
             response = client.get(
-                f"/api/files/{media_file.uuid}/subtitles?redact=false",
+                f"/api/files/{media_file.uuid}/export?format=srt&redact=false",
                 headers=auth_headers,
             )
 
@@ -461,7 +461,7 @@ class TestSubtitleRevealAudit:
         assert len(calls) == 1, f"the reveal wrote no audit event: {calls}"
         assert calls[0]["event_type"] == "transcript.view_unredacted"
         assert calls[0]["details"]["file_uuid"] == str(media_file.uuid)
-        assert calls[0]["details"]["surface"] == "subtitle_export"
+        assert calls[0]["details"]["surface"] == "transcript_export"
         assert sorted(calls[0]["details"]["revealed_categories"]) == ["pii", "profanity"]
 
     def test_a_masked_export_writes_no_event(self, client, auth_headers, db_session, sample_user):
@@ -472,7 +472,9 @@ class TestSubtitleRevealAudit:
         calls: list[dict] = []
         with patch("app.auth.audit.audit_logger") as fake_audit:
             fake_audit.log.side_effect = lambda **kw: calls.append(kw)
-            response = client.get(f"/api/files/{media_file.uuid}/subtitles", headers=auth_headers)
+            response = client.get(
+                f"/api/files/{media_file.uuid}/export?format=srt", headers=auth_headers
+            )
 
         assert response.status_code == 200
         assert PII not in response.text
@@ -492,7 +494,7 @@ class TestSubtitleRevealAudit:
         with patch("app.auth.audit.audit_logger") as fake_audit:
             fake_audit.log.side_effect = lambda **kw: calls.append(kw)
             response = client.get(
-                f"/api/files/{media_file.uuid}/subtitles?redact=false",
+                f"/api/files/{media_file.uuid}/export?format=srt&redact=false",
                 headers=auth_headers,
             )
 

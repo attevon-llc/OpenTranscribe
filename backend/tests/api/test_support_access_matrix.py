@@ -104,7 +104,7 @@ def _seed_tenant(w, label: str, org_id: int | None, file) -> tuple[dict[str, Res
             ),
             "speaker": Resource(f"/api/speakers/{speaker.uuid}", str(speaker.uuid), f"{tag}-spk"),
             "speaker_profile": Resource(
-                f"/api/speaker-profiles/profiles/{profile.uuid}/occurrences",
+                f"/api/speaker-profiles/profiles/{profile.uuid}",
                 str(profile.uuid),
                 None,
             ),
@@ -294,7 +294,8 @@ def test_every_chokepoint_demands_a_valid_grant(support_world, seeded, kind):
         assert not _helper_refuses(w, kind, live, target)
         assert _use_rows(w, live, target.resource_uuid or ""), "honoured but not recorded"
         # the route does not forward the bypass today: it fails closed even for a valid grant
-        assert call(target, w.with_grant(live)).status_code in REFUSED_STATUSES
+        # (405: a profile has no read route, only write ones, so a GET is refused outright)
+        assert call(target, w.with_grant(live)).status_code in REFUSED_STATUSES | {405}
         return
 
     # 5. valid, but for the organization and not the tenant the resource is in
@@ -396,7 +397,7 @@ def test_the_sweep_covers_the_platform_surface():
     for must in (
         "/api/files",
         "/api/speakers",
-        "/api/admin/stats",
+        "/api/admin/users",
         "/api/admin/files/quarantined",
         "/api/tasks",
     ):

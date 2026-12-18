@@ -188,7 +188,6 @@ class SpeakerCurator(CanaryMixin, SpeakerWork):
     @task(5)
     def inbox(self) -> None:
         self._call('clusters.inbox', params={'per_page': 20})
-        self._call('clusters.stats')
         self._call('clusters.list')
 
     @task(4)
@@ -203,7 +202,6 @@ class SpeakerCurator(CanaryMixin, SpeakerWork):
             return
         fill = {'speaker_uuid': random.choice(speakers)['uuid']}
         # 404: a speaker with no voiceprint yet has nothing to suggest or compare.
-        self._call('speakers.suggestions', fill=fill, expect=(200, 404))
         self._call('speakers.history', fill=fill, expect=(200, 404))
         self._call('speakers.cross_media', fill=fill, expect=(200, 404))
 
@@ -318,7 +316,7 @@ class StatusPoller(SeededUser):
     def poll_one_file(self) -> None:
         file_uuid = self._a_file()
         if file_uuid is not None:
-            self._call('files.status_detail', fill={'file_uuid': file_uuid})
+            self._call('files.detail', fill={'file_uuid': file_uuid})
 
     @task(1)
     def keep_session(self) -> None:

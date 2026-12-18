@@ -1,6 +1,6 @@
 """A retry replays the file's own request (issue #1203).
 
-Single retry, bulk retry and the recovery routes used to re-dispatch with defaults: the model,
+Bulk retry and the recovery routes used to re-dispatch with defaults: the model,
 speaker range and "skip diarization" the file was submitted with were gone, and a file using
 ``local``/``pyannote`` diarization was rewritten to the provider's own. These assert what the
 first pipeline stage is built with after a retry (real dispatch, only the publish stubbed) and
@@ -52,31 +52,10 @@ def dispatch_calls(monkeypatch):
 
     monkeypatch.setenv("SKIP_CELERY", "False")
     monkeypatch.setattr("app.tasks.transcription.dispatch_transcription_pipeline", _spy)
-    monkeypatch.setattr("app.api.endpoints.files.management.dispatch_transcription_pipeline", _spy)
     monkeypatch.setattr(
         "app.api.endpoints.files.bulk_rework_actions.dispatch_transcription_pipeline", _spy
     )
     return calls
-
-
-def test_single_retry_replays_the_stored_request_and_does_not_force_a_source(
-    client, user_token_headers, normal_user, db_session, dispatch_calls
-):
-    media_file = _make_file(
-        db_session,
-        normal_user,
-        file_status="error",
-        requested_whisper_model="tiny",
-        diarization_disabled=False,
-    )
-    response = client.post(f"/api/files/{media_file.uuid}/retry", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    assert len(dispatch_calls) == 1
-    call = dispatch_calls[0]
-    assert call["reuse_requested_options"] is True
-    # A bare False here was mapped to diarization_source="provider" downstream.
-    assert call.get("disable_diarization") is None
-    assert call.get("diarization_source") is None
 
 
 def test_bulk_retry_replays_the_stored_request(
@@ -92,11 +71,6 @@ def test_bulk_retry_replays_the_stored_request(
     assert [c["reuse_requested_options"] for c in dispatch_calls] == [True]
 
 
-def _retry_single(client, headers, media_file):
-    response = client.post(f"/api/files/{media_file.uuid}/retry", headers=headers)
-    assert response.status_code == status.HTTP_200_OK, response.text
-
-
 def _retry_bulk(client, headers, media_file):
     response = client.post(
         "/api/files/management/bulk-action",
@@ -107,7 +81,7 @@ def _retry_bulk(client, headers, media_file):
     assert response.json()[0]["success"] is True, response.text
 
 
-@pytest.mark.parametrize("retry", [_retry_single, _retry_bulk], ids=["single", "bulk"])
+@pytest.mark.parametrize("retry", [_retry_bulk], ids=["bulk"])
 class TestRetryReachesThePipelineWithTheFilesOwnRequest:
     """What the first pipeline stage is built with after a retry (issue #1203)."""
 

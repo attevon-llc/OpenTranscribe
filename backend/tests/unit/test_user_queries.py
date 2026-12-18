@@ -86,10 +86,6 @@ def test_conflict_checks_exclude_the_account_being_edited(normal_user, admin_use
 
 
 def test_paged_listings_continue_after_their_cursor(normal_user, admin_user, db_session):
-    first, cursor = user_queries.list_users_by_id(db_session, None, 1)
-    second, _ = user_queries.list_users_by_id(db_session, cursor, 1)
-    assert len(first) == 1 and cursor is not None and len(second) == 1
-    assert first[0].id < second[0].id
     by_name, name_cursor = user_queries.list_users_by_name(db_session, None, 1)
     assert len(by_name) == 1 and name_cursor is not None
 
@@ -158,7 +154,6 @@ def test_account_counts_report_total_and_active(normal_user, db_session):
     "call",
     [
         lambda db, u: user_queries.get_user_by_uuid(db, u.uuid),
-        lambda db, u: user_queries.list_users_by_id(db, None, 5),
         lambda db, u: user_queries.get_first_super_admin(db),
         lambda db, u: user_queries.get_email_by_user_id(db, [u.id]),
     ],

@@ -122,9 +122,9 @@ PUT    /files/{file_uuid}/transcript/segments/{segment_uuid}
 POST   /files/{file_uuid}/reprocess            # Re-run with different options
 GET    /files/{file_uuid}/summary              # Summary (POST /summarize to generate, /retry-summary)
 GET    /files/{file_uuid}/export               # Transcript export (txt/json/csv/srt/vtt/md);  POST /export/document for DOCX/PDF
-GET    /files/{file_uuid}/subtitles, /captions # Subtitle download / player captions
+GET    /files/{file_uuid}/captions             # Player captions (downloads are /export)
 GET    /files/{file_uuid}/waveform, /analytics
-GET    /files/{file_uuid}/status-detail, /post-processing, /summary-status
+GET    /files/{file_uuid}/post-processing, /summary-status
 ```
 
 ### File Recovery and Management (`files/management.py`, `user_files.py`, `tasks.py`)
@@ -211,7 +211,7 @@ Also `GET /user-settings/transcription/system-defaults`, `/download/system-defau
 
 ### Admin and Organization Admin
 ```
-/admin/users, /admin/stats, /admin/files/quarantined, /admin/holds, /admin/data-integrity, /admin/profile-embeddings/repair
+/admin/users, /admin/files/quarantined, /admin/holds, /admin/data-integrity
 /admin/auth-config, /admin/backup, /admin/engine-settings, /admin/settings/retention-config, /admin/scim-tokens, /admin/takedown-notices, ...
 /org-admin/audit-logs, /org-admin/holds, /org-admin/files, /org-admin/gdpr, /org-admin/support-access
 /support-access/grants, /takedown-notices/mine

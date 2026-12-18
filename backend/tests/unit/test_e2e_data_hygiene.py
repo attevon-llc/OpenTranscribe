@@ -1173,7 +1173,7 @@ def test_export_srt_via_api(api_token, backend_url):
     listing = requests.get(f"{backend_url}/api/files", headers=h, timeout=30)
     file_uuid = listing.json()["items"][0]["uuid"]
     resp = requests.get(
-        f"{backend_url}/api/files/{file_uuid}/subtitles", params={"subtitle_format": "srt"}
+        f"{backend_url}/api/files/{file_uuid}/export", params={"format": "srt"}
     )
 """
 

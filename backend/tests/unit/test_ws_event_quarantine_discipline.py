@@ -80,14 +80,6 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
         "describes objects whose media_file row no longer exists, so it carries no MediaFile "
         "identity to check for quarantine",
     ),
-    "api/endpoints/embeddings/embedding_migration.py::stop_migration": (
-        1,
-        "admin migration control-plane event, no MediaFile identity",
-    ),
-    "api/endpoints/embeddings/embedding_migration.py::force_complete_migration": (
-        1,
-        "admin migration control-plane event, no MediaFile identity",
-    ),
     "api/endpoints/access/groups.py::add_member": (
         1,
         "group-membership event; identifies a Group and a User, never a MediaFile",
@@ -112,12 +104,6 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
     "api/endpoints/embeddings/speaker_attribute_migration.py::stop_attribute_migration": (
         1,
         "admin migration control-plane event, no MediaFile identity",
-    ),
-    "api/endpoints/speakers/speakers_suggestions.py::verify_speaker_identification": (
-        1,
-        "fallback branch only: the speaker has no media_file at all "
-        "(media_file_uuid is None), so there is no file a quarantine could hide. "
-        "The primary send in this function IS guarded via send_ws_event_for_file.",
     ),
     "api/endpoints/speakers/speakers_suggestions.py::confirm_speaker_gender": (
         1,

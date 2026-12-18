@@ -152,10 +152,9 @@ def llm_config(api_session: requests.Session, backend_url: str):
     # must still delete the config and restore whatever was active.
     prior_active_uuid = None
     try:
-        status = api_session.get(f"{backend_url}/api/llm-settings/status", timeout=30)
+        status = api_session.get(f"{backend_url}/api/llm-settings", timeout=30)
         assert status.ok, f"Could not read prior LLM status: {status.status_code} {status.text}"
-        active = status.json().get("active_configuration")
-        prior_active_uuid = active["uuid"] if active else None
+        prior_active_uuid = status.json().get("active_configuration_id")
 
         activate = api_session.post(
             f"{backend_url}/api/llm-settings/set-active",

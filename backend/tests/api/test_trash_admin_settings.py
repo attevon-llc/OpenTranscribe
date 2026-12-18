@@ -69,24 +69,3 @@ def test_a_plain_user_cannot_change_the_window(client, user_token_headers):
     response = client.put(BASE, headers=user_token_headers, json={"trash_retention_days": 1})
 
     assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-def test_the_admin_stats_count_trashed_files_and_their_storage(
-    client, admin_token_headers, normal_user, db_session
-):
-    def stats() -> dict:
-        response = client.get("/api/admin/stats", headers=admin_token_headers)
-        assert response.status_code == status.HTTP_200_OK, response.text
-        files: dict = response.json()["files"]
-        return files
-
-    start = stats()
-    media_file = _file(db_session, normal_user, 12345)
-    trash_service.trash_files(
-        db_session, [media_file], actor=normal_user, request=None, bypass=None
-    )
-
-    end = stats()
-    assert end["trashed_files"] - start["trashed_files"] == 1
-    assert end["trashed_bytes"] - start["trashed_bytes"] == 12345
-    assert end["total"] - start["total"] == 1, "a trashed file still holds storage"

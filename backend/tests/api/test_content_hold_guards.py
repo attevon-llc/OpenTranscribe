@@ -357,7 +357,7 @@ def test_reprocess_and_retry_are_refused_while_held_and_say_so(client, gov):
     hold = _hold(gov, f)
     with gov.acting_as(gov.alice):
         reprocess = client.post(f"/api/files/{f.uuid}/reprocess")
-        retry = client.post(f"/api/files/{f.uuid}/retry")
+        retry = client.post(f"/api/my-files/{f.uuid}/retry")
     for response in (reprocess, retry):
         assert response.status_code == status.HTTP_409_CONFLICT, response.text
         detail = response.json()["detail"]

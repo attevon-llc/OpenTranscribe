@@ -346,51 +346,6 @@ def get_file_analytics(
     }
 
 
-@router.post("/{file_uuid}/analytics/refresh", status_code=204)
-def refresh_analytics(
-    file_uuid: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-) -> None:
-    """Refresh analytics for a media file by recomputing them"""
-    # Authorization runs OUTSIDE the try — see clear_video_cache above for why
-    # (issue #284 A0.6). The `raise HTTPException(500)` below was also swallowed by the
-    # broad handler and re-wrapped, doubling the `from e` chain.
-    db_file = get_media_file_by_uuid(
-        db,
-        file_uuid,
-        current_user.id,
-        bypass=ctx.bypass,
-        organization_id=ctx.org_id,
-        min_permission="editor",
-    )
-    file_id = db_file.id  # Internal ID for analytics refresh
-
-    try:
-        from app.services.files.analytics_service import AnalyticsService
-
-        success = AnalyticsService.refresh_analytics(db, file_id)
-        if not success:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Failed to refresh analytics",
-            )
-
-        logger.info(f"Refreshed analytics for file {file_id}")
-
-        return
-
-    except (HTTPException, DomainError):
-        raise
-    except Exception as e:
-        logger.exception(f"Error refreshing analytics for file {file_id}: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error refreshing analytics",
-        ) from e
-
-
 __all__ = [
     "router",
     "process_file_upload",

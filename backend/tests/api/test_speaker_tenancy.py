@@ -196,10 +196,8 @@ SPEAKER_ROUTES = [
     ("GET", f"{SPK}/{{s}}", 200),
     ("GET", f"{SPK}/{{s}}/cross-media", 200),
     ("POST", f"{SPK}/{{s}}/confirm-gender?gender=male", 200),
-    ("POST", f"{SPK}/{{s}}/verify?action=reject", 200),
     ("PUT", f"{SPK}/{{s}}", 200),
     ("DELETE", f"{SPK}/{{s}}", 204),
-    ("GET", f"{PROF}/speakers/{{s}}/suggestions", 200),
     ("GET", f"{CLU}/speakers/{{s}}/media-preview", 200),
 ]
 
@@ -273,7 +271,6 @@ def test_merge_refuses_speakers_of_two_tenants(client, world):
 
 PROFILE_ROUTES = [
     ("PUT", f"{PROF}/profiles/{{p}}?description=changed", 200),
-    ("GET", f"{PROF}/profiles/{{p}}/occurrences", 200),
     ("POST", f"{PROF}/profiles/{{p}}/confirm-gender?gender=female", 200),
     ("DELETE", f"{PROF}/profiles/{{p}}/avatar", 204),
     # 202: the profile is gone and its purge queued (the deletion report, #1132).
@@ -332,31 +329,6 @@ def test_profile_listing_rejects_a_speaker_collection_of_another_tenant(client, 
     assert resp.status_code == 404, resp.text
 
 
-def test_profile_occurrences_stay_in_the_active_tenant(client, world):
-    w = world
-    w.a_speaker.profile_id = w.a_profile.id
-    w.p_speaker.profile_id = w.a_profile.id
-    w.db.commit()
-    with _acting_as(w.alice, w.org_a.id):
-        resp = client.get(f"{PROF}/profiles/{w.a_profile.uuid}/occurrences")
-    assert resp.status_code == 200, resp.text
-    assert [row["media_file_id"] for row in resp.json()] == [w.a_file.id]
-
-
-def test_speaker_collections_are_stamped_and_listed_per_tenant(client, world):
-    w = world
-    name = f"Panel {uuid_pkg.uuid4().hex[:8]}"
-    with _acting_as(w.alice, w.org_a.id):
-        created = client.post(f"{PROF}/collections", params={"name": name})
-        assert created.status_code == 200, created.text
-        assert name in {c["name"] for c in client.get(f"{PROF}/collections").json()}
-    row = w.db.query(SpeakerCollection).filter(SpeakerCollection.name == name).one()
-    assert row.organization_id == w.org_a.id
-    for other in (w.org_b.id, None):
-        with _acting_as(w.alice, other):
-            assert name not in {c["name"] for c in client.get(f"{PROF}/collections").json()}
-
-
 # --------------------------------------------------------------------------- #
 # Linking a voiceprint: editor on the speaker's file, profile of its tenant     #
 # --------------------------------------------------------------------------- #
@@ -402,46 +374,6 @@ PERMISSIONS = [
 
 @pytest.mark.parametrize("shape", SHAPES)
 @pytest.mark.parametrize("permission,may_write", PERMISSIONS)
-def test_assign_profile_needs_editor_on_the_speakers_file(
-    client, db_session, shape, permission, may_write
-):
-    w = _share_world(db_session, shape, permission)
-    with _acting_as(w.guest, w.org_id):
-        resp = client.post(
-            f"{PROF}/speakers/{w.speaker.uuid}/assign-profile",
-            params={"profile_uuid": str(w.guest_profile.uuid)},
-        )
-    w.db.refresh(w.speaker)
-    if may_write:
-        assert resp.status_code == 200, resp.text
-        assert w.speaker.profile_id == w.guest_profile.id
-    else:
-        assert resp.status_code == 403, resp.text
-        assert w.speaker.profile_id is None, "a viewer linked the owner's voiceprint"
-
-
-@pytest.mark.parametrize("shape", SHAPES)
-@pytest.mark.parametrize("permission,may_write", PERMISSIONS)
-def test_verify_accept_needs_editor_on_the_speakers_file(
-    client, db_session, shape, permission, may_write
-):
-    w = _share_world(db_session, shape, permission)
-    with _acting_as(w.guest, w.org_id):
-        resp = client.post(
-            f"{SPK}/{w.speaker.uuid}/verify",
-            params={"action": "accept", "profile_uuid": str(w.guest_profile.uuid)},
-        )
-    w.db.refresh(w.speaker)
-    if may_write:
-        assert resp.status_code == 200, resp.text
-        assert w.speaker.profile_id == w.guest_profile.id
-    else:
-        assert resp.status_code == 403, resp.text
-        assert w.speaker.profile_id is None
-
-
-@pytest.mark.parametrize("shape", SHAPES)
-@pytest.mark.parametrize("permission,may_write", PERMISSIONS)
 def test_create_speaker_needs_editor_and_is_stamped_with_the_files_tenant(
     client, db_session, shape, permission, may_write
 ):
@@ -458,20 +390,6 @@ def test_create_speaker_needs_editor_and_is_stamped_with_the_files_tenant(
         assert created.one().organization_id == w.org_id
     else:
         assert resp.status_code == 403, resp.text
-
-
-def test_assign_profile_refuses_a_profile_of_another_tenant(client, world):
-    w = world
-    personal_profile = _mk_profile(w.db, w.alice, None)
-    for org_id in (w.org_a.id, None):
-        with _acting_as(w.alice, org_id):
-            resp = client.post(
-                f"{PROF}/speakers/{w.a_speaker.uuid}/assign-profile",
-                params={"profile_uuid": str(personal_profile.uuid)},
-            )
-        assert resp.status_code == 404, resp.text
-    w.db.refresh(w.a_speaker)
-    assert w.a_speaker.profile_id is None
 
 
 def test_merge_refuses_speakers_of_two_owners_in_different_files(client, db_session):
@@ -529,11 +447,10 @@ def test_auto_profile_does_not_link_a_same_named_profile_of_another_tenant(world
     assert again.profile_id == linked.id
 
 
-@pytest.mark.parametrize("kind", ["profile", "collection"])
-def test_a_name_can_be_reused_in_another_tenant_but_not_twice_in_one(client, world, kind):
+def test_a_name_can_be_reused_in_another_tenant_but_not_twice_in_one(client, world):
     w = world
     name = f"Reused {uuid_pkg.uuid4().hex[:8]}"
-    path = f"{PROF}/profiles" if kind == "profile" else f"{PROF}/collections"
+    path = f"{PROF}/profiles"
     for org_id in (w.org_a.id, w.org_b.id, None):
         with _acting_as(w.alice, org_id):
             first = client.post(path, params={"name": name})
@@ -552,21 +469,6 @@ def test_a_profile_rename_is_checked_only_inside_its_tenant(client, world):
         clash = _mk_profile(w.db, w.alice, w.org_a.id)
         resp = client.put(f"{PROF}/profiles/{clash.uuid}", params={"name": name})
         assert resp.status_code == 400, resp.text
-
-
-def test_create_profile_from_speaker_allows_a_name_held_in_another_tenant(client, world):
-    w = world
-    name = f"Speaker Name {uuid_pkg.uuid4().hex[:8]}"
-    _mk_profile(w.db, w.alice, None, name=name)
-    with _acting_as(w.alice, w.org_a.id):
-        resp = client.post(
-            f"{SPK}/{w.a_speaker.uuid}/verify",
-            params={"action": "create_profile", "profile_name": name},
-        )
-    assert resp.status_code == 200, resp.text
-    w.db.refresh(w.a_speaker)
-    linked = w.db.get(SpeakerProfile, w.a_speaker.profile_id)
-    assert (linked.name, linked.organization_id) == (name, w.org_a.id)
 
 
 def test_retroactive_matching_scores_only_same_tenant_candidates(world, monkeypatch):
@@ -671,11 +573,9 @@ def test_cluster_listings_show_only_the_active_tenant(client, cluster_world, org
     w, cluster = cluster_world
     with _acting_as(w.alice, w.org(org_name)):
         listed = client.get(CLU).json()
-        stats = client.get(f"{CLU}/stats").json()
         inbox_speaker = _mk_speaker(w.db, w.a_file, name="SPEAKER_07")
         inbox = client.get(f"{CLU}/unverified/inbox").json()
     assert (str(cluster.uuid) in {c["uuid"] for c in listed["items"]}) is in_scope
-    assert stats["total_clusters"] == (1 if in_scope else 0)
     assert (str(inbox_speaker.uuid) in {i["speaker_uuid"] for i in inbox["items"]}) is in_scope
 
 

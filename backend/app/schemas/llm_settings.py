@@ -474,15 +474,6 @@ class SetActiveConfigRequest(BaseModel):
     configuration_id: UUID
 
 
-class LLMSettingsStatus(BaseModel):
-    """Status information about user's LLM settings"""
-
-    has_settings: bool = False
-    active_configuration: UserLLMSettingsPublic | None = None
-    total_configurations: int = 0
-    using_system_default: bool = True
-
-
 class LLMTaskAssignmentIn(BaseModel):
     """Body of ``PUT /llm-settings/task-assignments/{task}``."""
 

@@ -288,23 +288,21 @@ class TestLLMShareToggle:
         assert resp.json()["is_shared"] is False
 
 
-class TestLLMSharedStatusEndpoint:
-    """GET /llm-settings/status resolves shared configs for the active user."""
+class TestLLMSharedActiveConfig:
+    """GET /llm-settings resolves a shared config as the active one for the active user."""
 
-    def test_status_with_shared_active_config(
+    def test_list_reports_a_shared_active_config(
         self, client, db_session, normal_user, other_user, other_user_auth_headers
     ):
-        """When other_user has a shared config set active, status should reflect it."""
+        """When other_user has a shared config set active, the list names it as active."""
         cfg = _create_llm_config(db_session, normal_user, shared=True, name="SharedActive")
         _set_active_llm(db_session, other_user, cfg)
 
-        resp = client.get("/api/llm-settings/status", headers=other_user_auth_headers)
+        resp = client.get("/api/llm-settings", headers=other_user_auth_headers)
         assert resp.status_code == 200
         data = resp.json()
-        assert data["has_settings"] is True
-        active = data.get("active_configuration")
-        assert active is not None
-        assert active["name"] == "SharedActive"
+        assert data["active_configuration_id"] == str(cfg.uuid)
+        assert [c["name"] for c in data["shared_configurations"]] == ["SharedActive"]
 
 
 # ===================================================================

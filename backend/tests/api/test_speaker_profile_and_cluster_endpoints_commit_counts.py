@@ -38,18 +38,6 @@ def test_profile_create_update_delete_commit_counts(
     assert commits == 3
 
 
-def test_collection_create_commits_once(client, user_token_headers, db_session):
-    commits = endpoint_commits(
-        client,
-        db_session,
-        "POST",
-        "/api/speaker-profiles/collections",
-        params={"name": "Team"},
-        headers=user_token_headers,
-    )
-    assert commits == 1
-
-
 def test_cluster_update_commits_once_and_delete_twice(
     client, user_token_headers, normal_user, db_session
 ):

@@ -31,7 +31,6 @@ from fastapi import HTTPException
 
 from app.core.config import settings
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
-from app.models.speaker import SpeakerProfile
 from tests.state_resets import reset_tenancy_mode_cache
 
 SENTINEL = 418
@@ -48,7 +47,6 @@ class Op:
     first_step: str
     extra_patches: dict[str, Any] = field(default_factory=dict)
     kwargs: dict[str, Any] = field(default_factory=dict)
-    needs_profile: bool = False
 
     @property
     def label(self) -> str:
@@ -127,12 +125,6 @@ OPS = (
     ),
     Op(
         "POST",
-        "/api/admin/profile-embeddings/repair",
-        "app.services.speakers.profile_embedding_service.ProfileEmbeddingService.batch_update_profile_embeddings",
-        needs_profile=True,
-    ),
-    Op(
-        "POST",
         "/api/admin/settings/cache-config/clear",
         "app.services.system.cache_management_service.clear_derived_cache",
     ),
@@ -149,9 +141,6 @@ def _sentinel(op: Op) -> Iterator[MagicMock]:
 
 
 def _send(w, op: Op, headers):
-    if op.needs_profile:
-        w.db.add(SpeakerProfile(user_id=w.admin.id, name="gate-probe-profile"))
-        w.db.commit()
     with _sentinel(op) as first_step:
         response = w.client.request(op.method, op.path, headers=headers, **op.kwargs)
     return response, first_step

@@ -31,7 +31,7 @@ The pyannote segmentation-3.0 ONNX graph has 30+ op types, of which several have
 
 ORT's graph partitioner sees any op without a CUDA kernel, keeps it on CPU, and inserts `Memcpy` nodes to shuttle tensors between GPU and CPU. The pyannote segmentation graph ends up with **3 of these Memcpy insertions per forward**, documented in the warning:
 
-```
+```text
 Memcpy nodes are added to the graph sub_graph1 for CUDAExecutionProvider.
 It might have negative impact on performance (including unable to run CUDA graph).
 ```

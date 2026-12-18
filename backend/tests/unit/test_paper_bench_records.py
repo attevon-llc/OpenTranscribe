@@ -308,7 +308,9 @@ def _write_timing_runs(root: Path):
 def test_stats_document_from_synthetic_results(tmp_path: Path):
     _write_scores(tmp_path)
     _write_timing_runs(tmp_path)
-    thresholds = _SCRIPTS.parent / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+    thresholds = (
+        _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+    )
     doc = collect.build_stats(tmp_path, thresholds, n_resamples=500, seed=11)
     wer_c = doc["accuracy"]["asr"]["ami"]["wer"]["C"]
     assert wer_c["n_recordings"] == 5
@@ -329,7 +331,9 @@ def test_stats_document_from_synthetic_results(tmp_path: Path):
 def test_results_of_legs_outside_the_pre_registration_never_reach_the_statistics(tmp_path: Path):
     _write_scores(tmp_path)
     _write_timing_runs(tmp_path)
-    thresholds = _SCRIPTS.parent / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+    thresholds = (
+        _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+    )
     before = collect.build_stats(tmp_path, thresholds, n_resamples=300, seed=11)
     # a forced-alignment leg of system C: ten times slower, errors ten times higher
     doc = json.loads((tmp_path / "T-C" / "W1" / "run-1.json").read_text())
@@ -349,7 +353,9 @@ def test_results_of_legs_outside_the_pre_registration_never_reach_the_statistics
 def test_numbers_tex_has_letters_only_macro_names_and_the_values(tmp_path: Path):
     _write_scores(tmp_path)
     _write_timing_runs(tmp_path)
-    thresholds = _SCRIPTS.parent / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+    thresholds = (
+        _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+    )
     doc = collect.build_stats(tmp_path, thresholds, n_resamples=300, seed=11)
     tex = numbers.tex_numbers(doc)
     assert "\\newcommand{\\accAsrAmiWerC}{0.05" in tex
@@ -364,7 +370,9 @@ def test_numbers_tex_has_letters_only_macro_names_and_the_values(tmp_path: Path)
 def test_figures_are_written_as_pdf(tmp_path: Path):
     _write_scores(tmp_path)
     _write_timing_runs(tmp_path)
-    thresholds = _SCRIPTS.parent / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+    thresholds = (
+        _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+    )
     doc = collect.build_stats(tmp_path, thresholds, n_resamples=300, seed=11)
     acc = figures.accuracy_figure(doc, tmp_path / "fig" / "acc.pdf")
     spd = figures.speed_figure(doc, tmp_path / "fig" / "speed.pdf")

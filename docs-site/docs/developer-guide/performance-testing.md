@@ -246,3 +246,38 @@ Each run directory holds per-endpoint percentiles, a 5-second resource sampler C
 Compare runs only on the same snapshot, settings and host load. A p95 that climbs while Postgres is
 idle and connections sit at pool capacity is pool or thread saturation, not slow SQL. To turn
 results into a sizing decision, see [Scaling and Sizing](../operations/scaling-and-sizing.md).
+
+## Pipeline timing markers
+
+The upload and transcription pipeline can record a wall-clock marker at every stage boundary, so
+a slow file can be attributed to a stage. It is off by default. Set `ENABLE_BENCHMARK_TIMING=true`
+in `.env` and run `./opentr.sh restart-backend`; with the flag off every call below is a no-op.
+
+Every instrumented site calls one module, `backend/app/utils/benchmark_timing.py`:
+
+- `mark(task_id, name)` writes one marker to the Redis hash `benchmark:{task_id}`.
+- `stage(task_id, name)` is a context manager that writes `<name>_start` and `<name>_end`.
+- `mark_many(task_id, {...})` writes several markers in one round trip.
+- `set_context(task_id, {...})` attaches metadata such as `file_size_bytes` or `audio_duration_s`.
+- `capture_queue_depth(task_id)` records the queue lengths and the in-flight count at dispatch.
+- `mark_cold_start(task_id, worker_key)` records whether the task was the first on its worker.
+- `fetch_all(task_id)` reads everything back.
+
+Values are UNIX epoch seconds as strings; a duration is a subtraction. The Redis hash lives for
+24 hours. When post-processing ends, `record_pipeline_timing` in
+`backend/app/services/pipeline_timing_service.py` writes one row to the `file_pipeline_timing`
+table, which has one epoch-millisecond column per marker. The columns of `FilePipelineTiming` in
+`backend/app/models/pipeline_timing.py` are the marker reference: a marker with no column there
+is not kept.
+
+Two durations are derived by `build_row_payload` in the same service:
+
+- `user_perceived_duration_ms`: from the HTTP request (or, without one, the dispatch) to the
+  completion notification. This is the headline number.
+- `fully_indexed_duration_ms`: from the same start to the last of the search-index, speaker,
+  waveform, clustering, summary and post-processing end markers, when the file is fully
+  searchable.
+
+An administrator reads the data through `GET /api/admin/timing/{task_id}` (one task, Redis and
+Postgres merged), `GET /api/admin/timing` and `GET /api/admin/timing-summary/recent`, or with SQL
+on `file_pipeline_timing`. An empty table means the flag was off while the files ran.

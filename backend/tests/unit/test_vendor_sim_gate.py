@@ -23,7 +23,7 @@ from parity.schema import RefWord
 from parity.schema import Turn
 from vendor_sim import rows_text
 
-_THRESHOLDS = _SCRIPTS.parent / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+_THRESHOLDS = _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
 
 
 def _gate(tmp_path: Path, family: str, prefix: str, **metrics: float) -> int:

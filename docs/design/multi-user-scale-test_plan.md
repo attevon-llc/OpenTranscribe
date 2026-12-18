@@ -119,7 +119,7 @@ file has a path, and every phase has exit criteria and verification.
 | Observability overlay | `docker-compose.loadtest.yml`, `monitoring/prometheus/prometheus-loadtest.yml`, `monitoring/grafana/dashboards/loadtest.json` |
 | N-GPU workers | `docker-compose.gpu-multi.yml` (one GPU worker per listed host GPU) |
 | Docs | `docs-site/docs/operations/scaling-and-sizing.md`, `docs-site/docs/developer-guide/load-testing.md`, links from `performance-tuning.md`, `multi-gpu-scaling.md`, `docs-site/sidebars.ts` |
-| Published results (aggregates only) | `docs/benchmark-results/scale/<date>-<sha8>-<tier>/{summary.md,kpis.json}` |
+| Published results (aggregates only) | `docs/results/benchmarks/scale/<date>-<sha8>-<tier>/{summary.md,kpis.json}` |
 
 Raw results go to the gitignored `loadtest-results/` and are never deleted. Results dirs are
 write-once, and a re-render keeps the previous copy as `<file>.prev-<UTC>`.
@@ -259,7 +259,7 @@ replaced with values measured after P2.
 It runs **inside the backend container** (app models, settings, storage client), like
 `corpus_injection`:
 
-```
+```text
 python -m app.scripts.scale_dataset {plan,seed-synthetic,seed-export,build,verify,snapshot,restore,reset-run,clean}
 ./opentr.sh scale-data <subcommand> --fresh <name> [...]
 ```
@@ -598,7 +598,7 @@ defects found.
    - how to rerun.
 2. `docs-site/docs/developer-guide/load-testing.md`.
 3. Links and sidebar.
-4. Aggregate results under `docs/benchmark-results/scale/`.
+4. Aggregate results under `docs/results/benchmarks/scale/`.
 
 **Verification:** `docs-build` hook, `npm run build` in `docs-site/`, and the page opened in a
 browser.

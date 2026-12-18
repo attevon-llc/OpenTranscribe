@@ -10,7 +10,7 @@ Plan called for running `torch.profiler.profile(activities=[CPU, MPS])` on a 2.2
 
 ## What happened
 
-```
+```text
 RuntimeError: MPS backend out of memory
 (MPS allocated: 36.23 GiB, other allocations: 4.25 MiB, max allowed: 36.27 GiB).
 Tried to allocate 155.94 MiB on private pool.

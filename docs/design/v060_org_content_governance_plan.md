@@ -7,7 +7,7 @@
 **Issues:** #1275 (restricted org collections), #1276 (org-admin legal hold), #1277 (content-access
 audit + org-admin audit UI), #1281 (prove every platform act-as path needs a grant). All v0.6.0.
 **Companions:** `docs/design/1122_platform_admin_tenancy_bypass_plan.md` (grants, `PlatformBypass`;
-implemented), `docs/abuse-and-takedown.md` (quarantine), `docs/security/tenant-boundaries.md`.
+implemented), `docs/security/abuse-and-takedown.md` (quarantine), `docs/security/tenant-boundaries.md`.
 
 Written for an implementation agent with **no** conversation history. Paths are relative to the
 repo root; `app/` means `backend/app/`. Line numbers drift: search for the quoted symbol.
@@ -128,7 +128,7 @@ directly on them.
 
 ### 1.4 Platform act-as (#1281)
 
-#1122 is **implemented**: `services/platform_bypass.py` (`PlatformBypass.allows`, `record_use`
+\#1122 is **implemented**: `services/platform_bypass.py` (`PlatformBypass.allows`, `record_use`
 fail-closed 503), `api/deps_context.py` (`get_base_context`, `resolve_request_bypass`,
 `refuse_under_support_grant`), `services/support_access_*`. Structural tests exist:
 - `tests/unit/test_platform_bypass_discipline.py`: AST allowlist of `.is_admin` / `is_admin=` sites,
@@ -660,7 +660,7 @@ and release a hold. Clean up everything created, per the dev-data rule.
    - place a hold, try to delete, release;
    - the org audit screen with content auditing on and off.
 6. `docs/security/platform-access-matrix.md` is committed. `docs/security/tenant-boundaries.md`
-   gains rows for restricted collections, org holds and content audit. `docs/abuse-and-takedown.md`
+   gains rows for restricted collections, org holds and content audit. `docs/security/abuse-and-takedown.md`
    gains a "hold vs quarantine vs org hold" table. The admin docs page covers the content-audit
    toggle and storage estimate.
 7. Each issue closes from its own PR with one `Closes #N` per issue.

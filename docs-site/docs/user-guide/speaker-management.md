@@ -172,7 +172,7 @@ with clean per-speaker voiceprints: at the default threshold a cluster almost ne
 different people (B-cubed precision 0.997), and the usual mistake is one person split across
 several clusters, which a **Merge** fixes. The measurement with the voiceprints the app itself
 stores is still to run, so treat clusters as suggestions to review. Numbers and method:
-`docs/benchmark-results/v080/bank/README.md` in the repository.
+`docs/results/benchmarks/v080/bank/README.md` in the repository.
 
 ### Gender Classification
 

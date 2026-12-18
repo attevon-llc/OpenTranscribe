@@ -6,7 +6,7 @@ published by a company, so every verdict below assumes a commercial entity runs 
 publishes the results.
 
 Method: for every dataset that `opentranscribe_engine.tex`, `preregistration.md`, `RUNBOOK.md`,
-the research benchmark design notes, `benchmark/` or `docs/benchmark-corpus/` uses or
+the research benchmark design notes, `benchmark/` or `docs/results/benchmark-corpus/` uses or
 mentions, the licence was read on the **official** page of the dataset's publisher (links and access
 dates in "Sources" at the end); the local snapshots in `<local media>`
 (saved 2026-09-28) were compared with the live pages. The legal repo's `research/` folder holds no
@@ -27,7 +27,7 @@ confirmed by counsel is listed under "Open questions for the owner".
 | "Karpathy" recording (YouTube `kwSVtQ7dziU`, No Priors podcast, 66.5 min, 2 speakers), hand-labelled by the maintainer | was: acceptance row, word-timing anchor, one T8 timing file | no licence granted to us. The video page shows no Creative Commons licence; [YouTube Terms of Service][yt-tos] forbid downloading except as the Service expressly authorises or with YouTube's written permission, automated access other than search engines, and use other than "personal, non-commercial use" | no grant (the download through `yt-dlp` was outside the Terms) | **no** | **no** (the transcript is the rights holder's expression; the committed speaker-turn RTTM is discussed below) | not cleared | **no** | **DO NOT USE** (excluded appendix; replacement below) |
 | Earnings-21 (Rev, 44 calls, ~39 h) | was: optional leg A-E (O-5), never run, audio never fetched | transcripts and alignment text CC BY-SA 4.0, [earnings21/LICENSE.md][e21-lic]; **the audio has no stated licence** ([repository][rev-repo] states none; the LICENSE covers "the transcripts and associated text files" only) | transcripts yes; audio not cleared | no | transcripts yes, share-alike | transcripts only | transcripts yes; audio not cleared | **DO NOT USE** for audio legs (excluded appendix) |
 | Earnings-22 (Rev, 125 calls, ~119 h) | none (on the NAS beside Earnings-21) | as Earnings-21, [earnings22/LICENSE.md][e22-lic] | as Earnings-21 | no | share-alike | transcripts only | audio not cleared | **DO NOT USE** for audio legs |
-| Duration ladder and seed videos (`docs/benchmark-corpus/parity_ladder.json`, `corpus.json`) | none in the paper (plan section 3: "Not used in the paper") | third-party media, no licence recorded | — | no | no | no | no | **DO NOT USE** (already excluded; stays so) |
+| Duration ladder and seed videos (`docs/results/benchmark-corpus/parity_ladder.json`, `corpus.json`) | none in the paper (plan section 3: "Not used in the paper") | third-party media, no licence recorded | — | no | no | no | no | **DO NOT USE** (already excluded; stays so) |
 | NOTSOFAR-1 recorded meetings (Microsoft), except Dev-set-2 | proposed optional replacement for Earnings-21's "second domain" role | CC BY 4.0, [NOTSOFAR1-Challenge "Data License"][nsf]; Dev-set-2 is "approved for use exclusively as part of the NOTSOFAR-1 Challenge, but not beyond it" | yes | yes, with attribution | yes, with attribution | yes | yes | **USE WITH CONDITIONS** if adopted (attribution, cite Vinnikov et al. 2024, never Dev-set-2). Not adopted by this lane: needs a pre-T-1 amendment and a manifest |
 | Hacker Public Radio interview episode (to be chosen) | proposed replacement for the Karpathy role | CC BY 4.0 by default for shows since 2021, CC BY-SA 4.0 before, "unless otherwise stated", [HPR about page][hpr] | yes | yes, with attribution (share-alike for BY-SA shows) | yes | yes | yes | **USE WITH CONDITIONS** once a specific episode is chosen and its own page confirms the licence; not adopted yet |
 
@@ -146,8 +146,8 @@ it is kept with any copy (we make none).
 | `RUNBOOK.md` section 3 and 7 | dataset table and licence paragraph point here; leg commands pass sets without `parity_karpathy` | done (this branch) |
 | `opentranscribe_engine.tex` | data statement, licence, ethics; Karpathy only in the excluded-data paragraph | done (this branch) |
 | `scripts/paper_bench/systems.py` | `ACCURACY_SETS` and the `A-Bfp16` default still list `parity_karpathy` | **open**: code lane, before T-1 (runbook passes `--set` explicitly until then) |
-| `docs/benchmark-corpus/paper_timing_t8.json` | still holds `karpathy_full`; its `licence` field says "metrics only" | **open**: replace with the licensed two-speaker file (or drop to 7 files by amendment) before W7 |
-| `docs/benchmark-corpus/speaker_bank_sets.json`, `wn_oracle_windows.json` | list Karpathy | not used by any paper leg (RQ10 is not measured; U runs `--sets ami-test16`); dev tooling, out of scope |
+| `docs/results/benchmark-corpus/paper_timing_t8.json` | still holds `karpathy_full`; its `licence` field says "metrics only" | **open**: replace with the licensed two-speaker file (or drop to 7 files by amendment) before W7 |
+| `docs/results/benchmark-corpus/speaker_bank_sets.json`, `wn_oracle_windows.json` | list Karpathy | not used by any paper leg (RQ10 is not measured; U runs `--sets ami-test16`); dev tooling, out of scope |
 | plan section 3 | Karpathy and Earnings-21 rows | superseded by this file; the plan is a historical design doc and is not rewritten |
 
 ## Excluded data (appendix)

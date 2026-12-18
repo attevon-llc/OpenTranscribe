@@ -63,7 +63,10 @@ pub struct CapacityArgs {
     #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u32).range(1..))]
     runs: u32,
     /// The thresholds file the latency bounds are read from.
-    #[arg(long, default_value = "docs/benchmark-corpus/parity_thresholds.json")]
+    #[arg(
+        long,
+        default_value = "docs/results/benchmark-corpus/parity_thresholds.json"
+    )]
     thresholds: PathBuf,
     /// A further server-side row whose p95 must hold; repeatable.
     #[arg(long = "live-key")]
@@ -514,7 +517,7 @@ mod tests {
             seconds: 1,
             runs: 1,
             thresholds: Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../../docs/benchmark-corpus/parity_thresholds.json"),
+                .join("../../../docs/results/benchmark-corpus/parity_thresholds.json"),
             live_keys: Vec::new(),
             lag_bounds: Vec::new(),
             batch: BatchSide::Mix,
@@ -585,7 +588,7 @@ mod tests {
         assert_eq!(bound_row("live.diar.label_ms", 6), "live.diar.label_ms");
         let thresholds = std::fs::read_to_string(
             Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../../docs/benchmark-corpus/parity_thresholds.json"),
+                .join("../../../docs/results/benchmark-corpus/parity_thresholds.json"),
         )
         .unwrap();
         let rows = |la| {

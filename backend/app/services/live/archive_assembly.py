@@ -8,7 +8,7 @@ shape as Amazon Chime SDK's concatenation pipeline over its 5-second capture chu
 Egress's segment output: short immutable chunks while recording, one file assembled afterwards.
 
 The recording is that work file as lossless FLAC (about 43 % of the PCM size on meeting speech,
-``docs/benchmark-results/v080/live-archive-flac-ratio.md``). Python never encodes: the engine's
+``docs/results/benchmarks/v080/live-archive-flac-ratio.md``). Python never encodes: the engine's
 ``MediaService.Render`` audio export reads the work file through a presigned URL and streams the
 FLAC back, which is stored. ``Render`` takes one source, not a list of parts, which is why the
 work file exists. The SHA-256 the engine reports is over the PCM, so it is checked on the PCM

@@ -19,7 +19,7 @@ import pytest
 
 _SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 _GATE = _SCRIPTS / "parity_gate.py"
-_THRESHOLDS = _SCRIPTS.parent / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+_THRESHOLDS = _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
 FRAME_US = 40_000
 FRAME_SAMPLES = 640
 

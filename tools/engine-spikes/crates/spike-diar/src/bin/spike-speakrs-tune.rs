@@ -29,7 +29,7 @@ struct Args {
     /// Directory holding `segmentation-3.0.safetensors` and `wespeaker-multimask-tail.safetensors`.
     #[arg(long)]
     models_dir: PathBuf,
-    /// Tune file to write, for example `docs/benchmark-results/v080/spikes/<card>-tune.json`.
+    /// Tune file to write, for example `docs/results/benchmarks/v080/spikes/<card>-tune.json`.
     #[arg(long)]
     output: PathBuf,
     /// Segmentation arithmetic; must match the pipeline that will use the file.

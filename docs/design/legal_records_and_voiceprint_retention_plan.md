@@ -129,7 +129,7 @@ org audit stamp is a one-line change in `legal.py`.
 
 ## 2. Sequencing
 
-```
+```text
 0.6.1:  WP-A0 (v450 migration + model)  →  WP-A1 (record + endpoint)  →  WP-D (audit stamp)
         WP-E1 (column in v450, stamping)        [A1/D and E1 are independent after A0]
 0.6.2:  WP-B (v451)  →  WP-B2 (erasure/admin/org listing)  →  WP-B3 (retention sweep)

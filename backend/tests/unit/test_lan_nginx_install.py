@@ -266,12 +266,11 @@ def test_no_doc_says_start_dev_enables_nginx():
 
 
 def test_the_old_nginx_guide_is_a_pointer_not_a_second_copy():
-    """Two hand-maintained copies already disagreed; one home, the other links to it."""
-    old = (REPO_ROOT / "docs" / "NGINX_SETUP.md").read_text(encoding="utf-8")
+    """Two hand-maintained copies already disagreed; one home, and the pointer to it is gone too."""
+    assert not list((REPO_ROOT / "docs").glob("NGINX*")), "a second NGINX guide is back under docs/"
     page = REPO_ROOT / "docs-site" / "docs" / "installation" / "small-business-lan.md"
     assert page.is_file()
-    assert len(old.splitlines()) < 40
-    assert "installation/small-business-lan.md" in old
+    assert (REPO_ROOT / "docs-site" / "docs" / "configuration" / "nginx-setup.md").is_file()
     assert "installation/small-business-lan" in (REPO_ROOT / "docs-site" / "sidebars.ts").read_text(
         encoding="utf-8"
     )

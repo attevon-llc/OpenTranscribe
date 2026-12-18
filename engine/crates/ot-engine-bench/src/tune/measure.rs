@@ -34,7 +34,7 @@ pub struct Measurement {
     /// Live sessions the mix kept open; 0 for a batch-only mix.
     pub live_sessions: u32,
     /// Server-side live p95 by gate key (`live.streaming.chunk_ms`, as in
-    /// `docs/benchmark-corpus/parity_thresholds.json` without the `.p95` suffix).
+    /// `docs/results/benchmark-corpus/parity_thresholds.json` without the `.p95` suffix).
     pub live: BTreeMap<String, LiveP95>,
     /// Highest NVML `memory.used` of the card during the run, MB.
     pub vram_peak_mb: u64,

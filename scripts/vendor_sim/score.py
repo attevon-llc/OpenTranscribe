@@ -12,7 +12,7 @@ r"""Score the vendor-turn experiment (SX-4, plan section 5.5): rows E-1 to E-6 a
     backend/venv/bin/python scripts/vendor_sim/score.py align --timelines DIR --hyp HYP_DIR --out DIR
 
 Each command writes ``<out>/<name>.score.json`` (``ot-parity-score/v1``; the bars are the ``sx4.*``
-rules of ``docs/benchmark-corpus/parity_thresholds.json``, gated with ``parity_gate.py --family
+rules of ``docs/results/benchmark-corpus/parity_thresholds.json``, gated with ``parity_gate.py --family
 voiceprint --key-prefix sx4.``) and a ``<name>.detail.json`` of rows for the git-ignored
 ``benchmark/results``. Commands that read the bank run its verify first and read nothing else. A key
 with no file yet is a pending leg (SX-L4): exit 3 and the missing key named. Exit codes: 0 done, 1 a

@@ -185,7 +185,7 @@ The takedown has its own hold: when you quarantine a file you can tick **Place a
 quarantine dialog (the default). That hold is released from the quarantine screen
 (**Lift legal hold**), not from Settings > Legal holds, and it is unchanged by operator holds. Both
 count as "the service operator" to users. The comparison of all the hold kinds is in
-[Abuse and takedown](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/abuse-and-takedown.md).
+[Abuse and takedown](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/security/abuse-and-takedown.md).
 
 The reason and matter reference are returned to administrators who manage the hold and nowhere
 else: not in a file response, an audit event, a notification or a refusal.

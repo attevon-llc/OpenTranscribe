@@ -4,7 +4,7 @@
 //! - VRAM headroom of at least 8% of the budget at the NVML peak;
 //! - no out-of-memory event and no `RESOURCE_EXHAUSTED` at the advertised capacity.
 //!
-//! The live bounds are read from `docs/benchmark-corpus/parity_thresholds.json`, the file the
+//! The live bounds are read from `docs/results/benchmark-corpus/parity_thresholds.json`, the file the
 //! live gate scores against, so the tuner and the gate cannot disagree about a bound.
 
 use std::collections::BTreeMap;

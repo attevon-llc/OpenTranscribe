@@ -22,7 +22,8 @@
 # Discovery is per-application, not per-realm: once you have created an OAuth2/OIDC
 # provider and application in the admin console, the discovery URL is
 #   http://localhost:${AUTHENTIK_PORT:-9022}/application/o/<slug>/.well-known/openid-configuration
-# — see docs/OIDC_SETUP.md's Authentik section for the known traps (email_verified
+# — see the Authentik entry under "Provider-specific gotchas" in
+# docs-site/docs/authentication/oidc.md for the known traps (email_verified
 # hardcoded false, signing algorithm follows the signing key type, groups arrive in
 # a flat `groups` claim).
 #

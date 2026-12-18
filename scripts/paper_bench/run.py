@@ -398,7 +398,7 @@ def run_accuracy(
         (opts.raw_root or main / 'benchmark' / 'results' / 'v080' / 'paper')
         / leg_id
         / opts.window_id,
-        (opts.docs_root or REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper') / leg_id,
+        (opts.docs_root or REPO / 'docs' / 'results' / 'benchmarks' / 'v080' / 'paper') / leg_id,
     )
     groups: list[plan.Group] = []
     for set_name in opts.sets or leg.sets:
@@ -479,7 +479,7 @@ def timing_session(
         (opts.raw_root or main / 'benchmark' / 'results' / 'v080' / 'paper')
         / leg_id
         / opts.window_id,
-        (opts.docs_root or REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper') / leg_id,
+        (opts.docs_root or REPO / 'docs' / 'results' / 'benchmarks' / 'v080' / 'paper') / leg_id,
     )
     groups = plan.groups_of(win.set_name, opts.only)
     ids = plan.all_recordings(groups)

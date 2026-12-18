@@ -10,7 +10,7 @@ lie to you.
 
 The long-form record (stage-by-stage results, bake-off arms, the corpus-agreement study, judge
 calibration and live-probe notes) is kept in the repository:
-[`docs/rag-results/rag-evaluation-record.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/rag-results/rag-evaluation-record.md).
+[`docs/results/rag/rag-evaluation-record.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/results/rag/rag-evaluation-record.md).
 This page is the method; that file is the evidence.
 
 ## Why this page exists
@@ -170,4 +170,4 @@ A benchmark's limits are part of its result:
 
 - [RAG Design Decisions](./rag-design-and-validation.md): why retrieval is shaped this way
 - [RAG Chat (Internals)](./rag-chat.md): the pipeline as it exists today
-- [The full record](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/rag-results/rag-evaluation-record.md)
+- [The full record](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/results/rag/rag-evaluation-record.md)

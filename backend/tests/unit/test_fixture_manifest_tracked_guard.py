@@ -22,8 +22,8 @@ _ROOTS = (
     "engine",
     "backend/tests/fixtures",
     "backend/third_party",
-    "docs/benchmark-corpus",
-    "docs/benchmark-results",
+    "docs/results/benchmark-corpus",
+    "docs/results/benchmarks",
     "scripts",
 )
 _SKIP_DIRS = {"node_modules", "target", "venv", ".venv", ".git"}
@@ -35,23 +35,23 @@ _IGNORED_DATA = {
         "pins the upstream Noto font files the Docker image downloads to "
         "/usr/share/fonts/opentranscribe/; the fonts are never committed (NOTICE, OFL.txt only)"
     ),
-    "docs/benchmark-corpus/parity_refs.sha256": (
+    "docs/results/benchmark-corpus/parity_refs.sha256": (
         "hashes of the parity reference files built under benchmark/parity_refs/ in the main "
         "checkout, which is git-ignored by design (the v0.8.0 engine baseline design notes)"
     ),
-    "docs/benchmark-corpus/parity_refs_karpathy.sha256": (
+    "docs/results/benchmark-corpus/parity_refs_karpathy.sha256": (
         "same as parity_refs.sha256, for the hand-labelled Karpathy corpus; the reference files "
         "are git-ignored"
     ),
-    "docs/benchmark-results/v080/hyp.sha256": (
+    "docs/results/benchmarks/v080/hyp.sha256": (
         "hashes of ASR hypothesis outputs the benchmark writes at run time; the outputs are "
         "git-ignored by design (the v0.8.0 engine baseline design notes)"
     ),
-    "docs/benchmark-results/v080/video_fixtures.sha256": (
+    "docs/results/benchmarks/v080/video_fixtures.sha256": (
         "hashes of large benchmark video fixtures kept off git; "
         "the v0.8.0 engine baseline design notes"
     ),
-    "docs/benchmark-corpus/speaker_bank.sha256": (
+    "docs/results/benchmark-corpus/speaker_bank.sha256": (
         "pins the speaker bank under the main checkout's git-ignored benchmark/speaker_bank/ "
         "(scripts/speaker_bank/CLAUDE.md); committed empty until the first bank run fills it"
     ),

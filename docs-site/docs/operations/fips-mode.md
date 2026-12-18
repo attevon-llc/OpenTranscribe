@@ -41,6 +41,24 @@ failure names the offending variable and refuses the boot. Both checks are inert
 `generate_encryption_key()`; a hand-typed passphrase will be rejected.
 :::
 
+## Approved algorithms, not a validated module
+
+FIPS 140-3 has two tiers, and they are different claims:
+
+| Tier | Description | When required |
+|------|-------------|----------------|
+| **FIPS-approved algorithms** | Uses algorithms on the FIPS 140-3 approved list | FedRAMP Moderate, most government systems |
+| **FIPS 140-3 validated module** | Runs inside a CMVP-certified cryptographic module | FedRAMP High, DoD IL4+, classified systems |
+
+**OpenTranscribe implements the first tier only.** Every algorithm below is FIPS-approved and the
+choice is enforced at startup (a misconfigured algorithm or secret fails the boot instead of
+degrading silently). That is not "FIPS 140-3 validated": validation needs the cryptographic
+module itself to hold a CMVP certificate, a formal process this project has not undergone. A
+deployment that requires a validated module must supply one at the host and container level (a
+FIPS-enabled host, base images whose OpenSSL runs a validated provider); see
+[NIST's list of validated modules](https://csrc.nist.gov/projects/cryptographic-module-validation-program/validated-modules)
+for a module your platform can use.
+
 ## Algorithm Requirements
 
 | Component | Non-FIPS default | FIPS 140-3 (`FIPS_MODE=true`) | Migration |

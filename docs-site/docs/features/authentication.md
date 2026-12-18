@@ -52,7 +52,7 @@ OpenTranscribe implements controls aligned with FedRAMP and NIST 800-53 families
 AC-7, AC-8, AC-10, AC-12, AU-2, SC-12, SC-13, SC-28). This is a statement about implemented
 controls, not a certification. FIPS 140-3 mode (`FIPS_MODE=true`) selects PBKDF2-SHA256 password
 hashing, AES-256-GCM encryption, HMAC-SHA512 JWTs and SHA-512 token hashing; see the
-[FIPS 140-3 compliance notes](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/FIPS_140_3_COMPLIANCE.md).
+[FIPS mode](../operations/fips-mode.md).
 
 ## Next steps
 

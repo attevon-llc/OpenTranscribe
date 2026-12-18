@@ -143,7 +143,7 @@ def main():
     parser.add_argument(
         '--corpus-file',
         default='',
-        help='Path to corpus JSON (e.g. docs/benchmark-corpus/corpus.json). '
+        help='Path to corpus JSON (e.g. docs/results/benchmark-corpus/corpus.json). '
         'Loads a fixed, ordered file list for repeatable whitepaper-quality runs. '
         'Overrides --file-uuids and auto-selection; --batches N takes the first N files '
         'from the active profile.',

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
-CORPUS_DIR = REPO / 'docs' / 'benchmark-corpus'
+CORPUS_DIR = REPO / 'docs' / 'results' / 'benchmark-corpus'
 NAS_ROOT = Path('/mnt/nas/datasets/speech')
 GPU_INDEX = 1
 #: The v0.7.0 commit A, B and B-fp16 run from (owner decision O-1; ML path equals the published image).

@@ -2,8 +2,6 @@
 backend/Dockerfile.lite	3	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
 backend/Dockerfile.prod	3	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
 backend/app/auth/audit.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/auth/oidc/config.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/auth/saml/config.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/app/db/schema_detect/auth_identity.py	10	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/app/db/schema_detect/ingest_tenancy.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/app/models/chat.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

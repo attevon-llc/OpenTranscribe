@@ -28,6 +28,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling.test_release_cold_model_download import CRITERIA_YAML
+from tests.unit.tooling.test_release_cold_model_download import copy_rehearse_support
+from tests.unit.tooling.test_release_cold_model_download import seed_rehearse_evidence
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 REHEARSE_SH = REPO_ROOT / "scripts" / "release" / "65-rehearse.sh"
 CRITERIA_LIB_SH = REPO_ROOT / "scripts" / "release" / "criteria-lib.sh"
@@ -36,33 +40,6 @@ pytestmark = pytest.mark.skipif(
     not REHEARSE_SH.exists() or not CRITERIA_LIB_SH.exists(),
     reason="scripts/release/{65-rehearse,criteria-lib}.sh missing",
 )
-
-_CRITERIA_YAML = """
-version: 2
-stages:
-  rehearse:
-    criteria:
-      - id: live-stack-stopped
-        severity: blocking
-      - id: fresh-install
-        severity: blocking
-      - id: upgrade-from-previous
-        severity: blocking
-      - id: upgrade-b-doc
-        severity: blocking
-      - id: upgrade-b-legacy
-        severity: blocking
-      - id: lite-mode
-        severity: blocking
-      - id: lite-demo-overlay
-        severity: blocking
-      - id: cold-cache-model-download
-        severity: blocking
-      - id: cold-cache-weights-present
-        severity: blocking
-      - id: arm64-web-legs-run
-        severity: blocking
-"""
 
 COLD_ORACLE = REPO_ROOT / "scripts" / "release-tests" / "lib" / "cold-model-download.py"
 COLD_CRITERIA = (
@@ -77,6 +54,7 @@ _FAKE_DOCKER = """#!/bin/bash
 if [ "$1" = "ps" ]; then
   exit 0
 fi
+[ "$1" = "version" ] && echo amd64
 exit 0
 """
 
@@ -131,7 +109,11 @@ def scratch_repo(tmp_path: Path) -> tuple[Path, Path]:
     (release_dir / "65-rehearse.sh").chmod(0o755)
     shutil.copy(CRITERIA_LIB_SH, release_dir / "criteria-lib.sh")
     shutil.copy(CRITERIA_LIB_SH.with_name("live-stack-lib.sh"), release_dir / "live-stack-lib.sh")
-    (release_dir / "release-criteria.yaml").write_text(_CRITERIA_YAML)
+    shutil.copy(
+        CRITERIA_LIB_SH.with_name("rehearse-local-source.sh"),
+        release_dir / "rehearse-local-source.sh",
+    )
+    shutil.copy(CRITERIA_YAML, release_dir / "release-criteria.yaml")
 
     marker_dir = tmp_path / "markers"
     marker_dir.mkdir()
@@ -143,6 +125,9 @@ def scratch_repo(tmp_path: Path) -> tuple[Path, Path]:
     )
     (tests_dir / "lib").mkdir()
     shutil.copy(COLD_ORACLE, tests_dir / "lib" / "cold-model-download.py")
+    shutil.copy(COLD_ORACLE.with_name("test-runs-dir.sh"), tests_dir / "lib" / "test-runs-dir.sh")
+    copy_rehearse_support(repo)
+    seed_rehearse_evidence(repo, "v0.5.1")
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -167,6 +152,7 @@ def _run_rehearse(
         # override is giving the fake repo a fact it has no way to have; it does not
         # weaken anything this module checks, which is waiver behaviour.
         "TO_BRANCH": "master",
+        "OT_HELM_GPU_UUID": "GPU-test",
         # Scenario D's evidence root; the default lives under /mnt/nvm, outside the sandbox.
         "COLD_CACHE_ROOT": str(repo.parent / "coldcache"),
     }

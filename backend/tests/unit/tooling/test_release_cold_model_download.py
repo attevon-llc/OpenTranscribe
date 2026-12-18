@@ -383,6 +383,55 @@ def test_rehearse_declares_and_records_every_scenario_d_criterion() -> None:
 # ─── the REAL 65-rehearse.sh, in a scratch tree ─────────────────────────────
 
 
+#: `docker version` answers amd64, so Scenario H's image lookup matches legs.tsv.
+_DOCKER_VERSION_STUB = '#!/bin/bash\n[ "$1" = version ] && echo amd64\nexit 0\n'
+
+
+def copy_rehearse_support(repo: Path) -> None:
+    """Copy the real helper files 65-rehearse.sh sources into a scratch repo."""
+    real = REPO_ROOT
+    for rel in (
+        "scripts/lib/stock-port-owners.sh",
+        "scripts/release-tests/lib/footprint-row.sh",
+        "scripts/release-tests/lib/main-checkout.sh",
+        "deploy/helm/tests/lib/release-images.sh",
+    ):
+        dest = repo / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(real / rel, dest)
+
+
+def seed_rehearse_evidence(repo: Path, version: str) -> None:
+    """Stand in for what the build stage and Scenarios A and H leave behind.
+
+    65-rehearse.sh reads a footprint record per footprint for THIS commit (written by Scenario A)
+    and the build stage's legs.tsv plus the two Scenario H installers. The scenario stubs here
+    write none of them, so the criteria added for footprints and the Helm chart would fail.
+    """
+    release = repo / ".release" / version
+    release.mkdir(parents=True, exist_ok=True)
+    commit = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--short", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    rows = ["footprint\tcontainers\tidle_mem_mb\tclip_seconds\tcommit"]
+    rows += [f"{fp}\t3\t100\t5\t{commit}" for fp in ("tiny", "small", "standard")]
+    (release / "footprints.tsv").write_text("\n".join(rows) + "\n")
+    (release / "legs.tsv").write_text(
+        "".join(
+            f"{c}\tcap\tlinux/amd64\tlocal/{c}:{version}\n"
+            for c in ("backend", "engine", "frontend")
+        )
+    )
+    helm = repo / "deploy" / "helm" / "tests"
+    helm.mkdir(parents=True, exist_ok=True)
+    for name in ("install-cpu.sh", "install-gpu.sh"):
+        (helm / name).write_text("#!/bin/bash\nexit 0\n")
+        (helm / name).chmod(0o755)
+
+
 def _scratch(tmp_path: Path, cold_body: str) -> tuple[Path, Path]:
     repo = tmp_path / "repo"
     release_dir = repo / "scripts" / "release"
@@ -392,9 +441,15 @@ def _scratch(tmp_path: Path, cold_body: str) -> tuple[Path, Path]:
     shutil.copy(REHEARSE_SH, release_dir / "65-rehearse.sh")
     shutil.copy(CRITERIA_LIB_SH, release_dir / "criteria-lib.sh")
     shutil.copy(CRITERIA_LIB_SH.with_name("live-stack-lib.sh"), release_dir / "live-stack-lib.sh")
+    shutil.copy(
+        CRITERIA_LIB_SH.with_name("rehearse-local-source.sh"),
+        release_dir / "rehearse-local-source.sh",
+    )
     shutil.copy(CRITERIA_YAML, release_dir / "release-criteria.yaml")
     shutil.copy(ORACLE, tests_dir / "lib" / "cold-model-download.py")
     shutil.copy(ORACLE.with_name("test-runs-dir.sh"), tests_dir / "lib" / "test-runs-dir.sh")
+    copy_rehearse_support(repo)
+    seed_rehearse_evidence(repo, "v9.9.9")
     markers = tmp_path / "markers"
     markers.mkdir()
     for name in ("test-upgrade.sh", "test-lite-mode.sh"):
@@ -410,7 +465,7 @@ def _scratch(tmp_path: Path, cold_body: str) -> tuple[Path, Path]:
     (release_dir / "65-rehearse.sh").chmod(0o755)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "docker").write_text("#!/bin/bash\nexit 0\n")
+    (bin_dir / "docker").write_text(_DOCKER_VERSION_STUB)
     (bin_dir / "docker").chmod(0o755)
     return repo, markers
 
@@ -422,6 +477,7 @@ def _rehearse(repo: Path, env_extra: dict[str, str] | None = None) -> tuple[int,
         "RELEASE_VERSION": "v9.9.9",
         "JSON_OUT": "true",
         "TO_BRANCH": "master",
+        "OT_HELM_GPU_UUID": "GPU-test",
         "COLD_CACHE_ROOT": str(repo.parent / "coldcache"),
         **(env_extra or {}),
     }

@@ -1258,7 +1258,7 @@ Set these at install. The installer writes them.
 
 ### Admin: edited in the UI
 
-Settings > the page named. A value in `.env` is still honoured until an admin saves one (the database, then `.env`, then the default).
+Set in the admin settings page named in each row. A value in `.env` is still honoured until an admin saves one (the database, then `.env`, then the default).
 
 | Name | Default | Read by | Admin page |
 | --- | --- | --- | --- |

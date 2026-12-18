@@ -69,3 +69,5 @@ search index is re-pointed at the new owner, so search and chat keep finding the
   receipt counts the same objects, and the same goes for unfinished uploads and the media mirror.
 
 How erasure itself works, and its receipts, are in [GDPR Erasure and Receipts](./gdpr-erasure.md).
+
+{/*shot: settings-removed-members*/}

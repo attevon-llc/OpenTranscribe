@@ -18,6 +18,12 @@ recordings or chats automatically unless you switch retention on yourself.
 
 ## Policy
 
+{/*shot: privacy-policy-tab*/}
+{/*shot: privacy-presets-preview*/}
+{/*shot: privacy-consent-tab*/}
+{/*shot: privacy-retention-tab*/}
+{/*shot: privacy-requests-tab*/}
+
 ### Presets
 
 Three cards: self-hosted default, US biometric, EU strict ([values](./presets.md)).

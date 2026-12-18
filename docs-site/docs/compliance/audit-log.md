@@ -43,7 +43,7 @@ write fails, the event is missing and only a server log line remains.
 - Under a support-access grant the event records the grant's id.
 - **Storage:** roughly 0.8 KB per event. With the de-duplication above an active user writes about
   34 KB a day, so about 1 GB a month for 1,000 active users (one index shard, no replicas, one
-  index per month, kept until an operator removes it; there is no automatic purge). The switch shows this estimate.
+  index per month, pruned with the other audit indices by `AUDIT_LOG_RETENTION_DAYS`, never by default; see [Audit record integrity](../operations/audit-integrity.md#retention)). The switch shows this estimate.
 - A deployment edition can withhold the feature; the switch then says so, and nothing is
   recorded even when it is on.
 
@@ -55,7 +55,8 @@ Filter logs using any combination of:
 - **Event Type** -- Dropdown of all tracked event types
 - **Outcome** -- Success or Failure
 
-Click **Apply** to reload with the selected filters.
+Click **Apply** to reload with the selected filters. The log pages by cursor: **Load more** fetches the
+next page (the API returns `next_cursor`, passed back as `cursor`; there is no `offset`; `limit` is at most 1000).
 
 ### Log Table Columns
 

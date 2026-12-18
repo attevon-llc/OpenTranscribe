@@ -201,10 +201,10 @@ def extract_candidates(text: str) -> list[str]:
 
 
 def _no_space_runs(text: str) -> list[str]:
-    """Maximal runs of scriptio-continua characters in *text*.
+    r"""Maximal runs of scriptio-continua characters in *text*.
 
     Stands in for word-boundary extraction, which these scripts do not have
-    (``\\b`` never matches inside a run of them). A run is typically the
+    (``\b`` never matches inside a run of them). A run is typically the
     closest thing to a "word" available without a segmenter — often longer
     than the name it contains, since nothing marks where the name ends and
     the next word begins. :func:`match_candidate`'s grapheme-prefix rung is

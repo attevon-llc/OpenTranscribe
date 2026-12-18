@@ -1,4 +1,4 @@
-"""Utility module for file duplicate detection
+"""Utility module for file duplicate detection.
 
 This module provides functions for checking whether a file with the same content
 fingerprint already exists in the database.
@@ -236,7 +236,9 @@ def cleanup_failed_duplicates(
     db_session: Session, fingerprint: str, user_id: int, *, organization_id: OrgScope = UNSCOPED
 ) -> int:
     """Clean up any failed or incomplete files with the same content fingerprint.
+
     This includes:
+
     - ERROR, CANCELLED, ORPHANED status files
     - PENDING files that have no storage_path (incomplete uploads)
 

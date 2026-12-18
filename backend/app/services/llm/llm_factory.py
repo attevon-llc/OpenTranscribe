@@ -72,7 +72,7 @@ class LLMFactoryMixin:
         raise_on_unusable: bool = False,
         task: LLMTask | None = None,
     ) -> "LLMService | None":
-        """Create LLMService from user-specific settings only
+        """Create LLMService from user-specific settings only.
 
         Args:
             user_id: If provided, attempts to load user-specific settings
@@ -540,7 +540,7 @@ class LLMFactoryMixin:
 
     @staticmethod
     def create_from_system_settings() -> "LLMService | None":
-        """Create LLMService from system settings"""
+        """Create LLMService from system settings."""
         from app.services.llm.llm_service import LLMService
 
         resolved = LLMService._resolve_system_provider()

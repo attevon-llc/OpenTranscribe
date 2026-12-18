@@ -171,6 +171,7 @@ class HoldState:
 
     @property
     def held(self) -> bool:
+        """Return whether any hold applies."""
         return self.platform_flag or bool(self.org_hold_uuids) or bool(self.platform_hold_uuids)
 
     @property
@@ -188,11 +189,13 @@ class HoldRefusedError(Exception):
     """An action was refused because at least one of its files is held."""
 
     def __init__(self, states: dict[int, HoldState]):
+        """Initialize the HoldRefusedError."""
         super().__init__("one or more files are under a legal hold")
         self.states = states
 
     @property
     def file_ids(self) -> list[int]:
+        """Return the ids of the files that are held."""
         return sorted(self.states)
 
     def merged(self) -> HoldState:

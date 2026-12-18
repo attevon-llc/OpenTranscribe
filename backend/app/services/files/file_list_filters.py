@@ -1,3 +1,5 @@
+"""Filter clauses the file-list endpoints apply to a media-file query."""
+
 import logging
 from datetime import datetime
 

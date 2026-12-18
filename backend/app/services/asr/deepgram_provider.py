@@ -81,18 +81,24 @@ def _group_words_into_segments(words: list, fallback_text: str) -> list:
 
 
 class DeepgramProvider(ASRProvider):
+    """ASR provider for Deepgram."""
+
     def __init__(self, api_key: str, model_name: str = "nova-3"):
+        """Initialize the DeepgramProvider."""
         self._api_key = api_key
         self._model_name = model_name
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "deepgram"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def validate_connection(self) -> tuple[bool, str, float]:
@@ -118,6 +124,7 @@ class DeepgramProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             from deepgram import DeepgramClient
         except ImportError as err:

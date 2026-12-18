@@ -168,7 +168,7 @@ class LLMHealthMixin(LLMCompletionProbeMixin):
             return ConnectionCheck(False, f"Connection failed ({type(e).__name__})", reason)
 
     def health_check(self) -> bool:
-        """Quick health check using the models endpoint
+        """Quick health check using the models endpoint.
 
         Returns:
             True if LLM is available, False otherwise

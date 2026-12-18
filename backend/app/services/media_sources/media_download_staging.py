@@ -92,7 +92,8 @@ class MediaStagingMixin:
 
     if TYPE_CHECKING:
         # Provided by the host service and the metadata mixin; declared for mypy.
-        def extract_video_info(self, request: MediaRequest) -> dict[str, Any]: ...
+        def extract_video_info(self, request: MediaRequest) -> dict[str, Any]:
+            """Return the metadata of the requested video without downloading it."""
 
         def download_video(
             self,
@@ -100,7 +101,8 @@ class MediaStagingMixin:
             directory: str,
             progress_callback: ProgressCallback | None = None,
             quality: DownloadOptions = ...,
-        ) -> DownloadedMedia: ...
+        ) -> DownloadedMedia:
+            """Download the requested video and return its metadata."""
 
         def _extract_technical_metadata(self, storage_path: str) -> dict[str, Any]: ...
 

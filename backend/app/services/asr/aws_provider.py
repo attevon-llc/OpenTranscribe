@@ -120,6 +120,8 @@ def _aws_language_code(language: str) -> str | None:
 
 
 class AWSTranscribeProvider(ASRProvider):
+    """ASR provider for AWSTranscribe."""
+
     def __init__(
         self,
         region: str = "us-east-1",
@@ -128,6 +130,7 @@ class AWSTranscribeProvider(ASRProvider):
         secret_access_key: str | None = None,
         api_key: str | None = None,
     ):
+        """Initialize the AWSTranscribeProvider."""
         self._region = region
         self._model_name = model_name
         self._access_key_id = access_key_id
@@ -135,12 +138,15 @@ class AWSTranscribeProvider(ASRProvider):
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "aws"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     @staticmethod
@@ -251,6 +257,7 @@ class AWSTranscribeProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             from botocore.exceptions import ClientError
         except ImportError as err:

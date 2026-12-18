@@ -56,20 +56,26 @@ _MAX_MB = 25
 
 
 class OpenAIASRProvider(ASRProvider):
+    """ASR provider for OpenAIASR."""
+
     def __init__(self, api_key: str, model_name: str = "gpt-4o-transcribe"):
+        """Initialize the OpenAIASRProvider."""
         self._api_key = api_key
         self._model_name = model_name
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "openai"
 
     def supports_diarization(self) -> bool:
         # Only gpt-4o-transcribe-diarize (response_format="diarized_json") returns
         # speaker labels; whisper-1 and plain gpt-4o-transcribe never do.
+        """Return whether this provider can label speakers."""
         return self._model_name == "gpt-4o-transcribe-diarize"
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return self._model_name == "whisper-1"
 
     def validate_connection(self) -> tuple[bool, str, float]:
@@ -94,6 +100,7 @@ class OpenAIASRProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             from openai import Omit
             from openai import OpenAI

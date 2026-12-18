@@ -78,8 +78,10 @@ class FormattingService:
 
     @staticmethod
     def format_duration_with_millis(seconds: float | None) -> str | None:
-        """Format duration with milliseconds for timestamps (MM:SS.f, or H:MM:SS.f
-        past one hour — matching ``format_duration``'s hour-carrying).
+        """Format a duration with milliseconds for timestamps.
+
+        Format duration with milliseconds for timestamps (MM:SS.f, or H:MM:SS.f past one
+        hour — matching ``format_duration``'s hour-carrying).
 
         Args:
             seconds: Duration in seconds

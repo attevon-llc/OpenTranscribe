@@ -55,19 +55,25 @@ _TICKS_PER_SEC = 10_000_000
 
 
 class AzureASRProvider(ASRProvider):
+    """ASR provider for AzureASR."""
+
     def __init__(self, api_key: str, region: str = "eastus", model_name: str = "whisper"):
+        """Initialize the AzureASRProvider."""
         self._api_key = api_key
         self._region = region
         self._model_name = model_name
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "azure"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def validate_connection(self) -> tuple[bool, str, float]:
@@ -100,6 +106,7 @@ class AzureASRProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             import azure.cognitiveservices.speech as sdk
         except ImportError as err:

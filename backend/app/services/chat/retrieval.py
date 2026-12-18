@@ -148,6 +148,8 @@ def retrieve_context(
             tier treats retrieval as one atomic unit (unlike the digest leg,
             which runs unconditionally because its cost/staleness profile
             differs).
+        parent: Parent trace node id, or None.
+        recorder: Trace recorder for the turn, or None.
 
     Returns:
         A :class:`RetrievalResult`; empty chunks when nothing matched or

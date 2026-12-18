@@ -1,4 +1,4 @@
-"""UUID Helper Utilities for Hybrid ID System
+"""UUID Helper Utilities for Hybrid ID System.
 
 This module provides utilities for the hybrid ID approach:
 - Internal: Fast integer IDs for database operations
@@ -132,42 +132,42 @@ def validate_uuids(uuids: list[str]) -> list[UUID]:
 
 # Convenience functions for common models
 def get_user_by_uuid(db: Session, uuid: UUID | str) -> User:
-    """Get user by UUID"""
+    """Get user by UUID."""
     return get_by_uuid(db, User, uuid, error_message="User not found")
 
 
 def get_file_by_uuid(db: Session, uuid: UUID | str) -> MediaFile:
-    """Get media file by UUID"""
+    """Get media file by UUID."""
     return get_by_uuid(db, MediaFile, uuid, error_message="File not found")
 
 
 def get_speaker_by_uuid(db: Session, uuid: UUID | str) -> Speaker:
-    """Get speaker by UUID"""
+    """Get speaker by UUID."""
     return get_by_uuid(db, Speaker, uuid, error_message="Speaker not found")
 
 
 def get_speaker_profile_by_uuid(db: Session, uuid: UUID | str) -> SpeakerProfile:
-    """Get speaker profile by UUID"""
+    """Get speaker profile by UUID."""
     return get_by_uuid(db, SpeakerProfile, uuid, error_message="Speaker profile not found")
 
 
 def get_collection_by_uuid(db: Session, uuid: UUID | str) -> Collection:
-    """Get collection by UUID"""
+    """Get collection by UUID."""
     return get_by_uuid(db, Collection, uuid, error_message="Collection not found")
 
 
 def get_comment_by_uuid(db: Session, uuid: UUID | str) -> Comment:
-    """Get comment by UUID"""
+    """Get comment by UUID."""
     return get_by_uuid(db, Comment, uuid, error_message="Comment not found")
 
 
 def get_prompt_by_uuid(db: Session, uuid: UUID | str) -> SummaryPrompt:
-    """Get summary prompt by UUID"""
+    """Get summary prompt by UUID."""
     return get_by_uuid(db, SummaryPrompt, uuid, error_message="Prompt not found")
 
 
 def get_llm_config_by_uuid(db: Session, uuid: UUID | str) -> UserLLMSettings:
-    """Get LLM configuration by UUID"""
+    """Get LLM configuration by UUID."""
     return get_by_uuid(db, UserLLMSettings, uuid, error_message="LLM configuration not found")
 
 

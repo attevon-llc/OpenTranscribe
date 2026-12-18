@@ -158,6 +158,7 @@ class EmailService:
     """
 
     def __init__(self, session_factory: Callable[[], Session] | None = None) -> None:
+        """Initialize the EmailService."""
         self._session_factory = session_factory
 
     def send_password_reset(self, to_email: str, reset_url: str) -> None:
@@ -415,6 +416,10 @@ class EmailService:
                 there into the log aggregator.
             credential_link: The single-use URL in the body, checked against the
                 ``FRONTEND_URL`` default before anything is sent.
+            html_body: HTML body.
+            subject: Subject line.
+            text_body: Plain-text body.
+            to: Recipient address.
 
         Raises:
             EmailDeliveryError: No transport, an unusable link, or a send that

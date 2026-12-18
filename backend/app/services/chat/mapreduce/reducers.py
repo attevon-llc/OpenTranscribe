@@ -30,8 +30,10 @@ logger = logging.getLogger(__name__)
 
 
 def _summary_display_lines(summary: FileSummary, sanitize: Callable[[str], str]) -> list[str]:
-    """The rendered body line for one file's map entry: its LLM summary if it has
-    one (#464), else its digest text, else nothing.
+    """Render the body line of one file's map entry.
+
+    The rendered body line for one file's map entry: its LLM summary if it has one (#464),
+    else its digest text, else nothing.
 
     ``sanitize`` is the caller's sanitizer (``_sanitize_body_text`` for
     :class:`CodeComposer`, ``_sanitize_attribute`` for
@@ -187,6 +189,7 @@ class CodeComposer:
         citation_start: int | None = None,
         **_kwargs: Any,
     ) -> Overview:
+        """Reduce the per-file digests into one answer section."""
         if not summaries:
             if speaker_focus:
                 return _empty_speaker_focus_overview(self.name, speaker_focus)
@@ -274,6 +277,7 @@ class BatchReducer:
     def __init__(
         self, llm: SupportsChatCompletion, *, batch_files: int = DEFAULT_BATCH_FILES
     ) -> None:
+        """Initialize the BatchReducer."""
         self.llm = llm
         self.batch_files = max(1, int(batch_files))
 
@@ -286,6 +290,7 @@ class BatchReducer:
         speaker_focus: str | None = None,
         **_kwargs: Any,
     ) -> Overview:
+        """Reduce the per-file digests into one answer section."""
         if not summaries:
             # Preserves the exact original shape (`reducer == self.name`) when
             # there is no speaker focus; only a speaker-scoped empty result
@@ -397,6 +402,8 @@ def build_overview(
             when this overview was built from ``scope_speaker_digest_hits``.
             Renders a talk-time header and the "never a silent zero" coverage
             notes; ``None`` reproduces the non-speaker block exactly.
+        citation_start: Number of the first citation the overview emits, or None for no
+            numbering.
 
     Returns:
         An :class:`Overview`. Empty ``block`` when there is nothing to summarise.

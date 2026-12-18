@@ -41,6 +41,7 @@ class MigrationLockService:
     """
 
     def __init__(self) -> None:
+        """Initialize the MigrationLockService."""
         self._client: redis.Redis | None = None
 
     @property

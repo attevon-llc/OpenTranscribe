@@ -1,4 +1,4 @@
-"""LLM Service for OpenTranscribe
+"""LLM Service for OpenTranscribe.
 
 Provides unified interface for multiple LLM providers using synchronous HTTP requests.
 Designed specifically for Celery tasks - no asyncio conflicts.
@@ -74,6 +74,7 @@ class LLMConfigurationError(Exception):
     """
 
     def __init__(self, reason: LLMConfigFailure) -> None:
+        """Initialize the LLMConfigurationError."""
         self.reason = reason
         super().__init__(_LLM_CONFIG_FAILURE_MESSAGES[reason])
 
@@ -104,9 +105,10 @@ class LLMService(
     LLMJsonExtractMixin,
     LLMHealthMixin,
 ):
-    """Synchronous LLM service for Celery tasks - no asyncio conflicts"""
+    """Synchronous LLM service for Celery tasks - no asyncio conflicts."""
 
     def __init__(self, config: LLMConfig):
+        """Initialize the LLMService."""
         self.config = config
         self.user_context_window = config.max_tokens  # Store user's context window setting
 
@@ -316,6 +318,7 @@ class LLMService(
         logger.debug(f"Closed session for {self.config.provider}")
 
     def __enter__(self) -> Self:
+        """Enter the context and return the service."""
         return self
 
     def __exit__(self, *exc_info: object) -> None:

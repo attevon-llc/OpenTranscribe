@@ -1,3 +1,5 @@
+"""Progress notifications published while a file is transcribed."""
+
 import logging
 
 from redis.exceptions import RedisError

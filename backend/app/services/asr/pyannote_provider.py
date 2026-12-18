@@ -56,17 +56,21 @@ class PyAnnoteProvider(ASRProvider):
     """
 
     def __init__(self, api_key: str, model_name: str = "parakeet"):
+        """Initialize the PyAnnoteProvider."""
         self._api_key = api_key
         self._model_name = model_name
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "pyannote"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     # ── Helpers ───────────────────────────────────────────────────────────────

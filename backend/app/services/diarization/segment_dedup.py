@@ -302,8 +302,10 @@ def _compute_coverage(
     target_start: float,
     target_end: float,
 ) -> float:
-    """Compute what fraction of [target_start, target_end] is covered by
-    the union of intervals defined by sorted_starts and sorted_ends.
+    """Compute the fraction of the target span covered by the interval union.
+
+    Compute what fraction of [target_start, target_end] is covered by the union of intervals
+    defined by sorted_starts and sorted_ends.
 
     Uses a merge-intervals approach for O(n) performance.
 

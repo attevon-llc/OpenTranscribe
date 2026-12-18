@@ -35,24 +35,30 @@ logger.addFilter(MessageFreeTracebackFilter())
 
 
 class GoogleASRProvider(ASRProvider):
+    """ASR provider for GoogleASR."""
+
     def __init__(
         self,
         api_key: str | None = None,
         model_name: str = "chirp-3",
         credentials_file: str | None = None,
     ):
+        """Initialize the GoogleASRProvider."""
         self._api_key = api_key
         self._model_name = model_name
         self._credentials_file = credentials_file
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "google"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def _set_creds(self) -> None:
@@ -159,6 +165,7 @@ class GoogleASRProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             from google.api_core.exceptions import ResourceExhausted
             from google.api_core.exceptions import TooManyRequests

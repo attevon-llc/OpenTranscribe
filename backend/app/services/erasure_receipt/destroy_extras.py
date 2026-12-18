@@ -34,6 +34,7 @@ def _fail(errors: list[dict[str, Any]], stage: str, exc: Exception) -> None:
 
 
 def erase_lockout(captured: Captured, errors: list[dict[str, Any]]) -> None:
+    """Erase the login-lockout state and record what was removed."""
     if not captured.email:
         return
     try:
@@ -136,6 +137,7 @@ def erase_derived_cache(captured: Captured, errors: list[dict[str, Any]]) -> Non
 
 
 def erase_temp_objects(captured: Captured, errors: list[dict[str, Any]]) -> None:
+    """Erase temporary objects of the scope and record what was removed."""
     from app.core.config import settings
     from app.services.storage.client import minio_client
     from app.services.storage.storage_versions import remove_completely
@@ -171,6 +173,7 @@ def erase_live_archives(captured: Captured, errors: list[dict[str, Any]]) -> Non
 
 
 def abort_multipart(scope: ErasureScope, captured: Captured, errors: list[dict[str, Any]]) -> None:
+    """Abort the scope's open multipart uploads and record the result."""
     from app.core.config import settings
     from app.services.files.multipart_upload import abort_upload
     from app.services.storage.client import minio_client
@@ -192,6 +195,7 @@ def abort_multipart(scope: ErasureScope, captured: Captured, errors: list[dict[s
 
 
 def erase_mirror(scope: ErasureScope, captured: Captured, errors: list[dict[str, Any]]) -> None:
+    """Erase the scope's media-mirror copies and record what was removed."""
     try:
         from app.services.privacy.media_mirror_erasure import erase_mirrored
         from app.services.privacy.media_mirror_erasure import erase_mirrored_selected

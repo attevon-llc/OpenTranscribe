@@ -55,6 +55,7 @@ class SpeakerClusteringService:
     """
 
     def __init__(self, db: Session):
+        """Initialize the SpeakerClusteringService."""
         self.db = db
         # A clustering pass relabels many speakers across many files at once, and
         # every one of those files was indexed long ago. Renames are recorded as

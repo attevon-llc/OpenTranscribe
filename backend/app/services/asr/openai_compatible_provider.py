@@ -81,7 +81,10 @@ def _granularity(segments: list[ASRSegment]) -> str:
 
 
 class OpenAICompatibleProvider(ASRProvider):
+    """ASR provider for OpenAICompatible."""
+
     def __init__(self, api_key: str | None, model_name: str, base_url: str | None):
+        """Initialize the OpenAICompatibleProvider."""
         if not (model_name or "").strip():
             raise ASRConfigurationError(f"A model name is required for {_LABEL}.")
         guarded = resolve_guarded_base_url(base_url or "", provider_label=_LABEL, default=None)
@@ -98,12 +101,15 @@ class OpenAICompatibleProvider(ASRProvider):
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return _PROVIDER
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return False
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def _client(self) -> Any:
@@ -174,6 +180,7 @@ class OpenAICompatibleProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         import openai
 
         from .errors import ASRRateLimitedError

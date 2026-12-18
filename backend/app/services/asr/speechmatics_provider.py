@@ -40,18 +40,24 @@ _JOB_TIMEOUT = 1800.0  # seconds — hard cap on wait_for_completion
 
 
 class SpeechmaticsProvider(ASRProvider):
+    """ASR provider for Speechmatics."""
+
     def __init__(self, api_key: str, model_name: str = "standard"):
+        """Initialize the SpeechmaticsProvider."""
         self._api_key = api_key
         self._model_name = model_name
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "speechmatics"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def validate_connection(self) -> tuple[bool, str, float]:
@@ -102,6 +108,7 @@ class SpeechmaticsProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             from speechmatics.batch import AsyncClient
             from speechmatics.batch import FormatType

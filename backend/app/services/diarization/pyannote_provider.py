@@ -73,6 +73,7 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
     """
 
     def __init__(self, api_key: str, model_name: str = PYANNOTE_DEFAULT_DIARIZATION_MODEL) -> None:
+        """Initialize the PyAnnoteCloudDiarizationProvider."""
         self._api_key = api_key
         self._model_name = current_pyannote_model(model_name)
 
@@ -80,6 +81,7 @@ class PyAnnoteCloudDiarizationProvider(DiarizationProvider):
     def provider_name(self) -> str:
         # ``pyannote.ai``, never ``pyannote``: that is the local in-process engine's id,
         # and a file's provenance must say which of the two detected its speakers (#1229).
+        """Return the provider's identifier."""
         return PYANNOTE_AI
 
     # -- Connection validation ---------------------------------------------------

@@ -240,7 +240,8 @@ class PlaylistMixin:
 
     if TYPE_CHECKING:
         # Provided by MediaDownloadService; declared so mypy sees the host contract.
-        def is_playlist_url(self, url: str) -> bool: ...
+        def is_playlist_url(self, url: str) -> bool:
+            """Return whether ``url`` is a playlist URL."""
 
     def extract_playlist_info(self, url: str) -> dict[str, Any]:
         """Extract playlist metadata and video list without downloading.
@@ -327,6 +328,7 @@ class PlaylistMixin:
             db: Database session
             user: User requesting the processing
             progress_callback: Optional callback for progress updates (progress, message, data)
+            organization_id: Active tenant scope, or None for personal scope.
 
         Returns:
             Dictionary containing:

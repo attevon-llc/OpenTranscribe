@@ -46,8 +46,10 @@ def begin(db: Session, scope: ErasureScope) -> tuple[Captured, Measurement]:
 
 
 def reverify_payload(scope: ErasureScope, captured: Captured) -> dict[str, Any]:
-    """What the delayed re-check needs: ids and uuids only. The address stays in memory (the
-    lockout key is deleted synchronously and is not part of the delayed check).
+    """What the delayed re-check needs: ids and uuids only.
+
+    The address stays in memory (the lockout key is deleted synchronously and is not part of
+    the delayed check).
     """
     payload = asdict(captured)
     payload.pop("email", None)

@@ -32,18 +32,24 @@ logger.addFilter(MessageFreeTracebackFilter())
 
 
 class AssemblyAIProvider(ASRProvider):
+    """ASR provider for AssemblyAI."""
+
     def __init__(self, api_key: str, model_name: str = "universal"):
+        """Initialize the AssemblyAIProvider."""
         self._api_key = api_key
         self._model_name = model_name
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "assemblyai"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def validate_connection(self) -> tuple[bool, str, float]:
@@ -89,6 +95,7 @@ class AssemblyAIProvider(ASRProvider):
         config: ASRConfig,
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
         try:
             import assemblyai as aai
         except ImportError as err:

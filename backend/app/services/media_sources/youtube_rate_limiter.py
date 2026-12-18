@@ -79,6 +79,7 @@ class YouTubeRateLimiter:
     """Redis-based rate limiter for YouTube downloads."""
 
     def __init__(self) -> None:
+        """Initialize the YouTubeRateLimiter."""
         self._redis: Redis | None = None
 
     @property
@@ -176,8 +177,10 @@ class YouTubeRateLimiter:
     def _seconds_until_oldest_expires(
         client: Redis, key: str, window_seconds: int, now: float
     ) -> int | None:
-        """Seconds until the OLDEST entry still counted in ``key`` ages out of
-        the window — the moment the count drops back under the limit.
+        """Return the seconds until the oldest counted entry ages out of the window.
+
+        Seconds until the OLDEST entry still counted in ``key`` ages out of the window —
+        the moment the count drops back under the limit.
 
         Args:
             client: The already-resolved Redis client.

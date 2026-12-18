@@ -93,6 +93,7 @@ class TokenRun:
     _spaces: list[int] = field(init=False)
 
     def __post_init__(self) -> None:
+        """Validate the line-break limits after construction."""
         self._chars = [0]
         self._spaces = [0]
         for tok in self.tokens:

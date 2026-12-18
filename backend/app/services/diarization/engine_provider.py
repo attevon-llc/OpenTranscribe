@@ -44,6 +44,7 @@ class EngineDiarizationProvider(DiarizationProvider):
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "ot-engine"
 
     def validate_connection(self) -> tuple[bool, str, float]:

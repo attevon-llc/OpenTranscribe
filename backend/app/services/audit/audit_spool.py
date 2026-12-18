@@ -70,8 +70,10 @@ def spool_engine_kwargs() -> dict[str, Any]:
 
 
 def spool_engine() -> Engine:
-    """The spool's engine, built on first use. No connection is opened here; the pool connects
-    on first checkout. A forked child starts without it (:func:`reset_after_fork`).
+    """Return the spool's engine, building it on first use.
+
+    No connection is opened here; the pool connects on first checkout. A forked child starts
+    without it (:func:`reset_after_fork`).
     """
     global _engine
     with _engine_lock:
@@ -99,7 +101,9 @@ def reset_after_fork() -> None:
 
 
 def spool_session() -> Session:
-    """A session on the spool's pool: what the drainer's relay passes use, so draining never
+    """Open a session on the spool's own pool.
+
+    A session on the spool's pool: what the drainer's relay passes use, so draining never
     competes with requests for the request pool.
     """
     return sessionmaker(autocommit=False, autoflush=False, bind=spool_engine())()
@@ -160,6 +164,7 @@ class Drainer:
     """
 
     def __init__(self, relay_pass: Callable[[], audit_outbox.RelayResult]) -> None:
+        """Initialize the Drainer."""
         self._relay_pass = relay_pass
         self._lock = threading.Lock()
         self._woken = threading.Event()
@@ -233,9 +238,12 @@ def shutdown() -> None:
 
 
 def install() -> None:
-    """Make ``audit_logger.log`` record events through :func:`spool_event`, and committed
+    """Route ``audit_logger.log`` through the spool.
+
+    Make ``audit_logger.log`` record events through :func:`spool_event`, and committed
     governance events wake the drainer instead of relaying inline. Idempotent. Does nothing
-    while ``AUDIT_LOG_ASYNC_INDEXING`` is off (the unit suite), so no global hook outlives a test.
+    while ``AUDIT_LOG_ASYNC_INDEXING`` is off (the unit suite), so no global hook outlives a
+    test.
 
     Called at API startup only: that is where a user waits on an event. A process that never
     calls it (a Celery worker, a script) indexes synchronously, holding no spool connection.

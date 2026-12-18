@@ -58,10 +58,12 @@ class HttpServerProbe:
     """:class:`ServerProbe` over ``requests`` with bounded timeouts."""
 
     def __init__(self, api_key: str = "") -> None:
+        """Initialize the HttpServerProbe."""
         self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._session = requests.Session()
 
     def get_json(self, url: str, path: str) -> dict[str, Any] | None:
+        """GET ``path`` from ``url`` and return the decoded JSON, or None on failure."""
         try:
             response = self._session.get(
                 f"{url}{path}",
@@ -80,6 +82,7 @@ class HttpServerProbe:
         return body if isinstance(body, dict) else None
 
     def embed_dimension(self, url: str, model: str) -> int | None:
+        """Return the embedding dimension of ``model`` served at ``url``, or None."""
         try:
             response = self._session.post(
                 f"{url}/v1/embeddings",
@@ -106,6 +109,7 @@ class ServedRegistry:
     """The result of one discovery pass. Immutable view."""
 
     def __init__(self, served: Sequence[ServedSpace]) -> None:
+        """Initialize the ServedRegistry."""
         self._by_fingerprint = {s.space_identity.fingerprint(): s for s in served}
 
     @property
@@ -272,8 +276,10 @@ def publish_checks(checks: Sequence[SpaceCheck]) -> None:
 
 
 def mismatched_spaces() -> dict[str, str]:
-    """``space_key -> reason`` of every space whose last check failed (the admin banner, and
-    the readers that must fall back to BM25 for that space).
+    """Return ``space_key -> reason`` for every space whose last check failed.
+
+    ``space_key -> reason`` of every space whose last check failed (the admin banner, and the
+    readers that must fall back to BM25 for that space).
     """
     with _mismatch_lock:
         return dict(_mismatched)

@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[4]
-_SCRIPT = _REPO / "scripts" / "audit-route-coverage.py"
+_SCRIPT = _REPO / "scripts" / "guards" / "audit-route-coverage.py"
 
 pytestmark = pytest.mark.unit
 

@@ -214,7 +214,7 @@ The default BLUF summary includes:
 ## Step 7: Explore further
 
 - [Search & Filters](../user-guide/search-and-filters.md): keyword and semantic search
-- [Export formats](../user-guide/uploading-files.md#export-options): TXT, JSON, CSV, SRT, VTT, Markdown, Word and PDF from the **Export** menu on the transcript page
+- [Export formats](../user-guide/exporting-transcripts.md#export-options): TXT, JSON, CSV, SRT, VTT, Markdown, Word and PDF from the **Export** menu on the transcript page
 - [Collections](../user-guide/collections.md): group related files
 - Comments: type in the Comments box under the transcript and press Enter (untick **Timestamp** for a comment on the whole file)
 

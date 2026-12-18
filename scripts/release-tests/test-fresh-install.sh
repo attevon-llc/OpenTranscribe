@@ -104,6 +104,8 @@ TEST_MEDIA_MAX_SIZE="${TEST_MEDIA_MAX_SIZE:-100M}"
 # Cleanup mode
 DO_CLEANUP=0
 DO_FORCE=0
+# --footprint <name>: installs with that footprint and writes one record to FOOTPRINT_RECORDS_FILE.
+FOOTPRINT_ARG=
 
 # Defines functions only: the usage text below needs scenario_usage_head.
 # shellcheck source=lib/scenario.sh
@@ -115,16 +117,23 @@ while (($# > 0)); do
         --cleanup) DO_CLEANUP=1 ;;
         --force) DO_FORCE=1 ;;
         --yes) export OT_RELEASE_TEST_YES=1 ;;
+        --footprint)
+            FOOTPRINT_ARG="${2:?--footprint needs a name}"; shift
+            ;;
         --help | -h)
             scenario_usage_head "$0"
             cat <<EOF
+Option:
+  --footprint <name>     install with tiny, small or standard and record it
+
 Env:
   TEST_PROJECT_NAME      default ot-reltest-fresh  (used as label namespace)
   TEST_ROOT              default $OT_TEST_RUNS_DIR/<name>-<ts>
   TO_BRANCH              default master  (branch the one-liner pulls files from)
   LOCAL_IMAGE_TAG        default 0.4.0   (locally built tag the test pins)
   USE_HUB_IMAGES         default false   (true = skip local build, pull from Docker Hub)
-  TEST_USE_GPU           default true
+  TEST_USE_GPU           default true  (false when --footprint tiny)
+  FOOTPRINT_RECORDS_FILE the file the footprint record is appended to (default: under TEST_ROOT)
   TEST_GPU_DEVICE_ID     default 1       (RTX 3080 Ti, leaves A6000 free)
 EOF
             exit 0
@@ -136,6 +145,9 @@ EOF
     shift
 done
 
+# The tiny footprint is the no-GPU laptop size: it installs with the --cpu opt-out.
+[[ "$FOOTPRINT_ARG" != tiny ]] || TEST_USE_GPU=false
+export TEST_USE_GPU
 export TEST_SCENARIO TEST_PROJECT_NAME TEST_ROOT TEST_LABEL
 export TEST_FRONTEND_PORT TEST_BACKEND_PORT TEST_FLOWER_PORT TEST_POSTGRES_PORT \
     TEST_REDIS_PORT TEST_MINIO_PORT TEST_MINIO_CONSOLE_PORT TEST_OPENSEARCH_PORT \
@@ -162,6 +174,8 @@ source "$LIB_DIR/model-cache.sh"
 source "$LIB_DIR/compose-chain.sh"
 # shellcheck source=lib/feature-checks.sh
 source "$LIB_DIR/feature-checks.sh"
+# shellcheck source=lib/footprint-row.sh
+source "$LIB_DIR/footprint-row.sh"
 
 # Resolve the version under test now that versions.sh is available.
 if [[ -z "$LOCAL_IMAGE_TAG" ]]; then
@@ -276,6 +290,10 @@ phase_02_run_one_liner() {
     # whole path had zero rehearsal coverage: the harness simply omitted
     # deploy/compose/docker-compose.gpu.yml from a list it built itself, which exercises nothing.
     local installer_args=()
+    if [[ -n "$FOOTPRINT_ARG" ]]; then
+        installer_args+=(--footprint "$FOOTPRINT_ARG")
+        gr_log "installing with --footprint $FOOTPRINT_ARG"
+    fi
     if [[ "$TEST_USE_GPU" != "true" ]]; then
         installer_args+=(--cpu)
         gr_log "TEST_USE_GPU=false — installing with the documented --cpu opt-out"
@@ -652,6 +670,7 @@ phase_06_api_smoke() {
             as_record FAIL "no media files found in $TEST_MEDIA_DIR (need at least one .mp3/.m4a/.wav/.mp4 under 5 MB)"
         else
             local file_ids=()
+            fpr_clip_start "$TEST_ROOT"
             for path in "${media_files[@]}"; do
                 local fid
                 fid=$(ac_upload_file "$path") || {
@@ -671,6 +690,7 @@ phase_06_api_smoke() {
                     as_record FAIL "transcription for file $fid"
                 fi
             done
+            fpr_clip_stop "$TEST_ROOT"
 
             # Which engine actually diarized these files? "completed" above proves nothing on its
             # own, so the per-file verdict below reads the file's diarization_provider (issue
@@ -810,6 +830,8 @@ phase_07_feature_checks() {
 
 phase_08_summary() {
     _init_report
+    fpr_write_record "${FOOTPRINT_RECORDS_FILE:-$TEST_ROOT/footprints.tsv}" "${FOOTPRINT_ARG:-standard}" \
+        "$(git -C "$REPO_ROOT" rev-parse --short HEAD)" "$TEST_ROOT" opentranscribe || true
     # as_summary deliberately returns 1 when any assertion FAILed. This is the LAST
     # phase, and under set -euo pipefail a non-zero return from either stage of
     # `as_summary | tee -a ...` trips set -e right here — silently skipping the

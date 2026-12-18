@@ -430,7 +430,7 @@ fi
 # `# Runs by DEFAULT. This module was gated behind RUN_<X>_TESTS...`) and the flag was left
 # behind, so `--gated` and a bare run selected exactly the same tests while the extra output
 # line claimed otherwise. Those suites are ordinary members of `tests/` now and need no flag.
-# `backend/tests/unit/test_gate_run_env_vars_are_live.py` fails if any script in this family
+# `backend/tests/unit/tooling/test_gate_run_env_vars_are_live.py` fails if any script in this family
 # sets a `RUN_*` variable that no test reads through a live expression.
 ARGS=("$@")
 [[ ${#ARGS[@]} -gt 0 ]] || ARGS=(tests/ --ignore=tests/e2e)

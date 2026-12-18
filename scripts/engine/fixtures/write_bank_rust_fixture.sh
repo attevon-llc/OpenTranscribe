@@ -5,7 +5,7 @@
 #   scripts/engine_fixtures/write_bank_rust_fixture.sh
 #
 # Run when the speaker bank's container format changes (engine/crates/ot-engine-diar/src/bank),
-# then commit the fixture: backend/tests/unit/test_speaker_bank_rust_format.py reads it from
+# then commit the fixture: backend/tests/unit/tooling/test_speaker_bank_rust_format.py reads it from
 # Python. The writer is the `bank_format` test itself with OT_BANK_FIXTURE_WRITE=1, so the file
 # is checked against the logical content in the same run. Needs cargo only (no GPU, no models).
 set -euo pipefail

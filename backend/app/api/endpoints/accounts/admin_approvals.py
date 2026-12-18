@@ -1,6 +1,6 @@
 """Admin API for the account-approval queue (``v381``) — **admin** tier.
 
-Tier rationale, per the rule ``tests/unit/test_route_privilege_tiers.py`` enforces:
+Tier rationale, per the rule ``tests/unit/auth/test_route_privilege_tiers.py`` enforces:
 deciding who gets an account is managing users, which is ``admin``. Only
 *deployment configuration* is ``super_admin`` — and the switch that turns this
 feature on (``require_account_approval``) is exactly that, so it lives behind

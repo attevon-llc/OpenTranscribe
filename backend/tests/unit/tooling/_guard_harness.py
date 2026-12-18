@@ -33,6 +33,27 @@ def load_guard(script: str) -> ModuleType:
     return module
 
 
+def git_tree(root: Path, files: dict[str, str]) -> Path:
+    """Write ``files`` (path -> text) under ``root`` and ``git add`` them, so ``git ls-files`` sees them."""
+    subprocess.run(["git", "-C", str(root), "init", "-q"], check=True, capture_output=True)
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+    return root
+
+
+def run_script(script: Path, root: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+    """Run a repo script with this interpreter against the tree at ``root`` (``--root``)."""
+    return subprocess.run(
+        [sys.executable, str(script), "--root", str(root), *extra],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 class RatchetSuite:
     """Scenarios every tool-wrapping ratchet guard must pass; subclasses describe the tool."""
 

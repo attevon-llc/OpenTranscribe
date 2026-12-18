@@ -3,7 +3,7 @@
 Tier is **admin**, not super_admin: deciding who gets an account is user
 management, and only deployment configuration is super_admin. The switch that
 creates the queue (``require_account_approval``) is the super_admin half and lives
-under ``/admin/auth-config``. ``tests/unit/test_route_privilege_tiers.py`` walks the
+under ``/admin/auth-config``. ``tests/unit/auth/test_route_privilege_tiers.py`` walks the
 live dependency tree and would fail if these landed at the wrong tier; the test
 here checks the other direction — that a plain user is actually refused.
 """

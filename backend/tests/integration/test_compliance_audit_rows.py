@@ -1,7 +1,7 @@
 """Each compliance action writes an audit row a real OpenSearch accepts and an admin can read.
 
 The register of which route writes which event is ``fixtures/compliance_audit_routes.py``; its
-static half (``unit/test_compliance_audit_route_coverage.py``) fails on a new compliance route
+static half (``unit/auth/test_compliance_audit_route_coverage.py``) fails on a new compliance route
 nobody classified and on a removed emitter. This half drives every route the register marks
 ``live`` through the real app (``support_world``: two organizations, real tokens, the real
 dependency chain) and lets ``AuditLogger.log`` run for real against the stack's OpenSearch, into

@@ -39,7 +39,7 @@ from app.core.enums import FileStatus
 from app.core.pipeline_constants import ISSUE_MESSAGES
 from app.models.media import MediaFile
 from app.models.task import Task as TaskModel
-from tests.unit._fake_liveness_redis import install_fake_redis
+from tests.unit.support._fake_liveness_redis import install_fake_redis
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")
 
@@ -110,7 +110,7 @@ def dispatch_uses_test_session(monkeypatch, db_session):
     ``dispatch_transcription_pipeline`` runs unmocked in every test in this file — it
     opens its own session via ``session_scope()``, which by default is a brand new
     connection outside the test's savepoint and would not see rows the test just
-    created. Same seam ``tests/unit/test_dispatch.py`` patches, for the same reason.
+    created. Same seam ``tests/unit/transcription/test_dispatch.py`` patches, for the same reason.
     """
     monkeypatch.setattr(dispatch_module, "session_scope", lambda: _yield_session(db_session))
     return db_session

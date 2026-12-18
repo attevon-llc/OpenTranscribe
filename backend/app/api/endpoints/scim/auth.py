@@ -21,7 +21,7 @@ that is 256 random bits and hashed at rest. The controls that do apply are the
 token (unguessable, revocable, optionally expiring) and the fact that a token can
 neither escalate privilege nor read transcript content. Consequently no handler here
 declares ``response: Response`` — the requirement in
-``tests/unit/test_rate_limited_endpoints_declare_response.py`` follows from
+``tests/unit/tooling/test_rate_limited_endpoints_declare_response.py`` follows from
 ``@limiter.limit``, which none of these carry.
 """
 

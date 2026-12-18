@@ -72,7 +72,7 @@ Mechanism copied from the audit tables (v453 `audit_row_guard`, registry
 
 All writes of a speaker's name, link and suggestion already go through the helpers of
 `app/utils/speaker_identity_source.py`, enforced per write by
-`tests/unit/test_speaker_identity_source_discipline.py`. The history hangs off the same seam:
+`tests/unit/speakers/test_speaker_identity_source_discipline.py`. The history hangs off the same seam:
 
 1. **ORM writes.** The helpers stay pure (no session), and each one now also leaves a small
    attribution note on the row's `InstanceState.info` (actor, kind override). A Session

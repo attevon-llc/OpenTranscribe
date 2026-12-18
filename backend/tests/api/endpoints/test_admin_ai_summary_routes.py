@@ -2,7 +2,7 @@
 
 The deployment-wide kill switch for LLM summary generation had **no test of any
 kind**: nothing in ``tests/`` issued a request to either verb, and the only other
-mention of the path was ``unit/test_route_has_a_caller.py``. It is worth pinning
+mention of the path was ``unit/startup/test_route_has_a_caller.py``. It is worth pinning
 for three reasons:
 
 * it is the switch a self-hoster uses to stop the app spending money at an LLM

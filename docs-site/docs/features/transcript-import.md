@@ -57,7 +57,7 @@ had them) and the summary with its template come back. The export's shape is pub
 Schema at
 [`https://docs.opentranscribe.app/schemas/opentranscribe-transcript-v2.json`](https://docs.opentranscribe.app/schemas/opentranscribe-transcript-v2.json)
 (also in this repository as `docs-site/static/schemas/opentranscribe-transcript-v2.json`). Export
-options are in [Uploading Files: Export Options](../user-guide/uploading-files.md#export-options).
+options are in [Uploading Files: Export Options](../user-guide/exporting-transcripts.md#export-options).
 
 ## API
 

@@ -3,7 +3,7 @@
 The service is replaced by a recorder: what is under test is the route's contract. It checks
 the file through the permission chokepoint before any search, answers a tampered cursor with
 400 ``invalid_cursor`` and an expired one with 410 ``cursor_expired``, and serialises the page.
-The paging itself is ``tests/unit/test_infile_paging.py`` and, on a real engine,
+The paging itself is ``tests/unit/search/test_infile_paging.py`` and, on a real engine,
 ``tests/integration/test_infile_paging_opensearch.py``.
 """
 

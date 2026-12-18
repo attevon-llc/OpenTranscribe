@@ -1,7 +1,7 @@
 """Plans and results of the legal lookups: acceptances, the processing gate, file owners.
 
 Each repository function of ``legal/acceptance_queries.py`` (the page has its own natural-plan
-module, ``tests/unit/test_legal_acceptance_query_plans.py``) and ``legal/processing_gate_queries.py``
+module, ``tests/unit/privacy/test_legal_acceptance_query_plans.py``) and ``legal/processing_gate_queries.py``
 runs under ``explain_last(..., forced=True)`` (``tests/app_plan.py``): a plan that still scans a
 named table sequentially has no usable index. Results are asserted beside the plans so a plan
 of the wrong statement cannot pass. Needs Postgres.

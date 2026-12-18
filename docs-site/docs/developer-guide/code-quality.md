@@ -39,7 +39,7 @@ Two rules hold everywhere:
 
 The hooks are tiered. The commit stage is the fast edit loop; the push stage carries the whole-tree
 jobs. CI runs **both** tiers (`pre-commit.yml`), except the Rust gates of `engine/`, which `engine.yml`
-runs through the same `scripts/engine/engine-cargo-hook.sh` arms (`backend/tests/unit/test_engine_gates_wired.py`
+runs through the same `scripts/engine/engine-cargo-hook.sh` arms (`backend/tests/unit/tooling/test_engine_gates_wired.py`
 fails when a hook and its CI step drift apart). `scripts/dev/lane-check.sh` runs the fast Python and
 frontend guards in one command; the guards that need a toolchain pre-commit provisions (buf, markdownlint,
 cargo) are run by their hooks.

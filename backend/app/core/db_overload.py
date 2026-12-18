@@ -22,7 +22,7 @@ never reaches the outer middleware as an exception.
 
 A broad ``except Exception`` on the request path must not turn one of these into a 401,
 an anonymous caller or an empty result: it calls :func:`reraise_db_overload` first
-(``tests/unit/test_overload_classes_not_swallowed.py`` enforces it). A handler that maps
+(``tests/unit/tooling/test_overload_classes_not_swallowed.py`` enforces it). A handler that maps
 any failure to a 5xx ``HTTPException`` is covered by the API's HTTPException handler
 instead: :func:`overload_in_chain` finds the overload on the ``__cause__``/``__context__``
 chain and the answer is the same 503.

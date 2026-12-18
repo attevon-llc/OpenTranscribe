@@ -36,7 +36,7 @@ what happens to existing data or requests:
   extra columns stay.
 - **B changes what deletion does.** It touches the GDPR erasure contract
   (`gdpr_erasure_service.erase_user`), the deletion-residue test, the FK-coverage registry
-  (`tests/unit/test_user_deletion_fk_coverage.py`), and two companion plans. It needs a legal
+  (`tests/unit/models/test_user_deletion_fk_coverage.py`), and two companion plans. It needs a legal
   decision (§4.6) that the code cannot make. A wrong answer here is a compliance regression,
   shipped inside a security patch.
 - **C touches about 15 entry points** (§5.2), including Celery recovery sweeps. A mistake there
@@ -95,7 +95,7 @@ org audit stamp is a one-line change in `legal.py`.
   `erase_organization`. `legal_acceptance` currently disappears through the cascade. Ledger
   precedent: `backend/app/models/erasure.py` names erased subjects by **surrogate keys only**
   (`id` + `uuid`) and rejects free text and email hashes (Recital 26).
-- Org/user deletion FK coverage: `backend/tests/unit/test_user_deletion_fk_coverage.py` derives
+- Org/user deletion FK coverage: `backend/tests/unit/models/test_user_deletion_fk_coverage.py` derives
   every FK into `user` that is **not CASCADE** and requires it to be registered with a reason.
   Changing this FK to `SET NULL` makes that test go red until the FK is registered. That is
   intended.
@@ -211,7 +211,7 @@ Detection arm in `backend/app/db/migrations.py::_detect_schema_version()`:
   `matches_v449 and has_legal_acceptance_context` → `"v450_..."`. Mirror the existing
   `matches_v442` style and factor `matches_v449` if v449's arm is inline.
 - Add the version-context line in `backend/app/db/CLAUDE.md`, next to the v441 entry (line ~99).
-- Test: `backend/tests/unit/test_v450_migration_consistency.py`, copied from
+- Test: `backend/tests/unit/db/test_v450_migration_consistency.py`, copied from
   `test_v442_migration_consistency.py` (down_revision assertion, replay of `UPGRADE_SQL` twice for
   idempotency, detection-arm assertion).
 
@@ -303,7 +303,7 @@ and lets `auto_link` be switched off by a constant if David says no. New profile
 `last_interaction_at = now()` at creation (`speakers.py` ~1927/2534 `new_profile`, and
 `speaker_update.py` ~171).
 
-Guard test: `backend/tests/unit/test_profile_interaction_sites.py`. AST-scan `backend/app` for
+Guard test: `backend/tests/unit/tooling/test_profile_interaction_sites.py`. AST-scan `backend/app` for
 assignments to `.profile_id` on a `Speaker`, and for profile-mutating route handlers. Require each
 enclosing function either to call `touch_profile_interaction` or to be listed in an `EXEMPT` dict
 with a reason. Pattern: `test_user_deletion_fk_coverage.py`. Self-test: one must-fire fixture and
@@ -326,11 +326,11 @@ Write them, watch them fail with the `git archive HEAD` red-check tree described
 2. `backend/tests/api/endpoints/test_legal_audit_org_stamp.py`: capture `audit_logger.log` calls.
    `organization_id == ctx.org_id`, `details.scope`, `details.acceptance_uuid`. No event on
    re-accept.
-3. `backend/tests/unit/test_v450_migration_consistency.py` (see §3.1).
-4. `backend/tests/unit/test_speaker_profile_activity.py`: a human assign sets
+3. `backend/tests/unit/db/test_v450_migration_consistency.py` (see §3.1).
+4. `backend/tests/unit/speakers/test_speaker_profile_activity.py`: a human assign sets
    `last_interaction_at`; `GET /profiles` does not; a profile embedding recompute
    (`profile_embedding_service`) does not.
-5. `backend/tests/unit/test_profile_interaction_sites.py` (the guard, with its self-test).
+5. `backend/tests/unit/tooling/test_profile_interaction_sites.py` (the guard, with its self-test).
 6. Extend `frontend/src/lib/api/legal.ts` types only. There is no UI in 0.6.1, so no i18n is
    needed.
 
@@ -464,7 +464,7 @@ the same reasoning as v389's CHECK-keyed arm.
   `counters` CHECK only admits numbers, which fits. `erase_organization`: the org FK `SET NULL`
   keeps rows, and `organization_uuid` still names the org. Document this in the docstring.
 - `api/endpoints/admin._delete_user_owned_records`: no change (the DB acts).
-- `tests/unit/test_user_deletion_fk_coverage.py`: register `legal_acceptance.user_id` with rule
+- `tests/unit/models/test_user_deletion_fk_coverage.py`: register `legal_acceptance.user_id` with rule
   `SET NULL` and the reason "evidence record; pseudonymised by trg_legal_acceptance_guard
   (v451)". The test goes red first, which is correct.
 - Residue (`tests/integration/deletion_residue.py` / `test_deletion_residue_live.py`): the
@@ -509,10 +509,10 @@ Modelled on `chat_retention.py`:
    - (e) `DELETE` without the GUC raises. With the GUC and `retain_until` in the future it raises.
      With it in the past it deletes.
    - (f) An org-scope row survives the deletion of both the admin and the org.
-2. `backend/tests/unit/test_v451_migration_consistency.py`: replay twice, check `confdeltype` and
+2. `backend/tests/unit/db/test_v451_migration_consistency.py`: replay twice, check `confdeltype` and
    the detection arm, and run it on a **populated** fixture with 3 rows, 2 users, 1 already
    accepted twice.
-3. `backend/tests/unit/test_legal_retention_sweep.py`: bounded batch, honours `retain_until`, no-op
+3. `backend/tests/unit/accounts/test_legal_retention_sweep.py`: bounded batch, honours `retain_until`, no-op
    when nothing is due.
 4. Red first: `test_user_deletion_fk_coverage.py` (registration) and the residue test (expected
    survivor).
@@ -589,7 +589,7 @@ re-embeds (`search_reembed_task`, `embedding_migration_v4`, `migration_pipeline`
 reindexing, thumbnail/waveform regeneration, and privacy purges. They do not start processing of
 new content for a person, and refusing them would break the stack's own maintenance.
 
-**Guard test** `backend/tests/unit/test_processing_gate_coverage.py`. AST-scan `backend/app` for
+**Guard test** `backend/tests/unit/privacy/test_processing_gate_coverage.py`. AST-scan `backend/app` for
 calls to `dispatch_transcription_pipeline`, `dispatch_batch_transcription`,
 `dispatch_upload_pipeline*`, `rediarize_task.apply_async/delay`, `process_youtube_*_task.delay`,
 `summarize_transcript_task.delay` (if Q4 = yes), and every `@router.post/put` in
@@ -643,7 +643,7 @@ the extension's documents. An extension that runs its own acceptance flow outsid
 
 ### 5.6 Tests that must fail first (C)
 
-1. `backend/tests/unit/test_processing_gate.py`: off by default (no refusal); on + no acceptance
+1. `backend/tests/unit/privacy/test_processing_gate.py`: off by default (no refusal); on + no acceptance
    gives `legal_acceptance_required` with the document list; on + owner's acceptance passes; org
    acceptance passes only when scope allows and only in that org; changed sha256 refuses; unknown
    key gives `legal_document_unavailable`; DB error gives `legal_gate_unavailable` (inject a
@@ -651,11 +651,11 @@ the extension's documents. An extension that runs its own acceptance flow outsid
 2. `backend/tests/api/test_processing_gate_routes.py`: rows 1, 2, 3, 5, 6, 7, 8 and 11 each return
    403 with `detail.code`. Row 8 returns per-file `error_code`. Row 6 (rediarize) **fails on
    master**, which proves the bypass.
-3. `backend/tests/unit/test_dispatch_legal_gate.py`: `_run_pre_dispatch_gate` raises before
+3. `backend/tests/unit/transcription/test_dispatch_legal_gate.py`: `_run_pre_dispatch_gate` raises before
    `fire_before_dispatch` (assert a registered hook was NOT called).
 4. `backend/tests/unit/test_recovery_skips_legal_refusals.py` (row 13).
-5. `backend/tests/unit/test_watch_source_legal_gate.py` (row 14: no `MediaFile` is created).
-6. `backend/tests/unit/test_processing_gate_coverage.py` (the guard and its self-test).
+5. `backend/tests/unit/privacy/test_watch_source_legal_gate.py` (row 14: no `MediaFile` is created).
+6. `backend/tests/unit/privacy/test_processing_gate_coverage.py` (the guard and its self-test).
 7. E2E `backend/tests/e2e/test_legal_processing_gate.py` (marker `upload`): enable the gate
    through the API, upload, see the message, accept, upload succeeds, **restore the setting in
    `finally`** (e2e must not persist changes).
@@ -713,13 +713,13 @@ daily at **05:25**):
 
 ### 6.3 Tests that must fail first (E2)
 
-1. `backend/tests/unit/test_purge_scope_files.py`: validation; `speaker_filters` selects only those
+1. `backend/tests/unit/privacy/test_purge_scope_files.py`: validation; `speaker_filters` selects only those
    files; `sql_filters(SpeakerProfile)` matches nothing; payload round-trip.
 2. `backend/tests/integration/test_voiceprint_file_purge.py` (OpenSearch + Postgres live, isolated
    `--fresh` stack): a purge of file A where profile P links speakers from A and B removes A's
    speaker docs, recomputes P's centroid from B only (assert that its vector equals B's
    embedding), leaves P's row, and leaves B untouched. Residual is 0.
-3. `backend/tests/unit/test_voiceprint_retention_sweep.py`: off at 0; selection rule (fresh
+3. `backend/tests/unit/privacy/test_voiceprint_retention_sweep.py`: off at 0; selection rule (fresh
    profile protects the file; legal hold skips it); bounded batch.
 4. Extend `test_deletion_residue_live.py` only if a new store is touched (none is expected).
 

@@ -260,7 +260,7 @@ If a migration fails:
    This replaces the database entirely (drop + recreate + replay + verify) rather than
    layering the backup over the broken schema: a plain `psql < backup.sql` into an
    already-populated database fails silently (see
-   [Restore Procedures](./backup-restore.md#restoring-the-database)). It stops the
+   [Restore Procedures](./restore.md#restoring-the-database)). It stops the
    backend and Celery services, prompts for confirmation (`--yes` to skip), takes a safety
    dump of the current (broken) database first, then, **only if the backup's own
    schema version matches the version that was just running**, restarts services.
@@ -269,7 +269,7 @@ If a migration fails:
    letting the current version migrate the backup forward). This stops a restore from silently
    re-migrating an older backup forward before you get to look at it; see
    [Rolling Back](#rolling-back) below and the `--migrate-forward` / `--no-restart` flags in
-   [Restore Procedures](./backup-restore.md#restoring-the-database).
+   [Restore Procedures](./restore.md#restoring-the-database).
    This restores **PostgreSQL only**: the object store and OpenSearch are not rolled back in
    lockstep, so reindex from Settings > Data & Storage > Search & Indexing afterwards if needed.
 3. **Report the issue**: migration failures are bugs. File an issue with the error output.

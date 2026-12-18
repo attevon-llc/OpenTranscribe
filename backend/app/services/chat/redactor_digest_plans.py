@@ -88,7 +88,7 @@ def _filter_sentences_by_speaker(sentences: list[dict], speaker_filter: str) -> 
     speakers' sentences too (a digest section is a relevance-selected group of
     sentences, not a per-speaker one). Skipping this filter here rebuilds the
     full section regardless of which speaker was asked about, and "a summary
-    of Alice" comes back quoting Bob. ``tests/unit/test_chat_digest_masking.py``
+    of Alice" comes back quoting Bob. ``tests/unit/chat/test_chat_digest_masking.py``
     pins this with a must-fire guard proving the raw section mixes speakers,
     beside the must-stay-clean proof that the real masked output does not.
 

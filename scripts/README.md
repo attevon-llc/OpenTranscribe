@@ -99,6 +99,7 @@ fails when it is stale.
 | `scripts/build/generate-acknowledgements.py` | Generate the acknowledgements page and the NOTICE block from ``credits.json``, and check them. |
 | `scripts/build/generate-architecture-diagrams.sh` | Regenerate the interactive architecture diagrams shown at /architecture on the docs site from their checked-in specs. |
 | `scripts/build/generate-engine-model-catalog.py` | Generate or verify ``engine/config/models.gen.json``, the engine's model descriptors. |
+| `scripts/build/generate-footprints-page.py` | Generate the deployment footprints page, and check that it is current. |
 | `scripts/build/generate-openapi.py` | Generate or verify the committed OpenAPI schema snapshot (issue #798, step 1). |
 | `scripts/build/generate-pipeline-docs.py` | Generate or verify the docs-site tables that describe the processing pipeline (#1230). |
 | `scripts/build/generate-platform-access-matrix.py` | Regenerate or verify docs/security/platform-access-matrix.tsv (issue #1281). |

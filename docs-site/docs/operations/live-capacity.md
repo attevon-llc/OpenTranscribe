@@ -177,7 +177,7 @@ labels on time while a batch queue runs:
   window, queued to answered), `ot_engine_live_diar_tick_seconds` (a live diarization tick), and
   `ot_engine_model_queue_seconds{class="live"}`.
 
-See also [Engine, live sessions](./engine-preview.md#live-sessions) and
+See also [Engine, live sessions](./live-engine.md#live-sessions) and
 [Live transcription](../user-guide/live-transcription.md).
 
 ## Measured on the RTX A6000

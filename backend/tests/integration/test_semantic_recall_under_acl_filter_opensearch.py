@@ -7,7 +7,7 @@ nearly verbatim. A semantic query as A must still return A's files.
 A ``bool.filter`` around the ``neural`` clause is applied AFTER the ANN step: the window of ``k`` nearest chunks is all B's,
 the filter empties it, and A's files vanish with no error. The fix
 (#1076 S2) nests the filter in the clause (``neural.<field>.filter``); the cluster-free shape check is
-``tests/unit/test_semantic_clause_carries_acl_filter_1076.py``.
+``tests/unit/search/test_semantic_clause_carries_acl_filter_1076.py``.
 
 Needs the engine's embeddings: the corpus and the query are embedded by the provider the app uses
 in production (``tests/fixtures/search_embedder.py``), and the module FAILS with the reason when

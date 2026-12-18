@@ -21,7 +21,7 @@ FIPS_VALIDATE_ENTROPY=true          # Validate entropy sources
 `FIPS_VERSION` defaults to `140-3` on **every** deployment, so a condition that reads it
 alone can never be false. Every gate in the codebase therefore goes through one property,
 `settings.fips_140_3_active` (= `FIPS_MODE and FIPS_VERSION == "140-3"`), and
-`tests/unit/test_jwt_algorithm_single_owner.py` fails the build if a module reads
+`tests/unit/tooling/test_jwt_algorithm_single_owner.py` fails the build if a module reads
 `FIPS_VERSION` directly. Set `FIPS_MODE=true`.
 :::
 
@@ -79,23 +79,8 @@ in every mode, FIPS included.** This is a compliant configuration, not a gap:
   comfortably above the 112-bit minimum **SP 800-131A Rev. 2** requires through 2030 and
   beyond.
 
-:::info[Refresh tokens used to be HS512 on every deployment]
-An earlier revision of this page said FIPS mode switched JWT signing to HS512, and that
-was corrected to "HS256 always" -- but **both statements were wrong about refresh
-tokens**. `token_service.create_refresh_token` selected its algorithm with
-`JWT_ALGORITHM_V3 if FIPS_VERSION == "140-3" else "HS256"`, and since `FIPS_VERSION`
-defaults to `140-3`, *every* install -- FIPS or not -- signed refresh tokens with HS512
-while its access tokens were HS256. Nothing failed visibly, because the refresh verifier
-tried both algorithms.
-
-Refresh tokens now follow `JWT_ALGORITHM` like everything else. **No action is required
-and no session is signed out**: while the migration window is open (the default),
-verification accepts HS256 and HS512, so refresh tokens issued before the upgrade keep
-working until they expire or rotate. One behaviour improves as a side effect --
-`POST /auth/logout` presented with a *refresh* token now actually revokes it, where
-before the HS512 signature failed that handler's HS256-only decode and the token stayed
-valid.
-:::
+Refresh tokens follow `JWT_ALGORITHM` like every other token type. While the migration window
+is open (the default), verification accepts HS256 and HS512, so no session is signed out.
 
 Two functions in `app/core/security.py` own these decisions, and every issuer and
 verifier delegates to them:
@@ -163,7 +148,35 @@ Run the FIPS 140-3 test suite (it runs by default with the backend suite and is 
 full pre-merge gate; see `./scripts/test/run-integration-tests.sh`):
 
 ```bash
-cd backend && pytest tests/test_fips_140_3.py -v
+cd backend && pytest tests/api/test_fips_140_3.py -v
 ```
 
 This checks password hashing algorithm and iterations, JWT signing algorithm, encryption algorithm, and token hash algorithm.
+
+## Validated deployment (FedRAMP High, DoD IL4+)
+
+A validated module is the platform's job, not the application's. The repository ships no FIPS
+overlay or verification script; build them on your platform:
+
+1. **Host:** a FIPS-enabled OS (RHEL or Rocky 9): `fips-mode-setup --enable`, reboot, then confirm
+   `cat /proc/sys/crypto/fips_enabled` prints `1` and `update-crypto-policies --show` prints `FIPS`.
+   Containers inherit the kernel flag.
+2. **Images:** base images whose OpenSSL 3.x runs a validated FIPS provider (for example UBI 9).
+   Test one with `docker run --rm <image> python3 -c "import hashlib; print(hashlib.algorithms_available)"`.
+3. **Application:** `FIPS_MODE=true` and the settings in [Enabling FIPS mode](#enabling-fips-mode); run
+   the verification above. Force TLS 1.2 or later at the proxy.
+4. **Record** the boundary in your System Security Plan.
+
+Not approved, so avoid: MD5, bcrypt, scrypt, Argon2 (passwords use PBKDF2-SHA256 here), EdDSA, TLS 1.0
+and 1.1. Approved: AES, SHA-224/256/384/512, SHA-3, PBKDF2, HKDF, RSA 2048+, ECDSA P-256/384/521,
+TLS 1.2 and 1.3.
+
+| Symptom | Fix |
+|---------|-----|
+| "FIPS mode not enabled" in a container | Enable it on the host first (`fips-mode-setup --enable`, reboot) |
+| "Algorithm not available" | Replace MD5 or SHA-1 with SHA-256 or better |
+| Slow logins | PBKDF2 at 600k iterations is slower than bcrypt by design |
+
+References: [NIST SP 800-132](https://csrc.nist.gov/publications/detail/sp/800-132/final),
+[Red Hat system-wide crypto policies](https://access.redhat.com/documentation/en-us/red_hat_enterprise_linux/9/html/security_hardening/using-the-system-wide-cryptographic-policies_security-hardening),
+[OpenSSL FIPS provider](https://www.openssl.org/docs/man3.0/man7/fips_module.html).

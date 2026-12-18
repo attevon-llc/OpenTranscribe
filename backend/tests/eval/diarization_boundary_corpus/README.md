@@ -40,6 +40,6 @@ stage inputs with `docker compose cp` into the worker's `/tmp`. The stack must b
 
 ## Metrics
 
-Headline **WSER** (`wser` in `backend/tests/diarization_scoring.py`) plus bleed-island count; cpWER
+Headline **WSER** (`wser` in `backend/tests/fixtures/diarization_scoring.py`) plus bleed-island count; cpWER
 (meeteval) and DER (pyannote.metrics, collar 0.25 and 0) are cross-checks.
 Frozen regression data: [`../../fixtures/boundary/README.md`](../../fixtures/boundary/README.md).

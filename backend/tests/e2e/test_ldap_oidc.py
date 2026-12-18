@@ -47,7 +47,7 @@ from lldap_accounts import seed_fixture_accounts
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 
-from tests.env_gate import gate_enabled
+from tests.fixtures.env_gate import gate_enabled
 
 # Skip entire module unless explicitly enabled
 pytestmark = [

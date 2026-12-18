@@ -2,7 +2,7 @@
 
 Each function takes the caller's session and never commits; ``chunk_rebuild_run`` opens one
 short session per call. Every query names the index it uses
-(``tests/unit/test_search_index_run_query_plans.py`` reads the plans).
+(``tests/unit/search/test_search_index_run_query_plans.py`` reads the plans).
 """
 
 from __future__ import annotations

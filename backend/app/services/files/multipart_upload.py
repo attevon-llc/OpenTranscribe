@@ -20,7 +20,7 @@ underscore-prefixed but are the whole of its multipart implementation and are
 stable across 7.x, which ``requirements.txt`` pins. Using them keeps the single
 ``minio.Minio`` client that ``storage_backend`` exists to guarantee; the
 alternative — boto3 — would mean a second SDK with its own duplicate copy of the
-endpoint/credential/region policy. ``tests/unit/test_multipart_upload.py``
+endpoint/credential/region policy. ``tests/unit/storage/test_multipart_upload.py``
 asserts the primitives still exist so an SDK bump fails in CI, not in a user's
 10 GB upload.
 """

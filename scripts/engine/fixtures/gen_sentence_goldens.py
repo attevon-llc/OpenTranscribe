@@ -17,7 +17,7 @@ Output: ``backend/tests/fixtures/engine_sentences/sentences.json``, one entry pe
 ``sentence_cases.py`` with the sentences as code point ranges and as text (the range convention is
 part of the contract, so the test slices the input by them and compares). The Rust test
 ``engine/crates/ot-engine-text/tests/sentences_goldens.rs`` compares the engine's reply to them
-exactly; ``backend/tests/unit/test_engine_sentences_goldens_current.py`` runs ``--check``::
+exactly; ``backend/tests/unit/tooling/test_engine_sentences_goldens_current.py`` runs ``--check``::
 
     backend/venv/bin/python scripts/engine/fixtures/gen_sentence_goldens.py            # write
     backend/venv/bin/python scripts/engine/fixtures/gen_sentence_goldens.py --check    # diff only

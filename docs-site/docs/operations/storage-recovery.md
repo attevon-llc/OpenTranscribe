@@ -30,7 +30,7 @@ rebuilt from the source media.
 URL and yt-dlp imports store their originals as `media/<user_id>/<uuid>.<ext>`, which this tool
 recovers. Files uploaded through the browser and files imported by watch sources are stored
 under `user_<id>/file_<id>/<filename>` instead, and the tool does **not** look there. After a
-database loss, those originals are still in the bucket (and in the [Media Mirror](./backup-restore.md#media-mirror-in-app-incremental),
+database loss, those originals are still in the bucket (and in the [Media Mirror](./scheduled-backups.md#media-mirror-in-app-incremental),
 if enabled) but have to be restored from a database backup rather than re-registered by this
 command. Run `--dry-run` first and compare its count with what the bucket holds.
 :::
@@ -101,5 +101,5 @@ its object-key filename as a placeholder title — lossless, just unlabelled.
 
 Storage recovery is a safety net, not a substitute for backups. Pair it with:
 
-- **[Scheduled database backups](./backup-restore.md#automated-backups-in-app-recommended)** — the in-app, no-cron backup system (local folder or off-host S3 bucket).
+- **[Scheduled database backups](./scheduled-backups.md#automated-backups-in-app-recommended)** — the in-app, no-cron backup system (local folder or off-host S3 bucket).
 - **[Fresh / isolated deployments](./fresh-deployments.md)** — never experiment against live data; a checkout's `./opentr.sh data-paths` shows exactly which host paths hold live data, and live-data marker files guard the bind mounts against accidental cleanup.

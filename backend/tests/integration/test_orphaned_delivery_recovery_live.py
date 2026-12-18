@@ -51,7 +51,7 @@ from app.core.queues import CPUPriority
 from app.models.media import MediaFile
 from app.models.task import Task
 from tests.fixtures.redis_accessors import route_redis_accessors
-from tests.stack_preflight import stack_port
+from tests.fixtures.stack_preflight import stack_port
 
 pytestmark = [
     pytest.mark.integration,
@@ -391,7 +391,7 @@ def test_a_cold_shutdown_hands_a_running_stage_back_to_the_head_of_its_queue(
     cancel REJECTS with requeue: the message leaves ``unacked`` and is back on its priority
     list marked ``redelivered``. (billiard 4.3.0 let the cancel ACK it instead, dropping the
     message; that is the bug the 4.3.1 pin closes -- see
-    ``tests/unit/test_billiard_shutdown_is_not_acked.py::
+    ``tests/unit/tooling/test_billiard_shutdown_is_not_acked.py::
     test_the_shutdown_systemexit_is_reported_as_a_lost_worker_not_a_result``.) A WARM
     shutdown, plain SIGTERM, never applies the soft timeout; it waits for running tasks with
     no limit.

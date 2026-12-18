@@ -48,7 +48,7 @@ BASELINES_DIR = Path(__file__).resolve().parent / "baselines"
 #: run; an entry naming a baseline that no longer needs the exemption is a
 #: STALE entry and fails the sweep (see
 #: ``test_stale_allowlist_entry_is_rejected``), same as
-#: ``backend/tests/audit-allowlist.txt``.
+#: ``backend/tests/parity/audit-allowlist.txt``.
 LEGACY_BASELINE_ALLOWLIST: dict[str, str] = {
     "stage1-baseline": (
         "schema_version 1 — predates the v2 results schema entirely, not just "

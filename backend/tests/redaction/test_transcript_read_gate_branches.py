@@ -48,7 +48,7 @@ from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.access.platform_bypass import SupportGrantView
-from tests.user_owned_rows import make_user
+from tests.fixtures.user_owned_rows import make_user
 
 FORCED_WORD = "acquisition"
 SENSITIVE_TEXT = f"we should discuss the {FORCED_WORD} before the board meets"

@@ -11,8 +11,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from tests.unit.test_task_recovery_service import _InMemoryLocks
-from tests.unit.test_task_recovery_service import _wire_recovery
+from tests.unit.jobs.test_task_recovery_service import _InMemoryLocks
+from tests.unit.jobs.test_task_recovery_service import _wire_recovery
 
 LOCK_7 = "system.recover_user_files:user:7"
 

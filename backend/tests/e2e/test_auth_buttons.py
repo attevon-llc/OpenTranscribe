@@ -40,7 +40,7 @@ from playwright.sync_api import expect
 from timeouts import APP_SHELL_READY_MS
 from timeouts import LOGIN_FORM_READY_MS
 
-from tests.env_gate import gate_enabled
+from tests.fixtures.env_gate import gate_enabled
 
 # Every local login here is the bootstrap super_admin, and on a fresh stack the first-run
 # wizard's modal opens over the gallery and intercepts every click (the user menu, a file card).

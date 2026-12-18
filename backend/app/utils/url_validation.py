@@ -48,7 +48,7 @@ against the hostname is the whole difficulty, and both clients support it native
 
 Neither path touches ``verify``, ``check_hostname`` or ``CERT_REQUIRED``. A certificate
 that does not cover the original hostname still fails, which
-``tests/unit/test_ssrf_connection_pinning.py`` proves against a real TLS server rather
+``tests/unit/utils/test_ssrf_connection_pinning.py`` proves against a real TLS server rather
 than asserting it.
 
 **Redirects are not followed on a pinned request.** A pin covers one hop; a 302 to

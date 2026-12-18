@@ -356,9 +356,9 @@ regenerate_license_report() {
         "${frontend}:${VERSION}" >"${tmp}/trivy-frontend.json" || return 1
     rm -rf "$site" && mkdir -p "$site" || return 1
     cp frontend/package.json frontend/package-lock.json "$site/" || return 1
-    (cd "$site" && npm ci --no-audit --no-fund --omit=dev &&
+    (cd "$site" && npm ci --ignore-scripts --no-audit --no-fund --omit=dev &&
         npx --yes license-checker --json --out "${tmp}/license-checker-frontend-prod.json" &&
-        npm install --no-audit --no-fund --include=dev --package-lock=false &&
+        npm install --ignore-scripts --no-audit --no-fund --include=dev --package-lock=false &&
         npx --yes license-checker --json --out "${tmp}/license-checker-frontend-all.json") || return 1
     "$py" scripts/security/generate-sbom-report.py
 }

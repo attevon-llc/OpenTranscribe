@@ -16,7 +16,7 @@ import path from 'path';
  * So every surface that writes to the clipboard is enumerated here with a reason naming
  * what it copies and why that is not a policy bypass. A new one fails this test until
  * somebody answers the question. That is the same shape as the backend's
- * `tests/unit/test_export_plane_resolves_a_policy.py`: an omission is what recurs, so make
+ * `tests/unit/startup/test_export_plane_resolves_a_policy.py`: an omission is what recurs, so make
  * the omission impossible rather than trusting the next sweep to remember.
  *
  * ⚠️ This proves the surfaces are ENUMERATED, not that each is correct. What each one may

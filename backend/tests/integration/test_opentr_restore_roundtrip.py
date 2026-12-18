@@ -453,7 +453,7 @@ def test_drop_database_with_force_terminates_an_open_connection(pg_container: st
 # ---------------------------------------------------------------------------------------------
 # 5. Issue #610: the real head-extraction functions feed the real restart decision correctly,
 #    for BOTH dump formats — closing the gap between "the decision function is right"
-#    (unit/test_restore_restart_decision.py) and "the values fed into it are right".
+#    (unit/tooling/test_restore_restart_decision.py) and "the values fed into it are right".
 # ---------------------------------------------------------------------------------------------
 
 

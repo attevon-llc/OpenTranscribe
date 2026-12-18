@@ -9,7 +9,6 @@
   import { capabilities } from '$stores/capabilities';
   import { isCloudEdition } from '$lib/edition';
   import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';
-  import { toastStore } from '$stores/toast';
   import { listLegalDocuments } from '$lib/api/legal';
 
   // Sections are lazy (LazySection + sectionLoaders): only the pieces the modal itself needs
@@ -70,7 +69,6 @@
 
   // Import i18n
   import { t, locale } from '$stores/locale';
-  import { getErrorMessage } from '$lib/utils/apiError';
 
   /** The root layout shows the shell first when the chunk was still loading; skip the enter animation then. */
   export let skipEnter = false;

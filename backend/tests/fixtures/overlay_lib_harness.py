@@ -9,7 +9,7 @@ things that reach outside the test:
 2. The library installs ``trap teardown_overlays EXIT`` at source time, and
    ``teardown_overlays`` runs ``docker stop`` on every container ``setup_overlays`` named.
 
-Together those made ``tests/unit/test_dev_test_overlay_recreate_keeps_env.py`` **kill the live
+Together those made ``tests/unit/tooling/test_dev_test_overlay_recreate_keeps_env.py`` **kill the live
 ``opentranscribe-mock-llm`` container on every run of the unit suite**. ``mock-llm-server.py``
 is PID 1 and ignores SIGTERM, so each of the three tests paid ``docker stop``'s 10 s grace and
 then SIGKILLed it — measured 11.24/11.11/11.09 s in the 2026-09-06 gate, container dead four
@@ -19,8 +19,8 @@ want of the mock they needed.
 So: never hand-roll the preamble. ``sealed_script()`` puts a fake ``docker`` first on ``PATH``
 and neutralises the EXIT trap, and ``docker_calls()`` lets a test ASSERT the containment rather
 than intend it — the same rule issue #693 imposed on
-``tests/unit/test_opentr_stop_container_scoping.py``.
-``tests/unit/test_overlay_lib_tests_are_docker_sealed.py`` fails if a test module sources the
+``tests/unit/tooling/test_opentr_stop_container_scoping.py``.
+``tests/unit/tooling/test_overlay_lib_tests_are_docker_sealed.py`` fails if a test module sources the
 library without going through here.
 
 The shim ANSWERS lookups with sentinels rather than swallowing them, so the library walks the

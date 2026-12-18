@@ -78,7 +78,7 @@ def probe(cat: Catalog, tables: list[str]) -> LegacyFacts:
         # correct — and only possible — fingerprints for those revisions. This module,
         # schema_detect/auth_identity.py (v379's data marker) and core/legacy_auth_env.py are
         # the modules under backend/app permitted to name the old provider at all; see
-        # tests/unit/test_oidc_naming_invariant.py.
+        # tests/unit/auth/test_oidc_naming_invariant.py.
         has_keycloak_pki=cat.has_column("user", "keycloak_id"),
         has_fedramp="user_mfa" in tables,
         has_search_settings="system_settings" in tables

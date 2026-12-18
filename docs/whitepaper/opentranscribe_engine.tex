@@ -330,7 +330,7 @@ because no licence covers it (Section~\ref{sec:data}).
 \paragraph{Metrics.} WER, cpWER \citep{watanabe2020chime6} and time-constrained tcpWER with a 5\,s collar,
 computed with MeetEval \citep{vonneumann2023meeteval}; WSER, the share of words matched between
 reference and hypothesis whose speaker label differs from the reference after the optimal label
-mapping (the repository's own metric, \path{backend/tests/diarization_scoring.py}); DER \citep{fiscus2006rt} at collars 0 and 0.25\,s
+mapping (the repository's own metric, \path{backend/tests/fixtures/diarization_scoring.py}); DER \citep{fiscus2006rt} at collars 0 and 0.25\,s
 and JER \citep{ryant2019dihard}, computed with pyannote.metrics \citep{bredin2017metrics}. Every rate is
 pooled as a ratio of sums over recordings. The primary DER reference is built from reference word times
 (the \emph{only\_words} construction of the BUT AMI-diarization-setup \citep{but2020amisetup}, owner

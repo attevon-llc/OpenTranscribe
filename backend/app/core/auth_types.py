@@ -32,7 +32,7 @@ EXTERNAL_AUTH_NO_PASSWORD = "!EXTERNAL_AUTH_NO_LOCAL_PASSWORD!"  # noqa: S105 - 
 #
 # This list is what the application actually supports; the DB CHECK constraint
 # (DB_ADMITTED_AUTH_TYPES below) must always be a superset of it, which
-# tests/unit/test_v380_migration_consistency.py pins.
+# tests/unit/auth/test_v380_migration_consistency.py pins.
 VALID_AUTH_TYPES = [
     AUTH_TYPE_LOCAL,
     AUTH_TYPE_LDAP,
@@ -45,7 +45,7 @@ VALID_AUTH_TYPES = [
 # The value set the database CHECKs (``ck_user_auth_type_valid`` on ``user`` and
 # ``ck_user_invitation_auth_type_valid`` on ``user_invitation``) admit. THE single home
 # of that set: the model-declared CHECK bodies are rendered from it
-# (``auth_type_check_sql``), and ``tests/unit/test_auth_type_allowlist_single_source.py``
+# (``auth_type_check_sql``), and ``tests/unit/auth/test_auth_type_allowlist_single_source.py``
 # pins the latest migration that sets the constraint (v473) to it, so the model, the
 # migrations and this constant cannot drift apart silently (issue #866).
 #

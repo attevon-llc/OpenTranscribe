@@ -8,7 +8,7 @@ name: Engine
 # This workflow is the ONLY CI runner of the engine-* pre-commit hooks: pre-commit.yml skips them
 # (ENGINE_GATE_HOOKS there) because it has no cargo-deny and would run each gate twice. Every
 # arm is called through scripts/engine/engine-cargo-hook.sh, the same entry the hooks use, so a hook,
-# CI and a human run one command. backend/tests/unit/test_engine_gates_wired.py fails if an
+# CI and a human run one command. backend/tests/unit/tooling/test_engine_gates_wired.py fails if an
 # arm is missing here. The clippy, test and doc arms each run a second leg with the `kernels`
 # feature on (default builds never compile TopK or `ot-engine client topk-bench`), scoped to the
 # two crates that own gated code; test_engine_gates_wired.py fails if a leg is dropped. Later

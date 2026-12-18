@@ -80,7 +80,7 @@ import requests
 # there, so the dotted form raises `ModuleNotFoundError: No module named 'tests'`
 # and the ENTIRE visual suite fails to collect. It shipped that way briefly and
 # was invisible because the eight baselines were already failing for unrelated
-# reasons, so nobody ran the module. `tests/unit/test_visual_diff_fraction.py`
+# reasons, so nobody ran the module. `tests/unit/tooling/test_visual_diff_fraction.py`
 # keeps the dotted form, which is correct under the repo-root rootdir it runs in.
 from _visual_capture import login
 from _visual_capture import make_context as _make_context
@@ -98,7 +98,7 @@ from speaker_clusters_seed import wait_for_clustered_speakers
 from styling_screens import load_fixture
 from timeouts import APP_SHELL_READY_MS
 
-from tests.stack_preflight import is_isolated_stack
+from tests.fixtures.stack_preflight import is_isolated_stack
 
 pytestmark = pytest.mark.visual  # run-e2e.sh runs visual tests serially (quiet stack)
 
@@ -580,7 +580,7 @@ _VOLATILE_SELECTORS: dict[str, tuple[str, ...]] = {
 #: — before adding an entry here.
 #:
 #: Membership suppresses only the RUNTIME match requirement, never the static
-#: existence check in `tests/unit/test_visual_regression_selectors.py`, which
+#: existence check in `tests/unit/tooling/test_visual_regression_selectors.py`, which
 #: does not depend on what the app happened to render during one capture.
 _CONDITIONAL_SELECTORS: frozenset[str] = frozenset()
 

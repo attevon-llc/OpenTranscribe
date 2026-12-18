@@ -125,8 +125,8 @@ frontend/src/components/UsageReportPrompt.svelte	frontend/src/components/setting
 frontend/src/components/UsageReportPrompt.test.ts	frontend/src/components/settings/UsageReportPrompt.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/UserFileStatus.filterDuringLoad.test.ts	frontend/src/components/fileStatus/UserFileStatus.filterDuringLoad.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/UserFileStatus.svelte	frontend/src/components/fileStatus/UserFileStatus.svelte	move	FE-2	-	yes:relative	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/components/UserManagementTable.authType.test.ts	frontend/src/components/users/UserManagementTable.authType.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/components/UserManagementTable.serverParity.test.ts	frontend/src/components/users/UserManagementTable.serverParity.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/UserManagementTable.authType.test.ts	DELETE	DELETE	BE-10B	-	-	applied	FE-2 moved it to components/users/ (5926757fd5); BE-10B deleted it there (0ed53fa8c)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/UserManagementTable.serverParity.test.ts	DELETE	DELETE	BE-10B	-	-	applied	FE-2 moved it to components/users/ (5926757fd5); BE-10B deleted it there (0ed53fa8c)	tst-8 s2: checked against git log on hardening/phase-2
 frontend/src/components/UserManagementTable.svelte	frontend/src/components/users/UserManagementTable.svelte	move	FE-2	-	yes:relative	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/UserManagementTable.test.ts	frontend/src/components/users/UserManagementTable.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/VideoPlayer.captions.test.ts	frontend/src/components/player/VideoPlayer.captions.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1685,7 +1685,7 @@ frontend/src/lib/settings/asrSettingsLoader.test.ts	keep	keep	-	-	-	proposed	-	c
 frontend/src/lib/settings/asrSettingsLoader.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/asrSettingsState.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/authFormDefaults.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/lib/settings/authRegistryFields.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/lib/settings/authRegistryFields.test.ts	DELETE	DELETE	ENV-2B	-	-	applied	deleted by ENV-2B (c7b5d8bd3), the commit that added lib/settings/registryFields.test.ts	tst-8 s2: checked against git log on hardening/phase-2
 frontend/src/lib/settings/dataManagementTabs.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/dataManagementTabs.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/emailConfigPayload.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1877,8 +1877,8 @@ frontend/src/lib/users/accountSessionActions.ts	keep	keep	-	-	-	proposed	-	confi
 frontend/src/lib/users/invitationsController.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/users/rowPermissions.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/users/rowPermissions.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/lib/users/userSearch.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/lib/users/userSearch.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/users/userSearch.test.ts	DELETE	DELETE	BE-10B	-	-	applied	deleted by BE-10B (220fa5ade2): user search runs on the server	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/users/userSearch.ts	DELETE	DELETE	BE-10B	-	-	applied	deleted by BE-10B (220fa5ade2): user search runs on the server	tst-8 s2: checked against git log on hardening/phase-2
 frontend/src/lib/utils/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/utils/apiError.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/utils/apiError.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -2176,3 +2176,62 @@ frontend/src/test-mocks/searchPageMocks.ts	keep	keep	-	-	-	keep	added after the 
 frontend/src/test-mocks/shareFixtures.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
 frontend/src/test-mocks/transcriptionSettingsFixtures.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
 frontend/src/test-mocks/userTableFixtures.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
+frontend/src/components/settings/RegistryEnvNote.svelte	keep	keep	-	-	-	keep	added by ENV-2B (c7b5d8bd3)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/RegistryFields.svelte	keep	keep	-	-	-	keep	added by ENV-2B (c7b5d8bd3)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/RegistryFields.test.ts	keep	keep	-	-	-	keep	added by ENV-2B (c7b5d8bd3)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserManagementTable.allowedActions.test.ts	keep	keep	-	-	-	keep	added by BE-10B (0ed53fa8c)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/i18n/keyMaps.queues.test.ts	keep	keep	-	-	-	keep	added by XL-4 (5aa1536a9)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/settings/registryFields.test.ts	keep	keep	-	-	-	keep	added by ENV-2B (c7b5d8bd3)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/__snapshots__/PromptSettings.test.ts.snap	keep	keep	-	-	-	keep	added by FE-3 (ee6040249)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/__snapshots__/SettingsModal.test.ts.snap	keep	keep	-	-	-	keep	added by FE-3 (ee6040249)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/modal/CLAUDE.md	keep	keep	-	-	-	keep	added by FE-3 (724ddd5ac)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/modal/RecordingSettingsPanel.svelte	keep	keep	-	-	-	keep	added by FE-3 (99ab6ca4f)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/modal/RecordingSettingsPanel.test.ts	keep	keep	-	-	-	keep	added by FE-3 (99ab6ca4f)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/modal/SettingsMobileNav.svelte	keep	keep	-	-	-	keep	added by FE-3 (448ab4806)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/modal/SettingsMobileNav.test.ts	keep	keep	-	-	-	keep	added by FE-3 (448ab4806)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/modal/SettingsSectionShell.svelte	keep	keep	-	-	-	keep	added by FE-3 (99ab6ca4f)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/modal/SettingsSectionShell.test.ts	keep	keep	-	-	-	keep	added by FE-3 (448ab4806)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/modal/SettingsSectionShellTestHost.svelte	keep	keep	-	-	-	keep	added by FE-3 (448ab4806)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/modal/SettingsSidebarNav.svelte	keep	keep	-	-	-	keep	added by FE-3 (448ab4806)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/modal/SettingsSidebarNav.test.ts	keep	keep	-	-	-	keep	added by FE-3 (448ab4806)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/prompts/PromptBadges.test.ts	keep	keep	-	-	-	keep	added by FE-3 (e0c1cb71d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/prompts/PromptCardList.svelte	keep	keep	-	-	-	keep	added by FE-3 (e0c1cb71d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/prompts/PromptCardList.test.ts	keep	keep	-	-	-	keep	added by FE-3 (e0c1cb71d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/prompts/PromptCollectionTag.svelte	keep	keep	-	-	-	keep	added by FE-3 (e0c1cb71d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/prompts/PromptFormModal.svelte	keep	keep	-	-	-	keep	added by FE-3 (e0c1cb71d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/prompts/PromptFormModal.test.ts	keep	keep	-	-	-	keep	added by FE-3 (e0c1cb71d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/prompts/PromptLinkedCollections.svelte	keep	keep	-	-	-	keep	added by FE-3 (e0c1cb71d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/prompts/PromptTagPills.svelte	keep	keep	-	-	-	keep	added by FE-3 (e0c1cb71d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/prompts/PromptViewModal.svelte	keep	keep	-	-	-	keep	added by FE-3 (e0c1cb71d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/prompts/PromptViewModal.test.ts	keep	keep	-	-	-	keep	added by FE-3 (e0c1cb71d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/PendingInvitations.svelte	keep	keep	-	-	-	keep	added by FE-3 (be4d3d4cf)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/PendingInvitations.test.ts	keep	keep	-	-	-	keep	added by FE-3 (6639bdf19)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserCreateForm.svelte	keep	keep	-	-	-	keep	added by FE-3 (be4d3d4cf)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserCreateForm.test.ts	keep	keep	-	-	-	keep	added by FE-3 (6639bdf19)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserFormPanel.svelte	keep	keep	-	-	-	keep	added by FE-3 (be4d3d4cf)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserInviteForm.svelte	keep	keep	-	-	-	keep	added by FE-3 (be4d3d4cf)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserInviteForm.test.ts	keep	keep	-	-	-	keep	added by FE-3 (6639bdf19)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserManagementTable.renderPin.test.ts	keep	keep	-	-	-	keep	added by FE-3 (99915725c)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserRow.svelte	keep	keep	-	-	-	keep	added by FE-3 (be4d3d4cf)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserRow.test.ts	keep	keep	-	-	-	keep	added by FE-3 (6639bdf19)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserRowActions.svelte	keep	keep	-	-	-	keep	added by FE-3 (be4d3d4cf)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserRowActions.test.ts	keep	keep	-	-	-	keep	added by FE-3 (6639bdf19)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserRowTestHost.svelte	keep	keep	-	-	-	keep	added by FE-3 (6639bdf19)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserTableFrame.svelte	keep	keep	-	-	-	keep	added by FE-3 (be4d3d4cf)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserTableFrame.test.ts	keep	keep	-	-	-	keep	added by FE-3 (6639bdf19)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UserTableFrameTestHost.svelte	keep	keep	-	-	-	keep	added by FE-3 (6639bdf19)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/UsersLoading.svelte	keep	keep	-	-	-	keep	added by FE-3 (be4d3d4cf)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/users/__snapshots__/UserManagementTable.renderPin.test.ts.snap	keep	keep	-	-	-	keep	added by FE-3 (99915725c)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/settings/adminStatsState.test.ts	keep	keep	-	-	-	keep	added by FE-3 (724ddd5ac)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/settings/adminStatsState.ts	keep	keep	-	-	-	keep	added by FE-3 (724ddd5ac)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/settings/adminUsersState.test.ts	keep	keep	-	-	-	keep	added by FE-3 (724ddd5ac)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/settings/adminUsersState.ts	keep	keep	-	-	-	keep	added by FE-3 (724ddd5ac)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/settings/recordingForm.test.ts	keep	keep	-	-	-	keep	added by FE-3 (99ab6ca4f)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/settings/recordingForm.ts	keep	keep	-	-	-	keep	added by FE-3 (99ab6ca4f)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/users/userTypes.ts	keep	keep	-	-	-	keep	added by FE-3 (be4d3d4cf)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/test-mocks/domPin.ts	keep	keep	-	-	-	keep	added by FE-3 (99915725c)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/build-checks/CLAUDE.md	keep	keep	-	-	-	keep	added by DOC-3C (9e8a46452)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/chat/notes/rendering-and-trace.md	keep	keep	-	-	-	keep	added by DOC-3C (9e8a46452)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/settings/notes/panels-reference.md	keep	keep	-	-	-	keep	added by DOC-3C (9e8a46452d)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/components/ui/notes/floating-panels.md	keep	keep	-	-	-	keep	added by DOC-3C (9e8a46452)	tst-8 s2: checked against git log on hardening/phase-2
+frontend/src/lib/i18n/CLAUDE.md	keep	keep	-	-	-	keep	added by DOC-3C (9e8a46452)	tst-8 s2: checked against git log on hardening/phase-2

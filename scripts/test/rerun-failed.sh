@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Re-run ONLY the failed tests of a gate run, for the fix loop. NOT EVIDENCE: the release path
-# never uses this (backend/tests/unit/test_release_path_never_selects.py), the full stage confirms.
+# never uses this (backend/tests/unit/tooling/test_release_path_never_selects.py), the full stage confirms.
 #
 #   scripts/test/rerun-failed.sh <artifact-dir>     # e.g. /tmp/ot-integration-gate
 #

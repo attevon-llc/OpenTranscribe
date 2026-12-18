@@ -172,9 +172,9 @@ declare -A OVERLAY_TEARDOWN_EXEMPT=(
 )
 
 # --with-* flags opentr.sh dispatches that this script deliberately does NOT manage, each with a
-# written reason. backend/tests/unit/test_run_dev_tests_overlay_coverage.py enumerates opentr.sh's
+# written reason. backend/tests/unit/tooling/test_run_dev_tests_overlay_coverage.py enumerates opentr.sh's
 # actual --with-* dispatch and fails if a flag is neither a key of OVERLAY_SERVICE above nor listed
-# here — the same convention backend/tests/unit/test_opentr_fresh_aux_isolation.py uses for --fresh
+# here — the same convention backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py uses for --fresh
 # isolation, adopted so a newly-added opentr.sh overlay can't silently go unhandled here the way
 # --with-llm-test once went unhandled there (see that test's docstring / root CLAUDE.md).
 declare -A EXEMPT_WITH_FLAGS=(
@@ -362,7 +362,7 @@ trap teardown_overlays EXIT
 
 # LLDAP ships one bootstrap account (`admin`). The e2e suite authenticates as `ldap-admin`
 # and `ldap-user`, which EXIST in the seed data but whose passwords must be set after the
-# server starts — backend/tests/AUTH_TEST_SETUP.md documents the two commands, and until now
+# server starts — backend/tests/notes/AUTH_TEST_SETUP.md documents the two commands, and until now
 # nothing ran them. So `--full` enabled LDAP, exported RUN_AUTH_E2E, ran the tests, and they
 # failed on a bind the fixture had never been prepared for.
 #
@@ -474,7 +474,7 @@ seed_ldap_fixture_users() {
     else
         echo -e "${YELLOW}==>${NC} could not seed LDAP fixture passwords in $container —" \
             "the LDAP e2e cases will fail on the bind; see" \
-            "backend/tests/AUTH_TEST_SETUP.md" >&2
+            "backend/tests/notes/AUTH_TEST_SETUP.md" >&2
         printf '%s' "$err" >&2
     fi
 }

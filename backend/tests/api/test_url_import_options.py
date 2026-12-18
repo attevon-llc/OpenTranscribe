@@ -16,7 +16,7 @@ import app.api.endpoints.files.url_processing as url_processing
 import app.api.endpoints.files.url_request as url_request
 import app.api.endpoints.files.url_video_import as url_video_import
 from app.models.media import MediaFile
-from tests.helpers import media_file_count
+from tests.fixtures.helpers import media_file_count
 
 URL = "https://vimeo.com/123456"
 

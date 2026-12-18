@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from app.services.summaries import file_summary_queries as fq
 from app.services.summaries import summary_prompt_queries as pq
 from app.services.summaries import topic_suggestion_queries as tq
-from tests.db_session_support import add_user
+from tests.fixtures.db_session_support import add_user
 
 pytestmark = pytest.mark.unit
 

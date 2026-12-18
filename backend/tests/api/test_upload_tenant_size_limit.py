@@ -15,7 +15,7 @@ from fastapi import status
 
 from app.services.organizations.tenant_limits import TenantUploadLimits
 from app.services.organizations.tenant_limits import set_upload_limits_resolver
-from tests.state_resets import reset_resolvers
+from tests.fixtures.state_resets import reset_resolvers
 
 
 @pytest.fixture(autouse=True)

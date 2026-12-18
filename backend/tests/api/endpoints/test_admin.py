@@ -7,7 +7,7 @@ from fastapi import status
 
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from tests.user_owned_rows import seed_owned_rows
+from tests.fixtures.user_owned_rows import seed_owned_rows
 
 
 @pytest.fixture(autouse=True)
@@ -227,7 +227,7 @@ def test_admin_can_delete_an_admin_who_quarantined_someone_elses_file(
     """
     from app.models.media import MediaFile
     from app.models.user import User
-    from tests.user_owned_rows import make_media_file
+    from tests.fixtures.user_owned_rows import make_media_file
 
     victim_file = make_media_file(db_session, int(normal_user.id))
     victim_file.is_quarantined = True

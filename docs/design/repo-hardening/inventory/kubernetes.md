@@ -339,8 +339,7 @@ Under `deploy/helm/opentranscribe/`:
 | `templates/frontend-deployment.yaml`, `frontend-service.yaml` | Row 19 |
 | `templates/flower-deployment.yaml`, `flower-service.yaml` | Row 20 |
 | `templates/docs-deployment.yaml`, `docs-service.yaml` | Row 21 |
-| `templates/tests/test-api-ready.yaml` | `helm test`: `http_probe.py` against `http://backend:8080/health/ready`, backend image |
-| `templates/tests/test-frontend.yaml` | `helm test`: the same probe against `http://frontend:8080/`, which proxies `/health` to the API |
+| `templates/tests/test-http-probes.yaml` | `helm test`: one pod per endpoint running `http_probe.py` from the backend image, against `http://backend:8080/health/ready` and `http://frontend:8080/` (which proxies `/health` to the API) |
 
 ## 7. The nine questions
 

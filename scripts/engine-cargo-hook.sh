@@ -4,11 +4,21 @@
 # The one entry point for the pre-commit hooks `engine-*` and for .github/workflows/engine.yml,
 # so a hook, CI and a human run the same command. Each arm is one of the Rust gates:
 #
-#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|kernels|fixtures|all
+#     scripts/engine-cargo-hook.sh fmt|clippy|check|patched|test|doc|deny|shear|kernels|fixtures|all
 #
 #   fmt     cargo fmt --all -- --check
 #   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings, then the same on every
 #           feature leg below
+#   check   the builds that ship, warnings denied: cargo clippy --locked -- -D warnings WITHOUT
+#           --all-targets, over the workspace, every feature leg below, then every package alone.
+#           `clippy` builds the tests too, and a dev-dependency turns features on (`test-fakes`,
+#           `test-support`) that keep code alive which is dead in the build an image ships; a
+#           package built alone also gets fewer features on its dependencies than the workspace
+#           build gives them. Dead code and unused imports of those builds fail here.
+#   patched the same lints on the features that only build against the patched upstream crates
+#           (`parakeet`, `int8-whisper`, `stream-priority`: PATCHED_LEGS), through
+#           `cargo xtask patched clippy`, with and without --all-targets. These are the feature
+#           sets the CUDA images build; no other arm compiles them.
 #   test    cargo test --workspace --locked, then two crates with `kernels` on, with
 #           OT_ENGINE_TEST_FFMPEG = the pinned FFmpeg's `test` profile (scripts/engine-test-ffmpeg.sh
 #           builds it through the engine Dockerfile on first use; needs Docker)
@@ -36,8 +46,9 @@
 #
 # The legs are the sets the images build (engine/docker/Dockerfile ENGINE_FEATURES, expanded
 # through ot-engine-server/Cargo.toml's `cuda-rtx30`, `cuda` and `cpu`) with `kernels` added where
-# an image carries CUDA, minus `parakeet`: scriptrs needs the U1 patch (`cargo xtask upstream
-# vendor`), which a gate run does not apply. Update a leg when those feature lists change.
+# an image carries CUDA, minus what needs a patched upstream crate (`parakeet`: scriptrs U1;
+# `int8-whisper`: cudakit U14; `stream-priority`: speakrs U22): those build only through
+# `cargo xtask patched`, which the `patched` arm runs. Update a leg when those lists change.
 #
 #   cuda-rtx30,cpu   the default image
 #   cuda             the portable CUDA image
@@ -60,7 +71,7 @@ case "${1:-}" in
     -h | --help | help)
         usage; exit 0
         ;;
-    fmt | clippy | test | doc | deny | shear | kernels | fixtures | all) gate="$1" ;;
+    fmt | clippy | check | patched | test | doc | deny | shear | kernels | fixtures | all) gate="$1" ;;
     *)
         usage >&2; exit 2
         ;;
@@ -99,6 +110,42 @@ clippy_leg() { cargo clippy "$@" --all-targets --locked -- -D warnings; }
 run_clippy() {
     cargo clippy --workspace --all-targets --locked -- -D warnings
     each_leg clippy_leg
+}
+
+# The legs that need engine/upstream/patches (header): what the CUDA images build
+# (ot-engine-server's `cuda-image`), plus the Parakeet backend of ot-engine-asr alone.
+PATCHED_LEGS=(
+    "-p ot-engine-asr --features parakeet"
+    "-p ot-engine-server --features cuda-rtx30,cpu"
+    "-p ot-engine-server --features cuda"
+)
+
+shipped_leg() { cargo clippy "$@" --locked -- -D warnings; }
+
+# Every workspace member, one per line.
+workspace_packages() {
+    cargo tree --workspace --depth 0 --prefix none --locked | awk 'NF { print $1 }' | sort -u
+}
+
+run_check() {
+    local pkg
+    shipped_leg --workspace
+    each_leg shipped_leg
+    while read -r pkg; do
+        echo "== package alone: $pkg" >&2
+        shipped_leg -p "$pkg"
+    done < <(workspace_packages)
+}
+
+run_patched() {
+    local leg
+    local -a args
+    for leg in "${PATCHED_LEGS[@]}"; do
+        read -ra args <<<"$leg"
+        echo "== patched leg: $leg" >&2
+        cargo --locked xtask patched clippy "${args[@]}" -- -D warnings
+        cargo --locked xtask patched clippy "${args[@]}" --all-targets -- -D warnings
+    done
 }
 
 # The media tests make their fixtures with the pinned FFmpeg's `test` profile (lavfi device and
@@ -161,6 +208,8 @@ run_fixtures() { cargo --locked xtask fixtures check; }
 case "$gate" in
     fmt) run_fmt ;;
     clippy) run_clippy ;;
+    check) run_check ;;
+    patched) run_patched ;;
     test) run_test ;;
     doc) run_doc ;;
     deny) run_deny ;;
@@ -170,6 +219,8 @@ case "$gate" in
     all)
         run_fmt
         run_clippy
+        run_check
+        run_patched
         run_test
         run_doc
         run_deny

@@ -318,7 +318,7 @@ def update_speaker(
     (profile embeddings, OpenSearch updates, cross-media matching) happens in a
     background Celery task. A WebSocket notification is sent when processing completes.
     """
-    from app.tasks.speaker_tasks import process_speaker_update_background
+    from app.tasks.speakers.speaker_update_task import process_speaker_update_background
 
     speaker = require_speaker_access(
         db,

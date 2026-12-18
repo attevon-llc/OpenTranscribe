@@ -29,19 +29,18 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
-from app.core.tenancy import _Unscoped
-from app.models.media import MediaFile
-from app.models.speaker import Speaker
-from app.services.access.permission_service import file_ids_in_scope
-from app.services.holds.hold_guard import held_file_ids
 from app.services.holds.hold_guard import unheld_file_ids
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
+from app.services.speakers.speaker_lookup_queries import file_uuids_by_id
+from app.services.speakers.speaker_profile_rename_queries import (
+    held_member_count as held_member_count,
+)
+from app.services.speakers.speaker_profile_rename_queries import profile_members_on_files
 from app.utils.speaker_identity_source import hides_link
 from app.utils.speaker_identity_source import record_profile_rename
 
@@ -100,19 +99,9 @@ def apply_profile_name_to_speakers(
         profile has no members — distinct from "no such profile", which the caller
         decides.
     """
-    linked_query = db.query(Speaker).filter(
-        Speaker.profile_id == profile_id,
-        Speaker.media_file_id.in_(unheld_file_ids()),
+    linked_speakers = profile_members_on_files(
+        db, profile_id, restrict_to_user_id, organization_id, unheld_file_ids()
     )
-    if restrict_to_user_id is not None:
-        linked_query = linked_query.filter(Speaker.user_id == restrict_to_user_id)
-    # A speaker's tenant is its FILE's: the pipeline never stamps ``Speaker.organization_id``.
-    # ``None`` = personal (files with no organization), an int = that organization's files.
-    if not isinstance(organization_id, _Unscoped):
-        linked_query = linked_query.filter(
-            Speaker.media_file_id.in_(file_ids_in_scope(organization_id))
-        )
-    linked_speakers = linked_query.all()
     # A link a voiceprint made is not a link while its file's voiceprints are off (#1280): the
     # speaker is not a member of this profile as far as anyone can see, so the rename does not
     # reach it. Pushing the profile's name into it would leave a name only the hidden link
@@ -130,12 +119,7 @@ def apply_profile_name_to_speakers(
     file_uuids: dict[int, str] = {}
     media_file_ids = {int(s.media_file_id) for s in linked_speakers if s.media_file_id}
     if media_file_ids:
-        file_uuids = {
-            int(row[0]): str(row[1])
-            for row in db.query(MediaFile.id, MediaFile.uuid).filter(
-                MediaFile.id.in_(media_file_ids)
-            )
-        }
+        file_uuids = file_uuids_by_id(db, media_file_ids)
 
     renames: list[tuple[str, str]] = []
     for speaker in linked_speakers:
@@ -150,16 +134,3 @@ def apply_profile_name_to_speakers(
         f"Applied profile {profile_id} name '{new_name}' to {len(linked_speakers)} speaker(s)"
     )
     return renames
-
-
-def held_member_count(db: Session, profile_id: int) -> int:
-    """How many of the profile's member speakers are on a held file (and so keep their name)."""
-    return int(
-        db.query(func.count(Speaker.id))
-        .filter(
-            Speaker.profile_id == profile_id,
-            Speaker.media_file_id.in_(held_file_ids()),
-        )
-        .scalar()
-        or 0
-    )

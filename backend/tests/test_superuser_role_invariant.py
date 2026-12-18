@@ -65,7 +65,7 @@ def test_create_user_derives_is_superuser(db_session, role, expected_superuser):
     import uuid
 
     from app.api.endpoints.accounts.users import create_user
-    from app.schemas.user import UserCreate
+    from app.auth.user_create import UserCreate
 
     uid = str(uuid.uuid4())[:8]
     # Client tries to set is_superuser=True regardless of role — must be ignored.
@@ -87,7 +87,7 @@ def test_create_user_rejects_invalid_role(db_session):
     from fastapi import HTTPException
 
     from app.api.endpoints.accounts.users import create_user
-    from app.schemas.user import UserCreate
+    from app.auth.user_create import UserCreate
 
     uid = str(uuid.uuid4())[:8]
     payload = UserCreate(

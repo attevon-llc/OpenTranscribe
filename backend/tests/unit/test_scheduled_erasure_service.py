@@ -87,7 +87,7 @@ def test_a_failed_ledger_write_leaves_no_event_behind(
     db_session, admin_user, normal_user, org, monkeypatch
 ):
     """The event is staged in the ledger write's own transaction, so a failed write takes it too."""
-    from app.services.privacy import erasure_ledger_service as ledger
+    from app.services.privacy import ledger
 
     org_id = org.id
     count_sql = text(

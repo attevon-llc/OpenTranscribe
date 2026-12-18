@@ -25,10 +25,10 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.auth.audit import AuditOutcome
 from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import TENANT_SCOPE_PERSONAL
 from app.auth.audit_events import AuditEventType
+from app.auth.audit_events import AuditOutcome
 from app.core.constants.privacy import DEFAULT_GDPR_ORG_ERASURE_DELAY_HOURS
 from app.core.constants.privacy import GDPR_ORG_ERASURE_DELAY_HOURS_KEY
 from app.core.constants.privacy import GDPR_ORG_MEMBER_ERASURE_DELAY_HOURS_KEY
@@ -38,8 +38,10 @@ from app.core.constants.privacy import MIN_GDPR_ORG_ERASURE_DELAY_HOURS
 from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User
 from app.services.audit import audit_outbox
-from app.services.privacy import erasure_ledger_service as ledger
 from app.services.privacy import erasure_notifications as notices
+from app.services.privacy import ledger
+from app.services.privacy import ledger_queries
+from app.services.privacy import scheduled_erasure_queries as queries
 from app.services.system.system_settings_service import get_setting
 from app.utils.uuid7 import uuid7
 
@@ -52,7 +54,7 @@ logger = logging.getLogger(__name__)
 MAX_DUE_PER_RUN = 50
 
 #: The scopes an organization admin may schedule, list and cancel.
-ORG_SUBJECT_TYPES = ("org_member", "organization")
+ORG_SUBJECT_TYPES = queries.ORG_SUBJECT_TYPES
 
 
 class ScheduledErasureError(Exception):
@@ -108,47 +110,19 @@ def open_request(
     db: Session, subject_type: str, user_id: int | None, organization_id: int | None
 ) -> ErasureLedgerEntry | None:
     """The open scheduled erasure of this subject, if any (the v464 unique index's key)."""
-    query = db.query(ErasureLedgerEntry).filter(
-        ErasureLedgerEntry.subject_type == subject_type,
-        ErasureLedgerEntry.status == "deferred",
-        ErasureLedgerEntry.deferred_reason == "grace_period",
-    )
-    for column, value in (
-        (ErasureLedgerEntry.subject_user_id, user_id),
-        (ErasureLedgerEntry.subject_organization_id, organization_id),
-    ):
-        query = query.filter(column.is_(None) if value is None else column == value)
-    return query.first()
+    return queries.open_request(db, subject_type, user_id, organization_id)
 
 
 def open_entries_for_organization(db: Session, organization_id: int) -> list[ErasureLedgerEntry]:
     """An organization's open scheduled erasures (its members' and its own), soonest first."""
-    return (
-        db.query(ErasureLedgerEntry)
-        .filter(
-            ErasureLedgerEntry.subject_type.in_(ORG_SUBJECT_TYPES),
-            ErasureLedgerEntry.subject_organization_id == organization_id,
-            ErasureLedgerEntry.status == "deferred",
-            ErasureLedgerEntry.deferred_reason == "grace_period",
-        )
-        .order_by(ErasureLedgerEntry.scheduled_for.asc(), ErasureLedgerEntry.id.asc())
-        .all()
-    )
+    return queries.open_entries_for_organization(db, organization_id)
 
 
 def find_organization_entry(
     db: Session, organization_id: int, ledger_uuid: uuid_pkg.UUID
 ) -> ErasureLedgerEntry | None:
     """A scheduled erasure of this organization (or one of its members) by uuid, else None."""
-    return (
-        db.query(ErasureLedgerEntry)
-        .filter(
-            ErasureLedgerEntry.uuid == ledger_uuid,
-            ErasureLedgerEntry.subject_type.in_(ORG_SUBJECT_TYPES),
-            ErasureLedgerEntry.subject_organization_id == organization_id,
-        )
-        .first()
-    )
+    return queries.find_organization_entry(db, organization_id, ledger_uuid)
 
 
 def member_of_organization(db: Session, organization_id: int, user_uuid: str) -> User:
@@ -157,20 +131,10 @@ def member_of_organization(db: Session, organization_id: int, user_uuid: str) ->
     Raises:
         ScheduledErasureError: ``user_not_found`` or ``not_a_member``.
     """
-    from app.models.organization import OrganizationMembership
-
-    user = db.query(User).filter(User.uuid == user_uuid).first()
+    user = queries.user_by_uuid(db, user_uuid)
     if user is None:
         raise ScheduledErasureError("user_not_found", "User not found")
-    membership = (
-        db.query(OrganizationMembership.user_id)
-        .filter(
-            OrganizationMembership.organization_id == organization_id,
-            OrganizationMembership.user_id == user.id,
-        )
-        .first()
-    )
-    if membership is None:
+    if not queries.is_organization_member(db, organization_id, user.id):
         raise ScheduledErasureError("not_a_member", "User is not a member of your organization")
     return user
 
@@ -183,20 +147,10 @@ def requester_names(
     Only for requesters who are still members of this organization: the ledger keeps no names,
     and an organization admin must not learn another tenant's labels through this list.
     """
-    from app.models.organization import OrganizationMembership
-
     actor_ids = {int(e.actor_user_id) for e in entries if e.actor_user_id is not None}
     if not actor_ids:
         return {}
-    rows = (
-        db.query(User.id, User.full_name, User.email)
-        .join(OrganizationMembership, OrganizationMembership.user_id == User.id)
-        .filter(
-            OrganizationMembership.organization_id == organization_id,
-            User.id.in_(actor_ids),
-        )
-        .all()
-    )
+    rows = queries.member_names(db, organization_id, actor_ids)
     return {int(r.id): str(r.full_name or r.email) for r in rows}
 
 
@@ -210,8 +164,6 @@ def schedule_for_organization(
     client: dict[str, Any] | None = None,
 ) -> ErasureLedgerEntry:
     """An organization admin's request: :func:`schedule` with the configured delay."""
-    from app.models.organization import Organization
-
     return schedule(
         db,
         subject_type=subject_type,
@@ -219,7 +171,7 @@ def schedule_for_organization(
         actor_kind="org_admin",
         delay=delay_for(db, subject_type),
         subject_user=subject_user,
-        organization=db.get(Organization, organization_id),
+        organization=queries.get_organization(db, organization_id),
         client=client,
     )
 
@@ -430,24 +382,11 @@ def _would_remove_last_super_admin(db: Session, user_id: int) -> bool:
     erasure is already ``pending`` no longer counts as remaining: their account may still exist
     while the destroy runs, which is exactly when a concurrent execution would otherwise see them.
     """
-    active = (
-        db.query(User.id)
-        .filter(User.role == "super_admin", User.is_active.is_(True))
-        .order_by(User.id)
-        .with_for_update()
-        .all()
-    )
+    active = queries.lock_active_super_admin_ids(db)
     active_ids = {int(r[0]) for r in active}
     if user_id not in active_ids:
         return False
-    being_erased = {
-        int(r[0])
-        for r in db.query(ErasureLedgerEntry.subject_user_id).filter(
-            ErasureLedgerEntry.subject_type == "user",
-            ErasureLedgerEntry.status == "pending",
-            ErasureLedgerEntry.subject_user_id.in_(active_ids),
-        )
-    }
+    being_erased = queries.user_ids_being_erased(db, active_ids)
     return not (active_ids - {user_id} - being_erased)
 
 
@@ -457,7 +396,7 @@ def _execute_one(db: Session, entry_id: int, now: datetime) -> bool:
     The row lock serialises the hourly tick and the daily sweep: a second executor waits, then
     sees ``pending`` and leaves it.
     """
-    entry = db.get(ErasureLedgerEntry, entry_id, with_for_update=True)
+    entry = queries.lock_entry(db, entry_id)
     if (
         entry is None
         or entry.status != "deferred"
@@ -503,13 +442,15 @@ def execute_due_requests(
     """Run every scheduled erasure whose time has come. One session per entry.
 
     A failure on one entry is counted and logged by id; the next tick finds it ``pending`` and the
-    ordinary retry path (``erasure_ledger_service.open_entries``) finishes it.
+    ordinary retry path (``ledger_queries.open_entries``) finishes it.
     """
     from app.db.session_utils import session_scope
 
     current = now or datetime.now(UTC)
     with session_scope() as db:
-        due_ids = [int(e.id) for e in ledger.due_grace_entries(db, limit=limit, now=current)]
+        due_ids = [
+            int(e.id) for e in ledger_queries.due_grace_entries(db, limit=limit, now=current)
+        ]
     executed = failures = 0
     for entry_id in due_ids:
         try:

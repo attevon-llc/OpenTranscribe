@@ -18,9 +18,9 @@ from sqlalchemy.orm import Session
 from app.models.media import MediaFile
 from app.models.prompt import SummaryPrompt
 from app.models.prompt import prompt_text_sha256
-from app.services.summaries.prompt_manager import usable_prompt_by_uuid
 from app.services.summaries.summary_prompt_queries import collection_default_prompt_uuid
 from app.services.summaries.summary_prompt_queries import prompt_text_digest_by_uuid
+from app.services.summaries.summary_prompt_queries import usable_prompt_uuids
 
 
 def template_stamp(prompt: SummaryPrompt) -> dict[str, str | None]:
@@ -88,12 +88,14 @@ def template_for_redispatch(db: Session, media_file: MediaFile) -> str | None:
 
     Call it BEFORE anything clears ``summary_data`` (a retry resets the summary first).
     """
-    owner_id = int(media_file.user_id)
-    for candidate in (
-        stamped_template_uuid(media_file.summary_data),
-        recorded_template_uuid(media_file.processing_provenance),
-        collection_default_prompt_uuid(db, int(media_file.id)),
-    ):
-        if candidate and usable_prompt_by_uuid(db, candidate, owner_id) is not None:
-            return candidate
-    return None
+    candidates = [
+        c
+        for c in (
+            stamped_template_uuid(media_file.summary_data),
+            recorded_template_uuid(media_file.processing_provenance),
+            collection_default_prompt_uuid(db, int(media_file.id)),
+        )
+        if c
+    ]
+    usable = usable_prompt_uuids(db, candidates, int(media_file.user_id))
+    return next((c for c in candidates if str(c) in usable), None)

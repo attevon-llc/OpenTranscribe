@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from app.auth import password_blocklist
+from app.auth.password_history import check_password_history
 from app.auth.password_policy import password_policy
 from app.auth.password_policy import validate_password
 from app.core.config import settings
@@ -182,13 +183,12 @@ class TestPartialHistoryDegradationLevel:
                 raise ValueError("cannot parse")
             return False
 
-        with caplog.at_level(logging.DEBUG, logger="app.auth.password_policy"):
+        with caplog.at_level(logging.DEBUG, logger="app.auth.password_history"):
             assert (
-                password_policy.check_password_history(
-                    new_password_hash="",
+                check_password_history(
+                    plain_password="x",
                     password_history=["readable", "unreadable"],
                     verify_func=verify,
-                    plain_password="x",
                 )
                 is True
             )

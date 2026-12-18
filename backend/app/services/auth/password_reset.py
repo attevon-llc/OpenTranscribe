@@ -26,6 +26,10 @@ from app.core.exceptions import EmailTransientError
 from app.core.security import get_password_hash
 from app.models.password_reset import PasswordResetToken
 from app.models.user import User
+from app.services.accounts.user_queries import get_user_by_id
+from app.services.auth.auth_token_queries import count_reset_tokens_since
+from app.services.auth.auth_token_queries import find_live_reset_token
+from app.services.auth.auth_token_queries import retire_other_reset_tokens
 from app.services.auth.email_service import EmailDeliveryError
 from app.services.auth.email_service import email_service
 
@@ -111,7 +115,7 @@ def deliver_password_reset(
     Raises:
         EmailTransientError: The send failed transiently and attempts remain.
     """
-    user = db.query(User).filter(User.id == user_id).first() if user_id is not None else None
+    user = get_user_by_id(db, user_id) if user_id is not None else None
 
     if not user or user.auth_type != AUTH_TYPE_LOCAL:
         logger.debug("Password reset requested for non-existent or non-local user")
@@ -130,14 +134,7 @@ def deliver_password_reset(
 
     # Rate limit: max tokens per hour per user
     cutoff = datetime.now(UTC) - timedelta(hours=1)
-    recent_count = (
-        db.query(PasswordResetToken)
-        .filter(
-            PasswordResetToken.user_id == user.id,
-            PasswordResetToken.created_at > cutoff,
-        )
-        .count()
-    )
+    recent_count = count_reset_tokens_since(db, int(user.id), cutoff)
 
     if recent_count >= MAX_TOKENS_PER_HOUR:
         logger.warning(f"Password reset rate limit reached for user {user.id}")
@@ -214,18 +211,10 @@ def reset_token_owner(db: Session, raw_token: str) -> User | None:
     if not raw_token:
         return None
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
-    record = (
-        db.query(PasswordResetToken)
-        .filter(
-            PasswordResetToken.token_hash == token_hash,
-            PasswordResetToken.used_at.is_(None),
-            PasswordResetToken.expires_at > datetime.now(UTC),
-        )
-        .first()
-    )
+    record = find_live_reset_token(db, token_hash, datetime.now(UTC))
     if record is None:
         return None
-    return db.query(User).filter(User.id == record.user_id).first()
+    return get_user_by_id(db, int(record.user_id))
 
 
 def confirm_password_reset(
@@ -246,21 +235,13 @@ def confirm_password_reset(
     """
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
 
-    record = (
-        db.query(PasswordResetToken)
-        .filter(
-            PasswordResetToken.token_hash == token_hash,
-            PasswordResetToken.used_at.is_(None),
-            PasswordResetToken.expires_at > datetime.now(UTC),
-        )
-        .first()
-    )
+    record = find_live_reset_token(db, token_hash, datetime.now(UTC))
 
     if not record:
         _audit_reset_complete(AuditOutcome.FAILURE, "INVALID_OR_EXPIRED_TOKEN", ip_address)
         return False, ["Invalid or expired reset token"]
 
-    user = db.query(User).filter(User.id == record.user_id).first()
+    user = get_user_by_id(db, int(record.user_id))
     if not user:
         _audit_reset_complete(AuditOutcome.FAILURE, "INVALID_OR_EXPIRED_TOKEN", ip_address)
         return False, ["Invalid or expired reset token"]
@@ -300,11 +281,7 @@ def confirm_password_reset(
 
     # Mark token as used and invalidate other tokens for this user
     record.used_at = datetime.now(UTC)
-    db.query(PasswordResetToken).filter(
-        PasswordResetToken.user_id == user.id,
-        PasswordResetToken.id != record.id,
-        PasswordResetToken.used_at.is_(None),
-    ).update({"used_at": datetime.now(UTC)})
+    retire_other_reset_tokens(db, int(user.id), int(record.id), datetime.now(UTC))
 
     # Invalidate all existing sessions (FedRAMP AC-12).
     #

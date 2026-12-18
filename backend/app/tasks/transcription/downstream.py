@@ -12,7 +12,9 @@ from app.core.enums import LLMTask
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.db.session_utils import session_scope
-from app.models.media import MediaFile
+from app.services.files.file_route_queries import get_file_by_public_uuid
+from app.services.transcription.pipeline_run_queries import file_owner_id
+from app.services.transcription.pipeline_run_queries import file_owner_id_by_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +35,7 @@ def _dispatch_automatic_summary(
     from app.tasks.summaries.summarization import summarize_transcript_task
 
     with session_scope() as db:
-        media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+        media_file = get_file_by_public_uuid(db, file_uuid)
         if not media_file:
             logger.warning(f"File {file_uuid} not found for summary dispatch")
             return PostProcessingState.SKIPPED
@@ -85,7 +87,7 @@ def _owner_llm_configured(file_id: int, task: LLMTask) -> bool:
 
     try:
         with session_scope() as db:
-            owner = db.query(MediaFile.user_id).filter(MediaFile.id == file_id).scalar()
+            owner = file_owner_id(db, file_id)
             return owner is not None and LLMService.is_configured_for_user(
                 db, int(owner), task=task
             )
@@ -99,7 +101,7 @@ def _auto_topic_extraction_enabled(file_uuid: str) -> bool:
     from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
 
     with session_scope() as db:
-        owner = db.query(MediaFile.user_id).filter(MediaFile.uuid == file_uuid).scalar()
+        owner = file_owner_id_by_uuid(db, file_uuid)
         if owner is None:
             return True
         enabled = resolve_auto_llm_flags(db, int(owner)).topic_extraction
@@ -205,10 +207,9 @@ def trigger_automatic_summarization(
         if tasks_to_run is not None and _clustering_stages & set(tasks_to_run):
             try:
                 from app.db.session_utils import session_scope
-                from app.models.media import MediaFile
 
                 with session_scope() as _db:
-                    _mf = _db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+                    _mf = get_file_by_public_uuid(_db, file_uuid)
                     if not _mf:
                         logger.warning(f"File {file_uuid} not found for clustering dispatch")
                     else:

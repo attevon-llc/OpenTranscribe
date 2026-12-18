@@ -67,7 +67,7 @@ def _router(fail_on_write: int | None = None) -> OsRouter:
 def stubbed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(builder, "refuse_existing", lambda *_a: None)
     monkeypatch.setattr(builder, "claim_blocks", lambda _e, counts: dict.fromkeys(counts, 100))
-    monkeypatch.setattr(builder, "analyze", lambda *_a: None)
+    monkeypatch.setattr(builder, "analyze_tables", lambda *_a: None)
     monkeypatch.setattr(builder, "migration_head", lambda _e: "head")
     monkeypatch.setattr(builder.media_objects, "materialize", lambda *_a: None)
 

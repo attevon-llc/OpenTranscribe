@@ -55,9 +55,9 @@ from app.auth.audit_events import AuditEventType
 from app.auth.session import InMemoryStore
 from app.auth.token_service import USER_REVOCATION_EPOCH_PREFIX
 from app.auth.token_service import TokenService
+from app.auth.token_verify import verify_token
 from app.core.config import settings
 from app.core.exceptions import InvalidInputError
-from app.core.security import verify_token
 from app.models.refresh_token import RefreshToken
 from app.services.accounts import account_security_service
 

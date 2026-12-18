@@ -16,6 +16,7 @@ import pytest
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import purge
+from app.services.privacy import purge_scope
 from app.services.privacy.policy import clear_write_backstop_cache
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
@@ -98,7 +99,7 @@ def _index_with(index, normal_user, world):
 def _run(db_session, scope):
     return purge.run_purge_pass(
         scope,
-        [purge.VOICEPRINTS],
+        [purge_scope.VOICEPRINTS],
         session_factory=lambda: cast("Session", _KeepOpen(db_session)),
         reindex=lambda files: 0,
     )
@@ -110,7 +111,7 @@ def test_file_purge_removes_its_voiceprints_and_recomputes_the_profile(
     index = _index_with(FakeOpenSearch(), normal_user, world)
     _wire(monkeypatch, speaker_os_seams, index)
 
-    result = _run(db_session, purge.PurgeScope(kind="files", file_ids=(world["file_a"].id,)))
+    result = _run(db_session, purge_scope.PurgeScope(kind="files", file_ids=(world["file_a"].id,)))
 
     survivors = index.ids()
     assert str(world["sa"].uuid) not in survivors
@@ -144,7 +145,7 @@ def test_the_residual_check_fails_when_a_voiceprint_remains(
     index = _index_with(_StuckIndex(), normal_user, world)
     _wire(monkeypatch, speaker_os_seams, index)
 
-    result = _run(db_session, purge.PurgeScope(kind="files", file_ids=(world["file_a"].id,)))
+    result = _run(db_session, purge_scope.PurgeScope(kind="files", file_ids=(world["file_a"].id,)))
 
     residual = result.residual()
     assert not residual.ok
@@ -163,7 +164,7 @@ def test_a_file_purge_leaves_other_files_speakers_alone(
     world["sb"].suggestion_source = "voice_match"
     db_session.commit()
 
-    _run(db_session, purge.PurgeScope(kind="files", file_ids=(world["file_a"].id,)))
+    _run(db_session, purge_scope.PurgeScope(kind="files", file_ids=(world["file_a"].id,)))
 
     sb = db_session.query(Speaker).filter_by(id=world["sb"].id).one()
     assert sb.suggestion_source == "voice_match"  # another file's voice suggestion survives
@@ -185,7 +186,7 @@ def test_a_direct_file_pass_leaves_a_protected_files_voiceprints(
     world["sa"].suggestion_source = "voice_match"
     db_session.commit()
 
-    result = _run(db_session, purge.PurgeScope(kind="files", file_ids=(world["file_a"].id,)))
+    result = _run(db_session, purge_scope.PurgeScope(kind="files", file_ids=(world["file_a"].id,)))
 
     survivors = index.ids()
     assert str(world["sa"].uuid) in survivors

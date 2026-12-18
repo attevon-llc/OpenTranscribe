@@ -112,15 +112,14 @@ def sweep(
         with factory() as db:
             pending = aq.pending_assemblies(db, list(chunk))
         report.examined += len(pending)
+        queued_ids: list[int] = []
         for owed in pending:
             if not _due(owed, cutoff):
                 continue
             if report.queued >= max_queued:
-                return report
+                break
             try:
                 assemble(str(owed.session_uuid))
-                with factory() as db:
-                    aq.merge_archive(db, owed.session_id, {QUEUED_AT: now.isoformat()})
             except (
                 Exception
             ):  # boundary: one session never stops the sweep; the next tick retries it
@@ -129,6 +128,24 @@ def sweep(
                     "Queueing the assembly of live session %s failed", owed.session_uuid
                 )
                 continue
+            queued_ids.append(owed.session_id)
             report.queued += 1
             logger.warning("Queued the assembly of live session %s again", owed.session_uuid)
+        _remember_queued(factory, queued_ids, now, report)
+        if report.queued >= max_queued:
+            break
     return report
+
+
+def _remember_queued(
+    factory: SessionFactory, session_ids: list[int], now: datetime, report: RedispatchReport
+) -> None:
+    """Stamp the sessions just queued, in one statement; a failed stamp only means a repeat next tick."""
+    if not session_ids:
+        return
+    try:
+        with factory() as db:
+            aq.merge_archive_many(db, session_ids, {QUEUED_AT: now.isoformat()})
+    except Exception:  # boundary: the assemblies are queued, and queueing again is safe
+        report.failed += len(session_ids)
+        logger.exception("Stamping %d queued assemblies failed", len(session_ids))

@@ -386,7 +386,7 @@ def _complete_saml_sls(
                     revocation_failed = True
         access_value = get_access_token_from_cookie(request)
         if access_value:
-            from app.core.security import verify_token
+            from app.auth.token_verify import verify_token
 
             try:
                 access_payload = verify_token(access_value, expected_type=None)

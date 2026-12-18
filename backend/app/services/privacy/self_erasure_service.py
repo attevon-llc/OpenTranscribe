@@ -29,6 +29,7 @@ from app.core.constants.privacy import MAX_GDPR_SELF_ERASURE_GRACE_DAYS
 from app.core.env import is_truthy
 from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User
+from app.services.privacy import scheduled_erasure_queries as queries
 from app.services.privacy import scheduled_erasure_service as scheduled
 from app.services.system.system_settings_service import get_setting
 
@@ -65,22 +66,13 @@ def grace_days(db: Session) -> int:
 def get_last_blocked_request(db: Session, user_id: int) -> ErasureLedgerEntry | None:
     """The caller's most recent self-service request, if the system closed it without erasing.
 
-    A blocked request (``erasure_ledger_service.block_request``) is ``cancelled`` with no
+    A blocked request (``ledger.block_request``) is ``cancelled`` with no
     ``cancelled_at``; the subject's own cancellation stamps it. The reason cannot be stored on
     the row (``deferred_reason`` is CHECK-limited and widening that needs a migration), and
     ``block_request`` is called for exactly one reason today, the last super administrator.
     Only the LATEST row counts: a newer request, cancellation or erasure hides an older block.
     """
-    latest = (
-        db.query(ErasureLedgerEntry)
-        .filter(
-            ErasureLedgerEntry.subject_type == "user",
-            ErasureLedgerEntry.subject_user_id == user_id,
-            ErasureLedgerEntry.actor_kind == "data_subject",
-        )
-        .order_by(ErasureLedgerEntry.requested_at.desc(), ErasureLedgerEntry.id.desc())
-        .first()
-    )
+    latest = queries.latest_self_request(db, user_id)
     if latest is None or latest.status != "cancelled" or latest.cancelled_at is not None:
         return None
     return latest
@@ -93,12 +85,7 @@ def get_open_request(db: Session, user_id: int) -> ErasureLedgerEntry | None:
 def _is_last_super_admin(db: Session, user: User) -> bool:
     if user.role != "super_admin":
         return False
-    others = (
-        db.query(User.id)
-        .filter(User.role == "super_admin", User.is_active.is_(True), User.id != user.id)
-        .first()
-    )
-    return others is None
+    return not queries.other_active_super_admin_exists(db, user.id)
 
 
 def request_self_erasure(
@@ -144,16 +131,7 @@ def cancel_self_erasure(
         SelfErasureError: ``not_found`` (also for another user's uuid), ``already_executing`` once
             the grace period is over, ``not_cancellable`` for any other state.
     """
-    entry = (
-        db.query(ErasureLedgerEntry)
-        .filter(
-            ErasureLedgerEntry.uuid == entry_uuid,
-            ErasureLedgerEntry.subject_type == "user",
-            ErasureLedgerEntry.subject_user_id == int(user.id),
-            ErasureLedgerEntry.actor_kind == "data_subject",
-        )
-        .first()
-    )
+    entry = queries.self_request_by_uuid(db, int(user.id), entry_uuid)
     if entry is None:
         raise SelfErasureError("not_found", "No such request.")
     try:

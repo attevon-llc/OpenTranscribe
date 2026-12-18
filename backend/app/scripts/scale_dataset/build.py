@@ -13,11 +13,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.scripts.scale_dataset import dataset_files as df
 from app.scripts.scale_dataset import media_objects
+from app.scripts.scale_dataset.build_queries import alembic_head
+from app.scripts.scale_dataset.build_queries import count_users_with_email
 from app.scripts.scale_dataset.bundle import SeedBundle
 from app.scripts.scale_dataset.clone_user import Context
 from app.scripts.scale_dataset.clone_user import count_ids
@@ -30,7 +31,7 @@ from app.scripts.scale_dataset.roster import RosterCollector
 from app.scripts.scale_dataset.tables import FK_ORDER
 from app.scripts.scale_dataset.writers_os import OsRouter
 from app.scripts.scale_dataset.writers_pg import PgWriter
-from app.scripts.scale_dataset.writers_pg import analyze
+from app.scripts.scale_dataset.writers_pg_queries import analyze_tables
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ def make_context(
 def claim_blocks(engine: Engine, counts: dict[str, int]) -> dict[str, int]:
     """Reserve ``counts[table]`` ids per table on its sequence; returns each block's base."""
     from app.db.base import Base
-    from app.scripts.scale_dataset.pg_synthetic import _claim_ids
+    from app.scripts.scale_dataset.pg_synthetic_queries import _claim_ids
 
     bases: dict[str, int] = {}
     with engine.begin() as conn:
@@ -71,9 +72,7 @@ def claim_blocks(engine: Engine, counts: dict[str, int]) -> dict[str, int]:
 def refuse_existing(engine: Engine, dataset: str) -> None:
     """Raise unless no user of this dataset id exists yet."""
     with engine.connect() as conn:
-        found = conn.execute(
-            text('SELECT count(*) FROM "user" WHERE email = :e'), {"e": user_email(dataset, 1)}
-        ).scalar_one()
+        found = count_users_with_email(conn, user_email(dataset, 1))
     if found:
         raise DatasetExistsError(
             f"dataset {dataset!r} already exists on this stack (a build that failed part way "
@@ -84,7 +83,7 @@ def refuse_existing(engine: Engine, dataset: str) -> None:
 def migration_head(engine: Engine) -> str:
     """The alembic revision the target database is at."""
     with engine.connect() as conn:
-        return str(conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one())
+        return alembic_head(conn)
 
 
 def run_build(
@@ -127,7 +126,7 @@ def run_build(
             os_router.restore()
     if cursor.taken != counts_taken(counts):
         raise RuntimeError(f"id use {dict(cursor.taken)} differs from the planned {counts}")
-    analyze(engine, [t for t in FK_ORDER if counts.get(t)])
+    analyze_tables(engine, [t for t in FK_ORDER if counts.get(t)])
     emails = {n: user_email(ctx.dataset, n) for n in range(1, ctx.active_bots + 1)}
     groups = {
         n: (f"{ctx.dataset}-org-{(ctx.org_index(n) or 0) + 1}" if ctx.orgs else "personal")

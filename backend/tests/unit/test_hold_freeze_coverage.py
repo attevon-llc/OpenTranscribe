@@ -783,18 +783,20 @@ CLI_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     "scripts/reverify_identity_sources.py::main": (
         "services/privacy/identity_reverify.py::reverify_identity_sources",
         "services/privacy/identity_reverify.py::_clear",
-        "services/privacy/identity_reverify.py::_on_unprotected_file",
+        "services/privacy/identity_reverify_queries.py::clear_backfill_stamps",
+        "services/privacy/identity_reverify_queries.py::_on_unprotected_file",
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
     ),
     # Repoints a file's storage_path and clears its playback_path.
     "scripts/split_shared_storage_paths.py::main": (
         "scripts/split_shared_storage_paths.py::split_shared_storage_paths",
+        "scripts/split_shared_storage_paths_queries.py::repoint_unprotected",
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
     ),
     # Writes match records and name suggestions onto existing speakers.
     "scripts/batch_speaker_matching.py::batch_process_speaker_matches": (
-        "scripts/batch_speaker_matching.py::still_unprotected",
-        "scripts/batch_speaker_matching.py::_on_unprotected_file",
+        "scripts/batch_speaker_matching_queries.py::still_unprotected",
+        "scripts/batch_speaker_matching_queries.py::_on_unprotected_file",
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
     ),
     # A re-run rewrites an injected file's row and segments. Its --purge goes through
@@ -802,6 +804,7 @@ CLI_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     "scripts/corpus_injection/__main__.py::main": (
         "scripts/corpus_injection/injector.py::inject_meeting",
         "scripts/corpus_injection/injector.py::_is_protected",
+        "scripts/corpus_injection/injector_queries.py::is_protected_file",
         "services/privacy/purge_file_guard.py::protected_file_pred",
     ),
 }
@@ -828,7 +831,7 @@ CLI_EXEMPT: dict[str, str] = {
     "scripts/backfill_tenant_stamps.py": (
         "stamps organization_id on speaker_profile, speaker_collection and custom_vocabulary rows "
         "and on organization profiles' voiceprint documents: a profile's or collection's own "
-        "tenant, no file's speaker, segment or object (like tenant_backfill_task)"
+        "tenant, no file's speaker, segment or object"
     ),
     "scripts/sweep_orphan_voiceprints.py": (
         "writes no Postgres row; deletes only speaker-index documents with no speaker, profile or "

@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.core.demo_info import DEMO_LICENSE_KEY
-from app.models.media import MediaFile
 from app.models.user import User
+from app.services.auth.demo_session_queries import demo_licence_rows
 
 
 def find_demo_user(db: Session, email: str) -> User | None:
@@ -19,16 +19,8 @@ def find_demo_user(db: Session, email: str) -> User | None:
 
 def list_demo_attributions(db: Session, user_id: int) -> list[dict[str, str]]:
     """Licence and credit the seeder recorded for each file this user owns."""
-    rows = (
-        db.query(MediaFile.uuid, MediaFile.metadata_important)
-        .filter(
-            MediaFile.user_id == user_id,
-            MediaFile.metadata_important[DEMO_LICENSE_KEY].isnot(None),
-        )
-        .all()
-    )
     items = []
-    for file_uuid, meta in rows:
+    for file_uuid, meta in demo_licence_rows(db, user_id):
         lic = (meta or {}).get(DEMO_LICENSE_KEY) or {}
         items.append(
             {

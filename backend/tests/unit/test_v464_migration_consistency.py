@@ -126,7 +126,7 @@ def test_the_live_ledger_carries_the_new_index_and_not_the_old_one(db_session):
 
 def _ledger_row(db_session, **subject):
     """The open grace-period entry, or None when the database refused it."""
-    from app.services.privacy import erasure_ledger_service as ledger
+    from app.services.privacy import ledger
 
     now = datetime(2026, 11, 1, tzinfo=UTC)
     return ledger.record_request(

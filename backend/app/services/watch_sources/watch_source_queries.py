@@ -8,8 +8,10 @@ from sqlalchemy.orm import selectinload
 
 from app.db.keyset import Keyset
 from app.db.keyset import split_page
+from app.models.organization import OrganizationMembership
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
+from app.services.files.file_hash import import_tenant_predicate
 from app.utils.sql_like import escape_like
 
 
@@ -113,5 +115,80 @@ def tracked_files_by_uuid(
             WatchSourceFile.watch_source_id == source_id,
             WatchSourceFile.uuid.in_(file_uuids),
         )
+        .all()
+    )
+
+
+def find_source_by_id(db: Session, source_id: int) -> WatchSource | None:
+    """The source with this primary key, or ``None``."""
+    return db.query(WatchSource).filter(WatchSource.id == source_id).first()
+
+
+def find_tracked_file_by_id(db: Session, row_id: int) -> WatchSourceFile | None:
+    """The tracking row with this primary key, or ``None``."""
+    return db.query(WatchSourceFile).filter(WatchSourceFile.id == row_id).first()
+
+
+def find_tracked_file_by_path(
+    db: Session, source_id: int, remote_path: str
+) -> WatchSourceFile | None:
+    """The source's tracking row for ``remote_path``, or ``None``."""
+    return (
+        db.query(WatchSourceFile)
+        .filter(
+            WatchSourceFile.watch_source_id == source_id,
+            WatchSourceFile.remote_path == remote_path,
+        )
+        .first()
+    )
+
+
+def owner_is_org_member(db: Session, organization_id: int, user_id: int) -> bool:
+    """Whether the user is a member of the organization."""
+    return (
+        db.query(OrganizationMembership.id)
+        .filter(
+            OrganizationMembership.organization_id == organization_id,
+            OrganizationMembership.user_id == user_id,
+        )
+        .first()
+        is not None
+    )
+
+
+def find_imported_duplicate(
+    db: Session, imohash: str, row_id: int, org_id: int | None, owner_id: int
+) -> WatchSourceFile | None:
+    """The oldest imported tracking row, of ANY source in the owner's tenant, with this hash.
+
+    ``row_id`` is excluded so the row being processed never matches itself; oldest first so the
+    match is deterministic and names the original import.
+    """
+    return (
+        db.query(WatchSourceFile)
+        .join(WatchSource, WatchSource.id == WatchSourceFile.watch_source_id)
+        .filter(
+            WatchSourceFile.imohash == imohash,
+            WatchSourceFile.id != row_id,
+            WatchSourceFile.status == "imported",
+            import_tenant_predicate(
+                db, WatchSource.organization_id, WatchSource.user_id, org_id, owner_id
+            ),
+        )
+        .order_by(WatchSourceFile.id)
+        .first()
+    )
+
+
+def list_local_fs_event_sources(db: Session) -> list[WatchSource]:
+    """Every enabled local source that wants file-system events."""
+    return (
+        db.query(WatchSource)
+        .filter(
+            WatchSource.is_enabled.is_(True),
+            WatchSource.source_type == "local",
+            WatchSource.use_fs_events.is_(True),
+        )
+        .order_by(WatchSource.id)
         .all()
     )

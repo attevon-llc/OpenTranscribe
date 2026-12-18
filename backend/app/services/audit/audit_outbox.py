@@ -40,8 +40,8 @@ from typing import Any
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.auth.audit import AuditSinkUnavailableError
 from app.auth.audit import audit_logger
+from app.auth.audit_sink import AuditSinkUnavailableError
 from app.core.constants.audit import AUDIT_OUTBOX_BATCH_SIZE
 from app.core.constants.audit import AUDIT_OUTBOX_LEASE_SECONDS
 from app.core.constants.audit import AUDIT_OUTBOX_RETRY_BASE_SECONDS

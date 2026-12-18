@@ -16,6 +16,8 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerMatch
 from app.services.opensearch_service import find_matching_speaker
 from app.services.search.availability_field import exclude_unavailable_clause
+from app.services.speaker_matching import match_row_queries as rows
+from app.services.speakers import speaker_lookup_queries as lookup
 from app.utils.cosine_space import raw_cosine_from_opensearch_score
 
 if TYPE_CHECKING:
@@ -94,10 +96,7 @@ def create_speaker_match_record(
     Returns:
         True if match was created successfully
     """
-    existing_ids = {
-        r[0]
-        for r in self.db.query(Speaker.id).filter(Speaker.id.in_([speaker1_id, speaker2_id])).all()
-    }
+    existing_ids = rows.existing_speaker_ids(self.db, [speaker1_id, speaker2_id])
     if speaker1_id not in existing_ids or speaker2_id not in existing_ids:
         logger.debug(
             f"Skipping speaker match - speaker1_id {speaker1_id} exists: "
@@ -175,14 +174,7 @@ def process_match_hit(
     speaker1_id = min(new_speaker_id, match_speaker_id)
     speaker2_id = max(new_speaker_id, match_speaker_id)
 
-    existing_match = (
-        self.db.query(SpeakerMatch)
-        .filter(
-            SpeakerMatch.speaker1_id == speaker1_id,
-            SpeakerMatch.speaker2_id == speaker2_id,
-        )
-        .first()
-    )
+    existing_match = lookup.speaker_match_for_pair(self.db, speaker1_id, speaker2_id)
 
     if existing_match:
         if score > existing_match.confidence:
@@ -193,7 +185,7 @@ def process_match_hit(
     if not self._create_speaker_match_record(speaker1_id, speaker2_id, score):
         return None
 
-    matched_speaker = self.db.query(Speaker).filter(Speaker.id == match_speaker_id).first()
+    matched_speaker = lookup.speaker_by_id(self.db, match_speaker_id)
     if matched_speaker:
         return self._build_match_result(matched_speaker, score)
     return None

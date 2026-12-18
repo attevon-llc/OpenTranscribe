@@ -42,7 +42,7 @@ def queued(db_session, monkeypatch):
         lambda *a, **k: sent.append(("detect_attributes", a, k)),
     )
     monkeypatch.setattr(
-        "app.tasks.speaker_tasks.identify_speakers_llm_task.delay",
+        "app.tasks.speakers.speaker_identification_task.identify_speakers_llm_task.delay",
         lambda *a, **k: sent.append(("llm_speaker_id", a, k)),
     )
     return sent

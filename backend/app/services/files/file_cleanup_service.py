@@ -5,7 +5,7 @@ Every delete path (interactive, bulk, retention, orphan cleanup, GDPR erasure) g
 plain-data plan, destroy the object-storage and OpenSearch copies with no transaction open,
 then delete the row and scrub chat citations), then the speaker-aggregate refresh. The
 OpenSearch erasers live in ``opensearch_erasure``, the account-scoped destroy in
-``account_purge`` and the periodic stuck-file cleanup in ``file_cleanup_cycle``.
+``account_purge``.
 """
 
 import logging

@@ -22,6 +22,10 @@ import pytest
 
 from app.auth import password_blocklist
 from app.auth.mfa_policy import mfa_required_for_user
+from app.auth.password_aging import get_days_until_expiration
+from app.auth.password_aging import is_password_expired
+from app.auth.password_aging import password_expiry_cutoff
+from app.auth.password_aging import password_min_age_remaining
 from app.auth.password_policy import password_policy
 from app.auth.password_policy import validate_password
 from app.core.config import Settings
@@ -164,7 +168,7 @@ class TestStigProfileIsUnchanged:
 
     def test_passwords_expire(self, stig):
         old = datetime.now(UTC) - timedelta(days=61)
-        assert password_policy.is_password_expired(old)
+        assert is_password_expired(old)
 
     def test_no_length_cap(self, stig):
         assert not any("at most" in e for e in _errors("Aa1!" * 100))
@@ -218,15 +222,15 @@ class TestNistNoCompositionOrExpiry:
     def test_no_periodic_expiry(self, nist):
         very_old = datetime.now(UTC) - timedelta(days=5000)
         assert password_policy.max_age_days == 0
-        assert password_policy.expiry_cutoff() is None
-        assert not password_policy.is_password_expired(very_old)
-        assert password_policy.get_days_until_expiration(very_old) is None
+        assert password_expiry_cutoff() is None
+        assert not is_password_expired(very_old)
+        assert get_days_until_expiration(very_old) is None
 
     def test_no_minimum_age_and_no_history(self, nist):
         assert password_policy.min_age_hours == 0
         assert password_policy.history_count == 0
         just_now = datetime.now(UTC)
-        assert password_policy.min_age_remaining(just_now) is None
+        assert password_min_age_remaining(just_now) is None
 
     def test_composition_env_vars_are_ignored_under_nist(self, nist):
         _publish(password_require_special=True, password_max_age_days=30)

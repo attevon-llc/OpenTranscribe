@@ -10,10 +10,9 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from app.auth import refresh_token_queries
 from app.core.db_overload import reraise_db_overload
 from app.core.degradation import record_degradation
-from app.models.refresh_token import RefreshToken
-from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +53,7 @@ def is_revoked_from_database(
         return True
 
     try:
-        row = db.query(RefreshToken).filter(RefreshToken.jti == jti).first()
+        row = refresh_token_queries.get_by_jti(db, jti)
         if row is not None:
             record_degradation("token_revocation", "database")
             return row.revoked_at is not None
@@ -72,26 +71,12 @@ def is_revoked_from_database(
         # demonstrably had sessions and every one of them was revoked, which
         # is what logout-all / password reset / admin termination produce.
         # Otherwise allow, bounded by the access token's own short expiry.
-        has_any = (
-            db.query(RefreshToken)
-            .join(User, User.id == RefreshToken.user_id)
-            .filter(User.uuid == user_uuid)
-            .first()
-        )
+        has_any = refresh_token_queries.any_session_of_user_uuid(db, user_uuid)
         record_degradation("token_revocation", "database")
         if has_any is None:
             return False
 
-        live = (
-            db.query(RefreshToken)
-            .join(User, User.id == RefreshToken.user_id)
-            .filter(
-                User.uuid == user_uuid,
-                RefreshToken.revoked_at.is_(None),
-                RefreshToken.expires_at > datetime.now(UTC),
-            )
-            .first()
-        )
+        live = refresh_token_queries.live_session_of_user_uuid(db, user_uuid, datetime.now(UTC))
         return live is None
     except Exception as exc:
         # An overload is not a failed lookup: denying here would sign the caller out for

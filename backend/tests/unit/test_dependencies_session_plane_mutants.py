@@ -22,8 +22,8 @@ from starlette.requests import Request
 
 from app.api.endpoints.auth import dependencies as deps_module
 from app.api.endpoints.auth import external_token as external_token_module
-from app.auth.audit import AuditEventType
-from app.auth.audit import AuditOutcome
+from app.auth.audit_events import AuditEventType
+from app.auth.audit_events import AuditOutcome
 from app.auth.constants import TOKEN_TYPE_ACCESS
 from app.auth.external_session import ERROR_CODE_SESSION_EXPIRED
 from app.auth.provider_registry import ExternalIdentity

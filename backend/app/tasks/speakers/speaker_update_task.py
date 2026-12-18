@@ -26,7 +26,8 @@ from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.speaker import Speaker
+from app.services.speakers.speaker_lookup_queries import speaker_by_id
+from app.services.speakers.speaker_task_queries import speaker_exists
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +93,7 @@ def _speaker_was_removed(speaker_id: int) -> bool:
     """
     try:
         with session_scope() as db:
-            return db.query(Speaker.id).filter(Speaker.id == speaker_id).first() is None
+            return not speaker_exists(db, speaker_id)
     except SQLAlchemyError:
         logger.warning(f"Could not check whether speaker {speaker_id} still exists", exc_info=True)
         return False
@@ -135,7 +136,7 @@ def _rescore_against_profile(speaker_id: int) -> dict[str, int]:
     from app.services.speakers.speaker_update import trigger_retroactive_matching
 
     with session_scope() as db:
-        speaker = db.query(Speaker).filter(Speaker.id == speaker_id).first()
+        speaker = speaker_by_id(db, speaker_id)
         if speaker is None:
             logger.warning(f"Speaker {speaker_id} disappeared before profile re-scoring")
             return {"auto_applied_count": 0, "suggested_count": 0}

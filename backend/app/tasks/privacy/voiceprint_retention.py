@@ -221,12 +221,12 @@ def dispatch_files_purge(file_ids: list[int]) -> str:
     """
     import uuid as uuid_pkg
 
-    from app.services.privacy import purge
+    from app.services.privacy import purge_scope
     from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 
     # Built from the payload form so this compiles against a PurgeScope that predates the
     # files kind; files_scope_supported() stops the sweep before it gets here in that build.
-    scope = purge.PurgeScope.from_payload({"kind": "files", "file_ids": list(file_ids)})
+    scope = purge_scope.PurgeScope.from_payload({"kind": "files", "file_ids": list(file_ids)})
     task_id = str(uuid_pkg.uuid4())
     privacy_purge_task.apply_async(
         kwargs={
@@ -242,9 +242,9 @@ def dispatch_files_purge(file_ids: list[int]) -> str:
 
 
 def files_scope_supported() -> bool:
-    from app.services.privacy import purge
+    from app.services.privacy import purge_scope
 
-    return "files" in getattr(purge, "_SCOPE_KINDS", ())
+    return "files" in getattr(purge_scope, "_SCOPE_KINDS", ())
 
 
 def run_sweep(

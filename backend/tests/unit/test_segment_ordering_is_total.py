@@ -32,6 +32,11 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 INDEXING_TASK = REPO_ROOT / "backend" / "app" / "tasks" / "search" / "search_indexing_task.py"
+#: The repository function the indexing task reads its segments through.
+INDEXING_READ_MODULE = (
+    REPO_ROOT / "backend" / "app" / "services" / "speakers" / "speaker_task_queries.py"
+)
+INDEXING_READ = "segments_with_speakers"
 
 pytestmark = pytest.mark.skipif(
     not INDEXING_TASK.exists(), reason="search_indexing_task.py not present in this checkout"
@@ -70,10 +75,27 @@ def _segment_order_by(source: str) -> list[list[str]]:
     ]
 
 
+def _function_source(path: Path, name: str) -> str:
+    source = path.read_text(encoding="utf-8")
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return ast.get_source_segment(source, node) or ""
+    return ""
+
+
 def test_the_indexing_read_orders_by_more_than_start_time():
     """The tie-breaker is what makes re-indexing reproducible."""
-    calls = _segment_order_by(INDEXING_TASK.read_text(encoding="utf-8"))
-    assert calls, "expected search_indexing_task.py to order its TranscriptSegment read"
+    task_calls = {
+        node.func.id
+        for node in ast.walk(ast.parse(INDEXING_TASK.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    }
+    assert INDEXING_READ in task_calls, (
+        f"search_indexing_task.py no longer reads its segments through {INDEXING_READ}; "
+        "point this test at the read it uses now"
+    )
+    calls = _segment_order_by(_function_source(INDEXING_READ_MODULE, INDEXING_READ))
+    assert calls, f"expected {INDEXING_READ} to order its TranscriptSegment read"
 
     for args in calls:
         assert args[0] == "TranscriptSegment.start_time", (

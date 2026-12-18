@@ -1,10 +1,11 @@
-"""Schema detection, v498 onward: privacy rights (#1132), v500's trigram extension, v501-v505.
+"""Schema detection, v498 onward: privacy rights (#1132), v500's trigram extension, v501-v505, v523.
 
 v498 adds the voiceprint consent record and the speaker profile's consent state; v499 the data
 subject request log and the privacy export job table; v500 the ``pg_trgm`` extension; v501 drops
 two redundant ``media_file`` indexes; v502 lower-cases stored account emails (audit D9); v503 removes
 seeded default rows that would hide a ``.env`` value (settings registry); v505 drops the unused
-``ix_model_licence_acceptance_recent``. This era
+``ix_model_licence_acceptance_recent``; v523 adds the two partial indexes of the erasure ledger's
+finished-row reads. This era
 builds on the top rung of ``data_safety.py`` (``matches_v497``), which outgrew its size cap.
 ``probe()`` issues this era's queries after every older era's; ``ARMS`` is this era's slice of the
 newest-first ladder (``ladder.py``), and its first arm is the top of it.
@@ -34,6 +35,7 @@ class PrivacyRightsFacts:
     has_email_case_record: bool
     has_registry_seed_record: bool
     has_licence_recent_index: bool
+    has_ledger_complete_indexes: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
@@ -65,6 +67,11 @@ def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
         has_licence_recent_index=cat.has_index(
             "ix_model_licence_acceptance_recent", table="model_licence_acceptance"
         ),
+        # v523: two partial indexes on the erasure ledger; both must exist.
+        has_ledger_complete_indexes=cat.has_index(
+            "ix_erasure_ledger_completed", table="erasure_ledger"
+        )
+        and cat.has_index("ix_erasure_ledger_index_check", table="erasure_ledger"),
     )
 
 
@@ -103,7 +110,13 @@ def matches_v505(f: SchemaFacts) -> bool:
     return matches_v503(f) and not f.privacy.has_licence_recent_index
 
 
+def matches_v523(f: SchemaFacts) -> bool:
+    """v505 plus the two partial indexes of the erasure ledger's finished-row reads."""
+    return matches_v505(f) and f.privacy.has_ledger_complete_indexes
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v523, "v523_erasure_ledger_complete_indexes"),
     (matches_v505, "v505_drop_model_licence_acceptance_recent_index"),
     (matches_v503, "v503_settings_registry"),
     (matches_v502, "v502_lowercase_user_emails"),

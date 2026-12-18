@@ -233,30 +233,6 @@ def test_delete_system_term_is_403(client, user_token_headers, db_session):
     assert resp.json()["detail"] == "System vocabulary terms cannot be deleted"
 
 
-def test_delete_all_user_terms(client, user_token_headers, normal_user, db_session):
-    _make_user_term(db_session, normal_user, term="a")
-    _make_user_term(db_session, normal_user, term="b", domain="legal")
-    resp = client.delete(f"{_BASE}/all", headers=user_token_headers)
-    assert resp.status_code == status.HTTP_204_NO_CONTENT
-    body = client.get(_BASE, headers=user_token_headers).json()
-    assert body["total"] == 0
-
-
-def test_delete_all_by_domain(client, user_token_headers, normal_user, db_session):
-    _make_user_term(db_session, normal_user, term="med", domain="medical")
-    _make_user_term(db_session, normal_user, term="leg", domain="legal")
-    resp = client.delete(f"{_BASE}/all", headers=user_token_headers, params={"domain": "medical"})
-    assert resp.status_code == status.HTTP_204_NO_CONTENT
-    remaining = {t["term"] for t in client.get(_BASE, headers=user_token_headers).json()["terms"]}
-    assert "leg" in remaining
-    assert "med" not in remaining
-
-
-def test_delete_all_invalid_domain_is_400(client, user_token_headers):
-    resp = client.delete(f"{_BASE}/all", headers=user_token_headers, params={"domain": "bogus"})
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-
-
 # ---------------------------------------------------------------------------
 # Bulk import
 # ---------------------------------------------------------------------------

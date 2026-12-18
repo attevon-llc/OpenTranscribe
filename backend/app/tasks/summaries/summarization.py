@@ -395,7 +395,7 @@ def _persist_summary(
 
     Returns the just-finished task's wall-clock duration in seconds (issue
     #753's duration chip), or ``None`` if unavailable — see
-    ``task_utils.update_task_status``'s docstring for why it must be read
+    ``task_status.update_task_status``'s docstring for why it must be read
     here rather than reconstructed later.
     """
     from app.services.jobs.task_status import update_task_status_with_duration

@@ -617,6 +617,13 @@ _MODERN_CHAIN: list[Step] = [
         "v505_drop_model_licence_acceptance_recent_index",
         drop_markers={("index", "ix_model_licence_acceptance_recent")},
     ),
+    step(
+        "v523_erasure_ledger_complete_indexes",
+        markers={
+            ("index", "ix_erasure_ledger_completed"),
+            ("index", "ix_erasure_ledger_index_check"),
+        },
+    ),
 ]
 
 
@@ -717,8 +724,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 100
-    assert len(pinned) == 144
+    assert len(_MODERN_CHAIN) == 101
+    assert len(pinned) == 145
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -849,6 +856,7 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_setting", "auth.email_case_normalisation"),  # v502
         ("has_setting", "settings.registry_seed_check"),  # v503
         ("has_index", "ix_model_licence_acceptance_recent", "model_licence_acceptance"),  # v505
+        ("has_index", "ix_erasure_ledger_index_check", "erasure_ledger"),  # v523, the last probe
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

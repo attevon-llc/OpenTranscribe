@@ -28,6 +28,7 @@ from unittest import mock
 import pytest
 
 from app.services.backup import backup_service as bs
+from tests.unit.support._shell_extract import common_text
 from tests.unit.tooling.test_opentr_restore_safety import extract_function
 from tests.unit.tooling.test_opentr_restore_safety import first_line_index
 
@@ -39,6 +40,8 @@ _COMMON = _REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 
 def _read(path: Path) -> str:
+    if path == _COMMON:
+        return common_text()
     return path.read_text(encoding="utf-8")
 
 

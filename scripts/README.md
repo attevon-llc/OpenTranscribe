@@ -1,1000 +1,331 @@
 # OpenTranscribe Scripts
 
-This directory holds the build and release tooling (Docker images, offline packages, model downloads), the test gates, and operational and benchmark helpers. The sections below cover the build/offline/model family in depth; every other script is listed with a one-line purpose in [All other scripts](#all-other-scripts).
-
-## Quick Start
-
-**Run complete build pipeline:**
-```bash
-# Interactive mode (recommended for first-time use)
-./scripts/build/build-all.sh --interactive
-
-# Direct execution with auto-detected version
-./scripts/build/build-all.sh
-
-# With specific version (names the offline package only, see Complete Build Pipeline)
-./scripts/build/build-all.sh 2.1.0
-
-# Background execution (see the caveat under Complete Build Pipeline)
-nohup ./scripts/build/build-all.sh > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
-```
-
-See [Complete Build Pipeline](#complete-build-pipeline) below.
-
-## Testing & dev-cycle scripts
-
-The test-gate, e2e and release-rehearsal scripts are listed in [All other scripts](#all-other-scripts)
-below; [scripts/CLAUDE.md](CLAUDE.md)'s "Which script to reach for" has the long-form detail.
-
-```bash
-./scripts/test/run-dev-tests.sh --full     # quick "does my branch work" check (backend+e2e+frontend,
-                                       # one command, one consolidated report; minutes)
-./scripts/test/run-integration-tests.sh    # the pre-merge gate (needs the live dev stack)
-./scripts/test/test-matrix.sh all          # exhaustive deployment-mode rehearsal (dev/prod/lite/PKI/
-                                       # GPU-scale/fresh-install/upgrade); run before a release
-python3 scripts/guards/check-requirements-resolve.py   # prove every backend requirements file resolves
-                                       # (pip --dry-run) and lite/CI match prod; ~5 min, needs network
-```
-
-## Scripts Overview
-
-- **[build-all.sh](#complete-build-pipeline)** - Complete build pipeline (Docker + security + offline package)
-- **[docker-build-push.sh](#docker-build--push-script)** - Build and push Docker images to DockerHub
-- **[setup-remote-builder.sh](#remote-arm64-builder-setup)** - Configure remote ARM64 builder for faster builds
-- **[security-scan.sh](#security-scanner)** - Comprehensive security scanning for Docker images
-- **[build-offline-package.sh](#offline-package-builder)** - Create air-gapped deployment packages
-- **[install-offline-package.sh](#installation-script)** - Install OpenTranscribe on offline systems
-- **[opentr-offline.sh](#offline-management-wrapper)** - Manage offline installations
-- **[download-models.sh](#model-downloader)** - Provision the engine's models and the NLTK corpora
-- **[fix-model-permissions.sh](#model-cache-permission-fixer)** - Fix permissions for non-root container migration
-- **[uninstall-offline-package.sh](#uninstall)** - Remove an offline installation (destructive)
-- **[All other scripts](#all-other-scripts)** - Tests, release, benchmarks, operations, fixtures
-
----
-
-## Complete Build Pipeline
-
-Unified script that executes the complete build, security scan, and packaging workflow with optional interactive mode.
-
-### What It Does
-
-Runs two main phases:
-1. **Docker Build & Security Scanning** (~30-45 min per the script's own estimate)
-   - Runs `build/docker-build-push.sh all` (backend, lite, frontend, docs; each on the platforms it declares, see `build/docker-build-push.sh list-platforms`)
-   - Pushes to Docker Hub
-   - Runs security scans (Trivy, Grype, Syft, Hadolint, Dockle)
-
-2. **Offline Package Creation** (~1.5-2 hrs per the script's own estimate)
-   - Runs `build/build-offline-package.sh <version>`
-   - Pulls images from registry
-   - Downloads AI models
-   - Creates deployment package
-
-**The version argument drives both phases.** `build/build-all.sh` hands it to `build/docker-build-push.sh`
-(as `VERSION`) for the pushed image tags and to `build/build-offline-package.sh` for the package name
-(`opentranscribe-offline-v<version>`); `2.1.0` and `v2.1.0` are equivalent. With no argument it
-uses the repo-root `VERSION` file, else `dev-<git-sha>` (see
-[Docker Build & Push Script](#docker-build--push-script)).
-
-**Warning:** this pushes to Docker Hub (`DOCKERHUB_USERNAME`, default `davidamacey`) and, with
-`NO_CACHE` defaulting to `true` here, does clean rebuilds. Use `PLATFORMS=linux/amd64` and
-`SKIP_SECURITY_SCAN=true` for a cheaper dry run of the plumbing.
-
-### Usage
-
-```bash
-# Interactive mode (recommended for first-time use)
-./scripts/build/build-all.sh --interactive
-
-# Direct execution
-./scripts/build/build-all.sh                      # Version defaults to the VERSION file (else dev-<git-sha>)
-./scripts/build/build-all.sh 2.1.0                # Specific version (image tags + offline package name)
-./scripts/build/build-all.sh -i 2.1.0             # Interactive with version
-
-# Background execution (the offline phase still asks whether to compress the package;
-# run it interactively unless you have verified that prompt is satisfied)
-nohup ./scripts/build/build-all.sh > build-$(date +%Y%m%d-%H%M%S).log 2>&1 &
-
-# Fast mode (testing)
-SKIP_SECURITY_SCAN=true PLATFORMS=linux/amd64 ./scripts/build/build-all.sh
-
-# Get help
-./scripts/build/build-all.sh --help
-```
-
-### Interactive Mode
-
-When using `--interactive` or `-i`, the script will:
-1. Check Docker login status
-2. Verify sufficient disk space (100GB+)
-3. Prompt for version tag (optional)
-4. Display configuration summary
-5. Ask for confirmation before starting build
-6. Show estimated completion time
-
-Example:
-```
-./scripts/build/build-all.sh --interactive
-
-[1/3] Checking Docker login...
-✅ Docker logged in as: davidamacey
-
-[2/3] Checking disk space...
-✅ Sufficient disk space: 150GB
-
-[3/3] Version configuration...
-Current git commit: a1b2c3d
-Enter version tag (or press Enter to use git commit SHA): 2.1.0
-✅ Version: 2.1.0
-
-Build Configuration
-Version:               2.1.0
-Docker Hub User:       davidamacey
-Estimated Time:        2-3 hours
-
-Start build pipeline? (y/N) y
-```
-
-### Prerequisites
-
-- Docker logged in: `docker login`
-- 100GB+ free disk space
-
-### Output
-
-- Docker images on Docker Hub (`:latest` and `:vX.Y.Z` from the `VERSION` file/env, as capability legs plus an index; see below)
-- Security reports in `./security/reports/`
-- Offline package in `./offline-package-build/linux/`
-
-### Documentation
-
-- [Releasing](../docs-site/docs/developer-guide/releasing.md) - the release pipeline, stage by stage
-
----
-
-## Offline Package Builder
-
-Create complete offline installation packages for air-gapped deployments.
-
-### Prerequisites
-
-**Internet-connected build system:**
-- Docker (running) and Docker Compose v2+
-- At least 80 GB free disk space (the script warns and asks to continue below that)
-- `tar`, `xz`, `git` installed
-- An NVIDIA GPU is used for the model-download container by default (`--gpus all`, or
-  `--gpus device=$GPU_DEVICE_ID` when that is set)
-
-### Usage
-
-```bash
-# Run the builder
-./scripts/build/build-offline-package.sh [version] [--local]
-
-# Example with custom version (no leading "v": the script adds it)
-./scripts/build/build-offline-package.sh 2.0.1
-
-# Without version (uses the git short SHA)
-./scripts/build/build-offline-package.sh
-
-# Use locally built images instead of pulling from Docker Hub
-./scripts/build/build-offline-package.sh 2.0.1 --local
-```
-
-The package carries the engine's pinned model sets (`ops/download-models.sh`), so there is no model
-to choose; the script asks only whether to continue on low disk space and whether to compress the
-package. Set `OT_IMAGE_TAG` to pin which
-application image tag is pulled (default `latest`); the packaged `deploy/compose/docker-compose.offline.yml` is
-rewritten to the same tag. `INCLUDE_PASSWORD_BLOCKLIST=false` skips building the breached-password
-list (otherwise a multi-hour, resumable API-driven step).
-
-**Warning:** the script `rm -rf`s `./offline-package-build/linux` at the start of every run.
-
-### What It Does
-
-1. **Validates** commands, Docker and disk space
-2. **Pulls** (or, with `--local`, uses) the images:
-   - `davidamacey/opentranscribe-backend`, `-frontend` and `-docs` at `${OT_IMAGE_TAG:-latest}`
-   - the infrastructure images read from `docker-compose.yml` (postgres, redis, minio, opensearch;
-     the pinned versions live there, not here)
-3. **Provisions** the AI models with `scripts/ops/download-models.sh` against the build machine's model
-   cache (the engine's pinned sets via `ot-engine models`, and the NLTK corpora), copies them into
-   the package, and builds the password blocklist
-4. **Packages** configuration (`docker-compose.yml`, the offline/gpu-scale/engine-gpu overlays,
-   `.env.example`, `frontend/nginx.conf`) and the scripts
-5. **Creates** checksums, `package-info.json` and the compressed archive (multi-threaded `xz -9`)
-
-Sizes are dominated by the model sets (the script's own banner estimates 15-20 GB compressed,
-~60 GB uncompressed, and 5-40 GB of models); check `du -sh` on the output. The script asks
-whether to compress at the end; answering no leaves only the directory and the per-file
-`.sha256`.
-
-### Output
-
-```
-offline-package-build/linux/
-├── opentranscribe-offline-v{version}/            (uncompressed package directory)
-├── opentranscribe-offline-v{version}.tar.xz      (if you chose to compress)
-├── opentranscribe-offline-v{version}.tar.xz.sha256   (if compressed)
-└── opentranscribe-offline-v{version}.sha256      (per-file checksums; only if you skipped compression)
-```
-
-### Package Contents
-
-```
-opentranscribe-offline-v{version}/
-├── install.sh                          # Installation script (install-offline-package.sh)
-├── uninstall.sh                        # uninstall-offline-package.sh
-├── opentr-offline.sh                   # Management wrapper (installed as opentr.sh)
-├── docker-images/                      # one <image>.tar per image ('/' and ':' become '_'), plus metadata.json
-├── models/                             # Pre-downloaded AI models
-│   ├── huggingface/  torch/  nltk_data/  sentence-transformers/
-│   ├── engine/  password-blocklist/
-│   └── model_manifest.json
-├── config/
-│   ├── docker-compose.yml
-│   ├── deploy/compose/docker-compose.offline.yml
-│   ├── deploy/compose/docker-compose.gpu-scale.yml
-│   ├── deploy/compose/docker-compose.engine-gpu.yml
-│   └── nginx.conf
-├── scripts/
-│   └── common.sh
-├── .env.example
-├── checksums.sha256
-├── package-info.json
-└── README-OFFLINE.md
-```
-
-There is no `database/init_db.sql` in the package: the schema is created by Alembic on backend
-startup.
-
-### Verification
-
-```bash
-cd offline-package-build/linux
-sha256sum -c opentranscribe-offline-v*.tar.xz.sha256
-```
-
-### Transfer to Air-Gapped System
-
-Transfer the `.tar.xz` file and `.sha256` checksum file to your offline system using:
-- USB drive
-- Network file transfer (if available)
-- Physical media
-
----
-
-## Installation Script
-
-Installs OpenTranscribe on air-gapped systems with no internet access.
-
-### Prerequisites (Target System)
-
-- Ubuntu or Debian (the installer warns on any other distribution)
-- Docker and Docker Compose v2 (`docker compose`)
-- NVIDIA GPU (recommended) with drivers and Container Toolkit; without one it falls back to CPU
-- 80GB free disk space (the installer refuses to continue below that)
-- Root/sudo access
-
-### Usage
-
-```bash
-# Extract package
-tar -xf opentranscribe-offline-v*.tar.xz
-cd opentranscribe-offline-v*/
-
-# Run installer
-sudo ./install.sh
-```
-
-### Installation Process
-
-1. **System validation** - Checks Docker, Compose, GPU, disk space
-2. **Package verification** - Validates `checksums.sha256`
-3. **Image loading** - Loads Docker images
-4. **File installation** - Copies files to `/opt/opentranscribe/` (the wrapper becomes `opentr.sh`, plus `uninstall.sh`)
-5. **Model installation** - Copies AI models and chowns them to `1000:999`
-6. **Configuration** - Creates `.env` from `.env.example` with generated secrets, detected GPU settings and `HF_HUB_OFFLINE=1`
-7. **Permissions** - Sets file permissions (`.env` is mode 600)
-
-Image loading and model copying are the slow steps (the installer itself warns the model copy can
-take 10-20 minutes).
-
-### Post-Installation
-
-1. Edit configuration:
-   ```bash
-   sudo nano /opt/opentranscribe/.env
-   ```
-
-2. Review the generated settings. No Hugging Face token is needed, here or on the build machine:
-   the models are pre-installed, ungated, and the installer sets `HF_HUB_OFFLINE=1`.
-
-3. Start services:
-   ```bash
-   cd /opt/opentranscribe
-   sudo ./opentr.sh start
-   ```
-
----
-
-## Offline Management Wrapper
-
-Management script for offline OpenTranscribe installations.
-
-### Location
-
-Installed at: `/opt/opentranscribe/opentr.sh`
-
-### Commands
-
-```bash
-# Basic operations
-sudo ./opentr.sh start [--gpu-scale]    # Start all services (--gpu-scale: multi-GPU workers)
-sudo ./opentr.sh stop               # Stop all services
-sudo ./opentr.sh restart [--gpu-scale]  # Restart all services
-sudo ./opentr.sh status             # Show status
-sudo ./opentr.sh logs [service]     # View logs
-
-# Service management
-sudo ./opentr.sh restart-backend    # Restart backend only
-sudo ./opentr.sh restart-frontend   # Restart frontend only
-sudo ./opentr.sh shell [service]    # Open shell in container
-
-# Maintenance
-sudo ./opentr.sh health             # Check service health
-sudo ./opentr.sh backup             # Create database backup
-sudo ./opentr.sh clean              # DESTRUCTIVE: `down -v`, removes containers AND volumes (database); model cache kept
-```
-
-### Uninstall
-
-`/opt/opentranscribe/uninstall.sh` (source: `ops/uninstall-offline-package.sh`, run with sudo)
-removes the installation. It asks for a typed `yes` first, then prompts separately for a backup,
-removing volumes, removing images and a Docker system cleanup. **Destructive:** the volume
-removal is `docker compose down -v`, and it ends with `rm -rf /opt/opentranscribe` (models
-included).
-
-### Examples
-
-```bash
-cd /opt/opentranscribe
-
-# Start and check status
-sudo ./opentr.sh start
-sudo ./opentr.sh status
-
-# View specific logs
-sudo ./opentr.sh logs backend
-sudo ./opentr.sh logs celery-worker
-
-# Backup before updates
-sudo ./opentr.sh backup
-
-# Restart after config changes
-sudo ./opentr.sh restart-backend
-```
-
----
-
-## Model Downloader
-
-Provisions every model a deployment needs. v0.8.0 has no Python ML pipeline, so there is nothing
-to download for WhisperX, PyAnnote, wav2vec2, sentence-transformers or the redaction models.
-
-### Purpose
-
-`ops/download-models.sh [model_cache_dir]` (default `./models`) runs two steps:
-
-- **The engine's pinned model sets** (`engine/models/manifest.toml`), in one-shot containers of
-  the engine image: `ot-engine models list`, then `models pull` for each set, `models convert` for
-  each set (a set whose upstream publishes only a PyTorch pickle, GLiNER-PII, is written as the
-  manifest's pinned safetensors), `models export-whisper` for each `<model>-native` set, and
-  `models verify`, which writes the marker the engine reads at start. Every set is ungated and
-  pinned by sha256; no Hugging Face token is needed (`HF_ENDPOINT` and `HF_TOKEN` are optional and forwarded to `models pull` for a Hub mirror or a private repository).
-- **The NLTK corpora** the backend reads (`punkt_tab`, `stopwords`, ...), in a one-shot container
-  of the backend image running `ops/download-models.py`.
-
-A re-run resumes: files already on disk with the pinned hash are kept.
-
-### Usage
-
-**Typically run automatically by `build/build-offline-package.sh` and by the installer.**
-
-```bash
-./scripts/ops/download-models.sh [model_cache_dir]          # default ./models
-```
-
-| Variable | Meaning |
-|---|---|
-| `OT_ENGINE_IMAGE` | The engine image (default `davidamacey/opentranscribe-engine:<OT_IMAGE_TAG>`, or the local `opentranscribe-engine:dev` when no tag is pinned) |
-| `OT_ENGINE_MODELS` | `false` skips the engine step |
-| `DOWNLOADER_IMAGE` | The backend image that runs the NLTK step (default: this deployment's) |
-| `HF_ENDPOINT`, `HF_TOKEN` | Forwarded to `models pull` (a Hub mirror, or a private repository) |
-
-### Output
-
-- `<model_cache_dir>/engine/` with the verified sets and `engine-provision.json`
-- `<model_cache_dir>/nltk_data/` with the corpora
-- `<model_cache_dir>/.download_complete` with a timestamp
-
-`ops/download-password-blocklist.sh` is the separate installer for the breached-password list.
-
----
-
-## Model Cache Permission Fixer
-
-Script to fix model cache directory permissions when migrating to non-root container user.
-
-### Purpose
-
-OpenTranscribe backend containers now run as a non-root user (`appuser`, UID 1000, GID 999) for security. Existing installations with model cache owned by root need permission updates.
-
-### When to Use
-
-Run this script if:
-- You're upgrading from a version that ran containers as root
-- Your model cache directory exists in `./models/` (or custom `MODEL_CACHE_DIR`)
-- You see permission errors when starting backend/celery containers
-
-### Prerequisites
-
-One of the following:
-- Docker installed and running
-- `sudo` access on the host system
-
-### Usage
-
-```bash
-# From project root
-./scripts/ops/fix-model-permissions.sh
-
-# The script will:
-# 1. Read MODEL_CACHE_DIR from .env (or use default ./models)
-# 2. Check if directory exists
-# 3. Fix ownership to $CONTAINER_UID_GID (default 1000:999)
-# 4. Set correct permissions (755 for dirs, 644 for files)
-```
-
-### How It Works
-
-**Primary Method (Docker):**
-```bash
-docker run --rm \
-  -v ./models:/models \
-  busybox:latest \
-  sh -c "chown -R 1000:999 /models && find /models -type d -exec chmod 755 {} \; && find /models -type f -exec chmod 644 {} \;"
-```
-
-**Fallback Method (sudo):**
-```bash
-sudo chown -R 1000:999 ./models
-sudo find ./models -type d -exec chmod 755 {} \;
-sudo find ./models -type f -exec chmod 644 {} \;
-```
-
-### Output
-
-```
-OpenTranscribe Model Cache Permission Fixer
-==============================================
-
-Model cache directory: <repo>/models
-
-Fixing permissions using Docker container...
-✓ Permissions fixed successfully!
-
-Migration complete!
-Your model cache is now ready for the non-root container.
-```
-
-### Verification
-
-After running the script, verify permissions:
-
-```bash
-ls -la ./models/
-# Should show: drwxr-xr-x ... 1000 999 ... huggingface
-#              drwxr-xr-x ... 1000 999 ... torch
-```
-
-### Fresh Installations
-
-This script is **not needed** for fresh installations. The containers will automatically create the cache directories with correct ownership.
-
-### Related Documentation
-
-- [scripts/CLAUDE.md](CLAUDE.md) - why the group is 999 and not 1000 (issue #580)
-- `ops/fix-shared-volume-perms.sh` - the equivalent fix for the pipeline's shared named volumes
-
----
-
-## Remote ARM64 Builder Setup
-
-Configure your Mac Studio (or other ARM64 machine) as a remote builder for **10-20x faster ARM64 Docker builds** using native compilation instead of QEMU emulation.
-
-### Why Use This?
-
-Building multi-platform Docker images on x86_64 (Ubuntu/Intel) uses QEMU emulation for ARM64 builds, which is **extremely slow**:
-- **Without remote builder**: ARM64 builds take 2-3 hours (QEMU emulation)
-- **With remote builder**: ARM64 builds take 8-15 minutes (native Mac Studio)
-
-### How It Works
-
-1. **Ubuntu server** orchestrates the build and handles AMD64 compilation
-2. **Mac Studio** handles ARM64 compilation natively via SSH
-3. **Docker Buildx** automatically distributes platform-specific work
-4. Both platforms build **in parallel** and combine into a single multi-arch image
-5. Push to Docker Hub happens from Ubuntu server
-
-### Prerequisites
-
-**Remote machine (Mac Studio):**
-- Docker Desktop installed and running
-- SSH access configured from Ubuntu server
-- SSH key-based authentication (recommended)
-- Both machines on the same network
-
-**Ubuntu server:**
-- SSH client installed
-- Docker with buildx support
-- Ability to connect to Mac Studio via SSH
-
-### Quick Start
-
-```bash
-# 1. Test SSH connection to your Mac Studio first
-ssh user@mac-studio.local "echo 'Connection OK'"
-
-# 2. Run interactive setup
-./scripts/build/setup-remote-builder.sh setup
-
-# 3. Test the configuration
-./scripts/build/setup-remote-builder.sh test
-
-# 4. Use with docker-build-push.sh
-USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
-```
-
-### Commands
-
-```bash
-# Interactive setup (recommended)
-./scripts/build/setup-remote-builder.sh setup
-
-# Setup with specific host
-./scripts/build/setup-remote-builder.sh setup --host user@192.168.1.100
-
-# Test connectivity and build capability
-./scripts/build/setup-remote-builder.sh test
-
-# Check current configuration
-./scripts/build/setup-remote-builder.sh status
-
-# Remove remote builder configuration
-./scripts/build/setup-remote-builder.sh remove
-
-# Get help
-./scripts/build/setup-remote-builder.sh help
-```
-
-### Setup Process
-
-The interactive setup will:
-
-1. **Prompt for remote host** (e.g., `user@mac-studio.local` or `user@192.168.1.100`)
-2. **Test SSH connectivity** to ensure access is working
-3. **Verify Docker** is running on the remote machine
-4. **Check platform** to confirm ARM64 architecture
-5. **Create Docker context** for remote connection
-6. **Create multi-node buildx builder**:
-   - Node 1 (local): `linux/amd64` builds
-   - Node 2 (remote): `linux/arm64` builds
-7. **Bootstrap the builder** (starts build containers on both nodes)
-
-### SSH Setup (One-Time)
-
-If you haven't set up SSH key-based authentication:
-
-```bash
-# On Ubuntu server, generate SSH key if needed
-ssh-keygen -t ed25519 -C "buildx-remote"
-
-# Copy public key to Mac Studio
-ssh-copy-id user@mac-studio.local
-
-# Test connection (should not prompt for password)
-ssh user@mac-studio.local "echo 'SSH key auth working'"
-```
-
-### Using the Remote Builder
-
-Once configured, use the remote builder with `build/docker-build-push.sh`:
-
-```bash
-# Enable remote builder
-export USE_REMOTE_BUILDER=true
-
-# Build and push (uses Mac Studio for ARM64)
-./scripts/build/docker-build-push.sh
-
-# Build specific component
-./scripts/build/docker-build-push.sh backend
-
-# Disable remote builder (use QEMU emulation)
-export USE_REMOTE_BUILDER=false
-./scripts/build/docker-build-push.sh
-```
-
-### Build Process Flow
-
-```
-Ubuntu Server (AMD64)
-├─ Sends build context to both builders via SSH
-├─ Local builder: Compiles linux/amd64 natively (8-15 min)
-└─ Remote builder (Mac Studio): Compiles linux/arm64 natively (8-15 min)
-    └─ SSH connection to Mac Studio
-        └─ Docker builds ARM64 image natively
-
-Both images combined → Multi-arch manifest → Push to Docker Hub
-Total time: ~15-30 min (parallel builds)
-```
-
-### Performance Comparison
-
-| Build Method | Multi-arch backend build time (historical estimate; only `lite` and the web images still build arm64) | Speedup |
-|-------------|-------------------|---------|
-| QEMU emulation (without remote builder) | 2-3 hours | Baseline |
-| Native ARM64 (with remote builder) | 15-30 minutes | **10-20x faster** |
-
-### Verification
-
-After setup, verify the configuration:
-
-```bash
-# Check builder nodes
-./scripts/build/setup-remote-builder.sh status
-
-# Output should show:
-# Name:   opentranscribe-multiarch
-# Nodes:
-# - Node 1: local (linux/amd64)
-# - Node 2: remote-arm64 (linux/arm64)
-
-# Test a build
-./scripts/build/setup-remote-builder.sh test
-```
-
-### Troubleshooting
-
-**"Cannot connect via SSH"**
-- Ensure SSH is enabled on Mac Studio
-- Verify network connectivity: `ping mac-studio.local`
-- Test SSH manually: `ssh user@mac-studio.local "echo test"`
-- Set up SSH key authentication: `ssh-copy-id user@mac-studio.local`
-
-**"Docker is not accessible on remote machine"**
-- Ensure Docker Desktop is running on Mac Studio
-- Verify Docker works locally on Mac Studio: `docker ps`
-
-**"Remote machine is not ARM64"**
-- Check architecture on Mac Studio: `uname -m` (should show `arm64`)
-- The script will still work but won't provide the speed benefit
-
-**Build fails with "failed to ping builder"**
-- The remote builder may be sleeping. Restart builder:
-  ```bash
-  docker buildx inspect opentranscribe-multiarch --bootstrap
-  ```
-
-**"Unknown platform" errors**
-- Ensure both machines have buildx support:
-  ```bash
-  docker buildx version
-  ```
-
-### Advanced Configuration
-
-**Custom builder name:**
-```bash
-./scripts/build/setup-remote-builder.sh setup --name my-builder
-USE_REMOTE_BUILDER=true REMOTE_BUILDER_NAME=my-builder ./scripts/build/docker-build-push.sh
-```
-
-### Cleanup
-
-To remove the remote builder configuration:
-
-```bash
-# Remove builder and context
-./scripts/build/setup-remote-builder.sh remove
-
-# Manually remove if needed
-docker buildx rm opentranscribe-multiarch
-docker context rm remote-arm64
-```
-
-### Related Documentation
-
-- [Docker Buildx documentation](https://docs.docker.com/buildx/working-with-buildx/)
-- [docker-build-push.sh](#docker-build--push-script) - Main build script
-
----
-
-## Docker Build & Push Script
-
-Builds the production images and pushes them to Docker Hub from your machine. **For a release use
-`./scripts/release/release.sh` instead** (see [scripts/CLAUDE.md](CLAUDE.md) and
-`docs-site/docs/developer-guide/releasing.md`); it drives this script through its `build` and
-`publish` stages. `.github/workflows/docker-publish.yml` is retired, so GitHub Actions does not
-publish images.
-
-**Warning:** every path except `BUILD_MODE=local` ends in `buildx --push`. `:vX.Y.Z` (and
-`:latest`, unless `PUSH_LATEST=false`) reach Docker Hub when the build finishes.
-
-### Prerequisites
-
-1. **Docker with buildx support**
-2. **Docker Hub account** logged in:
-   ```bash
-   docker login
-   ```
-
-### Usage
-
-```bash
-./scripts/build/docker-build-push.sh [target]
-```
-
-| Target | Builds |
-|--------|--------|
-| `all` (default) | backend, lite, frontend, docs |
-| `backend` | full/CUDA backend (`opentranscribe-backend`) |
-| `lite` | CPU backend (`opentranscribe-backend-lite`) |
-| `frontend` / `docs` | frontend / docs image |
-| `auto` | only components whose files changed in git (a `backend` change builds backend and lite) |
-| `scan` | security scan only (pulls the published images; no build) |
-| `cleanup` | delete old partial version tags (`vX`, `vX.X`) from Docker Hub |
-| `list-platforms` | print `component<TAB>capability<TAB>platforms` and exit (needs no Docker) |
-| `help` | usage |
-
-#### Environment Variables
-
-```bash
-# Version: VERSION env var, else the repo-root VERSION file, else v0.0.0 (a "v" is added if missing)
-VERSION=v1.2.3 ./scripts/build/docker-build-push.sh all
-
-# Use the remote ARM64 builder (10-20x faster than QEMU for arm64 legs)
-USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
-
-# Different Docker Hub namespace
-DOCKERHUB_USERNAME=myusername ./scripts/build/docker-build-push.sh
-
-# PLATFORMS is an explicit OVERRIDE, not a default: unset, each component builds only the
-# platforms it declares (./scripts/build/docker-build-push.sh list-platforms)
-PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend
-
-# Build without cache (default false here; build-all.sh defaults it to true)
-NO_CACHE=true ./scripts/build/docker-build-push.sh
-
-# Skip security scanning for faster iteration
-SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh
-```
-
-Other variables (see `./scripts/build/docker-build-push.sh help` for the authoritative list):
-`BUILD_MODE=local` (host-arch only, `--load`, pushes nothing), `PUSH_LATEST=false`,
-`BUILD_CACHE_REGISTRY`, `DRY_RUN=true` (print the buildx invocations and exit),
-`REMOTE_BUILDER_NAME`, `FAIL_ON_SECURITY_ISSUES`, `FAIL_ON_FIXABLE_HIGH`, `PUSH_SECURITY_REPORTS=true`
-(git-commits and pushes `security/reports/` to the current branch).
-
-### Image Tagging Strategy
-
-Capability lives in the repository (`opentranscribe-backend` is CUDA,
-`opentranscribe-backend-lite` is CPU) and is restated in the tag (issue #680):
-
-- `vX.Y.Z-<cap>-<arch>` legs, for example `vX.Y.Z-cuda-amd64`, `vX.Y.Z-cpu-amd64`, `vX.Y.Z-cpu-arm64`
-- `vX.Y.Z`: a multi-arch index assembled from that repository's own legs
-- `latest`: a digest copy of the index
-- `frontend` and `docs` carry no capability and get a single multi-platform `vX.Y.Z` / `latest`
-- a `dev-<git-sha>` VERSION builds a throwaway tag and never moves `latest`
-
-Ask the script for the platform set rather than copying it: `./scripts/build/docker-build-push.sh list-platforms`.
-
-### Features
-
-- Per-component platform table and capability legs
-- Smart change detection (`auto`)
-- Automatic Docker Hub login check
-- Buildx builder management (reuses `opentranscribe-builder`, or `opentranscribe-multiarch` with `USE_REMOTE_BUILDER=true`)
-- Security scanning of every built leg (Hadolint, Dockle, Trivy, Grype, Syft) into `./security/reports/`
-
-### Build Times
-
-arm64 legs under QEMU emulation take hours; with the [remote ARM64 builder](#remote-arm64-builder-setup)
-they build natively in minutes. These figures vary a lot by host; the script's own `--help` and the
-[Performance Comparison](#performance-comparison) above are the reference.
-
-### Tips for Faster Builds
-
-1. **Use the remote ARM64 builder for any arm64 leg (today: `lite`, `frontend`, `docs`):**
-   ```bash
-   ./scripts/build/setup-remote-builder.sh setup     # one-time
-   USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
-   ```
-2. **Build a single platform for testing:** `PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend`
-3. **Use `auto` during development:** `./scripts/build/docker-build-push.sh auto`
-4. **Build only what you need:** `./scripts/build/docker-build-push.sh frontend`
-5. **Skip security scanning during iteration:** `SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh backend`
-6. **Build without publishing:** `BUILD_MODE=local ./scripts/build/docker-build-push.sh backend`
-
-### Troubleshooting
-
-**Error: "Cannot connect to Docker daemon"**
-```bash
-sudo systemctl start docker  # Linux
-# or open Docker Desktop on Mac/Windows
-```
-
-**Error: "Remote builder 'opentranscribe-multiarch' not found"**
-```bash
-./scripts/build/setup-remote-builder.sh setup
-# or unset USE_REMOTE_BUILDER to use QEMU emulation
-```
-
-**Error: "denied: requested access to resource is denied"**
-```bash
-docker login
-```
-
-**Build is very slow (arm64 taking hours)**
-```bash
-USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh      # recommended
-PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend  # single platform
-```
-
-### Pulling Images
-
-```bash
-docker pull davidamacey/opentranscribe-backend:latest
-docker pull davidamacey/opentranscribe-backend-lite:latest
-docker pull davidamacey/opentranscribe-frontend:latest
-
-# A specific release
-docker pull davidamacey/opentranscribe-backend:vX.Y.Z
-```
-
-### Related Files
-
-- [docker-build-push.sh](./build/docker-build-push.sh) - Main build script
-- [security-scan.sh](./security/security-scan.sh) - Scanner behind the post-build scan; `list-components` / `list-repos` print its component table
-- [../backend/Dockerfile.prod](../backend/Dockerfile.prod) - Backend (CUDA) production Dockerfile
-- [../backend/Dockerfile.lite](../backend/Dockerfile.lite) - Backend (CPU) production Dockerfile
-- [../frontend/Dockerfile.prod](../frontend/Dockerfile.prod) - Frontend production Dockerfile
-- [release.sh](./release/release.sh) - The release pipeline that normally drives this script
-
----
-
-## All other scripts
-
-### Layout
-
-Every script sits in the folder of its job; only `README.md` and `CLAUDE.md` live at the top
-(`guard-scripts-layout` keeps it so). Paths in the tables below are under `scripts/`.
+Build, test, release and operations tooling. Every script sits in the folder of its job; only this
+file and `CLAUDE.md` live at the top (`guard-scripts-layout` keeps it so). Each script documents
+itself in its header and with `--help`; the index below is generated from those headers.
 
 | Folder | What lives there |
-|--------|------------------|
+|---|---|
 | `build/` | image, package and docs builds, and the generators of checked-in files |
 | `release/`, `release-tests/` | the release pipeline (`release/release.sh`) and its rehearsals |
-| `test/` | test gates and runners, mock servers, smoke checks, their self-tests (`test/selftests/`) and e2e drivers (`test/e2e/`) |
-| `dev/` | developer tools: pre-commit wrapper, lane checks, cleanup, the move tool |
-| `ops/` | operator scripts a deployment runs: model downloads, offline install, backups, PKI, demo data |
-| `guards/` | the ratchet guards, audits and their baselines |
-| `security/` | scans, licences, SBOM and security reports |
-| `engine/` | engine image, kernels, smoke and fixture tools |
-| `bench/` | benchmarks, oracles and parity tooling |
-| `cli/` | helper libraries of `opentr.sh` |
-| `lib/` | shell and Python libraries the scripts above source |
-| `notes/` | long-form notes the CLAUDE.md files point to |
+| `test/` | test gates and runners, mock servers, smoke checks and e2e drivers |
+| `dev/` | developer tools: pre-commit wrapper, lane checks, cleanup |
+| `ops/` | operator scripts a deployment runs: model downloads, offline install, backups, PKI |
+| `security/` | image scans, SBOM, licence and dependency audits |
+| `guards/` | the ratchet guards the pre-commit hooks run, with their baselines |
+| `bench/` | benchmarks and load tests |
+| `engine/` | helpers for the Rust engine workspace |
+| `lib/`, `cli/` | sourced shell libraries and the `opentr.sh` command modules (not run directly) |
 
-One line each, taken from each script's own header. Read the header (or `--help` where the
-script has one) before running anything: many of these write to the live dev stack. Subsystem
-detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLAUDE.md).
+## Where the detail is
 
-### Destructive or live-stack-mutating scripts
+- Which script to reach for, and the destructive-operation warnings: [CLAUDE.md](CLAUDE.md).
+- Building and publishing images and the release pipeline:
+  [Releasing](../docs-site/docs/developer-guide/releasing.md).
+- Offline packages and installation:
+  [Offline installation](../docs-site/docs/installation/offline-installation.md).
+- Tests and gates: [Testing](../docs-site/docs/developer-guide/testing.md).
+- Ratchet guards: [ratchet-guards notes](notes/ratchet-guards.md).
+
+## Index
+
+Regenerate it with `scripts/build/generate-scripts-index.py`; the `scripts-index-current` hook
+fails when it is stale.
+
+<!-- BEGIN GENERATED -->
+
+### `scripts/bench/`
 
 | Script | What it does |
-|--------|--------------|
-| `dev/cleanup-test-users.py` | Removes orphaned test users. Dry-run by default; `--execute-unambiguous` or `--execute` deletes. Prints its `Target:` first; check it. |
-| `dev/cleanup-test-data.py` | Signature-scoped sweep of orphaned test media, collections, tags, watch sources, speaker profiles, conversations and test stores. Dry-run by default; `--execute-unambiguous` (Tier A) / `--execute` (Tier A + B), `--planes`, `--min-age-minutes`. |
-| `dev/cleanup-test-leftovers.sh` | Unattended wrapper around the Tier A sweep; also `./opentr.sh test-cleanup`. Requires `--project` or `--fresh`. |
-| `test/test-all-auth.sh`, `test/test-fedramp.sh`, `test/test-ldap-auth.sh`, `test/run-auth-e2e.sh` | Auth test drivers against the live stack. `test/test-all-auth.sh` and `test/test-fedramp.sh` register users and never clean up (use `dev/cleanup-test-users.py`); `test/run-auth-e2e.sh` changes admin auth config (restored on an exit trap) and stops the frontend container. |
-| `ops/uninstall-offline-package.sh` | `down -v`, `docker rmi`, `rm -rf /opt/opentranscribe` (prompted). |
-| `release-tests/*` | Release rehearsals; they delete Docker volumes and require the live stack stopped. Owned by `release-tests/README.md`. |
-| `dev/frontend-check.sh` | On failure can invoke the `claude` CLI and `git add` modified frontend files; pass `--no-claude` to avoid that. |
-| `scripts/security/push-security-reports.sh` | Git-commits and pushes `security/reports/`. |
+|---|---|
+| `scripts/bench/bench-transcript-document.py` | Time the DOCX / PDF transcript renderers on a synthetic recording (issue #1278). |
+| `scripts/bench/bench_common.py` | Settings both benchmark packages (bench_parallel, e2e_bench) derive from the environment. |
+| `scripts/bench/bench_identity.py` | Who and what produced a benchmark number: the commit, the GPU's name and its PCI bus id. |
+| `scripts/bench/benchmark_concurrency_sweep.sh` | GPU concurrency sweep benchmark — OpenTranscribe |
+| `scripts/bench/benchmark_concurrent_uploads.py` | Concurrent-upload contention benchmark. |
+| `scripts/bench/benchmark_e2e.py` | End-to-end transcription pipeline benchmark. |
+| `scripts/bench/benchmark_parallel.py` | Progressive parallel transcription benchmark. |
+| `scripts/bench/benchmark_projection.py` | Database analysis and reprocessing time projection. |
+| `scripts/bench/benchmark_rag.py` | Measure retrieval quality over an injected eval corpus (#403 Stage 1). |
+| `scripts/bench/benchmark_router.py` | Score the query router as a classifier (#403 Stage 4, unit 1). |
+| `scripts/bench/benchmark_summary.py` | Measure the multi-slice summary rules on a real model (see backend/tests/eval/CLAUDE.md). |
+| `scripts/bench/benchmark_upload_baseline.py` | Self-contained client-side upload benchmark. |
+| `scripts/bench/build_probe_question_set.py` | Build a stratified ``--question-set`` for :mod:`scripts.bench.probe_chat_rag` from QMSum. |
+| `scripts/bench/collate_benchmark.py` | Collate per-level benchmark metrics into master tables for the whitepaper. |
+| `scripts/bench/compare_baseline.py` | Compare master baseline vs branch after for the upload-speed A/B benchmark. |
+| `scripts/bench/compare_probe_arms.py` | #532 (plan unit U7): compare chat-RAG probe arms and apply the pre-registered rule. |
+| `scripts/bench/engine-asr-runs.py` | AMI-dev ASR rows through a running engine, one per-job model at a time, and their scores. |
+| `scripts/bench/engine_metrics_snapshot.py` | Scrape an ot-engine ``/metrics`` page and turn two scrapes into ``eff.*`` efficiency values. |
+| `scripts/bench/export_hypotheses.py` | Export a benchmark run's transcripts as ``ot-parity-hyp/v1`` files for the parity scorers. |
+| `scripts/bench/fetch-rag-eval-data.sh` | OpenTranscribe — Tier 2 corpus fetcher for the RAG evaluation harness (issue #403) |
+| `scripts/bench/inject-eval-corpus.sh` | Inject a RAG-eval corpus into a running OpenTranscribe stack — no ASR. |
+| `scripts/bench/judge_chat_answers.py` | Grade probe answers with the label judge, and calibrate it against human labels (#518). |
+| `scripts/bench/measure_embedding_window.py` | Measure where the DEPLOYED embedding model actually truncates. |
+| `scripts/bench/overview_content_oracle.py` | #532 follow-up Phase 0 (Unit U9): the offline, no-GPU, no-LLM content oracle. |
+| `scripts/bench/paper_benchmark.py` | Run a leg of the Rust engine paper's benchmark, and analyse the results. |
+| `scripts/bench/parity_gate.py` | Regression gate: compare an ``ot-parity-score/v1`` file with the committed baseline. |
+| `scripts/bench/playback-load-test.py` | Load test L-1: concurrent playback viewers while one transcription runs on the GPU. |
+| `scripts/bench/probe_chat_rag.py` | Live probe of the real chat-RAG HTTP path (issue #72), against a real LLM. |
+| `scripts/bench/rag_corpus_agreement.py` | Do the two evaluation corpora AGREE about which retrieval change is an improvement? |
+| `scripts/bench/reindex_eval_corpus.py` | Re-index an injected eval corpus through the production path, and wait for it. |
+| `scripts/bench/rttm_io.py` | RTTM reading shared by the diarization DER scripts. |
+| `scripts/bench/run-summary-eval.sh` | Measure the multi-slice summary scope and merge rules on a real local model: the quality gate for any change to SECTION_SCOPE_RULES / SECTION_MERGE_RULES. |
+| `scripts/bench/run_benchmark.py` | End-to-end engine-optimization benchmark orchestrator. |
+| `scripts/bench/run_report.py` | A human-readable report of labelled benchmark runs: accuracy beside speed (issue #880 tooling). |
+| `scripts/bench/scale-data.sh` | Build, check and reset the multi-user scale dataset on an ISOLATED --fresh stack. |
+| `scripts/bench/score_asr_parity.py` | Score an engine's words against a reference: WER, cpWER, WSER and word timing (issue #880). |
+| `scripts/bench/score_cluster_parity.py` | Score a speaker clustering against participant labels (plan row X-3; B-cubed, purity, ARI). |
+| `scripts/bench/score_diar_parity.py` | Score an engine's speaker turns against a reference RTTM: DER (two collars) and JER (issue #880). |
+| `scripts/bench/score_live_latency.py` | Score a live run: latency, label stability and committed-word stability. |
+| `scripts/bench/seed-query-review.sh` | Seed the #1337 synthetic dataset (Postgres only) into an ISOLATED stack. |
+| `scripts/bench/soak_corpus_manifest.py` | Pick the files of a soak or speed run from a local media corpus's manifest. |
+| `scripts/bench/soak_seed_audio.py` | Seed `benchmark/test_audio/` with a tier-distributed subset of production audio. |
+| `scripts/bench/stack-app-runs.py` | Drive a RUNNING OpenTranscribe stack the way a user does, and record what it did. |
+| `scripts/bench/stage_timing_report.py` | Per-stage timing summary over a set of files, from the persisted stage records (#1171). |
+| `scripts/bench/verify-eval-corpus-settled.py` | Block until an injected eval corpus has actually settled in OpenSearch. |
+| `scripts/bench/voiceprint-short-clip-eval.sh` | FU-25 match-quality measurement: short clips cut from licence-cleared AMI meetings, diarized by speakrs from crates.io (`before`) and by speakrs with the U16 patch (`after`), each clip's voiceprint scored against the speaker's voiceprint from the whole meeting. |
+| `scripts/bench/voiceprint-upgrade-rehearsal.sh` | The Wave E (v3/v4 -> community-1) upgrade rehearsal harness: gate GE as commands. |
 
-### Tests, gates and quality tooling
+### `scripts/build/`
 
-| Script | Purpose |
-|--------|---------|
-| `test/run-integration-tests.sh` | The pre-merge gate: unit/API suite, FIPS pass, integration and gpu markers, schema drift, dependency parity and more, against the live stack. |
-| `test/run-dev-tests.sh` | Chained dev-cycle runner (backend gate, e2e, frontend) with one report; manages test overlays. |
-| `test/run-backend-tests.sh` | Runs the backend suite once and keeps the artifacts; `--summary` only re-reports the last run (no tests run). |
-| `test/run-diarization-gpu-tests.sh` | Runs the engine's real-GPU diarization tests (`real_device`, `models_cuda`, `models_cpu`) on one idle card; `--smoke` and `--parity` add the running-stack checks. |
-| `test/run-mutation-tests.sh` | Opt-in mutation testing of the security-critical modules; `--check-baseline` reads results. |
-| `test/test-matrix.sh` | Dispatcher for the full local deployment-mode test matrix. |
-| `guards/validate-deployments.sh` | Checks that every documented deployment permutation yields a valid compose config. |
-| `test/e2e/run-e2e.sh`, `test/e2e/run-e2e-smoke.sh`, `test/e2e/update-visual-baselines.sh` | Playwright e2e suite, a smoke subset, and the supported way to refresh visual baselines. See `backend/tests/e2e/README.md`. |
-| `dev/frontend-check.sh` | Frontend gate (eslint, i18n parity, svelte-check, vitest, test auditors, vite build). Also the pre-commit hook. |
-| `dev/safe-precommit.sh`, `dev/safe-precommit-selftest.sh` | Concurrency guard around `pre-commit`, and its self-test. |
-| `guards/mypy-hook-negative-control.sh`, `guards/mypy_negative_control_fixture.py.txt` | Proves the mypy pre-commit hook catches deliberately mistyped code. |
-| `guards/audit-tests.py`, `test/analyze-test-timing.py` | Test-quality auditor and JUnit timing analyser. |
-| `guards/audit-route-coverage.py`, `guards/audit-error-disclosure.py`, `guards/audit-session-lifetime.py`, `guards/allowlists/session-lifetime-allowlist.txt` | Static audits: routes no test references, stored failure text on the wire, DB sessions held across slow work (and its allowlist). |
-| `test/triage-mutants.py`, `test/mutation-verify-apply.py`, `test/mutation-baselines.tsv` | Mutation-testing helpers and the ratchet baselines. |
-| `guards/check-dependency-parity.sh` | Fails when the venv and container dependency versions diverge. |
-| `guards/check-schema-drift.py` | Compares the live database schema with the SQLAlchemy models. |
-| `guards/check_naming_leaks.py` | Refuses private identifiers, `user@<private IP>` and vendor names in tracked files. |
-| `guards/check-architecture-diagram-drift.py` | Fails when a rendered architecture diagram no longer matches its spec. |
-| `guards/verify_vendored.py` | Verifies or generates `MANIFEST.json` for a vendored copy of repo documents. |
-| `dev/update-a11y-baseline.py` | Prints paste-ready lines for `backend/tests/e2e/a11y-allowlist.txt`. |
-| `test/dev-test-auth-config.py` | Reads/writes one boolean `auth_config` row for `test/run-dev-tests.sh`. |
-| `test/testrun-registry.sh`, `lib/test-data-sweep.sh`, `lib/test_artifact_sweep.py`, `lib/dev-test-overlays.sh`, `lib/compose-project.sh` | Shared helpers sourced by the runners above (liveness registry, end-of-run sweep, overlay orchestration). |
-| `test/selftests/test-publish-platforms.sh`, `test/selftests/test-scan-not-a-pass.sh`, `test/selftests/test-verify-apply-mutant.sh` | Offline tests for the publish-platform table, the scan exit codes and the mutant-apply helper (the first two are pre-commit hooks). |
-| `test/lite-smoke.sh`, `test/gpu-scale-smoke.sh` | Smoke checks for `--lite`/`--cpu` and `--gpu-scale` deployments. |
-| `test/test-watch-e2e.sh`, `test/setup-watch-source-test-data.sh` | Watch-source end-to-end test and its test-data seeder (needs `--with-watch`). |
-| `ops/pki/setup-test-pki.sh`, `ops/pki/generate-test-env.sh`, `ops/pki/test-pki-auth.sh`, `ops/pki/run-pki-e2e-leg.sh`, `ops/pki/nginx-pki-dev.conf` | Test PKI generation, env/overlay generation, curl smoke test, the e2e matrix leg, and the dev nginx config. |
-| `test/mock-llm-server.py`, `test/mock-asr-server.py` | OpenAI-compatible and Gladia-style mock servers. Start them through `./opentr.sh start dev --with-mock-llm` / `--with-mock-asr`, never by hand. |
-| `dev/seed-fresh-deployment.sh` | Uploads a few small media files into a fresh deployment; idempotent per file. |
+| Script | What it does |
+|---|---|
+| `scripts/build/build-all.sh` | OpenTranscribe Complete Build Pipeline Builds Docker images, runs security scans, and creates offline package |
+| `scripts/build/build-offline-package.sh` | OpenTranscribe Offline Package Builder Creates a complete offline installation package for air-gapped deployments Usage: ./scripts/build/build-offline-package.sh [version] [--local] |
+| `scripts/build/build-windows-installer.sh` | OpenTranscribe Windows Installer Builder Creates a complete Windows installer package for offline deployment Usage: ./scripts/build/build-windows-installer.sh [version] [--local] |
+| `scripts/build/docker-build-push.sh` | Docker Build and Push Script for OpenTranscribe Quick fix for pushing Docker images to Docker Hub locally |
+| `scripts/build/docs-build.sh` | The docs-build pre-push hook and CI step: a Docusaurus production build of docs-site/. |
+| `scripts/build/gen-engine-proto.sh` | Generate (or drift-check) the Python stubs of the ot-engine contract. |
+| `scripts/build/generate-acknowledgements.py` | Generate the acknowledgements page and the NOTICE block from ``credits.json``, and check them. |
+| `scripts/build/generate-architecture-diagrams.sh` | Regenerate the interactive architecture diagrams shown at /architecture on the docs site from their checked-in specs. |
+| `scripts/build/generate-engine-model-catalog.py` | Generate or verify ``engine/config/models.gen.json``, the engine's model descriptors. |
+| `scripts/build/generate-openapi.py` | Generate or verify the committed OpenAPI schema snapshot (issue #798, step 1). |
+| `scripts/build/generate-pipeline-docs.py` | Generate or verify the docs-site tables that describe the processing pipeline (#1230). |
+| `scripts/build/generate-platform-access-matrix.py` | Regenerate or verify docs/security/platform-access-matrix.tsv (issue #1281). |
+| `scripts/build/generate-queue-map.py` | Generate the queue map page, and check that it and the queue wiring are current. |
+| `scripts/build/generate-roadmap.py` | Generate docs-site/src/data/roadmap.json from GitHub issues. |
+| `scripts/build/generate-scripts-index.py` | Generate the script index in ``scripts/README.md`` from each script's own header. |
+| `scripts/build/generate-transcript-schema.py` | Generate or verify the published JSON Schema of the transcript export (v0.10.0, plan 11.2). |
+| `scripts/build/setup-remote-builder.sh` | Remote ARM64 Builder Setup Script Configures Mac Studio (or other ARM64 machine) as a remote builder for Docker Buildx This dramatically speeds up ARM64 builds by using native compilation instead of QEMU emulation |
 
-### Release and publishing
+### `scripts/dev/`
 
-| Script | Purpose |
-|--------|---------|
-| `release/release.sh`, `release/NN-*.sh`, `release/*.yaml|py|sh` | The release pipeline and its stage scripts, criteria and helpers. The only supported way to cut a release. |
-| `release-tests/` | Fresh-install, upgrade and lite-mode rehearsals; see `release-tests/README.md`. |
-| `guards/verify-install-paths.sh` | Proves the checked-out installer can install and update every published release. |
-| `scripts/security/security-scan.sh`, `scripts/security/generate-sbom-report.py`, `scripts/security/push-security-reports.sh` | Image scanning (per leg), SBOM report, and publishing the reports. |
-| `lib/manifest_platform_check.py`, `lib/sbom_license.py`, `lib/release_notes_body.py` | Helpers used by the publish/scan stages. |
-| `build/generate-openapi.py`, `build/generate-platform-access-matrix.py`, `build/generate-pipeline-docs.py`, `build/generate-roadmap.py`, `build/generate-architecture-diagrams.sh` | Generated artifacts: OpenAPI snapshot, platform access matrix and pipeline docs (each `--write`/`--check`), roadmap data (`--check`, needs an authenticated `gh`), and architecture diagrams. |
-| `build/build-windows-installer.sh`, `lib/offline-common.sh` | Windows installer builder and the shared functions it shares with `build/build-offline-package.sh`. |
+| Script | What it does |
+|---|---|
+| `scripts/dev/apply-move-map.py` | Apply rows of the move ledger and keep every reference to a moved file true. |
+| `scripts/dev/bulk-processing-cheatsheet.sh` | Bulk Processing Cheatsheet |
+| `scripts/dev/cleanup-test-data.py` | Signature-scoped cleanup of orphaned test data (issue #629). |
+| `scripts/dev/cleanup-test-leftovers.sh` | OpenTranscribe — sweep what test runs left behind, once or on a timer (issue #1195). |
+| `scripts/dev/cleanup-test-users.py` | Remove orphaned test users left behind by pre-savepoint-isolation test runs. |
+| `scripts/dev/feature_inventory.py` | Feature-parity inventory: prove the externally visible surface is unchanged between two refs. |
+| `scripts/dev/feature_inventory_backend.py` | Backend half of the feature-inventory tool (see feature_inventory.py). |
+| `scripts/dev/feature_inventory_diff.py` | Diff and accept-file logic for the feature inventory (see feature_inventory.py). |
+| `scripts/dev/frontend-check.sh` | Frontend Build Verification Script Runs eslint, i18n parity, svelte-check, vitest, the test-quality auditors, and vite build, with optional Claude Code auto-fix |
+| `scripts/dev/lane-check.sh` | lane-check.sh: the fast whole-tree guards, in one command, before a change is handed in. |
+| `scripts/dev/link-shared-node-modules.sh` | Gives a worktree's frontend (or docs-site) the packages of another checkout's node_modules without `npm ci`. |
+| `scripts/dev/orphan-check.sh` | orphan-check.sh: list orphaned or stuck processes and forgotten throwaway containers of this repo. |
+| `scripts/dev/orphan_check.py` | Report (never kill) orphaned or stuck processes and throwaway containers of this repo. |
+| `scripts/dev/safe-precommit-selftest.sh` | Self-test for safe-precommit.sh (issue #434). |
+| `scripts/dev/safe-precommit.sh` | Concurrency guard for pre-commit (issue #434). |
+| `scripts/dev/seed-fresh-deployment.sh` | seed-fresh-deployment.sh — upload a handful of SMALL media files into a freshly-started OpenTranscribe deployment via the REST API, so a brand-new isolated stack has something to look at. |
+| `scripts/dev/split-module-imports.py` | Re-point every importer of a module whose names were split over several modules. |
+| `scripts/dev/update-a11y-baseline.py` | Generate paste-ready lines for the a11y allowlist (backend/tests/e2e/a11y-allowlist.txt). |
 
-### Operations and data protection
+### `scripts/engine/`
 
-| Script | Purpose |
-|--------|---------|
-| `ops/speaker-profiles-backup.sh` | `backup`, `restore`, `list` of speaker profiles (PostgreSQL + OpenSearch). |
-| `ops/voiceprint-backup.py` | Export / import / verify the OpenSearch voiceprint indices (used by `./opentr.sh backup`/`restore`). |
-| `ops/fix-shared-volume-perms.sh` | Repairs ownership of the pipeline's shared named volumes; idempotent. |
-| `ops/generate-ssl-cert.sh` | Local CA and server certificate for HTTPS access (needed for browser microphone recording). |
-| `ops/download-password-blocklist.sh` | Builds the breached-password list under `<model_cache_dir>/password-blocklist/`. |
-| `dev/bulk-processing-cheatsheet.sh` | Cheatsheet of commands for monitoring large batch imports. |
-| `scripts/engine/gpu-device-order-probe.py` | Prints the CUDA ordinal to physical card mapping without touching a GPU. |
-| `bench/inject-eval-corpus.sh`, `bench/fetch-rag-eval-data.sh`, `bench/reindex_eval_corpus.py`, `bench/verify-eval-corpus-settled.py`, `rag-eval-manifests/` | RAG evaluation corpus fetch, injection (no ASR), reindex and settle-wait, with corpus manifests. |
-| `lib/env_reader.py` | python-dotenv `.env` reader shared by the shell scripts. Dev/CI only; not shipped in the install manifest. |
+| Script | What it does |
+|---|---|
+| `scripts/engine/engine-cargo-hook.sh` | Rust gates for the engine workspace (engine/): fmt, clippy, test, doc, deny, shear. |
+| `scripts/engine/engine-image-build.sh` | Build the engine image (engine/Dockerfile.prod). |
+| `scripts/engine/engine-smoke.sh` | Smoke check for the Rust engine (`ot-engine`) of an already-running stack (full-test-matrix.md, Stage 2, Cycle 2C). |
+| `scripts/engine/engine-spikes-gate.sh` | Rust gates for the engine spike workspace (tools/engine-spikes/): fmt, clippy, test, doc, deny, shear. |
+| `scripts/engine/engine-test-ffmpeg.sh` | Builds (once) and prints the path of the pinned FFmpeg the engine's tests run against. |
+| `scripts/engine/engine_probe_rss.py` | Host memory per in-flight engine job, sampled from ``/proc`` of the engine's container. |
+| `scripts/engine/engine_probes.py` | Probes of a running ot-engine: cancel latency, reattach, host memory per job, shadow diff. |
+| `scripts/engine/gpu-device-order-probe.py` | Print the CUDA ordinal -> physical card mapping, WITHOUT touching any GPU. |
+| `scripts/engine/kernel-builder.sh` | Runs `cargo xtask kernels ...` in the pinned kernel builder image with no network. |
+| `scripts/engine/nemo-parity-refs.sh` | NeMo reference dumps for the engine's GPU parity tests, made inside a container. |
 
-### Public-deployment checks
+### `scripts/guards/`
 
-Aim these only at a `--fresh` stack (`--port-offset` of 100 or more) or at a public URL with the owner's go-ahead,
-never at the live dev or production stack on this machine: targets that resolve to loopback, `0.0.0.0`,
-link-local or this host's own addresses on the stack's ports (5173-5190, 80, 443) are refused unless
-`--allow-live-dev` is passed.
+| Script | What it does |
+|---|---|
+| `scripts/guards/audit-error-disclosure.py` | Keep stored failure text off the wire, and retry policy off stored prose (issues #786, #959). |
+| `scripts/guards/audit-route-coverage.py` | Report API routes that no test references — accurately enough to act on. |
+| `scripts/guards/audit-session-lifetime.py` | Find DB sessions held open across slow non-DB work. |
+| `scripts/guards/audit-tests.py` | Find tests that pass whether the code works or not. |
+| `scripts/guards/buf-breaking.sh` | buf breaking: the ot-engine contract (engine/proto) against the merge base of this branch. |
+| `scripts/guards/check-architecture-diagram-drift.py` | Fail when a rendered architecture diagram no longer matches its spec (issue #1230). |
+| `scripts/guards/check-dependency-parity.sh` | The venv and the container must install the same versions (issue #492). |
+| `scripts/guards/check-docs-live.py` | Prove the LIVE docs site is current and working (stdlib only). |
+| `scripts/guards/check-image-hygiene.sh` | Fail-closed check that a built image carries no developer-machine artifacts. |
+| `scripts/guards/check-prometheus-rules.sh` | Validate the monitoring configuration with the same pinned images the overlay runs (issue #791). |
+| `scripts/guards/check-requirements-resolve.py` | Prove every backend requirements file RESOLVES, and that the variants match prod. |
+| `scripts/guards/check-schema-drift.py` | Compare the live database schema against the SQLAlchemy models. |
+| `scripts/guards/check-venv-drift.py` | Report packages whose installed version differs from the exact pin in the requirements files. |
+| `scripts/guards/check_actions_pinned.py` | Every GitHub Actions ``uses:`` is pinned to a full commit SHA. |
+| `scripts/guards/check_api_boundary.py` | Layer-boundary ratchet: web-framework details must stay in the HTTP layer. |
+| `scripts/guards/check_baseline_zero.py` | A baseline that reached zero stays at zero. |
+| `scripts/guards/check_buf_lint.py` | Ratchet guard: ``buf lint`` findings over ``engine/proto`` may not grow. |
+| `scripts/guards/check_cited_paths.py` | A comment that cites a repo file cites one that exists (ratchet, baselined). |
+| `scripts/guards/check_doc_references.py` | Fail when a living doc names a repo path, module, root file or CLI command that does not exist. |
+| `scripts/guards/check_docs_pages.py` | Docs pages ratchet: published routes keep answering, pages stay short, screen pages show a screen. |
+| `scripts/guards/check_docs_vs_code.py` | Docs name only links, settings and routes that exist (ratchet, baselined). |
+| `scripts/guards/check_docstring_ratchet.py` | Ratchet guard: pydocstyle (``D``) findings per file and rule may not grow. |
+| `scripts/guards/check_duplicates.py` | Ratchet for duplicated code (jscpd), keyed by file. |
+| `scripts/guards/check_eslint_ratchet.py` | Ratchet for frontend ESLint warnings. |
+| `scripts/guards/check_file_size.py` | Pre-commit guard: keep first-party files from growing past a readable size. |
+| `scripts/guards/check_gitleaks_tree.py` | Every tracked file passes gitleaks, not only the lines a commit happens to touch. |
+| `scripts/guards/check_hidden_mypy.py` | Ratchet guard: what ``# type: ignore`` comments hide from mypy may not grow. |
+| `scripts/guards/check_knip.py` | Ratchet guard: frontend dead code (knip) and import cycles (madge). |
+| `scripts/guards/check_layout.py` | Pre-commit guard: a file belongs in the folder the layout standard names for it. |
+| `scripts/guards/check_markdown_lint.py` | Ratchet guard: markdownlint findings in the tracked Markdown may not grow. |
+| `scripts/guards/check_migration_safety.py` | Ratchet guard: lock-heavy, unnamed or unfrozen operations in new Alembic revisions. |
+| `scripts/guards/check_naming_leaks.py` | Guard: no private identifier and no cloud-vendor name where they must not appear. |
+| `scripts/guards/check_nuia_ratchet.py` | Ratchet for ``noUncheckedIndexedAccess`` errors in the frontend. |
+| `scripts/guards/check_parity_ledger.py` | A deleted or renamed test needs a row in the parity ledger. |
+| `scripts/guards/check_plan_coverage.py` | Ratchet guard: every SQL site of the repository layer is named by a plan test. |
+| `scripts/guards/check_process_ids.py` | Pre-commit guard: no planning ids or history names in comments, docstrings or file names. |
+| `scripts/guards/check_query_bounds.py` | Query-bounds ratchet: every page has a total order, every read has a bound, no query per row. |
+| `scripts/guards/check_raw_env.py` | Ratchet guard: raw process-environment reads in ``backend/app``. |
+| `scripts/guards/check_readme_budget.py` | Pre-commit guard: a README stays short and points to the docs site. |
+| `scripts/guards/check_ruff_ratchet.py` | Guard: per-function complexity, per-file broad-except counts and rule-family counts may not grow. |
+| `scripts/guards/check_scripts_mypy.py` | Ratchet guard: mypy over every Python file under ``scripts/`` may not gain errors. |
+| `scripts/guards/check_shard_coverage.py` | Fail unless the CI test shards together run every test exactly once. |
+| `scripts/guards/check_shell_dead_code.py` | Ratchet guard: shell dead code (ShellCheck SC2329, SC2317) may not grow. |
+| `scripts/guards/check_shell_helpers.py` | Ratchet guard: logging and exit helpers defined in shell files outside ``scripts/lib/``. |
+| `scripts/guards/check_sql_layer.py` | SQL-layer ratchet: statements, execution and connections live in the repository layer. |
+| `scripts/guards/check_sql_lint.py` | Ratchet guard: SQLFluff findings in the tracked ``.sql`` files may not grow. |
+| `scripts/guards/check_style_literals.py` | Ratchet guard: stylesheet literals that belong in design tokens (frontend styling layer). |
+| `scripts/guards/check_stylelint_ratchet.py` | Ratchet for frontend Stylelint findings (global CSS and Svelte ``<style>`` blocks). |
+| `scripts/guards/check_suppressions.py` | Ratchet guard: every suppression names a rule and says why, in every language. |
+| `scripts/guards/check_svelte_unused.py` | Ratchet for unused locals, parameters and imports in ``.svelte`` files. |
+| `scripts/guards/check_test_skips.py` | Ratchet guard: skipped, ignored and expected-fail tests only fall in number. |
+| `scripts/guards/check_tier_matrix.py` | Every test file and pytest marker belongs to a tier of ``scripts/guards/tiers.toml``. |
+| `scripts/guards/check_unused_css.py` | Ratchet guard: global CSS classes that no frontend source references. |
+| `scripts/guards/check_unused_pub.py` | Ratchet guard: a ``pub`` item of an engine library that nothing outside its library uses. |
+| `scripts/guards/check_usage.py` | Ratchet guard: endpoints nothing calls or tests, and Celery tasks nothing dispatches. |
+| `scripts/guards/check_vulture.py` | Guard: no new unused code (vulture, min confidence 60) in production sources. |
+| `scripts/guards/check_yaml_lint.py` | Ratchet guard: yamllint findings in the tracked YAML may not grow. |
+| `scripts/guards/mypy-hook-negative-control.sh` | Negative control for the mypy pre-commit hook (issue #1271). |
+| `scripts/guards/size_report.py` | Report file-size distribution, suggested limits and remaining split work, per group. |
+| `scripts/guards/validate-deployments.sh` | Validate that every documented deployment permutation produces a compose configuration Docker will actually accept. |
+| `scripts/guards/verify-embedding-models.py` | Verify that every offered embedding model actually embeds — and embeds its languages. |
+| `scripts/guards/verify-install-paths.sh` | Prove the CHECKED-OUT installer can install and update every PUBLISHED release. |
+| `scripts/guards/verify_vendored.py` | Verify or generate MANIFEST.json for a vendored copy of documents from this repo. |
+| `scripts/guards/vulture_whitelist.py` | Names vulture must treat as used, each with the reason it stays. |
 
-| Script | Purpose |
-|--------|---------|
-| `scripts/security/check-public-headers.py <url>` | Stdlib check of status codes, HSTS, CSP, frame/referrer/permissions headers, cookie flags, TLS floor (a TLS 1.1 handshake must fail) and certificate expiry. Exit 0 pass, 1 findings, 2 unreachable or unusable. Cookie flags are only verified when a response sets a cookie; it says so (`UNVERIFIED`). |
-| `scripts/security/public-smoke.sh <url>` | Runs the header check, then the anonymous session/401 probes, a login rate-limit probe with a NONEXISTENT account (leaves failed-login audit events and exhausts the limiter for this client address), and the API-docs exposure check. |
-| `scripts/security/zap-baseline.sh <url> <out-dir>` | OWASP ZAP baseline (passive) in the official Docker image on the host network, with `security/zap/rules.tsv`. Reports go to a fresh `<out-dir>/zap.XXXXXX`. Needs the owner's yes for any run. |
-| `lib/target_guard.py`, `lib/refuse_live_stack.sh` | The shared live-stack refusal used by the two shell scripts above. |
+### `scripts/ops/`
 
-### Benchmarks, probes and experiments
+| Script | What it does |
+|---|---|
+| `scripts/ops/download-models.py` | Download NLTK's punkt_tab parameters the engine reads, into ``$NLTK_DATA``. |
+| `scripts/ops/download-models.sh` | Exit on error is removed to allow graceful error handling set -e # DO NOT use - the engine and NLTK steps report separately |
+| `scripts/ops/download-password-blocklist.sh` | OpenTranscribe breached-password list installer |
+| `scripts/ops/fix-model-permissions.sh` | Fix Model Cache Permissions for Non-Root User Migration |
+| `scripts/ops/fix-shared-volume-perms.sh` | Repair ownership of the pipeline's shared volumes. |
+| `scripts/ops/generate-ssl-cert.sh` | generate-ssl-cert.sh - Generate a local CA and a server certificate for OpenTranscribe |
+| `scripts/ops/install-cosign.sh` | Install the cosign release pinned in scripts/lib/cosign.pin, verifying its SHA-256. |
+| `scripts/ops/install-offline-package.sh` | OpenTranscribe Offline Installation Script Installs OpenTranscribe on air-gapped systems Usage: sudo ./install.sh |
+| `scripts/ops/models-backup.py` | Back up the engine's model cache to a catalog folder, one model card per set. |
+| `scripts/ops/opentr-offline.sh` | OpenTranscribe Offline Management Script Wrapper around standard OpenTranscribe operations for offline deployments Usage: ./opentr-offline.sh [command] [options] |
+| `scripts/ops/speaker-profiles-backup.sh` | Speaker Profile Backup & Restore |
+| `scripts/ops/uninstall-offline-package.sh` | OpenTranscribe Offline Uninstallation Script Removes OpenTranscribe from air-gapped systems Usage: sudo /opt/opentranscribe/uninstall.sh |
+| `scripts/ops/voiceprint-backup.py` | Export / import / verify the OpenSearch speaker-embedding (voiceprint) indices. |
 
-Mostly accreted one-off experiments; `bench/run_benchmark.py` (via `./opentr.sh bench`) is the maintained
-orchestrator. They upload files to the live stack and generally do not delete them.
+### `scripts/release/`
 
-| Script | Purpose |
-|--------|---------|
-| `bench/run_benchmark.py`, `bench/collate_benchmark.py`, `bench/compare_baseline.py` | Engine-optimization benchmark orchestrator, master-table collation, and the upload-speed A/B comparison. `bench/run_benchmark.py` runs `docker compose down -v` on project `otbench` only (its legacy `transcribe-app` cleanup was removed). |
-| `bench/benchmark_e2e.py`, `bench/benchmark_parallel.py`, `bench/benchmark_concurrency_sweep.sh`, `bench/benchmark_concurrent_uploads.py`, `bench/benchmark_upload_baseline.py`, `bench/benchmark_projection.py` | Pipeline, parallelism, concurrency and upload benchmarks. |
-| `bench/benchmark_rag.py`, `bench/benchmark_router.py`, `bench/probe_chat_rag.py`, `bench/judge_chat_answers.py`, `bench/compare_probe_arms.py`, `bench/rag_corpus_agreement.py`, `bench/overview_content_oracle.py`, `bench/build_probe_question_set.py`, `bench/measure_embedding_window.py`, `guards/verify-embedding-models.py` | RAG retrieval and chat-quality evaluation tooling. |
-| `bench/bench-transcript-document.py` | Times DOCX/PDF transcript rendering on a synthetic recording (manual only). |
-| `bench/soak_seed_audio.py` | Seeds `benchmark/test_audio/` with a tier-distributed subset of production audio. |
+| Script | What it does |
+|---|---|
+| `scripts/release/10-preflight.sh` | Preflight — every check that can run before anything is built. |
+| `scripts/release/20-bump.sh` | Bump — write the new version to every source that carries one. |
+| `scripts/release/30-verify.sh` | Verify — the fast gate. |
+| `scripts/release/40-build.sh` | Build the release candidate LOCALLY. |
+| `scripts/release/50-scan.sh` | Scan the LOCALLY BUILT images. |
+| `scripts/release/60-test.sh` | The existing pre-merge gates, run against the release candidate. |
+| `scripts/release/65-rehearse.sh` | The four release scenarios: D the model downloader from a cold cache, then A fresh install, B upgrade from the previous release, and C the lite (CPU-only, cloud-ASR) deployment. |
+| `scripts/release/70-tag.sh` | Create and push the annotated release tag. |
+| `scripts/release/80-publish.sh` | Push of the ALREADY-BUILT :vX.Y.Z legs and assembly of the :vX.Y.Z indexes. |
+| `scripts/release/85-smoke.sh` | Install from Docker Hub and verify capability, post-publish. |
+| `scripts/release/90-promote.sh` | Move :latest to the validated digest. |
+| `scripts/release/95-finish.sh` | Publish the GitHub Release. |
+| `scripts/release/check-version-consistency.py` | Single source of truth for "is this repo internally consistent about its version?". |
+| `scripts/release/criteria-lib.sh` | The bidirectional criteria contract, in ONE place. |
+| `scripts/release/demo-status-lib.sh` | The public demo's upgrade record, as the `finish` stage reads it (issue #628, criterion `demo-upgraded`). |
+| `scripts/release/evidence_neutral.py` | Which changed paths can NOT invalidate a release stage's evidence. |
+| `scripts/release/fresh-stack-lib.sh` | Isolated --fresh stack for release stages that need a running app (currently `test`). |
+| `scripts/release/gh-account-lib.sh` | The GitHub account a release runs as. |
+| `scripts/release/live-stack-lib.sh` | Shared "take the live dev stack down, put it back" logic for the stages that cannot run beside it (65-rehearse.sh, 85-smoke.sh) and for release.sh's early-exit restore. |
+| `scripts/release/patch-lib.sh` | Patch/hotfix release predicates — the ONE place "is this a patch, and is its rehearsal waivable" gets decided (issue #784). |
+| `scripts/release/published-repos.sh` | The set of Docker Hub repos a release MUST have published — derived, never transcribed. |
+| `scripts/release/rehearse-local-source.sh` | Sourced by scripts/release/65-rehearse.sh: rehearse from the LOCAL commit, nothing pushed. |
+| `scripts/release/release-assets.sh` | The release-asset set `finish` must attach — SBOMs per published leg, each checksummed — derived, never transcribed. |
+| `scripts/release/release-tidy.sh` | OpenTranscribe — the release closing checklist's mechanical half (issue #1370). |
+| `scripts/release/release.sh` | OpenTranscribe release orchestrator. |
+| `scripts/release/sign-artifacts.sh` | Sign the release file list for a tag: writes release-artifacts.sums and its signature(s), the assets the installer and `update-full` verify (docs/design/update_signing_plan.md). |
+| `scripts/release/signing-keys.sh` | THE one tool for the release signing keyring (docs/design/update_signing_plan.md, developer-guide/releasing.md, "Release signing key"). |
+| `scripts/release/signing-lib.sh` | Release-side signing helpers, sourced by sign-artifacts.sh and signing-keys.sh. |
+| `scripts/release/tested-legs-lib.sh` | Sourced by scripts/release/60-test.sh and 70-tag.sh: are the backend and engine images the gate ran the host-arch legs `build` recorded? |
+| `scripts/release/warm_frontend.py` | Pre-compile every frontend route in a freshly started dev stack, before the browser tests. |
+
+### `scripts/release-tests/`
+
+| Script | What it does |
+|---|---|
+| `scripts/release-tests/isolated-prod-env.sh` | scripts/release-tests/isolated-prod-env.sh — run the prod+PKI check and the prod lite demo check against a GENERATED, production-grade config, never the operator's .env. |
+| `scripts/release-tests/provision-test-media.sh` | Provision the small real-speech clips both release scenarios upload. |
+| `scripts/release-tests/reap-abandoned-stacks.sh` | Tear down every release-test compose project whose recorded owner is no longer alive. |
+| `scripts/release-tests/selftest-cleanup.sh` | Self-test for the release harness's own cleanup logic (issue #408). |
+| `scripts/release-tests/selftest-feature-checks.sh` | Self-test for lib/feature-checks.sh: proves each v0.6.0 rehearsal check can FAIL (task #14). |
+| `scripts/release-tests/selftest-rollback-fault-injection.sh` | Self-test for the rollback tail's own failure detection (issue #598 §9.3). |
+| `scripts/release-tests/test-cold-model-download.sh` | test-cold-model-download.sh — Scenario D: model provisioning, from an EMPTY cache, on CPU, with the images being released. |
+| `scripts/release-tests/test-fresh-install.sh` | Scenario A — fresh-install via the one-liner setup script. |
+| `scripts/release-tests/test-lite-mode.sh` | Scenario C — lite-mode full pipeline rehearsal (mocked cloud ASR + mocked LLM). |
+| `scripts/release-tests/test-upgrade.sh` | Scenario B — in-place upgrade from the previous published release to this one. |
+
+### `scripts/security/`
+
+| Script | What it does |
+|---|---|
+| `scripts/security/check-licenses.py` | Licence gate: classify the licence of every Python and npm package the product ships. |
+| `scripts/security/check-public-headers.py` | Check the security headers, cookies and TLS posture of a deployed OpenTranscribe URL. |
+| `scripts/security/dependency-audit.py` | Dependency audit gate: refuses a tree that carries a known critical/high advisory. |
+| `scripts/security/dependency-diff.py` | Package-change check: what dependencies does this change add, remove or move? |
+| `scripts/security/generate-sbom-report.py` | Generate a commercial-license SBOM report for backend, frontend, and base OS images. |
+| `scripts/security/public-smoke.sh` | Smoke-test the anonymous surface of a deployed OpenTranscribe URL. |
+| `scripts/security/push-security-reports.sh` | Push Security Reports Script Handles pre-commit hook modifications with retry logic |
+| `scripts/security/security-scan.sh` | Security Scanning Script for OpenTranscribe Docker Images Uses free, open-source tools to scan for vulnerabilities and security issues No Docker Hub/Scout subscription required |
+| `scripts/security/zap-baseline.sh` | OWASP ZAP baseline scan (passive: spiders for a minute, sends no attacks) of ONE URL. |
+
+### `scripts/test/`
+
+| Script | What it does |
+|---|---|
+| `scripts/test/analyze-test-timing.py` | Analyse a pytest JUnit XML and surface what is actually costing wall clock. |
+| `scripts/test/dev-test-auth-config.py` | Read/write a single boolean `auth_config` row, for scripts/test/run-dev-tests.sh (issue #630). |
+| `scripts/test/gate-container-python.sh` | Drop-in for backend/venv/bin/python that runs the given python argv INSIDE the gate's test image, so a gate phase written as `"$PYTEST_PY" -m pytest ...` runs on the Python, packages, ffmpeg and model caches that ship instead of on the host venv. |
+| `scripts/test/gpu-scale-smoke.sh` | Smoke check for --gpu-scale dev deployments (full-test-matrix.md, Stage 2, Cycle 2B). |
+| `scripts/test/lite-smoke.sh` | Smoke check for --lite / --cpu dev deployments (full-test-matrix.md, Stage 2, Cycle 2D). |
+| `scripts/test/mock-asr-server.py` | A fake Gladia (cloud ASR) API v2 endpoint, for exercising cloud ASR without a vendor. |
+| `scripts/test/mock-llm-server.py` | A fake OpenAI-compatible LLM, for exercising chat and the JSON-shaped LLM tasks without a model. |
+| `scripts/test/mutation-verify-apply.py` | Apply one mutmut diff (read from stdin, `mutmut show <id>` format) to live source. |
+| `scripts/test/rerun-failed.sh` | Re-run ONLY the failed tests of a gate run, for the fix loop. |
+| `scripts/test/run-auth-e2e.sh` | Master Auth E2E Test Runner |
+| `scripts/test/run-backend-tests.sh` | Run the backend suite ONCE and keep everything it produced. |
+| `scripts/test/run-dev-tests.sh` | scripts/test/run-dev-tests.sh — chained local dev-cycle test runner, one command, one report. |
+| `scripts/test/run-diarization-gpu-tests.sh` | The engine's ignored tests, one command: every `#[ignore]`d test of the `engine-gpu` and `engine-models` tiers (scripts/guards/tiers.toml; the list is inventory/engine.md 9b). |
+| `scripts/test/run-integration-tests.sh` | OpenTranscribe — canonical local test gate (issue #21) |
+| `scripts/test/run-mutation-tests.sh` | Mutation-test the security-critical modules — OPT-IN, never part of any gate. |
+| `scripts/test/setup-watch-source-test-data.sh` | Seed Watch Source test data (issue #26). |
+| `scripts/test/smoke-container-free.sh` | Container-free smoke check: the cheap structural checks that must stay green across moves and splits, without starting any container. |
+| `scripts/test/stack-images.py` | Record the image every service of a running stack runs, and later assert a stack runs the same. |
+| `scripts/test/test-all-auth.sh` | Comprehensive Authentication & Security Testing Suite Tests PKI, LDAP, OIDC (Keycloak), and FedRAMP security features |
+| `scripts/test/test-fedramp.sh` | FedRAMP Compliance Testing Script Tests all authentication and security features |
+| `scripts/test/test-lan-install.sh` | test-lan-install.sh - check an OpenTranscribe LAN install FROM A CLIENT DEVICE (issue #1264). |
+| `scripts/test/test-ldap-auth.sh` | LDAP Authentication Testing Script for PR #119 |
+| `scripts/test/test-matrix.sh` | Dispatcher for the local full-application test matrix documented in docs-site/docs/developer-guide/full-test-matrix.md. |
+| `scripts/test/test-watch-e2e.sh` | Repeatable end-to-end test for Watch Sources (issue #26). |
+| `scripts/test/testrun-registry.sh` | OpenTranscribe — test-run liveness registry (issue #629) |
+| `scripts/test/triage-mutants.py` | Split surviving mutants into what a caller can observe and what it cannot. |
+
+<!-- END GENERATED -->

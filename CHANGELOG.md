@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Audit log paging is by cursor.** `GET /admin/audit-logs` and `GET /org-admin/audit-logs` take an opaque `cursor` and return `next_cursor` (null on the last page) instead of `offset`; a malformed cursor is a 422. Paging no longer stops at 10,000 events or slows with depth. `total` is counted up to 10,000.
 - The scan setting `FAIL_ON_CRITICAL` is now `FAIL_ON_FIXABLE_HIGH`, which says what it gates on
   (HIGH and CRITICAL findings with a published fix). The old name is no longer read.
 
@@ -393,6 +394,7 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - Speaker-count inputs (`min_speakers`, `max_speakers`, `num_speakers`, the matching variables and the speaker prompt setting); diarization detects any number of speakers (`v483`).
 - The stored `.playback.m4a` renditions, `media_file.translated_text` (`v484`), the manual v3 to v4 speaker-embedding migration, and `database/init_db.sql`.
 - The per-file Fast model choice.
+- The root `README-OFFLINE.md` and `TELEMETRY.md`: the offline guide is now [Offline installation](https://docs.opentranscribe.app/docs/installation/offline-installation) (the package carries it as its README) and the telemetry page is [Telemetry](https://docs.opentranscribe.app/docs/operations/telemetry).
 - The `age_detection_enabled` speaker-attribute setting, which nothing read.
 - Environment variables nothing reads: `TORCH_DEVICE`, `COMPUTE_TYPE`, `WHISPER_COMPUTE_TYPE`, `BATCH_SIZE`, `GPU_DEFAULT_BATCH_SIZE`, `DIARIZATION_MODEL`, `WHISPER_HYBRID_MODE`, `WHISPER_HYBRID_CPU_MODEL`, the `GPU_VRAM_*` admission settings, `DIAR_NATIVE_*`, `NLTK_OFFLINE`, `PYANNOTE_METRICS_ENABLED`, `VAD_*`, `WHISPER_HALLUCINATION_*`, `SOURCE_LANGUAGE`, `MODELS_DIRECTORY`, and the `--with-engine` and `--no-engine` flags.
 - The openssl-format release signing key and its second signature asset (one cosign key pair signs images and updates).

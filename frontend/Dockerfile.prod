@@ -1,12 +1,16 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
 # --- Minimal, LGPL-2.1+-only FFmpeg.wasm core (issue #473) -----------------------------
-# Baked into the image at build time so prod never fetches a codec binary from a CDN.
-# Kept in sync by hand with ffmpeg-wasm-build/Dockerfile (that copy is the standalone
-# entry point for local iteration/testing — see ffmpeg-wasm-build/PROVENANCE.md and
-# ffmpeg-wasm-build/test/run-matrix.mjs — this copy is what actually ships). Any change to
-# the enabled demuxers/muxers/parsers/bsfs must be made in both places.
-FROM emscripten/emsdk:6.0.13@sha256:fb7864e398acfda863dfcea78b8bc8adad359fa60c6a0bbeb845931de64aa68a AS emsdk-base
+# Baked into the image at build time so prod never fetches a codec binary from a CDN. This is
+# the ONE build of the core: the image's build stage copies it, and the ffmpeg-wasm-export target
+# writes it and its LGPL configure record to the host for local iteration
+# (ffmpeg-wasm-build/build.sh, ffmpeg-wasm-build/test/run-matrix.mjs, PROVENANCE.md). The
+# standalone ffmpeg-wasm-build/Dockerfile was folded in here (CTR-3): it ran the LGPL check on a
+# core that never shipped. The emsdk and node stages run on the build platform
+# (`--platform=$BUILDPLATFORM`, Docker docs "Multi-platform builds", cross-compilation): their
+# output (WebAssembly, JavaScript, static files) does not depend on the target architecture, so
+# the arm64 leg does not run emcc or vite under emulation.
+FROM --platform=$BUILDPLATFORM emscripten/emsdk:6.0.13@sha256:fb7864e398acfda863dfcea78b8bc8adad359fa60c6a0bbeb845931de64aa68a AS emsdk-base
 ENV INSTALL_DIR=/opt
 ENV FFMPEG_VERSION=n5.1.4
 ENV CFLAGS="-I$INSTALL_DIR/include $CFLAGS"
@@ -25,13 +29,28 @@ FROM emsdk-base AS ffmpeg-base
 # 'refs/tags/n5.1.4^{}'`); a moved tag then fails the build. Bump it with FFMPEG_VERSION.
 ADD --checksum=4729204c17f756e186d622060088371d10b34f7e https://github.com/FFmpeg/FFmpeg.git#$FFMPEG_VERSION /src
 
-# audioExtractionService.ts only ever runs `-c copy` (stream copy — no decode/encode/
-# filter), so this needs zero external codec libraries and zero --enable-gpl/--enable-
-# nonfree, unlike the published @ffmpeg/core (built with --enable-gpl --enable-libx264
-# etc). `null` muxer and `aac` decoder are both required for real cases, not scope creep —
-# see the matching comment in ffmpeg-wasm-build/Dockerfile for why.
+# Configure with --disable-everything, then enable only the demuxers/muxers/parsers/bsfs
+# actually exercised by audioExtractionService.ts's two commands. No --enable-gpl, no
+# --enable-nonfree, no external -lXXX. This is the compliance-critical step — the full
+# configure invocation is captured to configure-summary.txt for the .legal/ record.
+#
+# Two components beyond pure demux/mux, both verified empirically against real fixtures
+# (test/run-matrix.mjs) — a "should need nothing else" build silently failed both:
+#   - `null` muxer: `-f null -` (the metadata-read command) IS a muxer, just a discarding one.
+#     Without it every metadata read failed with "Requested output format 'null' is not a
+#     suitable output format" — not an edge case, the common path.
+#   - `aac` decoder: raw-ADTS AAC (a standalone .aac upload, or audio inside mpegts) reports
+#     "0 channels" during probing and then fails to mux with -c:a copy, because
+#     avformat_find_stream_info() falls back to briefly decoding when the ADTS parser alone
+#     can't resolve channel config. Confirmed against host ffmpeg (full build) succeeding on
+#     the same fixture with the same command — this is a real gap, not a fixture artifact.
+#     FFmpeg's native AAC decoder is LGPL (not an external/GPL codec lib), so this doesn't
+#     change the license outcome.
 FROM ffmpeg-base AS ffmpeg-builder
 COPY ffmpeg-wasm-build/build-scripts/ffmpeg.sh /src/build.sh
+# Needed for the RUN below: without pipefail, `... | tee ...` masks a failing build.sh
+# behind tee's own success, silently producing an empty/stale configure-summary.txt.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN bash -x /src/build.sh \
       --disable-everything \
       --enable-protocol=file,pipe \
@@ -39,8 +58,36 @@ RUN bash -x /src/build.sh \
       --enable-muxer=ipod,mp3,ogg,wav,flac,null \
       --enable-parser=aac,mpegaudio,vorbis,opus,flac \
       --enable-bsf=aac_adtstoasc,extract_extradata \
-      --enable-decoder=aac
+      --enable-decoder=aac \
+      2>&1 | tee /src/configure-build.log && \
+    LICENSE_LINE=$(grep '^license=' /src/ffbuild/config.log | head -1 | cut -d= -f2- | tr -d "'") && \
+    { \
+      echo "License: $LICENSE_LINE"; \
+      echo; \
+      echo "config.h license macros:"; \
+      grep -E 'CONFIG_(GPL|NONFREE|VERSION3|GPLV3) ' /src/config.h; \
+      echo; \
+      echo "gpl/nonfree flags passed to configure (must be 0):"; \
+      grep -c -- '--enable-gpl\|--enable-nonfree' /src/configure-build.log || true; \
+      echo; \
+      echo "Enabled demuxers:"; grep '_DEMUXER 1' /src/config_components.h | sed -E 's/#define CONFIG_(.*)_DEMUXER 1/\1/' | tr '\n' ' '; echo; \
+      echo "Enabled muxers:"; grep '_MUXER 1' /src/config_components.h | sed -E 's/#define CONFIG_(.*)_MUXER 1/\1/' | tr '\n' ' '; echo; \
+      echo "Enabled parsers:"; grep '_PARSER 1' /src/config_components.h | sed -E 's/#define CONFIG_(.*)_PARSER 1/\1/' | tr '\n' ' '; echo; \
+      echo "Enabled bsfs:"; grep '_BSF 1' /src/config_components.h | sed -E 's/#define CONFIG_(.*)_BSF 1/\1/' | tr '\n' ' '; echo; \
+      echo "Enabled protocols:"; grep '_PROTOCOL 1' /src/config_components.h | sed -E 's/#define CONFIG_(.*)_PROTOCOL 1/\1/' | tr '\n' ' '; echo; \
+      echo "Encoders enabled (must be 0): $(grep -c '_ENCODER 1' /src/config_components.h || true)"; \
+      echo "Decoders enabled (must be 1: native AAC only, for probing — see comment above):"; \
+      grep '_DECODER 1' /src/config_components.h | sed -E 's/#define CONFIG_(.*)_DECODER 1/\1/' | tr '\n' ' '; echo; \
+      echo "Filters enabled (must be 0): $(grep -c '_FILTER 1' /src/config_components.h || true)"; \
+    } > /src/configure-summary.txt && \
+    grep -qx 'License: LGPL version 2.1 or later' /src/configure-summary.txt && \
+    grep -qx 'Encoders enabled (must be 0): 0' /src/configure-summary.txt && \
+    grep -qx 'Filters enabled (must be 0): 0' /src/configure-summary.txt && \
+    test "$(sed -n '/^gpl\/nonfree flags/{n;p}' /src/configure-summary.txt)" = 0
 
+# Bind FFmpeg's fftools CLI (ffmpeg.c etc, vendored+patched by ffmpegwasm for Emscripten —
+# see PROVENANCE.md) into a WASM module via the same emcc pattern ffmpegwasm itself uses,
+# minus every external -lXXX (we linked none).
 FROM ffmpeg-builder AS ffmpeg-wasm-builder
 COPY ffmpeg-wasm-build/src/bind /src/src/bind
 COPY ffmpeg-wasm-build/src/fftools /src/src/fftools
@@ -48,10 +95,17 @@ COPY ffmpeg-wasm-build/build-scripts/ffmpeg-wasm.sh /src/build.sh
 RUN mkdir -p /src/dist/esm && bash -x /src/build.sh \
       -sEXPORT_ES6 \
       -o dist/esm/ffmpeg-core.js
+
+# Export target, never part of the image: `docker buildx build -f Dockerfile.prod
+# --target ffmpeg-wasm-export -o <dir> .` from frontend/ (ffmpeg-wasm-build/build.sh).
+FROM scratch AS ffmpeg-wasm-export
+# non-root exempt: export-only stage FROM scratch; two files, no executable, never run as a container.
+COPY --from=ffmpeg-wasm-builder /src/dist /dist
+COPY --from=ffmpeg-builder /src/configure-summary.txt /configure-summary.txt
 # --- end FFmpeg.wasm core -----------------------------------------------------------
 
 # Build stage
-FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 # npm's update-notifier phones registry.npmjs.org for a newer npm on every run; off.
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
@@ -152,15 +206,15 @@ RUN chmod 0755 /docker-entrypoint.d/15-flower-basic-auth.sh && \
     touch /var/run/nginx.pid && \
     chown nginx:nginx /var/run/nginx.pid
 
-# Switch to non-root user
-USER nginx
+# Switch to non-root user: nginx, uid and gid 101 in the official nginx Alpine image.
+USER 101:101
 
 # Expose port 8080 (non-privileged port for non-root user)
 EXPOSE 8080
 
 # Health check to verify nginx is responding
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget --quiet --tries=1 --spider http://127.0.0.1:8080/ || exit 1
+  CMD ["/bin/sh", "-c", "wget --quiet --tries=1 --spider http://127.0.0.1:8080/ || exit 1"]
 
 # Start nginx
 CMD ["nginx", "-g", "daemon off;"]

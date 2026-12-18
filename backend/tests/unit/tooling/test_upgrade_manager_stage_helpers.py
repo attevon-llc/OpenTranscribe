@@ -35,6 +35,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.support._shell_extract import COMMON_MODULES
+from tests.unit.support._shell_extract import common_text
 from tests.unit.support._shell_extract import script_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -49,10 +51,7 @@ _SIBLING = re.compile(r'"?\$here/([A-Za-z0-9._/-]+)"?')
 def _siblings_common_sh_needs() -> set[str]:
     """Repo-relative paths of the helpers (``$here`` is ``scripts/lib``)."""
     here = COMMON_SH.parent.relative_to(REPO_ROOT)
-    return {
-        os.path.normpath(here / found)
-        for found in _SIBLING.findall(COMMON_SH.read_text(encoding="utf-8"))
-    }
+    return {os.path.normpath(here / found) for found in _SIBLING.findall(common_text())}
 
 
 @pytest.mark.skipif(not COMMON_SH.is_file(), reason="scripts/lib/common.sh not in this checkout")
@@ -87,6 +86,13 @@ def test_every_helper_common_sh_needs_is_staged_beside_it():
     )
 
 
+def test_every_module_common_sh_sources_is_staged_beside_it():
+    """common.sh refuses to load without the concerns it sources from its own folder."""
+    staging = STAGING_LIB.read_text(encoding="utf-8")
+    missing = [m for m in COMMON_MODULES if f"scripts/lib/{m}" not in staging]
+    assert not missing, f"cp_copy_manager_helpers never stages: {missing}"
+
+
 @pytest.mark.skipif(not COMMON_SH.is_file(), reason="scripts/lib/common.sh not in this checkout")
 def test_the_helper_missing_message_goes_to_stderr_not_the_artifact():
     """In export mode stdout IS the backup artifact, and it is deleted on failure.
@@ -94,8 +100,8 @@ def test_the_helper_missing_message_goes_to_stderr_not_the_artifact():
     A diagnostic written there is not merely misplaced — it is destroyed, which is what
     made this cost a full rehearsal cycle to find.
     """
-    text = COMMON_SH.read_text(encoding="utf-8")
-    block = re.search(r'if \[ ! -f "\$helper" \]; then(?P<body>.*?)\n    return 1', text, re.S)
+    text = common_text()
+    block = re.search(r'if \[ ! -f "\$helper" \]; then(?P<body>.*?)\n\s*return 1', text, re.S)
     assert block, "the helper-missing branch in _voiceprint_run has moved; re-point this guard"
 
     offenders = [

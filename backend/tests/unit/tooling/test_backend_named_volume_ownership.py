@@ -2,7 +2,7 @@
 
 A Docker-managed NAMED volume (unlike a host bind mount) has no path to `chown` from
 outside the image: Docker initializes its ownership from whatever the image already has
-at that mount point *at build time*. `Dockerfile.prod` / `Dockerfile.lite` reserve
+at that mount point *at build time*. `Dockerfile.prod` (both targets) reserves
 `/scratch/opentranscribe` this way — `RUN mkdir -p ... && chown appuser:appuser ...`
 before `USER appuser` — so a freshly created volume is writable by the non-root worker
 that owns the pipeline's stage-to-stage WAV handoff. Issue #661 E2 consolidated what used
@@ -22,7 +22,7 @@ each target against Dockerfile.prod's actual reserved-path list.
 The first version of this test only looked at mounts under ``/scratch/`` and ``/tmp/``.
 ``app_data`` (``/app/data``, the GDPR erasure journal) and ``audit_fallback_logs``
 (``/var/log/opentranscribe``, the audit fallback log) sit outside those prefixes, so
-``Dockerfile.lite`` could go without reserving them and no test noticed: on a lite
+the old ``Dockerfile.lite`` could go without reserving them and no test noticed: on a lite
 install both volumes came up root-owned and the non-root app user got EACCES. The rule
 is now every named volume a backend-image service mounts read-write, at any path.
 
@@ -46,7 +46,6 @@ from tests.fixtures.compose_tree import compose_files
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 DOCKERFILE_PROD = REPO_ROOT / "backend" / "Dockerfile.prod"
-DOCKERFILE_LITE = REPO_ROOT / "backend" / "Dockerfile.lite"
 DOCKERFILE_ENGINE = REPO_ROOT / "engine" / "Dockerfile.prod"
 
 _INTERPOLATION = re.compile(r"\$\{[^}]*\}")
@@ -278,7 +277,9 @@ def test_a_chown_of_only_part_of_the_mounts_is_not_enough(tmp_path: Path) -> Non
     assert reserved == {"/app", "/app/temp"}
 
 
-@pytest.mark.parametrize("dockerfile", [DOCKERFILE_PROD, DOCKERFILE_LITE], ids=lambda p: p.name)
+# One file for both backend images: the cuda and lite targets share runtime-base, where these
+# paths are reserved (tooling/test_lite_dockerfile_parity.py keeps the targets metadata-only).
+@pytest.mark.parametrize("dockerfile", [DOCKERFILE_PROD], ids=lambda p: p.name)
 def test_every_backend_named_volume_is_reserved_with_correct_ownership(
     dockerfile: Path,
 ) -> None:

@@ -1943,3 +1943,8 @@ backend/app/services/system/stats_queries.py	keep	keep	-	-	-	keep	added by BE-9B
 backend/app/services/system/telemetry_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (76ba07e79)	tst-8 s2: checked against git log on hardening/phase-2
 backend/app/services/transcript_document/document_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (a1a76b835)	tst-8 s2: checked against git log on hardening/phase-2
 backend/app/services/transcript_import/import_queries.py	keep	keep	-	-	-	keep	added by BE-9B-6 (a1a76b8354)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/api/audit_paging.py	keep	keep	-	-	-	keep	added by AUDIT-CURSOR (fadd6aadd)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/auth/audit_cursor.py	keep	keep	-	-	-	keep	added by AUDIT-CURSOR (fadd6aadd)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/core/tracing.py	keep	keep	-	-	-	keep	added by OBS-2 (671e9a417)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/core/tracing_scrub.py	keep	keep	-	-	-	keep	added by OBS-2 (671e9a417)	tst-8 s2: checked against git log on hardening/phase-2
+backend/app/middleware/tracing.py	keep	keep	-	-	-	keep	added by OBS-2 (671e9a417)	tst-8 s2: checked against git log on hardening/phase-2

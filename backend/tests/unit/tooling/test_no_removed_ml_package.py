@@ -104,7 +104,7 @@ REMOVED_DISTRIBUTIONS = frozenset(
     }
 )
 
-#: The files an image installs from (Dockerfile.prod, Dockerfile.lite; CI installs the first).
+#: The files an image installs from (Dockerfile.prod's cuda and lite targets; CI installs the first).
 RUNTIME_REQUIREMENTS = (
     "requirements.txt",
     "requirements-lite.txt",

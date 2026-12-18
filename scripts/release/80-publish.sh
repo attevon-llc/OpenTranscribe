@@ -41,12 +41,7 @@ export IMGSIGN_DRY_RUN=false
 # criteria_assert_all_checked on an early exit: the later criteria genuinely were not checked
 # and the library exits 2 for that, which would rewrite this stage's 1/3 contract.
 publish_fail_out() {
-    local rc="$1" next="$2"
-    if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"publish","version":"%s","status":"fail","criteria":[%s],"next":[%s]}\n' \
-            "$VERSION" "$(criteria_json)" "$next"
-    fi
-    exit "$rc"
+    criteria_fail_out "$1" "$2"
 }
 
 # A host-arch-only build (RELEASE_HOST_ARCH_ONLY) has no arm64 legs: publishing it would push a

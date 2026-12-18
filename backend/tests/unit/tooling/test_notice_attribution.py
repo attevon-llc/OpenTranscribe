@@ -30,7 +30,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 NOTICE = REPO_ROOT / "NOTICE"
 MANIFEST = REPO_ROOT / "release-manifest.txt"
 DOCKERFILE_PROD = REPO_ROOT / "backend" / "Dockerfile.prod"
-DOCKERFILE_LITE = REPO_ROOT / "backend" / "Dockerfile.lite"
 
 # Components #663's audit found actually ship / run at inference time. Every one must be
 # named (case-insensitively) somewhere in NOTICE, or a real component's attribution has
@@ -114,21 +113,19 @@ def test_notice_is_listed_in_release_manifest_and_required():
 
 
 @pytest.mark.skipif(
-    not (DOCKERFILE_PROD.exists() and DOCKERFILE_LITE.exists()),
+    not DOCKERFILE_PROD.exists(),
     reason="backend Dockerfiles not present in this checkout",
 )
 def test_backend_dockerfiles_build_context_cannot_reach_root_notice():
     """Documents WHY the manifest entry above is required, not merely sufficient.
 
-    Both backend Dockerfiles COPY the full build context (`COPY --chown=... . .`), but
+    Both backend targets (cuda, lite) COPY the full build context (`COPY --chown=... . .`), but
     deploy/compose/docker-compose.prod.yml scopes that context to ./backend -- a repo-root NOTICE is
     never inside it. If this ever changes (e.g. the compose context widens to the repo
     root), a Dockerfile COPY becomes a second valid shipping mechanism and this test
     should be revisited rather than treated as a permanent constraint.
     """
-    prod_text = DOCKERFILE_PROD.read_text(encoding="utf-8")
-    lite_text = DOCKERFILE_LITE.read_text(encoding="utf-8")
-    for name, text in (("Dockerfile.prod", prod_text), ("Dockerfile.lite", lite_text)):
+    for name, text in (("Dockerfile.prod", DOCKERFILE_PROD.read_text(encoding="utf-8")),):
         assert not re.search(r"COPY[^\n]*\bNOTICE\b", text), (
             f"{name} now COPYs NOTICE directly -- if the build context was widened to "
             "reach the repo root, that's a legitimate second shipping mechanism, but "

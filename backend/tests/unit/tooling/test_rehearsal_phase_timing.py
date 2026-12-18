@@ -21,14 +21,10 @@ SCENARIOS = ("test-fresh-install.sh", "test-lite-mode.sh", "test-upgrade.sh")
 
 
 def _definitions(script: str) -> str:
-    # fresh-install and lite-mode share lib/scenario.sh, which only defines functions: source it.
-    # test-upgrade.sh is a whole scenario, so its own copy is cut out of it.
-    if script != "test-upgrade.sh":
-        return f'source "{TESTS / "lib" / "scenario.sh"}"'
-    text = (TESTS / script).read_text(encoding="utf-8")
-    start = text.index("phase_done()")
-    end = text.index("\n              }\n", start) + len("\n              }\n")
-    return text[start:end]
+    # All three scenarios share lib/scenario.sh, which only defines functions: source it.
+    if script == "test-upgrade.sh":
+        assert 'source "$LIB_DIR/scenario.sh"' in (TESTS / script).read_text(encoding="utf-8")
+    return f'source "{TESTS / "lib" / "scenario.sh"}"'
 
 
 @pytest.mark.parametrize("script", SCENARIOS)

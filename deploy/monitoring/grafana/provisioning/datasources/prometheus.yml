@@ -45,3 +45,14 @@ datasources:
       sslmode: disable
       postgresVersion: 1700
       timescaledb: false
+
+  # Traces (OBS-4): the Jaeger store of the monitoring profile. Only answers while the
+  # profile runs; the dashboards fall back to an empty panel otherwise.
+  # https://grafana.com/docs/grafana/latest/datasources/jaeger/
+  - name: Jaeger
+    uid: jaeger
+    type: jaeger
+    access: proxy
+    url: http://jaeger:16686
+    isDefault: false
+    editable: false

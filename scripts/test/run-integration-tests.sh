@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # _rit_remove_scratch is passed by name to tds_sweep_at_exit, which ShellCheck cannot follow
 # OpenTranscribe — canonical local test gate (issue #21)
 #
 # Runs the COMPLETE backend test suite against the live dev stack. Phase numbers match the
@@ -108,7 +109,8 @@ GATE_ARTIFACT_DIR="${GATE_ARTIFACT_DIR:-$(artifacts_dir backend "${REPORT_DIR:-/
 mkdir -p "$GATE_ARTIFACT_DIR"
 artifacts_tee_log backend
 
-port_open() { (exec 3<>"/dev/tcp/localhost/$1") 2>/dev/null && exec 3>&- && return 0 || return 1; }
+# shellcheck source=scripts/lib/port.sh
+source "$SCRIPT_DIR/../lib/port.sh"
 
 echo -e "${BLUE}========================================${NC}"
 echo -e "${BLUE}  OpenTranscribe local test gate${NC}"

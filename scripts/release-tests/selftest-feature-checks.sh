@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the fc_* functions replace sourced ones on purpose as test stubs, and the helpers only they call
 # Self-test for lib/feature-checks.sh: proves each v0.6.0 rehearsal check can FAIL (task #14).
 #
 # WHY THIS EXISTS

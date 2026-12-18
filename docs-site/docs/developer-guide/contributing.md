@@ -152,6 +152,92 @@ Use GitHub Issues to report:
 - Feature requests
 - Documentation improvements
 
+## Writing documentation
+
+### Creating a New Page
+
+1. Create a Markdown file in the matching directory under `docs/`.
+2. Add frontmatter:
+
+   ```markdown
+   ---
+   title: Page Title
+   ---
+
+   # Page Heading
+   ```
+
+3. **Add the page to `sidebars.ts`.** The sidebar is an explicit list, not generated from the
+   file tree, so a page that is not listed there is not reachable from the navigation.
+4. Run `npm run build` and fix any broken link or anchor it reports.
+
+Describe the UI with its real labels from `frontend/src/lib/i18n/locales/en.json`, and make
+claims about processing match the code, not intent.
+
+### Markdown Features
+
+Docusaurus admonitions, tabs and syntax-highlighted code blocks all work, as do Mermaid diagrams
+(`markdown.mermaid` is enabled).
+
+```markdown
+:::tip Pro Tip
+This is a helpful tip!
+:::
+
+:::warning
+Be careful with this!
+:::
+```
+
+**Comments and blog truncation: MDX form only.** Every `.md` file here is
+compiled as MDX, which parses `{ ... }` as a JavaScript expression and rejects HTML comments.
+Use the MDX forms:
+
+```markdown
+{/* an ordinary comment */}
+
+{/* truncate */}
+```
+
+The CommonMark spellings (`<!-- comment -->`, `<!-- truncate -->`) fail the build. Custom heading
+IDs are not used: link to the generated slug (see `docs-site/CLAUDE.md`).
+
+Files whose name starts with `_` are partials, never routed; import them as MDX components.
+
+### Adding Images
+
+Put images under `static/img/` (screenshots under `static/img/screenshots/<area>/`) and
+reference them with an absolute path:
+
+```markdown
+![Alt text](/img/screenshots/gallery/example.png)
+```
+
+### Blog Posts
+
+Posts live in `blog/` as `YYYY-MM-DD-slug.md`:
+
+```markdown
+---
+slug: v0.6.0-release
+title: "Post title"
+authors: [opentranscribe]
+tags: [release, features]
+---
+
+Summary shown on the blog index.
+
+{/* truncate */}
+
+The rest of the post.
+```
+
+- `slug` must be unique across the blog.
+- `authors` must be keys from `blog/authors.yml` (currently `opentranscribe` and `davidamacey`).
+- Take `tags` from `blog/tags.yml`; add a tag there before using a new one.
+- `draft: true` keeps a post out of the production build (it still shows in `npm start`). Remove
+  it, and rename the file to the publication date, when the release goes out.
+
 ## Next Steps
 
 - [Architecture](./architecture.md)

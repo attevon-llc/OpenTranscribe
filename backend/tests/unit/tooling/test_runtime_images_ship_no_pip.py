@@ -13,19 +13,18 @@ from pathlib import Path
 
 import pytest
 
-BACKEND = Path(__file__).resolve().parents[3]
-DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite"]
-NON_ROOT_IMAGES = set(DOCKERFILES)
+from tests.unit.tooling._backend_targets import TARGETS
+from tests.unit.tooling._backend_targets import target_text
 
-pytestmark = pytest.mark.skipif(
-    not all((BACKEND / name).exists() for name in DOCKERFILES),
-    reason="runtime Dockerfiles not in this checkout",
-)
+BACKEND = Path(__file__).resolve().parents[3]
+#: The backend images: the cuda and lite targets of Dockerfile.prod.
+DOCKERFILES = list(TARGETS)
+NON_ROOT_IMAGES = set(DOCKERFILES)
 
 
 def _final_stage_instructions(name: str) -> list[str]:
     """Logical instructions (continuations joined, comments dropped) of the last stage."""
-    text = (BACKEND / name).read_text(encoding="utf-8")
+    text = target_text(name)
     text = re.sub(r"\\\n", " ", text)
     lines = [ln.strip() for ln in text.splitlines()]
     instructions = [ln for ln in lines if ln and not ln.startswith("#")]

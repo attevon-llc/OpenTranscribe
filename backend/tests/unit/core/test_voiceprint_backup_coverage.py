@@ -24,6 +24,7 @@ from types import ModuleType
 
 import pytest
 
+from tests.unit.support._shell_extract import common_text
 from tests.unit.tooling.test_opentr_restore_safety import extract_function
 from tests.unit.tooling.test_opentr_restore_safety import first_line_index
 
@@ -34,7 +35,7 @@ _MANIFEST = _REPO_ROOT / "release-manifest.txt"
 
 
 def _common_source() -> str:
-    return _COMMON_SH.read_text(encoding="utf-8")
+    return common_text()
 
 
 @pytest.fixture(scope="module")

@@ -5,48 +5,31 @@ set -euo pipefail
 # Installs OpenTranscribe on air-gapped systems
 # Usage: sudo ./install.sh
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-CYAN='\033[0;36m'
-NC='\033[0m' # No Color
-
 # Configuration
 INSTALL_DIR="/opt/opentranscribe"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The UID:GID the backend image runs as (appuser: uid 1000, gid 999; issue #580); the same default as
+# CONTAINER_UID_GID in scripts/lib/common.sh.
+CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
+
+# The shared helpers ship in the package beside this script's install tree (release-manifest.txt rows).
+for _lib in log.sh host.sh secrets.sh; do
+    if [ ! -f "$SCRIPT_DIR/scripts/lib/$_lib" ]; then
+        echo "$SCRIPT_DIR/scripts/lib/$_lib is missing; rebuild the package with build-offline-package.sh" >&2
+        exit 1
+    fi
+done
+unset _lib
+# shellcheck source=scripts/lib/log.sh
+. "$SCRIPT_DIR/scripts/lib/log.sh"
+# shellcheck source=scripts/lib/host.sh
+. "$SCRIPT_DIR/scripts/lib/host.sh"
+# shellcheck source=scripts/lib/secrets.sh
+. "$SCRIPT_DIR/scripts/lib/secrets.sh"
 
 #######################
 # HELPER FUNCTIONS
 #######################
-
-print_header() {
-    echo -e "\n${CYAN}================================================================${NC}"
-    echo -e "${CYAN}  $1${NC}"
-    echo -e "${CYAN}================================================================${NC}\n"
-}
-
-print_info() {
-    echo -e "${BLUE}[INFO]${NC} $1"
-}
-
-print_success() {
-    echo -e "${GREEN}[SUCCESS]${NC} $1"
-}
-
-print_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
-}
-
-print_warning() {
-    echo -e "${YELLOW}[WARNING]${NC} $1"
-}
-
-# Check if command exists
-command_exists() {
-    command -v "$1" >/dev/null 2>&1
-}
 
 # Check if running as root
 check_root() {
@@ -354,16 +337,8 @@ install_files() {
         print_info "  Copied deploy/compose/docker-compose.engine-gpu.yml (engine GPU reservation)"
     fi
 
-    # The engine's internal secret FILE (compose secret ot_engine_internal_secret): 32 random
-    # bytes as hex, mode 0600, created once, never printed. `docker compose up` fails without it.
-    mkdir -p "$INSTALL_DIR/secrets"
-    if [ ! -s "$INSTALL_DIR/secrets/ot_engine_internal_secret" ]; then
-        (
-            umask 077
-            head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >"$INSTALL_DIR/secrets/ot_engine_internal_secret"
-        )
-        chmod 600 "$INSTALL_DIR/secrets/ot_engine_internal_secret"
-    fi
+    # The engine's internal secret FILE (compose secret ot_engine_internal_secret), created once.
+    ensure_engine_secret "$INSTALL_DIR/secrets/ot_engine_internal_secret"
 
     cp "$SCRIPT_DIR/config/nginx.conf" "$INSTALL_DIR/config/"
 
@@ -404,7 +379,7 @@ accept_engine_licences() {
         done < <(docker images --format '{{.Repository}}:{{.Tag}}')
     fi
     [ -n "$image" ] || return 0
-    local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
+    local run=(docker run --rm -u "$CONTAINER_UID_GID" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
         -e "OT_OPERATOR=$(id -un)" -e "OT_OPERATOR_HOST=$(hostname)")
     [ -t 0 ] && [ -t 1 ] && tty=(-it)
     while IFS=$'\t' read -r name token state present; do
@@ -475,10 +450,9 @@ install_models() {
 
     # Set proper permissions for non-root container user (UID 1000)
     print_info "Setting model cache permissions for container compatibility..."
-    # appuser is uid 1000 / gid 999 in the backend image (issue #580).
-    chown -R 1000:999 "$INSTALL_DIR/models" 2>/dev/null || {
+    chown -R "$CONTAINER_UID_GID" "$INSTALL_DIR/models" 2>/dev/null || {
         print_warning "Could not set ownership to UID 1000 - you may need to run:"
-        echo "  sudo chown -R 1000:999 $INSTALL_DIR/models"
+        echo "  sudo chown -R $CONTAINER_UID_GID $INSTALL_DIR/models"
         echo "  Or use: $INSTALL_DIR/scripts/ops/fix-model-permissions.sh"
     }
     chmod -R 755 "$INSTALL_DIR/models"
@@ -698,7 +672,7 @@ post_install_info() {
     echo -e "  sudo ./opentr.sh restart   ${BLUE}# Restart services${NC}\n"
 
     echo -e "${CYAN}Documentation:${NC}"
-    echo -e "  $SCRIPT_DIR/README-OFFLINE.md\n"
+    echo -e "  $SCRIPT_DIR/README.md\n"
 
     if [ "${use_gpu:-false}" = "false" ]; then
         echo -e "${YELLOW}⚠️  WARNING: Running in CPU mode${NC}"

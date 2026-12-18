@@ -513,6 +513,125 @@ class TestMyFeature:
 | `base_url` | Frontend URL (localhost:5173) |
 | `backend_url` | Backend URL (localhost:5174) |
 
+### How the media fixtures were made: exact ffmpeg commands
+
+Run from the repository root, with `test_videos/test_ai_video.mp4` present:
+
+```bash
+# sample_short.wav — 10 s from t=5s, mono / 16 kHz / s16le, metadata stripped
+ffmpeg -hide_banner -v error -y -ss 5 -t 10 -i "test_videos/test_ai_video.mp4" \
+  -vn -ac 1 -ar 16000 -c:a pcm_s16le -map_metadata -1 \
+  backend/tests/fixtures/media/sample_short.wav
+
+# sample_short.mp4 — 5 s from t=5s, heavily compressed, metadata stripped
+ffmpeg -hide_banner -v error -y -ss 5 -t 5 -i "test_videos/test_ai_video.mp4" \
+  -vf "scale=320:180,fps=15" -c:v libx264 -preset veryslow -crf 32 -pix_fmt yuv420p \
+  -c:a aac -b:a 32k -ac 1 -ar 16000 -movflags +faststart -map_metadata -1 \
+  backend/tests/fixtures/media/sample_short.mp4
+```
+
+`fox_speech.wav` comes from FFmpeg's `flite` source (needs an FFmpeg built with libflite, which
+the backend images deliberately are not), bit-exact so a rerun reproduces the same bytes
+(sha256 `3011aae524b5bcc881845ba7f36798c3f36de3ff4f6a9c66b891531dbfd86eae`, FFmpeg 6.1.1):
+
+```bash
+ffmpeg -hide_banner -v error -y \
+  -f lavfi -i "flite=text=the quick brown fox jumps over the lazy dog:voice=slt" \
+  -t 5 -ar 16000 -ac 1 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/fox_speech.wav
+```
+
+`vp9_opus.webm` needs libvpx and libopus, which a distro FFmpeg has and the backend images do
+not. Bit-exact (sha256 `9ab9b9c389c8a0fd71e04bc5cafdc39db39ffffdd6690d678fca98f402929125`,
+FFmpeg 6.1.1), from `sample_short.mp4`:
+
+```bash
+ffmpeg -hide_banner -v error -y -i backend/tests/fixtures/media/sample_short.mp4 \
+  -c:v libvpx-vp9 -pix_fmt yuv420p -deadline good -cpu-used 4 -b:v 50k \
+  -c:a libopus -b:a 24k -ar 48000 -ac 1 \
+  -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/vp9_opus.webm
+```
+
+`tone.ogg` and `tone.opus` need libvorbis and libopus. Bit-exact (sha256 `d08c2f7f06f1e344734b746dfc655b12a01b5c9ab78d1be9cf53e5565f6b6215`
+and `d6fbbedfcc0f743b25b4a2da3409d91a6e7c3ffe8381bb4f6773787699b80745`, FFmpeg 6.1.1):
+
+```bash
+ffmpeg -hide_banner -v error -y -f lavfi -i "sine=frequency=440:duration=0.5:sample_rate=16000" \
+  -ac 2 -c:a libvorbis -q:a 0 -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/tone.ogg
+ffmpeg -hide_banner -v error -y -f lavfi -i "sine=frequency=440:duration=0.5:sample_rate=16000" \
+  -ac 1 -ar 48000 -c:a libopus -b:a 16k -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/tone.opus
+```
+
+`hevc_aac.mp4` and `theora_vorbis.ogv` need libx265, libtheora and libvorbis, which a distro FFmpeg has
+and the pinned build does not. Bit-exact, from `sample_short.mp4` (sha256 `cfc20ff5d6ec7bd79ee6b5f91d089ea2d382555352a923223cdabbee78aa75dd`
+and `f91d7af1bd3f8b959c22a90c609497a6c777d710d58f9b0f8595706a0a3a55d0`, FFmpeg 6.1.1, reproduced twice):
+
+```bash
+ffmpeg -hide_banner -v error -y -i backend/tests/fixtures/media/sample_short.mp4 \
+  -c:v libx265 -preset medium -crf 32 -tag:v hvc1 -x265-params log-level=error:frame-threads=1:pools=1 \
+  -pix_fmt yuv420p -c:a aac -b:a 32k -movflags +faststart -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/hevc_aac.mp4
+ffmpeg -hide_banner -v error -y -i backend/tests/fixtures/media/sample_short.mp4 \
+  -c:v libtheora -q:v 4 -c:a libvorbis -q:a 2 -map_metadata -1 -fflags +bitexact -flags +bitexact \
+  backend/tests/fixtures/media/theora_vorbis.ogv
+```
+
+`-map_metadata -1` drops the source container tags, so no title/author/device strings from the
+original video leak into a committed fixture (and metadata-extraction tests see a clean slate).
+The `t=5s` offset was chosen after checking `volumedetect` across the clip — every 5 s window has
+real audio, so there is no leading silence.
+
+### How the transcript fixture shapes were chosen: `sample_transcript.json`
+
+Nothing here was invented; every key exists in the pipeline or the ORM.
+
+- **`segments[]`** is the *processed-segment* dict — the contract between
+  `app/tasks/transcription/speaker_processor.py:process_segments_with_speakers` (producer) and
+  `app/tasks/transcription/storage.py:save_transcript_segments` (consumer). Hence `start` / `end`
+  (not the `start_time` / `end_time` column names), plus `text`, `speaker`, `speaker_id`, `words`,
+  `confidence`, `is_overlap`, and on the overlap pair `overlap_group_id` / `overlap_confidence`
+  (set by `mark_overlapping_segments`). A test can pass this list to `save_transcript_segments`
+  directly, or map it onto `app/models/media.py:TranscriptSegment` columns itself.
+- **`words[]`** uses `{"word", "start", "end", "score"}` — the normalisation
+  `save_transcript_segments` in `storage.py` applies (`score` falls back to faster-whisper's `probability`). Word text keeps
+  the leading space faster-whisper emits, and `"".join(w["word"] for w in words).strip() == text`
+  holds for every segment, matching the frozen real inference in
+  `../boundary/karpathy_10m.rawinfer.json`.
+- **`speakers[]`** mirrors the `Speaker` rows `speaker_processor.create_or_get_speaker` inserts
+  (the `Speaker` model in `app/models/speaker.py`): `name` is the raw diarization label, plus `display_name`,
+  `suggested_name`, `suggestion_source`, `verified`, `confidence`. The two speakers are
+  deliberately different: `SPEAKER_00` is verified with a `display_name`, `SPEAKER_01` is
+  unverified with only an AI suggestion — so speaker-status and label-resolution paths both have
+  a case.
+- **`media_file`** holds the columns `storage.py:update_media_file_transcription_status` writes on
+  completion (`status="completed"`, `duration`, `language`, `whisper_model`, `diarization_model`,
+  `embedding_mode`, `asr_provider`, `asr_model`, `diarization_disabled`) plus the upload-time
+  technical metadata for the WAV. `duration` is the speech extent (`max(end)`), which is what
+  the app stores only when no container duration could be probed; since issue #969 a probed
+  duration (10.0 s here) is kept.
+
+#### Two things it deliberately does **not** contain
+
+- **`speaker_id` is `null` on every segment.** It is an integer FK assigned at insert time; a
+  fixture cannot know it. Insert the `speakers` first, then map `segment["speaker"]` (equal to
+  `Speaker.name`) to the new row ids — exactly the `dict[label] -> id` that
+  `create_speaker_mapping` returns.
+- **No display fields.** `formatted_timestamp`, `display_timestamp`, `speaker_label`,
+  `resolved_speaker_name`, `computed_status`/`status_text`/`status_color` are computed at read
+  time by `app/services/files/formatting_service.py` and `SpeakerStatusService` and are never stored,
+  so freezing them here would only create drift.
+
+#### The transcript text is synthetic
+
+The dialogue is hand-authored, **not** an ASR transcription of `sample_short.wav`. The clip is
+single-voice narration, and the fixture needs ≥2 speakers for speaker tests, so the two could not
+be made to agree. Use `sample_transcript.json` for anything shape- or speaker-driven, and
+`sample_short.wav` for anything that actually runs audio through a decoder; only assert on their
+correspondence if you first regenerate the transcript from a real run.
+
 ## Test Credentials
 
 - **Admin user:** `admin@example.com` / `password`
@@ -626,6 +745,48 @@ a stale entry fails, and `--tighten` never edits an allowlist.
   source names. svelte-check only reports unused *scoped* selectors. Classes a dependency renders
   (highlight.js, the date picker, the range slider) are `third-party-dom` allowlist entries.
 
+### SQL layer (ratchet: `scripts/guards/check_sql_layer.py`)
+
+The **repository layer** is `app/db/**`, every `*_queries.py`, `*_query.py`, `queries.py` and
+`repository.py` module, and every `repository/` package. `app/models/**` is exempt
+from the `text` rule only (`server_default=text(...)`, `postgresql_where=text(...)`).
+
+Outside the layer the guard counts, per file and rule (`path (rule)` in
+`scripts/guards/baselines/sql_layer.txt`):
+
+- `orm_query`: `.query(` and `session.get(Model, pk)`;
+- `core_builder`: `sqlalchemy.select/insert/update/delete`;
+- `text`: `sqlalchemy.text` and `.exec_driver_sql(`;
+- `execute`: `.execute/.scalars/.scalar/.stream(arg)`, legal when the argument is a call into a
+  repository module (`db.execute(user_queries.find(db))`).
+
+Everywhere, including inside the layer: `connection` (`create_engine`, driver `connect`,
+`.driver_connection` outside `db/base.py`, `migration_connection.py`, `migrations.py`,
+`probe_engine.py`) and `offset` (`.offset(n)` or `OFFSET :x` in a string; `OFFSET 0` is the planner
+fence and is fine). Page by keyset, never OFFSET.
+
+The baseline only shrinks. A site leaves it by moving the statement into a layer module and calling
+it; renaming a file to `*_queries.py` without moving its SQL does not count as a fix. After
+moving sites run `python3 scripts/guards/check_sql_layer.py --tighten` and commit the baseline.
+Never add a line to hide a new site. Handlers in `app/api` are held to the same rule.
+
+### Query bounds (ratchet: `scripts/guards/check_query_bounds.py`)
+
+Counted per file and rule in `scripts/guards/baselines/query_bounds.txt`, anywhere under `app/`
+(`app/scripts` excluded; `query_in_loop` is not read in `app/tasks`, `app/db`, `app/startup`):
+
+- `unordered_page`: `.limit(`, `.offset(` or `.fetch(` on a statement whose ORDER BY has no unique key
+  (`id`, `uuid`, a `Keyset.order_by()` splat) last. Without it PostgreSQL may return tied rows in a
+  different order per run, so a page repeats or loses rows. Probes (`select(1)`, `.exists()`) are exempt.
+- `unbounded_read`: `.all()` of a statement with no WHERE, LIMIT or `yield_per`.
+- `query_in_loop`: a session call or a repository call handed the session, inside a `for` body or a
+  comprehension. Fetch once (`IN`, `ANY`, `selectinload`, one aggregate).
+
+`check_query_bounds.py --sites` lists each finding as `path:line (rule)`. The baseline only shrinks
+(`--tighten`); never add a line to hide a new site. It reads one statement through the variables of
+its function, but not one built in another function: a filtered `.all()` over a growing table is
+still a review question (cap it, page it, or aggregate it).
+
 ### Running every fast guard at once
 
 `scripts/dev/lane-check.sh` runs the fast whole-tree guards (the ratchets above, `guard-hidden-mypy`,
@@ -656,6 +817,81 @@ It refuses to run unless the named `--fresh` stack has a non-zero port offset an
 `/health`, so it can never be pointed at the live stack. A tree whose `package-lock.json` differs
 from the checkout's gets its own `npm ci`. Usage and exit codes are in the header of the script;
 the capture code is `backend/tests/e2e/styling_ab.py`.
+
+#### Styling A/B tool: self-check, negative control and traps
+
+Not a pytest suite: `styling_ab.py` (with `styling_screens.py`, the screen manifest, and the shared
+`_visual_capture.py`) compares two frontends screen by screen, and `scripts/test/e2e/styling-ab.sh` is the
+one command. It photographs
+68 screens x 4 variants (`en-light en-dark ar-light ar-dark`) and diffs **computed styles of every
+visible element** as well as pixels, because a 2 px padding change on one button is far below any
+pixel tolerance of a full page.
+
+```bash
+# 1. The lead starts an ISOLATED stack (never the live one; the script refuses offset 0):
+./opentr.sh start dev --fresh styling --port-offset 200 --seed-benchmark --with-mock-llm
+#    wait until every seeded file has left "processing"
+
+# 2. Self-check: before == after on one server. Must pass `zero` (this is the noise floor).
+scripts/test/e2e/styling-ab.sh --lane noise --base HEAD --selfcheck --stack styling
+
+# 3. Negative control: injects a +1px .btn padding on AFTER. Must FAIL on every screen with a .btn
+#    and list padding-left / padding-right; the last line must read "NEGATIVE CONTROL OK".
+scripts/test/e2e/styling-ab.sh --lane negctl --base HEAD --negative-control --stack styling
+
+# 4. A real comparison: base git ref vs the working tree (a snapshot, rsync'd), pass rule `zero`.
+scripts/test/e2e/styling-ab.sh --lane p0 --base master --after WORKTREE --mode zero --stack styling
+#    --after <ref> compares two refs; --screens 'login,settings-*'; --variants en-light,ar-dark
+#    --mode intended reports changes (changes.txt) instead of failing; --control a,b must still be zero
+```
+
+Output goes to `${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/styling/ab/<lane>/` (override with `STYLING_AB_WORK_ROOT`) (not `/tmp`, which is cleaned mid-session):
+`before/ after/ diff/` PNGs named `<screen>__<variant>.png` (the diff is the AFTER image in grey with
+differing pixels in magenta), `summary.json`, `changes.txt` (`property: before -> after (N elements;
+screens ...)`, the list a lane's commit body quotes) and a console table. Exit 0 pass, 1 differences or
+ERROR rows, 2 misuse, 3 precondition unmet. `SKIP` rows (a manifest `skip_reason`, or a section the
+seeded admin cannot see) never fail a run but are printed; read them.
+
+How it works: the wrapper builds `frontend/` for each side (`git archive`, or an rsync snapshot for
+`WORKTREE`), links the worktree's `node_modules` (refusing if `package-lock.json` differs), copies the
+gitignored `static/fonts`, and starts one Vite dev server per side on `5291+N` / `5292+N` (Node 26,
+`nice -n 19`) with `VITE_API_PROXY_TARGET` at the ONE shared backend, so data is identical. Captures
+are interleaved (A then B per screen). The EXIT trap `kill -TERM`s only the PIDs it started.
+
+Requirements: `settings-*` screens need `data-section={item.id}` on the SettingsModal `.nav-item`
+(the translated label cannot be selected in `ar`); without it those screens report ERROR with that
+message. `chat` is skipped until a provider is configured.
+
+States the seeded stack cannot show are reached by answering the page's own requests, never by
+writing to the stack: `patch:<url regex>|<json>` merges fields into the real GET answer (a file that
+is "shared", a speaker with suggestions), and `fixture:<url regex>|<file>` answers every matching
+GET with a whole JSON file from `styling_fixtures/` when there is no row to merge into (speaker
+clusters, a shared profile, inbox suggestions). Both register a Playwright `page.route`, so follow
+them with `reload:page`: the page fetched before the route existed. A fixture file copies its
+endpoint's serializer key for key; `test_speaker_fixtures_have_exactly_the_keys_their_serializers_send`
+fails when the serializer gains or loses a key.
+
+A screen's last `wait:` target must still be on the page AFTER the screenshot, or the screen is ERROR,
+not PASS. A full-page capture lays the page out at its full height, which fires `resize`, and a menu
+that closes on resize (SegmentSpeakerDropdown's body portal) was absent from the PNG while its `wait:`
+had passed: two menu-less pages compared as "no difference". Give such a screen `full_page=False`.
+
+`settings-*` screens wait for the gallery's own first load (`GALLERY_READY`: GalleryGrid's
+`gallery-files-loaded` oracle, or its empty or error state) before opening the modal, so the skeleton
+never swaps for cards behind the backdrop mid-capture. In `zero` mode a screen that passes only on a
+retry is printed as flaky WITH the reason each discarded attempt failed (`retry_reasons` in
+`summary.json`: the error, or the pixel share and which properties moved on which elements).
+The reason also names:
+- the root of any subtree present on one side only (`subtree body:1>div:1>div:9 (after only)`):
+  an element inserted before a same-tag sibling renumbers that sibling's whole subtree, so a
+  toast shown on one side once read as "the settings `aside` vanished" when nothing had moved;
+- every request Playwright saw fail (`requests failed: GET /api/... net::ERR_...`), because a
+  failed fetch puts that panel's error state on one side only.
+
+Each discarded attempt's PNGs and snapshots are kept in `<out>/attempts/` for inspection.
+Unit tests for the pure parts:
+`backend/tests/unit/tooling/test_styling_ab.py`. The axe surface for the shared-component fixture
+(`/a11y-fixtures/ui-kit`, surfaces `ui-kit` and `ui-kit-ar`) is in `test_a11y.py`.
 
 ## Frontend static checks
 

@@ -114,6 +114,9 @@ reset_and_init() {
         fi
     fi
 
+    # The footprint's overlay follows every other overlay; a refused combination stops here.
+    opentr_footprint_chain || exit 2
+
     # Dry-run: print exactly what WOULD run and exit before touching Docker — most
     # important here of anywhere in this script, since the next step is `down -v`,
     # which destroys the current stack's data. A --dry-run that silently proceeded

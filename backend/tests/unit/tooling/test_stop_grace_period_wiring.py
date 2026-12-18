@@ -1,13 +1,13 @@
 """`stop_grace_period` must exist on every CUDA-holding service, and every source that
 carries the default value must agree with the others (issue #782).
 
-**Five files DECLARE the number, and nothing else may spell it.** The declarations are
+**Four files DECLARE the number, and nothing else may spell it.** The declarations are
 `docker-compose.yml`'s `${OT_STOP_GRACE_GPU:-Ns}` compose default, `scripts/lib/common.sh`'s
 `OT_STOP_GRACE_GPU="${OT_STOP_GRACE_GPU:-N}"`, `opentr.sh`'s `: "${OT_STOP_GRACE_GPU:=N}"`
 prologue default (required so `set -u` survives a checkout with no `.env` — see
-`test_shell_env_var_guards.py`), and the standalone fallback copies in `opentranscribe.sh`
-and `scripts/ops/uninstall-offline-package.sh`, neither of which can rely on `common.sh` being
-present. Every *use* site is a bare `"$OT_STOP_GRACE_GPU"` backed by one of those five —
+`test_shell_env_var_guards.py`), and the standalone fallback copy in `opentranscribe.sh`, which
+cannot rely on `common.sh` being present (`uninstall-offline-package.sh` sources it). Every *use*
+site is a bare `"$OT_STOP_GRACE_GPU"` backed by one of those four —
 one defaulting mechanism, not two.
 
 ⚠️ An earlier revision of this branch defaulted at each of the ~11 use sites as well, after
@@ -247,7 +247,7 @@ def _standalone_fallback_defaults() -> dict[str, int]:
     else.
     """
     found: dict[str, int] = {}
-    for rel in ("opentranscribe.sh", "scripts/ops/uninstall-offline-package.sh"):
+    for rel in ("opentranscribe.sh",):
         path = REPO_ROOT / rel
         code = "\n".join(
             line.split("#", 1)[0] for line in path.read_text(encoding="utf-8").splitlines()
@@ -267,7 +267,6 @@ SHELL_FILES_USING_THE_KNOB = (
     "scripts/cli/opentr-env.sh",  # opentr.sh's defaults block (CLI-1 moved it there)
     "opentranscribe.sh",
     "scripts/lib/common.sh",
-    "scripts/ops/uninstall-offline-package.sh",
 )
 
 

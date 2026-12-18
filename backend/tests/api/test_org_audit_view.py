@@ -54,6 +54,7 @@ class _Queries(list):
         super().__init__()
         self.logs: list[dict] = []
         self.total: int | None = None
+        self.next_cursor: str | None = None
 
 
 @pytest.fixture
@@ -64,7 +65,12 @@ def queries(monkeypatch) -> _Queries:
     def _fake(**kwargs):
         calls.append(kwargs)
         total = calls.total if calls.total is not None else len(calls.logs)
-        return {"logs": calls.logs, "total": total, "offset": 0, "limit": kwargs["limit"]}
+        return {
+            "logs": calls.logs,
+            "total": total,
+            "next_cursor": calls.next_cursor,
+            "limit": kwargs["limit"],
+        }
 
     for module in ("organizations.org_admin", "audit.org_admin_audit"):
         monkeypatch.setattr(f"app.api.endpoints.{module}.query_audit_logs", _fake)
@@ -81,6 +87,7 @@ def exported_events(monkeypatch) -> list[dict]:
 def _serve(queries: _Queries, logs: list[dict], total: int | None = None) -> None:
     queries.logs = logs
     queries.total = total
+    queries.next_cursor = "more" if total is not None and total > len(logs) else None
 
 
 def _event(**fields) -> dict:
@@ -260,7 +267,7 @@ def test_a_csv_export_has_the_columns_the_names_and_the_truncation_header(
     assert rows[0]["resource_display"] == "Retail review"
     assert json.loads(rows[0]["details"]) == {"surface": "detail"}
     sent = queries[0]
-    assert sent["limit"] == 10_000 and sent["offset"] == 0
+    assert sent["limit"] == 10_000 and "offset" not in sent
     assert sent["scope_org_id"] == gov.org.id
     assert sent["event_type"] == "content.file.view"
 

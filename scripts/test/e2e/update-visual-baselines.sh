@@ -711,7 +711,7 @@ confirm() {
         return 1
     fi
     log "${YELLOW}Look at the images listed above before answering.${NC}"
-    log -n "Accept these baselines? Type ACCEPT to confirm: "
+    printf '%s' "Accept these baselines? Type ACCEPT to confirm: " >&2
     local answer=""
     read -r answer
     [[ "$answer" == "ACCEPT" ]]

@@ -2,11 +2,12 @@
 
 ## Purpose
 
-~135 top-level shell/python scripts (`ls scripts/*.sh scripts/*.py | wc -l`; more under `release/`,
-`release-tests/`, `e2e/`, `lib/`, `pki/`, `tests/`). **`scripts/README.md` (~900 lines) already documents the
-build / offline-package / model-download / remote-builder family in depth — read it for those
-and don't duplicate it here.** It does not mention the other ~60 files (test gates, e2e,
-benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that is what this file is for. Ratchet guards (`scripts/guards/`, baselines vs allowlists): `scripts/notes/ratchet-guards.md`; `scripts/dev/lane-check.sh` runs every fast whole-tree guard in one command (run it before reporting a lane).
+Scripts are grouped by job under `scripts/<group>/` (`build`, `dev`, `test`, `ops`, `security`, `guards`,
+`bench`, `release`, `release-tests`, `engine`, `lib`, `cli`). **`scripts/README.md` holds a generated index of every
+script, taken from its header; the build, offline-package and remote-builder detail is on the docs site
+(`developer-guide/releasing.md`, `installation/offline-installation.md`) and the model-download and permission steps
+on the installation pages. Don't duplicate them here.** This file covers what the index does not: which script to reach
+for, and the destructive-operation warnings. Ratchet guards (`scripts/guards/`, baselines vs allowlists): `scripts/notes/ratchet-guards.md`; `scripts/dev/lane-check.sh` runs every fast whole-tree guard in one command (run it before reporting a lane).
 
 ## Which script to reach for
 

@@ -336,7 +336,6 @@ class TestAuditLogQueryExportAU6:
                 "event_type": "auth.login.success",
                 "outcome": "success",
                 "limit": 50,
-                "offset": 0,
             },
             headers=super_admin_token_headers,
         )

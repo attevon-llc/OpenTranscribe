@@ -17,6 +17,8 @@ import pytest
 import yaml
 
 from tests.fixtures.compose_tree import compose_files
+from tests.unit.tooling._backend_targets import TARGETS
+from tests.unit.tooling._backend_targets import target_text
 
 # The repo's one model of Docker's .dockerignore semantics (its own matcher tests live there).
 from tests.unit.tooling.test_image_hygiene import is_excluded
@@ -24,7 +26,7 @@ from tests.unit.tooling.test_image_hygiene import is_excluded
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[4]
-BACKEND_DOCKERFILES = ["Dockerfile.prod", "Dockerfile.lite"]
+BACKEND_DOCKERFILES = list(TARGETS)
 # Third-party images that ship their own curl and are probed with it.
 #: The text-embeddings-* services run Hugging Face's TEI image (cpu-1.10.1 and 86-1.10.1, as
 #: pinned in docker-compose.embeddings*.yml), not a backend image; both ship /usr/bin/curl
@@ -124,7 +126,7 @@ def test_the_probe_is_not_dockerignored() -> None:
 
 @pytest.mark.parametrize("name", BACKEND_DOCKERFILES)
 def test_dockerfile_healthcheck_uses_the_stdlib_probe(name: str) -> None:
-    text = re.sub(r"\\\n", " ", (REPO / "backend" / name).read_text(encoding="utf-8"))
+    text = re.sub(r"\\\n", " ", target_text(name))
     checks = [ln for ln in text.splitlines() if ln.strip().startswith("HEALTHCHECK")]
     assert len(checks) == 1, checks
     assert "/app/scripts/http_probe.py" in checks[0]

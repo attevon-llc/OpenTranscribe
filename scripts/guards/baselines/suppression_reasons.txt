@@ -92,17 +92,5 @@ nosec::backend/tests/unit/media_sources/test_youtube_rate_limiter.py	1	suppressi
 pragma-no-cover::backend/tests/unit/engine_client/test_engine_client.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 pragma-no-cover::backend/tests/unit/live/test_internal_rpc_profiles.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 pragma-no-cover::backend/tests/unit/clustering/test_task_failure_text_not_leaked.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/build/build-offline-package.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/build/build-windows-installer.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/lib/common.sh	17	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/lib/bench-parity.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/lib/component-platforms.sh	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/lib/image-source.sh	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/lib/log.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/bench/model_parity/run-model-parity.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/cli/opentr-info.sh	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/test/run-backend-tests.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/test/run-dev-tests.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/bench/speaker_bank/run-bank.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/test/selftests/test-scan-not-a-pass.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/ops/uninstall-offline-package.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

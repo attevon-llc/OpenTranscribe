@@ -700,3 +700,14 @@ def test_json_string_escapes_quotes_backslashes_and_newlines() -> None:
     proc = run_check("json_string $'a\\\\b \"q\"\nz'; echo")
     assert rc_of(proc) == 0
     assert proc.stdout.splitlines()[0] == '"a\\\\b \\"q\\" z"'
+
+
+def test_the_accept_prompt_is_not_printed_through_log() -> None:
+    """`log` is `echo -e "$*"`, so `log -n "..."` printed a literal "-n" and a newline.
+
+    Seen red on the old line: the prompt read `-n Accept these baselines? ...` and the operator's
+    answer landed on the next line.
+    """
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "log -n" not in text
+    assert "Accept these baselines? Type ACCEPT to confirm: " in text

@@ -52,8 +52,29 @@ def script_text(script: Path) -> str:
     )
 
 
+#: The concerns scripts/lib/common.sh sources from beside itself, in the order it loads them.
+COMMON_MODULES = ("pg-restore.sh", "stack-health.sh", "voiceprint-backup.sh", "backup.sh")
+
+
+def common_text() -> str:
+    """scripts/lib/common.sh with the modules it sources inlined, as a shell that sourced it sees it."""
+    return "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in [COMMON, *(COMMON.parent / m for m in COMMON_MODULES)]
+    )
+
+
+def stage_common(lib_dir: Path) -> None:
+    """Copy scripts/lib/common.sh and the modules it sources into ``lib_dir``, as a release ships them."""
+    lib_dir.mkdir(parents=True, exist_ok=True)
+    for path in [COMMON, *(COMMON.parent / m for m in COMMON_MODULES)]:
+        (lib_dir / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+
+
 def _split_parts(script: Path) -> list[Path]:
     """The script itself, then the parts it sources that hold its functions."""
+    if script == COMMON:
+        return [COMMON, *(COMMON.parent / m for m in COMMON_MODULES)]
     text = script.read_text(encoding="utf-8")
     return [script, *(script.parent / "lib" / n for n in _SPLIT_PART.findall(text))]
 

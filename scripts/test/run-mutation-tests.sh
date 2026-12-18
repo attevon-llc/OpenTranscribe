@@ -551,8 +551,6 @@ fi
 # ---------------------------------------------------------------------------
 # Preconditions
 # ---------------------------------------------------------------------------
-port_open() { (exec 3<>"/dev/tcp/localhost/$1") 2>/dev/null && exec 3>&- && return 0 || return 1; }
-
 # shellcheck source=../lib/mutation-stack.sh
 source "$SCRIPT_DIR/../lib/mutation-stack.sh"
 

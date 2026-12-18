@@ -464,17 +464,22 @@ export class AdminApi {
     user_uuid?: string;
     outcome?: string;
     limit?: number;
-    offset?: number;
-  }): Promise<{ logs: AuditLogEntry[]; total: number; offset: number; limit: number }> {
+    cursor?: string;
+  }): Promise<{
+    logs: AuditLogEntry[];
+    total: number;
+    next_cursor: string | null;
+    limit: number;
+  }> {
     const response = await axiosInstance.get('/admin/audit-logs', { params });
     const data = response.data;
     if (Array.isArray(data)) {
-      return { logs: data, total: data.length, offset: 0, limit: data.length };
+      return { logs: data, total: data.length, next_cursor: null, limit: data.length };
     }
     return {
       logs: data.logs ?? [],
       total: data.total ?? 0,
-      offset: data.offset ?? 0,
+      next_cursor: data.next_cursor ?? null,
       limit: data.limit ?? 100,
     };
   }

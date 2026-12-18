@@ -520,6 +520,144 @@ all, and is separately listed in `GR_PROTECTED_PATHS`.
 volumes. It is worth running after any change to `guardrails.sh`: on its first
 execution it caught the marker check deleting a volume it should have refused.
 
+#### Recovery from a crashed test run
+
+If a previous run died after creating containers but before applying labels (rare — the safety harness applies labels via `cp_inject_labels` very early), you may have orphan resources. Find and remove them by **explicit name**, never by wildcard:
+
+```bash
+docker ps -a --filter name=^ot-reltest- --format '{{.Names}}'
+docker volume ls --filter name=^ot_reltest_ --format '{{.Name}}'
+```
+
+Then `docker stop` / `docker rm` / `docker volume rm` each one individually after eyeballing it. The `--cleanup` flag only acts on labeled resources, so it won't help with orphans.
+
+#### Edge cases & known limitations
+
+See the dedicated section in the planning doc and the `Edge Cases & Mitigations` section comments in `test-upgrade.sh`. The short list:
+
+- **GPU contention**: tests default to CPU. Pass `CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=2` (or whichever slot is free) before invoking if you want GPU acceleration; without `PCI_BUS_ID` the index follows CUDA's `FASTEST_FIRST` order, not nvidia-smi's. Do not steal the GPU the live workers are using.
+- **Disk space**: `lib/guardrails.sh` requires 80 GB free on the `$TEST_ROOT` partition and 10 GB on the docker root before it starts.
+- **Docker Hub rate limits**: an unauthenticated pull is limited to 100/6h per IP. Login (`docker login`) if you're iterating. `ver_upgrade_sources`'s manifest *probes* are memoized (`OT_HUB_CACHE_DIR`, ~4 calls total for the default 2-series derivation) and shared across a multi-hop dispatch, but each hop still *pulls* its own FROM images — that cost is per hop, not memoized, so a multi-hop run against an unauthenticated IP is more likely to hit the limit than a single-hop one.
+- **Test media**: the scenarios read `TEST_MEDIA_DIR` (default `${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-media`); `./scripts/release-tests/provision-test-media.sh` derives short real-speech clips from assets already in the repo: three audio clips and one 320 px video (`release-test-clip-v.mp4`). Fresh uploads two audio clips and the video, upgrade seeds two audio clips on the FROM release then uploads the unseen third plus the video on the upgraded stack, lite uploads its WAV and the video.
+- **The Alembic migration chain is one-way, and the scenario refuses to run
+  when FROM is not strictly older than TO** — that constraint is real and
+  still holds. It used to be phrased as "Rollback is not supported", which
+  conflated the migration chain with the separate backup/restore MECHANISM
+  (`opentranscribe.sh backup`/`restore`, `opentranscribe.sh update --rollback`) — that
+  mechanism **is** rehearsed, by `test-upgrade.sh`'s phases 13-17 (issue
+  #598; the rehearsal itself stages `opentranscribe.sh` — the shipped production
+  command — rather than `opentr.sh` since issue #613). What those phases prove:
+  `opentranscribe.sh backup` and the shipped
+  `pg_dump` recipe both restore an exact point-in-time database state
+  (content digests, not just row counts), `update --rollback` puts the FROM
+  image back and the FROM image serves the restored FROM database through
+  its real API, and the documented recovery loop (roll back -> re-upgrade)
+  completes cleanly. What it deliberately does NOT cover: backup
+  `--encrypt` (unattended `gpg` needs a passphrase file the CLI does not
+  support — filed as a follow-up), the in-app scheduled-backup system
+  (`app/services/backup/backup_service.py` — a separate implementation, its own
+  end-to-end restore rehearsal is a follow-up), and MinIO/OpenSearch restore
+  (the DB restore does not touch either — asserted, not merely unclaimed).
+  Flags: `--no-rollback` (or `ROLLBACK_REHEARSAL=0`) skips phases 13-17;
+  `--only-rollback` resumes at phase 12 against an already-completed
+  `TEST_ROOT` (run the full scenario first — it does not fabricate that
+  state); `ROLLBACK_INJECT_FAULT=truncate|no-damage|stale-oracle`
+  deliberately breaks one input of the tail so its own failure detection is
+  exercised for real — see `test-upgrade.sh --help` and
+  `selftest-rollback-fault-injection.sh` (a ~1-minute self-test against a
+  throwaway isolated Postgres container, run it after any change to
+  `lib/db-snapshot.sh`).
+- **The Alembic head is derived, never recorded.** `expected-schemas.tsv` used to
+  claim that role but was read by no script and never got its `v0.4.1` row.
+  `lib/alembic-head.py` computes the single head from the `down_revision` graph —
+  including for the FROM release, from that release's own worktree — and phase 10
+  asserts measured-equals-derived. There is no table to keep up to date.
+
+#### Isolation summary
+
+The scenarios are isolated from live **data**, not from live **names or ports** — which is why the
+live stack has to be down. The only columns that differ from a real user's deployment are the data
+root and the cleanup label.
+
+| Property | Live deployment | Scenario A | Scenario B |
+|---|---|---|---|
+| Compose project name | `transcribe-app` | `opentranscribe` (one-liner default) | `opentranscribe` (one-liner default) |
+| Container prefix | `opentranscribe-` | `opentranscribe-` | `opentranscribe-` |
+| Frontend port | 5173 | 5173 | 5173 |
+| Backend port | 5174 | 5174 | 5174 |
+| Postgres port | 5176 | 5176 | 5176 |
+| Data root | `/mnt/nas/opentranscribe-minio`, `/mnt/nvm/opentranscribe/pg` | `$TEST_ROOT/install/.../data/` | `$TEST_ROOT/before/.../data/` then upgraded in place |
+| Cleanup label namespace | none | `ot-reltest-fresh` | `ot-reltest-upgrade` |
+| Label | none | `com.opentranscribe.release-test=fresh-install` | `com.opentranscribe.release-test=upgrade` |
+
+Scenario C (`test-lite-mode.sh`) differs: it hand-builds the lite chain and sets
+`COMPOSE_PROJECT_NAME` to its label namespace (`ot-reltest-lite`) rather than the one-liner's
+`opentranscribe`, but it still binds the standard ports and `lib/guardrails.sh` still refuses to
+start beside a live stack.
+
+Every port is overridable (`FRONTEND_PORT`, `BACKEND_PORT`, `POSTGRES_PORT`, …) if you need to move
+them, but the container names are not — they come from the installer being tested.
+
+#### Secrets file
+
+The scenarios read `scripts/release-tests/.env.test-secrets` (gitignored, so per checkout): this
+checkout's file, else the main checkout's (`lib/test-secrets.sh`, through `git rev-parse
+--git-common-dir`), so a worktree uses the operator's file without a copy. Nothing creates it; copy
+`.env.test-secrets.example` and fill it in:
+
+```bash
+HUGGINGFACE_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxx   # Scenario B only (its FROM release's PyAnnote)
+LLM_PROVIDER=                                       # optional
+VLLM_BASE_URL=
+VLLM_API_KEY=
+VLLM_MODEL_NAME=
+OPENAI_API_KEY=
+OPENAI_MODEL_NAME=
+```
+
+The release under test needs no Hugging Face token: every engine model set is ungated, so Scenarios
+A, C and D run without the file. Scenario B upgrades FROM v0.6.x and older, which load the gated
+PyAnnote community-1 pipeline with the token; B and `preflight`'s `release-test-secrets` require it.
+LLM keys are optional — AI-summary assertions are skipped when absent.
+
+#### Future releases
+
+Each future release follows the same flow. Only one file needs an edit:
+
+**Nothing needs an edit.** Both scenarios discover their own versions:
+
+- **TO** comes from the `VERSION` file. It cannot come from anywhere else: when
+  the scenarios run, the new tag does not exist yet and the new images are not on
+  Docker Hub.
+- **FROM** is DERIVED as a **set** (issue #783), not a single tag: the newest
+  git tag with published Docker Hub images from each of the last
+  `OT_UPGRADE_SOURCE_MINORS` (default **2**) minor series strictly below TO —
+  for v0.5.0, `{v0.4.1, v0.3.3}`. A tag with no images is not something a user
+  could be running, so it is never a valid upgrade source. A patch TO
+  collapses to a single hop (a patch adds no Alembic revisions, so a second
+  hop would re-measure the identical chain at full price).
+
+`test-upgrade.sh` **re-execs itself once per derived source**, tearing down
+between hops so the next one can bind the stock names/ports the previous one
+is still holding. Run `./test-upgrade.sh --list-sources` to see the set that
+would be used without starting anything.
+
+Overrides still work — `FROM_VERSION` (singular) pins exactly one hop and
+skips the dispatcher; `TO_VERSION` overrides the target; `FROM_VERSIONS`
+(plural, space-separated) REPLACES the derived set outright and still runs
+once per listed source. `FROM_VERSIONS` is an override of the derivation —
+the derivation itself is what keeps the oldest supported hop exercised as
+auto-detection moves FROM forward; it needs no env var to "turn on".
+
+`REQUIRE_PREVIOUS=1` turns "no published previous release" into a failure instead
+of a skip; the release gate sets it, a first-ever release does not.
+
+For pre-release testing on a feature branch:
+
+```bash
+TO_BRANCH=feat/whatever ./test-fresh-install.sh
+```
+
 ## Version facts are derived, never recorded
 
 - **The Alembic head** comes from the `down_revision` graph
@@ -839,6 +977,371 @@ matrix runs the release twice.
   two short real-speech clips from an asset already in the repo. The scenarios
   assert a **non-empty** transcript, so a silent or synthetic fixture fails for a
   reason unrelated to the release.
+
+## Remote ARM64 builder
+
+Configure your Mac Studio (or other ARM64 machine) as a remote builder for **10-20x faster ARM64 Docker builds** using native compilation instead of QEMU emulation.
+
+### Why Use This?
+
+Building multi-platform Docker images on x86_64 (Ubuntu/Intel) uses QEMU emulation for ARM64 builds, which is **extremely slow**:
+- **Without remote builder**: ARM64 builds take 2-3 hours (QEMU emulation)
+- **With remote builder**: ARM64 builds take 8-15 minutes (native Mac Studio)
+
+### How It Works
+
+1. **Ubuntu server** orchestrates the build and handles AMD64 compilation
+2. **Mac Studio** handles ARM64 compilation natively via SSH
+3. **Docker Buildx** automatically distributes platform-specific work
+4. Both platforms build **in parallel** and combine into a single multi-arch image
+5. Push to Docker Hub happens from Ubuntu server
+
+### Prerequisites
+
+**Remote machine (Mac Studio):**
+- Docker Desktop installed and running
+- SSH access configured from Ubuntu server
+- SSH key-based authentication (recommended)
+- Both machines on the same network
+
+**Ubuntu server:**
+- SSH client installed
+- Docker with buildx support
+- Ability to connect to Mac Studio via SSH
+
+### Quick Start
+
+```bash
+# 1. Test SSH connection to your Mac Studio first
+ssh user@mac-studio.local "echo 'Connection OK'"
+
+# 2. Run interactive setup
+./scripts/build/setup-remote-builder.sh setup
+
+# 3. Test the configuration
+./scripts/build/setup-remote-builder.sh test
+
+# 4. Use with docker-build-push.sh
+USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
+```
+
+### Commands
+
+```bash
+# Interactive setup (recommended)
+./scripts/build/setup-remote-builder.sh setup
+
+# Setup with specific host
+./scripts/build/setup-remote-builder.sh setup --host user@192.168.1.100
+
+# Test connectivity and build capability
+./scripts/build/setup-remote-builder.sh test
+
+# Check current configuration
+./scripts/build/setup-remote-builder.sh status
+
+# Remove remote builder configuration
+./scripts/build/setup-remote-builder.sh remove
+
+# Get help
+./scripts/build/setup-remote-builder.sh help
+```
+
+### Setup Process
+
+The interactive setup will:
+
+1. **Prompt for remote host** (e.g., `user@mac-studio.local` or `user@192.168.1.100`)
+2. **Test SSH connectivity** to ensure access is working
+3. **Verify Docker** is running on the remote machine
+4. **Check platform** to confirm ARM64 architecture
+5. **Create Docker context** for remote connection
+6. **Create multi-node buildx builder**:
+   - Node 1 (local): `linux/amd64` builds
+   - Node 2 (remote): `linux/arm64` builds
+7. **Bootstrap the builder** (starts build containers on both nodes)
+
+### SSH Setup (One-Time)
+
+If you haven't set up SSH key-based authentication:
+
+```bash
+# On Ubuntu server, generate SSH key if needed
+ssh-keygen -t ed25519 -C "buildx-remote"
+
+# Copy public key to Mac Studio
+ssh-copy-id user@mac-studio.local
+
+# Test connection (should not prompt for password)
+ssh user@mac-studio.local "echo 'SSH key auth working'"
+```
+
+### Using the Remote Builder
+
+Once configured, use the remote builder with `build/docker-build-push.sh`:
+
+```bash
+# Enable remote builder
+export USE_REMOTE_BUILDER=true
+
+# Build and push (uses Mac Studio for ARM64)
+./scripts/build/docker-build-push.sh
+
+# Build specific component
+./scripts/build/docker-build-push.sh backend
+
+# Disable remote builder (use QEMU emulation)
+export USE_REMOTE_BUILDER=false
+./scripts/build/docker-build-push.sh
+```
+
+### Build Process Flow
+
+```text
+Ubuntu Server (AMD64)
+├─ Sends build context to both builders via SSH
+├─ Local builder: Compiles linux/amd64 natively (8-15 min)
+└─ Remote builder (Mac Studio): Compiles linux/arm64 natively (8-15 min)
+    └─ SSH connection to Mac Studio
+        └─ Docker builds ARM64 image natively
+
+Both images combined → Multi-arch manifest → Push to Docker Hub
+Total time: ~15-30 min (parallel builds)
+```
+
+### Performance Comparison
+
+| Build Method | Multi-arch backend build time (historical estimate; only `lite` and the web images still build arm64) | Speedup |
+|-------------|-------------------|---------|
+| QEMU emulation (without remote builder) | 2-3 hours | Baseline |
+| Native ARM64 (with remote builder) | 15-30 minutes | **10-20x faster** |
+
+### Verification
+
+After setup, verify the configuration:
+
+```bash
+# Check builder nodes
+./scripts/build/setup-remote-builder.sh status
+
+# Output should show:
+# Name:   opentranscribe-multiarch
+# Nodes:
+# - Node 1: local (linux/amd64)
+# - Node 2: remote-arm64 (linux/arm64)
+
+# Test a build
+./scripts/build/setup-remote-builder.sh test
+```
+
+### Troubleshooting
+
+**"Cannot connect via SSH"**
+- Ensure SSH is enabled on Mac Studio
+- Verify network connectivity: `ping mac-studio.local`
+- Test SSH manually: `ssh user@mac-studio.local "echo test"`
+- Set up SSH key authentication: `ssh-copy-id user@mac-studio.local`
+
+**"Docker is not accessible on remote machine"**
+- Ensure Docker Desktop is running on Mac Studio
+- Verify Docker works locally on Mac Studio: `docker ps`
+
+**"Remote machine is not ARM64"**
+- Check architecture on Mac Studio: `uname -m` (should show `arm64`)
+- The script will still work but won't provide the speed benefit
+
+**Build fails with "failed to ping builder"**
+- The remote builder may be sleeping. Restart builder:
+  ```bash
+  docker buildx inspect opentranscribe-multiarch --bootstrap
+  ```
+
+**"Unknown platform" errors**
+- Ensure both machines have buildx support:
+  ```bash
+  docker buildx version
+  ```
+
+### Advanced Configuration
+
+**Custom builder name:**
+```bash
+./scripts/build/setup-remote-builder.sh setup --name my-builder
+USE_REMOTE_BUILDER=true REMOTE_BUILDER_NAME=my-builder ./scripts/build/docker-build-push.sh
+```
+
+### Cleanup
+
+To remove the remote builder configuration:
+
+```bash
+# Remove builder and context
+./scripts/build/setup-remote-builder.sh remove
+
+# Manually remove if needed
+docker buildx rm opentranscribe-multiarch
+docker context rm remote-arm64
+```
+
+### Related Documentation
+
+- [Docker Buildx documentation](https://docs.docker.com/buildx/working-with-buildx/)
+- [docker-build-push.sh](#building-and-pushing-images-by-hand) - Main build script
+
+---
+
+## Building and pushing images by hand
+
+Builds the production images and pushes them to Docker Hub from your machine. **For a release use
+`./scripts/release/release.sh` instead** (see `scripts/CLAUDE.md` and
+`docs-site/docs/developer-guide/releasing.md`); it drives this script through its `build` and
+`publish` stages. `.github/workflows/docker-publish.yml` is retired, so GitHub Actions does not
+publish images.
+
+**Warning:** every path except `BUILD_MODE=local` ends in `buildx --push`. `:vX.Y.Z` (and
+`:latest`, unless `PUSH_LATEST=false`) reach Docker Hub when the build finishes.
+
+### Prerequisites
+
+1. **Docker with buildx support**
+2. **Docker Hub account** logged in:
+   ```bash
+   docker login
+   ```
+
+### Usage
+
+```bash
+./scripts/build/docker-build-push.sh [target]
+```
+
+| Target | Builds |
+|--------|--------|
+| `all` (default) | backend, lite, frontend, docs |
+| `backend` | full/CUDA backend (`opentranscribe-backend`) |
+| `lite` | CPU backend (`opentranscribe-backend-lite`) |
+| `frontend` / `docs` | frontend / docs image |
+| `auto` | only components whose files changed in git (a `backend` change builds backend and lite) |
+| `scan` | security scan only (pulls the published images; no build) |
+| `cleanup` | delete old partial version tags (`vX`, `vX.X`) from Docker Hub |
+| `list-platforms` | print `component<TAB>capability<TAB>platforms` and exit (needs no Docker) |
+| `help` | usage |
+
+#### Environment Variables
+
+```bash
+# Version: VERSION env var, else the repo-root VERSION file, else v0.0.0 (a "v" is added if missing)
+VERSION=v1.2.3 ./scripts/build/docker-build-push.sh all
+
+# Use the remote ARM64 builder (10-20x faster than QEMU for arm64 legs)
+USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
+
+# Different Docker Hub namespace
+DOCKERHUB_USERNAME=myusername ./scripts/build/docker-build-push.sh
+
+# PLATFORMS is an explicit OVERRIDE, not a default: unset, each component builds only the
+# platforms it declares (./scripts/build/docker-build-push.sh list-platforms)
+PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend
+
+# Build without cache (default false here; build-all.sh defaults it to true)
+NO_CACHE=true ./scripts/build/docker-build-push.sh
+
+# Skip security scanning for faster iteration
+SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh
+```
+
+Other variables (see `./scripts/build/docker-build-push.sh help` for the authoritative list):
+`BUILD_MODE=local` (host-arch only, `--load`, pushes nothing), `PUSH_LATEST=false`,
+`BUILD_CACHE_REGISTRY`, `DRY_RUN=true` (print the buildx invocations and exit),
+`REMOTE_BUILDER_NAME`, `FAIL_ON_SECURITY_ISSUES`, `FAIL_ON_FIXABLE_HIGH`, `PUSH_SECURITY_REPORTS=true`
+(git-commits and pushes `security/reports/` to the current branch).
+
+### Image Tagging Strategy
+
+Capability lives in the repository (`opentranscribe-backend` is CUDA,
+`opentranscribe-backend-lite` is CPU) and is restated in the tag (issue #680):
+
+- `vX.Y.Z-<cap>-<arch>` legs, for example `vX.Y.Z-cuda-amd64`, `vX.Y.Z-cpu-amd64`, `vX.Y.Z-cpu-arm64`
+- `vX.Y.Z`: a multi-arch index assembled from that repository's own legs
+- `latest`: a digest copy of the index
+- `frontend` and `docs` carry no capability and get a single multi-platform `vX.Y.Z` / `latest`
+- a `dev-<git-sha>` VERSION builds a throwaway tag and never moves `latest`
+
+Ask the script for the platform set rather than copying it: `./scripts/build/docker-build-push.sh list-platforms`.
+
+### Features
+
+- Per-component platform table and capability legs
+- Smart change detection (`auto`)
+- Automatic Docker Hub login check
+- Buildx builder management (reuses `opentranscribe-builder`, or `opentranscribe-multiarch` with `USE_REMOTE_BUILDER=true`)
+- Security scanning of every built leg (Hadolint, Dockle, Trivy, Grype, Syft) into `./security/reports/`
+
+### Build Times
+
+arm64 legs under QEMU emulation take hours; with the [remote ARM64 builder](#remote-arm64-builder)
+they build natively in minutes. These figures vary a lot by host; the script's own `--help` and the
+[Performance Comparison](#performance-comparison) above are the reference.
+
+### Tips for Faster Builds
+
+1. **Use the remote ARM64 builder for any arm64 leg (today: `lite`, `frontend`, `docs`):**
+   ```bash
+   ./scripts/build/setup-remote-builder.sh setup     # one-time
+   USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh
+   ```
+2. **Build a single platform for testing:** `PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend`
+3. **Use `auto` during development:** `./scripts/build/docker-build-push.sh auto`
+4. **Build only what you need:** `./scripts/build/docker-build-push.sh frontend`
+5. **Skip security scanning during iteration:** `SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh backend`
+6. **Build without publishing:** `BUILD_MODE=local ./scripts/build/docker-build-push.sh backend`
+
+### Troubleshooting
+
+**Error: "Cannot connect to Docker daemon"**
+```bash
+sudo systemctl start docker  # Linux
+# or open Docker Desktop on Mac/Windows
+```
+
+**Error: "Remote builder 'opentranscribe-multiarch' not found"**
+```bash
+./scripts/build/setup-remote-builder.sh setup
+# or unset USE_REMOTE_BUILDER to use QEMU emulation
+```
+
+**Error: "denied: requested access to resource is denied"**
+```bash
+docker login
+```
+
+**Build is very slow (arm64 taking hours)**
+```bash
+USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh      # recommended
+PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh backend  # single platform
+```
+
+### Pulling Images
+
+```bash
+docker pull davidamacey/opentranscribe-backend:latest
+docker pull davidamacey/opentranscribe-backend-lite:latest
+docker pull davidamacey/opentranscribe-frontend:latest
+
+# A specific release
+docker pull davidamacey/opentranscribe-backend:vX.Y.Z
+```
+
+### Related Files
+
+- `scripts/build/docker-build-push.sh` - Main build script
+- `scripts/security/security-scan.sh` - Scanner behind the post-build scan; `list-components` / `list-repos` print its component table
+- `backend/Dockerfile.prod` - Backend (CUDA) production Dockerfile
+- `backend/Dockerfile.lite` - Backend (CPU) production Dockerfile
+- `frontend/Dockerfile.prod` - Frontend production Dockerfile
+- `scripts/release/release.sh` - The release pipeline that normally drives this script
+
+---
 
 ## Related
 

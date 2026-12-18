@@ -299,7 +299,7 @@ class TestOrgAuditScope:
 
         def _fake_query(**kwargs):
             captured.update(kwargs)
-            return {"logs": [], "total": 0, "offset": 0, "limit": 100}
+            return {"logs": [], "total": 0, "next_cursor": None, "limit": 100}
 
         with patch("app.api.endpoints.organizations.org_admin.query_audit_logs", _fake_query):
             # Direct call: pass the params FastAPI would resolve from Query(...).
@@ -313,7 +313,7 @@ class TestOrgAuditScope:
                 resource_type=None,
                 resource_uuid=None,
                 limit=100,
-                offset=0,
+                cursor=None,
                 db=two_orgs.db,
                 ctx=ctx,
             )
@@ -340,7 +340,7 @@ class TestOrgAuditScope:
                 resource_type=None,
                 resource_uuid=None,
                 limit=100,
-                offset=0,
+                cursor=None,
                 db=two_orgs.db,
                 ctx=ctx,
             )
@@ -353,7 +353,7 @@ class TestOrgAuditScope:
         with patch("app.auth.audit_query.settings") as s:
             s.AUDIT_LOG_TO_OPENSEARCH = True
             result = query_audit_logs(scope_user_ids=[])
-        assert result == {"logs": [], "total": 0, "offset": 0, "limit": 100}
+        assert result == {"logs": [], "total": 0, "next_cursor": None, "limit": 100}
 
 
 # --------------------------------------------------------------------------- #
@@ -466,7 +466,7 @@ class TestAuditOrgAttribution:
 
         def _fake_query(**kwargs):
             captured.update(kwargs)
-            return {"logs": [], "total": 0, "offset": 0, "limit": 100}
+            return {"logs": [], "total": 0, "next_cursor": None, "limit": 100}
 
         with patch("app.api.endpoints.organizations.org_admin.query_audit_logs", _fake_query):
             get_org_audit_logs(
@@ -479,7 +479,7 @@ class TestAuditOrgAttribution:
                 resource_type=None,
                 resource_uuid=None,
                 limit=100,
-                offset=0,
+                cursor=None,
                 db=two_orgs.db,
                 ctx=ctx,
             )

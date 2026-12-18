@@ -123,6 +123,13 @@ repos:
           - mutmut==3.8.1
           - numpy==2.4.6
           - openai==3.55.1
+          # OpenTelemetry ships py.typed; core/tracing.py, middleware/tracing.py and the engine
+          # client type against it.
+          - opentelemetry-api==1.45.2
+          - opentelemetry-exporter-otlp-proto-http==1.45.2
+          - opentelemetry-instrumentation-fastapi==0.66b2
+          - opentelemetry-instrumentation-httpx==0.66b2
+          - opentelemetry-sdk==1.45.2
           - opensearch-py==3.2.0
           - packaging==26.4
           - pillow==13.0.0
@@ -283,7 +290,8 @@ repos:
   # with language: system + entry: hadolint, which exec'd a local binary that
   # isn't installed in CI — failing every run with "Executable hadolint not
   # found" (the Pre-commit workflow was red on master since Oct 2025 for this).
-  # v2.14.0, not 2.12.0: only >= 2.14 treats a pip BuildKit cache mount as the DL3042 remedy.
+  # v2.17.0, the same version scripts/lib/scan-tools.pin pins (one hadolint everywhere); >= 2.14
+  # treats a pip BuildKit cache mount as the DL3042 remedy.
   # Picks up the repo-root .hadolint.yaml; types:[file] + files matches the
   # Dockerfile.<stage> naming that identify doesn't tag as 'dockerfile'.
   - repo: local
@@ -291,7 +299,7 @@ repos:
       - id: hadolint
         name: Lint Dockerfiles
         language: docker_image
-        entry: hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e hadolint
+        entry: hadolint/hadolint:v2.17.0@sha256:fcfb13bca1f605f3eb57d6afe57feb3451d1d4cbdfee1d3bdeeb3e7275b0f569 hadolint
         files: Dockerfile.*
         # `<Dockerfile>.dockerignore` (BuildKit's per-Dockerfile ignore file) matches the name
         # pattern but is not a Dockerfile.
@@ -801,6 +809,28 @@ repos:
       # Prettier owns: scripts/guards/config/yamllint.yaml) over every tracked YAML file, counted per
       # path::rule against baselines/yaml_lint.txt. The guard refuses any yamllint but the
       # backend/requirements-dev.txt pin; language: python gives the hook that pin.
+      # README budget (AUD-2): root README at most 80 lines, every other README at most 60, generated
+      # blocks not counted; the baseline is empty and on ZERO.
+      # Docs pages (AUD-3): every snapshot route still answers, a page stays at or under 200 lines,
+      # a screen page shows an image. Baselined debt; AUD-4..7 burn it down.
+      - id: guard-docs-pages
+        name: docs routes answer, pages stay at or under 200 lines, screen pages show an image (baselined)
+        entry: python3 scripts/guards/check_docs_pages.py
+        language: system
+        pass_filenames: false
+        files: ^(docs-site/(docs/|sidebars\.ts|docusaurus\.config\.ts)|scripts/guards/(check_docs_pages\.py|_baseline\.py|baselines/docs_(pages|routes)\.txt))
+      - id: guard-readme-budget
+        name: README budget (root 80 lines, others 60; generated blocks not counted; baselined)
+        entry: python3 scripts/guards/check_readme_budget.py
+        language: system
+        pass_filenames: false
+        files: (^|/)README[^/]*\.md$|^scripts/guards/(check_readme_budget\.py|check_file_size\.py|baselines/readme_budget\.txt)$
+      - id: scripts-index-current
+        name: scripts/README.md index matches the script headers
+        entry: python3 scripts/build/generate-scripts-index.py --check
+        language: system
+        pass_filenames: false
+        files: ^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
       - id: guard-yaml-lint
         name: YAML lint ratchet (yamllint, baselined)
         entry: python scripts/guards/check_yaml_lint.py

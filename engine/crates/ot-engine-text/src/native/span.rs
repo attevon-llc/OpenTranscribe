@@ -28,11 +28,11 @@ use ot_encoder::runner::footprint_at;
 use ot_encoder::span;
 use ot_encoder::span::{SpanBackend, SpanBatch, SpanScores};
 use ot_engine_core::{AudioSeconds, Class, EngineError, FairnessKey, RejectReason};
-use ot_engine_gpu::batcher::{Batch, BatcherCore, Submission};
+use ot_engine_gpu::batcher::{Batch, Submission};
 use ot_engine_gpu::runner::{ModelRunner, RunnerHandle, SubmitError};
 use ot_engine_gpu::{
-    IdleReaper, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry, ModelSpec,
-    Residency, RunError, UnitError, WorkGuard,
+    IdleReaper, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry, RunError,
+    UnitError, WorkGuard,
 };
 
 use super::encoder::{EncoderPool, EncoderSpec, ExecCtx, NativeError, acquire, label, unit_error};
@@ -132,7 +132,6 @@ impl EncoderPool {
         let fp = footprint_at(&manifest, self.placement.span_precision())
             .map_err(|e| model_err(e.to_string()))?;
         self.placement.plan(fp.arena);
-        let id = ModelId::new(&spec.set);
         let loader = SpanLoader {
             dir: spec.dir.clone(),
             options,
@@ -140,34 +139,7 @@ impl EncoderPool {
             workspace_bytes: self.placement.span_workspace(&manifest),
             placement: Arc::clone(&self.placement),
         };
-        self.registry.register_as(
-            ModelSpec {
-                id: id.clone(),
-                residency: Residency::Lazy,
-                loader: Arc::new(loader),
-            },
-            spec.class,
-        )?;
-        let core = BatcherCore::new(self.batcher_config(), self.governor.class_cap(&id));
-        let ctx = ExecCtx {
-            id: id.clone(),
-            registry: self.registry.clone(),
-            placement: Arc::clone(&self.placement),
-            metrics: ModelMetrics::new(Arc::clone(&self.metrics), label(&spec.set)),
-        };
-        let thread_err = |source| NativeError::Thread {
-            set: spec.set.clone(),
-            source,
-        };
-        let reaper = self.reaper().map_err(thread_err)?;
-        let runner = ModelRunner::spawn(
-            id.clone(),
-            core,
-            self.registry.live_gate(),
-            Arc::clone(&self.clock),
-            move |batch| execute(&ctx, batch),
-        )
-        .map_err(thread_err)?;
+        let (id, reaper, runner) = self.start(spec, Arc::new(loader), execute)?;
         Ok(SpanModel {
             id,
             manifest,

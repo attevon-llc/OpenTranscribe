@@ -8,7 +8,7 @@ use std::io;
 use std::ops::Range;
 use std::time::Duration;
 
-use super::{Mark, PcmSpool, SpoolReader};
+use super::{Mark, PcmSpool, Shared, SpoolReader};
 
 /// How a wait for the writer ended ([`PcmRead::wait_for_more`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,6 +121,20 @@ pub fn check_range(range: &Range<u64>, buffer: usize, watermark: u64) -> Result<
     Ok(())
 }
 
+/// The two reads of [`PcmRead`] over a spool file: the range checked against the reader's
+/// `watermark` ([`check_range`]), then read.
+impl Shared {
+    fn pcm_f32(&self, watermark: u64, range: Range<u64>, out: &mut [f32]) -> Result<(), PcmError> {
+        check_range(&range, out.len(), watermark)?;
+        Ok(self.read_f32(range, out)?)
+    }
+
+    fn pcm_s16(&self, watermark: u64, range: Range<u64>, out: &mut [i16]) -> Result<(), PcmError> {
+        check_range(&range, out.len(), watermark)?;
+        Ok(self.read_s16(range, out)?)
+    }
+}
+
 impl PcmRead for PcmSpool {
     fn watermark(&self) -> u64 {
         self.len_samples()
@@ -131,13 +145,11 @@ impl PcmRead for PcmSpool {
     }
 
     fn read_f32(&self, range: Range<u64>, out: &mut [f32]) -> Result<(), PcmError> {
-        check_range(&range, out.len(), self.watermark())?;
-        Ok(self.shared.read_f32(range, out)?)
+        self.shared.pcm_f32(self.watermark(), range, out)
     }
 
     fn read_s16(&self, range: Range<u64>, out: &mut [i16]) -> Result<(), PcmError> {
-        check_range(&range, out.len(), self.watermark())?;
-        Ok(self.shared.read_s16(range, out)?)
+        self.shared.pcm_s16(self.watermark(), range, out)
     }
 }
 
@@ -180,12 +192,10 @@ impl PcmRead for SpoolReader {
     }
 
     fn read_f32(&self, range: Range<u64>, out: &mut [f32]) -> Result<(), PcmError> {
-        check_range(&range, out.len(), self.watermark())?;
-        Ok(self.shared.read_f32(range, out)?)
+        self.shared.pcm_f32(self.watermark(), range, out)
     }
 
     fn read_s16(&self, range: Range<u64>, out: &mut [i16]) -> Result<(), PcmError> {
-        check_range(&range, out.len(), self.watermark())?;
-        Ok(self.shared.read_s16(range, out)?)
+        self.shared.pcm_s16(self.watermark(), range, out)
     }
 }

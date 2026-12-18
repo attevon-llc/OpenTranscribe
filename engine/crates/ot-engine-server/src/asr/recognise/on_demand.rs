@@ -9,7 +9,7 @@ use ot_engine_core::EngineError;
 use ot_engine_proto::v1 as pb;
 use ot_engine_vad::VadFrames;
 
-use super::{Recogniser, Run, Served, Transcript, Verdict, blocking, family, identify_with};
+use super::{Recogniser, Run, Served, Transcript, Verdict, family, identify_with, plan_whole};
 use crate::asr::hot_list::HotList;
 
 /// A loaded on-demand Whisper model.
@@ -103,15 +103,7 @@ impl Recogniser {
         verdict: Verdict,
     ) -> Result<Transcript, EngineError> {
         let model = self.on_demand_model(index)?;
-        let (planner_frames, planner_pcm) = (Arc::clone(frames), Arc::clone(&run.pcm));
-        let mut planner = model.backend.planner(&run.opts);
-        let windows = blocking(move || {
-            let len = planner_pcm.watermark();
-            let mut windows = planner.push(&planner_frames, len);
-            windows.extend(planner.finish(len));
-            Ok(windows)
-        })
-        .await?;
+        let windows = plan_whole(model.backend.as_ref(), &run, frames).await?;
         let mut warnings = Vec::new();
         let language = match &run.opts.language {
             _ if model.backend.descriptor().english_only => {

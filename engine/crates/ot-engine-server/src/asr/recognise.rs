@@ -209,6 +209,24 @@ async fn blocking<T: Send + 'static>(
         .map_err(|e| EngineError::Internal(format!("a blocking task failed: {e}")))?
 }
 
+/// Every window `backend` cuts from a job's whole recording: its planner is fed the job's VAD
+/// frames once, on the blocking pool.
+async fn plan_whole(
+    backend: &dyn AsrBackend,
+    run: &Run,
+    frames: &Arc<VadFrames>,
+) -> Result<Vec<WindowSpec>, EngineError> {
+    let (frames, pcm) = (Arc::clone(frames), Arc::clone(&run.pcm));
+    let mut planner = backend.planner(&run.opts);
+    blocking(move || {
+        let len = pcm.watermark();
+        let mut windows = planner.push(&frames, len);
+        windows.extend(planner.finish(len));
+        Ok(windows)
+    })
+    .await
+}
+
 fn segment(s: &Segment) -> pb::Segment {
     pb::Segment {
         text: s.text.clone(),
@@ -629,15 +647,7 @@ impl Recogniser {
             },
             ..run
         };
-        let (planner_frames, planner_pcm) = (Arc::clone(frames), Arc::clone(&run.pcm));
-        let mut planner = model.backend.planner(&run.opts);
-        let windows = blocking(move || {
-            let len = planner_pcm.watermark();
-            let mut windows = planner.push(&planner_frames, len);
-            windows.extend(planner.finish(len));
-            Ok(windows)
-        })
-        .await?;
+        let windows = plan_whole(model.backend.as_ref(), &run, frames).await?;
         let segments = self.decode(run, &model.backend, windows).await?;
         Ok(Transcript {
             language,

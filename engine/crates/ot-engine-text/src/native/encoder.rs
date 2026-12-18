@@ -178,6 +178,9 @@ pub(super) struct ExecCtx {
     pub(super) metrics: ModelMetrics,
 }
 
+/// What [`EncoderPool::start`] hands a model: its id, the pool's idle reaper and its runner.
+pub(super) type Started<T> = (ModelId, Option<Arc<IdleReaper>>, ModelRunner<T, usize>);
+
 /// The encoders of one card: the registry they load through, the placement they open on.
 pub struct EncoderPool {
     pub(super) registry: ModelRegistry,
@@ -248,39 +251,20 @@ impl EncoderPool {
         }
     }
 
-    /// Registers `spec` (lazy: nothing loads until the first call) and starts its runner.
-    ///
-    /// # Errors
-    ///
-    /// [`NativeError`] when the set's JSON files do not describe a supported model, the id is
-    /// registered twice, the batching settings are invalid or the thread cannot start.
-    pub fn add(&self, spec: &EncoderSpec) -> Result<EncoderModel, NativeError> {
-        let model_err = |reason: String| NativeError::Model {
-            set: spec.set.clone(),
-            reason,
-        };
-        let options = ExportOptions {
-            dtype: self.placement.dtype(),
-            repository: Some(spec.info.id.clone()),
-            revision: Some(spec.info.revision.clone()),
-            license: spec.license.clone(),
-        };
-        let manifest =
-            describe_encoder(&spec.dir, &options).map_err(|e| model_err(e.to_string()))?;
-        let fp = footprint(&manifest).map_err(|e| model_err(e.to_string()))?;
-        self.placement.plan(fp.arena);
+    /// Registers `loader` under the id of `spec` (lazy) and starts the model's runner, whose
+    /// batches `execute` runs; the id, the idle reaper and the runner are the model's to keep.
+    pub(super) fn start<T: Send + 'static>(
+        &self,
+        spec: &EncoderSpec,
+        loader: Arc<dyn ModelLoader>,
+        execute: fn(&ExecCtx, Batch<T, usize>),
+    ) -> Result<Started<T>, NativeError> {
         let id = ModelId::new(&spec.set);
-        let loader = EncoderLoader {
-            dir: spec.dir.clone(),
-            options,
-            weights_bytes: fp.weights_bytes,
-            placement: Arc::clone(&self.placement),
-        };
         self.registry.register_as(
             ModelSpec {
                 id: id.clone(),
                 residency: Residency::Lazy,
-                loader: Arc::new(loader),
+                loader,
             },
             spec.class,
         )?;
@@ -304,6 +288,37 @@ impl EncoderPool {
             move |batch| execute(&ctx, batch),
         )
         .map_err(thread_err)?;
+        Ok((id, reaper, runner))
+    }
+
+    /// Registers `spec` (lazy: nothing loads until the first call) and starts its runner.
+    ///
+    /// # Errors
+    ///
+    /// [`NativeError`] when the set's JSON files do not describe a supported model, the id is
+    /// registered twice, the batching settings are invalid or the thread cannot start.
+    pub fn add(&self, spec: &EncoderSpec) -> Result<EncoderModel, NativeError> {
+        let model_err = |reason: String| NativeError::Model {
+            set: spec.set.clone(),
+            reason,
+        };
+        let options = ExportOptions {
+            dtype: self.placement.dtype(),
+            repository: Some(spec.info.id.clone()),
+            revision: Some(spec.info.revision.clone()),
+            license: spec.license.clone(),
+        };
+        let manifest =
+            describe_encoder(&spec.dir, &options).map_err(|e| model_err(e.to_string()))?;
+        let fp = footprint(&manifest).map_err(|e| model_err(e.to_string()))?;
+        self.placement.plan(fp.arena);
+        let loader = EncoderLoader {
+            dir: spec.dir.clone(),
+            options,
+            weights_bytes: fp.weights_bytes,
+            placement: Arc::clone(&self.placement),
+        };
+        let (id, reaper, runner) = self.start(spec, Arc::new(loader), execute)?;
         Ok(EncoderModel {
             id,
             info: spec.info.clone(),

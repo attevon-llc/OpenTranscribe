@@ -52,6 +52,8 @@ PLUGIN_INDEX_PREFIXES: tuple[str, ...] = ("top_queries-",)
 
 @dataclass(frozen=True)
 class ExternalStore:
+    """An external (non-database) store that an erasure must clear."""
+
     key: str
     group: str
     disposition: Disposition

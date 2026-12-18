@@ -18,7 +18,6 @@ cache key (``masked_media.burn_in_fingerprint``).
 from __future__ import annotations
 
 import logging
-import os
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -144,7 +143,7 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
         with tempfile.TemporaryDirectory() as temp_dir:
             output_path = Path(temp_dir) / f"output.{container}"
             self._notify_progress(user_id, file_id, "processing", 50)
-            with open(output_path, "wb") as out:
+            with Path(output_path).open("wb") as out:
                 engine_media.render_subtitle_mux(
                     source,
                     subtitles,
@@ -152,7 +151,7 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
                     container=container,
                     timeout_s=SUBTITLE_MUX_TIMEOUT_SECONDS,
                 )
-            logger.info(f"Output file size: {os.path.getsize(output_path)} bytes")
+            logger.info(f"Output file size: {Path(output_path).stat().st_size} bytes")
 
             # Upload to cache
             self._notify_progress(user_id, file_id, "processing", 80)
@@ -215,8 +214,7 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
         masked_audio: MaskedCopyJob | None,
         audio_reader_id: int,
     ) -> str:
-        """
-        Embed subtitles into a video file through the engine.
+        """Embed subtitles into a video file through the engine.
 
         Takes no ``Session``: the engine call below is minutes long and must not share a
         transaction with anything. The two reads it needs open their own short sessions (see
@@ -288,8 +286,7 @@ class VideoSubtitleBurnMixin(VideoProcessingHost):
         *,
         redaction_user_id: int,
     ) -> str:
-        """
-        Complete workflow to process a video with embedded subtitles.
+        """Complete workflow to process a video with embedded subtitles.
 
         Takes no ``Session``. The filename lookup below happens in its own short
         session which closes **before** the engine call.

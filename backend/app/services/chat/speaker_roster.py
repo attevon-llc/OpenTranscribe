@@ -155,8 +155,10 @@ def build_candidate_roster(
     organization_id: OrgScope = UNSCOPED,
     file_uuids: list[str] | None = None,
 ) -> Roster:
-    """Build a roster scoped to the CANDIDATE STRINGS actually asked about,
-    never the caller's whole speaker history (issue #524).
+    """Build a roster scoped to the candidate strings actually asked about.
+
+    Build a roster scoped to the CANDIDATE STRINGS actually asked about, never the caller's
+    whole speaker history (issue #524).
 
     Replaces the old ``build_roster``, which read every distinct speaker name
     the caller could access before looking at the question at all, and

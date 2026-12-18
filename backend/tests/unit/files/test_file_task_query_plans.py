@@ -33,6 +33,14 @@ def test_keyed_reads_and_writes_use_an_index(db_session):
         ),
     )
     assert_indexed(db_session, capture(db_session, lambda: q.lock_pending_file(db_session, 1)))
+    assert_indexed(db_session, capture(db_session, lambda: q.file_ref_row(db_session, file_id=1)))
+    assert_indexed(
+        db_session,
+        capture(
+            db_session,
+            lambda: q.file_ref_row(db_session, file_uuid="00000000-0000-0000-0000-000000000001"),
+        ),
+    )
     assert_indexed(
         db_session, capture(db_session, lambda: q.file_with_speakers(db_session, 1)), statements=1
     )

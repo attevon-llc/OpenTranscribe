@@ -24,4 +24,5 @@ class DiarizeResult:
     speaker_gender: dict | None = None
 
     def __len__(self) -> int:
+        """Return the number of segments."""
         return int(self.start.shape[0])

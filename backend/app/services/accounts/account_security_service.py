@@ -293,12 +293,12 @@ def audit_expiration_change(
     client_ip: str,
     user_agent: str,
 ) -> None:
-    """Record a change to ``account_expires_at`` — the write half of AC-2's
-    time-boxed-account control. ``dependencies.py`` already enforces the read
-    half (refusing a request past this timestamp) and emits
-    ``AUTH_ACCOUNT_EXPIRED`` when it fires; this is the administrative act that
-    set the date being enforced, which needs its own trail regardless of
-    whether the account ever actually reaches it.
+    """Record a change to ``account_expires_at`` in the audit trail.
+
+    ``dependencies.py`` already enforces the read half (refusing a request past this
+    timestamp) and emits ``AUTH_ACCOUNT_EXPIRED`` when it fires; this is the administrative
+    act that set the date being enforced, which needs its own trail regardless of whether the
+    account ever actually reaches it.
     """
     audit_logger.log(
         event_type=AuditEventType.ADMIN_USER_UPDATE,
@@ -331,6 +331,7 @@ class DeletedUser:
 
     @classmethod
     def of(cls, user: User) -> DeletedUser:
+        """Capture the identity fields of ``user`` before the row is deleted."""
         return cls(uuid=str(user.uuid), email=str(user.email), id=int(user.id))
 
 

@@ -19,6 +19,7 @@ from app.core.env import env_bool
 from app.core.exceptions import DomainError
 from app.models.media import MediaFile
 from app.models.user import User
+from app.services.files.file_route_queries import get_file_by_id
 from app.services.files.file_route_queries import get_owned_file_by_uuid
 from app.services.files.upload_dispatch import dispatch_upload_pipeline_or_mark_error
 from app.services.storage.objects import upload_file_tuned
@@ -356,7 +357,7 @@ def _finish_upload_record(
     Raises:
         HTTPException: 404 when the row was deleted while its bytes were moving.
     """
-    db_file = db.get(MediaFile, file_id)
+    db_file = get_file_by_id(db, file_id)
     if db_file is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
     _update_file_hash(db_file, client_file_hash, filename)
@@ -389,7 +390,7 @@ def _discard_upload(db: Session, file_id: int, storage_path: str | None) -> None
             logger.warning("Could not remove the object of failed upload %s", file_id)
     try:
         db.rollback()
-        db_file = db.get(MediaFile, file_id)
+        db_file = get_file_by_id(db, file_id)
         if db_file is not None:
             db.delete(db_file)
             db.commit()

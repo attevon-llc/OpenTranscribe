@@ -35,8 +35,7 @@ class TaskRecoveryRetryMixin:
     config: TaskRecoveryConfig
 
     def _is_transcription_complete(self, db: Session, media_file_id: int) -> bool:
-        """
-        Check if transcription has actually completed for a file.
+        """Check if transcription has actually completed for a file.
 
         A file is considered to have completed transcription if it has:
         1. Transcript segments in the database
@@ -78,8 +77,7 @@ class TaskRecoveryRetryMixin:
             db.close()
 
     def schedule_file_retry(self, media_file_id: int, countdown: int | None = None) -> bool:
-        """
-        Schedule a retry for a file, dispatching the appropriate task type.
+        """Schedule a retry for a file, dispatching the appropriate task type.
 
         For files that failed during YouTube download (have source_url but no
         storage_path), dispatches process_youtube_url_task. For files that have
@@ -153,8 +151,7 @@ class TaskRecoveryRetryMixin:
         return self.schedule_file_retry(media_file_id)
 
     def recover_user_files(self, db: Session, problem_files: list[MediaFile]) -> dict[str, int]:
-        """
-        Recover problem files for users.
+        """Recover problem files for users.
 
         This method intelligently handles file recovery based on actual progress:
         - If transcription completed but file stuck in PROCESSING: Mark as COMPLETED
@@ -240,8 +237,7 @@ class TaskRecoveryRetryMixin:
     def recover_stuck_downloading_files(
         self, db: Session, stuck_files: list[MediaFile]
     ) -> dict[str, int]:
-        """
-        Recover files stuck in DOWNLOADING status without active tasks.
+        """Recover files stuck in DOWNLOADING status without active tasks.
 
         These files had their download task crash or time out without properly
         setting ERROR status. We reset them to QUEUED and retry the download.
@@ -282,8 +278,7 @@ class TaskRecoveryRetryMixin:
         return stats
 
     def recover_oom_error_files(self, db: Session, oom_files: list[MediaFile]) -> dict[str, int]:
-        """
-        Recover files that failed with OOM errors by retrying them.
+        """Recover files that failed with OOM errors by retrying them.
 
         Args:
             db: Database session
@@ -373,8 +368,7 @@ class TaskRecoveryRetryMixin:
     def recover_retriable_error_files(
         self, db: Session, error_files: list[MediaFile]
     ) -> dict[str, int]:
-        """
-        Recover ERROR files with retriable errors by resetting and re-queuing.
+        """Recover ERROR files with retriable errors by resetting and re-queuing.
 
         Uses staggered processing (called with batch-limited lists) to avoid
         overwhelming external services like YouTube.
@@ -436,8 +430,7 @@ class TaskRecoveryRetryMixin:
     def recover_stuck_pending_download_files(
         self, db: Session, stuck_files: list[MediaFile]
     ) -> dict[str, int]:
-        """
-        Mark PENDING files with unrecoverable download errors as ERROR.
+        """Mark PENDING files with unrecoverable download errors as ERROR.
 
         These files have been stuck in PENDING with download failures that
         will never succeed (e.g., "requires sign-in", "private video").

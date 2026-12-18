@@ -117,6 +117,8 @@ class Leg:
 
 @dataclass
 class LegOutcome:
+    """Result of one retrieval leg of a chat turn."""
+
     leg: Leg
     result: Any = None
     error: str | None = None
@@ -124,6 +126,7 @@ class LegOutcome:
 
     @property
     def ok(self) -> bool:
+        """Return whether the leg completed without error."""
         return self.error is None
 
 

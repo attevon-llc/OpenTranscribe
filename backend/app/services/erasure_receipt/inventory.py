@@ -36,6 +36,8 @@ Counter = Callable[[ErasureScope, Captured, Any], int]
 
 @dataclass(frozen=True)
 class ErasureStore:
+    """One store that can hold data of an erasure scope."""
+
     key: str
     group: str
     disposition: Disposition
@@ -90,12 +92,16 @@ STORES: list[ErasureStore] = [
 
 
 def register_erasure_store(store: ErasureStore) -> None:
-    """Add a store an edition owns. A duplicate key is refused: two counters for one store
-    would let a receipt be satisfied by whichever reads zero."""
+    """Add a store an edition owns.
+
+    A duplicate key is refused: two counters for one store would let a receipt be satisfied by
+    whichever reads zero.
+    """
     if any(existing.key == store.key for existing in STORES):
         raise ValueError(f"erasure store {store.key!r} is already registered")
     STORES.append(store)
 
 
 def stores_for(scope: ErasureScope) -> list[ErasureStore]:
+    """Return the stores that must be checked for ``scope``."""
     return [s for s in STORES if scope.kind in s.scopes]

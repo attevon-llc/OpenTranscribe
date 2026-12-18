@@ -208,7 +208,7 @@ def rebuild_chunks_index() -> bool:
         True if the index was recreated and reindexing was dispatched.
     """
     from app.db.base import SessionLocal
-    from app.services.backup.backup_alerts import _admin_user_ids
+    from app.services.backup.backup_queries import admin_user_ids
     from app.services.opensearch_service import opensearch_client
     from app.services.search.model_switch import dispatch_reindex_for_every_owner
     from app.utils.task_lock import task_lock_manager
@@ -236,7 +236,7 @@ def rebuild_chunks_index() -> bool:
             return False
 
         with SessionLocal() as db:
-            admin_ids = _admin_user_ids(db)
+            admin_ids = admin_user_ids(db)
         if not admin_ids:
             logger.error("No admin account to attribute the repair reindex to; not dispatching")
             return False

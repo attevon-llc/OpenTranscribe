@@ -94,6 +94,7 @@ class ProviderRegistry:
     """The providers a deployment has, found lazily and asked in discovery order."""
 
     def __init__(self, discover: Callable[[], Iterable[ProtectedMediaProvider]]) -> None:
+        """Initialize the ProviderRegistry."""
         self._discover = discover
         self._found: tuple[ProtectedMediaProvider, ...] | None = None
         self._lock = threading.Lock()

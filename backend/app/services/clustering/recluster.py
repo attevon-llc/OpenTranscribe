@@ -179,6 +179,7 @@ def batch_recluster(
         threshold: Cosine similarity threshold for Phase 2.
         progress_callback: Optional callable(step, total, message, progress)
             for reporting progress to the caller.
+        self: The service instance.
 
     Returns:
         Summary dict with cluster counts and stats.

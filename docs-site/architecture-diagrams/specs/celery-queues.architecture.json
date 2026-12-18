@@ -40,7 +40,7 @@
   ],
   "cards": [
     { "dot": "cyan", "title": "The plan picks the pipeline queues", "items": ["task_create_missing_queues=False: an unknown queue raises at dispatch instead of creating a phantom queue", "pipeline_plan._queues: engine for every local file, cloud-asr for a vendor; the speaker post stage goes to cloud-asr for a vendor, engine for this server"] },
-    { "dot": "rose", "title": "Voiceprints run on cpu", "items": ["The voiceprint stage (extract_speaker_embeddings) only embeds known speaker turns, so it needs no GPU", "It runs after every cloud or post-stage detector, on full and lite alike"] },
+    { "dot": "rose", "title": "Voiceprints run on cpu", "items": ["The voiceprint stage (extract_speaker_embeddings) only embeds known speaker turns, so it needs no GPU", "It runs after every cloud or post-stage detector, on full and lite alike; the cpu worker also consumes voiceprint-upgrade"] },
     { "dot": "emerald", "title": "Lite has no gpu consumers", "items": ["deploy/compose/docker-compose.lite.yml sets DEPLOYMENT_MODE=lite and scales both gpu workers to 0; gpu_preferred_queue() then resolves to cpu", "The plan never routes local transcription or local speaker detection on lite: it refuses them before dispatch"] }
   ]
 }

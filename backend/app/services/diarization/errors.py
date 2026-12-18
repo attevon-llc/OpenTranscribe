@@ -28,6 +28,7 @@ class DiarizerConfigUnusableError(RuntimeError):
     MESSAGE = DIARIZER_CONFIG_UNUSABLE_MESSAGE
 
     def __init__(self) -> None:
+        """Initialize the DiarizerConfigUnusableError."""
         super().__init__(self.MESSAGE)
 
 
@@ -37,6 +38,7 @@ class DiarizationProviderFailedError(RuntimeError):
     MESSAGE = DIARIZATION_PROVIDER_FAILED_MESSAGE
 
     def __init__(self) -> None:
+        """Initialize the DiarizationProviderFailedError."""
         super().__init__(self.MESSAGE)
 
 
@@ -44,6 +46,7 @@ class DiarizationRateLimitedError(ASRRateLimitedError):
     """The speaker-detection vendor throttled the request: retryable, fixed text."""
 
     def __init__(self, *, provider: str | None = None, retry_after: float | None = None) -> None:
+        """Initialize the DiarizationRateLimitedError."""
         super().__init__(
             DIARIZATION_PROVIDER_FAILED_MESSAGE, provider=provider, retry_after=retry_after
         )

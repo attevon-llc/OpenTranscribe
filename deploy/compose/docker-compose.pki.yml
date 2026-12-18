@@ -44,7 +44,7 @@ services:
   frontend:
     volumes:
       # Mount PKI nginx config (replaces default)
-      - ./frontend/nginx-pki.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend/nginx-pki.conf:/etc/nginx/templates/default.conf.template:ro
       # Mount certificates
       - ./scripts/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro
       - ./scripts/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro

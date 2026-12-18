@@ -10,6 +10,16 @@ that directory — see the map at the bottom. Long-form docs live in `docs-site/
 
 **This rule overrides any general "prefer `docker compose exec <service>`" guidance** from user-level or global instructions: in this repo, use `./opentr.sh shell <service>` to get a shell and `./opentr.sh logs <service>` for logs. The documented exceptions are the rebuild command in the next section and read-only cross-service inspection (`docker ps`, `docker compose logs`), which can't attach you to the wrong database.
 
+## ⚠️ CRITICAL: Local code vs Docker Hub images
+
+The prod, nginx and PKI overlays run the pre-built `davidamacey/opentranscribe-*:latest` images: **your local
+changes are not in them until you rebuild** (symptom: 404s on new endpoints, missing UI features). The dev
+override (Vite hot reload) is not auto-loaded when you pass explicit `-f` flags. Use the script, never a
+hand-written `-f` list: `./opentr.sh start prod --build [--with-pki]` (builds backend, frontend **and docs**
+from their `Dockerfile.prod`), `./opentr.sh rebuild-backend|rebuild-frontend` (dev, in place), `./opentr.sh build`.
+A surgical prod recreate must run the one-shot `migrate` first (`--no-deps` skips it and the prod API does not
+migrate itself). Never run `./opentranscribe.sh update` against local builds: it pulls from Docker Hub.
+
 ## ⚠️ CRITICAL: Never kill processes or containers to "clean up"
 
 **Do not run `pkill`, `killall`, `kill -9`, or `nvidia-smi --gpu-reset`.** These are blocked by

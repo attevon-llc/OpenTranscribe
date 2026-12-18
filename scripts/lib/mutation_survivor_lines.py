@@ -10,7 +10,7 @@ locating the copy's body in the source.
 
     mutation_survivor_lines.py --backend DIR --log LOG --module-path app/auth/lockout.py
 
-Prints ``<mutant>\t<file>:<line>\t<mutated line>`` per survivor read from LOG's summary block.
+Prints ``<mutant>	<file>:<line>	<mutated line>`` per survivor read from LOG's summary block.
 Never raises on a mutant it cannot place; it prints ``<file>:?`` so the gap is visible.
 """
 
@@ -90,6 +90,7 @@ def survivors_in_log(log: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Print the source lines of surviving mutants from a mutation report."""
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--backend', required=True)
     p.add_argument('--log', required=True)

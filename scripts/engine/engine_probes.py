@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Probes of a running ot-engine: cancel latency, reattach, host memory per job, shadow diff.
+r"""Probes of a running ot-engine: cancel latency, reattach, host memory per job, shadow diff.
 
 ``cancel``, ``reattach`` and ``shadow-assembly`` talk gRPC to the engine, whose port is never
 published, so they run inside the backend container (it has the generated stubs and the
 engine's secret file mounted), with this file piped in as the other probes of this repo are::
 
     ID=$(python3 scripts/bench/bench_identity.py --gpu 1)          # on the host
-    docker exec -i "$BACKEND" python3 - cancel --s3 BUCKET/KEY --family whisper \\
+    docker exec -i "$BACKEND" python3 - cancel --s3 BUCKET/KEY --family whisper \
         --identity-json "$ID" --system v080-w2-cancel < scripts/engine/engine_probes.py > cancel.json
 
 ``rss`` runs on the host (it reads ``/proc`` of the engine's container) while a job runs::
 
-    python3 scripts/engine/engine_probes.py rss --container "$ENGINE" --duration 1800 --identity-json "$ID" \\
+    python3 scripts/engine/engine_probes.py rss --container "$ENGINE" --duration 1800 --identity-json "$ID" \
         --system v080-w2-rss --out rss.json
 
 What each measures (all write an ``ot-parity-score/v1`` file that ``scripts/bench/parity_gate.py`` reads):
@@ -65,6 +65,15 @@ def _metric(value: float | None, n: int = 1) -> dict[str, Any]:
 
 
 def score_text(probe: str, system: str, aggregate: dict, identity: dict, extra: dict) -> str:
+    """Render a probe result as the score document text.
+
+    Args:
+        probe: Probe name.
+        system: System under test.
+        aggregate: Aggregate metrics.
+        identity: Engine and model identity block.
+        extra: Extra fields merged into the document.
+    """
     doc = {
         'schema': SCORE_SCHEMA,
         'kind': 'probe',
@@ -123,8 +132,14 @@ def _wait_running(call: Any) -> None:
     raise ProbeError('the stream closed before the job reported progress')
 
 
-def probe_cancel(jobs: Any, pb: Any, request: Any, metadata: list, deadline_s: float,
-                 clock: Callable[[], float] = time.monotonic) -> dict[str, float]:  # fmt: skip
+def probe_cancel(
+    jobs: Any,
+    pb: Any,
+    request: Any,
+    metadata: list,
+    deadline_s: float,
+    clock: Callable[[], float] = time.monotonic,
+) -> dict[str, float]:  # fmt: skip -- hand-aligned layout kept for readability
     """Seconds from ``Cancel`` to the ``cancelled`` event of a running job."""
     call = jobs.Submit(request, metadata=metadata, timeout=deadline_s)
     _wait_running(call)
@@ -141,8 +156,15 @@ def probe_cancel(jobs: Any, pb: Any, request: Any, metadata: list, deadline_s: f
     raise ProbeError('the stream closed without a cancelled event')
 
 
-def probe_reattach(jobs: Any, pb: Any, request: Any, metadata: list, deadline_s: float,
-                   hold_s: float, run_to_end: bool) -> dict[str, float]:  # fmt: skip
+def probe_reattach(
+    jobs: Any,
+    pb: Any,
+    request: Any,
+    metadata: list,
+    deadline_s: float,
+    hold_s: float,
+    run_to_end: bool,
+) -> dict[str, float]:  # fmt: skip -- hand-aligned layout kept for readability
     """Drop a running job's stream, submit the same ``job_id`` again, and read ``reattached``."""
     first = jobs.Submit(request, metadata=metadata, timeout=deadline_s)
     _wait_running(first)
@@ -219,6 +241,7 @@ def shadow_diff(engine_words: list[dict], stored_words: list[dict]) -> dict[str,
 
 
 def engine_words(result: Any) -> list[dict]:
+    """Flatten the assigned segments of an engine result into word dicts with start time and speaker."""
     return [
         {'w': w.word, 'start': w.start_s, 'speaker': w.speaker}
         for seg in result.assigned_segments
@@ -227,14 +250,24 @@ def engine_words(result: Any) -> list[dict]:
 
 
 def build_request(pb: Any, args: argparse.Namespace, assigned: bool) -> Any:
+    """Build the engine job request for a probe from the CLI arguments.
+
+    Args:
+        pb: Generated protobuf module.
+        args: Parsed arguments naming the S3 object or presigned URL, family and model.
+        assigned: Whether to request speaker-assigned output.
+    """
     source = pb.Source()
     if args.s3:
         bucket, _, key = args.s3.partition('/')
         source = pb.Source(s3=pb.S3Object(bucket=bucket, key=key))
     else:
         source = pb.Source(presigned_url=args.url)
-    family = {'auto': pb.ASR_FAMILY_AUTO, 'parakeet': pb.ASR_FAMILY_PARAKEET,
-              'whisper': pb.ASR_FAMILY_WHISPER}[args.family]  # fmt: skip
+    family = {
+        'auto': pb.ASR_FAMILY_AUTO,
+        'parakeet': pb.ASR_FAMILY_PARAKEET,
+        'whisper': pb.ASR_FAMILY_WHISPER,
+    }[args.family]  # fmt: skip -- hand-aligned layout kept for readability
     mode = pb.ASSEMBLY_MODE_ASSIGNED if assigned else pb.ASSEMBLY_MODE_RAW
     return pb.SubmitRequest(
         job_id=args.job_id or str(uuid.uuid4()),
@@ -242,7 +275,7 @@ def build_request(pb: Any, args: argparse.Namespace, assigned: bool) -> Any:
         source=source,
         asr=pb.AsrOptions(
             family=family, model=args.model, word_timestamps=True, vad=pb.Vad(enabled=True)
-        ),  # fmt: skip
+        ),  # fmt: skip -- hand-aligned layout kept for readability
         diarization=pb.DiarizationOptions(enabled=True),
         assembly=pb.AssemblyOptions(mode=mode),
         priority=pb.PRIORITY_BULK,
@@ -270,8 +303,9 @@ def _grpc_session(args: argparse.Namespace, assigned: bool):
     target = args.target or grpc_target(os.environ.get('OT_ENGINE_URL', 'http://ot-engine:8710'))
     metadata = [(k.lower(), v) for k, v in engine_auth_headers().items()]
     channel = grpc.insecure_channel(target)
-    capacity = pb_grpc.AdminServiceStub(channel).Capacity(pb.CapacityRequest(), timeout=10,
-                                                   metadata=metadata)  # fmt: skip
+    capacity = pb_grpc.AdminServiceStub(channel).Capacity(
+        pb.CapacityRequest(), timeout=10, metadata=metadata
+    )  # fmt: skip -- hand-aligned layout kept for readability
     features = contract.check_capacity(capacity)
     request = build_request(pb, args, assigned)
     contract.stamp_required_features(request, features)
@@ -279,21 +313,28 @@ def _grpc_session(args: argparse.Namespace, assigned: bool):
 
 
 def run_grpc_probe(args: argparse.Namespace) -> str:
+    """Run one gRPC probe against the engine and return its rendered score text."""
     identity = parse_identity(args.identity_json, args.cpu_only)
     pb, jobs, request, metadata, assembler = _grpc_session(args, args.probe == 'shadow-assembly')
-    extra = {'job_id': request.job_id, 'source': args.s3 or '(presigned url)',
-             'family': args.family, 'model': args.model}  # fmt: skip
+    extra = {
+        'job_id': request.job_id,
+        'source': args.s3 or '(presigned url)',
+        'family': args.family,
+        'model': args.model,
+    }  # fmt: skip -- hand-aligned layout kept for readability
     if args.probe == 'cancel':
         got = probe_cancel(jobs, pb, request, metadata, args.deadline_s)
         aggregate = {'latency_s': _metric(got['latency_s'])}
     elif args.probe == 'reattach':
-        got = probe_reattach(jobs, pb, request, metadata, args.deadline_s, args.hold_s,
-                             args.run_to_end)  # fmt: skip
+        got = probe_reattach(
+            jobs, pb, request, metadata, args.deadline_s, args.hold_s, args.run_to_end
+        )  # fmt: skip -- hand-aligned layout kept for readability
         aggregate = {'ok': _metric(got['ok'])}
     else:
         stored = json.loads(Path(args.stored).read_text())
-        result = collect_result(jobs.Submit(request, metadata=metadata, timeout=args.deadline_s),
-                                assembler)  # fmt: skip
+        result = collect_result(
+            jobs.Submit(request, metadata=metadata, timeout=args.deadline_s), assembler
+        )  # fmt: skip -- hand-aligned layout kept for readability
         aggregate = shadow_diff(engine_words(result), stored['words'])
         extra['stored'] = Path(args.stored).name
     return score_text(args.probe, args.system, aggregate, identity, extra)
@@ -303,8 +344,9 @@ def run_grpc_probe(args: argparse.Namespace) -> str:
 # Command line
 # ---------------------------------------------------------------------------------------------
 def _common(sub: argparse.ArgumentParser) -> None:
-    sub.add_argument('--identity-json', required=True,
-                     help='output of scripts/bench/bench_identity.py --gpu N')  # fmt: skip
+    sub.add_argument(
+        '--identity-json', required=True, help='output of scripts/bench/bench_identity.py --gpu N'
+    )  # fmt: skip -- hand-aligned layout kept for readability
     sub.add_argument('--cpu-only', action='store_true', help='the run used no GPU')
     sub.add_argument('--system', required=True)
     sub.add_argument('--out', type=Path, help='default: stdout')
@@ -323,6 +365,7 @@ def _grpc_args(sub: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser with one subcommand per probe."""
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='probe', required=True)
     _grpc_args(sub.add_parser('cancel', help='Cancel-to-cancelled latency of a running job'))
@@ -357,11 +400,17 @@ def _run_rss(args: argparse.Namespace) -> str:
     except engine_probe_rss.RssProbeError as exc:
         raise ProbeError(str(exc)) from exc
     aggregate = {k: _metric(v, n) for k, v in got.items()}
-    return score_text('rss', args.system, aggregate, identity,
-                      {'container': args.container, 'inflight': args.inflight})  # fmt: skip
+    return score_text(
+        'rss',
+        args.system,
+        aggregate,
+        identity,
+        {'container': args.container, 'inflight': args.inflight},
+    )  # fmt: skip -- hand-aligned layout kept for readability
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the selected probe and write its score document."""
     args = build_parser().parse_args(argv)
     try:
         if args.probe != 'rss' and not 0 < args.deadline_s <= _MAX_DEADLINE_S:

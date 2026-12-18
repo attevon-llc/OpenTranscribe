@@ -40,12 +40,14 @@ def _check_set(entry: dict[str, Any]) -> list[str]:
         problems.append(f'{where}: tier {entry.get("tier")!r} not in {sorted(TIERS)}')
     if entry.get('status') not in STATUSES:
         problems.append(f'{where}: status {entry.get("status")!r}')
-    for key in ('name', 'licence', 'rule'):
-        if not entry.get(key):
-            problems.append(f'{where}: missing {key}')
-    for source in entry.get('sources', []):
-        if not _SHA256.match(source.get('sha256', '')):
-            problems.append(f'{where}: source {source.get("path")} has no sha256')
+    problems.extend(
+        f'{where}: missing {key}' for key in ('name', 'licence', 'rule') if not entry.get(key)
+    )
+    problems.extend(
+        f'{where}: source {source.get("path")} has no sha256'
+        for source in entry.get('sources', [])
+        if not _SHA256.match(source.get('sha256', ''))
+    )
     if entry.get('derived') and not _SHA256.match(entry['derived'].get('sha256', '')):
         problems.append(f'{where}: derived sha256 malformed')
     if entry.get('status') == 'ready' and not entry.get('sources') and not entry.get('depends_on'):
@@ -72,9 +74,11 @@ def _check_model(entry: dict[str, Any]) -> list[str]:
         problems.append(f'{where}: redistribution {entry.get("redistribution")!r}')
     elif entry.get('hosting') not in _HOSTING_FOR[entry['redistribution']]:
         problems.append(f'{where}: hosting {entry.get("hosting")!r} contradicts the verdict')
-    for key in ('repo', 'licence', 'licence_source', 'role', 'convert'):
-        if not entry.get(key):
-            problems.append(f'{where}: missing {key}')
+    problems.extend(
+        f'{where}: missing {key}'
+        for key in ('repo', 'licence', 'licence_source', 'role', 'convert')
+        if not entry.get(key)
+    )
     if entry.get('redistribution') == 'permitted' and entry.get('hosting') == 'hf-mirror':
         if not entry.get('notice'):
             problems.append(f'{where}: hosted but no NOTICE text recorded')

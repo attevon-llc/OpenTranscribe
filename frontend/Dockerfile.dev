@@ -1,4 +1,4 @@
-FROM node:26-alpine
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS dev
 # npm's update-notifier phones registry.npmjs.org for a newer npm on every run; off.
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
@@ -7,13 +7,13 @@ WORKDIR /app
 # su-exec is all the entrypoint needs. python3/make/g++/git were installed here since the initial
 # commit but nothing uses them: package-lock.json's only hasInstallScript package is the optional,
 # macOS-only fsevents, and there are no git dependencies (a native dep would fail loudly at npm ci).
-RUN apk add --no-cache su-exec
-
+#
 # Install dependencies as `node` (uid 1000, the default dev owner) so the image's node_modules is
 # already owned by the uid the entrypoint would chown it to: Docker populates a fresh anonymous
 # volume from the image keeping ownership, so the entrypoint's recursive chown is skipped (#1372).
 # /app is empty here, so this chown touches one directory entry, not a layer of files.
-RUN chown node:node /app
+RUN apk add --no-cache su-exec \
+    && chown node:node /app
 COPY --chown=node:node package.json package-lock.json ./
 
 # `npm ci` installs exactly the lockfile and never rewrites it; the cache mount keeps downloads
@@ -38,6 +38,8 @@ RUN chmod 755 /usr/local/bin/docker-entrypoint.dev.sh
 # Expose port 5173 for Vite dev server
 EXPOSE 5173
 
-# Starts as root only to repair volume ownership, then su-execs to the bind-mount owner.
+# non-root exempt: starts as root only so docker-entrypoint.dev.sh can repair the ownership of reused
+# node_modules and .svelte-kit volumes, then su-exec drops to the bind-mount owner; proven by
+# test_frontend_dev_dockerfile_non_root.py.
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.dev.sh"]
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]

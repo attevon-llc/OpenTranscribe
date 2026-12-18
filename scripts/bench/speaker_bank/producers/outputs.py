@@ -18,6 +18,7 @@ Turn = tuple[float, float, str]
 
 
 def rttm_text(recording_id: str, turns: list[Turn]) -> bytes:
+    """Render turns as RTTM text, ordered by start time."""
     lines = [
         f'SPEAKER {recording_id} 1 {start:.3f} {end - start:.3f} <NA> <NA> {speaker} <NA> <NA>\n'
         for start, end, speaker in sorted(turns)
@@ -28,6 +29,7 @@ def rttm_text(recording_id: str, turns: list[Turn]) -> bytes:
 def hyp_document(
     recording: Recording, system: str, turns: list[Turn], meta: dict[str, Any]
 ) -> bytes:
+    """Render a hypothesis document (turns only, no words) as canonical bytes."""
     doc = {
         'schema': HYP_SCHEMA,
         'recording_id': recording.recording_id,

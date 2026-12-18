@@ -11,10 +11,6 @@ Split out of ``test_user_settings_routes.py`` to keep both files inside the repo
 * **``*/system-defaults``** — these read coded constants in ``app/core/constants.py``
   and DB-backed ``SystemSettings``, never ``.env`` and never the caller's own rows.
   Each is asserted to be unmoved by a per-user PUT.
-
-``/speaker-attributes/system-defaults`` is the one that layers DB over env, so it gets
-a matched pair: env decides when the DB is silent, and the DB wins when it is not —
-same code path, opposite outcome, driven only by the stubbed settings map.
 """
 
 from __future__ import annotations
@@ -263,61 +259,6 @@ def test_transcription_system_defaults_ignore_the_users_own_customisation(
     assert put.json()["garbage_cleanup_threshold"] == 77
 
     after = client.get(f"{_BASE}/transcription/system-defaults", headers=user_token_headers)
-    assert after.status_code == status.HTTP_200_OK
-    assert after.json() == before.json()
-
-
-def test_speaker_attributes_system_defaults_follow_env_when_db_is_unset(
-    client, user_token_headers, monkeypatch
-):
-    """With no ``SystemSettings`` override, the env var decides ``detection_enabled``."""
-    monkeypatch.setattr(
-        "app.services.system.system_settings_service.get_settings_map", lambda _db, _keys: {}
-    )
-    monkeypatch.setenv("SPEAKER_ATTRIBUTE_DETECTION_ENABLED", "false")
-    resp = client.get(f"{_BASE}/speaker-attributes/system-defaults", headers=user_token_headers)
-    assert resp.status_code == status.HTTP_200_OK
-    assert resp.json()["detection_enabled"] is False
-    assert resp.json()["gender_detection_enabled"] is True
-
-
-def test_speaker_attributes_system_defaults_prefer_db_over_env(
-    client, user_token_headers, monkeypatch
-):
-    """Control for the test above: same code path, opposite outcome, and it is the DB
-    value that wins — the env var says ``false`` and the answer is still ``True``."""
-    monkeypatch.setattr(
-        "app.services.system.system_settings_service.get_settings_map",
-        lambda _db, _keys: {
-            "speaker_attribute.detection_enabled": "true",
-            "speaker_attribute.show_on_cards": "false",
-        },
-    )
-    monkeypatch.setenv("SPEAKER_ATTRIBUTE_DETECTION_ENABLED", "false")
-    resp = client.get(f"{_BASE}/speaker-attributes/system-defaults", headers=user_token_headers)
-    assert resp.status_code == status.HTTP_200_OK
-    assert resp.json()["detection_enabled"] is True
-    assert resp.json()["show_attributes_on_cards"] is False
-
-
-def test_speaker_attributes_system_defaults_ignore_the_users_own_customisation(
-    client, user_token_headers
-):
-    """Compared before/after rather than to a literal: these values are DB-backed and
-    ambient on a live stack, so asserting one would test this deployment's config
-    rather than the route."""
-    before = client.get(f"{_BASE}/speaker-attributes/system-defaults", headers=user_token_headers)
-    assert before.status_code == status.HTTP_200_OK
-
-    put = client.put(
-        f"{_BASE}/speaker-attributes",
-        json={"detection_enabled": False, "show_attributes_on_cards": False},
-        headers=user_token_headers,
-    )
-    assert put.status_code == status.HTTP_200_OK
-    assert put.json()["detection_enabled"] is False
-
-    after = client.get(f"{_BASE}/speaker-attributes/system-defaults", headers=user_token_headers)
     assert after.status_code == status.HTTP_200_OK
     assert after.json() == before.json()
 

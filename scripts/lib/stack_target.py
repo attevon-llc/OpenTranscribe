@@ -267,6 +267,7 @@ def observed_container(service: str, env: dict[str, str] | None = None) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the parser with the resolve, check, container and prepare subcommands."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -295,6 +296,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the selected subcommand; failures print one ``FAIL`` line and return its exit code."""
     args = build_parser().parse_args(argv)
     env = dict(os.environ)
     repo = Path(args.repo_root)

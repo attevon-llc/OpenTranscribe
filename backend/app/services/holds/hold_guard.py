@@ -112,7 +112,8 @@ FREEZE_REFUSAL = (
 )
 
 #: The closed vocabulary of ``content.hold.refused``'s ``details.action``. The first four were
-#: written before the freeze and are kept verbatim: they are already in tenants' audit logs.
+#: written before the freeze and are kept verbatim: they are already in tenants' audit logs
+#: (``speaker_delete`` too, though its route is gone).
 FREEZE_ACTIONS: tuple[str, ...] = (
     "delete",
     "cancel_upload",
@@ -125,13 +126,11 @@ FREEZE_ACTIONS: tuple[str, ...] = (
     "speaker_update",
     "speaker_link",
     "speaker_verify",
-    "speaker_gender",
     "file_update",
     "summary_generate",
     "identify_speakers",
     "topic_extract",
     "topic_apply",
-    "topic_dismiss",
     "auto_label",
     "redaction_rescan",
     "tag_add",

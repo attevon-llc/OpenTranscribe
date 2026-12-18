@@ -37,7 +37,7 @@ class Interval:
 
 
 def _ratio_of_sums(num: np.ndarray, den: np.ndarray, axis: int = -1) -> np.ndarray:
-    return num.sum(axis=axis) / den.sum(axis=axis)
+    return np.asarray(num.sum(axis=axis) / den.sum(axis=axis))
 
 
 def _degenerate(values: Sequence[float]) -> bool:
@@ -86,7 +86,7 @@ def ratio_ci(
 def _difference(
     na: np.ndarray, da: np.ndarray, nb: np.ndarray, db: np.ndarray, axis: int = -1
 ) -> np.ndarray:
-    return _ratio_of_sums(na, da, axis) - _ratio_of_sums(nb, db, axis)
+    return np.asarray(_ratio_of_sums(na, da, axis) - _ratio_of_sums(nb, db, axis))
 
 
 def difference_ci(

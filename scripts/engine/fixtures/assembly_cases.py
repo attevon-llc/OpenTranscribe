@@ -288,7 +288,7 @@ def _sentences_interpolated() -> dict:
             'words': [],
         },
     ]
-    raw.sort(key=lambda s: s['start'])
+    raw.sort(key=lambda s: float(str(s['start'])))
     return case(
         'multi-sentence segments without words: times by character position',
         raw,

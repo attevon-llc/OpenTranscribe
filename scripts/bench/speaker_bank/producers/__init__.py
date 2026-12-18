@@ -15,6 +15,7 @@ PRODUCER_NAMES = ('reference', 'v070-pyannote', 'v070-native', 'rust-embed')
 
 
 def build_producer(name: str, args: argparse.Namespace, layout: Layout) -> Producer:
+    """Construct the producer called ``name``, importing its heavy dependencies lazily."""
     if name == 'reference':
         from speaker_bank.producers.reference import ReferenceProducer
 

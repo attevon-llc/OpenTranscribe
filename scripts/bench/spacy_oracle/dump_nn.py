@@ -1,6 +1,6 @@
-"""CPU oracle for the native spaCy model layers (RF-S2, v0.8.0 plan sections 4.3 and 11.5).
+r"""CPU oracle for the native spaCy model layers (RF-S2, v0.8.0 plan sections 4.3 and 11.5).
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \
         scripts/bench/spacy_oracle/dump_nn.py --docs DOCS.jsonl --out DIR [--detail full|final]
     ... dump_nn.py --in-house --params --out DIR   (the committed in-house goldens)
     ... dump_nn.py --earnings21 DIR --goldens 17 --out DIR   (Earnings-21 goldens, not committed)
@@ -90,6 +90,7 @@ IN_HOUSE_DOCS = [
 
 
 def b64(array: Any) -> str:
+    """Encode an array as base64 little-endian float32 bytes."""
     import numpy as np
 
     return base64.b64encode(np.ascontiguousarray(array, dtype='<f4').tobytes()).decode()
@@ -119,8 +120,11 @@ def earnings21_turns(root: Path) -> list[tuple[str, str]]:
 
 
 def pick_goldens(nlp: Any, turns: list[tuple[str, str]], count: int) -> list[tuple[str, str]]:
-    """Short turns, one per file: first ones whose parse needed ``deprojectivize`` (a lifted
-    arc leaves a non-projective tree), then the most entity labels."""
+    """Pick short turns, one per file.
+
+    Turns whose parse needed ``deprojectivize`` (a lifted arc leaves a non-projective tree)
+    come first, then those with the most entity labels.
+    """
     from spacy.pipeline._parser_internals import nonproj
 
     scored = []
@@ -187,6 +191,7 @@ def run_steps(pipe: Any, doc: Any, detail: bool) -> tuple[Any, list[dict[str, An
 
 
 def dump_doc(nlp: Any, doc_id: str, text: str, detail: bool) -> dict[str, Any]:
+    """Run the reference pipeline on one text and return its neural-network trace as a record."""
     from spacy.attrs import IDS
     from spacy.pipeline._parser_internals import nonproj
 
@@ -263,6 +268,7 @@ def dump_params(nlp: Any, out: Path) -> None:
 
 
 def main() -> int:
+    """Dump the neural-network oracle records for the chosen documents; return the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--docs', type=Path, help='JSONL with id and text per line')

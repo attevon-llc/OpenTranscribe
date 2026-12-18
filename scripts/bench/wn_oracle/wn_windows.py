@@ -14,7 +14,7 @@ VAD imports faster-whisper lazily.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 SR = 16000
 CHUNK_LENGTH = 30
@@ -104,7 +104,7 @@ def source_audio_path(record: dict[str, Any], roots: dict[str, Path]) -> Path:
         root = roots[record['root']]
     except KeyError as exc:
         raise SystemExit(f'no --{record["root"]} directory given for source {record}') from exc
-    return root / record['audio']
+    return cast(Path, root / record['audio'])
 
 
 def window_audio(audio, ranges: list[list[int]]):

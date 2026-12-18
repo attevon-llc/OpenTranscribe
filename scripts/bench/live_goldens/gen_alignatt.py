@@ -33,7 +33,7 @@ import sys
 import tempfile
 import wave
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import golden_io
 import refs
@@ -141,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     except refs.RefError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
-    return golden_io.finish(docs, args.out, args.check, COMMAND)
+    return cast(int, golden_io.finish(docs, args.out, args.check, COMMAND))
 
 
 if __name__ == '__main__':

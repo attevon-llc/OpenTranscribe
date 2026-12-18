@@ -6,6 +6,7 @@ caller keeps the transaction boundary it had when these queries lived in the rou
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Collection
 from collections.abc import Mapping
 from collections.abc import Sequence
@@ -14,6 +15,7 @@ from typing import cast
 
 from sqlalchemy import Table
 from sqlalchemy import func
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -161,6 +163,11 @@ def users_by_id(db: Session, user_ids: Collection[int]) -> dict[int, User]:
     if not user_ids:
         return {}
     return {u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()}
+
+
+def user_id_by_uuid(db: Session, user_uuid: uuid.UUID) -> int | None:
+    """The integer key of the user with this public ``uuid``, or ``None``."""
+    return db.scalars(select(User.id).where(User.uuid == user_uuid)).first()
 
 
 def list_user_settings_for_users(

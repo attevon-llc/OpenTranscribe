@@ -18,25 +18,12 @@ from app.services.opensearch_service import speaker_tenancy
 @pytest.fixture
 def no_database(monkeypatch):
     """Answer every lookup without Postgres; count how many reached it."""
-    calls: list[tuple[int, ...]] = []
-
-    class _Query:
-        def __init__(self, key):
-            self._key = key
-
-        def filter(self, *_a):
-            return self
-
-        def limit(self, _n):
-            return self
-
-        def all(self):
-            calls.append(self._key)
-            return []
+    calls: list[object] = []
 
     class _Session:
-        def query(self, *_a):
-            return _Query(None)
+        def scalars(self, statement):
+            calls.append(statement)
+            return iter(())
 
         def close(self):
             pass

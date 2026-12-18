@@ -29,6 +29,7 @@ def test_owners_of_files_reads_through_the_given_session():
     db = db_returning([(3, "u-1"), (3, "u-2"), (5, "u-3")])
 
     assert owners_of_files(db, ["u-1", "u-2", "u-3"]) == {3: ["u-1", "u-2"], 5: ["u-3"]}
+    db.execute.assert_called_once()
     db.commit.assert_called_once_with()  # the read transaction ends before any slow work
 
 
@@ -46,7 +47,7 @@ def test_dispatch_reindex_reads_the_owner_list_through_the_given_session():
         result = dispatch_reindex_for_every_owner(3, db=db)
 
     assert result["reindex_users"] == 2
-    db.query.assert_called_once()
+    db.scalars.assert_called_once()
 
 
 def test_embedding_settings_read_through_the_given_session():
@@ -58,7 +59,7 @@ def test_embedding_settings_read_through_the_given_session():
 
     assert model == OPENSEARCH_DEFAULT_MODEL  # the coded default: no row was stored
     assert dimension > 0
-    db.query.assert_called_once()
+    db.execute.assert_called_once()
 
 
 def test_chunk_params_read_through_the_given_session():

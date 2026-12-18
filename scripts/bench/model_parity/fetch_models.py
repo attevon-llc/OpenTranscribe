@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -27,12 +28,13 @@ from parity_common import SETS_MANIFEST, load_json, work_dir
 IGNORE = [
     'onnx/*', 'openvino/*', 'checkpoint-*/*', 'assets/*', '*.png', '*.h5', '*.msgpack', '*.ot',
     '*.tflite', '*.pt', '*.pth', 'training_args.bin', 'train_script.py', '*.md',
-]  # fmt: skip
+]  # fmt: skip # hand-aligned literal layout
 NOT_ON_HUB = {'spacy-en-core-web-sm'}
 
 
 def hf_home() -> Path:
-    return work_dir() / 'hf-home'
+    """Return the Hugging Face home directory used for the parity model downloads."""
+    return cast(Path, work_dir() / 'hf-home')
 
 
 def snapshot_plan(model: dict) -> dict:
@@ -64,6 +66,7 @@ def pin_main(model: dict) -> None:
 
 
 def main() -> int:
+    """Download the pinned model snapshots (or list the plan) and return the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--model', action='append', help='manifest model id (default: all)')
     parser.add_argument('--list', action='store_true', help='print the plan and download nothing')

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Reranker oracle: sentence-transformers ``CrossEncoder.predict`` on the CPU in FP32.
+r"""Reranker oracle: sentence-transformers ``CrossEncoder.predict`` on the CPU in FP32.
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_rerank.py \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_rerank.py \
         --model rerank-en|rerank-multi [--limit N]
 
 Production policy (``chat/reranker.py``): ``CrossEncoder(name, device="cpu", max_length=512)`` and
@@ -20,6 +20,7 @@ import oracle_common as oc
 
 
 def main() -> int:
+    """Compute the reranker oracle scores for the chosen model and return the exit status."""
     parser = oc.base_parser(__doc__ or '')
     parser.add_argument('--model', required=True, choices=['rerank-en', 'rerank-multi'])
     args = parser.parse_args()
@@ -54,7 +55,7 @@ def main() -> int:
     oc.run_cached(
         oracle='rerank', model_id=args.model, inputs=paths, script=__file__, args=args,
         compute=compute,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     return 0
 
 

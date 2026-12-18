@@ -34,17 +34,20 @@ class VramMonitor:
     """Background thread that samples GPU VRAM via nvidia-smi."""
 
     def __init__(self, gpu_id: int = GPU_DEVICE_ID):
+        """Create a sampler for GPU ``gpu_id``."""
         self.gpu_id = gpu_id
         self.samples: list[VramSample] = []
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
     def start(self):
+        """Start sampling GPU memory in a background thread."""
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
     def stop(self):
+        """Stop sampling and wait briefly for the thread to finish."""
         self._stop.set()
         if self._thread:
             self._thread.join(timeout=5)
@@ -94,12 +97,14 @@ class DockerStatsMonitor:
     """
 
     def __init__(self, containers: list[str]):
+        """Create a sampler for the named containers (empty names are ignored)."""
         self.containers = [c for c in containers if c]
         self.samples: list[CpuSample] = []
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
     def start(self):
+        """Start sampling container CPU in a background thread; no-op without containers."""
         if not self.containers:
             return
         self._stop.clear()
@@ -107,6 +112,7 @@ class DockerStatsMonitor:
         self._thread.start()
 
     def stop(self):
+        """Stop sampling and wait for the thread to finish."""
         self._stop.set()
         if self._thread:
             self._thread.join(timeout=8)

@@ -22,7 +22,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -43,7 +43,9 @@ def score(paired: cluster_io.Paired, system: str) -> dict[str, Any]:
         )
         for rid in sorted(set(paired.recording))
     }
-    return report.score_document('cluster', system, aggregate, per_recording, {})
+    return cast(
+        dict[str, Any], report.score_document('cluster', system, aggregate, per_recording, {})
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -59,7 +61,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         doc = score(cluster_io.pair(rows, hyp), hyp.system)
     except (SchemaError, OSError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
-        return EXIT_INPUT
+        return cast(int, EXIT_INPUT)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(report.dumps(doc), encoding='utf-8')
     return 0

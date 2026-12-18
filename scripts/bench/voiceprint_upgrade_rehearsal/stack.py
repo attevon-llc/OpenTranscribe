@@ -28,18 +28,23 @@ def slug(name: str) -> str:
 
 @dataclass(frozen=True)
 class Stack:
+    """A fresh rehearsal stack, addressed by name and checkout."""
+
     name: str
     repo: Path
 
     @property
     def project(self) -> str:
+        """Return the compose project name."""
         return f'otfresh-{slug(self.name)}'
 
     def container(self, service: str) -> str:
+        """Return the container name of ``service``."""
         return f'{self.project}-{service}'
 
     def port_offset(self) -> int:
         # state lives in the checkout that started the stack: this one, or a tag worktree before `upgrade`
+        """Return the stack's port offset, or 0 when none was recorded."""
         for root in (self.repo, *sorted((self.repo / '.claude' / 'worktrees').glob('rehearsal-*'))):
             f = root / '.fresh' / f'{self.name}.offset'
             if f.is_file():
@@ -47,12 +52,14 @@ class Stack:
         return 0
 
     def api_url(self) -> str:
+        """Return the backend API base URL."""
         return (
             os.environ.get('REHEARSAL_API_URL')
             or f'http://localhost:{DEFAULT_BACKEND_PORT + self.port_offset()}'
         )
 
     def token(self) -> str:
+        """Return an API bearer token from the environment or by logging in."""
         tok = os.environ.get('REHEARSAL_TOKEN')
         if tok:
             return tok
@@ -72,14 +79,17 @@ class Stack:
         return str(resp.json()['access_token'])
 
     def api(self, rn: Runner, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+        """Call the backend API with this stack's token."""
         token = '' if rn.dry_run else self.token()
         return rn.http(method, f'{self.api_url()}{path}', token=token, json_body=body)
 
     def psql(self, rn: Runner, sql: str) -> str:
+        """Run ``sql`` in the stack's Postgres and return its trimmed output."""
         argv = ['docker', 'exec', self.container('postgres'), 'sh', '-c', _PSQL, 'sh', sql]
         return rn.run(argv, capture=True).strip()
 
     def psql_json(self, rn: Runner, sql: str) -> Any:
+        """Run ``sql`` in Postgres and parse its output as JSON, or ``None`` when empty."""
         out = self.psql(rn, sql)
         return json.loads(out) if out else None
 
@@ -92,7 +102,7 @@ class Stack:
         data: str | None = None,
         method: str = 'GET',
     ) -> Any:
-        """curl inside the OpenSearch container (security plugin is disabled in this stack)."""
+        """Curl inside the OpenSearch container (security plugin is disabled in this stack)."""
         argv = [
             'docker',
             'exec',
@@ -152,6 +162,7 @@ class Stack:
         container: str | None = None,
         chunk: int = 500,
     ) -> None:
+        """Bulk-index ``(id, document)`` pairs into ``index`` in chunks."""
         for i in range(0, len(docs), chunk):
             lines = []
             for doc_id, source in docs[i : i + chunk]:

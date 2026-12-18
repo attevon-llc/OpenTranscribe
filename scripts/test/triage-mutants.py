@@ -280,6 +280,7 @@ def _selftest() -> int:
 
 
 def main() -> int:
+    """Triage surviving mutants into categories and print the report."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('log', nargs='?', help='a run-mutation-tests.sh module log')
     ap.add_argument('module', nargs='?', help='dotted module, e.g. app.auth.lockout')

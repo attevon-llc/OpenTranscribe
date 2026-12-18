@@ -152,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(rows, indent=2) + '\n')
     if args.csv_out:
-        with open(args.csv_out, 'w', newline='') as fh:
+        with Path(args.csv_out).open('w', newline='') as fh:
             writer = csv.DictWriter(fh, fieldnames=HEADERS)
             writer.writeheader()
             writer.writerows(rows)

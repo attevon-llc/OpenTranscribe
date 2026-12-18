@@ -40,6 +40,7 @@ def run_selftest(verbose: bool = True) -> list[str]:
 
 
 def selftest_main() -> int:
+    """Run the detector self-test and return non-zero when any detector is broken."""
     print('\n\033[1maudit-session-lifetime self-test\033[0m\n')
     failures = run_selftest()
     if failures:

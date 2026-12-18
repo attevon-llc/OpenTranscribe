@@ -113,12 +113,6 @@ backend/tests/unit/models/test_speakers_filter_picker.py	3	pre-existing duplicat
 backend/tests/unit/models/test_speakers_roster_query_shape.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/system/test_stats_helpers.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/trash/test_trash_restore_purge_race.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/db/test_v378_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/db/test_v379_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/auth/test_v380_migration_consistency.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/auth/test_v381_migration_consistency.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/db/test_v382_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/auth/test_v383_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v386_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v387_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v392_migration_consistency.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

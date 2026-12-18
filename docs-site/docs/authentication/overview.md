@@ -44,11 +44,9 @@ Rules the code enforces:
 - **`allow_registration` cannot be true while `local_enabled` is false**: self-registered accounts
   are local, so they could never sign in. The API rejects it with a 400 naming the switch, and
   re-checks the *resulting* state so it cannot be assembled one save at a time.
-- **`local_enabled` does not hide the username/password form**: LDAP uses it too, so the page shows
-  it when `local_enabled` **or** `ldap_enabled` is on.
-- **Local password fallback:** `local` always may; `ldap` never (no local password is stored);
-  `pki` and `oidc` only with the per-user opt-in, and for `pki` only if the deployment ceiling also
-  allows it. An unrecognised `auth_type` is refused.
+- **`local_enabled` does not hide the password form**: shown when it **or** `ldap_enabled` is on.
+- **Local password fallback:** `local` always; `ldap` never; `pki` and `oidc` only with the per-user
+  opt-in (and for `pki` the deployment ceiling). An unrecognised `auth_type` is refused.
 - **With `local_enabled` off, password reset serves only the break-glass account.** Email
   verification and self-registration go off with local login; other accounts get the generic reset
   response. An active `super_admin` can still complete a reset, so a working mail transport matters.
@@ -178,9 +176,8 @@ OIDC login does not take over an existing local account: use the operator remedy
 
 ## Password policy, lockout, rate limiting
 
-Password settings (`password_policy_enabled`, `password_policy_profile`, `password_*`) follow
-[Password policy levels](../configuration/password-policy.md): `hardened` is the code default, and a
-fresh install's `.env.example` sets `standard`. Defaults and bounds of the rest:
+Password settings (`password_*`) follow [Password policy levels](../configuration/password-policy.md)
+(`hardened` is the code default; a fresh install's `.env.example` sets `standard`). Lockout and rate limits:
 `account_lockout_enabled` true; `account_lockout_threshold` 5 (1–1000);
 `account_lockout_duration_minutes` 15 (1–10080); `account_lockout_progressive` true;
 `account_lockout_max_duration_minutes` 1440 (1–525600); `rate_limit_enabled` true;

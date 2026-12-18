@@ -1,5 +1,5 @@
 ---
-title: Release themes: v0.8.0 and v0.9.0
+title: "Release themes: v0.8.0 and v0.9.0"
 description: Theme, goal and exit criteria of the native-inference release and the federal government and FIPS release.
 ---
 

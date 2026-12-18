@@ -1,6 +1,6 @@
 ---
 title: Privacy enforcement points
-description: Where the voiceprint and inferred-gender switches are enforced: pipeline plan, stage gates, reads, exports, and the names and gender they withhold.
+description: "Where the voiceprint and inferred-gender switches are enforced: pipeline plan, stage gates, reads, exports, and the names and gender they withhold."
 ---
 
 Part of [Privacy controls internals](./privacy-controls-internals.md).

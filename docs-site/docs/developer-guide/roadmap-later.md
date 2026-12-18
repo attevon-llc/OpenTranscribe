@@ -1,5 +1,5 @@
 ---
-title: Release themes: v0.10.0 to v1.0.0
+title: "Release themes: v0.10.0 to v1.0.0"
 description: Theme, goal and exit criteria for the bring-your-own-model, document ingestion, knowledge, workflow and 1.0 releases.
 ---
 

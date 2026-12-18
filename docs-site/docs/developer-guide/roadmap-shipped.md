@@ -1,5 +1,5 @@
 ---
-title: Release themes: shipped releases
+title: "Release themes: shipped releases"
 description: The themes and exit criteria of v0.5.0 through v0.7.0, kept as the record of what each was for.
 ---
 

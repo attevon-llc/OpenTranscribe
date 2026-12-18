@@ -1,5 +1,5 @@
 ---
-title: Privacy: names, links and identity records from a voiceprint
+title: "Privacy: names, links and identity records from a voiceprint"
 description: What a voiceprint created (names, links, suggestions, identity records) and what turning the switch off hides or keeps.
 ---
 

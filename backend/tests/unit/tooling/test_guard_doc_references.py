@@ -104,9 +104,13 @@ def test_repository_docs_have_no_unbaselined_stale_references(capsys) -> None:
     assert guard.main([]) == 0, capsys.readouterr().err
 
 
-def test_empty_ignores_the_baseline_and_reports_it(capsys) -> None:
-    # The baseline holds today's findings: under --empty they are findings again.
-    assert guard.main(["--empty"]) == 1
+def test_empty_ignores_the_baseline_and_reports_it(capsys, monkeypatch, tmp_path) -> None:
+    finding = {"docs-site/docs/x.md::backend/app/gone.py": 1}
+    monkeypatch.setattr(guard, "scan", lambda: finding)
+    baseline = tmp_path / "baseline.txt"
+    baseline.write_text("docs-site/docs/x.md::backend/app/gone.py\t1\tbaselined for the test\n")
+    assert guard.main(["--baseline", str(baseline)]) == 0
+    assert guard.main(["--baseline", str(baseline), "--empty"]) == 1
     assert "(new violation, not in the baseline)" in capsys.readouterr().err
 
 

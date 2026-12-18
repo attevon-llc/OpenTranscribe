@@ -30,6 +30,7 @@ def get_speaker_embedding_for_propagation(
 
     Args:
         matched_speaker_id: ID of the speaker to get embedding for
+        self: The service the method is bound to.
 
     Returns:
         Tuple of (embedding, speaker_uuid) or (None, None) if not found
@@ -61,6 +62,7 @@ def should_propagate_to_speaker(self: "SpeakerMatchingService", speaker: Speaker
 
     Args:
         speaker: Speaker to check
+        self: The service the method is bound to.
 
     Returns:
         True if speaker should be updated with profile
@@ -80,6 +82,7 @@ def update_speakers_in_opensearch(
     Args:
         updated_speakers: List of speakers to update
         profile_id: Profile ID assigned to speakers
+        self: The service the method is bound to.
     """
     from app.services.opensearch_service import update_speaker_profile
 
@@ -110,6 +113,7 @@ def propagate_profile_assignment(
         matched_speaker_id: ID of the speaker that was just assigned to a profile
         profile_id: ID of the profile assigned
         user_id: User ID for scoping
+        self: The service the method is bound to.
     """
     try:
         embedding, _ = self._get_speaker_embedding_for_propagation(matched_speaker_id)

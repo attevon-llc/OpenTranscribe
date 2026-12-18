@@ -29,6 +29,7 @@ def get_user_active_prompt(
     Args:
         user_id: User ID to get prompt for (None for system default)
         db: Optional database session (creates new one if not provided)
+        prompt_uuid: UUID of the prompt to use; ``None`` selects the user's active prompt.
 
     Returns:
         The prompt text to use for summarization
@@ -46,6 +47,7 @@ def get_user_active_prompt_info(
     Args:
         user_id: User ID to get prompt for (None for system default)
         db: Optional database session (creates new one if not provided)
+        prompt_uuid: UUID of the prompt to use; ``None`` selects the user's active prompt.
 
     Returns:
         Tuple of (prompt_text, is_system_default)

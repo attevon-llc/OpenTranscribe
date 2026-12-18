@@ -51,6 +51,7 @@ def assign_speaker_to_profile(
             a blocked speaker raises :class:`ConflictError` and nothing is written (the
             voiceprint-upgrade review's ``accept`` answers a machine's proposal, not a person's
             own naming).
+        self: The service the method is bound to.
 
     Returns:
         Updated Speaker instance
@@ -117,6 +118,7 @@ def find_speaker_occurrences(
         include_quarantined: Admin "see all" — skip the takedown exclusion below.
         organization_id: Tenant gate on the occurrence's file (int = that org,
             None = personal files only, ``UNSCOPED`` = no gate).
+        self: The service the method is bound to.
 
     Returns:
         List of media file information

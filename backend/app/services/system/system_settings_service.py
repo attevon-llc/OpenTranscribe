@@ -195,6 +195,7 @@ def _set_settings_batch(db: Session, updates: dict[str, tuple[Any, str | None]])
 
     Args:
         updates: Mapping of {key: (value, description)} to write.
+        db: Database session.
     """
     queries.upsert_settings(
         db, {key: (_to_stored(value), description) for key, (value, description) in updates.items()}

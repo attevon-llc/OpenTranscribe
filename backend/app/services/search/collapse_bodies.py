@@ -114,6 +114,9 @@ def _build_collapsed_search_body(
         use_neural: Whether to use neural query (server-side embedding).
         sort_by: Sort field.
         sort_order: Sort direction.
+        service: The search service the query runs on.
+        sources: Match sources enabled for this search (``None`` means all).
+        space: The embedding space (index family) the search targets.
 
     Returns:
         Tuple of (OpenSearch search body dict with collapse configuration,
@@ -295,6 +298,7 @@ def _bm25_leg_is_starved(
             itself rather than trusting that — a reader of this index must
             decide its own plane, not inherit the caller's (#403 Stage 3
             addendum G3/G4; `tests/unit/test_chunk_plane_compat_arm.py`).
+        service: The search service the query runs on.
 
     Returns:
         True if the keyword leg would match nothing. Fails open to False
@@ -350,6 +354,7 @@ def _build_collapsed_bm25_body(
         highlight_fields: Pre-built highlight config (reuses caller's if provided).
         sort_by: Sort field.
         sort_order: Sort direction.
+        sources: Match sources enabled for this search (``None`` means all).
 
     Returns:
         OpenSearch search body dict.

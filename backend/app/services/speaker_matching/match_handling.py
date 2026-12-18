@@ -49,6 +49,7 @@ def linked_speaker_count(self: "SpeakerMatchingService", profile_id: int) -> int
 
     Args:
         profile_id: Profile whose members to count.
+        self: The service the method is bound to.
 
     Returns:
         Number of ``Speaker`` rows pointing at the profile.
@@ -183,6 +184,9 @@ def _blend_into_profile_centroid(
     Args:
         fold_in: False for a speaker that was already a member: its voice is in the
             centroid already, so only the derived member count is refreshed.
+        aggregated_embedding: The averaged embedding vector for the speaker's matches.
+        self: The service the method is bound to.
+        speaker: The speaker the embedding belongs to.
     """
     if speaker.profile_id is None:
         return
@@ -293,6 +297,7 @@ def handle_speaker_match(
         organization_id: Tenant scope (the file's org; None = personal).
             Stamped on the per-file speaker doc and used to gate the
             follow-up match queries.
+        self: The service the method is bound to.
 
     Returns:
         Speaker processing result
@@ -398,6 +403,7 @@ def handle_no_speaker_match(
         organization_id: Tenant scope (the file's org; None = personal).
             Stamped on the per-file speaker doc and used to gate the
             follow-up match queries.
+        self: The service the method is bound to.
 
     Returns:
         Speaker processing result

@@ -254,6 +254,8 @@ class SmartSpeakerSuggestionService:
                 switched off (``PrivacyView.voiceprints_off_file_ids``). Their speakers get
                 no embedding read and no kNN, only the LLM suggestion. Required, with no
                 default, so a caller cannot forget the policy and fail open.
+            confidence_threshold: Lowest confidence a suggestion needs to be kept.
+            max_suggestions: Most suggestions to keep per speaker.
 
         Returns dict mapping speaker.id (int) -> list[ConsolidatedSuggestion].
         """

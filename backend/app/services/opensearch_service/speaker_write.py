@@ -82,6 +82,7 @@ def add_speaker_embedding_v4(
         media_file_id: Optional source media file ID
         segment_count: Number of segments used to create embedding
         display_name: Optional display name for the speaker
+        organization_id: Tenant scope of the file (``None`` for personal scope).
     """
     if not _client.opensearch_client:
         logger.warning("OpenSearch client not initialized, skipping speaker embedding")
@@ -370,6 +371,7 @@ def add_speaker_embedding(
             Read back from ``_source`` only, never queried.
         model_revision: The model that produced ``embedding``; refused (``None`` returned)
             when it is not the one ``speakers_v5`` holds. ``None`` for a derived vector.
+        organization_id: Tenant scope of the file (``None`` for personal scope).
     """
     if not _client.opensearch_client:
         logger.warning("OpenSearch client not initialized, skipping speaker embedding")

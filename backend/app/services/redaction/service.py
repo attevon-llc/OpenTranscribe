@@ -152,6 +152,12 @@ class RedactionService:
                 that could not run at all (dependency/model absent). Only
                 ``detect_and_store`` cares, because re-running will not install a
                 dependency — see :class:`DetectorUnavailableError`.
+            det_cfg: The detection configuration.
+            run_pii: Whether to detect PII.
+            run_profanity: Whether to detect profanity.
+            run_toxicity: Whether to score toxicity.
+            text: The segment text.
+            words: Word-level timing entries of the segment, or ``None``.
         """
         spans: list[RedactionSpan] = []
         # Profanity (curated, user-independent → safe to cache).

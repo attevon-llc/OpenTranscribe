@@ -277,6 +277,8 @@ def quarantine_file(
         operator_action_reason: Why the operator acted with no notice (XOR ``notice``).
         legal_hold: Also place a legal-hold on the row + S3 object (default True).
         source_ip / user_agent: Request metadata for the audit event.
+        source_ip: Client IP address, recorded on the audit event.
+        user_agent: Client user agent, recorded on the audit event.
 
     Returns:
         The updated (committed) media file. Carries two non-persisted attributes (not DB
@@ -457,6 +459,8 @@ def release_file(
         reason: Optional free-text release reason, recorded in the audit event and as the
             outcome note on every notice link the release closes.
         source_ip / user_agent: Request metadata for the audit event.
+        source_ip: Client IP address, recorded on the audit event.
+        user_agent: Client user agent, recorded on the audit event.
 
     Returns:
         The updated (committed) media file. Carries two non-persisted attributes (not DB

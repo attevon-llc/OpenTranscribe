@@ -67,6 +67,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
             user_id: Optional user ID for loading custom prompts
             output_language: ISO 639-1 code for output language (default: "en")
             organization_context: Organization/project context to inject into prompts
+            prompt_uuid: UUID of the prompt to use; ``None`` selects the user's active prompt.
 
         Returns:
             Structured summary dict with metadata

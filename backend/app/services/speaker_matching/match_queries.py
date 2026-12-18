@@ -43,6 +43,7 @@ def match_speaker_to_known_speakers(
             speaker kNN so cross-org voiceprints never match. Required in
             effect: this call names no speaker to derive the scope from, so
             leaving it out is refused rather than read as personal.
+        self: The service the method is bound to.
 
     Returns:
         Dictionary with speaker info and confidence, or None
@@ -125,6 +126,7 @@ def match_speaker_to_profiles(
             personal). Profile docs mirror ``SpeakerProfile.organization_id``
             so only same-org (or, for None, personal) profiles can match. Leaving it
             out is refused: there is no speaker here to derive the scope from.
+        self: The service the method is bound to.
 
     Returns:
         Dictionary with profile match info and confidence, or None

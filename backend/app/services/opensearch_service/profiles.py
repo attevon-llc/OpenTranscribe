@@ -49,6 +49,7 @@ def store_profile_embedding_v4(
         embedding: Averaged 256-dim embedding vector.
         speaker_count: Number of speakers contributing to this embedding.
         user_id: ID of the user who owns the profile.
+        organization_id: Tenant scope of the file (``None`` for personal scope).
 
     Returns:
         True if successful, False otherwise.

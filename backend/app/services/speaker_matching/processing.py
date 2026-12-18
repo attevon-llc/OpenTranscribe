@@ -33,6 +33,7 @@ def process_speaker_embeddings_native(
         user_id: User ID.
         native_embeddings: Mapping of speaker DB ID -> L2-normalized embedding.
         accessible_profile_ids: Optional set of accessible profile IDs for shared matching.
+        self: The service the method is bound to.
 
     Returns:
         List of speaker match results.
@@ -90,6 +91,8 @@ def process_single_speaker(
         user_id: User ID
         media_file_id: Media file ID
         organization_id: Tenant scope (the file's org; None = personal)
+        accessible_profile_ids: Profile ids the speaker may be matched against, or ``None``.
+        self: The service the method is bound to.
 
     Returns:
         Speaker processing result or None if failed

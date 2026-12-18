@@ -63,7 +63,11 @@ def test_run_dev_tests_resolves_before_it_sources_the_overlay_library() -> None:
 
 @pytest.mark.unit
 def test_the_gate_scripts_hold_no_stock_port_default() -> None:
-    for rel in ("run-dev-tests.sh", "run-integration-tests.sh", "gpu-scale-smoke.sh"):
+    for rel in (
+        "test/run-dev-tests.sh",
+        "test/run-integration-tests.sh",
+        "test/gpu-scale-smoke.sh",
+    ):
         code = "\n".join(
             ln
             for ln in (SCRIPTS / rel).read_text(encoding="utf-8").splitlines()

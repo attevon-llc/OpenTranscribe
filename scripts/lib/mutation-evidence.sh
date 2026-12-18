@@ -82,7 +82,7 @@ finalize_run_evidence() {
     # measured after another one in the same cache counted both and read as "not one run"
     # (lib/mutation_counter_scope.py has the measurement). Take the other modules' share out. If it
     # cannot be read, the raw counter stays and check_baseline refuses the run: fail closed.
-    other=$("$VENV_BIN/python" "$SCRIPT_DIR/../lib/mutation_counter_scope.py" \
+    other=$("$VENV_BIN/python" "$(dirname "${BASH_SOURCE[0]}")/mutation_counter_scope.py" \
         --mutants-root "$MUTANTS_ROOT" --pyproject "$BACKEND/pyproject.toml" \
         --module-path "${MODULE_PATH[$key]}") || other=""
     read -r other_total other_surv <<<"$other"

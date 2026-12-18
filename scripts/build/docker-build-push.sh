@@ -91,7 +91,7 @@ BUILD_TIME="$(build_time_from_commit)"
 
 # Function to check if Docker is running
 check_docker() {
-    if ! docker info >/dev/null 2>&1; then
+    if ! docker info > /dev/null 2>&1; then
         print_error "Docker is not running. Please start Docker and try again."
         exit 1
     fi
@@ -132,7 +132,7 @@ update_security_tools() {
     print_info "Updating security scanning tool databases..."
 
     # Update Trivy vulnerability database
-    if command -v trivy &>/dev/null; then
+    if command -v trivy &> /dev/null; then
         print_info "Updating Trivy vulnerability database..."
         trivy image --download-db-only --quiet 2>/dev/null || true
         trivy image --download-java-db-only --quiet 2>/dev/null || true
@@ -142,7 +142,7 @@ update_security_tools() {
     fi
 
     # Update Grype vulnerability database
-    if command -v grype &>/dev/null; then
+    if command -v grype &> /dev/null; then
         print_info "Updating Grype vulnerability database..."
         grype db update --quiet 2>/dev/null || true
         print_success "Grype database updated"
@@ -151,7 +151,7 @@ update_security_tools() {
     fi
 
     # Update Syft (no database, but check for updates)
-    if command -v syft &>/dev/null; then
+    if command -v syft &> /dev/null; then
         print_info "Syft is available (no database update needed)"
     else
         print_warning "Syft not found"
@@ -255,8 +255,8 @@ effective_platforms_for_target() {
     local target="$1"
     local components=()
     case "${target}" in
-        backend | lite | frontend | docs | engine | engine-*) components=("${target}") ;;
-        all | auto) components=(backend lite frontend docs "${ENGINE_COMPONENTS[@]}") ;;
+        backend|lite|frontend|docs|engine|engine-*) components=("${target}") ;;
+        all|auto) components=(backend lite frontend docs "${ENGINE_COMPONENTS[@]}") ;;
         *) return 0 ;;
     esac
     local component seen=""
@@ -409,9 +409,9 @@ assert_local_mode_is_single_platform() {
     [ "${BUILD_MODE}" = "local" ] || return 0
     [[ "${PLATFORMS}" == *,* ]] || return 0
     print_error "BUILD_MODE=local with PLATFORMS='${PLATFORMS}' — --load cannot export a multi-arch manifest."
-    print_info "  Name exactly ONE platform and run once per architecture, e.g.:"
-    print_info "    PLATFORMS=linux/amd64 BUILD_MODE=local $0 ${BUILD_TARGET}"
-    print_info "    PLATFORMS=linux/arm64 BUILD_MODE=local USE_REMOTE_BUILDER=true $0 ${BUILD_TARGET}"
+    print_info  "  Name exactly ONE platform and run once per architecture, e.g.:"
+    print_info  "    PLATFORMS=linux/amd64 BUILD_MODE=local $0 ${BUILD_TARGET}"
+    print_info  "    PLATFORMS=linux/arm64 BUILD_MODE=local USE_REMOTE_BUILDER=true $0 ${BUILD_TARGET}"
     exit 2
 }
 
@@ -748,7 +748,7 @@ run_parallel_scans() {
         # local image happens to carry that tag.
         for component in "${components[@]}"; do
             case "$component" in
-                backend | lite | frontend | docs | engine | engine-*)
+                backend|lite|frontend|docs|engine|engine-*)
                     return_early_if_missing "$(component_repo "${component}"):${VERSION_FULL}" || return 1
                     ;;
                 *)
@@ -781,7 +781,7 @@ run_parallel_scans() {
 
         for component in "${components[@]}"; do
             case "$component" in
-                backend | lite | frontend | docs | engine | engine-*) ;;
+                backend|lite|frontend|docs|engine|engine-*) ;;
                 *)
                     print_error "No registry-pull rule for component '${component}' — it would be scanned against a stale or absent local image"
                     return 1
@@ -813,7 +813,7 @@ run_parallel_scans() {
             # collapsing it to a boolean here is what threw that away.
             rc=0
             run_security_scan "$component" || rc=$?
-            echo "${rc}" >"${status_dir}/${component}.status"
+            echo "${rc}" > "${status_dir}/${component}.status"
             if [ "${rc}" -eq 0 ]; then
                 print_success "[${component^}] Security scan completed"
             elif [ "${rc}" -ge "${SCAN_EXIT_COULD_NOT_SCAN}" ]; then
@@ -884,7 +884,7 @@ cleanup_old_tags() {
     local token
     token=$(curl -s -X POST "https://hub.docker.com/v2/users/login/" \
         -H "Content-Type: application/json" \
-        -d "{\"username\":\"${DOCKERHUB_USERNAME}\",\"password\":\"$(docker-credential-desktop get <<<'https://index.docker.io/v1/' 2>/dev/null | jq -r .Secret 2>/dev/null || echo '')\"}" \
+        -d "{\"username\":\"${DOCKERHUB_USERNAME}\",\"password\":\"$(docker-credential-desktop get <<< 'https://index.docker.io/v1/' 2>/dev/null | jq -r .Secret 2>/dev/null || echo '')\"}" \
         2>/dev/null | jq -r .token 2>/dev/null)
 
     if [ -z "$token" ] || [ "$token" = "null" ]; then
@@ -981,7 +981,7 @@ main() {
         SEMVER="${VERSION}"
     elif [ -f "VERSION" ]; then
         # Read VERSION from file
-        SEMVER=$(tr -d '[:space:]' <VERSION)
+        SEMVER=$(tr -d '[:space:]' < VERSION)
     else
         # Default version if neither exists
         SEMVER="v0.0.0"
@@ -1009,7 +1009,7 @@ main() {
     # --- END version-validate ---
 
     # Parse version for tagging (only full version used now)
-    VERSION_FULL="${SEMVER}" # e.g., v1.2.3
+    VERSION_FULL="${SEMVER}"  # e.g., v1.2.3
 
     print_info "OpenTranscribe Docker Build & Push Script"
     print_info "=========================================="
@@ -1030,8 +1030,8 @@ main() {
     # local mode pushes nothing; dev-<sha> throwaway tags are never signed. The release flow does
     # not come through here (it builds in local mode and signs in 80-publish.sh).
     SIGN_PUSHED_IMAGES=false
-    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|engine|engine-[a-z0-9]+|all|auto)$ ]] &&
-        [[ ! "${SEMVER}" =~ ^dev- ]]; then
+    if [ "${BUILD_MODE}" = "push" ] && [[ "${BUILD_TARGET}" =~ ^(backend|lite|frontend|docs|engine|engine-[a-z0-9]+|all|auto)$ ]] \
+        && [[ ! "${SEMVER}" =~ ^dev- ]]; then
         SIGN_PUSHED_IMAGES=true
         # shellcheck disable=SC2034  # read by imgsign_dry_run in lib/image-signing.sh
         IMGSIGN_DRY_RUN="${DRY_RUN}"
@@ -1081,7 +1081,7 @@ main() {
             build_docs
             BUILT_COMPONENTS+=("docs")
             ;;
-        engine | engine-*)
+        engine|engine-*)
             is_engine_component "${BUILD_TARGET}" || {
                 print_error "Invalid option: ${BUILD_TARGET}"
                 show_usage
@@ -1205,7 +1205,7 @@ main() {
         print_info ""
         print_info "To pull:"
         print_info "  docker pull ${REPO_BACKEND}:${VERSION_FULL}   # Specific version"
-        [ "${PUSH_LATEST}" = "true" ] &&
+        [ "${PUSH_LATEST}" = "true" ] && \
             print_info "  docker pull ${REPO_BACKEND}:latest      # Always latest"
     fi
     if [ "${PUSH_LATEST}" != "true" ] && [ "${BUILD_MODE}" != "local" ]; then

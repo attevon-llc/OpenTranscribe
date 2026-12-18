@@ -10,6 +10,8 @@ from pydantic import Field
 from pydantic import model_validator
 
 from app.core.enums import FileStatus
+from app.core.enums import TaskStatus
+from app.core.enums import UserErrorReason
 from app.schemas.base import UUIDBaseSchema
 from app.schemas.collection import Collection
 from app.schemas.content_hold import HoldSummary
@@ -252,11 +254,11 @@ class MediaFile(MediaFileBase, UUIDBaseSchema):
     diarization_disabled: bool = Field(default=False)
 
     # Error handling fields
-    # `UserErrorReason` (app.services.transcription.error_categorization_service) — the user-facing
+    # `UserErrorReason` (app.core.enums) — the user-facing
     # vocabulary, NOT `media_file.error_category` (app.utils.error_classification.ErrorCategory,
     # retry policy). The rename off "error_category" is what makes the retry-policy column
     # physically unable to reach the wire under this field's old name (issue #843).
-    error_reason: str | None = None  # User-friendly error reason for display
+    error_reason: UserErrorReason | None = None  # User-friendly error reason for display
     error_suggestions: list[str] | None = None  # User-friendly error suggestions
     user_message: str | None = None  # User-friendly error description (issue #842)
     is_retryable: bool | None = None  # Whether the error is retryable
@@ -452,7 +454,7 @@ class MediaFilePublicInfo(BaseModel):
 
 class TaskBase(BaseModel):
     task_type: str
-    status: str
+    status: TaskStatus
     media_file_id: UUID | None = None
 
 

@@ -12711,13 +12711,12 @@
           "error_reason": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/UserErrorReason"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Error Reason"
+            ]
           },
           "error_suggestions": {
             "anyOf": [
@@ -13431,13 +13430,12 @@
           "error_reason": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/UserErrorReason"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Error Reason"
+            ]
           },
           "error_suggestions": {
             "anyOf": [
@@ -27994,8 +27992,7 @@
             "type": "number"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/TaskStatus"
           },
           "status_display": {
             "anyOf": [
@@ -28040,6 +28037,19 @@
         ],
         "title": "Task",
         "type": "object"
+      },
+      "TaskStatus": {
+        "description": "The lifecycle word of a ``Task`` row, on the wire as ``Task.status``.",
+        "enum": [
+          "pending",
+          "in_progress",
+          "completed",
+          "failed",
+          "skipped",
+          "waiting"
+        ],
+        "title": "TaskStatus",
+        "type": "string"
       },
       "TelemetryStatus": {
         "description": "What the admin card shows. ``preview`` is the exact request body that would be sent.",
@@ -30366,6 +30376,26 @@
         ],
         "title": "UserCreate",
         "type": "object"
+      },
+      "UserErrorReason": {
+        "description": "User-facing error reasons for classification (the wire ``error_reason``).",
+        "enum": [
+          "file_quality",
+          "no_audio_track",
+          "empty_file",
+          "no_speech",
+          "format_issue",
+          "processing_error",
+          "interrupted",
+          "network_error",
+          "permission_error",
+          "diarization_not_configured",
+          "pipeline_not_runnable",
+          "live_recording_failed",
+          "unclassified"
+        ],
+        "title": "UserErrorReason",
+        "type": "string"
       },
       "UserLLMConfigurationsList": {
         "description": "Response containing all user's LLM configurations",

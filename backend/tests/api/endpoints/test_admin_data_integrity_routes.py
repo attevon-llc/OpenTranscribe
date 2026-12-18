@@ -137,3 +137,54 @@ def test_decodes_the_stored_last_run(client, admin_token_headers, fake_redis):
     response = client.get(STATUS, headers=admin_token_headers)
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["last_run"] == {"deleted": 4, "dry_run": False}
+
+
+# ---------------------------------------------------------------------------
+# Dry-run counts: the panel's totals come from the server
+# ---------------------------------------------------------------------------
+COUNTS = "/api/admin/data-integrity/counts"
+
+_SCAN = {
+    "transcripts": {"total_docs": 100, "orphaned_docs": 4, "deleted_docs": 0, "refused": None},
+    "speakers": {"total_docs": 10, "orphaned_docs": 6, "deleted_docs": 0, "refused": "ratio_guard"},
+    "chunks": {
+        "total_docs": 0,
+        "orphaned_docs": 9,
+        "deleted_docs": 0,
+        "refused": "empty_valid_set",
+    },
+    "summaries": {"total_docs": 50, "orphaned_docs": 3, "deleted_docs": 0, "refused": None},
+    "summary": {"refusals": {"speakers": "ratio_guard", "chunks": "empty_valid_set"}},
+}
+
+
+def test_counts_carry_removable_and_held_totals(client, admin_token_headers):
+    """``removable_docs`` sums the unrefused indices, ``held_docs`` the ratio-guarded ones.
+
+    The empty-valid-set index (9 docs) counts in neither: no run deletes from it, so
+    adding it to either total would promise a deletion the sweep refuses. The scan is a
+    stand-in because the real one reads the deployment's indices.
+    """
+    with patch(
+        "app.tasks.search.opensearch_integrity_task.get_integrity_counts",
+        return_value=dict(_SCAN),
+    ):
+        response = client.get(COUNTS, headers=admin_token_headers)
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert body["removable_docs"] == 7
+    assert body["held_docs"] == 6
+    assert body["transcripts"]["orphaned_docs"] == 4
+
+
+def test_counts_totals_are_zero_when_search_is_unavailable(client, admin_token_headers):
+    """The unavailable answer has no index stats; the totals are 0, not missing."""
+    with patch(
+        "app.tasks.search.opensearch_integrity_task.get_integrity_counts",
+        return_value={"error": "OpenSearch not available"},
+    ):
+        response = client.get(COUNTS, headers=admin_token_headers)
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert (body["removable_docs"], body["held_docs"]) == (0, 0)
+    assert body["error"] == "OpenSearch not available"

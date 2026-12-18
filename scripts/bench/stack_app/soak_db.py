@@ -16,7 +16,6 @@ from .target import AppTarget
 
 PAGE = 500
 MAX_ROWS = 200_000
-FAILED_STATUSES = "'error', 'failed', 'cancelled'"
 TIMING_COLUMNS = (
     'task_id',
     'file_id',
@@ -32,21 +31,17 @@ TIMING_COLUMNS = (
     'cursor',
 )
 STAGE_COLUMNS = ('task_id', 'stage', 'source', 'outcome', 'duration_ms', 'audio_s')
-_MS = 'floor(extract(epoch from {col}) * 1000)::bigint'
-_WINDOW = (
-    "{col} >= to_timestamp((:'lo')::float8 / 1000) AND {col} < to_timestamp((:'hi')::float8 / 1000)"
-)
-
-TIMING_SQL = f"""
-SELECT t.task_id, t.file_id, {_MS.format(col='t.created_at')}, t.completion_notified_ms,
-       t.dispatch_timestamp_ms, t.user_perceived_duration_ms, t.fully_indexed_duration_ms,
-       t.audio_duration_s, t.pipeline_error_end_ms, t.retry_count,
-       {_MS.format(col='m.upload_time')}, t.created_at::text
+TIMING_SQL = """
+SELECT t.task_id, t.file_id, floor(extract(epoch from t.created_at) * 1000)::bigint,
+       t.completion_notified_ms, t.dispatch_timestamp_ms, t.user_perceived_duration_ms,
+       t.fully_indexed_duration_ms, t.audio_duration_s, t.pipeline_error_end_ms, t.retry_count,
+       floor(extract(epoch from m.upload_time) * 1000)::bigint, t.created_at::text
 FROM file_pipeline_timing t LEFT JOIN media_file m ON m.id = t.file_id
-WHERE {_WINDOW.format(col='t.created_at')}
+WHERE t.created_at >= to_timestamp((:'lo')::float8 / 1000)
+  AND t.created_at < to_timestamp((:'hi')::float8 / 1000)
   AND (t.created_at, t.task_id) > ((:'ca')::timestamptz, :'tid')
 ORDER BY t.created_at, t.task_id
-LIMIT {PAGE}
+LIMIT (:'page')::int
 """
 # pipeline_stage_record arrived after v0.6.x; an older release under test has only the timing table.
 STAGE_TABLE_SQL = "SELECT to_regclass('public.pipeline_stage_record') IS NOT NULL"
@@ -55,20 +50,26 @@ SELECT task_id, stage, source, outcome, duration_ms, audio_seconds
 FROM pipeline_stage_record
 WHERE task_id = ANY(string_to_array(:'ids', ','))
 """
-COUNT_SQL = f"""
-SELECT status, count(*) FROM media_file WHERE {_WINDOW.format(col='upload_time')} GROUP BY status
+COUNT_SQL = """
+SELECT status, count(*) FROM media_file
+WHERE upload_time >= to_timestamp((:'lo')::float8 / 1000)
+  AND upload_time < to_timestamp((:'hi')::float8 / 1000)
+GROUP BY status
 """
-FAILED_SQL = f"""
+FAILED_SQL = """
 SELECT id, filename, status, COALESCE(error_category, ''), COALESCE(last_error_message, '')
 FROM media_file
-WHERE status IN ({FAILED_STATUSES}) AND {_WINDOW.format(col='upload_time')} AND id > (:'after')::int
-ORDER BY id LIMIT {PAGE}
+WHERE status IN ('error', 'failed', 'cancelled')
+  AND upload_time >= to_timestamp((:'lo')::float8 / 1000)
+  AND upload_time < to_timestamp((:'hi')::float8 / 1000)
+  AND id > (:'after')::int
+ORDER BY id LIMIT (:'page')::int
 """
-IMPORT_ERROR_SQL = f"""
+IMPORT_ERROR_SQL = """
 SELECT f.id, f.filename, COALESCE(f.error_message, '')
 FROM watch_source_file f JOIN watch_source s ON s.id = f.source_id
 WHERE s.uuid::text = :'src' AND f.status = 'error' AND f.id > (:'after')::int
-ORDER BY f.id LIMIT {PAGE}
+ORDER BY f.id LIMIT (:'page')::int
 """
 
 
@@ -102,7 +103,9 @@ def timing_pages(
     stages: list[dict[str, Any]] = []
     cursor, tid = '-infinity', ''
     while len(timing) < MAX_ROWS:
-        raw = client.psql(target, TIMING_SQL, lo=str(lo_ms), hi=str(hi_ms), ca=cursor, tid=tid)
+        raw = client.psql(
+            target, TIMING_SQL, lo=str(lo_ms), hi=str(hi_ms), ca=cursor, tid=tid, page=str(PAGE)
+        )
         page = [_timing_row(r) for r in raw]
         if page and with_stages:
             ids = ','.join(r['task_id'] for r in page)
@@ -121,7 +124,7 @@ def _keyset(target: AppTarget, sql: str, **variables: str) -> list[list[str]]:
     rows: list[list[str]] = []
     after = '0'
     while len(rows) < MAX_ROWS:
-        page = client.psql(target, sql, after=after, **variables)
+        page = client.psql(target, sql, after=after, page=str(PAGE), **variables)
         rows += page
         if len(page) < PAGE:
             break

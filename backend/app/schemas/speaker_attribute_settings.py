@@ -29,12 +29,3 @@ class SpeakerAttributeSettingsUpdate(BaseModel):
     gender_detection_enabled: bool | None = None
     show_attributes_on_cards: bool | None = None
     auto_llm_speaker_identification: bool | None = None
-
-
-class SpeakerAttributeSystemDefaults(BaseModel):
-    """System-level defaults for speaker attribute settings."""
-
-    detection_enabled: bool
-    gender_detection_enabled: bool
-    show_attributes_on_cards: bool
-    auto_llm_speaker_identification: bool

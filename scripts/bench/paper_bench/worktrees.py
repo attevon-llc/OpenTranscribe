@@ -34,7 +34,7 @@ def upsert_env(text: str, wanted: Mapping[str, str | None]) -> str:
     for line in text.splitlines():
         match = _KEY.match(line)
         key = match.group(1) if match else None
-        if key not in wanted:
+        if key is None or key not in wanted:
             out.append(line)
             continue
         value = wanted[key]
@@ -48,7 +48,7 @@ def upsert_env(text: str, wanted: Mapping[str, str | None]) -> str:
 def system_ref(spec: SystemSpec, freeze_tag: str | None) -> str:
     """The commit-ish a system's worktree is detached at."""
     if spec.is_v070:
-        return V070_COMMIT
+        return str(V070_COMMIT)
     if not freeze_tag:
         raise StepError(f'system {spec.id} needs --freeze-tag (the annotated paper/v080-sut-* tag)')
     return freeze_tag

@@ -64,7 +64,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if args.leg in TIMING_LEGS and not args.window:
         print('a timing leg needs --window Wn (it picks the set and the seed)', file=sys.stderr)
         return EXIT_USAGE
-    return legs.dispatch(args.leg, _options(args), print, args.window)
+    return int(legs.dispatch(args.leg, _options(args), print, args.window))
 
 
 def _cmd_window(args: argparse.Namespace) -> int:
@@ -105,7 +105,7 @@ def _cmd_window(args: argparse.Namespace) -> int:
                 )
                 continue
             args.window_id = window_id
-            code = legs.run_session(args.window, session, _options(args))
+            code = int(legs.run_session(args.window, session, _options(args)))
             if code:
                 return code
     finally:
@@ -233,7 +233,7 @@ def _cmd_forced_alignment(args: argparse.Namespace) -> int:
             print(f'forced_alignment_languages: {admin.set_forced_alignment(args.languages)}')
     except admin.AdminError as exc:
         print(f'forced-alignment: {exc}', file=sys.stderr)
-        return admin.EXIT_UNREACHABLE
+        return int(admin.EXIT_UNREACHABLE)
     return 0
 
 
@@ -243,7 +243,7 @@ def _cmd_api_url(_: argparse.Namespace) -> int:
         print(admin.api_url())
     except admin.AdminError as exc:
         print(f'api-url: {exc}', file=sys.stderr)
-        return admin.EXIT_UNREACHABLE
+        return int(admin.EXIT_UNREACHABLE)
     return 0
 
 

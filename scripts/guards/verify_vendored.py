@@ -18,10 +18,12 @@ from pathlib import Path
 
 
 def sha256(p: Path) -> str:
+    """Return the SHA-256 hex digest of a file."""
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def front_matter(p: Path) -> dict:
+    """Parse the leading ``---`` front matter of a Markdown file into a dict."""
     lines = p.read_text(encoding='utf-8').splitlines()
     out: dict = {}
     if not lines or lines[0].strip() != '---':
@@ -36,6 +38,11 @@ def front_matter(p: Path) -> dict:
 
 
 def verify(vendored: Path, repo: Path) -> list[str]:
+    """Compare a vendored copy against its manifest and the source repo.
+
+    Returns:
+        One message per mismatch; empty means the copy is current.
+    """
     errors: list[str] = []
     mf = vendored / 'MANIFEST.json'
     if not mf.is_file():
@@ -62,6 +69,7 @@ def verify(vendored: Path, repo: Path) -> list[str]:
 
 
 def write(out: Path, repo: Path, tag: str, rels: list[str]) -> None:
+    """Write the vendored manifest with key, version and hash for each file."""
     files = {}
     for rel in rels:
         fm = front_matter(repo / rel)
@@ -73,6 +81,7 @@ def write(out: Path, repo: Path, tag: str, rels: list[str]) -> None:
 
 
 def selftest() -> int:
+    """Round-trip a manifest in a scratch directory and confirm tampering is caught."""
     with tempfile.TemporaryDirectory() as t:
         repo, ven = Path(t) / 'repo', Path(t) / 'ven'
         (repo / 'd').mkdir(parents=True)
@@ -90,6 +99,7 @@ def selftest() -> int:
 
 
 def main(a: list[str]) -> int:
+    """Dispatch the verify, write or selftest command."""
     if a[:1] == ['--selftest']:
         return selftest()
     if a[:1] == ['--write'] and '--tag' in a:

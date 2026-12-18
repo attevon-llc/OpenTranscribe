@@ -91,10 +91,10 @@ fi
 fix_permissions_docker() {
     echo -e "${GREEN}Fixing permissions using Docker container...${NC}"
 
-    if docker run --rm \
+    if docker run --rm --entrypoint sh --user 0:0 \
         -v "$MODEL_CACHE_DIR:/models" \
-        busybox:latest \
-        sh -c "chown -R $CONTAINER_UID_GID /models && find /models -type d -exec chmod 755 {} \; && find /models -type f -exec chmod 644 {} \;"; then
+        "$OT_HELPER_IMAGE" \
+        -c "chown -R $CONTAINER_UID_GID /models && find /models -type d -exec chmod 755 {} \; && find /models -type f -exec chmod 644 {} \;"; then
         echo -e "${GREEN}✓ Permissions fixed successfully!${NC}"
         return 0
     else
@@ -151,6 +151,6 @@ echo "Manual steps:"
 echo "1. Run the following command:"
 echo "   sudo chown -R $CONTAINER_UID_GID $MODEL_CACHE_DIR"
 echo "2. Or use Docker:"
-echo "   docker run --rm -v $MODEL_CACHE_DIR:/models busybox chown -R $CONTAINER_UID_GID /models"
+echo "   docker run --rm --entrypoint chown --user 0:0 -v $MODEL_CACHE_DIR:/models $OT_HELPER_IMAGE -R $CONTAINER_UID_GID /models"
 echo ""
 exit 1

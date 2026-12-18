@@ -39,12 +39,13 @@ def _csv(text: str | None) -> list[str] | None:
 def _legs(args: argparse.Namespace) -> list[ladder_systems.LadderLeg]:
     models, _ = ladder_models.load_models()
     legs = ladder_systems.build_legs(models)
-    return ladder_systems.select(
+    selected: list[ladder_systems.LadderLeg] = ladder_systems.select(
         legs,
         models=_csv(args.models),
         precisions=_csv(args.precisions),
         diar_modes=_csv(args.diar_modes),
     )
+    return selected
 
 
 def _sets(args: argparse.Namespace) -> list[str]:
@@ -126,7 +127,7 @@ def _cmd_run(args: argparse.Namespace, options: Callable[[argparse.Namespace], r
     print(f'ladder run: {len(todo)} of {len(legs)} legs to run (window {window})')
     for number, leg in enumerate(todo, 1):
         print(f'== leg {number}/{len(todo)}: {leg.id}')
-        code = ladder_run.run_leg(leg, opts)
+        code = int(ladder_run.run_leg(leg, opts))
         if code:
             print(f'ladder run: stopped at {leg.id} (exit {code}); resume with the same command')
             return code

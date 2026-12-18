@@ -178,14 +178,39 @@ def get_data_integrity_status(
     return status
 
 
+def _orphan_doc_totals(counts: dict[str, Any]) -> tuple[int, int]:
+    """(removable, held) orphaned documents over every index of a dry-run scan.
+
+    Removable: in an index whose sweep was not refused. Held: in an index the ratio guard
+    refused, which only a forced run removes. An index refused for an empty valid set is
+    neither: no run deletes from it.
+    """
+    removable = held = 0
+    for stats in counts.values():
+        if not isinstance(stats, dict) or "orphaned_docs" not in stats:
+            continue
+        docs = int(stats["orphaned_docs"] or 0)
+        if not stats.get("refused"):
+            removable += docs
+        elif stats["refused"] == "ratio_guard":
+            held += docs
+    return removable, held
+
+
 @router.get("/data-integrity/counts")
 def get_data_integrity_counts(
     current_user: User = Depends(get_current_admin_user),
 ) -> dict:
-    """Quick dry-run scan to count orphaned documents without deleting."""
+    """Quick dry-run scan to count orphaned documents without deleting.
+
+    Besides the per-index stats it carries ``removable_docs`` and ``held_docs``, the
+    totals the admin panel shows and confirms, so the panel does not re-derive them.
+    """
     from app.tasks.search.opensearch_integrity_task import get_integrity_counts
 
-    return get_integrity_counts()
+    counts = get_integrity_counts()
+    removable, held = _orphan_doc_totals(counts)
+    return {**counts, "removable_docs": removable, "held_docs": held}
 
 
 @router.post("/media-duration-backfill")

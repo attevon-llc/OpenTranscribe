@@ -532,6 +532,50 @@ execution it caught the marker check deleting a volume it should have refused.
   `scripts/release/check-version-consistency.py`, which also runs as a pre-commit
   hook and a unit test.
 
+## Bumping a pinned image
+
+Every image the build or the stack pulls is written `image:tag@sha256:<digest>`: the tag for
+the reader and for Dependabot, the digest for what actually runs. That covers each external
+`FROM`, `COPY --from=<image>` and `# syntax=` line of every Dockerfile, every third-party
+`image:` line of the compose files, the CI Postgres services, and `OT_HELPER_IMAGE` (the base
+file's Redis image, which the managers' ownership repairs run in). The tests that hold it:
+`test_dockerfile_rules.py`, `test_compose_third_party_images_pinned.py`,
+`test_compose_image_pins_watched.py` (proxy nginx equals the frontend and docs bases),
+`test_helper_image_pin.py` and `test_workflows_pinned.py`.
+
+**Who bumps.** Dependabot. Its `docker` entries (`/backend`, `/frontend`, `/docs-site`,
+`/engine`, `/deploy/compose/dev/keycloak`, `/frontend/ffmpeg-wasm-build`) rewrite `FROM`
+lines; its `docker-compose` entry rewrites the compose files. For a reference written as
+`tag@digest` it updates both together.
+
+**By hand** (a security fix before Dependabot's run, or a reference Dependabot does not read):
+
+1. Read the digest of the image index from the registry. This reads metadata and builds
+   nothing:
+
+   ```bash
+   docker buildx imagetools inspect nginx:1.31.10-alpine3.24 --format '{{json .Manifest}}'
+   ```
+
+   The `mediaType` must be an image index (`application/vnd.oci.image.index.v1+json` or
+   `application/vnd.docker.distribution.manifest.list.v2+json`) and `manifests` must list
+   every platform `./scripts/build/docker-build-push.sh list-platforms` names for the images
+   built from it. Take the top-level `digest`, never one platform's: a single-platform digest
+   breaks the multi-arch build.
+2. Replace the reference everywhere it appears (`rg -n '<image>:'`): every `FROM` of one image
+   in one file carries the same digest; the proxy overlay's nginx and the frontend and docs
+   bases change in one commit; a new Redis reference in `docker-compose.yml` means the same
+   new value for `OT_HELPER_IMAGE` in `scripts/lib/common.sh` and `opentranscribe.sh`; a new
+   Postgres reference means the same value in the CI workflows.
+3. Rewrite the golden compose output and check the diff holds only the image values:
+   `backend/venv/bin/python backend/tests/unit/tooling/test_compose_config_golden.py --write`.
+4. Bumping the Keycloak base changes the build context, so its compose tag changes too:
+   `test_keycloak_image_tag_tracks_dockerfile.py` prints the new suffix.
+
+A Git source fetched with `ADD` names its full commit in `--checksum`
+(`frontend/Dockerfile.prod`); move it together with `FFMPEG_VERSION`, reading the commit with
+`git ls-remote <repo> 'refs/tags/<tag>^{}'`.
+
 ## Checking the live docs site
 
 The docs site is deployed by `.github/workflows/deploy-docs.yml` only on a push to master that touches

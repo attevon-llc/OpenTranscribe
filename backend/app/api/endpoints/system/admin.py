@@ -18,11 +18,13 @@ from app.core.role_names import ROLE_SUPER_ADMIN
 from app.core.role_names import ROLE_USER
 from app.db.base import get_db
 from app.models.user import User
+from app.schemas.user import AdminUser
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserPage
 from app.services.accounts.account_security_service import DeletedUser
 from app.services.accounts.account_security_service import assert_not_last_super_admin
 from app.services.accounts.account_security_service import audit_user_deleted
+from app.services.accounts.admin_row_actions import allowed_row_actions
 from app.services.accounts.user_queries import list_users_by_name
 from app.services.organizations import removed_member_service
 
@@ -61,19 +63,29 @@ def _validate_user_deletion(user: User, current_user: User) -> None:
 def get_admin_users(
     limit: int = Query(200, ge=1, le=1000, description="Max users to return"),
     cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
+    q: str | None = Query(
+        None,
+        max_length=200,
+        description="Keep the accounts whose name or email contains this, ignoring case",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> UserPage:
     """
     Get users for the admin panel, by name, one keyset page at a time.
 
-    Pass ``next_cursor`` back as ``cursor`` until it is ``null``.
+    Pass ``next_cursor`` back as ``cursor`` until it is ``null``. ``q`` searches the whole
+    directory on the server, so a search is never limited to the pages already loaded.
     """
     try:
-        users, next_cursor = list_users_by_name(db, cursor, limit)
-        return UserPage.model_validate(
-            {"items": users, "limit": limit, "next_cursor": next_cursor}, from_attributes=True
-        )
+        users, next_cursor = list_users_by_name(db, cursor, limit, text_query=(q or "").strip())
+        items = [
+            AdminUser.model_validate(u, from_attributes=True).model_copy(
+                update={"allowed_actions": allowed_row_actions(current_user, u)}
+            )
+            for u in users
+        ]
+        return UserPage(items=items, limit=limit, next_cursor=next_cursor)
     except (HTTPException, DomainError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
         # anything it catches into a 500, which would report a deliberate 401/403/404/422

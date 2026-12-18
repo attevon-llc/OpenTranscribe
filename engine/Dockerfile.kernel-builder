@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # The pinned kernel builder: the one place PTX and cubins for engine/kernels/ are produced.
 #
 # It carries exactly the toolchain the xtask kernel projects pin (engine/xtask/src/kernels/
@@ -24,7 +24,7 @@
 #
 # The base is pinned by digest (tag and digest change together). It is the CUDA 13.0 Update 1
 # devel image, whose nvcc/ptxas is V13.0.88; the RUN below fails the build if it is not.
-FROM nvidia/cuda:13.0.1-devel-ubuntu24.04@sha256:7d2f6a8c2071d911524f95061a0db363e24d27aa51ec831fcccf9e76eb72bc92
+FROM nvidia/cuda:13.0.1-devel-ubuntu24.04@sha256:7d2f6a8c2071d911524f95061a0db363e24d27aa51ec831fcccf9e76eb72bc92 AS kernel-builder
 
 # The stable toolchain runs the xtask; it must equal engine/rust-toolchain.toml.
 ARG RUST_STABLE=1.97.1

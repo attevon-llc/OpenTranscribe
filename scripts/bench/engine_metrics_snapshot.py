@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scrape an ot-engine ``/metrics`` page and turn two scrapes into ``eff.*`` efficiency values.
+r"""Scrape an ot-engine ``/metrics`` page and turn two scrapes into ``eff.*`` efficiency values.
 
 Two steps, so the first can run where the engine's port is reachable (inside its container, whose
 metrics port is never published) and the second on the host:
@@ -8,14 +8,14 @@ metrics port is never published) and the second on the host:
     python3 engine_metrics_snapshot.py scrape --url http://127.0.0.1:PORT/metrics --out after.prom
 
     # inside the engine container, for the length of the run: the peak of each VRAM gauge
-    python3 engine_metrics_snapshot.py watch --url http://127.0.0.1:PORT/metrics \\
+    python3 engine_metrics_snapshot.py watch --url http://127.0.0.1:PORT/metrics \
         --interval 5 --duration 1800 --out peaks.json
 
     # on the host; counters are read as after minus before (no --before: the engine was
     # started for this run, so its counters began at zero). --gpu names the card the run used
     # (nvidia-smi / PCI order) or --cpu-only says there was none; the card's name and PCI bus id
     # and the commit are written into the file.
-    python3 scripts/bench/engine_metrics_snapshot.py score --after after.prom [--before before.prom] \\
+    python3 scripts/bench/engine_metrics_snapshot.py score --after after.prom [--before before.prom] \
         [--vram-peaks peaks.json] --gpu 1 --system <label> --out eff.json
 
 ``score`` writes one ``ot-parity-score/v1`` file (``kind`` ``eff``; see ``scripts/bench/parity/report.py``)
@@ -53,7 +53,10 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from http_only import http_opener
 
 SCORE_SCHEMA = 'ot-parity-score/v1'
 DECIMALS = 6
@@ -68,13 +71,16 @@ class InputError(Exception):
     """Bad input: exit code 2."""
 
 
+_HTTP_OPENER = http_opener()
+
+
 def scrape(url: str, timeout: float = _SCRAPE_TIMEOUT_S) -> str:
     """The text of ``url`` (a Prometheus text exposition)."""
     if not url.startswith(('http://', 'https://')):
         raise InputError(f'--url must be http(s), got {url!r}')
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:
-            return resp.read().decode('utf-8')
+        with _HTTP_OPENER.open(url, timeout=timeout) as resp:
+            return cast(str, resp.read().decode('utf-8'))
     except (OSError, urllib.error.URLError) as exc:
         raise InputError(f'cannot scrape {url}: {exc}') from exc
 
@@ -285,7 +291,9 @@ def _identity(args: argparse.Namespace) -> dict[str, Any]:
     finally:
         sys.path.remove(str(Path(__file__).resolve().parent))
     try:
-        return bench_identity.run_identity(None if args.cpu_only else args.gpu)
+        return cast(
+            dict[str, Any], bench_identity.run_identity(None if args.cpu_only else args.gpu)
+        )
     except bench_identity.IdentityError as exc:
         raise InputError(str(exc)) from exc
 
@@ -301,6 +309,7 @@ def _score(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Dispatch the ``scrape`` or ``watch`` subcommand and return the exit code."""
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='command', required=True)
     sc = sub.add_parser('scrape', help='fetch /metrics text (standard library only)')

@@ -173,6 +173,79 @@ def print_final_summary(
     print_reprocess_projection(all_batches)
 
 
+def _batch_throughput(batch: BatchResult) -> float:
+    """Audio hours transcribed per wall-clock hour in one batch (0 if nothing completed)."""
+    completed = [fr for fr in batch.file_results if fr.status == 'completed']
+    if not completed or batch.wall_elapsed <= 0:
+        return 0.0
+    total_audio_s = sum(fr.duration_s for fr in completed)
+    return float((total_audio_s / 3600) / (batch.wall_elapsed / 3600))
+
+
+def _best_throughput(all_batches: list[BatchResult]) -> tuple[float, int]:
+    """The best measured throughput and the batch size that reached it."""
+    best_throughput = 0.0
+    best_batch = 0
+    for batch in all_batches:
+        throughput = _batch_throughput(batch)
+        if throughput > best_throughput:
+            best_throughput = throughput
+            best_batch = batch.batch_size
+    return best_throughput, best_batch
+
+
+def _single_file_throughput(all_batches: list[BatchResult]) -> float:
+    """Throughput of the first batch of size 1 (0 if there is none)."""
+    for batch in all_batches:
+        if batch.batch_size == 1:
+            return _batch_throughput(batch)
+    return 0.0
+
+
+def _print_duration_distribution(dist_rows: list[list[str]]) -> None:
+    print('\n  Duration Distribution:')
+    print(f'    {"Bucket":<12} {"Files":>8} {"Hours":>10}')
+    print(f'    {"─" * 12} {"─" * 8} {"─" * 10}')
+    for row in dist_rows:
+        bucket = row[0].strip()
+        count = int(row[1].strip())
+        hours = float(row[2].strip())
+        print(f'    {bucket:<12} {count:>8} {hours:>9.1f}')
+
+
+def _print_projected_times(
+    total_hours: float, single_throughput: float, best_throughput: float, best_batch: int
+) -> None:
+    print('\n  Projected Reprocessing Times:')
+    print(f'    {"Config":<35} {"Throughput":>12} {"Est. Time":>12}')
+    print(f'    {"─" * 35} {"─" * 12} {"─" * 12}')
+
+    if single_throughput > 0:
+        est_hrs = total_hours / single_throughput
+        print(
+            f'    {"1 worker (measured)":35} {single_throughput:>10.1f}x {fmt_duration(est_hrs * 3600):>12}'
+        )
+
+    if best_throughput > 0 and best_batch > 1:
+        est_hrs = total_hours / best_throughput
+        print(
+            f'    {f"{best_batch} workers (measured)":35} {best_throughput:>10.1f}x {fmt_duration(est_hrs * 3600):>12}'
+        )
+
+    # Extrapolate for higher worker counts (sub-linear scaling)
+    if single_throughput > 0:
+        for workers in [5, 9]:
+            if workers <= best_batch:
+                continue
+            # ~15% overhead per additional concurrent task
+            eff = workers * (1 / (1 + 0.15 * (workers - 1)))
+            projected = single_throughput * eff
+            est_hrs = total_hours / projected
+            print(
+                f'    {f"{workers} workers (projected)":35} {projected:>10.1f}x {fmt_duration(est_hrs * 3600):>12}'
+            )
+
+
 def print_reprocess_projection(all_batches: list[BatchResult]):
     """Query DB for total audio hours and project reprocessing time."""
     rows = db_query(
@@ -217,66 +290,11 @@ def print_reprocess_projection(all_batches: list[BatchResult]):
     print(f'  Average file duration:     {fmt_duration(avg_duration_s)}')
 
     if dist_rows:
-        print('\n  Duration Distribution:')
-        print(f'    {"Bucket":<12} {"Files":>8} {"Hours":>10}')
-        print(f'    {"─" * 12} {"─" * 8} {"─" * 10}')
-        for row in dist_rows:
-            bucket = row[0].strip()
-            count = int(row[1].strip())
-            hours = float(row[2].strip())
-            print(f'    {bucket:<12} {count:>8} {hours:>9.1f}')
+        _print_duration_distribution(dist_rows)
 
-    # Use best measured throughput for projections
-    best_throughput = 0
-    best_batch = 0
-    for batch in all_batches:
-        completed = [fr for fr in batch.file_results if fr.status == 'completed']
-        if not completed or batch.wall_elapsed == 0:
-            continue
-        total_audio_s = sum(fr.duration_s for fr in completed)
-        throughput = (total_audio_s / 3600) / (batch.wall_elapsed / 3600)
-        if throughput > best_throughput:
-            best_throughput = throughput
-            best_batch = batch.batch_size
-
-    # Single-file throughput (batch=1)
-    single_throughput = 0
-    for batch in all_batches:
-        if batch.batch_size == 1:
-            completed = [fr for fr in batch.file_results if fr.status == 'completed']
-            if completed and batch.wall_elapsed > 0:
-                total_audio_s = sum(fr.duration_s for fr in completed)
-                single_throughput = (total_audio_s / 3600) / (batch.wall_elapsed / 3600)
-            break
-
+    best_throughput, best_batch = _best_throughput(all_batches)
+    single_throughput = _single_file_throughput(all_batches)
     if single_throughput > 0 or best_throughput > 0:
-        print('\n  Projected Reprocessing Times:')
-        print(f'    {"Config":<35} {"Throughput":>12} {"Est. Time":>12}')
-        print(f'    {"─" * 35} {"─" * 12} {"─" * 12}')
-
-        if single_throughput > 0:
-            est_hrs = total_hours / single_throughput
-            print(
-                f'    {"1 worker (measured)":35} {single_throughput:>10.1f}x {fmt_duration(est_hrs * 3600):>12}'
-            )
-
-        if best_throughput > 0 and best_batch > 1:
-            est_hrs = total_hours / best_throughput
-            print(
-                f'    {f"{best_batch} workers (measured)":35} {best_throughput:>10.1f}x {fmt_duration(est_hrs * 3600):>12}'
-            )
-
-        # Extrapolate for higher worker counts (sub-linear scaling)
-        if single_throughput > 0:
-            for workers in [5, 9]:
-                if workers <= best_batch:
-                    continue
-                # ~15% overhead per additional concurrent task
-                eff = workers * (1 / (1 + 0.15 * (workers - 1)))
-                projected = single_throughput * eff
-                est_hrs = total_hours / projected
-                print(
-                    f'    {f"{workers} workers (projected)":35} {projected:>10.1f}x {fmt_duration(est_hrs * 3600):>12}'
-                )
+        _print_projected_times(total_hours, single_throughput, best_throughput, best_batch)
 
     print(f'{"=" * 90}')

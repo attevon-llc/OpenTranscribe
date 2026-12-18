@@ -228,4 +228,4 @@ def tool_session(
     out: Callable[[str], None] = print,
 ) -> int:
     """One tool leg: stack up, the tool, its scorer, the aux record, stack down."""
-    return run_tool_session(window, session, opts, out, BUILDERS)
+    return int(run_tool_session(window, session, opts, out, BUILDERS))

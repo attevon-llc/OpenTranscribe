@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from rag_bench.config import DEFAULT_BASELINE_ROOT
 
@@ -29,7 +29,7 @@ def resolve_baseline_metrics_path(baseline: str) -> Path:
         return candidate / 'metrics.json'
     by_name = DEFAULT_BASELINE_ROOT / baseline
     if by_name.is_dir():
-        return by_name / 'metrics.json'
+        return cast(Path, by_name / 'metrics.json')
     raise SystemExit(
         f'--compare-only: {baseline!r} is not a metrics.json path, a baseline directory, '
         f'or a name under {DEFAULT_BASELINE_ROOT}'
@@ -37,6 +37,7 @@ def resolve_baseline_metrics_path(baseline: str) -> Path:
 
 
 def load_baseline_metrics(baseline: str) -> dict[str, Any]:
+    """Load a baseline's ``metrics.json``, exiting when it is missing or not an object."""
     path = resolve_baseline_metrics_path(baseline)
     if not path.is_file():
         raise SystemExit(f'--compare-only: no metrics.json at {path}')

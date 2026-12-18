@@ -40,6 +40,7 @@ DEFAULT_MANIFEST_ROOT = REPO_ROOT / '.rag-403' / 'injections'
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser for the eval-corpus reindex."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--corpus', action='append', default=None, help='Repeatable [all present]')
     parser.add_argument('--user', default='admin@example.com')
@@ -86,6 +87,7 @@ def _corpus_uuids(manifest_root: Path, keys: list[str] | None) -> tuple[list[str
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Reindex the eval corpus for each selected corpus and return the exit code."""
     args = build_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO, format='%(levelname)s %(message)s'

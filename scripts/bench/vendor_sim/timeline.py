@@ -70,7 +70,7 @@ def _cmd_build(args: argparse.Namespace) -> int:
         base = base_timeline(ref, args.rttm_root)
         specs = [s for spec in args.recipe or ['clean'] for s in (
             recipes.room_recipes(base) if spec == 'room:all' else [spec]
-        )]  # fmt: skip
+        )]  # fmt: skip # hand-aligned literal layout
         for spec in specs:
             out = recipes.apply_recipe(base, spec, args.seed)
             _write(
@@ -101,7 +101,7 @@ def _cmd_cues(args: argparse.Namespace) -> int:
         doc = cues.words_to_cues(
             words, dataset=ref.corpus, recording_id=ref.recording_id,
             max_gap_s=args.max_gap_s, max_len_s=args.max_len_s,
-        )  # fmt: skip
+        )  # fmt: skip # hand-wrapped call kept readable
         _write(args.out / f'{ref.recording_id}.cues.json', dumps(doc))
     return 0
 

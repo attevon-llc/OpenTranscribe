@@ -64,20 +64,30 @@ SUMMARY_RE = re.compile(r'^=== OT-MUTATION-SUMMARY (BEGIN|END) key=(\S+)')
 
 
 class Slot(NamedTuple):
+    """The database name and Redis index reserved for one mutation-test module."""
+
     db: str
     redis_index: int
 
 
 class IsolationError(Exception):
+    """Raised when mutation-test isolation cannot be set up or is unsafe."""
+
     def __init__(self, message: str, code: int = EXIT_MISCONFIGURED):
+        """Store the exit code alongside the message."""
         super().__init__(message)
         self.code = code
 
 
-# --------------------------------------------------------------------------- plan (pure)
+# ------------------------------------------------------------------------ pure planning helpers
 
 
 def db_name(key: str) -> str:
+    """Return the isolated database name for a module key.
+
+    Raises:
+        IsolationError: If the key does not give a legal database name.
+    """
     name = DB_PREFIX + key
     if not DB_NAME_RE.match(name):
         raise IsolationError(f'module key {key!r} does not map to a legal database name')
@@ -85,6 +95,11 @@ def db_name(key: str) -> str:
 
 
 def plan(modules: list[str], redis_databases: int = 16) -> dict[str, Slot]:
+    """Assign each module its own database and Redis index.
+
+    Raises:
+        IsolationError: On duplicate modules or more modules than Redis databases.
+    """
     keys = sorted(set(modules))
     if len(keys) != len(modules):
         raise IsolationError('duplicate module in the plan')
@@ -110,6 +125,7 @@ def derive_redis_url(env: dict[str, str], index: int) -> str:
 
 
 def mask_url(url: str) -> str:
+    """Return a URL with any credentials replaced by ``***`` so it is safe to log."""
     parts = urllib.parse.urlsplit(url)
     host = parts.hostname or ''
     port = f':{parts.port}' if parts.port else ''
@@ -191,6 +207,7 @@ def _assert_head(pg: str, name: str, head: str) -> None:
 
 
 def provision(modules: list[str]) -> dict[str, Slot]:
+    """Create the planned databases on the stack and return the slot of each module."""
     stack = _stack()
     _require_fresh(stack)
     pg, backend = stack.first('postgres'), stack.first('backend')
@@ -215,6 +232,15 @@ def provision(modules: list[str]) -> dict[str, Slot]:
 
 
 def budget(jobs: int, children: int) -> str:
+    """Check Postgres has enough free connections for the planned parallelism.
+
+    Args:
+        jobs: Parallel jobs.
+        children: Worker processes per job.
+
+    Raises:
+        IsolationError: If the connection budget cannot be read.
+    """
     pg = _stack().first('postgres')
     rc, out = _pg(pg, 'SHOW max_connections')
     rc2, used = _pg(pg, 'SELECT count(*) FROM pg_stat_activity')
@@ -358,6 +384,11 @@ def parse_summary(path: str) -> tuple[dict[str, str] | None, str | None]:
 
 
 def compare(log_a: str, log_b: str) -> tuple[int, str]:
+    """Compare two mutation-run summaries.
+
+    Returns:
+        An exit code (not-measured when a log is incomplete) and a description of the differences.
+    """
     a, _ = parse_summary(log_a)
     b, _ = parse_summary(log_b)
     if a is None or b is None:
@@ -428,6 +459,7 @@ def judge(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Dispatch the isolation subcommand and return its exit code."""
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

@@ -59,7 +59,6 @@ _ROUTES = [
     ("GET", "/speaker-attributes"),
     ("PUT", "/speaker-attributes"),
     ("DELETE", "/speaker-attributes"),
-    ("GET", "/speaker-attributes/system-defaults"),
     ("GET", "/transcription"),
     ("PUT", "/transcription"),
     ("DELETE", "/transcription"),

@@ -105,7 +105,7 @@ def _cluster_of(db, speaker_id: int, user_id: int) -> str:
 def test_a_held_cluster_centroid_with_no_v5_copy_blocks_finish(
     monkeypatch, db_session, normal_user
 ):
-    """Erasure keeps a held cluster's centroid (``capture.held_voices``); finish must too.
+    """Erasure keeps a held cluster's centroid (``capture_queries.held_voices``); finish must too.
 
     The speaker itself migrates; only the cluster centroid is left with its legacy copy alone.
     """

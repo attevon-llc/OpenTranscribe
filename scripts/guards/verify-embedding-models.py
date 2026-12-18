@@ -44,7 +44,12 @@ import math
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from http_only import HttpRequest, http_opener
 
 #: The same sentence in several languages. Cross-lingual similarity is computed
 #: against ENGLISH, so these must stay translations of it rather than merely being
@@ -105,14 +110,14 @@ MULTILINGUAL = {
 
 logger = logging.getLogger(__name__)
 
+_HTTP_OPENER = http_opener()
+
 
 def _request(url: str, method: str = 'GET', body: dict | None = None, timeout: int = 60):
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(  # localhost throwaway cluster
-        url, data=data, method=method, headers={'Content-Type': 'application/json'}
-    )
+    req = HttpRequest(url, data=data, method=method, headers={'Content-Type': 'application/json'})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _HTTP_OPENER.open(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode())
     except urllib.error.HTTPError as exc:
         return {'__http_error__': exc.code, 'body': exc.read().decode()[:400]}
@@ -266,9 +271,9 @@ def check_availability(short_name: str, version: str = '1.0.1') -> dict:
         ('zip', f'{prefix}/sentence-transformers_{short_name}-{version}-torch_script.zip'),
         ('config', f'{prefix}/config.json'),
     ):
-        req = urllib.request.Request(url, method='HEAD')
+        req = HttpRequest(url, method='HEAD')
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with _HTTP_OPENER.open(req, timeout=30) as resp:
                 outcome[label] = resp.status
         except urllib.error.HTTPError as exc:
             outcome[label] = exc.code
@@ -280,6 +285,7 @@ def check_availability(short_name: str, version: str = '1.0.1') -> dict:
 
 
 def main() -> int:
+    """Check each configured embedding model loads and produces the expected output; return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--url', help='Base URL of a THROWAWAY OpenSearch')
     parser.add_argument(

@@ -25,7 +25,7 @@ import time
 from collections.abc import Callable, Iterable
 from importlib import metadata
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from parity_common import (
@@ -58,6 +58,7 @@ def bootstrap_app() -> None:
 
 
 def model_entry(model_id: str) -> dict[str, Any]:
+    """Return the manifest entry for ``model_id`` or exit if it is unknown."""
     for entry in load_json(SETS_MANIFEST)['models']:
         if entry['id'] == model_id:
             entry_dict: dict[str, Any] = entry
@@ -74,10 +75,11 @@ def snapshot(model_id: str) -> Path:
         raise SystemExit(
             f'{model_id}: {path} missing; run scripts/bench/model_parity/fetch_models.py'
         )
-    return path
+    return cast(Path, path)
 
 
 def base_parser(description: str) -> argparse.ArgumentParser:
+    """Return the argument parser shared by the oracle scripts, using ``description`` for help."""
     parser = argparse.ArgumentParser(description=description.split('\n')[0], epilog=description)
     parser.add_argument('--out', type=Path, help='output directory (default: the cache directory)')
     parser.add_argument('--limit', type=int, default=0, help='first N inputs only (smoke runs)')
@@ -87,6 +89,7 @@ def base_parser(description: str) -> argparse.ArgumentParser:
 
 
 def limited(items: list[Any], limit: int) -> list[Any]:
+    """Return the first ``limit`` items, or all of them when ``limit`` is zero."""
     return items[:limit] if limit else items
 
 
@@ -105,28 +108,32 @@ def read_inputs(*patterns: str) -> list[Path]:
 
 def turn_texts(doc_ids: Iterable[str] | None = None) -> list[dict[str, str]]:
     """Every speaker turn of E21-5 and B3 as ``{id, text}`` (the text-model inputs)."""
-    out = []
+    out: list[dict[str, str]] = []
     e21_5 = load_json(inputs_dir() / 'e21_5.json')['ids']
     for file_id in doc_ids or e21_5:
-        for turn in load_json(inputs_dir() / 'e21' / f'{file_id}.json')['turns']:
-            out.append({'id': f'e21-{file_id}#{turn["idx"]}', 'text': turn['text']})
+        out.extend(
+            {'id': f'e21-{file_id}#{turn["idx"]}', 'text': turn['text']}
+            for turn in load_json(inputs_dir() / 'e21' / f'{file_id}.json')['turns']
+        )
     for name in ('karpathy', 'ES2004a', 'IS1009a'):
-        for turn in load_json(inputs_dir() / 'b3' / f'{name}.json')['turns']:
-            out.append({'id': f'b3-{name}#{turn["idx"]}', 'text': turn['text']})
+        out.extend(
+            {'id': f'b3-{name}#{turn["idx"]}', 'text': turn['text']}
+            for turn in load_json(inputs_dir() / 'b3' / f'{name}.json')['turns']
+        )
     return out
 
 
 def chunked(units: list[dict[str, str]], size: int) -> list[dict[str, Any]]:
     """Split each unit's text every ``size`` characters, as the detectors' analyse loops do."""
-    out = []
+    out: list[dict[str, Any]] = []
     for unit in units:
         text = unit['text']
         if not text or not text.strip():
             continue
-        for base in range(0, len(text), size):
-            out.append(
-                {'id': f'{unit["id"]}@{base}', 'base': base, 'text': text[base : base + size]}
-            )
+        out.extend(
+            {'id': f'{unit["id"]}@{base}', 'base': base, 'text': text[base : base + size]}
+            for base in range(0, len(text), size)
+        )
     return out
 
 
@@ -142,6 +149,7 @@ def cache_key(inputs: list[Path], model_id: str | None, script: str, extra: dict
 
 
 def versions() -> dict[str, str]:
+    """Return the Python and library versions to record with the oracle output."""
     out = {'python': platform.python_version()}
     for module in ('torch', 'transformers', 'sentence_transformers', 'gliner', 'spacy', 'numpy'):
         try:
@@ -181,7 +189,7 @@ def run_cached(
     if (out / 'MANIFEST.sha256').exists() and not args.force:
         print(f'cache hit: {out}')
         print(f'ORACLE_DIR={out}')
-        return out
+        return cast(Path, out)
     started = time.perf_counter()
     outputs, tensors, extra = compute()
     elapsed = time.perf_counter() - started
@@ -209,10 +217,11 @@ def run_cached(
     write_manifest(out)
     print(f'wrote {out} in {elapsed:.1f}s')
     print(f'ORACLE_DIR={out}')
-    return out
+    return cast(Path, out)
 
 
 def set_threads(count: int) -> None:
+    """Set the number of torch intra-op threads."""
     import torch
 
     torch.set_num_threads(count)

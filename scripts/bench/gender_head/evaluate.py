@@ -212,10 +212,10 @@ def turn_vote_agreement(
         acc[1] += float(turns.speech_s[i])
     agree = total = 0
     for r in results:
-        acc = sums.get((r.recording, r.ref_speaker))
-        if acc is None or acc[1] <= 0:
+        pooled = sums.get((r.recording, r.ref_speaker))
+        if pooled is None or pooled[1] <= 0:
             continue
-        alt = 'M' if head.p_male_from_logit(np.array(acc[0] / acc[1])) >= 0.5 else 'F'
+        alt = 'M' if head.p_male_from_logit(np.array(pooled[0] / pooled[1])) >= 0.5 else 'F'
         total += 1
         agree += alt == r.argmax
     return {'turn_vote.agree_with_speaker_vote': _metric(agree, total)} if total else {}

@@ -26,7 +26,7 @@ import random
 import sys
 import types
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import golden_io
 import numpy as np
@@ -201,8 +201,9 @@ def drive(wo: Any, case: dict[str, Any]) -> dict[str, Any]:
     proc = wo.OnlineASRProcessor(
         ScriptedASR(), tokenizer=None, buffer_trimming=tuple(case['trimming'])
     )
-    count = len(case['hypotheses']) if world is None else None
-    if world is not None:
+    if world is None:
+        count = len(case['hypotheses'])
+    else:
         horizon = world['words'][-1][1] + 2 * chunk_s
         count = int(horizon / chunk_s) + 1
     steps: list[dict[str, Any]] = []
@@ -343,20 +344,18 @@ def seeded_cases() -> list[dict[str, Any]]:
     """Twenty seeded worlds: chunk sizes, trimming thresholds and separators varied."""
     chunks = [1.0, 1.0, 0.5, 2.0]
     trims = [15, 5, 8, 10]
-    cases = []
-    for i in range(20):
-        cases.append(
-            {
-                'name': f'seeded_{i:02d}',
-                'seed': SEED + i,
-                'sep': ' ' if i % 2 == 0 else '',
-                'chunk_s': chunks[i % 4],
-                'trimming': ['segment', trims[(i // 2) % 4]],
-                'noise': True,
-                'seconds': 30.0,
-            }
-        )
-    return cases
+    return [
+        {
+            'name': f'seeded_{i:02d}',
+            'seed': SEED + i,
+            'sep': ' ' if i % 2 == 0 else '',
+            'chunk_s': chunks[i % 4],
+            'trimming': ['segment', trims[(i // 2) % 4]],
+            'noise': True,
+            'seconds': 30.0,
+        }
+        for i in range(20)
+    ]
 
 
 def build(refs_dir: Path) -> dict[str, dict[str, Any]]:
@@ -382,7 +381,7 @@ def build(refs_dir: Path) -> dict[str, dict[str, Any]]:
 
 def main(argv: list[str] | None = None) -> int:
     """Generates or checks the golden; returns the exit code."""
-    return golden_io.main(__doc__ or '', OUT, build, COMMAND, argv)
+    return cast(int, golden_io.main(__doc__ or '', OUT, build, COMMAND, argv))
 
 
 if __name__ == '__main__':

@@ -117,15 +117,14 @@ def sorted_entities() -> Any:
 
 def analyzer(model: RecordingGliner) -> Any:
     """The app's analyzer with GLiNER on, its recognizer holding ``model``."""
+    import v070_analyzer
     from presidio_analyzer.predefined_recognizers import GLiNERRecognizer
-
-    from app.services.redaction.detectors import pii_presidio
 
     def attach(recognizer: Any) -> None:
         recognizer.gliner = model
 
     with mock.patch.object(GLiNERRecognizer, 'load', attach):
-        built = pii_presidio._build_analyzer(use_gliner=True)
+        built = v070_analyzer.build_analyzer(use_gliner=True)
     found = [r for r in built.registry.recognizers if isinstance(r, GLiNERRecognizer)]
     if len(found) != 1 or found[0].gliner is not model:
         raise SystemExit('the app did not register GLiNERRecognizer')

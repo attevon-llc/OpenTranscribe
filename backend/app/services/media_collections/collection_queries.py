@@ -12,6 +12,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy import and_
 from sqlalchemy import func
 from sqlalchemy import or_
+from sqlalchemy import select
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
@@ -197,6 +198,54 @@ def page_matching_ids(
     if after_id is not None:
         query = query.filter(Collection.id > after_id)
     return [row[0] for row in query.order_by(Collection.id).limit(limit + 1).all()]
+
+
+def page_ids_by_usage(
+    db: Session,
+    collection_ids: list[int],
+    preds: list[ColumnElement[bool]],
+    *,
+    include_quarantined: bool,
+    cursor: str | None,
+    limit: int,
+) -> tuple[list[int], dict[int, int], str | None]:
+    """A page of ``collection_ids`` satisfying ``preds``, most visible members first, then id.
+
+    The member count is the one :func:`visible_media_counts` reports (quarantined files
+    hidden unless ``include_quarantined``), read in the same statement through the
+    ``collection_member.collection_id`` index, so the order and the counts shown agree. The
+    keyset is ``(count, id)``: a count is not a column, so the order cannot come from an index,
+    but the candidate set is the caller's accessible collections, which is small.
+
+    Returns:
+        ``(ids, counts, next_cursor)``; ``next_cursor`` is ``None`` on the last page.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a usage cursor (the API answers 422).
+    """
+    usage = (
+        select(Collection.id.label("id"), func.count(CollectionMember.id).label("usage"))
+        .outerjoin(
+            CollectionMember,
+            and_(
+                CollectionMember.collection_id == Collection.id,
+                file_is_available(
+                    CollectionMember.media_file_id, include_quarantined=include_quarantined
+                ),
+            ),
+        )
+        .where(Collection.id.in_(collection_ids), *preds)
+        .group_by(Collection.id)
+        .subquery()
+    )
+    keyset = Keyset([usage.c.usage, usage.c.id], ["desc", "asc"])
+    after = keyset.parse(cursor)
+    stmt = select(usage.c.id, usage.c.usage)
+    if after is not None:
+        stmt = stmt.where(keyset.predicate(after))
+    rows = db.execute(stmt.order_by(*keyset.order_by()).limit(limit + 1)).all()
+    page, next_cursor = split_page(rows, limit, keyset)
+    return [row.id for row in page], {row.id: int(row.usage) for row in page}, next_cursor
 
 
 def page_own_collection_ids(

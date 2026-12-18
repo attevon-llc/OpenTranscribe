@@ -67,6 +67,8 @@ DEBT_FIELDS = ('files_over_hard', 'lines_above_hard', 'lines_above_soft')
 
 @dataclass
 class Group:
+    """File sizes for one group of files with its soft and hard limits."""
+
     soft: int
     hard: int
     sizes: list[int] = field(default_factory=list)
@@ -112,6 +114,7 @@ def percentile(sorted_sizes: list[int], pct: int) -> int:
 
 
 def stats_for(group: Group) -> dict[str, Any]:
+    """Compute file count, percentiles, maximum and over-limit counts for a group."""
     sizes = sorted(group.sizes)
     stats: dict[str, Any] = {
         'files': len(sizes),
@@ -136,6 +139,7 @@ def stats_for(group: Group) -> dict[str, Any]:
 
 
 def build_stats(groups: dict[str, Group]) -> dict[str, dict[str, Any]]:
+    """Compute statistics for every known group present."""
     return {name: stats_for(groups[name]) for name in GROUPS if name in groups}
 
 
@@ -154,6 +158,7 @@ def _far(configured: int, suggested: int) -> bool:
 
 
 def format_table(groups: dict[str, Group], stats: dict[str, dict[str, Any]]) -> str:
+    """Render the statistics as an aligned text table."""
     head = ('group', 'files', 'median', 'p90', 'p95', 'max', 'soft', 'hard', '>soft', '>hard')
     rows: list[tuple[str, ...]] = [head]
     for name, st in stats.items():
@@ -195,6 +200,7 @@ def format_table(groups: dict[str, Group], stats: dict[str, dict[str, Any]]) -> 
 
 
 def snapshot_body(stats: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Wrap statistics in the versioned snapshot document."""
     return {'version': SNAPSHOT_VERSION, 'groups': stats}
 
 
@@ -247,6 +253,7 @@ def compare(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Print the size report, or write or check the committed snapshot."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=REPO_ROOT)
     parser.add_argument('--snapshot', type=Path, default=SNAPSHOT_PATH)
@@ -273,7 +280,11 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(format_table(groups, stats) + '\n')
 
     if args.write_snapshot:
-        changed = write_snapshot(args.snapshot, stats, datetime.date.today().isoformat())
+        changed = write_snapshot(
+            args.snapshot,
+            stats,
+            datetime.datetime.now(datetime.UTC).astimezone().date().isoformat(),
+        )
         sys.stderr.write(f'snapshot {"written" if changed else "unchanged"}: {args.snapshot}\n')
         return 0
     if old is None:

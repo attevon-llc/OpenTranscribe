@@ -26,7 +26,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 if __package__ in (None, ''):  # run as a script: put ``scripts/`` on the path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -46,12 +46,15 @@ def _write(path: Path, doc: dict[str, Any]) -> None:
 
 
 def _load(args: argparse.Namespace) -> list[inputs.RecordingInput]:
-    return inputs.load(
-        set_name=args.set,
-        key_id=args.key,
-        layout=store.Layout((args.root or store.default_root()).resolve()),
-        refs=args.refs,
-        silero_windows=args.silero_windows,
+    return cast(
+        list[inputs.RecordingInput],
+        inputs.load(
+            set_name=args.set,
+            key_id=args.key,
+            layout=store.Layout((args.root or store.default_root()).resolve()),
+            refs=args.refs,
+            silero_windows=args.silero_windows,
+        ),
     )
 
 

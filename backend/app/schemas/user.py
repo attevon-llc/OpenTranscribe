@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -185,10 +186,31 @@ class User(UserInDB):
     pass
 
 
+#: An action the admin user table may offer on an account row
+#: (``services.accounts.admin_row_actions``).
+AdminRowAction = Literal[
+    "change_role",
+    "toggle_local_fallback",
+    "reset_password",
+    "lock",
+    "force_logout",
+    "reset_mfa",
+    "link_identity",
+    "edit_expiration",
+    "delete",
+]
+
+
+class AdminUser(User):
+    """An account as the admin user list shows it, with what the caller may do to it."""
+
+    allowed_actions: list[AdminRowAction] = Field(default_factory=list)
+
+
 class UserPage(BaseModel):
     """One keyset page of accounts; ``next_cursor`` goes back as ``cursor`` (``None``: the last)."""
 
-    items: list[User]
+    items: list[AdminUser]
     limit: int
     next_cursor: str | None = None
 

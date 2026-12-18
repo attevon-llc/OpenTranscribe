@@ -49,6 +49,11 @@ def _fail(stack: Stack, code: int, reason: str, fix: str = '') -> StackError:
 
 
 def alembic_head(stack: Stack) -> str:
+    """Return the Alembic head this checkout's migrations define.
+
+    Raises:
+        StackError: If the chain has several heads or is broken.
+    """
     rc, out = run([sys.executable, str(ALEMBIC_HEAD), str(stack.repo_root / 'backend')])
     if rc != 0 or not out.strip():
         raise _fail(
@@ -61,6 +66,12 @@ def alembic_head(stack: Stack) -> str:
 
 
 def check_schema(stack: Stack, migrate: bool = False) -> None:
+    """Require the stack's database to be at the checkout's Alembic head.
+
+    Args:
+        stack: Target stack.
+        migrate: Upgrade the database when behind (only on throwaway stacks).
+    """
     if migrate:
         if not stack.project.startswith(MIGRATE_ALLOWED_PREFIXES):
             raise _fail(
@@ -115,6 +126,7 @@ def check_schema(stack: Stack, migrate: bool = False) -> None:
 
 
 def check_bind(stack: Stack, services: list[str]) -> None:
+    """Require each service's ``/app`` mount to be this checkout's directory."""
     for svc in services:
         containers = stack.service(svc)
         if not containers:
@@ -165,6 +177,7 @@ def _sha_ok(repo: Path, sha: str) -> str:
 
 
 def check_image(stack: Stack, services: list[str]) -> None:
+    """Require each service's image to have been built from this checkout's commit."""
     for svc in services:
         containers = stack.service(svc)
         if not containers:
@@ -194,6 +207,13 @@ def check_image(stack: Stack, services: list[str]) -> None:
 
 
 def check_code(stack: Stack, mode: str, services: list[str]) -> None:
+    """Require running code to match the checkout, as a bind mount, an image build, or either.
+
+    Args:
+        stack: Target stack.
+        mode: ``bind``, ``image`` or anything else for either.
+        services: Services to check; defaults depend on the mode.
+    """
     if mode == 'bind':
         return check_bind(stack, services or ['backend', 'frontend'])
     if mode == 'image':
@@ -213,6 +233,13 @@ def _container_health(name: str) -> tuple[str, str, int, str]:
 
 
 def check_healthy(stack: Stack, services: list[str], timeout: float | None = None) -> None:
+    """Wait until each service is running and healthy.
+
+    Args:
+        stack: Target stack.
+        services: Services to wait for; defaults to postgres, redis and backend.
+        timeout: Seconds to wait; defaults to ``ST_HEALTH_TIMEOUT`` or 300.
+    """
     timeout = float(os.environ.get('ST_HEALTH_TIMEOUT', '300')) if timeout is None else timeout
     deadline = _now() + timeout
     for svc in services or ['postgres', 'redis', 'backend']:
@@ -265,6 +292,7 @@ def check_healthy(stack: Stack, services: list[str], timeout: float | None = Non
 
 
 def check_ext(stack: Stack, name: str, preload_only: bool = False) -> None:
+    """Require a Postgres extension to be preloaded (and, unless ``preload_only``, created)."""
     rc, libs = psql(stack, 'SHOW shared_preload_libraries')
     if rc != 0 or name not in [x.strip() for x in libs.strip().split(',')]:
         raise _fail(
@@ -282,7 +310,7 @@ def check_ext(stack: Stack, name: str, preload_only: bool = False) -> None:
             'compute_query_id is off, so pg_stat_statements records nothing',
             '',
         )
-    if not psql(stack, f"SELECT 1 FROM pg_extension WHERE extname='{name}'")[1].strip():
+    if name not in psql(stack, 'SELECT extname FROM pg_extension')[1].split():
         raise _fail(
             stack,
             MISSING_SETTING,
@@ -292,6 +320,7 @@ def check_ext(stack: Stack, name: str, preload_only: bool = False) -> None:
 
 
 def check_cenv(stack: Stack, spec: str) -> None:
+    """Require a container environment variable to have an expected value (``service:VAR=value``)."""
     svc, _, rest = spec.partition(':')
     var, _, want = rest.partition('=')
     name = stack.first(svc)
@@ -306,6 +335,7 @@ def check_cenv(stack: Stack, spec: str) -> None:
 
 
 def asset_root(stack: Stack) -> Path:
+    """Return the checkout directory the frontend container mounts, else the repo root."""
     for m in inspect(stack.first('frontend')).get('Mounts', []) if stack.first('frontend') else []:
         if m.get('Type') == 'bind' and m.get('Destination') == '/app':
             return Path(m['Source']).parent
@@ -313,6 +343,7 @@ def asset_root(stack: Stack) -> Path:
 
 
 def check_asset(stack: Stack, name: str) -> None:
+    """Require a named build asset (fonts, ffmpeg and so on) to exist, naming the command that produces it."""
     root = asset_root(stack)
     registry: dict[str, tuple[list[Path], str]] = {
         'frontend-fonts': (
@@ -348,6 +379,7 @@ def check_asset(stack: Stack, name: str) -> None:
 
 
 def check_env(stack: Stack, var: str) -> None:
+    """Require a variable to be set in the environment or in ``.env`` without printing its value."""
     if os.environ.get(var):
         return
     env_file = stack.repo_root / '.env'
@@ -422,6 +454,11 @@ def split_requirements(raw: list[str]) -> list[str]:
 
 
 def parse_allow(items: list[str], env_value: str) -> dict[str, str]:
+    """Parse ``CHECK=REASON`` allow entries from arguments and the ``;``-separated environment value.
+
+    Raises:
+        StackError: If an entry has no reason.
+    """
     allow: dict[str, str] = {}
     for item in [*items, *[x for x in env_value.split(';') if x]]:
         key, sep, reason = item.partition('=')
@@ -432,6 +469,11 @@ def parse_allow(items: list[str], env_value: str) -> dict[str, str]:
 
 
 def run_requirement(stack: Stack, req: str) -> None:
+    """Run one requirement string such as ``schema-head`` or ``healthy:backend``.
+
+    Raises:
+        StackError: If the requirement fails or is unknown.
+    """
     key = re.split(r'[:=+]', req, maxsplit=1)[0]
     head, _, arg = req.partition(':')
     svcs = [s for s in arg.split(',') if s]
@@ -474,6 +516,7 @@ def run_requirement(stack: Stack, req: str) -> None:
 
 
 def run_checks(stack: Stack, reqs: list[str], allow: dict[str, str]) -> list[StackError]:
+    """Run every requirement and collect failures, except those with a recorded allow reason."""
     failures: list[StackError] = []
     for req in reqs:
         key = re.split(r'[:=]', req, maxsplit=1)[0]

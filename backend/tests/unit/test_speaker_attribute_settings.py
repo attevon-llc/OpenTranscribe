@@ -15,7 +15,6 @@ from pydantic import ValidationError
 
 from app.schemas.speaker_attribute_settings import SpeakerAttributeSettings
 from app.schemas.speaker_attribute_settings import SpeakerAttributeSettingsUpdate
-from app.schemas.speaker_attribute_settings import SpeakerAttributeSystemDefaults
 
 
 class TestSpeakerAttributeSettings:
@@ -70,43 +69,3 @@ class TestSpeakerAttributeSettingsUpdate:
     def test_non_boolean_value_is_rejected(self):
         with pytest.raises(ValidationError):
             SpeakerAttributeSettingsUpdate.model_validate({"detection_enabled": "maybe"})
-
-
-class TestSpeakerAttributeSystemDefaults:
-    def test_requires_every_field_no_defaults(self):
-        with pytest.raises(ValidationError) as excinfo:
-            SpeakerAttributeSystemDefaults.model_validate({})
-        missing = {err["loc"][0] for err in excinfo.value.errors()}
-        assert missing == {
-            "detection_enabled",
-            "gender_detection_enabled",
-            "show_attributes_on_cards",
-            "auto_llm_speaker_identification",
-        }
-
-    def test_constructs_when_all_fields_are_supplied(self):
-        defaults = SpeakerAttributeSystemDefaults(
-            detection_enabled=True,
-            gender_detection_enabled=False,
-            show_attributes_on_cards=False,
-            auto_llm_speaker_identification=True,
-        )
-        assert defaults.model_dump() == {
-            "detection_enabled": True,
-            "gender_detection_enabled": False,
-            "show_attributes_on_cards": False,
-            "auto_llm_speaker_identification": True,
-        }
-
-    def test_missing_a_single_field_still_raises(self):
-        with pytest.raises(ValidationError) as excinfo:
-            SpeakerAttributeSystemDefaults.model_validate(
-                {
-                    "detection_enabled": True,
-                    "gender_detection_enabled": True,
-                    "auto_llm_speaker_identification": True,
-                    # show_attributes_on_cards omitted
-                }
-            )
-        missing = {err["loc"][0] for err in excinfo.value.errors()}
-        assert missing == {"show_attributes_on_cards"}

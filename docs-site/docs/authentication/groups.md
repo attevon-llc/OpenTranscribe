@@ -18,6 +18,8 @@ role cap, the manual-membership protection) is live regardless of how a row was 
 
 ## What a mapping is
 
+{/*shot: auth-group-mappings*/}
+
 | Field | Meaning |
 |---|---|
 | `source` | `ldap`, `oidc` or `proxy` — which directory's/assertion's claims this mapping matches |
@@ -91,63 +93,19 @@ sweep. An OIDC user's groups and role are reconciled when they sign in. LDAP get
 
 ## API
 
-All routes are `super_admin` and live under `/api/admin/group-mappings`.
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/admin/group-mappings` | List, optionally filtered by `?source=` |
-| `POST` | `/api/admin/group-mappings` | Create |
-| `PUT` | `/api/admin/group-mappings/{uuid}` | Update (all fields optional) |
-| `DELETE` | `/api/admin/group-mappings/{uuid}` | Delete |
-| `POST` | `/api/admin/group-mappings/test` | Dry-run a resolution — writes nothing |
-
-Create:
-
-```bash
-curl -X POST https://yourdomain.com/api/admin/group-mappings \
-  -H 'Content-Type: application/json' \
-  -H "X-CSRF-Token: $CSRF" --cookie "$COOKIES" \
-  -d '{
-        "source": "oidc",
-        "claim_value": "opentranscribe-admins",
-        "grants_role": "admin",
-        "description": "Platform administrators from the IdP"
-      }'
-```
-
-```bash
-curl -X POST https://yourdomain.com/api/admin/group-mappings \
-  -H 'Content-Type: application/json' \
-  -H "X-CSRF-Token: $CSRF" --cookie "$COOKIES" \
-  -d '{
-        "source": "ldap",
-        "claim_value": "CN=Legal-Team,OU=Groups,DC=example,DC=com",
-        "group_uuid": "019ec90a-3f41-7aaa-8000-0000000000a1"
-      }'
-```
+All routes are `super_admin`, under `/api/admin/group-mappings`: `GET` (optional `?source=`), `POST`,
+`PUT /{uuid}` (all fields optional), `DELETE /{uuid}` and `POST /test`. Request and response shapes
+are in the OpenAPI contract at `/docs`. A `proxy`-sourced mapping must be created this way, for
+example `{"source": "oidc", "claim_value": "opentranscribe-admins", "grants_role": "admin"}`.
 
 ### Testing a mapping before you rely on it
 
-`POST /api/admin/group-mappings/test` resolves a claim list — or, for LDAP, a real directory
-account — and reports what *would* happen. Nothing is written.
-
-```bash
-# By claim values (works for both sources)
--d '{"source": "oidc", "claim_values": ["engineering", "opentranscribe-admins"]}'
-
-# By directory account (LDAP only)
--d '{"source": "ldap", "username": "john.doe"}'
-```
-
-The response carries `matched_claims`, `unmatched_claims`, the resolved `groups`, the mapped
-`grants_role`, whether the **legacy** admin signal fired (`legacy_admin`), and the
-`effective_role` the two combine to. `unmatched_claims` is usually what you want: it is the
-list of things the provider asserted that no mapping recognised — typically a typo, or the
-case-sensitivity difference between the two sources.
-
-Looking a user up by name is **LDAP-only**. An OIDC provider asserts group membership inside a
-token issued to that user, and there is no provider-neutral way to look it up for somebody else;
-paste the values the provider emits instead.
+`POST /api/admin/group-mappings/test` dry-runs a resolution and writes nothing. Send either
+`{"source": "oidc", "claim_values": [...]}` (both sources) or `{"source": "ldap", "username": "john.doe"}`
+(a real directory account, **LDAP only**: an OIDC provider asserts groups inside a token issued to
+that user, so paste the values it emits). The response carries `matched_claims`, `unmatched_claims`
+(usually a typo or a case-sensitivity difference), the resolved `groups`, `grants_role`,
+`legacy_admin` and the combined `effective_role`.
 
 ## Related
 

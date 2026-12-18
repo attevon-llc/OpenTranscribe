@@ -11,6 +11,8 @@ enforced mode.
 
 ## What is protected
 
+{/*shot: audit-log-record-protection*/}
+
 | Table | The application may | Never pruned |
 |---|---|---|
 | `auth_config_audit` | insert; clear the actor when that user is deleted | no (see [Retention](#retention)) |

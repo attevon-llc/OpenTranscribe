@@ -14,7 +14,7 @@ OpenTranscribe has four password levels, chosen in **Settings → Authentication
 | `hardened` | Government, DoD, air-gapped | DoD STIG / FedRAMP style: 12 characters, complexity, 60-day rotation, history of 24 |
 | `custom` | Anything else | Exactly the individual `PASSWORD_*` values you set |
 
-`nist` and `stig` still work everywhere as aliases of `standard` and `hardened`.
+The picker reads the level presets from `GET /admin/auth-config/password-policy/tiers`. `nist` and `stig` still work everywhere as aliases of `standard` and `hardened`.
 
 **Trade-off.** Lighter levels are easier on users but accept weaker passwords. `standard` follows
 current NIST guidance: length plus a breached-password check protects better than complexity rules
@@ -23,6 +23,9 @@ expiry and history for compliance regimes that still require them. `basic` is op
 not recommended for anything exposed to the internet.
 
 ## Which level do I get?
+
+{/*shot: auth-password-policy-picker*/}
+{/*shot: auth-password-custom*/}
 
 * **Fresh installs** (`.env` created from `.env.example` by `setup-opentranscribe.sh`) get
   `PASSWORD_POLICY_PROFILE=standard`.

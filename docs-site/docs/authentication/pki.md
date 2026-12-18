@@ -13,6 +13,8 @@ bootstrap seed and fallback.
 
 ## How it works
 
+{/*shot: auth-pki*/}
+
 ```text
  Client (with cert)  ──▶  Reverse proxy (mTLS termination)  ──▶  OpenTranscribe backend
         │                          │                                      │

@@ -241,7 +241,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   `PRIVACY_GENDER_PURGE` (`privacy.voiceprints.purge` / `privacy.gender.purge`), one per target per phase
   (`requested`, `pass_N_completed`, `pass_N_aborted`, `pass_N_failed`, `not_queued`) with counts only. All are stamped with the
   organization (`organization_id=`); a purge of another person's data sets `target_user_id`. Instance switch changes reuse
-  `ADMIN_SETTINGS_CHANGE`. Emit purge events through `services/privacy/purge.audit_purge`, not `audit_logger.log` directly.
+  `ADMIN_SETTINGS_CHANGE`. Emit purge events through `services/privacy/purge_report.audit_purge`, not `audit_logger.log` directly.
 - DB models: `UserMFA`, `PasswordHistory`, `RefreshToken` (`app/models/`).
 
 ## How it connects

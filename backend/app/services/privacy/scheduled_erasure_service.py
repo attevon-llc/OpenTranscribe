@@ -38,8 +38,9 @@ from app.core.constants.privacy import MIN_GDPR_ORG_ERASURE_DELAY_HOURS
 from app.models.erasure import ErasureLedgerEntry
 from app.models.user import User
 from app.services.audit import audit_outbox
-from app.services.privacy import erasure_ledger_service as ledger
 from app.services.privacy import erasure_notifications as notices
+from app.services.privacy import ledger
+from app.services.privacy import ledger_queries
 from app.services.system.system_settings_service import get_setting
 from app.utils.uuid7 import uuid7
 
@@ -503,13 +504,15 @@ def execute_due_requests(
     """Run every scheduled erasure whose time has come. One session per entry.
 
     A failure on one entry is counted and logged by id; the next tick finds it ``pending`` and the
-    ordinary retry path (``erasure_ledger_service.open_entries``) finishes it.
+    ordinary retry path (``ledger_queries.open_entries``) finishes it.
     """
     from app.db.session_utils import session_scope
 
     current = now or datetime.now(UTC)
     with session_scope() as db:
-        due_ids = [int(e.id) for e in ledger.due_grace_entries(db, limit=limit, now=current)]
+        due_ids = [
+            int(e.id) for e in ledger_queries.due_grace_entries(db, limit=limit, now=current)
+        ]
     executed = failures = 0
     for entry_id in due_ids:
         try:

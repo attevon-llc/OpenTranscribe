@@ -8,7 +8,7 @@ from app.models.erasure import ErasureLedgerEntry
 from app.services.erasure_receipt import flow
 from app.services.erasure_receipt.receipt import ReceiptData
 from app.services.erasure_receipt.types import ErasureScope
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
 
 _VERIFIED = ReceiptData(outcome="verified", deleted={"pg.media_file": 1})
 

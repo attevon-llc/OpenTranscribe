@@ -60,7 +60,7 @@ _APP = pathlib.Path(__file__).resolve().parents[2] / "app"
 #:     false positive the AST cannot tell apart from an admin-on-another-account call
 #:     that is missing it.
 #:   - ``ADMIN_USER_DELETE`` is EXCLUDED: `gdpr_erasure_service.py` and
-#:     `erasure_ledger_service.py` disagree on which of `user_id` vs `details` holds
+#:     `privacy/ledger.py` disagree on which of `user_id` vs `details` holds
 #:     the actor vs the subject across three call sites — the EXACT pre-#443 bug this
 #:     test exists to catch, reproduced. Their own comments acknowledge the tension
 #:     ("Whatever #443 settles on, these three must move together") without

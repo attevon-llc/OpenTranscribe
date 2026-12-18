@@ -14,8 +14,8 @@ from datetime import timedelta
 import pytest
 
 from app.models.organization import Organization
-from app.services.privacy import erasure_ledger_service as ledger
 from app.services.privacy import gdpr_erasure_service
+from app.services.privacy import ledger
 from app.services.privacy import scheduled_erasure_service as executor
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)

@@ -12,6 +12,8 @@ from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from _audit_report import print_category_table
+
 from audit_tests.allowlist import (
     ALLOWLIST_NAME,
     BACKLOG_PREFIX,
@@ -108,33 +110,6 @@ def _print_json(
     )
 
 
-def _print_category_table(
-    args: argparse.Namespace,
-    findings: list[Finding],
-    unallowed: list[Finding],
-    backlog: list[Finding],
-    accepted: int,
-) -> None:
-    counts = Counter(f.category for f in findings)
-    backlog_counts = Counter(f.category for f in backlog)
-    print(
-        f'\n\033[1m{args.root}\033[0m — {len(findings)} findings: '
-        f'{len(unallowed)} open, {len(backlog)} backlog, {accepted} accepted\n'
-    )
-    for category in CATEGORIES:
-        hits = [f for f in unallowed if f.category == category]
-        total = counts.get(category, 0)
-        colour = '\033[31m' if hits else '\033[32m'
-        deferred = backlog_counts.get(category, 0)
-        suffix = f', {deferred} backlog' if deferred else ''
-        print(f'  {colour}{category:22s}\033[0m {len(hits):4d} open  ({total} total{suffix})')
-        if args.list or len(hits) <= 5:
-            for f in hits[: (None if args.list else 5)]:
-                print(f'      {f.path}:{f.line} {f.test} — {f.detail}')
-        elif hits:
-            print(f'      … {len(hits)} findings (--list)')
-
-
 def _print_warnings(
     args: argparse.Namespace,
     unallowed: list[Finding],
@@ -220,7 +195,9 @@ def main(description: str) -> int:
         _print_json(findings, unallowed, backlog, accepted, stale, selftest_failures)
         return 1 if failed else 0
 
-    _print_category_table(args, findings, unallowed, backlog, accepted)
+    print_category_table(
+        args, findings, unallowed, backlog, accepted, CATEGORIES, 22, lambda f: f.test
+    )
     _print_warnings(args, unallowed, backlog, stale, selftest_failures)
     if failed:
         return 1

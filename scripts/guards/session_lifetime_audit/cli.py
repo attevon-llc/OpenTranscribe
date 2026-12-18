@@ -8,6 +8,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from _audit_report import print_category_table
+
 from session_lifetime_audit.allowlist import (
     ALLOWLIST_PATH,
     BACKLOG_PREFIX,
@@ -59,33 +61,6 @@ def _print_json(
             indent=2,
         )
     )
-
-
-def _print_category_table(
-    args: argparse.Namespace,
-    findings: list[Finding],
-    unallowed: list[Finding],
-    backlog: list[Finding],
-    accepted: int,
-) -> None:
-    counts = Counter(f.category for f in findings)
-    backlog_counts = Counter(f.category for f in backlog)
-    print(
-        f'\n\033[1m{args.root}\033[0m — {len(findings)} findings: '
-        f'{len(unallowed)} open, {len(backlog)} backlog, {accepted} accepted\n'
-    )
-    for category in CATEGORIES:
-        hits = [f for f in unallowed if f.category == category]
-        total = counts.get(category, 0)
-        colour = '\033[31m' if hits else '\033[32m'
-        deferred = backlog_counts.get(category, 0)
-        suffix = f', {deferred} backlog' if deferred else ''
-        print(f'  {colour}{category:26s}\033[0m {len(hits):4d} open  ({total} total{suffix})')
-        if args.list or len(hits) <= 5:
-            for f in hits[: (None if args.list else 5)]:
-                print(f'      {f.path}:{f.line} {f.scope} — {f.detail}')
-        elif hits:
-            print(f'      … {len(hits)} findings (--list)')
 
 
 def _print_warnings(
@@ -169,7 +144,9 @@ def main(description: str) -> int:
         _print_json(findings, unallowed, backlog, accepted, stale, unreasoned, selftest_failures)
         return 1 if failed else 0
 
-    _print_category_table(args, findings, unallowed, backlog, accepted)
+    print_category_table(
+        args, findings, unallowed, backlog, accepted, CATEGORIES, 26, lambda f: f.scope
+    )
     _print_warnings(unallowed, backlog, stale, unreasoned, selftest_failures)
     if failed:
         return 1

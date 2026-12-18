@@ -10,6 +10,7 @@
 # Values prefixed with `$` are interpolated from the container environment
 # (set in deploy/compose/services/docker-compose.monitoring.yml from the stack's .env).
 
+---
 apiVersion: 1
 
 datasources:

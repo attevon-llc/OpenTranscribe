@@ -21,6 +21,7 @@
 #                             card the installer wrote, else 1; as in deploy/compose/docker-compose.engine-gpu.yml). With --gpu-scale the panel reports
 #                             every engine's card instead (deploy/compose/docker-compose.engine-scale.yml).
 
+---
 services:
   celery-cpu-worker:
     # nvidia-smi for the stats collector, and nothing else: the `utility` driver capability

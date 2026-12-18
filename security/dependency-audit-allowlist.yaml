@@ -14,4 +14,5 @@
 #     package: some-package
 #     reason: Only reachable from the dev server; Docusaurus 3.x has no release that avoids it.
 #     expires: 2027-03-01
+---
 entries: []

@@ -238,11 +238,15 @@ const config: Config = {
         src: 'img/logo.png',
       },
       items: [
+        { type: 'docSidebar', sidebarId: 'useSidebar', position: 'left', label: 'Use' },
+        { type: 'docSidebar', sidebarId: 'adminSidebar', position: 'left', label: 'Administer' },
         {
-          to: `${docsPrefix}/getting-started/introduction`,
+          type: 'docSidebar',
+          sidebarId: 'deploySidebar',
           position: 'left',
-          label: 'Docs',
+          label: 'Deploy and integrate',
         },
+        { type: 'docSidebar', sidebarId: 'developSidebar', position: 'left', label: 'Develop' },
         { to: '/architecture', label: 'Architecture', position: 'left' },
         { to: '/roadmap', label: 'Roadmap', position: 'left' },
         { to: '/blog', label: 'Blog', position: 'left' },

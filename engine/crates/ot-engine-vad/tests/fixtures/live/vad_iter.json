@@ -12,7 +12,7 @@
  },
  "generator": {
   "path": "scripts/bench/live_goldens/gen_vad_iter.py",
-  "sha256": "7d0b0ea7939a8713c1ecb53c5c4264aad1c94e6af74c7e243520372ae097d6b1"
+  "sha256": "3701f3cc95ae254c9bf1cd425d692be65e6d03ce37432ac357415980784e7744"
  },
  "versions": {
   "python": "3.12",

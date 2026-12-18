@@ -2,7 +2,7 @@
  "references": {},
  "generator": {
   "path": "scripts/bench/live_goldens/gen_archive_keys.py",
-  "sha256": "8c94ca226874aba4c26eac71ef5ddb97de65a84c4cee4492263d44a880e2be5a"
+  "sha256": "004fcde400dd7c0a2c91bbb223a79f46a64ef07d4b2e377d4e3454d48378c842"
  },
  "versions": {
   "python": "3.12"

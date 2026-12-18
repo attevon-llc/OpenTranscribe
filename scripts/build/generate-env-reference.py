@@ -108,18 +108,23 @@ def compose_names() -> dict[str, str | None]:
 
 
 def backend_env_reads() -> dict[str, str | None]:
-    """Names ``backend/app`` reads straight from the environment, with a literal default."""
-    found: dict[str, str | None] = {}
+    """Names ``backend/app`` reads straight from the environment, with a literal default.
+
+    A default is shown only when every code read of the name passes the same literal; prose
+    (comments, and docstring lines quoting a call in double backticks) is not a read.
+    """
+    found: dict[str, set[str | None]] = {}
     for path in sorted((BACKEND / 'app').rglob('*.py')):
         text = path.read_text(encoding='utf-8')
         for name in _PY_ENV_CONST.findall(text):
-            found.setdefault(name, None)
-        for name, arg in _PY_READ.findall(text):
-            arg = arg.strip()
-            default = arg.strip('"\'') if _LITERAL.match(arg) else None
-            if found.get(name) is None:
-                found[name] = default
-    return found
+            found.setdefault(name, set())
+        for line in text.splitlines():
+            if line.lstrip().startswith('#') or '``' in line:
+                continue
+            for name, arg in _PY_READ.findall(line):
+                arg = arg.strip()
+                found.setdefault(name, set()).add(arg.strip('"\'') if _LITERAL.match(arg) else None)
+    return {n: next(iter(v)) if len(v) == 1 else None for n, v in found.items()}
 
 
 def shell_text() -> str:

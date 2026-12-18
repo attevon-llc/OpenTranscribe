@@ -295,8 +295,7 @@ detect_hardware_acceleration() {
     # CPU-only on request: probe nothing GPU-related, because on the hosts this exists
     # for even asking Docker or nvidia-smi gives a misleading "GPU available" answer.
     # What keeps later starts off the GPU is FORCE_CPU_MODE=true, written to .env from
-    # FORCE_CPU and read by opentranscribe.sh's force_cpu_mode_requested; USE_GPU in
-    # .env is not consulted when the compose overlays are chosen.
+    # FORCE_CPU and read by opentranscribe.sh's force_cpu_mode_requested.
     if cpu_forced; then
         echo "✓ CPU-only mode requested (--cpu or OPENTRANSCRIBE_FORCE_CPU)"
         echo "  Skipping GPU detection"
@@ -347,7 +346,7 @@ detect_hardware_acceleration() {
 # WHY THIS MATTERS MORE HERE THAN ANYWHERE ELSE IN THE REPO. In the dev stack the
 # same inversion is transient — the next `./opentr.sh start dev` re-probes and gets
 # it right. Here the verdict is PERSISTED: configure_environment() writes
-# DETECTED_DEVICE and USE_NVIDIA_RUNTIME into the user's .env, and
+# DETECTED_DEVICE into the user's .env, and
 # nothing ever re-detects. One unlucky probe therefore pins a real GPU host to CPU
 # permanently, with no symptom other than "this is slow" and no way back short of
 # hand-editing .env. Capturing into a variable first means there is no pipe to break.
@@ -413,8 +412,8 @@ docker_runtime_undetermined() {
     # ⚠️ COULD NOT DETERMINE. This branch must NEVER reach fallback_to_cpu().
     #
     # Every other decision this installer makes can be re-run; this one is
-    # written to the user's .env by configure_environment() (DETECTED_DEVICE,
-    # USE_NVIDIA_RUNTIME) and is never re-detected. Persisting a
+    # written to the user's .env by configure_environment() (DETECTED_DEVICE)
+    # and is never re-detected. Persisting a
     # *guess* is the actual harm: it silently converts "docker was busy for a
     # moment" into "this deployment is CPU-only forever", on a host the user
     # bought a GPU for. Refusing costs one re-run; guessing costs a permanently
@@ -1331,21 +1330,11 @@ _create_initial_env() {
 # Write (or re-write) hardware-detected values to .env.
 # Safe to call on both fresh installs and re-runs.
 _write_hardware_settings() {
-    case "$DETECTED_DEVICE" in
-        "cuda")
-            _upsert_env USE_GPU true
-            _upsert_env GPU_DEVICE_ID "${GPU_DEVICE_ID:-0}"
-            ;;
-        "mps")
-            _upsert_env USE_GPU false
-            ;;
-        "cpu")
-            _upsert_env USE_GPU false
-            ;;
-    esac
+    if [[ "$DETECTED_DEVICE" == "cuda" ]]; then
+        _upsert_env GPU_DEVICE_ID "${GPU_DEVICE_ID:-0}"
+    fi
 
     _upsert_env "DETECTED_DEVICE" "${DETECTED_DEVICE}"
-    _upsert_env "USE_NVIDIA_RUNTIME" "${USE_GPU_RUNTIME}"
     # Stored so that opentranscribe.sh honours a --cpu install on every later start or
     # restart: when FORCE_CPU_MODE is "true" it loads no GPU overlay, even on a host whose
     # Docker has the nvidia runtime.

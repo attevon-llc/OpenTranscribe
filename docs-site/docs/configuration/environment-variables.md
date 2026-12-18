@@ -4,9 +4,12 @@
 
 # Environment Variables
 
-Deployment variables for the `.env` file in your installation directory. **`.env.example` is the
-complete, commented list**; this page explains the variables that need judgement. Authentication
-methods, NGINX, password policy and mail each have their own page and are linked, not repeated.
+Deployment variables for the `.env` file in your installation directory. **`.env.example` holds
+only the basic set** (secrets, ports, the first administrator, hardware). [Every
+variable](#reference-every-variable), with its default, tier and reader, is in the generated table
+at the end of this page; the sections above it explain the variables that need judgement.
+Authentication methods, NGINX, password policy and mail each have their own page and are linked,
+not repeated.
 
 ## Where settings live
 
@@ -449,7 +452,6 @@ the deployment:
 ## GPU Configuration
 
 ```bash
-USE_GPU=auto  # or: true, false
 GPU_DEVICE_ID=0  # Which GPU (0, 1, 2, etc.)
 FORCE_CPU_MODE=false  # true keeps a GPU host on the CPU path
 ```
@@ -457,8 +459,8 @@ FORCE_CPU_MODE=false  # true keeps a GPU host on the CPU path
 Precision, batch size and device placement are not settings: the engine reads the card it opens
 and picks them (see [Engine](../operations/engine-preview.md)). `TORCH_DEVICE`, `COMPUTE_TYPE`,
 `BATCH_SIZE`, `GPU_DEFAULT_BATCH_SIZE`, `WHISPER_COMPUTE_TYPE` and `ENABLE_VRAM_PROFILING` were
-read only by the Python ML paths that v0.7.0 removed; an old `.env` may still carry them, and they
-do nothing.
+read only by the Python ML paths that v0.7.0 removed, and older installers wrote `USE_GPU` and
+`USE_NVIDIA_RUNTIME`, which nothing reads; an old `.env` may still carry them, and they do nothing.
 
 ## GPU Concurrent Processing
 
@@ -1217,7 +1219,7 @@ Quality options include video resolution selection (best, 4K, 1440p, 1080p, 720p
 
 ## Reference: every variable
 
-687 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
+684 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
 
 ### Basic: in `.env.example`
 
@@ -1320,7 +1322,7 @@ Set these at install. The installer writes them.
 | `DOCS_PORT` | `5183` | compose |
 | `DOWNLOAD_CONCURRENCY` | `5` | compose |
 | `DOWNLOAD_MAX_TASKS` | `10` | compose |
-| `DO_NOT_TRACK` | `True` | backend, compose |
+| `DO_NOT_TRACK` | `1` | backend, compose |
 | `EMBEDDINGS_A_MODEL_ID` | `sentence-transformers/all-MiniLM-L6-v2` | compose |
 | `EMBEDDINGS_A_PORT` | `5191` | compose |
 | `EMBEDDINGS_A_REVISION` | `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` | compose |
@@ -1337,7 +1339,6 @@ Set these at install. The installer writes them.
 | `EMBEDDINGS_TOKENIZATION_WORKERS` | `2` | compose |
 | `ENABLE_API_DOCS` | `False` | backend |
 | `ENABLE_OVERLAP_DETECTION` | `True` | backend |
-| `ENABLE_VRAM_PROFILING` |  | none found |
 | `ENCRYPTION_KEY` | `this_should_be_changed_in_production_for_api_key_encryption` | backend, scripts |
 | `ENGINE_BUILD_JOBS` |  | compose |
 | `ENGINE_GPU_B_OPERATOR_FILE` | `./engine/config/slots/ot-engine-b.toml` | compose |
@@ -1346,8 +1347,8 @@ Set these at install. The installer writes them.
 | `ENGINE_MODELS_DIR` | `${MODEL_CACHE_DIR:-./models` | compose, scripts |
 | `ENGINE_RESERVED_EXTERNAL_MB` |  | scripts |
 | `ENGINE_SHARED_MODELS_DIR` | `${MODEL_CACHE_DIR:-./models` | compose, scripts |
-| `ENGINE_SHARED_VOLUME_ENABLED` | `True` | backend |
-| `ENGINE_SHARED_VOLUME_PATH` | `/tmp` | backend |
+| `ENGINE_SHARED_VOLUME_ENABLED` |  | backend |
+| `ENGINE_SHARED_VOLUME_PATH` |  | backend |
 | `ENGINE_TARGET_CACHE_ID` | `engine-target-${PWD` | compose |
 | `ENVIRONMENT` | `production` | backend, scripts |
 | `EXTERNAL_SESSION_ABSOLUTE_TIMEOUT_ENFORCED` | `True` | backend |
@@ -1388,7 +1389,7 @@ Set these at install. The installer writes them.
 | `GROQ_BASE_URL` | `https://api.groq.com/openai/v1` | backend |
 | `GROQ_MODEL_NAME` | `openai/gpt-oss-120b` | backend |
 | `HF_HUB_DISABLE_TELEMETRY` | `1` | compose |
-| `HF_HUB_OFFLINE` | `True` | backend |
+| `HF_HUB_OFFLINE` |  | backend |
 | `HUGGINGFACE_TOKEN` |  | compose |
 | `INITIAL_ADMIN_EMAIL` | `admin@example.com` | backend |
 | `INITIAL_ADMIN_PASSWORD` |  | backend |
@@ -1514,8 +1515,8 @@ Set these at install. The installer writes them.
 | `OPENSEARCH_USER` |  | backend |
 | `OPENSEARCH_USE_TLS` | `False` | backend, compose |
 | `OPENSEARCH_VERIFY_CERTS` | `False` | backend |
-| `OPENTRANSCRIBE_DEMO_MODE` | `True` | backend |
-| `OPENTRANSCRIBE_TELEMETRY` | `False` | backend |
+| `OPENTRANSCRIBE_DEMO_MODE` |  | backend |
+| `OPENTRANSCRIBE_TELEMETRY` |  | backend |
 | `OPENTRANSCRIBE_TELEMETRY_ENDPOINT` |  | backend |
 | `OPENTRANSCRIBE_TELEMETRY_PROJECT_KEY` |  | backend |
 | `OTEL_BSP_MAX_QUEUE_SIZE` |  | [OpenTelemetry SDK](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/) |
@@ -1920,8 +1921,6 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `TEMP_DIR` |  | backend |
 | `TESTING` |  | backend |
 | `TEST_BCRYPT_ROUNDS` |  | backend |
-| `USE_GPU` |  | scripts |
-| `USE_NVIDIA_RUNTIME` |  | scripts |
 | `VITE_SENTRY_DSN` |  | frontend |
 | `VITE_SENTRY_ENVIRONMENT` |  | frontend |
 | `VITE_SENTRY_TRACES_SAMPLE_RATE` |  | frontend |

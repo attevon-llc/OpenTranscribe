@@ -34,7 +34,7 @@ import yaml
 
 # The main dispatcher of opentranscribe.sh: `case "${1:-help}" in` ... first column-0 `esac`.
 _DISPATCH_OPEN = re.compile(r'^case "\$\{1:-help\}" in\s*$')
-_ARM = re.compile(r'^ {4}([A-Za-z-][A-Za-z0-9|_-]*)\)')
+_ARM = re.compile(r'^ {4}([A-Za-z-][A-Za-z0-9|_ -]*)\)')
 # A case pattern made only of flags: `--yes|-y)`, `--version)`.
 _FLAG_PATTERN = re.compile(r'^\s*((?:-{1,2}[A-Za-z0-9][A-Za-z0-9-]*(?:=\*)?\s*\|?\s*)+)\)')
 _FLAG = re.compile(r'-{1,2}[A-Za-z][A-Za-z0-9-]*')
@@ -74,7 +74,7 @@ def manager_surface(manager: str, common: str = '') -> set[str]:
             break
         arm = _ARM.match(line)
         if arm:
-            for name in arm.group(1).split('|'):
+            for name in (part.strip() for part in arm.group(1).split('|')):
                 kind = 'flag' if name.startswith('-') else 'subcommand'
                 entries.add(f'c2.{kind} {name}')
     for text in (manager, common):

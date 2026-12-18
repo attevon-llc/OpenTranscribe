@@ -389,7 +389,7 @@ def test_opentr_sh_is_not_shipped_and_the_shipped_script_covers_it():
     )
 
     manager_source = MANAGER.read_text()
-    assert re.search(r"^\s*backup\|restore\)", manager_source, re.MULTILINE), (
+    assert re.search(r"^\s*backup\s*\|\s*restore\)", manager_source, re.MULTILINE), (
         "opentranscribe.sh has no backup|restore dispatch arm — with opentr.sh deliberately "
         "unshipped, this is the ONLY production backup/restore path (issue #613)"
     )

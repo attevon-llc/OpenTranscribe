@@ -277,7 +277,7 @@ A flapping backend and similar stack faults mimic a flaky test (the runner only 
 ## Gotchas
 
 - **How fixture plugins load** (the pytest 9.1 conftest-visibility workaround, why `tests/` has
-  no `__init__.py`, and per-run values from `tests.run_identity`): `fixtures/CLAUDE.md`.
+  no `__init__.py`, and per-run values from `tests.fixtures.run_identity`): `fixtures/CLAUDE.md`.
 - **Many endpoints `db.close()` the request session** before slow work (`rg 'db\.close\(\)'
   app/api`); `client` shares `db_session`, so held ORM rows detach. Capture ids before the
   request, or re-read with `db_session.get(Model, id, populate_existing=True)`.

@@ -199,7 +199,7 @@ def test_example_endpoint(client, user_token_headers):
 ```python
 import pytest
 
-from tests.env_gate import gate_enabled
+from tests.fixtures.env_gate import gate_enabled
 
 pytestmark = pytest.mark.skipif(
     not gate_enabled("RUN_FEATURE_TESTS"),

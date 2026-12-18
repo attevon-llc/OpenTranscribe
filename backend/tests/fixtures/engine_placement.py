@@ -1,6 +1,6 @@
 """Which PCI card does the engine hold memory on, as the card's own bus id.
 
-Imported as ``from tests.engine_placement import ...``; not named ``test_*``, so never collected.
+Imported as ``from tests.fixtures.engine_placement import ...``; not named ``test_*``, so never collected.
 
 ``nvidia-smi``'s ``index`` is relative to the process that asks: the gate runs inside a container
 that was given ONE card, where that card is index 0 whatever its place on the host. A check that

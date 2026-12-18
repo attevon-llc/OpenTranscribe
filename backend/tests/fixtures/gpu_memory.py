@@ -1,6 +1,6 @@
 """NVML memory accounting that survives a GPU shared with other processes.
 
-Imported as ``from tests.gpu_memory import ...`` — ``backend/`` is on ``sys.path`` via the
+Imported as ``from tests.fixtures.gpu_memory import ...`` — ``backend/`` is on ``sys.path`` via the
 root conftest, and this file is not named ``test_*`` so pytest never collects it.
 
 WHY THIS EXISTS

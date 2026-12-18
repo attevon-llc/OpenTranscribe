@@ -207,7 +207,7 @@ it cannot be sent, and it cannot reach the kNN reads. The Postgres post-filter
   module globals, each behind its module's `_state_lock`. The infra cache needs **no** reset after
   an index recreation (the index stays present and pipelines are cluster-level). Tests that
   repoint index names or stub the existence checks clear it with
-  `tests.helpers.reset_search_infrastructure_state()`; `hybrid_search_service.reset_neural_search_state()`
+  `tests.fixtures.helpers.reset_search_infrastructure_state()`; `hybrid_search_service.reset_neural_search_state()`
   still applies to the availability cache (neural-failure TTL is only 30 s, success 120 s).
   **The infra cache holds a SET of verified pipeline ids**, not a flag — see below.
 - `SEARCH_RRF_RANK_CONSTANT` defaults to **30** — grep the symbol in `core/config.py`; a line

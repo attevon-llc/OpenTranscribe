@@ -121,7 +121,7 @@ count grows with rows.
 Statement counts that must not grow with rows use `backend/tests/fixtures/query_budget.py`:
 
 ```python
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 def call(size):
     seed_tasks(db_session, user, size)

@@ -40,7 +40,7 @@ from tests.fixtures.state_resets import reset_tenancy_mode_cache
 GRANT_HEADER = "X-Support-Access-Grant"
 #: Random per process: these accounts exist only inside a rolled-back transaction, and a
 #: literal credential in the tree is something secret scanners rightly flag. Drawn from
-#: ``tests.run_identity`` so the plugin and a ``tests.fixtures.support_world`` import agree.
+#: ``tests.fixtures.run_identity`` so the plugin and a ``tests.fixtures.support_world`` import agree.
 PASSWORD = RUN_TOKEN
 
 

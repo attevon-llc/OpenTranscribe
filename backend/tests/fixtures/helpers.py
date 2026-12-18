@@ -1,7 +1,7 @@
 """Shared assertion helpers.
 
 Available to every suite without an import dance: ``tests/`` is on ``sys.path`` (the root
-conftest puts ``backend/`` there), so ``from tests.helpers import does_not_raise`` works from
+conftest puts ``backend/`` there), so ``from tests.fixtures.helpers import does_not_raise`` works from
 any test module.
 """
 

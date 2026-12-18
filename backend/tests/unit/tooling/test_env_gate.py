@@ -1,4 +1,4 @@
-"""``tests.env_gate`` — the shared ``RUN_*`` opt-in gate parser.
+"""``tests.fixtures.env_gate`` — the shared ``RUN_*`` opt-in gate parser.
 
 Every live ``RUN_*`` skipif in this repo used to spell its own
 ``os.environ.get(VAR, "").lower() != "true"`` check, which had two bugs: only the literal

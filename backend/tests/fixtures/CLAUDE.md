@@ -29,7 +29,7 @@ Moved intact from `backend/tests/CLAUDE.md` "Gotchas".
   same reason `--import-mode=importlib` is unusable here.
 - **A fixture plugin is loaded twice** (`fixtures.<module>` by conftest, `tests.fixtures.<module>`
   by tests), so a top-level random value differs between the copies. Draw per-run values from
-  `tests.run_identity.RUN_TOKEN` (enforced by `unit/tooling/test_fixture_plugins_share_run_state.py`).
+  `tests.fixtures.run_identity.RUN_TOKEN` (enforced by `unit/tooling/test_fixture_plugins_share_run_state.py`).
   The exception is `seed_cache`, loaded as `tests.fixtures.seed_cache` (the name plan modules
   import `Seed` from): `seeded_db` checks `isinstance(PLAN_SEED, Seed)`, which a second module
   object fails, so `fixtures.seed_cache` is refused at import (wave Dec-13: 109 setup errors).

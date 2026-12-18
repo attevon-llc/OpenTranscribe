@@ -39,8 +39,8 @@ Two rules hold everywhere:
 
 The hooks are tiered. The commit stage is the fast edit loop; the push stage carries the whole-tree
 jobs. CI runs **both** tiers (`pre-commit.yml`), except the Rust gates of `engine/`, which `engine.yml`
-runs through the same `scripts/engine-cargo-hook.sh` arms (`backend/tests/unit/test_engine_gates_wired.py`
-fails when a hook and its CI step drift apart). `scripts/lane-check.sh` runs the fast Python and
+runs through the same `scripts/engine/engine-cargo-hook.sh` arms (`backend/tests/unit/test_engine_gates_wired.py`
+fails when a hook and its CI step drift apart). `scripts/dev/lane-check.sh` runs the fast Python and
 frontend guards in one command; the guards that need a toolchain pre-commit provisions (buf, markdownlint,
 cargo) are run by their hooks.
 
@@ -93,7 +93,7 @@ services, requests and responses were renamed to the STANDARD names (`JobsServic
 not used: they hide the next finding of the same rule too.
 
 The wire contract is first published with v0.7.0, so a rename made before then is not a compatibility
-concern. `scripts/buf-breaking.sh` therefore compares the proto with its merge base only once a release
+concern. `scripts/guards/buf-breaking.sh` therefore compares the proto with its merge base only once a release
 tag carries `engine/proto`; before that it reports that and passes. The base is `$BUF_BREAKING_BASE`
 (which also skips that check), else `origin/$GITHUB_BASE_REF` on a pull request, else the branch upstream,
 else `origin/master`.
@@ -148,7 +148,7 @@ code, never in a baseline (a baseline freezes what existed when the gate arrived
     message can trip another clippy lint there, and that list is where it is acknowledged.
   - Never run a fixer over `engine/kernels/`; `cargo xtask kernels check` hashes those sources.
 - **Protobuf.** New services and messages follow the buf naming rules (`FooService`, `FooRequest` and
-  `FooResponse`, one response type per RPC); the baseline is empty and stays so. Regenerate the stubs with `scripts/gen-engine-proto.sh`.
+  `FooResponse`, one response type per RPC); the baseline is empty and stays so. Regenerate the stubs with `scripts/build/gen-engine-proto.sh`.
 - **Shell.** `shfmt -i 4 -ci -w <file>` after quoting any hyphenated `[key-with-dash]=` array key, then
   compare the `[...]=` keys before and after.
 - **Python scripts.** Every public function, class and module needs a Google docstring: a summary line

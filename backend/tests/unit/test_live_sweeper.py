@@ -1,5 +1,5 @@
 """The live-session sweeper against Postgres (issue #69). Run with
-``scripts/run-backend-tests.sh --throwaway-db``.
+``scripts/test/run-backend-tests.sh --throwaway-db``.
 
 The object store and the file destroy are recorders (their own suites cover them); the rows, the
 claims, the draft and the hand-off are real.

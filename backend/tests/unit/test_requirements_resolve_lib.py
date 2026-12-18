@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 
 import requirements_resolve as rr
 
-SCRIPT = ROOT / "scripts" / "check-requirements-resolve.py"
+SCRIPT = ROOT / "scripts" / "guards" / "check-requirements-resolve.py"
 
 
 def _load_script() -> ModuleType:

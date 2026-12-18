@@ -1,4 +1,4 @@
-"""``scripts/nemo-parity-refs.sh`` argument handling and command construction.
+"""``scripts/engine/nemo-parity-refs.sh`` argument handling and command construction.
 
 The dumps themselves need a GPU and several GB of NeMo, so what is pinned here is the part that
 decides which card the container gets, which image it runs and where the dumpers find their
@@ -19,7 +19,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = ROOT / "scripts" / "nemo-parity-refs.sh"
+SCRIPT = ROOT / "scripts" / "engine" / "nemo-parity-refs.sh"
 MANIFEST = ROOT / "scripts" / "lib" / "librispeech_manifest.py"
 DIGEST = "sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58"
 

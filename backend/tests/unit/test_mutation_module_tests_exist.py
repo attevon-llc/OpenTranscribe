@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]
-_SCRIPT = _ROOT / "scripts" / "run-mutation-tests.sh"
+_SCRIPT = _ROOT / "scripts" / "test" / "run-mutation-tests.sh"
 
 
 def _module_tests(text: str) -> dict[str, list[str]]:

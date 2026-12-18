@@ -20,7 +20,6 @@ export const MAX_RECONNECT_DELAY_MS = 30000;
  * is uniformly distributed in `[base/2, base)`, which keeps a guaranteed
  * minimum wait (unlike full jitter, which can return ~0 ms and hammer a server
  * that is still starting) while decorrelating clients from each other.
- *
  * @param attempt - 1-based attempt number. Values below 1 are clamped to 1.
  * @param random - Injectable uniform source in `[0, 1)`; defaults to `Math.random`.
  *                 Tests pass a deterministic value.

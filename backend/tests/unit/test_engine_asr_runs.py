@@ -1,4 +1,4 @@
-"""``scripts/engine-asr-runs.py``: the retry and scoring glue of the AMI-dev ASR driver.
+"""``scripts/bench/engine-asr-runs.py``: the retry and scoring glue of the AMI-dev ASR driver.
 
 The engine run itself needs a GPU, so it is a wave run. What this file pins is the glue that
 decides what a measurement says: how a busy engine is retried (bounded, like the product), what a
@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "engine-asr-runs.py"
+_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "engine-asr-runs.py"
 _spec = importlib.util.spec_from_file_location("engine_asr_runs", _SCRIPT)
 assert _spec is not None and _spec.loader is not None
 runs = importlib.util.module_from_spec(_spec)
@@ -264,7 +264,7 @@ def test_words_timed_counts_only_words_with_a_start_and_an_end_in_order(tmp_path
 def test_score_command_asks_for_the_whisper_normaliser_and_the_subset(tmp_path: Path) -> None:
     cmd = runs.score_command(tmp_path / "run", Path("/refs"), ["ES2011a", "IS1008b"], "py")
     assert cmd[0] == "py"
-    assert cmd[1].endswith("scripts/score_asr_parity.py")
+    assert cmd[1].endswith("scripts/bench/score_asr_parity.py")
     flags = dict(zip(cmd[2::2], cmd[3::2], strict=False))
     assert flags["--normalizer"] == "whisper"
     assert flags["--hyp"] == str(tmp_path / "run" / "hyp")

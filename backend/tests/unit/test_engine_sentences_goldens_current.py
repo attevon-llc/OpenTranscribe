@@ -1,7 +1,7 @@
 """The engine's sentence-splitting goldens still equal what NLTK produces.
 
 ``engine/crates/ot-engine-text/tests/sentences_goldens.rs`` holds ``Text.Sentences`` equal to the
-file ``scripts/engine_fixtures/gen_sentence_goldens.py`` writes from NLTK itself
+file ``scripts/engine/fixtures/gen_sentence_goldens.py`` writes from NLTK itself
 (``tests/fixtures/engine_sentences/sentences.json``). A change to the cases, the generator's
 policy or the NLTK pin must regenerate that file, or the Rust test would hold the engine to a
 stale oracle.
@@ -18,7 +18,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
-GENERATOR = REPO / "scripts" / "engine_fixtures" / "gen_sentence_goldens.py"
+GENERATOR = REPO / "scripts" / "engine" / "fixtures" / "gen_sentence_goldens.py"
 TIMEOUT_S = 300
 
 

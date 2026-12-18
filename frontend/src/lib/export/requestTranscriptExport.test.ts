@@ -4,6 +4,7 @@ const get = vi.fn();
 vi.mock('$lib/axios', () => ({ default: { get: (...args: unknown[]) => get(...args) } }));
 
 import { requestTranscriptExport } from './requestTranscriptExport';
+import { defined } from '$testMocks/defined';
 
 const LABELS = {
   speaker_default_label: 'Speaker',
@@ -31,7 +32,7 @@ describe('requestTranscriptExport (issues #673, #821)', () => {
   it('omits `redact` entirely unless the reader has revealed the original', async () => {
     await requestTranscriptExport({ fileUuid: 'file-uuid', format: 'txt', labels: LABELS });
 
-    const params = (get.mock.calls[0][1] as { params: Record<string, unknown> }).params;
+    const params = (defined(get.mock.calls[0])[1] as { params: Record<string, unknown> }).params;
     expect('redact' in params).toBe(false);
   });
 
@@ -43,7 +44,7 @@ describe('requestTranscriptExport (issues #673, #821)', () => {
       showOriginal: true,
     });
 
-    const params = (get.mock.calls[0][1] as { params: Record<string, unknown> }).params;
+    const params = (defined(get.mock.calls[0])[1] as { params: Record<string, unknown> }).params;
     // The SERVER still refuses this under export_locked — see
     // files/transcript_export._resolve_export_redaction. Sending it is a request, not a
     // decision, which is the whole difference between this and a client-side serializer.
@@ -53,14 +54,14 @@ describe('requestTranscriptExport (issues #673, #821)', () => {
   it('forwards the resolved i18n labels, keeping the backend translation-free', async () => {
     await requestTranscriptExport({ fileUuid: 'file-uuid', format: 'csv', labels: LABELS });
 
-    const params = (get.mock.calls[0][1] as { params: Record<string, unknown> }).params;
+    const params = (defined(get.mock.calls[0])[1] as { params: Record<string, unknown> }).params;
     expect(params.speaker_default_label).toBe('Speaker');
     expect(params.csv_header_with_comments).toBe('Start,End,Speaker,Text,Comment');
   });
 
   it('forwards the TXT timestamp/speaker toggles, defaulting both on', async () => {
     await requestTranscriptExport({ fileUuid: 'file-uuid', format: 'txt', labels: LABELS });
-    let params = (get.mock.calls[0][1] as { params: Record<string, unknown> }).params;
+    let params = (defined(get.mock.calls[0])[1] as { params: Record<string, unknown> }).params;
     expect(params.include_timestamps).toBe(true);
     expect(params.include_speakers).toBe(true);
 
@@ -72,7 +73,7 @@ describe('requestTranscriptExport (issues #673, #821)', () => {
       includeTimestamps: false,
       includeSpeakers: false,
     });
-    params = (get.mock.calls[0][1] as { params: Record<string, unknown> }).params;
+    params = (defined(get.mock.calls[0])[1] as { params: Record<string, unknown> }).params;
     expect(params.include_timestamps).toBe(false);
     expect(params.include_speakers).toBe(false);
   });
@@ -85,7 +86,7 @@ describe('requestTranscriptExport (issues #673, #821)', () => {
       responseType: 'text',
     });
 
-    expect((get.mock.calls[0][1] as { responseType: string }).responseType).toBe('text');
+    expect((defined(get.mock.calls[0])[1] as { responseType: string }).responseType).toBe('text');
   });
 
   it('returns the server payload and its content type', async () => {

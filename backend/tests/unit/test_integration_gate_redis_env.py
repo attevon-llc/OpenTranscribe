@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-GATE = REPO_ROOT / "scripts" / "run-integration-tests.sh"
+GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 
 
 def _block() -> str:

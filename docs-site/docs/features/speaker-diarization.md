@@ -315,7 +315,7 @@ local diarization at all; see [Lite deployments](#lite-deployments)).
   or `--cpu`, and runs on CPU otherwise. Every launcher creates its internal secret file
   (`./secrets/ot_engine_internal_secret`) before `docker compose up`.
 - **Provisioning the models**: the engine models live in `${MODEL_CACHE_DIR}/engine` (mounted at
-  `/models/engine`). Provision them once with `./scripts/download-models.sh`, or by hand with
+  `/models/engine`). Provision them once with `./scripts/ops/download-models.sh`, or by hand with
   `./opentr.sh engine models pull --set <s>` then `./opentr.sh engine models verify --set <s>`;
   `verify` writes `engine-provision.json`. `./opentr.sh start` warns loudly when it is missing,
   and `./opentr.sh engine healthcheck --ready` exits 0 only once the models are verified and loaded.

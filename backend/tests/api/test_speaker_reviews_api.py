@@ -1,6 +1,6 @@
 """``/api/speaker-reviews`` over HTTP: who sees a review, what they may answer, what it writes.
 
-Real Postgres (``scripts/run-backend-tests.sh --throwaway-db``); the OpenSearch seams the speaker
+Real Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``); the OpenSearch seams the speaker
 cleanup reaches are recorders (``speaker_os_seams``), so an answer runs the real identity and
 cleanup services end to end. The v0.8.0 speaker-embedding cutover design notes.
 """

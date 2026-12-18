@@ -4,7 +4,7 @@
 Why this exists (GH #611): `ac_chat_completion` in `lib/api-client.sh` used to print the
 answer, the citation count, and the error code as three newline-separated "records" on
 stdout, read back with `sed -n '1p'` / `'2p'` / `'3p'`. The mock LLM's answer
-(`scripts/mock-llm-server.py`'s `REPLY_TEMPLATE`) is multi-paragraph markdown — i.e. the
+(`scripts/test/mock-llm-server.py`'s `REPLY_TEMPLATE`) is multi-paragraph markdown — i.e. the
 FIRST record is itself multi-line — so a positional read grabbed the answer's own third
 line and reported it as an `event: error` frame's code. The backend never sent one; see
 the issue for the four independent proofs.

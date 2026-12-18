@@ -15,6 +15,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { fingerprintFile, FingerprintError, SAMPLE_SIZE } from './fileFingerprint';
+import { defined } from '$testMocks/defined';
 
 /**
  * `(i * 31 + 7) % 256` — the pattern the Python vectors below were generated from.
@@ -120,7 +121,7 @@ describe('fingerprintFile', () => {
     const a = pattern(300 * 1024);
     const b = pattern(300 * 1024);
     const bBytes = new Uint8Array(b);
-    bBytes[bBytes.length - 1] ^= 0xff;
+    bBytes[bBytes.length - 1] = defined(bBytes[bBytes.length - 1]) ^ 0xff;
     expect(await fingerprintFile(new Blob([a]))).not.toBe(await fingerprintFile(new Blob([b])));
   });
 
@@ -151,6 +152,6 @@ describe('fingerprintFile', () => {
     await fingerprintFile(unreadable).catch(spy);
 
     expect(spy).toHaveBeenCalledOnce();
-    expect(spy.mock.calls[0][0]).toBeInstanceOf(FingerprintError);
+    expect(defined(spy.mock.calls[0])[0]).toBeInstanceOf(FingerprintError);
   });
 });

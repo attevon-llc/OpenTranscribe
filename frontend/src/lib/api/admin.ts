@@ -103,8 +103,10 @@ export interface LockedAccount {
   first_failed_attempt: string | null;
   last_failed_attempt: string | null;
   admin_unlocked_at: string | null;
-  /** Null when `identifier` resolves to no account — an attacker-supplied
-   * string typed at a login form. Escape as data; never link. */
+  /**
+   * Null when `identifier` resolves to no account — an attacker-supplied
+   * string typed at a login form. Escape as data; never link.
+   */
   user_uuid: string | null;
   full_name: string | null;
   is_active: boolean | null;

@@ -3,13 +3,14 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Button from './Button.svelte';
+import { defined } from '$testMocks/defined';
 
 const css = readFileSync(resolve(__dirname, '../../styles/form-elements.css'), 'utf8');
 
 function rule(selector: string): string {
   const escaped = selector.replace(/[.-]/g, (c) => `\\${c}`);
   const m = css.match(new RegExp(`(?:^|[\\n,]\\s*)${escaped}\\s*(?:,[^{}]*)?\\{([^}]*)\\}`));
-  return m ? m[1] : '';
+  return m ? defined(m[1]) : '';
 }
 
 describe('Button', () => {

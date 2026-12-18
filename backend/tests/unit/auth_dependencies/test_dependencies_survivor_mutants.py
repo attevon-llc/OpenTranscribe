@@ -36,7 +36,7 @@ actual joserfc exception showed the first version's premise about which directio
 gap runs was wrong):
 
 **+4 real, added 2026-08-28.** A from-scratch re-run (the prior log predated the
-completion+source-binding evidence ``scripts/mutation-baselines.tsv``'s header now
+completion+source-binding evidence ``scripts/test/mutation-baselines.tsv``'s header now
 requires, so it counted as NOT MEASURED) found 83 survivors against this row's 79 —
 commit 1b536070 had added ``"trigger": "fixed_date"`` to ``_enforce_account_expiry``'s
 audit ``details`` with no test alongside it. See

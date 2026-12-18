@@ -55,9 +55,9 @@ record gh-cli-available pass
 
 if ! git rev-parse "$VERSION" >/dev/null 2>&1; then
     record tag-exists fail "$VERSION is not tagged in this repo" \
-        "./scripts/release.sh tag $VERSION --yes"
+        "./scripts/release/release.sh tag $VERSION --yes"
     echo -e "${RED}$VERSION is not tagged${NC}" >&2
-    fail_out 1 "\"./scripts/release.sh tag $VERSION --yes\""
+    fail_out 1 "\"./scripts/release/release.sh tag $VERSION --yes\""
 fi
 record tag-exists pass
 
@@ -80,8 +80,8 @@ repos_tsv="$(release_published_repos_or_die)" || list_rc=$?
 if ((list_rc != 0)); then
     record all-images-published not-measured \
         "security-scan.sh list-repos yielded nothing (rc=$list_rc)" \
-        "./scripts/security-scan.sh list-repos"
-    fail_out "$list_rc" '"./scripts/security-scan.sh list-repos"'
+        "./scripts/security/security-scan.sh list-repos"
+    fail_out "$list_rc" '"./scripts/security/security-scan.sh list-repos"'
 fi
 
 missing=()
@@ -97,14 +97,14 @@ if ((repos_seen == 0)); then
     # Non-empty TSV made entirely of blank lines. COULD NOT CHECK, never "all published".
     record all-images-published not-measured "no repo lines to check"
     echo -e "${RED}derived zero repos to check — refusing to publish a release${NC}" >&2
-    fail_out 1 '"./scripts/security-scan.sh list-repos"'
+    fail_out 1 '"./scripts/security/security-scan.sh list-repos"'
 fi
 if [[ ${#missing[@]} -gt 0 ]]; then
     record all-images-published fail "absent from Docker Hub: ${missing[*]}" \
-        "./scripts/release.sh publish $VERSION --yes"
+        "./scripts/release/release.sh publish $VERSION --yes"
     echo -e "${RED}not on Docker Hub — publish before finishing:${NC}" >&2
     printf '  %s\n' "${missing[@]}" >&2
-    fail_out 1 "\"./scripts/release.sh publish $VERSION --yes\""
+    fail_out 1 "\"./scripts/release/release.sh publish $VERSION --yes\""
 fi
 record all-images-published pass
 
@@ -235,11 +235,11 @@ if ((expected_sboms_rc != 0)) || ((${#expected_sboms[@]} == 0)); then
     # Same rule 50-scan.sh's own legs_expected==0 branch applies to the identical question.
     record sbom-per-published-leg not-measured \
         "could not derive the expected SBOM set from docker-build-push.sh list-platforms" \
-        "./scripts/docker-build-push.sh list-platforms"
+        "./scripts/build/docker-build-push.sh list-platforms"
     record sbom-describes-this-version not-measured "no legs to check"
     record asset-checksums not-measured "no assets derived"
     echo -e "${RED}derived zero expected SBOMs — refusing to publish a release with no evidence${NC}" >&2
-    fail_out 1 '"./scripts/docker-build-push.sh list-platforms"'
+    fail_out 1 '"./scripts/build/docker-build-push.sh list-platforms"'
 fi
 
 missing_sboms=()
@@ -256,9 +256,9 @@ done
 if ((${#missing_sboms[@]} > 0)); then
     record sbom-per-published-leg fail \
         "missing in ${scan_dir}: ${missing_sboms[*]}" \
-        "./scripts/release.sh scan $VERSION"
+        "./scripts/release/release.sh scan $VERSION"
     echo -e "${RED}missing SBOM(s) in ${scan_dir}: ${missing_sboms[*]}${NC}" >&2
-    fail_out 1 "\"./scripts/release.sh scan $VERSION\""
+    fail_out 1 "\"./scripts/release/release.sh scan $VERSION\""
 fi
 record sbom-per-published-leg pass
 
@@ -274,9 +274,9 @@ if ((${#wrong_version_sboms[@]} > 0)); then
     # exist there.
     record sbom-describes-this-version fail \
         "describing another version (or unreadable): ${wrong_version_sboms[*]}" \
-        "./scripts/release.sh scan $VERSION"
+        "./scripts/release/release.sh scan $VERSION"
     echo -e "${RED}SBOM(s) do not describe ${VERSION}: ${wrong_version_sboms[*]}${NC}" >&2
-    fail_out 1 "\"./scripts/release.sh scan $VERSION\""
+    fail_out 1 "\"./scripts/release/release.sh scan $VERSION\""
 fi
 record sbom-describes-this-version pass
 
@@ -341,10 +341,10 @@ mapfile -t signing_assets <<<"$sign_out"
 assets+=("${signing_assets[@]}")
 # --- END release-signing ---
 
-# The documented hand-off of scan reports into tracked security-reports/ (left uncommitted for
-# scripts/push-security-reports.sh); nothing before this stage writes there.
+# The documented hand-off of scan reports into tracked security/reports/ (left uncommitted for
+# scripts/security/push-security-reports.sh); nothing before this stage writes there.
 published_reports="$(release_assets_publish_reports "$scan_dir")"
-echo "  copied ${published_reports} scan report(s) into security-reports/ (uncommitted)" >&2
+echo "  copied ${published_reports} scan report(s) into security/reports/ (uncommitted)" >&2
 
 # ─────────────────────────────────── "Latest" is a POLICY decision, not a constant (G4) ──
 #
@@ -410,14 +410,14 @@ record github-release-created pass
 # live GitHub Release assets. A signing key that is not in the keyring, a missing .sig asset or a hash
 # that does not match fails here, not on the first user's install.
 echo -e "${YELLOW}Verifying the published release installs with its signature...${NC}" >&2
-if ./scripts/verify-install-paths.sh --ref "$VERSION" >&2; then
+if ./scripts/guards/verify-install-paths.sh --ref "$VERSION" >&2; then
     record signed-install-verified pass
 else
     record signed-install-verified fail \
         "the installer could not install the published $VERSION with its signature" \
-        "fix the signing assets, then ./scripts/verify-install-paths.sh --ref $VERSION; do NOT merge to the default branch"
+        "fix the signing assets, then ./scripts/guards/verify-install-paths.sh --ref $VERSION; do NOT merge to the default branch"
     echo -e "${RED}the published release does not verify: do not merge the release branch to the default branch${NC}" >&2
-    fail_out 1 "\"./scripts/verify-install-paths.sh --ref $VERSION\""
+    fail_out 1 "\"./scripts/guards/verify-install-paths.sh --ref $VERSION\""
 fi
 
 echo -e "${GREEN}released $VERSION${NC}" >&2

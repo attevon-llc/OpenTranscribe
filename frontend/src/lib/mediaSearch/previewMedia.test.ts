@@ -9,6 +9,7 @@ const media = vi.hoisted(() => ({
 vi.mock('$lib/api/mediaUrl', () => media);
 
 import { openPreviewMedia, speakerAtTime } from './previewMedia';
+import { defined } from '$testMocks/defined';
 
 describe('openPreviewMedia', () => {
   beforeEach(() => {
@@ -25,7 +26,7 @@ describe('openPreviewMedia', () => {
     const onRefresh = vi.fn();
     const r = await openPreviewMedia('f1', onRefresh);
     expect(media.clearMediaUrlCache.mock.invocationCallOrder[0]).toBeLessThan(
-      media.getMediaStreamUrl.mock.invocationCallOrder[0]
+      defined(media.getMediaStreamUrl.mock.invocationCallOrder[0])
     );
     expect(r.url).toBe('http://u');
     expect(media.createUrlRefresher).toHaveBeenCalledWith('f1', onRefresh, 600);
@@ -34,10 +35,10 @@ describe('openPreviewMedia', () => {
   it('falls back to 300s with no URL info and never refreshes faster than 60s', async () => {
     media.getCachedUrlInfo.mockReturnValue(null);
     await openPreviewMedia('f1', vi.fn());
-    expect(media.createUrlRefresher.mock.calls[0][2]).toBe(300);
+    expect(defined(media.createUrlRefresher.mock.calls[0])[2]).toBe(300);
     media.getCachedUrlInfo.mockReturnValue({ expiresAt: Date.now() + 1000 });
     await openPreviewMedia('f1', vi.fn());
-    expect(media.createUrlRefresher.mock.calls[1][2]).toBe(60);
+    expect(defined(media.createUrlRefresher.mock.calls[1])[2]).toBe(60);
   });
 
   it('rejects when the stream URL cannot be fetched', async () => {

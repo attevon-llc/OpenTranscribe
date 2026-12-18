@@ -12,7 +12,7 @@ import pytest
 from app.legal import registry
 
 DOCS = Path(registry.__file__).resolve().parent / "documents"
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "verify_vendored.py"
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "guards" / "verify_vendored.py"
 
 
 def _verifier():

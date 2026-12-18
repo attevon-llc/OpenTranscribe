@@ -47,7 +47,7 @@ from tests.fixtures.compose_tree import compose_files
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DOCKERFILE_PROD = REPO_ROOT / "backend" / "Dockerfile.prod"
 DOCKERFILE_LITE = REPO_ROOT / "backend" / "Dockerfile.lite"
-DOCKERFILE_ENGINE = REPO_ROOT / "engine" / "docker" / "Dockerfile"
+DOCKERFILE_ENGINE = REPO_ROOT / "engine" / "Dockerfile.prod"
 
 _INTERPOLATION = re.compile(r"\$\{[^}]*\}")
 
@@ -107,7 +107,7 @@ def _named_volume_mount_targets(
 
 
 def _is_engine_service(service: dict) -> bool:
-    """True for a service built from, pulling or extending the engine image (engine/docker/Dockerfile)."""
+    """True for a service built from, pulling or extending the engine image (engine/Dockerfile.prod)."""
     build = service.get("build")
     dockerfile = build.get("dockerfile", "") if isinstance(build, dict) else str(build or "")
     extends = service.get("extends")
@@ -304,7 +304,7 @@ def test_every_engine_named_volume_is_reserved_in_the_engine_image() -> None:
     """The engine image reserves its own scratch mounts, owned by the shared 1000:999 identity.
 
     `ot-engine` mounts `playback_cache` at `/scratch/playback`; a fresh named volume is
-    initialised from the image's directory, so `engine/docker/Dockerfile` must create it with
+    initialised from the image's directory, so `engine/Dockerfile.prod` must create it with
     `install -d -o 1000 -g 999` (the backend Dockerfiles do not and need not).
     """
     mounted = _all_backend_named_volume_targets(engine=True)
@@ -318,7 +318,7 @@ def test_every_engine_named_volume_is_reserved_in_the_engine_image() -> None:
     }
     missing = sorted(mounted - reserved)
     assert not missing, (
-        f"engine/docker/Dockerfile does not `install -d -o 1000 -g 999` these named-volume "
+        f"engine/Dockerfile.prod does not `install -d -o 1000 -g 999` these named-volume "
         f"mount points, so a fresh volume lands root-owned and the non-root engine cannot "
         f"write it: {missing}"
     )

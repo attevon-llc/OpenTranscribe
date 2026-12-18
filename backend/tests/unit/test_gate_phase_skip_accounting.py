@@ -1,6 +1,6 @@
 """Every pytest phase in the gate must be dispatched through ``run_phase_watching_skips``.
 
-``scripts/run-integration-tests.sh`` has two dispatchers. ``run_phase`` prints ``✓ passed`` for
+``scripts/test/run-integration-tests.sh`` has two dispatchers. ``run_phase`` prints ``✓ passed`` for
 any exit 0. ``run_phase_watching_skips`` additionally refuses to call a phase passed when it
 skipped past a documented ceiling — because pytest exits **0** on a run that skipped everything,
 so a mass skip and a real pass are indistinguishable in an exit code.
@@ -37,10 +37,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-GATE = REPO_ROOT / "scripts" / "run-integration-tests.sh"
+GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 
 pytestmark = pytest.mark.skipif(
-    not GATE.is_file(), reason="scripts/run-integration-tests.sh not in this checkout"
+    not GATE.is_file(), reason="scripts/test/run-integration-tests.sh not in this checkout"
 )
 
 #: A phase dispatch, with any `VAR=value` command prefixes in front of it.
@@ -168,7 +168,7 @@ def _parse_phases(source: str) -> list[Phase]:
 
 def _gate_phases() -> list[Phase]:
     # 025397df8 moved the tail phases into a sourced library; they are still gate phases.
-    tail = GATE.parent / "lib" / "gate-tail-phases.sh"
+    tail = GATE.parents[1] / "lib" / "gate-tail-phases.sh"
     return _parse_phases(GATE.read_text(encoding="utf-8") + "\n" + tail.read_text(encoding="utf-8"))
 
 
@@ -318,7 +318,7 @@ PHASE_SKIP_CEILING="$UNIT_SKIP_CEILING" run_phase_watching_skips "Unit/API suite
 
 _FIXTURE_NON_PYTEST = """
 run_phase "Dependency parity: venv vs container" \\
-    "$PROJECT_ROOT/scripts/check-dependency-parity.sh"
+    "$PROJECT_ROOT/scripts/guards/check-dependency-parity.sh"
 """
 
 _FIXTURE_COLLECT_ONLY = """

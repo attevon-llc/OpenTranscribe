@@ -6,6 +6,7 @@ vi.mock('$stores/locale', async () =>
 );
 
 import TagFilterBar from './TagFilterBar.svelte';
+import { defined } from '$testMocks/defined';
 
 describe('TagFilterBar', () => {
   it('shows the three views in order under a named tab strip', () => {
@@ -31,7 +32,9 @@ describe('TagFilterBar', () => {
 
   it('puts the count on the active tab only', () => {
     render(TagFilterBar, { props: { filter: 'unused', count: 7 } });
-    const [all, unused, colliding] = screen.getAllByRole('tab');
+    const all = defined(screen.getAllByRole('tab')[0]);
+    const unused = defined(screen.getAllByRole('tab')[1]);
+    const colliding = defined(screen.getAllByRole('tab')[2]);
     expect(all.querySelector('.tab-badge')).toBeNull();
     expect(unused.querySelector('.tab-badge')?.textContent).toBe('7');
     expect(colliding.querySelector('.tab-badge')).toBeNull();
@@ -39,18 +42,20 @@ describe('TagFilterBar', () => {
 
   it('shows a zero count but hides a null one', async () => {
     const { rerender } = render(TagFilterBar, { props: { filter: 'all', count: 0 } });
-    expect(screen.getAllByRole('tab')[0].querySelector('.tab-badge')?.textContent).toBe('0');
+    expect(defined(screen.getAllByRole('tab')[0]).querySelector('.tab-badge')?.textContent).toBe(
+      '0'
+    );
 
     await rerender({ filter: 'all', count: null });
-    expect(screen.getAllByRole('tab')[0].querySelector('.tab-badge')).toBeNull();
+    expect(defined(screen.getAllByRole('tab')[0]).querySelector('.tab-badge')).toBeNull();
   });
 
   it('emits change with the id of the clicked tab', async () => {
     const change = vi.fn();
     render(TagFilterBar, { props: { filter: 'all', onchange: change } });
 
-    await fireEvent.click(screen.getAllByRole('tab')[2]);
-    await fireEvent.click(screen.getAllByRole('tab')[1]);
+    await fireEvent.click(defined(screen.getAllByRole('tab')[2]));
+    await fireEvent.click(defined(screen.getAllByRole('tab')[1]));
 
     expect(change.mock.calls.map(([id]) => id)).toEqual(['colliding', 'unused']);
   });

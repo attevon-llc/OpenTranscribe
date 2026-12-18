@@ -8,8 +8,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 E2E = REPO_ROOT / "backend" / "tests" / "e2e"
-RUNNER = REPO_ROOT / "scripts" / "e2e" / "run-e2e.sh"
-FIRST_RUN_RUNNER = REPO_ROOT / "scripts" / "e2e" / "run-e2e-first-run.sh"
+RUNNER = REPO_ROOT / "scripts" / "test" / "e2e" / "run-e2e.sh"
+FIRST_RUN_RUNNER = REPO_ROOT / "scripts" / "test" / "e2e" / "run-e2e-first-run.sh"
 TEST = E2E / "test_first_run_wizard_terms.py"
 
 

@@ -29,7 +29,7 @@ from timeouts import LOGIN_FORM_READY_MS
 #: helper deletes ONLY matching addresses, so it can never reach a pre-existing dev
 #: account — notably not the shared admin, which the duplicate-email test deliberately
 #: submits. A positive rule rather than a hand-maintained never-delete list: the latter
-#: is how ``test@example.com`` came to sit on ``scripts/cleanup-test-users.py``'s
+#: is how ``test@example.com`` came to sit on ``scripts/dev/cleanup-test-users.py``'s
 #: keep-list, read as a legitimate dev account when it was in fact the leak.
 _TEST_CREATED_PREFIXES = ("reg-e2e-", "shortname-", "testuser_", "newuser_")
 
@@ -47,7 +47,7 @@ def _delete_user_by_email(api_helper, email: str) -> None:
                 api_helper.delete(f"/api/admin/users/{user['uuid']}")
                 return
     except Exception:
-        pass  # cleanup is best-effort; scripts/cleanup-test-users.py catches strays
+        pass  # cleanup is best-effort; scripts/dev/cleanup-test-users.py catches strays
 
 
 @pytest.fixture
@@ -57,7 +57,7 @@ def registration_email(api_helper) -> Iterator[str]:
     Every test in this file submits the REAL register form against the live dev stack,
     so any payload the server happens to accept creates a real account. A fixed
     ``test@example.com`` is how one of those accounts ended up in the dev database and
-    had to be deleted by hand — and ``scripts/cleanup-test-users.py`` still carries that
+    had to be deleted by hand — and ``scripts/dev/cleanup-test-users.py`` still carries that
     exact address on its keep-list, so a sweep would not have caught it either.
 
     Teardown runs whichever way the test exits, and is a no-op when nothing was created.

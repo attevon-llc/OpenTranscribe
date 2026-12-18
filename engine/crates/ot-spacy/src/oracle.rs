@@ -1,5 +1,5 @@
-//! The token-table format of `scripts/spacy_oracle/dump_tokens.py` (full mode) and the
-//! document format of `scripts/spacy_oracle/dump_pipeline.py`, so the Rust side
+//! The token-table format of `scripts/bench/spacy_oracle/dump_tokens.py` (full mode) and the
+//! document format of `scripts/bench/spacy_oracle/dump_pipeline.py`, so the Rust side
 //! (`examples/spacy_tokens.rs`, `examples/spacy_pipeline.rs`, the parity tests) writes exactly
 //! what the oracle writes and the two compare line by line.
 

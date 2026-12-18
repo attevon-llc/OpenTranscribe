@@ -35,7 +35,7 @@ DOCKERFILE = REPO_ROOT / "frontend" / "Dockerfile.prod"
 
 #: Where the image's entrypoint writes the credential; the frontend configs include it.
 IMAGE_AUTH_CONF = "/etc/nginx/flower-auth/authorization.conf"
-#: Where scripts/pki/nginx-pki-dev.conf (a host-run nginx) includes it from: relative to that
+#: Where scripts/ops/pki/nginx-pki-dev.conf (a host-run nginx) includes it from: relative to that
 #: file's directory, inside the gitignored test-certs/.
 HOST_DEV_AUTH_CONF = "test-certs/flower-auth.conf"
 
@@ -43,7 +43,7 @@ HOST_DEV_AUTH_CONF = "test-certs/flower-auth.conf"
 FLOWER_CONFIGS = {
     "frontend/nginx.conf": f"include {IMAGE_AUTH_CONF};",
     "frontend/nginx-pki.conf": f"include {IMAGE_AUTH_CONF};",
-    "scripts/pki/nginx-pki-dev.conf": f"include {HOST_DEV_AUTH_CONF};",
+    "scripts/ops/pki/nginx-pki-dev.conf": f"include {HOST_DEV_AUTH_CONF};",
     "nginx/site.conf.template": 'proxy_set_header Authorization "Basic ${FLOWER_AUTH_B64}";',
 }
 
@@ -96,8 +96,10 @@ def test_every_repo_config_with_a_flower_block_is_checked():
 
 def test_the_host_dev_config_tells_the_operator_to_write_the_file_it_includes():
     """The host-run dev nginx has no entrypoint; its usage note runs the same script."""
-    text = (REPO_ROOT / "scripts" / "pki" / "nginx-pki-dev.conf").read_text(encoding="utf-8")
-    assert f"FLOWER_AUTH_CONF=scripts/pki/{HOST_DEV_AUTH_CONF}" in text
+    text = (REPO_ROOT / "scripts" / "ops" / "pki" / "nginx-pki-dev.conf").read_text(
+        encoding="utf-8"
+    )
+    assert f"FLOWER_AUTH_CONF=scripts/ops/pki/{HOST_DEV_AUTH_CONF}" in text
     assert "frontend/docker-entrypoint.d/15-flower-basic-auth.sh" in text
 
 

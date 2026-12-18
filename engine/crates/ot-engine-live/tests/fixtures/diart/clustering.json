@@ -16,8 +16,8 @@
   }
  },
  "generator": {
-  "path": "scripts/live_goldens/gen_diart.py",
-  "sha256": "27a829f48d1c65c8c4bb31b93f0f176ceffdfe568e7157156b03b1d51c6d9695"
+  "path": "scripts/bench/live_goldens/gen_diart.py",
+  "sha256": "349014f66568840fd295405d37c9f6eda3526ce157c3249f05c0857228a66038"
  },
  "versions": {
   "python": "3.12",
@@ -32,7 +32,7 @@
   "aggregation_stream": "base + 100"
  },
  "inputs": [],
- "command": "CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/live_goldens/gen_diart.py",
+ "command": "CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/bench/live_goldens/gen_diart.py",
  "note": "embeddings: null is NaN; map pairs are [local, global]; centres follow the active set",
  "cases": [
   {

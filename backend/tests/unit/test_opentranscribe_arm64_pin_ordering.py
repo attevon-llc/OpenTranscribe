@@ -30,11 +30,11 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANAGER = REPO_ROOT / "opentranscribe.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 pytestmark = pytest.mark.skipif(
     not MANAGER.exists() or not COMMON.exists(),
-    reason="opentranscribe.sh or scripts/common.sh not present in this checkout",
+    reason="opentranscribe.sh or scripts/lib/common.sh not present in this checkout",
 )
 
 

@@ -337,7 +337,7 @@ def test_every_exemption_carries_a_reason():
     }
 
     # Outside the loop: an empty allow-list would run the body zero times and pass,
-    # which is the shape scripts/audit-tests.py's `loop-only` detector exists for.
+    # which is the shape scripts/guards/audit-tests.py's `loop-only` detector exists for.
     assert len(entries) == len(FIPS_GATE_ALLOWED) + len(ALGORITHM_LIST_ALLOWED)
     assert entries, "no exemptions under test"
 
@@ -349,7 +349,7 @@ def test_every_exemption_carries_a_reason():
 def test_the_deferred_exemptions_are_counted_not_forgotten():
     """``FOLLOW-UP`` entries are tracked work, not a clean tree.
 
-    Same convention as ``scripts/audit-tests.py``'s ``BACKLOG`` reasons: a green gate
+    Same convention as ``scripts/guards/audit-tests.py``'s ``BACKLOG`` reasons: a green gate
     must never read as "nothing left to do". The set is empty: every module that held
     a copy of the algorithm decision now delegates to the owners.
     """

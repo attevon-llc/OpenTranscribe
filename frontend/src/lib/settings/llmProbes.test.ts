@@ -21,6 +21,7 @@ import {
   runContextWindowProbe,
   runReasoningProbe,
 } from './llmProbes';
+import { defined } from '$testMocks/defined';
 
 const config = { uuid: 'c1', name: 'Local vLLM' } as UserLLMSettings;
 const t = (key: string, params?: Record<string, unknown>) =>
@@ -113,7 +114,7 @@ describe('runReasoningProbe', () => {
     );
     expect(toast.success).toHaveBeenCalledTimes(1);
     expect(toast.info.mock.invocationCallOrder[0]).toBeLessThan(
-      toast.success.mock.invocationCallOrder[0]
+      defined(toast.success.mock.invocationCallOrder[0])
     );
   });
   it('reports a failed probe as an error', async () => {

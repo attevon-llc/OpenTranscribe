@@ -22,15 +22,6 @@ export function selectableTracks(streams: AudioStream[] | null | undefined): Aud
   return streams && streams.length > 1 ? streams : [];
 }
 
-/** The track the pipeline decodes: the chosen one, else the first. */
-export function transcribedTrack(
-  streams: AudioStream[] | null | undefined,
-  chosen: number | null | undefined
-): AudioStream | null {
-  const wanted = chosen ?? 0;
-  return streams?.find((s) => s.index === wanted) ?? null;
-}
-
 /** A language code as a name in the UI language; the code itself when the runtime does not know it. */
 export function languageName(code: string | null | undefined, uiLocale: string): string | null {
   if (!code) return null;

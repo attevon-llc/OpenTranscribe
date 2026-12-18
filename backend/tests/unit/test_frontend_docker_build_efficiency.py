@@ -13,7 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 DEV = REPO / "frontend" / "Dockerfile.dev"
 PROD = REPO / "frontend" / "Dockerfile.prod"
-DOCS = REPO / "docs-site" / "Dockerfile"
+DOCS = REPO / "docs-site" / "Dockerfile.prod"
 FONTS = REPO / "frontend" / "scripts" / "download-fonts.js"
 
 

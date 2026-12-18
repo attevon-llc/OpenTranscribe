@@ -13,6 +13,7 @@ vi.mock('$lib/axios', () => {
 
 import axiosInstance from '$lib/axios';
 import { AdminApi } from './admin';
+import { defined } from '$testMocks/defined';
 
 const post = vi.mocked(axiosInstance.post);
 
@@ -53,7 +54,7 @@ describe('AdminApi.createUser', () => {
         password: 'leftover-from-the-form',
       });
 
-      const body = post.mock.calls[0][1] as Record<string, unknown>;
+      const body = defined(post.mock.calls[0])[1] as Record<string, unknown>;
       expect(body).not.toHaveProperty('password');
       expect(body.auth_type).toBe(authType);
       expect(JSON.stringify(body)).not.toContain('leftover-from-the-form');
@@ -68,7 +69,7 @@ describe('AdminApi.createUser', () => {
       auth_type: 'local',
     });
 
-    expect(post.mock.calls[0][1]).not.toHaveProperty('password');
+    expect(defined(post.mock.calls[0])[1]).not.toHaveProperty('password');
   });
 
   it('never sends is_superuser — it is derived from role server-side', async () => {
@@ -80,6 +81,6 @@ describe('AdminApi.createUser', () => {
       password: 'a-strong-password',
     });
 
-    expect(post.mock.calls[0][1]).not.toHaveProperty('is_superuser');
+    expect(defined(post.mock.calls[0])[1]).not.toHaveProperty('is_superuser');
   });
 });

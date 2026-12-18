@@ -1,4 +1,4 @@
-"""scripts/engine-smoke.sh: each of its claims can fail alone, and nothing resolvable is NOT MEASURED.
+"""scripts/engine/engine-smoke.sh: each of its claims can fail alone, and nothing resolvable is NOT MEASURED.
 
 Runs the real script against a fake `docker` (compose-label listing plus `exec`/`inspect`/`top`)
 and a fake `nvidia-smi`. Not covered: a real engine, real device memory.
@@ -18,7 +18,7 @@ from tests.unit._fake_docker_ps import FAKE_DOCKER_HEAD
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPT = REPO / "scripts" / "engine-smoke.sh"
+SCRIPT = REPO / "scripts" / "engine" / "engine-smoke.sh"
 
 FAKE_DOCKER = (
     FAKE_DOCKER_HEAD
@@ -185,7 +185,7 @@ def test_an_unresolvable_project_is_not_measured_never_a_pass(tmp_path):
 def test_the_pre_merge_gate_runs_the_smoke_before_every_suite_and_aborts_on_any_failure():
     """The engine is in every stack, so NOT MEASURED (4) is a gate failure, and a broken engine
     ends the run before the suites that would wait 900 s per test on it."""
-    source = (REPO / "scripts" / "run-integration-tests.sh").read_text(encoding="utf-8")
+    source = (REPO / "scripts" / "test" / "run-integration-tests.sh").read_text(encoding="utf-8")
     call = source.index('engine-smoke.sh" || engine_smoke_rc=$?')
     window = source[call : call + 1200]
 
@@ -194,21 +194,21 @@ def test_the_pre_merge_gate_runs_the_smoke_before_every_suite_and_aborts_on_any_
     assert "exit 1" in window, "a failed smoke must abort the run"
     assert "SKIPPED_PHASES" not in window, "an absent engine must not be filed as a skip"
     assert "== 4" not in window, "exit 4 must not get its own lenient branch"
-    assert source.count('scripts/engine-smoke.sh" ||') == 1, (
+    assert source.count('scripts/engine/engine-smoke.sh" ||') == 1, (
         "one smoke per run, not a second after the GPU phase"
     )
 
 
 def test_the_dev_gate_smokes_the_engine_first_and_does_not_start_the_phases_that_need_it():
-    source = (REPO / "scripts" / "run-dev-tests.sh").read_text(encoding="utf-8")
+    source = (REPO / "scripts" / "test" / "run-dev-tests.sh").read_text(encoding="utf-8")
     phase = (REPO / "scripts" / "lib" / "engine-smoke-phase.sh").read_text(encoding="utf-8")
     smoke = source.index("engine_smoke_phase ||")
 
     assert smoke < source.index('run_phase "backend (run-integration-tests.sh')
     assert smoke < source.index('run_phase "e2e (run-e2e.sh, full suite)"')
     assert source.count("! $ENGINE_SMOKE_FAILED") == 2, "backend and e2e both wait on the smoke"
-    assert '"$REPO_ROOT/scripts/engine-smoke.sh"' in phase
+    assert '"$REPO_ROOT/scripts/engine/engine-smoke.sh"' in phase
     assert "OT_ENGINE_SMOKE_AT_ENTRY=parent" in phase
-    assert "OT_ENGINE_SMOKE_AT_ENTRY" in (REPO / "scripts" / "run-integration-tests.sh").read_text(
-        encoding="utf-8"
-    ), "the integration gate must honour the wrapper's marker"
+    assert "OT_ENGINE_SMOKE_AT_ENTRY" in (
+        REPO / "scripts" / "test" / "run-integration-tests.sh"
+    ).read_text(encoding="utf-8"), "the integration gate must honour the wrapper's marker"

@@ -277,6 +277,9 @@ POST	/api/admin/settings/cache-config/clear	clear_cache_now
 GET	/api/admin/settings/retention-config/preview	preview_retention_deletion
 POST	/api/admin/settings/retention-config/run	trigger_retention_run
 GET	/api/admin/settings/retention-config/status	get_retention_status
+GET	/api/admin/settings/registry	list_registry_settings
+PUT	/api/admin/settings/registry/{env_name}	update_registry_setting
+DELETE	/api/admin/settings/registry/{env_name}	clear_registry_setting
 GET	/api/admin/settings/playback	get_playback_settings
 PUT	/api/admin/settings/playback	update_playback_settings
 POST	/api/admin/playback/pre-render	start_pre_render_backfill

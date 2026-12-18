@@ -1,7 +1,7 @@
 //! The search reference replays recorded CTranslate2 4.8.4 runs (CPU, float32) exactly.
 //!
 //! Fixture: `tests/fixtures/ct2_search.json`, written by
-//! `scripts/wn_oracle/search_semantics_ct2.py`. Its tiny Whisper's logits depend only on the
+//! `scripts/bench/wn_oracle/search_semantics_ct2.py`. Its tiny Whisper's logits depend only on the
 //! last input token, so they are a table and the reference can be fed CTranslate2's own values.
 //! Every deterministic case must give the same token sequences, and scores and no-speech
 //! probabilities within 1e-4 ("Search semantics"). Sampled cases cannot be

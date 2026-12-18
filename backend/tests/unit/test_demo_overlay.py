@@ -155,7 +155,7 @@ def test_the_api_can_read_the_upgrade_record_the_host_script_writes():
     assert backend["environment"]["DEMO_STATUS_FILE"] == "/run/demo/demo-status.json"
     assert "./demo-status.json:/run/demo/demo-status.json:ro" in backend["volumes"]
     # The host side must be the file demo-upgrade.sh writes by default.
-    upgrade = (REPO_ROOT / "scripts/demo/demo-upgrade.sh").read_text()
+    upgrade = (REPO_ROOT / "scripts/ops/demo/demo-upgrade.sh").read_text()
     assert 'STATUS_FILE="${DEMO_STATUS_FILE:-$INSTALL_DIR/demo-status.json}"' in upgrade
 
 

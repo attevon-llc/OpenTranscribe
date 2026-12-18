@@ -7,7 +7,7 @@ interface. When the request it aborts is a lazily imported SvelteKit route modul
 never boots and an e2e test times out waiting for the app shell. On 2026-12-02 two crash-looping
 containers of another project restarted every 60 s and failed 1-4 random browser tests per run
 (item A16); the traces showed ``ERR_NETWORK_CHANGED`` then "Failed to fetch dynamically imported
-module". ``scripts/e2e/run-e2e.sh`` calls this before any browser phase and refuses to run.
+module". ``scripts/test/e2e/run-e2e.sh`` calls this before any browser phase and refuses to run.
 
 Usage:
     host_churn.py --exclude-project otfresh-rel-0-7-0 [--window 120]

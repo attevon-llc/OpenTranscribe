@@ -1,5 +1,5 @@
 //! The wav2vec2 FP32 host reference and the native CPU backend against `transformers` 5.10.4 FP32 on real audio
-//! (`scripts/encoder_oracle/wav2vec2_refs.py`), stage by stage.
+//! (`scripts/bench/encoder_oracle/wav2vec2_refs.py`), stage by stage.
 //!
 //! - A seeded tiny `Wav2Vec2ForSequenceClassification` and a seeded tiny `Wav2Vec2ForCTC`
 //!   (`tests/fixtures/tiny-wav2vec2`, `w2v-cls` and `w2v-ctc`), exported by the real exporter at
@@ -391,7 +391,7 @@ struct RealInputs {
 }
 
 #[test]
-#[ignore = "needs OT_ENCODER_W2V_DIR and the gender model cache (scripts/encoder_oracle/wav2vec2_refs.py real)"]
+#[ignore = "needs OT_ENCODER_W2V_DIR and the gender model cache (scripts/bench/encoder_oracle/wav2vec2_refs.py real)"]
 fn gender_model_matches_the_speaker_attribute_service() -> TestResult {
     let dir = PathBuf::from(
         std::env::var_os("OT_ENCODER_W2V_DIR")
@@ -448,7 +448,7 @@ fn gender_matches_the_service(
 }
 
 #[test]
-#[ignore = "needs OT_ENCODER_W2V_CTC_DIR and the align-en set (scripts/encoder_oracle/wav2vec2_refs.py real-ctc)"]
+#[ignore = "needs OT_ENCODER_W2V_CTC_DIR and the align-en set (scripts/bench/encoder_oracle/wav2vec2_refs.py real-ctc)"]
 fn ctc_model_matches_transformers() -> TestResult {
     let dir = PathBuf::from(
         std::env::var_os("OT_ENCODER_W2V_CTC_DIR")

@@ -1,7 +1,7 @@
 """The committed pinned-requirements licence inventory must cover every pin the product ships.
 
-``security-reports/license-compliance/pinned-requirements-licenses.csv`` is written by
-``scripts/check-licenses.py`` (its ``license-gate.csv`` evidence) from the resolved closure of the
+``security/reports/license-compliance/pinned-requirements-licenses.csv`` is written by
+``scripts/security/check-licenses.py`` (its ``license-gate.csv`` evidence) from the resolved closure of the
 shipped requirements files plus the frontend lockfile. The image-level trivy report beside it
 describes a past release; this file is what a reviewer can check against the current pins.
 
@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-REPORT = ROOT / "security-reports" / "license-compliance" / "pinned-requirements-licenses.csv"
+REPORT = ROOT / "security" / "reports" / "license-compliance" / "pinned-requirements-licenses.csv"
 SHIPPED = ("requirements.txt", "requirements-lite.txt")
 PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*==\s*([^\s;#]+)")
 

@@ -1,4 +1,4 @@
-"""scripts/check-docs-live.py against a local fake docs site.
+"""scripts/guards/check-docs-live.py against a local fake docs site.
 
 Each test builds a temp repo tree (VERSION, blog, upgrade page, sidebars) and a tiny
 ``http.server`` site, then runs the real script as a subprocess so exit codes are what the
@@ -21,7 +21,7 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "check-docs-live.py"
+SCRIPT = REPO_ROOT / "scripts" / "guards" / "check-docs-live.py"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "docs-live-check.yml"
 
 pytestmark = pytest.mark.skipif(not SCRIPT.is_file(), reason="check-docs-live.py not present")

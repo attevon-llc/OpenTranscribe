@@ -64,14 +64,15 @@ def _join(folder: str, path: str) -> str | None:
 def _reach(base: Folder, path: str, up: int, moves: Moves) -> Folder | None:
     """The folder ``path`` (then ``up`` levels up) from ``base``, before and after this run.
 
-    A folder that exists and is reached by a path is the same folder afterwards: that path
-    is re-anchored. Any other is whatever the unchanged text reaches from the new place.
+    A folder that exists and is reached by a path is the same folder afterwards (or where it
+    moved as a whole): that path is re-anchored. Any other is whatever the unchanged text
+    reaches from the new place.
     """
     old, new = _join(base[0], path), _join(base[1], path)
     if old is None or new is None:
         return None
     if path and (old == '' or old in moves.folders):
-        new = old
+        new = moves.target(old)
     for _ in range(up):
         old, new = posixpath.dirname(old), posixpath.dirname(new)
     return old, new

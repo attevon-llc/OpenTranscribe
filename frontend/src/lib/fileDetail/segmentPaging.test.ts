@@ -5,6 +5,7 @@ vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
 import { createSegmentPager, redactParams } from './segmentPaging';
 import type { SegmentBearingFile } from './segmentSync';
+import { defined } from '$testMocks/defined';
 
 function seg(i: number) {
   return { uuid: `s${i}`, start_time: i, end_time: i + 1, text: `t${i}` };
@@ -109,7 +110,7 @@ describe('loadUpTo', () => {
     await pager.loadUpTo(5, 's5');
 
     expect(mockAxios.get.mock.calls.map(([, o]) => o.params.segment_cursor)).toEqual(['c2', 'c5']);
-    expect(mockAxios.get.mock.calls[0][1].params.segment_limit).toBe(5 - 2 + 50 + 1);
+    expect(defined(mockAxios.get.mock.calls[0])[1].params.segment_limit).toBe(5 - 2 + 50 + 1);
     expect(state.file.transcript_segments?.length).toBe(60);
     expect(deps.sync).toHaveBeenCalledTimes(1);
     expect(deps.schedule).toHaveBeenCalledWith(expect.any(Function), 300);
@@ -119,7 +120,7 @@ describe('loadUpTo', () => {
     mockAxios.get.mockResolvedValue(page(2, 2002, 2002));
     const { pager } = harness(2, 2002);
     await pager.loadUpTo(5000, 'x');
-    expect(mockAxios.get.mock.calls[0][1].params.segment_limit).toBe(2000);
+    expect(defined(mockAxios.get.mock.calls[0])[1].params.segment_limit).toBe(2000);
   });
 
   it('stops when the server returns no progress', async () => {
@@ -156,7 +157,7 @@ describe('refetchAfterMerge', () => {
 
     await pager.refetchAfterMerge();
 
-    expect(state.files[0].transcript_segments).toEqual([]);
+    expect(defined(state.files[0]).transcript_segments).toEqual([]);
     expect(mockAxios.get.mock.calls.map(([, o]) => o.params)).toEqual([
       { segment_limit: 2 },
       { segment_limit: 1, segment_cursor: 'c2' },

@@ -84,7 +84,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   derived from the route table and an AST scan by `tests/fixtures/platform_access_matrix.py`.
   Adding a route behind an admin dependency, a `.allows(` call, a `sees_all_in_scope` read or
   anything that builds a bypass fails `tests/unit/test_platform_access_matrix.py` until you run
-  `scripts/generate-platform-access-matrix.py --write`, read the diff and, for a platform-op
+  `scripts/build/generate-platform-access-matrix.py --write`, read the diff and, for a platform-op
   route, classify it in `PLATFORM_OP_RULES` with a reason. A platform route that returns another
   tenant's filenames must call `audit_metadata_access`; one that acts on a row takes
   `ctx.bypass`. `tests/api/test_support_access_matrix.py` proves no/pending/expired/revoked/wrong
@@ -376,7 +376,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   baked into the image),
   `./opentr.sh start prod --build --with-pki`
   (mTLS at https://localhost:5182 — **prod-only, Vite can't do mTLS**). Client certs:
-  `scripts/pki/test-certs/clients/*.p12`.
+  `scripts/ops/pki/test-certs/clients/*.p12`.
   **No `--with-saml-test` container yet** — a local test IdP for SAML (SimpleSAMLphp or a
   Keycloak SAML client) is deferred scope, matching the other providers' real-login E2E
   verification round (task #20/#14) rather than shipped ahead of it.

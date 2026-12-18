@@ -6,7 +6,7 @@ Moved intact from `backend/app/services/search/CLAUDE.md`.
 
 **Every model in `OPENSEARCH_EMBEDDING_MODELS` is VERIFIED** — it registers, deploys, and
 returns its declared dimension from a *real prediction*, and the multilingual ones place a
-translation nearer than an unrelated sentence. `scripts/verify-embedding-models.py` is the
+translation nearer than an unrelated sentence. `scripts/guards/verify-embedding-models.py` is the
 check; run it against a **throwaway** cluster before adding anything.
 
 This exists because the list previously offered `paraphrase-multilingual-mpnet-base-v2`,

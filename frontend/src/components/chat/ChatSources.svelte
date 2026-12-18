@@ -73,9 +73,11 @@
   // reason theme-parity.test.ts scans source instead of rendering.
   const SNIPPET_COLLAPSE_CHARS = 240;
 
-  /** Per-card expanded state, keyed by citation id. Svelte 4 reactivity keys
+  /**
+   * Per-card expanded state, keyed by citation id. Svelte 4 reactivity keys
    * off assignment, so every mutation below reassigns a new Set rather than
-   * mutating this one in place. */
+   * mutating this one in place.
+   */
   let expandedSnippets = new Set<number>();
 
   function hasMore(source: ChatSource): boolean {

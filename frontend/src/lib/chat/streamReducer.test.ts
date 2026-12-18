@@ -8,6 +8,7 @@ import {
   warningPatch,
 } from './streamReducer';
 import type { ChatMessage, ChatStreamEvent } from '$lib/types/chat';
+import { defined } from '$testMocks/defined';
 
 const assistant = (over: Partial<ChatMessage> = {}): ChatMessage => ({
   uuid: 'a1',
@@ -96,7 +97,7 @@ describe('reduceStreamEvent', () => {
       }
     );
     const next = reduce(s, { type: 'done', finish_reason: 'stop', title: 'Budget review' })!;
-    expect(next.messages[1].status).toBe('complete');
+    expect(defined(next.messages[1]).status).toBe('complete');
     expect(next.conversations.map((c) => c.title)).toEqual(['Budget review', 'Other']);
     expect(next.activeConversation?.title).toBe('Budget review');
   });
@@ -110,7 +111,7 @@ describe('reduceStreamEvent', () => {
     })!;
     expect(limited.error).toBe('rate_limited');
     expect(limited.rateLimitedUntil).toBeGreaterThan(Date.now());
-    expect(limited.messages[1].msg_metadata).toMatchObject({ error_code: 'rate_limited' });
+    expect(defined(limited.messages[1]).msg_metadata).toMatchObject({ error_code: 'rate_limited' });
 
     const other = reduce(streaming(), { type: 'error', code: 'provider_error', message: 'x' })!;
     expect(other.rateLimitedUntil).toBeNull();

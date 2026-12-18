@@ -3,7 +3,7 @@
 Deliberately NOT "assert compare_metadata() is empty". A recon run against a
 migrated database returned ~395 diffs, and they are not 395 bugs — they are
 dominated by two systemic, cosmetic causes documented in
-``scripts/check-schema-drift.py``:
+``scripts/guards/check-schema-drift.py``:
 
 * ~295 index diffs, because hand-written raw-SQL migrations name indexes
   ``idx_<table>_<col>`` while SQLAlchemy's implicit name for ``index=True`` is
@@ -21,7 +21,7 @@ runtime. Type and index drift is reported by the script but not gated yet.
 
 Gated behind RUN_SCHEMA_DRIFT_TESTS because it needs a live, migrated database —
 the same convention as the other service-dependent suites (see
-scripts/run-integration-tests.sh).
+scripts/test/run-integration-tests.sh).
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ import pytest
 from tests.env_gate import gate_enabled
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DRIFT_SCRIPT = REPO_ROOT / "scripts" / "check-schema-drift.py"
+DRIFT_SCRIPT = REPO_ROOT / "scripts" / "guards" / "check-schema-drift.py"
 
 pytestmark = pytest.mark.skipif(
     not gate_enabled("RUN_SCHEMA_DRIFT_TESTS"),
@@ -69,7 +69,7 @@ def test_no_table_level_drift():
     count = report["by_category"].get("tables", 0)
     assert count == 0, (
         f"{count} table-level difference(s) between models and schema. "
-        "Run ./scripts/check-schema-drift.py for the list."
+        "Run ./scripts/guards/check-schema-drift.py for the list."
     )
 
 
@@ -78,7 +78,7 @@ def test_no_column_level_drift():
     count = report["by_category"].get("columns", 0)
     assert count == 0, (
         f"{count} column-level difference(s) between models and schema. "
-        "Run ./scripts/check-schema-drift.py for the list."
+        "Run ./scripts/guards/check-schema-drift.py for the list."
     )
 
 

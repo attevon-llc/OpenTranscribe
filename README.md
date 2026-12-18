@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/logo-banner.png" alt="OpenTranscribe Logo" width="400">
+  <img src=".github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="400">
 
   **Self-hosted transcription and media analysis**
 </div>
@@ -37,7 +37,7 @@ and Celery workers handle accounts, storage, search and the optional language-mo
 - **Speaker detection:** a Rust implementation of the `pyannote/speaker-diarization-community-1` pipeline (speakrs) finds any number of speakers, with no cap and no speaker-count inputs. Boundary correction smooths wrong-speaker islands at turn changes.
 - **One GPU, shared safely:** a VRAM governor leases card memory to each model, evicts idle ones to make room, refuses work that cannot fit with a stated reason, and gives memory back when another process on the card exits.
 - **Cloud providers instead of, or beside, the engine:** several cloud speech-to-text providers can be configured (see the provider catalog in the docs); transcription and speaker detection are chosen independently. `DEPLOYMENT_MODE=lite` is a CPU-only install that uses cloud providers only.
-- **No account for models:** every engine model is ungated and pinned by sha256. There is no Hugging Face token or licence prompt; `scripts/download-models.sh` (run by the installer) provisions them.
+- **No account for models:** every engine model is ungated and pinned by sha256. There is no Hugging Face token or licence prompt; `scripts/ops/download-models.sh` (run by the installer) provisions them.
 
 ### Live transcription
 
@@ -106,7 +106,7 @@ Interface in 12 languages (including right-to-left Arabic), light and dark theme
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash
 ```
 
-The script detects your hardware, downloads the production compose files, writes `.env` with generated secrets, provisions the engine's models (`scripts/download-models.sh`, several GB), creates the engine's internal secret, and installs the management script `opentranscribe.sh`. Then:
+The script detects your hardware, downloads the production compose files, writes `.env` with generated secrets, provisions the engine's models (`scripts/ops/download-models.sh`, several GB), creates the engine's internal secret, and installs the management script `opentranscribe.sh`. Then:
 
 ```bash
 cd opentranscribe
@@ -130,7 +130,7 @@ curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/s
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | OPENTRANSCRIBE_LITE=1 bash
 ```
 
-If the model download was skipped, run `./scripts/download-models.sh` later; until the engine's models are verified it reports not ready. Air-gapped hosts: [Offline installation](docs-site/docs/installation/offline-installation.md) and [README-OFFLINE.md](README-OFFLINE.md).
+If the model download was skipped, run `./scripts/ops/download-models.sh` later; until the engine's models are verified it reports not ready. Air-gapped hosts: [Offline installation](docs-site/docs/installation/offline-installation.md) and [README-OFFLINE.md](README-OFFLINE.md).
 
 Images on Docker Hub (`davidamacey/`): `opentranscribe-backend` (CUDA; API and every worker), `opentranscribe-backend-lite` (CPU-only), `opentranscribe-engine`, `opentranscribe-frontend` and `opentranscribe-docs`.
 
@@ -204,17 +204,17 @@ pip install -r requirements.txt && pip install -r requirements-dev.txt
 cd ../frontend && npm install && npm run dev
 ```
 
-- **Pre-commit gates** (`scripts/safe-precommit.sh run --all-files`, plus `--hook-stage pre-push`) run the same checks as CI. Never bypass them.
-- **Tests** are local-first: `./scripts/run-integration-tests.sh` is the pre-merge gate against the live stack; `./scripts/run-dev-tests.sh` chains backend, e2e and frontend checks; `./scripts/e2e/run-e2e.sh` runs the browser suite. See [Testing](docs-site/docs/developer-guide/testing.md).
+- **Pre-commit gates** (`scripts/dev/safe-precommit.sh run --all-files`, plus `--hook-stage pre-push`) run the same checks as CI. Never bypass them.
+- **Tests** are local-first: `./scripts/test/run-integration-tests.sh` is the pre-merge gate against the live stack; `./scripts/test/run-dev-tests.sh` chains backend, e2e and frontend checks; `./scripts/test/e2e/run-e2e.sh` runs the browser suite. See [Testing](docs-site/docs/developer-guide/testing.md).
 - **Engine:** the Rust workspace lives in `engine/`; see [engine/README.md](engine/README.md).
-- **Releases** run through `./scripts/release.sh` only: [Releasing](docs-site/docs/developer-guide/releasing.md).
+- **Releases** run through `./scripts/release/release.sh` only: [Releasing](docs-site/docs/developer-guide/releasing.md).
 - **Contributing:** [CONTRIBUTING.md](docs/CONTRIBUTING.md). Each directory with a `CLAUDE.md` documents its own conventions.
 
 ## Troubleshooting
 
 - **No GPU in containers:** `nvidia-smi` on the host, then `docker run --rm --gpus all nvidia/cuda:12.2.0-base-ubuntu22.04 nvidia-smi`; or reinstall with `--cpu`. See [GPU setup](docs-site/docs/installation/gpu-setup.md).
-- **Uploads stay in processing:** `./opentr.sh engine healthcheck --ready`; the engine is not ready until its models are verified (`./opentr.sh engine models status`, then `./scripts/download-models.sh`).
-- **Model cache permission errors:** `./scripts/fix-model-permissions.sh`.
+- **Uploads stay in processing:** `./opentr.sh engine healthcheck --ready`; the engine is not ready until its models are verified (`./opentr.sh engine models status`, then `./scripts/ops/download-models.sh`).
+- **Model cache permission errors:** `./scripts/ops/fix-model-permissions.sh`.
 - **Anything else:** [Troubleshooting](docs-site/docs/installation/troubleshooting.md), [Runbooks](docs-site/docs/operations/runbooks.md), [GitHub Issues](https://github.com/attevon-llc/OpenTranscribe/issues) and [Discussions](https://github.com/attevon-llc/OpenTranscribe/discussions).
 
 ## License

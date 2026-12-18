@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
@@ -59,8 +59,8 @@ def test_the_v070_cold_start_restarts_only_the_gpu_worker_of_its_own_stack():
 
 def test_the_worker_restart_command_uses_flags_opentr_knows():
     cmd = coldstart.worker_restart_command("ppb")
-    text = (_SCRIPTS.parent / "opentr.sh").read_text() + (
-        _SCRIPTS / "lib" / "restart-services.sh"
+    text = (_SCRIPTS.parents[1] / "opentr.sh").read_text() + (
+        _SCRIPTS.parent / "lib" / "restart-services.sh"
     ).read_text()
     assert cmd[0] == "./opentr.sh" and cmd[1] == "restart-backend"
     assert all(flag in text for flag in cmd if flag.startswith("--"))

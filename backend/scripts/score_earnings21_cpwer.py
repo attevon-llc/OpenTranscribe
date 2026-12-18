@@ -6,7 +6,7 @@ timing metrics (WSER, DER) are unavailable and the right metric is **cpWER** (co
 minimum-permutation WER via ``meeteval``), which needs no word timing.
 
 This module is the token normalizer of that score: :func:`normalize_token` lowercases and strips
-punctuation so both sides are compared on attribution, not surface form. ``scripts/parity`` loads
+punctuation so both sides are compared on attribution, not surface form. ``scripts/bench/parity`` loads
 it by path (``parity._reuse``); the hypotheses come from ``ot-engine`` through the parity harness.
 
 Refs: issue #193, docs/DIARIZATION_BOUNDARY_FIX_PLAN.md, docs/results/diarization-boundary/.

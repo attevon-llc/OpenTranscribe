@@ -17,7 +17,7 @@ Run:
     DISPLAY=:13 pytest backend/tests/e2e/test_mfa.py -v --headed
 
 Automated run (via master script):
-    ./scripts/run-auth-e2e.sh --skip-ldap --skip-pki
+    ./scripts/test/run-auth-e2e.sh --skip-ldap --skip-pki
 """
 
 import uuid
@@ -57,7 +57,7 @@ def _delete_user_by_email(backend_url: str, headers: dict[str, str], email: str)
 
     Never given anything but this session's unique address, so it cannot reach a real
     dev account. Failures are swallowed: a teardown that raises would mask the test
-    result, and a stray account is reported by ``scripts/cleanup-test-users.py``.
+    result, and a stray account is reported by ``scripts/dev/cleanup-test-users.py``.
     """
     try:
         listing = requests.get(f"{backend_url}/api/admin/users", headers=headers, timeout=30)
@@ -85,7 +85,7 @@ def mfa_test_user(backend_url: str):
     The teardown is the part that was missing. This fixture used to ``return``, so every
     run of this file left a permanent ``mfa-e2e-<hex>@example.com`` account behind in the
     dev database, **with MFA configured** — accumulating one per run, and matched by none
-    of ``scripts/cleanup-test-users.py``'s patterns, so no sweep would ever have found
+    of ``scripts/dev/cleanup-test-users.py``'s patterns, so no sweep would ever have found
     them. Deleting here is the only thing that can: the address is unique per session, so
     nothing else can identify it afterwards.
     """

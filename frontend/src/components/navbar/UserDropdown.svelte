@@ -34,10 +34,8 @@
   }>();
 
   // User dropdown state
-  /** @type {boolean} */
   let showDropdown = false;
 
-  /** @type {HTMLDivElement | null} */
   let dropdownRef: HTMLDivElement | null = null;
   let buttonRef: HTMLButtonElement;
   /** Portaled to <body> by anchoredPanel, so outside `dropdownRef`. */
@@ -45,7 +43,7 @@
 
   /**
    * Toggle the user dropdown menu
-   * @param {MouseEvent} event - The mouse click event
+   * @param event - The mouse click event
    */
   function toggleDropdown(event: MouseEvent) {
     event.stopPropagation(); // Prevent event from bubbling up
@@ -95,7 +93,7 @@
 
   /**
    * Handle clicks outside the dropdown to close it
-   * @param {MouseEvent} event - The mouse event
+   * @param event - The mouse event
    */
   function handleClickOutside(event: MouseEvent) {
     if (

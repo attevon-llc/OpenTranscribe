@@ -20,14 +20,14 @@ services:
     # volume, so nothing is reused: measured ~600 s to "Listening on" here, which blew the
     # healthcheck budget, failed `up --wait`, and aborted `run-dev-tests.sh --full` before a
     # single test ran. The pre-built image starts in ~19 s (25 s to healthy). See
-    # docker/keycloak/Dockerfile for the full measurement.
+    # deploy/compose/dev/keycloak/Dockerfile for the full measurement.
     build:
-      context: ./docker/keycloak
-    # ⚠️ THE TAG MUST CHANGE WHENEVER docker/keycloak/ DOES, and the suffix is what makes it.
+      context: ./deploy/compose/dev/keycloak
+    # ⚠️ THE TAG MUST CHANGE WHENEVER deploy/compose/dev/keycloak/ DOES, and the suffix is what makes it.
     #
     # `build:` + `image:` means "build ONLY if this tag is absent locally" — compose does not
     # look at the Dockerfile. Tagged with the upstream version alone, an edit to
-    # docker/keycloak/Dockerfile was therefore NEVER rebuilt: the stale image kept starting.
+    # deploy/compose/dev/keycloak/Dockerfile was therefore NEVER rebuilt: the stale image kept starting.
     # That is not a cosmetic staleness, because we start with `--optimized`, which REFUSES to
     # boot when the options baked in at `kc.sh build` time disagree with the ones set at run
     # time. So an edit to either side surfaces as a Keycloak that never becomes healthy — an
@@ -36,7 +36,7 @@ services:
     # cannot work.
     #
     # The suffix is the sha256 of the whole build CONTEXT, truncated to 8 hex — the context,
-    # not just the Dockerfile, because anything a future `COPY` adds to ./docker/keycloak is
+    # not just the Dockerfile, because anything a future `COPY` adds to ./deploy/compose/dev/keycloak is
     # equally baked into the image. Change the context, the tag no longer exists locally, and
     # compose builds. backend/tests/unit/test_keycloak_image_tag_tracks_dockerfile.py
     # recomputes it and fails the fast unit suite if the two drift, so this cannot be

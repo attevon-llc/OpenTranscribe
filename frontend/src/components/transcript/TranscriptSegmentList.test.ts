@@ -13,6 +13,7 @@ import { tick } from 'svelte';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import TranscriptSegmentList from './TranscriptSegmentList.svelte';
+import { defined } from '$testMocks/defined';
 
 type IOCallback = (entries: IntersectionObserverEntry[]) => void;
 
@@ -69,9 +70,9 @@ function group(uuid: string, index: number) {
 const groups = [group('a', 0), group('b', 1), group('c', 2), group('d', 3)];
 
 const props = {
-  file: { uuid: 'file-1', transcript_segments: groups.map((g) => g.segments[0]) },
+  file: { uuid: 'file-1', transcript_segments: groups.map((g) => defined(g.segments[0])) },
   groupedTranscriptSegments: groups,
-  transcriptSegments: groups.map((g) => g.segments[0]),
+  transcriptSegments: groups.map((g) => defined(g.segments[0])),
   // Keeps SegmentSpeakerDropdown (which talks to the API) out of the tree.
   diarizationDisabled: true,
   totalSegments: 100,
@@ -206,7 +207,12 @@ describe('TranscriptSegmentList', () => {
       // regardless of rendering order.
       const reordered = {
         ...searchProps,
-        groupedTranscriptSegments: [groups[3], groups[1], groups[0], groups[2]],
+        groupedTranscriptSegments: [
+          defined(groups[3]),
+          defined(groups[1]),
+          defined(groups[0]),
+          defined(groups[2]),
+        ],
       };
       const { container } = render(TranscriptSegmentList, { props: reordered });
       const highlights = container.querySelectorAll('.transcript-search-highlight');
@@ -262,8 +268,8 @@ describe('TranscriptSegmentList', () => {
 
     const rows = Array.from(container.querySelectorAll('[data-seg-index]'));
     fireVisibility([
-      { target: rows[2], isIntersecting: true },
-      { target: rows[3], isIntersecting: true },
+      { target: defined(rows[2]), isIntersecting: true },
+      { target: defined(rows[3]), isIntersecting: true },
     ]);
     await tick();
 
@@ -272,7 +278,7 @@ describe('TranscriptSegmentList', () => {
     expect(fill.style.width).toBe('2%');
 
     // Scrolling row 2 out leaves row 3 on top.
-    fireVisibility([{ target: rows[2], isIntersecting: false }]);
+    fireVisibility([{ target: defined(rows[2]), isIntersecting: false }]);
     await tick();
     expect(fill.style.width).toBe('3%');
   });

@@ -1,6 +1,6 @@
 """The CI FIPS step and the gate's FIPS phase must run the SAME suites.
 
-``scripts/run-integration-tests.sh``'s ``FIPS_MODE_SUITES`` and the ``FIPS_MODE: 'true'`` step
+``scripts/test/run-integration-tests.sh``'s ``FIPS_MODE_SUITES`` and the ``FIPS_MODE: 'true'`` step
 in ``.github/workflows/pre-commit.yml`` are two copies of one list, and copies drift silently.
 They already had:
 
@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-GATE = REPO_ROOT / "scripts" / "run-integration-tests.sh"
+GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "pre-commit.yml"
 BACKEND = REPO_ROOT / "backend"
 

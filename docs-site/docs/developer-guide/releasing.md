@@ -4,7 +4,7 @@ description: How an OpenTranscribe release is cut, gated, and published — the 
 ---
 
 A release is a set of **independently runnable, skippable, resumable stages**
-driven by `scripts/release.sh`. Nothing here is a checklist you follow by hand;
+driven by `scripts/release/release.sh`. Nothing here is a checklist you follow by hand;
 the mechanics are code, and the gates fail loudly.
 
 :::info[Why it works this way]
@@ -17,11 +17,11 @@ documented knob that nothing reads.
 ## The command
 
 ```bash
-./scripts/release.sh status              # where am I?
-./scripts/release.sh reset 0.5.0         # clear the ledger before a real run
-./scripts/release.sh explain publish     # what does this stage do, and is it reversible?
-./scripts/release.sh preflight           # seconds — fails fast on the usual suspects
-./scripts/release.sh run 0.5.0 --yes     # the whole sequence (without --yes it stops at `tag`, exit 4)
+./scripts/release/release.sh status              # where am I?
+./scripts/release/release.sh reset 0.5.0         # clear the ledger before a real run
+./scripts/release/release.sh explain publish     # what does this stage do, and is it reversible?
+./scripts/release/release.sh preflight           # seconds — fails fast on the usual suspects
+./scripts/release/release.sh run 0.5.0 --yes     # the whole sequence (without --yes it stops at `tag`, exit 4)
 ```
 
 Useful flags on `run`:
@@ -68,7 +68,7 @@ Add `--json` to any stage for a machine-readable result. Logs go to **stderr**
 and JSON to **stdout**, so they never interleave:
 
 ```bash
-./scripts/release.sh verify 0.5.0 --json | jq -e '.status'
+./scripts/release/release.sh verify 0.5.0 --json | jq -e '.status'
 ```
 
 ```json
@@ -80,7 +80,7 @@ and JSON to **stdout**, so they never interleave:
 `next[]` enumerates the **legal moves** from that state — it exists so automation
 recovers with a supported action instead of inventing one.
 
-`./scripts/release.sh status --json` returns the whole ledger, which is the
+`./scripts/release/release.sh status --json` returns the whole ledger, which is the
 resume point after an interrupted run.
 
 ### Overriding a gate
@@ -88,7 +88,7 @@ resume point after an interrupted run.
 A gate can be overridden, never silently:
 
 ```bash
-./scripts/release.sh scan 0.5.0 --force-scan "why this is acceptable"
+./scripts/release/release.sh scan 0.5.0 --force-scan "why this is acceptable"
 ```
 
 The reason is **mandatory** — there is deliberately no bare `--force`, because an
@@ -102,7 +102,7 @@ rather than silently ignored.
 
 ## Host-arch-only builds
 
-When the remote arm64 builder is slow or unreachable, `./scripts/release.sh run X.Y.Z --host-arch-only`
+When the remote arm64 builder is slow or unreachable, `./scripts/release/release.sh run X.Y.Z --host-arch-only`
 (or `RELEASE_HOST_ARCH_ONLY=1`) builds, scans and rehearses only the legs for the host architecture so
 the release test and rehearsal can run on the Linux images. It is a recorded exception, never a pass:
 `preflight`'s `remote-builder`, `build`'s `every-declared-leg-built`, `scan`'s `every-arch-leg-scanned`
@@ -118,8 +118,8 @@ Re-run `build` without the flag (it removes the file) to build every leg before 
 | `bump` | Writes all five version sources, promotes `[Unreleased]`, refreshes the committed roadmap snapshot, re-verifies, then commits `chore(release): bump version to X.Y.Z` | no |
 | `verify` | Fast gate: consistency, deployment matrix, manifest, structural tests, docs build, visual-baseline freshness, dependency audit (no critical/high advisory in the release tree) | no |
 | `build` | Local images with the version build-args — **pushes nothing**. `BUILD_TIME` and `SOURCE_DATE_EPOCH` come from the commit (`scripts/lib/build-identity.sh`), so one commit builds to one set of image IDs. Writes `legs.tsv` and `legs.meta` (sha, clean tree, host-arch-only) and, on a re-run at the same clean HEAD whose leg tags still name the recorded IDs, reuses them instead of building (`RELEASE_BUILD_FORCE=1` rebuilds). Opt-in `OT_BUILD_HOST_CONCURRENT=true` (default off, `OT_BUILD_HOST_JOBS`, default 2) builds the host-arch legs concurrently with per-leg logs replayed in order; every leg must still pass | no |
-| `test` | `run-dev-tests.sh --backend-only --e2e-smoke` (the integration gate plus the smoke E2E subset) on its **own isolated `--fresh` stack**, running the **legs `build` made** (`start dev --fresh rel-<version> --local-images vX.Y.Z`: the dev chain the suites are written against, on the shipped backend and engine images; it exits 3 when `legs.tsv` is missing), started once with the union of the overlays both `run-dev-tests.sh` calls need (asked via `--print-overlay-flags`, so neither call recreates the app tier) (name `rel-<version>`, port offset 400, NAS overlay never loaded, destroyed before and after with `fresh-destroy --keep-images`; the dev stack is neither needed nor touched). Override with `RELEASE_TEST_FRESH_NAME`, `RELEASE_TEST_PORT_OFFSET`; `RELEASE_TEST_KEEP=1` keeps it for diagnosis. A **preflight** runs before the build and again once the stack is healthy and exits 3 with the reason if: another `release.sh`/`run-dev-tests.sh`/`run-integration-tests.sh` or another `otfresh-*` stack is running; a scratch OpenSearch index takes over `RELEASE_TEST_OS_MAX_SECONDS` (5) to create and delete, or any cluster/index block is set; the data volumes are not tmpfs; or 1-min load is not below `RELEASE_TEST_MAX_LOAD` (40). It clears nothing. It records the image ID of every running service (`scripts/stack-images.py`, `tested-images.tsv`) and requires the backend and `ot-engine` IDs to equal the host-arch legs in `legs.tsv` (criterion `tested-images-recorded`). The engine role smoke runs once per stage: the second `run-dev-tests.sh` call gets `OT_ENGINE_SMOKE_AT_ENTRY=parent` | no |
-| `scan` | Reports are staged in the gitignored `.release/<version>/scan-reports/` (override `OT_SCAN_DIR`), so a scan never dirties tracked files; only `finish` copies the publishable set into `security-reports/`. Trivy/Grype against the **locally built** images, plus `scripts/check-image-hygiene.sh` on every per-leg tag (`images-carry-no-dev-artifacts`: a leaked `mutants/`, test DB, cache, key or `.env` fails; an image it cannot inspect is `not-measured`). Vulnerability DBs are fetched once and pinned for every leg (`trivy image --download-db-only`, `grype db update`; `SCAN_DB_UPDATE=false` uses the DB on disk), and both DB versions are recorded in each `*-scan-verdict.json`. Components scan as background jobs (`SCAN_JOBS`, default 3, Trivy on `--cache-backend memory` while concurrent); inside a leg Trivy starts beside syft and only Grype waits for the SBOM. Every tool logs a `[scan-time]` start and end line per tool per leg | no |
+| `test` | `run-dev-tests.sh --backend-only --e2e-smoke` (the integration gate plus the smoke E2E subset) on its **own isolated `--fresh` stack**, running the **legs `build` made** (`start dev --fresh rel-<version> --local-images vX.Y.Z`: the dev chain the suites are written against, on the shipped backend and engine images; it exits 3 when `legs.tsv` is missing), started once with the union of the overlays both `run-dev-tests.sh` calls need (asked via `--print-overlay-flags`, so neither call recreates the app tier) (name `rel-<version>`, port offset 400, NAS overlay never loaded, destroyed before and after with `fresh-destroy --keep-images`; the dev stack is neither needed nor touched). Override with `RELEASE_TEST_FRESH_NAME`, `RELEASE_TEST_PORT_OFFSET`; `RELEASE_TEST_KEEP=1` keeps it for diagnosis. A **preflight** runs before the build and again once the stack is healthy and exits 3 with the reason if: another `release.sh`/`run-dev-tests.sh`/`run-integration-tests.sh` or another `otfresh-*` stack is running; a scratch OpenSearch index takes over `RELEASE_TEST_OS_MAX_SECONDS` (5) to create and delete, or any cluster/index block is set; the data volumes are not tmpfs; or 1-min load is not below `RELEASE_TEST_MAX_LOAD` (40). It clears nothing. It records the image ID of every running service (`scripts/test/stack-images.py`, `tested-images.tsv`) and requires the backend and `ot-engine` IDs to equal the host-arch legs in `legs.tsv` (criterion `tested-images-recorded`). The engine role smoke runs once per stage: the second `run-dev-tests.sh` call gets `OT_ENGINE_SMOKE_AT_ENTRY=parent` | no |
+| `scan` | Reports are staged in the gitignored `.release/<version>/scan-reports/` (override `OT_SCAN_DIR`), so a scan never dirties tracked files; only `finish` copies the publishable set into `security/reports/`. Trivy/Grype against the **locally built** images, plus `scripts/guards/check-image-hygiene.sh` on every per-leg tag (`images-carry-no-dev-artifacts`: a leaked `mutants/`, test DB, cache, key or `.env` fails; an image it cannot inspect is `not-measured`). Vulnerability DBs are fetched once and pinned for every leg (`trivy image --download-db-only`, `grype db update`; `SCAN_DB_UPDATE=false` uses the DB on disk), and both DB versions are recorded in each `*-scan-verdict.json`. Components scan as background jobs (`SCAN_JOBS`, default 3, Trivy on `--cache-backend memory` while concurrent); inside a leg Trivy starts beside syft and only Grype waits for the SBOM. Every tool logs a `[scan-time]` start and end line per tool per leg | no |
 | `rehearse` | Cold-cache model download, then fresh-install, upgrade and lite-mode scenarios; **needs the live stack stopped** (it can stop and restore it for you, with approval). By default it installs from `origin/<branch>` and requires that to equal HEAD; `RELEASE_REHEARSE_SOURCE=local` installs from the local commit instead (see [Rehearsing an unpushed commit](#rehearsing-an-unpushed-commit)) | no |
 | `tag` | Refuses unless the ledger's `test`/`build`/`scan`/`rehearse` steps are `done` or `overridden` **at HEAD, or at an ancestor with only evidence-neutral paths changed since** (`artifacts-match-tagged-commit`; the per-stage neutral set is `evidence_neutral_paths` in `release-criteria.yaml`: CHANGELOG, `docs/**` and root `*.md` for all four, plus `docs-site/**` and `.release/**` for `test`/`rehearse` only because the docs image bakes `docs-site/` in; every stale stage named; `--force-tag "reason"` overrides). A commit that touched only `backend/tests/**` on top of those keeps `build`/`scan`/`rehearse` evidence only when every leg's local image ID still equals the one `build` recorded (`legs.tsv`) and `scripts/release-tests/**` is byte-identical; the reuse is written to `steps/<stage>.reuse` and `test` always re-runs. Then `shipped-images-equal-tested`: the host-arch backend and engine legs in `legs.tsv` must be, by image ID, the images `test` recorded running (`scripts/release/tested-legs-lib.sh`, the check `test` made); a rebuild after `test` fails here (missing record = not measured). Then annotated tag + push; cuts `release/<major>.<minor>` from the tag, or on a patch fast-forwards it to the tag (plain push, never forced; a branch that has diverged is refused with exit 1) | **yes** |
 | `publish` | Pushes the **already-built** legs (`docker push`, no rebuild, no re-scan) and assembles the `:vX.Y.Z` indexes; `:vX.Y.Z` only. Refuses before any push (exit 3) unless it can [sign](#signing-the-published-images); then signs each index by digest and attaches each leg's SBOM as an attestation | **yes** |
@@ -165,7 +165,7 @@ Re-run `build` without the flag (it removes the file) to build every leg before 
 
 The scenarios download every `release-manifest.txt` file from `<raw base>/<branch>/`, by default
 `raw.githubusercontent.com`, so the default (`origin`) mode needs the branch pushed and equal to HEAD.
-`RELEASE_REHEARSE_SOURCE=local ./scripts/release.sh rehearse X.Y.Z` serves the local commit instead:
+`RELEASE_REHEARSE_SOURCE=local ./scripts/release/release.sh rehearse X.Y.Z` serves the local commit instead:
 `scripts/release/rehearse-local-source.sh` refuses a tree with uncommitted tracked changes, extracts
 `git archive HEAD` of the manifest's files under `.release/<version>/rehearse-src/`, and serves them as
 `<base>/vX.Y.Z/<path>` from Python's `http.server` wrapped in TLS on a free `127.0.0.1` port (a throwaway
@@ -202,9 +202,9 @@ release. Opt out with `RELEASE_DEFER_STACK_RESTORE=0`. The shared logic is
 `scripts/release/live-stack-lib.sh`.
 
 **The final gate is `release.sh test`.** For a release candidate the backend phase is
-`./scripts/release.sh test <version>` run in the checkout the release is cut from, not a separate
+`./scripts/release/release.sh test <version>` run in the checkout the release is cut from, not a separate
 `run-integration-tests.sh` pass: the release test's flags are a superset, so running it once covers
-both. Then `./scripts/release.sh run <version> --from build`; `tag` accepts a `test` entry at HEAD or
+both. Then `./scripts/release/release.sh run <version> --from build`; `tag` accepts a `test` entry at HEAD or
 at an ancestor with only evidence-neutral changes since.
 
 **What `test` does and does not cover.** `test` exercises the dev images (bind-mounted source), not the
@@ -218,7 +218,7 @@ pushed (criterion `arm64-web-legs-run`, blocking: with no reachable `remote-arm6
 The `test` stage runs the dev gate against its own isolated `--fresh` stack, never the dev stack or
 live data, so its verdict does not depend on what a long-lived database happens to hold. It may run
 beside `build` then `scan`. Closing a release (git, docker, scratch, records, milestone) has a
-mechanical half in `scripts/release-tidy.sh`, which lists by default and acts only with `--yes`,
+mechanical half in `scripts/release/release-tidy.sh`, which lists by default and acts only with `--yes`,
 delegating every deletion to `git branch -d`, `./opentr.sh fresh-destroy` (`rel-*` stacks only),
 `./opentr.sh test-cleanup` and `cargo clean --target-dir` (worktree build output). It also removes old
 rehearsal run folders (the newest per kind stays) and a stale full-copy engine model cache, and refuses
@@ -251,7 +251,7 @@ git cherry-pick -x <sha-from-master>
 gh pr create --base release/0.5
 # ... review, merge ...
 git switch release/0.5 && git pull
-./scripts/release.sh run 0.5.1 --patch
+./scripts/release/release.sh run 0.5.1 --patch
 ```
 
 **What `--patch` does.** It VERIFIES a claim, it does not declare one — there is
@@ -329,12 +329,12 @@ frontend crash-looping on a Flower upstream scaled to 0. A run that wrote no ver
 
 ### Scenario D: model provisioning from an empty cache
 
-v0.6.0 shipped a `scripts/download-models.py` whose `pyannote` group exits 1 from an empty cache
+v0.6.0 shipped a `scripts/ops/download-models.py` whose `pyannote` group exits 1 from an empty cache
 on every host, CPU and GPU alike. A, B and C all passed, for two independent reasons. They install
 with `OPENTRANSCRIBE_UNATTENDED=1`, and `setup-opentranscribe.sh`'s `download_ai_models` returns at
 its first line under that flag; and each then seeds its model cache from a warm shared copy. The
 one command an interactive installer runs straight after install had never executed under any
-gate. Provisioning is engine-only in v0.7.0 (`scripts/download-models.sh` runs `ot-engine models
+gate. Provisioning is engine-only in v0.7.0 (`scripts/ops/download-models.sh` runs `ot-engine models
 pull | convert | export-whisper | verify` for every set of `engine/models/manifest.toml` a default
 install provisions (not the `optional` or licensed ones unless `OT_ENGINE_OPTIONAL_SETS` names
 them), then fetches the NLTK corpora), and the same hole would reopen if nothing ran it from an
@@ -419,7 +419,7 @@ pattern (see the admonition above): a documented feature that did not exist.
 :::warning[The live stack must be stopped]
 The scenarios run under the installer's stock container names and ports
 5173-5180 **by design**, so they exercise exactly what a real user gets. They
-cannot run alongside a live deployment. `./scripts/release.sh rehearse` will stop
+cannot run alongside a live deployment. `./scripts/release/release.sh rehearse` will stop
 the stack (`./opentr.sh stop`, data preserved) and restart it afterwards, but only
 with approval: `--yes`, `RELEASE_AUTO_STOP_STACK=true`, or an interactive `y`. With
 none of those and no tty it refuses with exit 3 and prints the command. Any other
@@ -443,7 +443,7 @@ fails with `No such device or address` rather than hanging. Pass `--yes` to skip
 it (both scripts also accept `--cleanup`, `--force`, and `test-upgrade.sh` also
 takes `--no-rollback`/`--only-rollback` — see each script's own `--help`).
 `scripts/release/65-rehearse.sh` already passes `--yes` on every scenario when
-driven through `./scripts/release.sh rehearse`.
+driven through `./scripts/release/release.sh rehearse`.
 :::
 
 ### What the upgrade scenario proves
@@ -477,7 +477,7 @@ says nothing about whether an endpoint that still exists still means the same th
 field changing type, or disappearing, passes this check cleanly: it only ever diffs the set of
 `METHOD /path` pairs, never their request/response shapes. That is what `backend/openapi.json`
 is for — every PR that changes a schema must regenerate it (`backend/venv/bin/python
-scripts/generate-openapi.py --write`), and CI's `OpenAPI snapshot is current` step fails the
+scripts/build/generate-openapi.py --write`), and CI's `OpenAPI snapshot is current` step fails the
 build if a schema-affecting change lands without a matching regeneration. Read the diff on a
 schema PR: it is a **reviewable record of what changed**, not a breaking-change classifier — it
 does not tell you whether a change is safe, only that a human is being shown it.
@@ -537,7 +537,7 @@ execution it caught the marker check deleting a volume it should have refused.
 The docs site is deployed by `.github/workflows/deploy-docs.yml` only on a push to master that touches
 `docs-site/**` or `VERSION` (plus a daily schedule), so a deploy queued behind a GitHub Actions incident leaves
 the site on the previous release with no failing check. As the last step of closing a release, run
-`python3 scripts/check-docs-live.py --wait-seconds 600 --use-gh`. It derives its expectations from the
+`python3 scripts/guards/check-docs-live.py --wait-seconds 600 --use-gh`. It derives its expectations from the
 checkout (the `VERSION` file, the newest blog post, the newest `upgrading-to-X-Y-Z` page, the key pages in
 `sidebars.ts`) and checks the live version badge, those pages, the sitemap and the deploy's freshness. Exit
 codes: 0 ok, 1 a check failed, 3 the site was unreachable. A deploy still inside the grace window
@@ -573,15 +573,15 @@ The backend production image is ~13.8 GB. GitHub's free runners cannot build it.
 was a second publisher using the old `:latest-amd64` / `:latest-arm64` grammar, and
 its final step assembled `:latest` by hand — which would overwrite the index
 `promote` had copied by digest, silently breaking the ":latest and :vX.Y.Z are the
-same bytes" guarantee. Publishing happens only through `./scripts/release.sh`.
-ARM64 legs use a remote builder over SSH (`scripts/setup-remote-builder.sh`), which
+same bytes" guarantee. Publishing happens only through `./scripts/release/release.sh`.
+ARM64 legs use a remote builder over SSH (`scripts/build/setup-remote-builder.sh`), which
 turns 2-3 hours of QEMU emulation into roughly 20 minutes of native build.
 :::
 
 ### What gets published, and under what tags
 
 Capability lives in the **repository** and is restated in the **tag**. Do not copy this
-table into another file — `./scripts/docker-build-push.sh list-platforms` prints it, and
+table into another file — `./scripts/build/docker-build-push.sh list-platforms` prints it, and
 `80-publish.sh` derives its checks from that command rather than from any hardcoded
 architecture list:
 
@@ -661,7 +661,7 @@ How it fits the stages:
   ([types](https://github.com/sigstore/rekor/blob/main/types.md): hash, signature, public key).
   `publish` therefore needs network access to rekor.sigstore.dev; signing is its last step and is
   safe to re-run if the log is unreachable.
-- `scripts/docker-build-push.sh` in push mode (not the release flow) signs the digest of what it
+- `scripts/build/docker-build-push.sh` in push mode (not the release flow) signs the digest of what it
   pushed and refuses to start without a key; `DRY_RUN=true`, `BUILD_MODE=local` and `dev-<sha>` tags
   need none.
 
@@ -675,7 +675,7 @@ How it fits the stages:
    --certificate-identity keyless@projectsigstore.iam.gserviceaccount.com
    --certificate-oidc-issuer https://accounts.google.com` must print `Verified OK`.
 3. Update the version and four SHA-256 values in `scripts/lib/cosign.pin`, re-run
-   `scripts/install-cosign.sh`, and run a signing rehearsal against a scratch registry before the
+   `scripts/ops/install-cosign.sh`, and run a signing rehearsal against a scratch registry before the
    next release. Flags changed between cosign majors (v3 made a signing config the default), so a
    bump is a reviewed change; the flag list in `backend/tests/unit/_cosign_v3_1_6_flags.json` is
    regenerated from `cosign <command> --help` of the new version.
@@ -684,7 +684,7 @@ How it fits the stages:
 
 **One cosign key pair signs everything.** Every release signs the container images (and their SBOM
 attestations) and the update file list with the same key, through the same pinned cosign
-(`scripts/lib/cosign.pin`, installed by `scripts/install-cosign.sh`) and the same default signing
+(`scripts/lib/cosign.pin`, installed by `scripts/ops/install-cosign.sh`) and the same default signing
 config, so both signatures are also recorded in the public Rekor log. The private key is held by the
 release operator, never stored in the repository, and supplied as **one variable pair**:
 
@@ -709,7 +709,7 @@ choice: `docs/design/update_signing_plan.md`.
 **One-time setup (release operator):**
 
 ```bash
-scripts/install-cosign.sh                       # the pinned cosign (checksum-verified)
+scripts/ops/install-cosign.sh                       # the pinned cosign (checksum-verified)
 cd ~/secure-dir && cosign generate-key-pair     # writes cosign.key (encrypted) and cosign.pub
 cd <checkout> && ./scripts/release/signing-keys.sh add-public ~/secure-dir/cosign.pub   # security/keys/cosign.pub + sync
 ./scripts/release/signing-keys.sh check
@@ -727,8 +727,8 @@ drift.
 **Each release:**
 
 ```bash
-./scripts/release.sh publish vX.Y.Z --yes     # signs the images after the indexes are assembled
-./scripts/release.sh finish X.Y.Z --yes       # signs release-artifacts.sums with the same key
+./scripts/release/release.sh publish vX.Y.Z --yes     # signs the images after the indexes are assembled
+./scripts/release/release.sh finish X.Y.Z --yes       # signs release-artifacts.sums with the same key
 unset COSIGN_PASSWORD
 ```
 
@@ -771,7 +771,7 @@ override and stays red while `latest` has no signature. See `docs/design/v070_re
 ## Before you start
 
 Cutting a release is not the place to discover a regression. Run
-`./scripts/test-matrix.sh pre-release` on the branch first. It runs only the
+`./scripts/test/test-matrix.sh pre-release` on the branch first. It runs only the
 [matrix](full-test-matrix.md) legs `release.sh` does not repeat (overlay and search-quality backend
 phases, auth e2e, GPU scaling, diarization, lite topology, PKI). Do not run matrix stages 1, 3 or 4 first:
 `preflight`/`verify` are Stage 1, `rehearse` is Stage 3 and `scan` is Stage 4, so running them from the
@@ -788,7 +788,7 @@ matrix runs the release twice.
   setting to hunt for; it means the SSH connection to the saved address timed out
   (the machine changed network, is asleep, or SSH is off). Check
   `ssh <user>@<ip> uname -m` (it must print `arm64`), then repoint the saved address
-  with `./scripts/setup-remote-builder.sh --host <user>@<current-ip>` (or
+  with `./scripts/build/setup-remote-builder.sh --host <user>@<current-ip>` (or
   `docker context update remote-arm64 --docker host=ssh://<user>@<current-ip>`) and
   confirm `docker buildx ls` shows the node `running`.
 - **Model fixtures**: `./scripts/release-tests/provision-test-media.sh` derives
@@ -809,7 +809,7 @@ matrix runs the release twice.
 
 | File | What it covers |
 |---|---|
-| `scripts/release.sh` | The orchestrator — arg parsing, ledger, dispatch |
+| `scripts/release/release.sh` | The orchestrator — arg parsing, ledger, dispatch |
 | `scripts/release/NN-<stage>.sh` | One file per stage; each runnable on its own |
 | `scripts/release/release-criteria.yaml` | Gate definitions, read by the script **and** CI |
 | `scripts/release/sign-artifacts.sh`, `signing-keys.sh`, `signing-lib.sh` | Release signing: sign the file list, manage the embedded keyring |

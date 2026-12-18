@@ -241,7 +241,7 @@ if [[ "${RELEASE_HOST_ARCH_ONLY:-}" == "1" || "${RELEASE_HOST_ARCH_ONLY:-}" == "
 elif ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
     record remote-builder fail \
         "buildx builder '$BUILDER' not found — publish cannot produce a multi-arch manifest" \
-        "./scripts/setup-remote-builder.sh setup"
+        "./scripts/build/setup-remote-builder.sh setup"
 # `grep -c ... -gt 0`, never `| grep -qi`. This stage runs under `set -euo pipefail`, so a
 # `grep -q` that exits at its first match leaves `docker buildx inspect` — which is talking to
 # a REMOTE builder over SSH, i.e. slow, with real time between its writes — to take SIGPIPE
@@ -253,7 +253,7 @@ elif [ "$(docker buildx inspect "$BUILDER" 2>/dev/null | grep -ci 'error')" -gt 
     endpoint="$(docker context inspect remote-arm64 --format '{{.Endpoints.docker.Host}}' 2>/dev/null || echo '?')"
     record remote-builder fail \
         "builder '$BUILDER' has a node in error (endpoint: $endpoint)" \
-        "./scripts/setup-remote-builder.sh --host user@<current-ip>"
+        "./scripts/build/setup-remote-builder.sh --host user@<current-ip>"
 else
     record remote-builder pass
 fi
@@ -274,7 +274,7 @@ if [[ ${#missing_tools[@]} -eq 0 ]]; then
 else
     record security-tooling fail \
         "not installed: ${missing_tools[*]} (scan stage will skip those)" \
-        "see scripts/security-scan.sh — it can self-install"
+        "see scripts/security/security-scan.sh — it can self-install"
 fi
 
 # ── Image signing ──────────────────────────────────────────────────────────
@@ -285,7 +285,7 @@ if imgsign_preflight; then
     record image-signing-ready pass
 else
     record image-signing-ready fail "${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...  (releasing.md, Release signing key)"
+        "scripts/ops/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...  (releasing.md, Release signing key)"
 fi
 
 # ── Release-test secrets ───────────────────────────────────────────────────
@@ -341,12 +341,12 @@ else
 fi
 
 # ── Deployment matrix ──────────────────────────────────────────────────────
-if ./scripts/validate-deployments.sh >/dev/null 2>&1; then
+if ./scripts/guards/validate-deployments.sh >/dev/null 2>&1; then
     record deployment-matrix pass
 else
     record deployment-matrix fail \
         "a deployment permutation produces an invalid compose config" \
-        "./scripts/validate-deployments.sh"
+        "./scripts/guards/validate-deployments.sh"
 fi
 
 # ── Live stack (informational here, blocking at `rehearse`) ────────────────

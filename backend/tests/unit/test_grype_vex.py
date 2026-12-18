@@ -21,7 +21,7 @@ pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
 VEX_DIR = REPO / "security" / "vex"
-SCAN_SCRIPT = REPO / "scripts" / "security-scan.sh"
+SCAN_SCRIPT = REPO / "scripts" / "security" / "security-scan.sh"
 GRYPE_LIB = REPO / "scripts" / "lib" / "scan-grype.sh"
 FFMPEG_SCRIPT = REPO / "backend" / "docker" / "ffmpeg.sh"
 STATUSES = {"not_affected", "affected", "fixed", "under_investigation"}

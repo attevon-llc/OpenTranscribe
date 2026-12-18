@@ -6,7 +6,7 @@
 //! (`dot`, `softmax_inplace`, `layer_norm_eps`) are `ot_whisper::reference::ops`'; per-element
 //! error scales of the accumulating kernels are in [`scale`]. Layouts are the device's:
 //! row-major, channel-last activations `[rows][width]`. `tests/kernel_refs` checks each against
-//! PyTorch CPU (`scripts/encoder_oracle/kernel_refs.py`).
+//! PyTorch CPU (`scripts/bench/encoder_oracle/kernel_refs.py`).
 
 pub mod attn;
 pub mod conv;

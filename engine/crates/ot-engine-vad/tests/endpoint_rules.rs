@@ -1,5 +1,5 @@
 //! `Rules` equal sherpa-onnx's `Endpoint::IsEndpoint` on every row of
-//! `tests/fixtures/live/endpoint_rules.json` (scripts/live_goldens/gen_endpoint_rules.py).
+//! `tests/fixtures/live/endpoint_rules.json` (scripts/bench/live_goldens/gen_endpoint_rules.py).
 //!
 //! Tolerance: **exact**. The output is which rules activate; the inputs are `f32` products and
 //! comparisons done as the C++ does, so a boundary row (240 frames against 2.4 s) is decided by the

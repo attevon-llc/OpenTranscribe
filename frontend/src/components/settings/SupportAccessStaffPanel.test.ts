@@ -13,7 +13,7 @@ vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return { user: svelteStore.writable<{ role: string } | null>({ role: 'admin' }) };
 });
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$stores/supportAccess/supportSession', async () => {
   const svelteStore = await import('svelte/store');
   const store = svelteStore.readable({ grantUuid: null as string | null });

@@ -33,30 +33,18 @@ Another tenant's rows, profiles and documents are never touched.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import cast
 
-from sqlalchemy import and_
-from sqlalchemy import delete
-from sqlalchemy import exists
-from sqlalchemy import func
-from sqlalchemy import or_
-from sqlalchemy import select
-from sqlalchemy import update
-
 from app.services.privacy import purge_pending
+from app.services.privacy import purge_voiceprints_queries as q
+
+# Re-exported until ``purge_residual`` imports it from the queries module itself.
+from app.services.privacy.purge_voiceprints_queries import matches_touching as matches_touching
 from app.services.speakers.speaker_identity_history import forget_voiceprint_events
-from app.services.speakers.speaker_identity_history import record_bulk_identity_events
-from app.services.speakers.speaker_suggestion_values import cleared_suggestion_values
-from app.utils.speaker_identity_history import ORIGIN_PURGE
-from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
-from app.utils.speaker_identity_source import VOICEPRINT
-from app.utils.speaker_identity_source import VOICEPRINT_LINK
-from app.utils.speaker_identity_source import cleared_provenance_values
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import CursorResult
@@ -64,13 +52,8 @@ if TYPE_CHECKING:
 
     from app.services.privacy.purge import PurgeScope
 
-#: Ids per ``IN (...)`` list; a scope can hold hundreds of thousands of speakers.
+#: Ids per ``IN (...)`` list in :mod:`app.services.privacy.purge`; this module binds one array.
 _CHUNK = 5000
-
-#: The origin records of the history rows a purge appends (#1336): no values, only what happened.
-_PURGE_DETAIL_REVERTED = {"origin": ORIGIN_PURGE, "reverted": "identity"}
-_PURGE_DETAIL_UNLINKED = {"origin": ORIGIN_PURGE, "reverted": "link"}
-_PURGE_DETAIL_SUGGESTION = {"origin": ORIGIN_PURGE, "reverted": "suggestion"}
 
 
 @dataclass
@@ -124,34 +107,6 @@ def _rowcount(db: Session, statement: Any) -> int:
     return int(cast("CursorResult[Any]", db.execute(statement)).rowcount or 0)
 
 
-def _chunks(values: Iterable[int]) -> Iterable[list[int]]:
-    items = sorted(set(values))
-    for start in range(0, len(items), _CHUNK):
-        yield items[start : start + _CHUNK]
-
-
-def _scope_speaker_ids(scope: PurgeScope) -> Any:
-    from app.models.speaker import Speaker
-
-    return select(Speaker.id).where(*scope.speaker_filters())
-
-
-def matches_touching(in_scope: Any) -> Any:
-    """``speaker_match`` ids with EITHER side in ``in_scope``, as a UNION of two index probes.
-
-    ``OR (speaker1_id IN (subquery), speaker2_id IN (subquery))`` cannot be pulled up into a
-    semi-join: the planner runs a SubPlan per arm per row. Each arm of a UNION is its own
-    semi-join (issue #1337, V1).
-    """
-    from app.models.speaker import SpeakerMatch
-
-    return (
-        select(SpeakerMatch.id)
-        .where(SpeakerMatch.speaker1_id.in_(in_scope))
-        .union(select(SpeakerMatch.id).where(SpeakerMatch.speaker2_id.in_(in_scope)))
-    )
-
-
 def org_stamp_clause(
     scope: PurgeScope, kind: str, *, keeps_protected: bool = False
 ) -> dict[str, Any] | None:
@@ -182,36 +137,6 @@ def org_stamp_clause(
     return {"bool": {"filter": [stamp, {"term": {"document_type": kind}}]}}
 
 
-def not_in_scope(scope: PurgeScope, speaker_id_column: Any) -> Any:
-    """``speaker_id_column`` names a speaker OUTSIDE ``scope``, as an anti-join.
-
-    ``NOT EXISTS`` rather than ``NOT IN (SELECT ...)``: Postgres evaluates the latter as a
-    hashed SubPlan that spills to a per-row rescan once the subquery exceeds ``work_mem``, which
-    is quadratic past about a million speakers (the first 5,000-cluster chunk did not finish in
-    ten minutes at 4 MB). An anti-join stays linear.
-    """
-    from sqlalchemy.orm import aliased
-
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
-
-    inner = aliased(Speaker)
-    if scope.kind == "profile":
-        from app.services.privacy.purge_profile_scope import speaker_clauses
-
-        return ~exists(
-            select(1)
-            .select_from(inner)
-            .where(inner.id == speaker_id_column, *speaker_clauses(scope, inner))
-        )
-    return ~exists(
-        select(1)
-        .select_from(inner)
-        .join(MediaFile, MediaFile.id == inner.media_file_id)
-        .where(inner.id == speaker_id_column, *scope.sql_filters(MediaFile))
-    )
-
-
 def _revert_machine_identities(
     db: Session, scope: PurgeScope
 ) -> tuple[list[int], list[int], int, int, int, int]:
@@ -229,100 +154,11 @@ def _revert_machine_identities(
         ``provenance_cleared`` counts rows that actually held an identity time, person or
         detail; ``suggestion_details_cleared`` rows that held a suggestion detail.
     """
-    from app.models.speaker import Speaker
-    from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
-
-    embedding_sources = sorted(EMBEDDING_SUGGESTION_SOURCES)
-    has_voice_suggestion = Speaker.suggestion_source.in_(embedding_sources)
-    with_suggestion = int(
-        db.execute(
-            select(func.count())
-            .select_from(Speaker)
-            .where(
-                *scope.speaker_filters(),
-                Speaker.identity_source.in_(sorted(MACHINE_IDENTITY_SOURCES)),
-                has_voice_suggestion,
-            )
-        ).scalar_one()
+    with_suggestion, provenance_cleared, suggestion_details_cleared, links_removed = (
+        q.machine_identity_counts(db, scope)
     )
-    provenance_cleared = int(
-        db.execute(
-            select(func.count())
-            .select_from(Speaker)
-            .where(
-                *scope.speaker_filters(),
-                Speaker.identity_source.in_(sorted(MACHINE_IDENTITY_SOURCES)),
-                or_(
-                    Speaker.identity_source_at.isnot(None),
-                    Speaker.identity_source_user_id.isnot(None),
-                    Speaker.identity_source_detail.isnot(None),
-                ),
-            )
-        ).scalar_one()
-    )
-    suggestion_details_cleared = int(
-        db.execute(
-            select(func.count())
-            .select_from(Speaker)
-            .where(
-                *scope.speaker_filters(),
-                Speaker.identity_source.in_(sorted(MACHINE_IDENTITY_SOURCES)),
-                has_voice_suggestion,
-                Speaker.suggestion_detail.isnot(None),
-            )
-        ).scalar_one()
-    )
-    links_removed = int(
-        db.execute(
-            select(func.count())
-            .select_from(Speaker)
-            .where(
-                *scope.speaker_filters(),
-                Speaker.identity_source == VOICEPRINT_LINK,
-                Speaker.profile_id.isnot(None),
-            )
-        ).scalar_one()
-    )
-    reverted = [
-        int(row[0])
-        for row in db.execute(
-            update(Speaker)
-            .where(*scope.speaker_filters(), Speaker.identity_source == VOICEPRINT)
-            .values(
-                display_name=None,
-                profile_id=None,
-                verified=False,
-                **cleared_provenance_values(),
-                # A voiceprint suggestion is voice data and goes with the identity it produced;
-                # an LLM suggestion is not, and stays.
-                **cleared_suggestion_values(has_voice_suggestion),
-            )
-            .returning(Speaker.id)
-            .execution_options(synchronize_session=False)
-        )
-    ]
-    record_bulk_identity_events(
-        db, reverted, kind="purge", user_id=None, detail=_PURGE_DETAIL_REVERTED
-    )
-    unlinked = [
-        int(row[0])
-        for row in db.execute(
-            update(Speaker)
-            .where(*scope.speaker_filters(), Speaker.identity_source == VOICEPRINT_LINK)
-            .values(
-                profile_id=None,
-                **cleared_provenance_values(),
-                # The match that added the link is voice data too: its suggestion and
-                # confidence go, the person's own name and verification stay.
-                **cleared_suggestion_values(has_voice_suggestion),
-            )
-            .returning(Speaker.id)
-            .execution_options(synchronize_session=False)
-        )
-    ]
-    record_bulk_identity_events(
-        db, unlinked, kind="purge", user_id=None, detail=_PURGE_DETAIL_UNLINKED
-    )
+    reverted = q.revert_voiceprint_identities(db, scope)
+    unlinked = q.unlink_voiceprint_links(db, scope)
     return (
         reverted,
         unlinked,
@@ -346,65 +182,12 @@ def _remove_from_promoted_clusters(
         that lost a member as ``(id, uuid, member_count_now, promoted_profile_id)``; the empty
         ones are already deleted.
     """
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerCluster
-    from app.models.speaker import SpeakerClusterMember
-
-    promoted = select(SpeakerCluster.id).where(SpeakerCluster.promoted_to_profile_id.isnot(None))
-    touched_ids: set[int] = set()
-    removed = 0
-    for chunk in _chunks(speaker_ids):
-        touched_ids.update(
-            int(r[0])
-            for r in db.execute(
-                select(Speaker.cluster_id).where(
-                    Speaker.id.in_(chunk),
-                    Speaker.cluster_id.isnot(None),
-                    Speaker.cluster_id.in_(promoted),
-                )
-            )
-        )
-        rows = db.execute(
-            delete(SpeakerClusterMember)
-            .where(
-                SpeakerClusterMember.speaker_id.in_(chunk),
-                SpeakerClusterMember.cluster_id.in_(promoted),
-            )
-            .returning(SpeakerClusterMember.cluster_id)
-        ).all()
-        removed += len(rows)
-        touched_ids.update(int(r[0]) for r in rows)
-        db.execute(
-            update(Speaker)
-            .where(Speaker.id.in_(chunk), Speaker.cluster_id.in_(promoted))
-            .values(cluster_id=None)
-            .execution_options(synchronize_session=False)
-        )
-    touched: list[tuple[int, str, int, int | None]] = []
-    for chunk in _chunks(touched_ids):
-        db.execute(
-            update(SpeakerCluster)
-            .where(SpeakerCluster.id.in_(chunk))
-            .values(
-                member_count=select(func.count())
-                .select_from(SpeakerClusterMember)
-                .where(SpeakerClusterMember.cluster_id == SpeakerCluster.id)
-                .scalar_subquery()
-            )
-            .execution_options(synchronize_session=False)
-        )
-        touched.extend(
-            (int(r[0]), str(r[1]), int(r[2] or 0), int(r[3]) if r[3] is not None else None)
-            for r in db.execute(
-                select(
-                    SpeakerCluster.id,
-                    SpeakerCluster.uuid,
-                    SpeakerCluster.member_count,
-                    SpeakerCluster.promoted_to_profile_id,
-                ).where(SpeakerCluster.id.in_(chunk))
-            )
-        )
-    return removed, touched
+    touched_ids = q.promoted_clusters_of_speakers(db, speaker_ids)
+    member_cluster_ids = q.delete_promoted_memberships(db, speaker_ids)
+    touched_ids.update(member_cluster_ids)
+    q.unlink_speakers_from_promoted_clusters(db, speaker_ids)
+    q.recount_clusters(db, touched_ids)
+    return len(member_cluster_ids), q.cluster_summaries(db, touched_ids)
 
 
 def _purge_clusters(
@@ -416,112 +199,21 @@ def _purge_clusters(
     deleted with its centroid. A cluster that also holds speakers of another scope loses only the
     in-scope members; its centroid is rebuilt from the rest.
     """
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerCluster
-    from app.models.speaker import SpeakerClusterMember
-
-    in_scope = _scope_speaker_ids(scope)
-    unpromoted = SpeakerCluster.promoted_to_profile_id.is_(None)
-
-    candidates: set[int] = {
-        int(r[0])
-        for r in db.execute(
-            select(SpeakerCluster.id).where(
-                unpromoted,
-                or_(
-                    SpeakerCluster.id.in_(
-                        select(SpeakerClusterMember.cluster_id).where(
-                            SpeakerClusterMember.speaker_id.in_(in_scope)
-                        )
-                    ),
-                    SpeakerCluster.id.in_(
-                        select(Speaker.cluster_id).where(
-                            Speaker.id.in_(in_scope), Speaker.cluster_id.isnot(None)
-                        )
-                    ),
-                ),
-            )
-        )
-    }
-    memberless_in_scope = select(SpeakerCluster.id).where(
-        unpromoted,
-        *scope.sql_filters(SpeakerCluster),
-        ~exists().where(SpeakerClusterMember.cluster_id == SpeakerCluster.id),
-        ~exists().where(Speaker.cluster_id == SpeakerCluster.id),
-    )
-    candidates.update(int(r[0]) for r in db.execute(memberless_in_scope))
-
-    mixed: set[int] = set()
-    for chunk in _chunks(candidates):
-        mixed.update(
-            int(r[0])
-            for r in db.execute(
-                select(SpeakerClusterMember.cluster_id).where(
-                    SpeakerClusterMember.cluster_id.in_(chunk),
-                    not_in_scope(scope, SpeakerClusterMember.speaker_id),
-                )
-            )
-        )
-        mixed.update(
-            int(r[0])
-            for r in db.execute(
-                select(Speaker.cluster_id).where(
-                    Speaker.cluster_id.in_(chunk), not_in_scope(scope, Speaker.id)
-                )
-            )
-        )
+    candidates = q.unpromoted_cluster_candidates(db, scope)
+    mixed = q.clusters_with_outside_speakers(db, scope, candidates)
     whole = candidates - mixed
 
-    for chunk in _chunks(whole):
-        targets.cluster_uuids.extend(
-            str(r[0])
-            for r in db.execute(select(SpeakerCluster.uuid).where(SpeakerCluster.id.in_(chunk)))
-        )
-        counts["cluster_members_deleted"] += _rowcount(
-            db, delete(SpeakerClusterMember).where(SpeakerClusterMember.cluster_id.in_(chunk))
-        )
-        counts["speakers_unclustered"] += _rowcount(
-            db,
-            update(Speaker)
-            .where(Speaker.cluster_id.in_(chunk))
-            .values(cluster_id=None)
-            .execution_options(synchronize_session=False),
-        )
-        counts["clusters_deleted"] += _rowcount(
-            db, delete(SpeakerCluster).where(SpeakerCluster.id.in_(chunk))
-        )
+    targets.cluster_uuids.extend(q.cluster_uuids(db, whole))
+    counts["cluster_members_deleted"] += q.delete_cluster_members(db, whole)
+    counts["speakers_unclustered"] += q.unlink_speakers_from_clusters(db, whole)
+    counts["clusters_deleted"] += q.delete_clusters(db, whole)
 
-    for chunk in _chunks(mixed):
-        counts["cluster_members_deleted"] += _rowcount(
-            db,
-            delete(SpeakerClusterMember).where(
-                SpeakerClusterMember.cluster_id.in_(chunk),
-                SpeakerClusterMember.speaker_id.in_(in_scope),
-            ),
-        )
-        counts["speakers_unclustered"] += _rowcount(
-            db,
-            update(Speaker)
-            .where(Speaker.cluster_id.in_(chunk), Speaker.id.in_(in_scope))
-            .values(cluster_id=None)
-            .execution_options(synchronize_session=False),
-        )
-        db.execute(
-            update(SpeakerCluster)
-            .where(SpeakerCluster.id.in_(chunk))
-            .values(
-                member_count=select(func.count())
-                .select_from(SpeakerClusterMember)
-                .where(SpeakerClusterMember.cluster_id == SpeakerCluster.id)
-                .scalar_subquery()
-            )
-            .execution_options(synchronize_session=False)
-        )
-        for row in db.execute(
-            select(SpeakerCluster.uuid, SpeakerCluster.user_id).where(SpeakerCluster.id.in_(chunk))
-        ):
-            targets.rebuild_cluster_uuids.append(str(row[0]))
-            targets.rebuild_owner_ids.append(int(row[1]))
+    counts["cluster_members_deleted"] += q.delete_in_scope_members(db, scope, mixed)
+    counts["speakers_unclustered"] += q.unlink_in_scope_speakers(db, scope, mixed)
+    q.recount_clusters(db, mixed)
+    for cluster_uuid, owner_id in q.cluster_uuids_and_owners(db, mixed):
+        targets.rebuild_cluster_uuids.append(cluster_uuid)
+        targets.rebuild_owner_ids.append(owner_id)
     counts["cross_scope_clusters_trimmed"] += len(mixed)
 
 
@@ -543,11 +235,6 @@ def purge_voiceprints_postgres(
         label need refreshing (see :func:`app.services.privacy.purge.refresh_cleared_speakers`),
         and the ids the OpenSearch half and the verification need.
     """
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerMatch
-    from app.models.speaker import SpeakerProfile
-    from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
-
     counts: dict[str, int] = dict.fromkeys(
         (
             "speaker_identities_reverted",
@@ -572,46 +259,26 @@ def purge_voiceprints_postgres(
         ),
         0,
     )
-    from app.services.privacy.purge_file_guard import profile_keeps_protected_voice
     from app.services.privacy.purge_file_guard import scope_protection
 
     protection = scope_protection(db, scope)
     counts.update(protection.counts())
     targets = VoiceprintTargets(keeps_protected=protection.any)
-    targets.speaker_uuids = [
-        str(r[0]) for r in db.execute(select(Speaker.uuid).where(*scope.speaker_filters()))
-    ]
-    profile_rows = db.execute(
-        select(SpeakerProfile.id, SpeakerProfile.uuid).where(*scope.sql_filters(SpeakerProfile))
-    ).all()
-    targets.profile_uuids = [str(r[1]) for r in profile_rows]
+    targets.speaker_uuids = q.speaker_uuids_in_scope(db, scope)
+    profile_rows = q.profile_ids_and_uuids_in_scope(db, scope)
+    targets.profile_uuids = [u for _id, u in profile_rows]
     if scope.kind == "profile":
         # A deleted profile has no row left to name its document; the scope carries the uuid.
         targets.profile_uuids = sorted({*targets.profile_uuids, *scope.profile_uuids})
-    scope_profile_ids = [int(r[0]) for r in profile_rows]
+    scope_profile_ids = [i for i, _uuid in profile_rows]
     files_scope = scope.kind == "files"
     speaker_scoped = scope.kind in ("files", "profile")
     if protection.profiles_retained:
         # Not in ``scope_profile_ids`` (sql_filters), so neither reset nor deleted: the profile
         # keeps a protected file's voice, and its embedding is recomputed from what it has.
-        targets.recompute_profile_ids = sorted(
-            int(r[0])
-            for r in db.execute(
-                select(SpeakerProfile.id).where(
-                    *scope.tenant_filters(SpeakerProfile),
-                    profile_keeps_protected_voice(),
-                )
-            )
-        )
+        targets.recompute_profile_ids = q.profile_ids_keeping_protected_voice(db, scope)
     if files_scope:
-        targets.recompute_profile_ids = sorted(
-            int(r[0])
-            for r in db.execute(
-                select(Speaker.profile_id)
-                .where(*scope.speaker_filters(), Speaker.profile_id.isnot(None))
-                .distinct()
-            )
-        )
+        targets.recompute_profile_ids = q.profile_ids_linked_to_scope_speakers(db, scope)
 
     (
         reverted,
@@ -631,25 +298,14 @@ def purge_voiceprints_postgres(
     # A files scope deletes EVERY in-scope voiceprint, a person-linked speaker's too, so every
     # in-scope speaker leaves the promoted clusters whose centroid averaged it in (its profile
     # link stays; the profile's embedding is recomputed without it).
-    leaving = (
-        sorted(int(r[0]) for r in db.execute(_scope_speaker_ids(scope)))
-        if speaker_scoped
-        else machine_ids
-    )
+    leaving = q.speaker_ids_in_scope(db, scope) if speaker_scoped else machine_ids
     removed, touched = _remove_from_promoted_clusters(db, leaving)
     counts["promoted_cluster_members_removed"] = removed
-    from app.models.speaker import SpeakerCluster
 
     owned_profiles = set(scope_profile_ids)
     emptied = [t for t in touched if t[2] == 0]
-    emptied_owner = {
-        int(r[0]): int(r[1])
-        for r in db.execute(
-            select(SpeakerCluster.id, SpeakerCluster.user_id).where(
-                SpeakerCluster.id.in_([t[0] for t in emptied])
-            )
-        )
-    }
+    emptied_owner = q.cluster_owner_ids(db, [t[0] for t in emptied])
+    deletable: list[int] = []
     for cluster_id, cluster_uuid, _count, _profile in emptied:
         # The centroid averaged the voices this purge removed, so it always goes. The row goes
         # too unless a person's own purge reaches a cluster another member owns: that row is
@@ -657,99 +313,38 @@ def purge_voiceprints_postgres(
         targets.cluster_uuids.append(cluster_uuid)
         if scope.kind == "user" and emptied_owner.get(cluster_id) != scope.user_id:
             continue
-        counts["promoted_clusters_deleted"] += _rowcount(
-            db, delete(SpeakerCluster).where(SpeakerCluster.id == cluster_id)
-        )
+        deletable.append(cluster_id)
+    counts["promoted_clusters_deleted"] += q.delete_clusters(db, deletable)
     for _id, cluster_uuid, count, profile_id in touched:
         if count > 0 and profile_id not in owned_profiles:
             # Another scope's promoted cluster that lost an in-scope machine member.
             targets.rebuild_cluster_uuids.append(cluster_uuid)
     # Promoted clusters of an in-scope profile: their centroid is an average of the voiceprints
     # this purge deletes, so it goes too (the cluster and its human members stay).
-    if scope_profile_ids:
-        for chunk in _chunks(scope_profile_ids):
-            targets.cluster_uuids.extend(
-                str(r[0])
-                for r in db.execute(
-                    select(SpeakerCluster.uuid).where(
-                        SpeakerCluster.promoted_to_profile_id.in_(chunk)
-                    )
-                )
-            )
+    targets.cluster_uuids.extend(q.cluster_uuids_promoted_to(db, scope_profile_ids))
 
     _purge_clusters(db, scope, counts, targets)
 
-    in_scope = _scope_speaker_ids(scope)
-    both_sides = and_(
-        SpeakerMatch.speaker1_id.in_(in_scope), SpeakerMatch.speaker2_id.in_(in_scope)
-    )
-    counts["speaker_matches_deleted"] = _rowcount(
-        db, delete(SpeakerMatch).where(both_sides).execution_options(synchronize_session=False)
-    )
-    # The other side's speaker row is never modified; only the row that joins it to this scope.
-    counts["cross_scope_matches"] = _rowcount(
-        db,
-        delete(SpeakerMatch)
-        .where(SpeakerMatch.id.in_(matches_touching(in_scope)))
-        .execution_options(synchronize_session=False),
-    )
-
-    counts["profiles_reset"] = _rowcount(
-        db,
-        update(SpeakerProfile)
-        .where(
-            *scope.sql_filters(SpeakerProfile),
-            or_(
-                SpeakerProfile.embedding_count > 0,
-                SpeakerProfile.last_embedding_update.isnot(None),
-            ),
-        )
-        .values(embedding_count=0, last_embedding_update=None)
-        .execution_options(synchronize_session=False),
-    )
+    counts["speaker_matches_deleted"] = q.delete_matches_inside_scope(db, scope)
+    counts["cross_scope_matches"] = q.delete_matches_touching_scope(db, scope)
+    counts["profiles_reset"] = q.reset_profile_embedding_counters(db, scope)
 
     # Every voiceprint suggestion left, whoever verified the speaker: a verified speaker's NAME
     # is the person's and is not touched (only the four suggestion columns go), but the
     # suggestion, its confidence and its detail are a voice comparison.
-    remaining_voice_suggestion = (
-        *scope.speaker_filters(),
-        Speaker.suggestion_source.in_(sorted(EMBEDDING_SUGGESTION_SOURCES)),
-    )
-    counts["suggestion_details_cleared"] += int(
-        db.execute(
-            select(func.count())
-            .select_from(Speaker)
-            .where(*remaining_voice_suggestion, Speaker.suggestion_detail.isnot(None))
-        ).scalar_one()
-    )
-    cleared_suggestions = [
-        int(row[0])
-        for row in db.execute(
-            update(Speaker)
-            .where(*remaining_voice_suggestion)
-            .values(**cleared_suggestion_values())
-            .returning(Speaker.id)
-            .execution_options(synchronize_session=False)
-        )
-    ]
+    counts["suggestion_details_cleared"] += q.count_remaining_suggestion_details(db, scope)
+    cleared_suggestions = q.clear_remaining_suggestions(db, scope, already_recorded=machine_ids)
     counts["suggestions_cleared"] += len(cleared_suggestions)
-    record_bulk_identity_events(
-        db,
-        set(cleared_suggestions) - set(machine_ids),
-        kind="purge",
-        user_id=None,
-        detail=_PURGE_DETAIL_SUGGESTION,
-    )
     # What a voiceprint wrote is also gone from the speakers' history (#1336).
     counts["identity_history_events_deleted"] = forget_voiceprint_events(
-        db, _scope_speaker_ids(scope)
+        db, q.scope_speaker_ids(scope)
     )
     # An open voiceprint-upgrade review must not re-create a purged voice (its re-embed checks
     # that the review is still open), so the purge closes them in the same commit.
     from app.services.voiceprint_upgrade import repository as upgrade_repo
 
     counts["upgrade_reviews_voided"] = upgrade_repo.void_open_reviews_of_speakers(
-        db, _scope_speaker_ids(scope)
+        db, q.scope_speaker_ids(scope)
     )
     if pending_task_id is not None:
         purge_pending.record(db, pending_task_id, scope, targets.cluster_uuids)
@@ -770,18 +365,12 @@ def rebuild_trimmed_clusters(db: Session, targets: VoiceprintTargets) -> list[di
     Returns:
         ``{"stage", "error"}`` per centroid that may still carry the purged voices.
     """
-    from app.models.speaker import SpeakerCluster
     from app.services.speakers.speaker_cleanup import SpeakerImpact
     from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 
     if not targets.rebuild_cluster_uuids:
         return []
-    owners = {
-        int(r[0])
-        for r in db.query(SpeakerCluster.user_id)
-        .filter(SpeakerCluster.uuid.in_(targets.rebuild_cluster_uuids))
-        .all()
-    }
+    owners = q.owners_of_cluster_uuids(db, targets.rebuild_cluster_uuids)
     return reconcile_speaker_impact(
         db,
         SpeakerImpact(owner_ids=owners, cluster_uuids=set(targets.rebuild_cluster_uuids)),

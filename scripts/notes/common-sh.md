@@ -4,7 +4,7 @@ Moved intact from `scripts/CLAUDE.md`. Read before editing `common.sh`, `opentr.
 
 - `common.sh` is sourced by **both** front ends: `opentr.sh` (dev, docker checks, model-cache
   chown, OpenSearch model bootstrap) and, since issue #613, `opentranscribe.sh` (production —
-  conditionally, `if [ -f ./scripts/common.sh ]`, and BEFORE its own `fix_model_cache_permissions`
+  conditionally, `if [ -f ./scripts/lib/common.sh ]`, and BEFORE its own `fix_model_cache_permissions`
   definition so the local one still wins — bash keeps the last definition). `offline-common.sh`
   is sourced only by the two offline/Windows builders.
 - `common.sh`'s **`backup_database`/`restore_database`** (moved out of `opentr.sh` by issue #613)

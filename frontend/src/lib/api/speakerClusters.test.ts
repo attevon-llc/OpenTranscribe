@@ -22,7 +22,6 @@ import {
   splitCluster,
   batchVerifySpeakers,
   updateProfile,
-  confirmSpeakerGender,
   unassignSpeakers,
 } from './speakerClusters';
 
@@ -130,23 +129,6 @@ describe('updateProfile', () => {
 
     await updateProfile('p1', { description: '' });
     expect(mockInstance.put).toHaveBeenCalledWith('/speaker-profiles/profiles/p1?description=');
-  });
-});
-
-describe('confirmSpeakerGender', () => {
-  it('URL-encodes a gender value with special characters, and returns the confirmed result', async () => {
-    mockInstance.post.mockResolvedValue({
-      data: {
-        speaker_uuid: 's1',
-        predicted_gender: 'non-binary & other',
-        gender_confirmed_by_user: true,
-      },
-    });
-    const result = await confirmSpeakerGender('s1', 'non-binary & other');
-    expect(mockInstance.post).toHaveBeenCalledWith(
-      '/speakers/s1/confirm-gender?gender=non-binary%20%26%20other'
-    );
-    expect(result.gender_confirmed_by_user).toBe(true);
   });
 });
 

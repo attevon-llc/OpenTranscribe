@@ -137,6 +137,42 @@ cp_overlay_path() {
     fi
 }
 
+# The manager's helper files, in the layout of the release that TREE holds: scripts/lib and
+# scripts/ops since 0.7.0, flat under scripts/ before it. A release's opentranscribe.sh sources
+# common.sh at its own path, and common.sh finds voiceprint-backup.py from its own directory, so
+# a staged copy keeps each file where that release has it.
+CP_MANAGER_HELPERS=(
+    scripts/lib/common.sh
+    scripts/ops/voiceprint-backup.py
+    scripts/common.sh            # move-map: keep (the 0.6.x path)
+    scripts/voiceprint-backup.py # move-map: keep (the 0.6.x path)
+)
+
+# cp_manager_common_rel TREE
+#   where TREE keeps common.sh, relative to TREE; nothing when it has none.
+cp_manager_common_rel() {
+    local rel
+    for rel in "${CP_MANAGER_HELPERS[@]}"; do
+        if [[ "$rel" == */common.sh && -f "$1/$rel" ]]; then
+            echo "$rel"
+            return 0
+        fi
+    done
+}
+
+# cp_copy_manager_helpers TREE DST
+#   copy each helper TREE has to the same relative path under DST.
+# An older tag legitimately predates a helper, so an absent one is skipped.
+cp_copy_manager_helpers() {
+    local tree="$1" dst="$2" rel
+    for rel in "${CP_MANAGER_HELPERS[@]}"; do
+        [[ -f "$tree/$rel" ]] || continue
+        mkdir -p "$dst/$(dirname "$rel")"
+        cp "$tree/$rel" "$dst/$rel"
+        chmod +x "$dst/$rel"
+    done
+}
+
 # cp_stage_manager_prod SRC_STAGE MANAGER_DIR
 #   Copy SRC_STAGE's prod overlay to where the manager staged in MANAGER_DIR looks for it (the
 #   root before 0.7.0, deploy/compose/ since): the two layouts differ when a FROM-layout stage is

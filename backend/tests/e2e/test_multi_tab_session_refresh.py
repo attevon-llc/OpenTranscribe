@@ -8,7 +8,7 @@ refreshes across tabs (``frontend/src/lib/auth/sessionRefresh.ts``, Web Locks); 
 it the second tab presents the spent cookie and signs both tabs out.
 
 Run (needs the dev stack, ``./opentr.sh start dev``):
-    ./scripts/e2e/run-e2e.sh backend/tests/e2e/test_multi_tab_session_refresh.py
+    ./scripts/test/e2e/run-e2e.sh backend/tests/e2e/test_multi_tab_session_refresh.py
     DISPLAY=:11 pytest backend/tests/e2e/test_multi_tab_session_refresh.py -v --headed
 """
 

@@ -1,5 +1,5 @@
 //! Speaker bank files: the safetensors container, the JSONL rows and the key id, in the layout
-//! `scripts/speaker_bank/` (Python) writes and reads (plan A.4.2, the speaker clustering design notes).
+//! `scripts/bench/speaker_bank/` (Python) writes and reads (plan A.4.2, the speaker clustering design notes).
 //!
 //! The format is the one `safetensors` documents: an 8-byte header length, a JSON header with
 //! the tensor table and a string-to-string `__metadata__` map, then raw little-endian data
@@ -190,7 +190,7 @@ impl BankFile {
         Ok(safetensors::serialize(views, Some(metadata))?)
     }
 
-    /// Parses a file written by this code or by `scripts/speaker_bank/store.py`.
+    /// Parses a file written by this code or by `scripts/bench/speaker_bank/store.py`.
     ///
     /// # Errors
     ///
@@ -238,7 +238,7 @@ pub fn key_id(identity: &Value) -> Result<String, BankError> {
 }
 
 /// The released `chunk` policy of version 1, before the runtime choices are added. Must stay
-/// byte-identical to `POLICIES[1]["chunk"]` in `scripts/speaker_bank/keys.py`; the integration
+/// byte-identical to `POLICIES[1]["chunk"]` in `scripts/bench/speaker_bank/keys.py`; the integration
 /// test pins its digest.
 #[must_use]
 pub fn chunk_policy_v1() -> Value {

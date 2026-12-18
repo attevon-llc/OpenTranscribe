@@ -4,7 +4,7 @@
 of ``app/`` (``tests/fixtures/platform_access_matrix.py``). This file keeps it honest:
 
 * a route or code site that reaches a tenant, or asks the platform bypass anything, and has no
-  row, fails the run (regenerate with ``scripts/generate-platform-access-matrix.py --write`` and
+  row, fails the run (regenerate with ``scripts/build/generate-platform-access-matrix.py --write`` and
   read the diff: a new row is a new path);
 * a row whose route or site is gone fails the run;
 * a platform route no table can classify, or a site that is not accounted for, is
@@ -67,7 +67,7 @@ def test_the_committed_matrix_is_current(derived, committed):
     changed = sorted(k for k in set(now) & set(then) if now[k] != then[k])
     assert not (added or removed or changed), (
         "docs/security/platform-access-matrix.tsv is out of date. Run\n"
-        "  backend/venv/bin/python scripts/generate-platform-access-matrix.py --write\n"
+        "  backend/venv/bin/python scripts/build/generate-platform-access-matrix.py --write\n"
         "and READ the diff: each added row is a new way for platform staff to reach a tenant.\n"
         f"new: {added[:10]}\ngone: {removed[:10]}\nchanged: {changed[:10]}"
     )

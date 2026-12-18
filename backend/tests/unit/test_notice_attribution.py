@@ -15,7 +15,7 @@ Two ways this file can silently lie:
    Cargo.lock carries no ort/ct2 crate and no requirements file pins them), so their credits
    left NOTICE and are no longer required here.
 
-This is a static scan in the same style as scripts/audit-tests.py: a must-fire case (the
+This is a static scan in the same style as scripts/guards/audit-tests.py: a must-fire case (the
 guard trips on a mutated tree) and a must-stay-clean case (the real tree passes).
 """
 
@@ -41,7 +41,7 @@ REQUIRED_CREDITS = {
     # BSD-3-Clause, so unlike the credits above, its copyright notice MUST be reproduced in a
     # binary redistribution -- and the images redistribute it inside the numpy/scipy wheels.
     "OpenBLAS": r"openblas",
-    # The native engine image (engine/docker/Dockerfile) loads these from the speakrs model
+    # The native engine image (engine/Dockerfile.prod) loads these from the speakrs model
     # repository at the revision its pinned speakrs crate names (speakrs 0.8.1 MODEL_REVISION).
     "speakrs model repository": r"avencera/speakrs-models",
     "speakrs model revision": r"67f963b6a1d94fcd4678948237b3cc8bd69bf1d8",

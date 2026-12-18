@@ -1,5 +1,5 @@
 //! The native backends on tiny models (feature `test-fakes`): `ot-encoder`'s seeded tiny BERT
-//! fixtures (`scripts/encoder_oracle/tiny_bert.py`) as model sets, with a WordLevel
+//! fixtures (`scripts/bench/encoder_oracle/tiny_bert.py`) as model sets, with a WordLevel
 //! `tokenizer.json` over their 64-token vocabulary, on the host reference and a fake 8 GiB card.
 //! The engine's own tests and the server's run the real code path (registry, batcher, runner,
 //! tokenizer, encoder) on them, with no GPU and no download.
@@ -103,7 +103,7 @@ pub fn set_dir(root: &Path, name: &str) -> std::io::Result<PathBuf> {
     Ok(dir)
 }
 
-/// `ot-encoder`'s tiny GLiNER (`scripts/encoder_oracle/relpos_refs.py tiny`: a two-layer
+/// `ot-encoder`'s tiny GLiNER (`scripts/bench/encoder_oracle/relpos_refs.py tiny`: a two-layer
 /// DeBERTa-v2 of width 32, max width 4, class token 5), as a span set.
 pub const GLINER: &str = "deberta-gliner";
 

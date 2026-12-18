@@ -158,7 +158,7 @@ fn require_ffmpeg(settings: &Settings) {
     let path = &settings.config.decode.ffmpeg_path;
     assert!(
         Path::new(path).is_file(),
-        "the pinned test ffmpeg is required at {path}: set OT_ENGINE_TEST_FFMPEG to `scripts/engine-test-ffmpeg.sh`'s output (`scripts/engine-cargo-hook.sh test` does)"
+        "the pinned test ffmpeg is required at {path}: set OT_ENGINE_TEST_FFMPEG to `scripts/engine/engine-test-ffmpeg.sh`'s output (`scripts/engine/engine-cargo-hook.sh test` does)"
     );
 }
 

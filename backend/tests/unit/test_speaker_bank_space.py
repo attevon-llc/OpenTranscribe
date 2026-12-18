@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
@@ -295,7 +295,7 @@ def _constant(text: str, name: str) -> float:
 
 def test_the_bands_are_the_apps():
     constants = (
-        _SCRIPTS.parent / "backend" / "app" / "core" / "constants" / "speaker_matching.py"
+        _SCRIPTS.parents[1] / "backend" / "app" / "core" / "constants" / "speaker_matching.py"
     ).read_text()
     assert _constant(constants, "SPEAKER_CONFIDENCE_HIGH") == space.BAND_HIGH
     assert _constant(constants, "SPEAKER_CONFIDENCE_MEDIUM") == space.BAND_MEDIUM
@@ -466,7 +466,9 @@ def test_main_cluster_writes_a_sweep_score_document(bank, tmp_path):
 
 # -- the gate rows ----------------------------------------------------------------------------
 
-_THRESHOLDS = _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+_THRESHOLDS = (
+    _SCRIPTS.parents[1] / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+)
 
 
 def _gate(scores_dir, prefix, **metrics):

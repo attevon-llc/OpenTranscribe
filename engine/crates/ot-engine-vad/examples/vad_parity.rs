@@ -1,4 +1,4 @@
-//! The Rust side of the `silero-vad` parity target (`scripts/model_parity/`): scans the three
+//! The Rust side of the `silero-vad` parity target (`scripts/bench/model_parity/`): scans the three
 //! baseline-3 recordings with the engine's VAD and writes the oracle's layout.
 //!
 //! ```text

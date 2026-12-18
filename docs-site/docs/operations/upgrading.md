@@ -422,7 +422,7 @@ After upgrading, the container user (UID 1000, GID 999: `appuser` is created wit
 
 ```bash
 # Fix permissions
-./scripts/fix-model-permissions.sh
+./scripts/ops/fix-model-permissions.sh
 
 # Or manually
 sudo chown -R 1000:999 ${MODEL_CACHE_DIR:-./models}/

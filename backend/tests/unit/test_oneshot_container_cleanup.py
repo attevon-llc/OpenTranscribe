@@ -1,7 +1,7 @@
 """After a healthy start the managers remove the finished one-shot containers, logs saved first.
 
 Docker Compose has no TTL for a finished ``up`` service, so ``migrate`` and ``minio-init`` stayed
-listed as "Exited (0)" after every production start. ``scripts/common.sh``'s
+listed as "Exited (0)" after every production start. ``scripts/lib/common.sh``'s
 ``ot_remove_finished_oneshots`` saves each finished one-shot's log to ``<log dir>/<service>.log``
 and then ``docker compose rm -f``s it; a failed or still-running one-shot is kept and reported, and
 ``OT_KEEP_ONESHOT_CONTAINERS=true`` keeps them all. ``opentranscribe.sh`` runs it only after

@@ -35,14 +35,14 @@ window is closed.
 
 | # | Blocker | Where | Effect on the paper | Owner / fix |
 |---|---|---|---|---|
-| B-1 | closed: system C no longer passes the removed `--pipeline-backend` flag | `scripts/paper_bench/systems.py`; `test_paper_bench_flag_contract.py` | none | done (this branch) |
-| B-2 | closed: A, B and B-fp16 each run from their own worktree (`paper-v070-a`, `paper-v070`, `paper-v070-fp16`) with their own `.env`; the driver creates the worktree and the file and `verify-env` checks the container | `scripts/paper_bench/worktrees.py`, `systems.py` | none | done (this branch). The `.env` is a copy of the main checkout's file (or `--env-source`), mode 0600, git-ignored; the driver sets only the lines that separate the systems |
+| B-1 | closed: system C no longer passes the removed `--pipeline-backend` flag | `scripts/bench/paper_bench/systems.py`; `test_paper_bench_flag_contract.py` | none | done (this branch) |
+| B-2 | closed: A, B and B-fp16 each run from their own worktree (`paper-v070-a`, `paper-v070`, `paper-v070-fp16`) with their own `.env`; the driver creates the worktree and the file and `verify-env` checks the container | `scripts/bench/paper_bench/worktrees.py`, `systems.py` | none | done (this branch). The `.env` is a copy of the main checkout's file (or `--env-source`), mode 0600, git-ignored; the driver sets only the lines that separate the systems |
 | B-3 | No engine freeze: the 2026-12-07 integration run is red, and the freeze is "the first green integration run" (O-6) | maintainer | no tag `paper/v080-sut-<date>` to pin C | maintainer, after a green integration run. The freeze must contain `deploy/compose/docker-compose.engine-gpu.yml` with the `OT_ENGINE__GPU__VRAM_BUDGET_MB` passthrough (commit `2512c56de` of this branch) or W12 and M-1 cannot cap the card |
-| B-4 | Engine image ships `libcublasLt.so.13` but not `libcublas.so.13`: every device Text role (embeddings, rerank, toxicity, PII) fails to load | `engine/docker/Dockerfile` `cublas` stage (integration run step 3) | uploads complete without search indexing; RQ7 "fully indexed" cannot be measured; the stack gate's role probe aborts, so any window that starts the C stack may not start | engine image fix |
+| B-4 | Engine image ships `libcublasLt.so.13` but not `libcublas.so.13`: every device Text role (embeddings, rerank, toxicity, PII) fails to load | `engine/Dockerfile.prod` `cublas` stage (integration run step 3) | uploads complete without search indexing; RQ7 "fully indexed" cannot be measured; the stack gate's role probe aborts, so any window that starts the C stack may not start | engine image fix |
 | B-5 | Parakeet stages its model under the read-only `pipeline_scratch` mount | `ot-engine-server/src/asr/load_parakeet.rs:71`, `docker-compose.yml` | default English jobs (auto family) never finish: the C-pk arm (A-pk, T-C-pk) and the batch background of W4 (the g5 mix asks for `auto`) hang; C itself pins Whisper | engine default-family fix |
 | B-6 | speakrs community-1 takes 4.47 GB against a 2.72 GB lease in `rtx3080ti-12g` | `engine/config/profiles/rtx3080ti-12g.toml` | the governor under-counts; the 8 GB legs (W12, M-1) are invalid until fixed. H3 is unaffected (NVML per-process memory) | VRAM-governor fix |
 | B-7 | `preregistration.md` is still a draft and has open items | `docs/whitepaper/preregistration.md` "Open items before T-1" | its commit hash is what the paper quotes; it must be final before W1 | maintainer |
-| B-8 | The driver's defaults still name the excluded Karpathy recording: `ACCURACY_SETS` and the `A-Bfp16` default in `systems.py`, and `karpathy_full` in `paper_timing_t8.json` | `scripts/paper_bench/systems.py`, `docs/results/benchmark-corpus/paper_timing_t8.json` | a leg run without `--set` reads unlicensed audio; every T8 window (W7 to W12) and M-1 does today | code change before T-1: drop it from the defaults; replace it in T8 with the licensed two-speaker file of `datasets.md` (or drop T8 to 7 files) by a pre-T-1 amendment |
+| B-8 | The driver's defaults still name the excluded Karpathy recording: `ACCURACY_SETS` and the `A-Bfp16` default in `systems.py`, and `karpathy_full` in `paper_timing_t8.json` | `scripts/bench/paper_bench/systems.py`, `docs/results/benchmark-corpus/paper_timing_t8.json` | a leg run without `--set` reads unlicensed audio; every T8 window (W7 to W12) and M-1 does today | code change before T-1: drop it from the defaults; replace it in T8 with the licensed two-speaker file of `datasets.md` (or drop T8 to 7 files) by a pre-T-1 amendment |
 
 Fixed: `--mint api --cookie-file` used to send only a `Cookie` header, which the CSRF
 middleware (`backend/app/middleware/csrf.py`) refuses. `mint_api` now echoes the cookie's `csrf_token`
@@ -82,7 +82,7 @@ in-process pyannote; the driver's `provenance-*` step still voids a B run whose 
 
 | Set | Manifest (`docs/results/benchmark-corpus/`) | Audio | References |
 |---|---|---|---|
-| AMI test, 16 meetings, 9.06 h | `parity_ami_test16.json` | `<local media>` | rebuilt by `scripts/parity/build_word_refs.py --corpus ami` from `<local media>`, verified against `parity_refs.sha256` |
+| AMI test, 16 meetings, 9.06 h | `parity_ami_test16.json` | `<local media>` | rebuilt by `scripts/bench/parity/build_word_refs.py --corpus ami` from `<local media>`, verified against `parity_refs.sha256` |
 | AMI-8 (pre-registered subset), 4.23 h | `paper_tonight_ami8.json` | same | same |
 | ICSI s8, 8 meetings, 8.03 h | `parity_icsi_s8.json` | `<local media>` | `build_word_refs.py --corpus icsi`, same manifest |
 | ICSI-4 (pre-registered subset), 3.65 h | `paper_tonight_icsi4.json` | same | same |
@@ -100,21 +100,21 @@ full AMI test split and ICSI s8 (pre-registration amendment A-1).
 
 ## 4. Metrics (what the scorers compute)
 
-The driver runs three scorers per set and dataset (`scripts/paper_bench/plan.py` `score_steps`):
+The driver runs three scorers per set and dataset (`scripts/bench/paper_bench/plan.py` `score_steps`):
 
 | File (in `docs/results/benchmarks/v080/paper/<leg>/`) | Scorer | Metrics |
 |---|---|---|
-| `scores_<sys>_<set>_<ds>_asr.json` | `scripts/score_asr_parity.py --hyp --ref --normalizer whisper --tcpwer-collar 5` | WER (repo normaliser), `wer_whisper` (Whisper normaliser, pinned spelling map), cpWER, tcpWER (collar 5 s), WSER, word timing |
-| `scores_<sys>_<set>_<ds>_diar_words.json` | `scripts/score_diar_parity.py --hyp --ref --rttm-root --ref-turns words` | **primary** DER (collar 0 and 0.25), components, JER, against reference turns built from reference word times (BUT AMI-diarization-setup `only_words` construction, `scripts/parity/diar_metrics.py`; owner decision O-10) |
+| `scores_<sys>_<set>_<ds>_asr.json` | `scripts/bench/score_asr_parity.py --hyp --ref --normalizer whisper --tcpwer-collar 5` | WER (repo normaliser), `wer_whisper` (Whisper normaliser, pinned spelling map), cpWER, tcpWER (collar 5 s), WSER, word timing |
+| `scores_<sys>_<set>_<ds>_diar_words.json` | `scripts/bench/score_diar_parity.py --hyp --ref --rttm-root --ref-turns words` | **primary** DER (collar 0 and 0.25), components, JER, against reference turns built from reference word times (BUT AMI-diarization-setup `only_words` construction, `scripts/bench/parity/diar_metrics.py`; owner decision O-10) |
 | `scores_<sys>_<set>_<ds>_diar_rttm.json` | same without `--ref-turns` | secondary DER/JER against the segment-level NXT RTTMs (repo-gate continuity) |
 
 All scores are pooled ratios of sums over recordings, both sides cropped to the reference's scored
-region (`scripts/parity/region.py`). Statistics (`paper_benchmark.py stats`): bootstrap over
+region (`scripts/bench/parity/region.py`). Statistics (`paper_benchmark.py stats`): bootstrap over
 recordings, BCa, 10,000 resamples, seed 20261206; TOST for H2; Holm.
 
 ### Reading a benchmark run
 
-`scripts/run_report.py` turns one or more run directories (what `scripts/stack-app-runs.py upload`
+`scripts/bench/run_report.py` turns one or more run directories (what `scripts/bench/stack-app-runs.py upload`
 writes) into `report.md`, `report.html` and `report.json`: accuracy beside speed, per recording and
 pooled, with the change between runs, the method notes and a line for everything not measured
 (`n/m`). It is a view: it computes no metric. The accuracy numbers are the `scores_*.json` files of
@@ -122,9 +122,9 @@ the table above, read back (`paper_bench.collect.dataset_of` names them, `paper_
 pools them), so the report and `numbers.tex` show the same figure for the same file.
 
 ```bash
-$PY scripts/run_report.py --run v0.6.1=<run dir> --run v0.7.0=<run dir> \
+$PY scripts/bench/run_report.py --run v0.6.1=<run dir> --run v0.7.0=<run dir> \
     --ref <ot-parity-ref/v1 dir> [--rttm-root <root>] --out <report dir>   # scores the runs, then reports
-$PY scripts/run_report.py --run C=<run dir> --scores <dir of scores_C_*.json> --out <report dir>
+$PY scripts/bench/run_report.py --run C=<run dir> --scores <dir of scores_C_*.json> --out <report dir>
 ```
 
 Only AMI and ICSI numbers are paper-eligible; a run that scored any other recording is labelled
@@ -148,7 +148,7 @@ git tag -a $FT -m "paper system C freeze" <green merge commit>
   another commit is refused. A v0.7.0 worktree gets its own `.env`: a copy of the main checkout's
   `.env` (never printed, mode 0600, refused unless git ignores it) with only the variables of section 2
   set. `--env-source FILE` names another file to copy. Nothing from it is staged.
-- Engine models for the `ppc` stack: `./scripts/download-models.sh` from `paper-v080` (pull, convert,
+- Engine models for the `ppc` stack: `./scripts/ops/download-models.sh` from `paper-v080` (pull, convert,
   export-whisper, verify), then `./opentr.sh engine --fresh ppc models verify` once the stack exists.
 - Rust tools for W3, W4, W13 (CPU only, outside any window; a per-build `CARGO_TARGET_DIR`): from
   `paper-v080/engine`, `cargo build --release -p ot-engine-bench -p ot-whisper-bench`; from
@@ -159,7 +159,7 @@ git tag -a $FT -m "paper system C freeze" <green merge commit>
   resolves it; `PLAYBACK_FFMPEG_DIR` or the host's `/opt/ffmpeg-9.1`).
 - The driver runs from **the checkout whose `docs/results/benchmarks/v080/paper/` should receive the
   committed results** (for example a `paper-results` worktree of this branch); `REPO` in
-  `scripts/paper_bench/systems.py` is the tree the script lives in.
+  `scripts/bench/paper_bench/systems.py` is the tree the script lives in.
 - Build every stack once **outside** the windows, so a window never pays an image build (the 2026-12-07
   cold engine build took 2960 s, more than the driver's 1800 s boot timeout and far more than the
   7 min session budget). The accuracy legs (section 7) do exactly that; run them first.
@@ -167,11 +167,11 @@ git tag -a $FT -m "paper system C freeze" <green merge commit>
 Check every leg on paper first (prints the steps, runs none, touches no stack or lock file):
 
 ```bash
-$PY scripts/paper_benchmark.py list                       # every leg id, the 13 windows and their sessions
-for leg in A-C A-B A-A A-Bfp16 A-pk M-1; do $PY scripts/paper_benchmark.py run --leg $leg --dry-run; done
-for w in $(seq 1 13); do $PY scripts/paper_benchmark.py window --window W$w --dry-run; done
-$PY scripts/paper_benchmark.py schedule --window W1       # seeded pass orders and estimates of a window
-$PY scripts/paper_benchmark.py manifest --latex           # model table for the paper (engine/models/manifest.toml)
+$PY scripts/bench/paper_benchmark.py list                       # every leg id, the 13 windows and their sessions
+for leg in A-C A-B A-A A-Bfp16 A-pk M-1; do $PY scripts/bench/paper_benchmark.py run --leg $leg --dry-run; done
+for w in $(seq 1 13); do $PY scripts/bench/paper_benchmark.py window --window W$w --dry-run; done
+$PY scripts/bench/paper_benchmark.py schedule --window W1       # seeded pass orders and estimates of a window
+$PY scripts/bench/paper_benchmark.py manifest --latex           # model table for the paper (engine/models/manifest.toml)
 ```
 
 ## 6. Host protocol (optional shared host lock, plan section 5.1)
@@ -198,11 +198,11 @@ SETS=parity_ami_test16,parity_icsi_s8      # H2 family (O-2, pre-registration am
 # never parity_karpathy: excluded by the licence audit (datasets.md, amendment A-1)
 # a leg with CTC forced alignment on (results go to <leg>-align, never into the statistics):
 #   ... run --leg A-C --forced-alignment en --set $SETS --freeze-tag $FT
-flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-C --set $SETS \
+flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/bench/paper_benchmark.py run --leg A-C --set $SETS \
     --freeze-tag paper/v080-sut-YYYYMMDD
-flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-B --set $SETS
-flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-A --set $SETS
-flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/paper_benchmark.py run --leg A-Bfp16 \
+flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/bench/paper_benchmark.py run --leg A-B --set $SETS
+flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/bench/paper_benchmark.py run --leg A-A --set $SETS
+flock -o -s $HOST_COORD_DIR/heavy.lock nice -n 19 $PY scripts/bench/paper_benchmark.py run --leg A-Bfp16 \
     --set parity_ami_test16
 ```
 
@@ -211,7 +211,7 @@ Optional Parakeet arm (after B-5): `... run --leg A-pk --set $SETS --freeze-tag 
 Without `--set` a leg runs the default in `ACCURACY_LEGS` (`systems.py`), which is still the superseded
 AMI-8/ICSI-4/Karpathy design: **always pass `--set`** until a code change updates it. The ASR scorer
 always writes the repo-normalised WER, the Whisper-normalised `wer_whisper` (the pinned spelling map,
-`scripts/parity/data/whisper_normalizer/`, openai/whisper at `ea1c266`, MIT) and `tcpwer` (collar 5 s,
+`scripts/bench/parity/data/whisper_normalizer/`, openai/whisper at `ea1c266`, MIT) and `tcpwer` (collar 5 s,
 meeteval).
 
 Each leg: worktree check, preflight, stack up from the system's worktree, health check, (A/B/B-fp16)
@@ -236,7 +236,7 @@ Outputs:
 The 13 windows approved by O-3, each ONE command (`W` below is the window number):
 
 ```bash
-flock -o $HOST_COORD_DIR/heavy.lock $PY scripts/paper_benchmark.py window --window W<n> --freeze-tag $FT
+flock -o $HOST_COORD_DIR/heavy.lock $PY scripts/bench/paper_benchmark.py window --window W<n> --freeze-tag $FT
 ```
 
 A window runs its sessions in order, each only if its estimate still fits in the 60 minutes
@@ -265,8 +265,8 @@ Shared-lock legs outside the 13 windows (`flock -o -s $HOST_COORD_DIR/heavy.lock
 
 | Leg | Command | Notes |
 |---|---|---|
-| M-1 | `$PY scripts/paper_benchmark.py run --leg M-1 --freeze-tag $FT` | 8 GB emulated, T8 solo and at 4, correctness and hashes only (compare `result_sha256` with the W7 and W11 runs); blocked by B-6, B-8 |
-| B-1 | `$PY scripts/paper_benchmark.py run --leg B-1 --det-model DIR --det-windows DIR --det-recording ID --engine-bin-dir DIR` | `ot-whisper-bench determinism --device cuda`, groups 1 and 8, beams 1 and 5; needs the exported model and the oracle's `windows/` directory |
+| M-1 | `$PY scripts/bench/paper_benchmark.py run --leg M-1 --freeze-tag $FT` | 8 GB emulated, T8 solo and at 4, correctness and hashes only (compare `result_sha256` with the W7 and W11 runs); blocked by B-6, B-8 |
+| B-1 | `$PY scripts/bench/paper_benchmark.py run --leg B-1 --det-model DIR --det-windows DIR --det-recording ID --engine-bin-dir DIR` | `ot-whisper-bench determinism --device cuda`, groups 1 and 8, beams 1 and 5; needs the exported model and the oracle's `windows/` directory |
 
 Not driven: the full programme asks for 7 timing windows of T8 (T-A, T-A, T-B, T-B, T-B-fp16, T-C,
 T-C: plan 11.3), W7 and W8 give C and B two half-sized halves each. More T8 sessions are one command
@@ -294,11 +294,11 @@ the commands with exit codes, digests of every output, telemetry) beside the agg
 ## 9. Analysis and build (CPU, no lock)
 
 ```bash
-$PY scripts/paper_benchmark.py stats       # -> docs/results/benchmarks/v080/paper/stats.json (ot-paper-stats/v1)
-$PY scripts/paper_benchmark.py numbers --stats docs/results/benchmarks/v080/paper/stats.json
-$PY scripts/paper_benchmark.py tables --stats docs/results/benchmarks/v080/paper/stats.json   # -> docs/whitepaper/tables/*.tex
-$PY scripts/paper_benchmark.py figures --stats docs/results/benchmarks/v080/paper/stats.json
-PAPER_PYTHON=$PY scripts/paper_bench/build.sh   # all four, then latexmk; refuses while a \todo is left
+$PY scripts/bench/paper_benchmark.py stats       # -> docs/results/benchmarks/v080/paper/stats.json (ot-paper-stats/v1)
+$PY scripts/bench/paper_benchmark.py numbers --stats docs/results/benchmarks/v080/paper/stats.json
+$PY scripts/bench/paper_benchmark.py tables --stats docs/results/benchmarks/v080/paper/stats.json   # -> docs/whitepaper/tables/*.tex
+$PY scripts/bench/paper_benchmark.py figures --stats docs/results/benchmarks/v080/paper/stats.json
+PAPER_PYTHON=$PY scripts/bench/paper_bench/build.sh   # all four, then latexmk; refuses while a \todo is left
 ```
 
 ### Generated tables: slot to file (for task #110)

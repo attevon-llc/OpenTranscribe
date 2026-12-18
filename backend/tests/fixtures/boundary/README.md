@@ -12,9 +12,9 @@ All three files derive from the reporter's acceptance clip:
 - **Video**: Karpathy on *No Priors* — <https://www.youtube.com/watch?v=kwSVtQ7dziU> (2 speakers,
   English, ~66 min). First **10 minutes** used here.
 - **Ground truth**: the maintainer's hand labels, committed as
-  `benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.rttm`.
+  `backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU/reference.rttm`.
 - **Audio**: gitignored, persisted on the host at
-  `benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/{audio.wav, karpathy_10m.wav}`
+  `backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU/{audio.wav, karpathy_10m.wav}`
   (rebuildable from MinIO — see that folder's `../../README.md`). DB `media_file` id 3141 /
   uuid `b1c6e10a…` — **do not reprocess that file**; it holds the labels.
 
@@ -60,5 +60,5 @@ engine's `ASSIGNED` assembly, which the engine is held to on the same files.
 Regenerating resets the baseline to the new behavior — do it only when a change to
 `smooth_word_speakers` / `assign_speakers` is deliberate, and review the WSER delta first.
 
-See also: `benchmark/diarization-boundary/README.md` (audio + cloud-provider testing) and
+See also: `backend/tests/eval/diarization_boundary_corpus/README.md` (audio + cloud-provider testing) and
 `docs/results/diarization-boundary/cloud-comparison.md` (local-vs-cloud results).

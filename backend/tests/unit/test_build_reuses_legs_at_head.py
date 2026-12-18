@@ -175,7 +175,7 @@ def test_build_time_comes_from_the_commit_not_the_clock() -> None:
         check=True,
     ).stdout.strip()
     assert out[0] == stamp
-    for path in ("scripts/docker-build-push.sh", "scripts/lib/prod-images.sh"):
+    for path in ("scripts/build/docker-build-push.sh", "scripts/lib/prod-images.sh"):
         text = (REPO_ROOT / path).read_text(encoding="utf-8")
         assert "build_time_from_commit" in text, path
         assert "date -u +%Y-%m-%dT%H:%M:%SZ" not in text, f"{path} still stamps the wall clock"

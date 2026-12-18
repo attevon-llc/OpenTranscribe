@@ -2,7 +2,7 @@
 /**
  * Find frontend tests that pass whether the code works or not.
  *
- * The vitest/TypeScript counterpart of `scripts/audit-tests.py` (which does this for
+ * The vitest/TypeScript counterpart of `scripts/guards/audit-tests.py` (which does this for
  * pytest). A test that cannot fail is worse than no test: it buys false confidence and
  * hides the defect it was written to catch. This parses every `*.{test,spec}.{ts,js}`
  * under `src/` with the TypeScript compiler API — no regex heuristics, and no new

@@ -2,7 +2,7 @@
 
 Why this file exists, concretely. Two places needed "which module should I fetch to
 make Vite compile the SPA?": ``backend/tests/e2e/conftest.py``'s session preflight and
-``scripts/run-dev-tests.sh``'s quiesce step. Each carried its own copy. One was
+``scripts/test/run-dev-tests.sh``'s quiesce step. Each carried its own copy. One was
 correct. The other matched ``<script src="..." type="module">`` — a shape SvelteKit
 never emits, because it references the client entry from an **inline** script.
 
@@ -30,7 +30,7 @@ from tests.e2e.frontend_warm import find_entry_modules
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-RUN_DEV_TESTS = REPO_ROOT / "scripts" / "run-dev-tests.sh"
+RUN_DEV_TESTS = REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh"
 # 582f014f2 moved the quiesce step (and its frontend probe) into this library, which
 # run-dev-tests.sh sources.
 QUIESCE_LIB = REPO_ROOT / "scripts" / "lib" / "dev-test-quiesce.sh"

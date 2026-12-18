@@ -55,7 +55,7 @@ pytestmark = pytest.mark.skipif(
     not (_RUN / "results.json").is_file() or not _JUDGEMENTS.is_file(),
     reason=(
         f"acceptance artifacts absent ({_RUN}/results.json + {_JUDGEMENTS}) — produce them "
-        "with scripts/probe_chat_rag.py --out ... and scripts/judge_chat_answers.py judge"
+        "with scripts/bench/probe_chat_rag.py --out ... and scripts/bench/judge_chat_answers.py judge"
     ),
 )
 

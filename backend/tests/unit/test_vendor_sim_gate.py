@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
@@ -23,7 +23,9 @@ from parity.schema import RefWord
 from parity.schema import Turn
 from vendor_sim import rows_text
 
-_THRESHOLDS = _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+_THRESHOLDS = (
+    _SCRIPTS.parents[1] / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+)
 
 
 def _gate(tmp_path: Path, family: str, prefix: str, **metrics: float) -> int:

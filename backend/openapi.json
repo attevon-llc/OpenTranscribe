@@ -21721,6 +21721,153 @@
         "title": "RedactionSystemDefaults",
         "type": "object"
       },
+      "RegistrySetting": {
+        "description": "One registry setting and the source of its effective value.",
+        "properties": {
+          "area": {
+            "description": "The page's top-level area",
+            "title": "Area",
+            "type": "string"
+          },
+          "editable": {
+            "description": "An admin can store a value for it",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "env_name": {
+            "description": "The environment variable a deployment may set",
+            "title": "Env Name",
+            "type": "string"
+          },
+          "is_set": {
+            "description": "The effective value is not empty",
+            "title": "Is Set",
+            "type": "boolean"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stored key, or null when nothing stores it",
+            "title": "Key"
+          },
+          "page": {
+            "description": "The admin page slug that shows it",
+            "title": "Page",
+            "type": "string"
+          },
+          "sensitive": {
+            "description": "A secret: only is_set is reported",
+            "title": "Sensitive",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "database",
+              "env",
+              "default"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "store": {
+            "enum": [
+              "auth_config",
+              "system_settings",
+              "auth_mail",
+              "none"
+            ],
+            "title": "Store",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The effective value; null for a secret",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "env_name",
+          "store",
+          "key",
+          "page",
+          "area",
+          "editable",
+          "sensitive",
+          "source",
+          "value",
+          "is_set"
+        ],
+        "title": "RegistrySetting",
+        "type": "object"
+      },
+      "RegistrySettingUpdate": {
+        "description": "An admin's value for a ``system_settings`` registry setting.",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "maxLength": 4000,
+                "type": "string"
+              }
+            ],
+            "description": "Checked against the setting's type",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "RegistrySettingUpdate",
+        "type": "object"
+      },
+      "RegistrySettingsResponse": {
+        "description": "Every registry setting, in registry order (a fixed list of under 200 items).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RegistrySetting"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RegistrySettingsResponse",
+        "type": "object"
+      },
       "ReleaseRequest": {
         "description": "Request to release a quarantined media file.",
         "properties": {
@@ -39864,6 +40011,137 @@
         ]
       }
     },
+    "/api/admin/settings/registry": {
+      "get": {
+        "description": "Every setting moved from ``.env`` to the admin tier, with its source (super admin only).\n\n``source`` is ``database`` (a stored value wins), ``env`` (``.env`` set it and nothing is\nstored) or ``default`` (the coded default). A secret reports only ``is_set``.",
+        "operationId": "list_registry_settings_api_admin_settings_registry_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrySettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Registry Settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/settings/registry/{env_name}": {
+      "delete": {
+        "description": "Remove the stored value, so ``.env`` or the coded default applies (super admin only).",
+        "operationId": "clear_registry_setting_api_admin_settings_registry__env_name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "env_name",
+            "required": true,
+            "schema": {
+              "title": "Env Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrySetting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Clear Registry Setting",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Store a value for a ``system_settings`` registry setting (super admin only).\n\n404 for an unknown name, 409 for a setting another page stores (auth config, mail), 422 for\na value of the wrong type. The stored value wins over ``.env`` from now on.",
+        "operationId": "update_registry_setting_api_admin_settings_registry__env_name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "env_name",
+            "required": true,
+            "schema": {
+              "title": "Env Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrySettingUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrySetting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Registry Setting",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/settings/retention-config": {
       "get": {
         "description": "Get file retention configuration settings (admin only).\n\nReturns the current retention configuration including:\n- retention_enabled: Whether automatic deletion is active\n- retention_days: Files older than this are deleted\n- delete_error_files: Whether error-status files are also deleted\n- run_time: HH:MM daily schedule time\n- timezone: IANA timezone for the schedule\n- last_run: ISO timestamp of last run\n- last_run_deleted: Files deleted in last run",
@@ -44714,7 +44992,7 @@
     },
     "/api/chat/conversations/{conversation_uuid}/export": {
       "get": {
-        "description": "Download a conversation as Markdown or JSON.\n\nSuperseded turns (edited questions and their replaced answers) are omitted:\nan export should read as the conversation the user actually had.\n\nRuns in three phases — **gather, close, mask** — because citation masking runs\nlive detectors and a Presidio pass inside an open transaction holds ACCESS SHARE\nfor its duration, queuing every ``ALTER TABLE`` behind a download\n(``services/chat/CLAUDE.md``; ``scripts/audit-session-lifetime.py`` exists for\nexactly this shape).",
+        "description": "Download a conversation as Markdown or JSON.\n\nSuperseded turns (edited questions and their replaced answers) are omitted:\nan export should read as the conversation the user actually had.\n\nRuns in three phases — **gather, close, mask** — because citation masking runs\nlive detectors and a Presidio pass inside an open transaction holds ACCESS SHARE\nfor its duration, queuing every ``ALTER TABLE`` behind a download\n(``services/chat/CLAUDE.md``; ``scripts/guards/audit-session-lifetime.py`` exists for\nexactly this shape).",
         "operationId": "export_conversation_api_chat_conversations__conversation_uuid__export_get",
         "parameters": [
           {

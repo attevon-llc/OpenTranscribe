@@ -19,7 +19,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 clap.workspace = true
-# The torchaudio parity fixtures (scripts/align_oracle/ctc_refs.py) are JSON.
+# The torchaudio parity fixtures (scripts/bench/align_oracle/ctc_refs.py) are JSON.
 serde.workspace = true
 serde_json.workspace = true
 # The end-to-end test reads the repository's in-house speech WAV.

@@ -94,7 +94,7 @@ def test_soak_seed_reports_failed_downloads(
     caplog: pytest.LogCaptureFixture,
     tmp_path: Path,
 ) -> None:
-    soak = _load(_SCRIPTS / "soak_seed_audio.py", "soak_seed_audio_under_test")
+    soak = _load(_SCRIPTS / "bench" / "soak_seed_audio.py", "soak_seed_audio_under_test")
 
     def boom(*_args: object, **_kwargs: object) -> Path:
         raise requests.ConnectionError("nas down")
@@ -128,7 +128,9 @@ def test_task_id_lookup_logs_a_backend_outage(
 def test_user_cleanup_counts_a_failed_delete_and_logs_it(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    cleanup_users = _load(_SCRIPTS / "cleanup-test-users.py", "cleanup_test_users_under_test")
+    cleanup_users = _load(
+        _SCRIPTS / "dev" / "cleanup-test-users.py", "cleanup_test_users_under_test"
+    )
     conn = MagicMock()
     conn.begin_nested.side_effect = OperationalError("DELETE", {}, Exception("db down"))
 
@@ -144,7 +146,7 @@ def test_user_cleanup_counts_a_failed_delete_and_logs_it(
 def test_schema_drift_exits_3_with_a_traceback_when_the_db_is_down(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, tmp_path: Path
 ) -> None:
-    drift = _load(_SCRIPTS / "check-schema-drift.py", "check_schema_drift_under_test")
+    drift = _load(_SCRIPTS / "guards" / "check-schema-drift.py", "check_schema_drift_under_test")
 
     def boom() -> list:
         raise OperationalError("SELECT 1", {}, Exception("db down"))

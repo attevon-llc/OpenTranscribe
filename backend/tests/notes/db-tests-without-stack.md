@@ -10,9 +10,9 @@ disposable instance. It works from the main checkout and from any git worktree, 
 the dev database, its volumes, or the NAS data:
 
 ```bash
-./scripts/run-backend-tests.sh --throwaway-db                       # whole suite
-./scripts/run-backend-tests.sh --throwaway-db tests/unit/test_x.py -q -n0 --no-cov
-./scripts/run-backend-tests.sh --throwaway-db --keep tests/unit/test_x.py   # leave it up to poke at
+./scripts/test/run-backend-tests.sh --throwaway-db                       # whole suite
+./scripts/test/run-backend-tests.sh --throwaway-db tests/unit/test_x.py -q -n0 --no-cov
+./scripts/test/run-backend-tests.sh --throwaway-db --keep tests/unit/test_x.py   # leave it up to poke at
 ```
 
 The flags may appear anywhere; everything else is forwarded to pytest. This is the single
@@ -68,9 +68,9 @@ Why it exports what it does:
 
 ## Tiers and test order
 
-- **Commit/dev tier:** `scripts/run-backend-tests.sh --affected` (pytest-testmon), plus `-n0` and
+- **Commit/dev tier:** `scripts/test/run-backend-tests.sh --affected` (pytest-testmon), plus `-n0` and
   `--throwaway-db` for one file. The commit hooks run no pytest. Never evidence.
-- **Full tier:** the gate (`scripts/run-integration-tests.sh`); no second runner.
+- **Full tier:** the gate (`scripts/test/run-integration-tests.sh`); no second runner.
 - **Order:** `tests/fixtures/heaviest_first.py` (a `pytest_plugins` entry in `tests/conftest.py`)
   stable-sorts the collection by file, heaviest first, from the per-file sums of
   `backend/.test_durations` (the pytest-split file CI shards from; a file with no timing gets the

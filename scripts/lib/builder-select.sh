@@ -21,7 +21,7 @@ select_buildx_builder() {
         # Use remote multi-arch builder
         if ! docker buildx inspect "${REMOTE_BUILDER_NAME}" >/dev/null 2>&1; then
             print_error "Remote builder '${REMOTE_BUILDER_NAME}' not found!"
-            print_info "Please run: ./scripts/setup-remote-builder.sh setup"
+            print_info "Please run: ./scripts/build/setup-remote-builder.sh setup"
             print_info "Or set USE_REMOTE_BUILDER=false to use QEMU emulation"
             exit 1
         fi
@@ -48,7 +48,7 @@ select_buildx_builder() {
         docker buildx inspect --bootstrap
         if [[ "$(effective_platforms_for_target "${BUILD_TARGET}")" == *"arm64"* ]]; then
             print_warning "Building ARM64 with QEMU emulation (slow)"
-            print_info "For faster builds, set up remote builder: ./scripts/setup-remote-builder.sh"
+            print_info "For faster builds, set up remote builder: ./scripts/build/setup-remote-builder.sh"
             print_info "Then use: USE_REMOTE_BUILDER=true $0"
         fi
     fi

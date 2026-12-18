@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SERVER = REPO_ROOT / "scripts" / "mock-llm-server.py"
+SERVER = REPO_ROOT / "scripts" / "test" / "mock-llm-server.py"
 LIB = REPO_ROOT / "scripts" / "lib" / "throwaway-pg.sh"
 
 

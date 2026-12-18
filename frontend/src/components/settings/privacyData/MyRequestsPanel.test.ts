@@ -8,7 +8,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 const api = vi.hoisted(() => ({
   listMyRequests: vi.fn(),
   createMyRequest: vi.fn(),

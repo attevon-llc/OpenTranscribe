@@ -1,9 +1,9 @@
 /**
- * Tests for `$lib/utils/sanitizeHtml` — the last line of defence for 36 `{@html}`
+ * Tests for `$lib/utils/sanitizeHtml` — the last line of defence for 36 `@html`
  * sites.
  *
  * DEFECT THESE CATCH: this module had NO test file at all, while
- * `sanitizeHighlightHtml` is the sanitizer for every `{@html}` in the search,
+ * `sanitizeHighlightHtml` is the sanitizer for every `@html` in the search,
  * summary and topics surfaces. Its whole value is the ALLOWED_TAGS /
  * ALLOWED_ATTR pair, and a one-word edit to either list — adding `a`, adding
  * `onclick`, dropping `data-match-index` — is invisible in review and breaks
@@ -26,7 +26,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { escapeHtml, sanitizeHighlightHtml, sanitizeToPlainText } from '$lib/utils/sanitizeHtml';
+import { escapeHtml, sanitizeHighlightHtml } from '$lib/utils/sanitizeHtml';
 
 describe('sanitizeHighlightHtml — blocks execution', () => {
   it('strips an <img onerror> payload entirely', () => {
@@ -157,36 +157,6 @@ describe('sanitizeHighlightHtml — preserves highlight markup', () => {
     expect(sanitizeHighlightHtml(null)).toBe('');
     expect(sanitizeHighlightHtml(undefined)).toBe('');
     expect(sanitizeHighlightHtml('')).toBe('');
-  });
-});
-
-describe('sanitizeToPlainText', () => {
-  it('removes every tag but keeps the text', () => {
-    const out = sanitizeToPlainText('<p>Hello <strong>world</strong></p>');
-
-    expect(out).not.toContain('<');
-    expect(out).toContain('Hello');
-    expect(out).toContain('world');
-  });
-
-  it('drops script contents rather than surfacing them as visible text', () => {
-    // KEEP_CONTENT would otherwise print the script body to the user.
-    const out = sanitizeToPlainText('<script>alert(1)</script>visible');
-
-    expect(out).not.toContain('alert(1)');
-    expect(out).toContain('visible');
-  });
-
-  it('keeps no attributes, since it keeps no tags', () => {
-    const out = sanitizeToPlainText('<span class="x" data-match-index="1">t</span>');
-
-    expect(out.trim()).toBe('t');
-  });
-
-  it('returns empty string for null, undefined and empty input', () => {
-    expect(sanitizeToPlainText(null)).toBe('');
-    expect(sanitizeToPlainText(undefined)).toBe('');
-    expect(sanitizeToPlainText('')).toBe('');
   });
 });
 

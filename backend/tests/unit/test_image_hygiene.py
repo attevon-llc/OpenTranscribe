@@ -9,7 +9,7 @@ Two halves are pinned here:
 * the ``.dockerignore`` files exclude those paths (matched with a model of Docker's semantics;
   ``tests/integration/test_image_hygiene_real_docker.py`` cross-checks the model against a real
   BuildKit context transfer);
-* ``scripts/check-image-hygiene.sh`` fails closed on an image that contains one, and on an
+* ``scripts/guards/check-image-hygiene.sh`` fails closed on an image that contains one, and on an
   image it could not inspect. It is driven here with a fake ``docker`` on PATH.
 """
 
@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "check-image-hygiene.sh"
+SCRIPT = REPO_ROOT / "scripts" / "guards" / "check-image-hygiene.sh"
 BACKEND_IGNORE = REPO_ROOT / "backend" / ".dockerignore"
 
 pytestmark = pytest.mark.skipif(not SCRIPT.exists(), reason="hygiene script not in this checkout")
@@ -363,7 +363,7 @@ CLEAN_ENGINE = [
 def test_engine_repositories_come_from_the_scan_table():
     """The script must not carry its own engine list: every `engine*` repo in the table is covered."""
     table = subprocess.run(
-        ["bash", str(REPO_ROOT / "scripts" / "security-scan.sh"), "list-repos"],
+        ["bash", str(REPO_ROOT / "scripts" / "security" / "security-scan.sh"), "list-repos"],
         capture_output=True,
         text=True,
         check=True,

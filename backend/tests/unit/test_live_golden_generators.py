@@ -1,6 +1,6 @@
 """The live golden generators fail closed and write goldens in a stable, readable layout.
 
-The generators in ``scripts/live_goldens/`` run an unmodified reference implementation and write
+The generators in ``scripts/bench/live_goldens/`` run an unmodified reference implementation and write
 the fixtures the Rust ports are tested against. Two properties are testable without the
 references or torch: a generator that is not given the pinned reference stops before it writes
 anything, and the writer's layout is valid JSON that round-trips.
@@ -19,7 +19,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
-GOLDENS = REPO / "scripts" / "live_goldens"
+GOLDENS = REPO / "scripts" / "bench" / "live_goldens"
 TIMEOUT_S = 120
 EXIT_REFERENCE = 2
 

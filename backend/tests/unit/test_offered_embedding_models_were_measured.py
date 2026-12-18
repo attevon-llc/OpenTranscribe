@@ -16,7 +16,7 @@ Since v0.8.0 (FD-7) the app downloads and registers no model itself, so the offe
 admin register endpoint asks OpenSearch's own registry for) is the one registry left.
 
 ⚠️ This checks the list against what was MEASURED, not that OpenSearch provides a model.
-Only a real cluster can say that -- ``scripts/verify-embedding-models.py`` registers,
+Only a real cluster can say that -- ``scripts/guards/verify-embedding-models.py`` registers,
 deploys and runs a real prediction. Keep both: this one is free and runs on every commit.
 """
 
@@ -59,7 +59,7 @@ def test_every_offered_model_is_one_that_was_measured_working() -> None:
     unverified = sorted(_offered() - VERIFIED_WORKING)
     assert not unverified, (
         "These models are offered to admins but are not in the verified-working set. "
-        "Run `python3 scripts/verify-embedding-models.py --url <throwaway>` against a "
+        "Run `python3 scripts/guards/verify-embedding-models.py --url <throwaway>` against a "
         f"real cluster and add them here only if they pass: {unverified}"
     )
 

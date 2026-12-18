@@ -15,12 +15,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
 vi.mock('$lib/axios', () => ({ default: { post: vi.fn(), get: vi.fn() } }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$lib/utils/apiError', () => ({ getErrorStatus: () => 500 }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import UploadStepCollections from './UploadStepCollections.svelte';
 import UploadStepTags from './UploadStepTags.svelte';
+import { defined } from '$testMocks/defined';
 
 // The options panel is portaled to <body> (anchoredPanel), so it is not inside `c`.
 const boxes = (_c: HTMLElement) =>
@@ -51,14 +52,14 @@ describe('upload step selection stays in sync between chips and checkboxes', () 
 
     await openPicker(container);
     await waitFor(() => expect(boxes(container).length).toBe(2));
-    expect(boxes(container)[0].checked).toBe(true);
+    expect(defined(boxes(container)[0]).checked).toBe(true);
 
     const remove = container.querySelector('.chip-remove') as HTMLElement;
     expect(remove).toBeTruthy();
     await fireEvent.click(remove);
 
     await openPicker(container);
-    await waitFor(() => expect(boxes(container)[0].checked).toBe(false));
+    await waitFor(() => expect(defined(boxes(container)[0]).checked).toBe(false));
   });
 
   it('tags: removing a chip also unchecks its row', async () => {
@@ -74,13 +75,13 @@ describe('upload step selection stays in sync between chips and checkboxes', () 
 
     await openPicker(container);
     await waitFor(() => expect(boxes(container).length).toBeGreaterThan(0));
-    expect(boxes(container)[0].checked).toBe(true);
+    expect(defined(boxes(container)[0]).checked).toBe(true);
 
     const remove = container.querySelector('.chip-remove') as HTMLElement;
     expect(remove).toBeTruthy();
     await fireEvent.click(remove);
 
     await openPicker(container);
-    await waitFor(() => expect(boxes(container)[0].checked).toBe(false));
+    await waitFor(() => expect(defined(boxes(container)[0]).checked).toBe(false));
   });
 });

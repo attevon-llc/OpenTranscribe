@@ -1,6 +1,6 @@
 //! `Text.Sentences`' splitter against the goldens NLTK wrote
 //! (`backend/tests/fixtures/engine_sentences/sentences.json`, made by
-//! `scripts/engine_fixtures/gen_sentence_goldens.py`).
+//! `scripts/engine/fixtures/gen_sentence_goldens.py`).
 //!
 //! The comparison is exact: every case's ranges, in code points, must equal NLTK's, and slicing
 //! the text by them must give the sentences the oracle recorded. The cases cover the 18 languages

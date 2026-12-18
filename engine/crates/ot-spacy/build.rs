@@ -1,4 +1,4 @@
-//! Turns the tables `scripts/spacy_oracle/gen_tables.py` recorded from Python into Rust statics.
+//! Turns the tables `scripts/bench/spacy_oracle/gen_tables.py` recorded from Python into Rust statics.
 //!
 //! `data/python_unicode.json` holds CPython 3.12's answers (Unicode 15.0.0) for every predicate
 //! spaCy's lexeme getters and its tokenizer's `re` patterns use; `data/symbols.json` is

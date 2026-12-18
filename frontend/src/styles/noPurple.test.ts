@@ -19,6 +19,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import { SRC, rel, walkSource } from './sourceTree';
+import { defined } from '$testMocks/defined';
 
 const stripComments = (s: string) =>
   s
@@ -62,21 +63,23 @@ export function purpleLiterals(text: string): string[] {
   const src = stripComments(text);
   const found: string[] = [];
   for (const m of src.matchAll(HEX)) {
-    let hex = m[1];
+    let hex = defined(m[1]);
     if (hex.length <= 4) hex = [...hex].map((c) => c + c).join('');
-    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const r = defined([0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))[0]);
+    const g = defined([0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))[1]);
+    const b = defined([0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))[2]);
     if (isPurple(hsl(r, g, b))) found.push(m[0]);
   }
   for (const m of src.matchAll(RGB)) {
-    if (isPurple(hsl(+m[1], +m[2], +m[3]))) found.push(m[0] + ')');
+    if (isPurple(hsl(+defined(m[1]), +defined(m[2]), +defined(m[3])))) found.push(m[0] + ')');
   }
   for (const m of src.matchAll(HSL)) {
-    const h = ((+m[1] % 360) + 360) % 360;
+    const h = ((+defined(m[1]) % 360) + 360) % 360;
     // hsl() lightness is already the L we cut on; reuse the same thresholds.
-    if (isPurple({ h, s: +m[2] / 100, l: +m[3] / 100 })) found.push(m[0] + ')');
+    if (isPurple({ h, s: +defined(m[2]) / 100, l: +defined(m[3]) / 100 })) found.push(m[0] + ')');
   }
   for (const m of src.matchAll(KEYWORD)) found.push(m[0]);
-  for (const m of src.matchAll(VISITED_COLOR)) found.push(m[0].split('{')[0].trim());
+  for (const m of src.matchAll(VISITED_COLOR)) found.push(defined(m[0].split('{')[0]).trim());
   return found;
 }
 

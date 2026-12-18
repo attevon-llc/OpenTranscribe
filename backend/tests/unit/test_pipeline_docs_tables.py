@@ -1,6 +1,6 @@
 """The Deployment variants page's tables are generated from the code that decides them (#1230).
 
-``scripts/generate-pipeline-docs.py`` writes three Markdown partials (published images,
+``scripts/build/generate-pipeline-docs.py`` writes three Markdown partials (published images,
 provider speakers/timing, and the transcription x speaker-detection validity matrix) from
 ``docker-build-push.sh list-platforms``, ``ASR_PROVIDER_CATALOG`` and
 ``resolve_pipeline_plan``. These tests fail when a committed partial no longer matches what the
@@ -21,7 +21,7 @@ from app.services.asr.catalog import ASR_PROVIDER_CATALOG
 from app.services.transcription.pipeline_plan import BLOCKING_CODES
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT_PATH = REPO_ROOT / "scripts" / "generate-pipeline-docs.py"
+SCRIPT_PATH = REPO_ROOT / "scripts" / "build" / "generate-pipeline-docs.py"
 PAGE = REPO_ROOT / "docs-site" / "docs" / "installation" / "deployment-variants.md"
 
 

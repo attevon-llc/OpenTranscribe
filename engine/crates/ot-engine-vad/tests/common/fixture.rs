@@ -1,4 +1,4 @@
-//! The recorded faster-whisper fixture (scripts/engine_fixtures/record_silero_probs.py).
+//! The recorded faster-whisper fixture (scripts/engine/fixtures/record_silero_probs.py).
 
 use ot_engine_vad::RegionParams;
 use serde::Deserialize;

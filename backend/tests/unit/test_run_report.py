@@ -1,4 +1,4 @@
-"""The human report of a benchmark run (scripts/run_report.py).
+"""The human report of a benchmark run (scripts/bench/run_report.py).
 
 Synthetic runs only: ten-word meetings with hand-derived errors, no media and no stack. The numbers
 of the report must equal the scorer CLIs' own, the deltas must have the right sign and size, a
@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 

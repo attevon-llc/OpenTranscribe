@@ -1,5 +1,5 @@
 //! Loads the goldens the Python oracle wrote (`backend/tests/fixtures/engine_assembly/`, made by
-//! `scripts/engine_fixtures/gen_assembly_goldens.py`) and compares Rust output against them.
+//! `scripts/engine/fixtures/gen_assembly_goldens.py`) and compares Rust output against them.
 //!
 //! Comparison is exact: text, speaker labels and every f64 (times, probabilities, margins) must
 //! equal Python's, which is stricter than the 1 ms the plan allows. The one thing that could

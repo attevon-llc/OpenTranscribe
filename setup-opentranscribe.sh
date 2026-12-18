@@ -41,11 +41,11 @@ BLUE='\033[0;34m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
-# ===== standalone fallbacks for scripts/common.sh helpers =====
+# ===== standalone fallbacks for scripts/lib/common.sh helpers =====
 
 # Fallback definition: this script is the BOOTSTRAP -- it runs before scripts/ is
 # guaranteed to exist locally (a fresh `curl | bash` fetches this file alone), so it
-# cannot `source scripts/common.sh` the way opentr.sh/opentranscribe.sh do. Identical
+# cannot `source scripts/lib/common.sh` the way opentr.sh/opentranscribe.sh do. Identical
 # body to common.sh's ensure_env_permissions(); that one wins if this script is ever
 # run from a checkout where it has already been sourced. Issue #857: `.env` holds
 # JWT_SECRET_KEY, ENCRYPTION_KEY and every DB/MinIO/OpenSearch/Redis password, and
@@ -59,7 +59,7 @@ if ! declare -F ensure_env_permissions >/dev/null 2>&1; then
     }
 fi
 
-# Fallback definitions: this script is standalone and scripts/common.sh may be absent or
+# Fallback definitions: this script is standalone and scripts/lib/common.sh may be absent or
 # older. Identical bodies to common.sh's ot_is_valid_hostname() / ot_detect_lan_ip();
 # common.sh's win when present. Pinned by backend/tests/unit/test_lan_install_scripts.py.
 if ! declare -F ot_is_valid_hostname >/dev/null 2>&1; then
@@ -1902,7 +1902,7 @@ https_unattended() {
         ot_log_unattended "NGINX_SERVER_NAME=${NGINX_SERVER_NAME} written to .env; existing certificates will be used"
         SSL_CONFIGURED=true
     else
-        ot_log_unattended "NGINX_SERVER_NAME=${NGINX_SERVER_NAME} written to .env; certificates are not generated unattended. Run: ./scripts/generate-ssl-cert.sh ${NGINX_SERVER_NAME} --auto-ip"
+        ot_log_unattended "NGINX_SERVER_NAME=${NGINX_SERVER_NAME} written to .env; certificates are not generated unattended. Run: ./scripts/ops/generate-ssl-cert.sh ${NGINX_SERVER_NAME} --auto-ip"
         SSL_CONFIGURED=false
     fi
 }
@@ -1932,7 +1932,7 @@ print_https_intro() {
 # Called last in configure_https_settings, so its `return 0` ends that function exactly as it did inline.
 https_generate_certificates() {
     # Check if SSL certificate generation script exists
-    if [ -f "scripts/generate-ssl-cert.sh" ]; then
+    if [ -f "scripts/ops/generate-ssl-cert.sh" ]; then
         echo ""
         echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
         echo -e "${YELLOW}📜 SSL Certificate Generation${NC}"
@@ -1964,20 +1964,20 @@ https_generate_certificates() {
             echo ""
 
             # Run the SSL certificate generation script with auto-IP detection
-            if bash scripts/generate-ssl-cert.sh "$NGINX_SERVER_NAME" --auto-ip; then
+            if bash scripts/ops/generate-ssl-cert.sh "$NGINX_SERVER_NAME" --auto-ip; then
                 echo ""
                 print_success "SSL certificates generated successfully!"
                 SSL_CONFIGURED=true
             else
                 print_warning "SSL certificate generation failed"
                 echo "You can generate certificates later with:"
-                echo "  cd $PROJECT_DIR && ./scripts/generate-ssl-cert.sh $NGINX_SERVER_NAME --auto-ip"
+                echo "  cd $PROJECT_DIR && ./scripts/ops/generate-ssl-cert.sh $NGINX_SERVER_NAME --auto-ip"
                 SSL_CONFIGURED=false
             fi
         else
             print_info "Skipping certificate generation"
             echo "Generate certificates later with:"
-            echo "  cd $PROJECT_DIR && ./scripts/generate-ssl-cert.sh $NGINX_SERVER_NAME --auto-ip"
+            echo "  cd $PROJECT_DIR && ./scripts/ops/generate-ssl-cert.sh $NGINX_SERVER_NAME --auto-ip"
             SSL_CONFIGURED=false
         fi
     else
@@ -2102,7 +2102,7 @@ prepare_model_cache_dirs() {
     # aborting silently under set -e.
     if ! { find models -type d -exec chmod 755 {} + && find models -type f -exec chmod 644 {} +; } 2>/dev/null; then
         print_warning "Could not change permissions on some files under models/ (owned by another user?)"
-        echo "  If you encounter permission errors, run: ./scripts/fix-model-permissions.sh"
+        echo "  If you encounter permission errors, run: ./scripts/ops/fix-model-permissions.sh"
     fi
 
     # Verify directories are writable
@@ -2110,7 +2110,7 @@ prepare_model_cache_dirs() {
         echo "✓ Model cache directories created with proper permissions"
     else
         print_warning "Model directories exist but may not be writable"
-        echo "  If you encounter permission errors, run: ./scripts/fix-model-permissions.sh"
+        echo "  If you encounter permission errors, run: ./scripts/ops/fix-model-permissions.sh"
     fi
 }
 
@@ -2129,7 +2129,7 @@ model_download_failed_prompt() {
     echo ""
     echo -e "${CYAN}To fix:${NC}"
     echo "  1. Check the network (the models come from huggingface.co) and the engine image"
-    echo "  2. Run: cd $PROJECT_DIR && bash scripts/download-models.sh"
+    echo "  2. Run: cd $PROJECT_DIR && bash scripts/ops/download-models.sh"
     echo "     (it resumes: files already on disk with the pinned hash are kept)"
     echo ""
 
@@ -2150,7 +2150,7 @@ model_download_failed_prompt() {
 offer_int8_whisper() {
     local model=whisper-large-v3-turbo
     echo -e "${YELLOW}Optional: a smaller, faster INT8 copy of the default Whisper model (Large V3 Turbo)${NC}"
-    echo "  $(bash scripts/download-models.sh --describe-int8 "$model")"
+    echo "  $(bash scripts/ops/download-models.sh --describe-int8 "$model")"
     echo "  FP16 stays the default; you choose INT8 later in Settings > Transcription & Speakers > Model library."
     read -p "Also prepare the INT8 copy? (y/N) " -n 1 -r </dev/tty
     echo
@@ -2166,7 +2166,7 @@ download_ai_models() {
     # Unattended: the installer does not provision models. The engine does not become ready until
     # they are verified, so say what to run rather than promise a download that never comes.
     if is_unattended; then
-        ot_log_unattended "Skipping model provisioning; run scripts/download-models.sh before the first job (the engine is not ready until its models are verified)"
+        ot_log_unattended "Skipping model provisioning; run scripts/ops/download-models.sh before the first job (the engine is not ready until its models are verified)"
         return 0
     fi
 
@@ -2193,15 +2193,15 @@ download_ai_models() {
         echo "The engine will not become ready until its models are downloaded and verified."
         echo ""
         echo "To download models later, run:"
-        echo "  cd $PROJECT_DIR && bash scripts/download-models.sh"
+        echo "  cd $PROJECT_DIR && bash scripts/ops/download-models.sh"
         echo ""
         return 0
     fi
 
     # Check if scripts exist
-    if [ ! -f "scripts/download-models.sh" ]; then
+    if [ ! -f "scripts/ops/download-models.sh" ]; then
         print_warning "Model download script not found - skipping model download"
-        echo "Run ./opentranscribe.sh update-full to fetch it, then bash scripts/download-models.sh"
+        echo "Run ./opentranscribe.sh update-full to fetch it, then bash scripts/ops/download-models.sh"
         echo ""
         return 0
     fi
@@ -2218,7 +2218,7 @@ download_ai_models() {
     # Run the download script and capture exit status
     # Important: Use || true to prevent script exit on download failure
     set +e  # Temporarily disable exit on error
-    bash scripts/download-models.sh "$_model_cache"
+    bash scripts/ops/download-models.sh "$_model_cache"
     local download_exit_code=$?
     set -e  # Re-enable exit on error
 
@@ -2640,7 +2640,7 @@ Environment variables:
   OPENTRANSCRIBE_BRANCH     Same as --branch
 
 Models under their own licence are never installed unattended. To install one later, run
-scripts/download-models.sh with OT_ENGINE_OPTIONAL_SETS=<set> and
+scripts/ops/download-models.sh with OT_ENGINE_OPTIONAL_SETS=<set> and
 OT_ACCEPT_LICENCES=<licence id>@<12 hex> (printed by `ot-engine models list --gated`).
 EOF
 }

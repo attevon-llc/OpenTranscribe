@@ -16,7 +16,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 LIB = REPO / "scripts" / "lib" / "dev-test-overlays.sh"
-RUNNER = REPO / "scripts" / "run-dev-tests.sh"
+RUNNER = REPO / "scripts" / "test" / "run-dev-tests.sh"
 
 
 def _starts(

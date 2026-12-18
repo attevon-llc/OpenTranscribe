@@ -1,6 +1,6 @@
 //! `ot-whisper-bench transcribe`: whole recordings through the
 //! decode lane, on the windows and prompt the faster-whisper oracle decoded, written as
-//! `ot-parity-hyp/v1` hypotheses for `scripts/score_asr_parity.py`.
+//! `ot-parity-hyp/v1` hypotheses for `scripts/bench/score_asr_parity.py`.
 //!
 //! Input is the oracle's window dump ([`dump`]); the bench builds no prompt and no window plan.
 //! Features are the f64 host log-mel in faster-whisper's padding mode. `--device cuda` decodes on

@@ -15,7 +15,7 @@
 //!     cargo test -p ot-encoder --features kernels --test device_gpu -- --nocapture --test-threads 1
 //! ```
 //!
-//! The MPNet and GLiNER oracles are `scripts/encoder_oracle/relpos_refs.py real`, checked
+//! The MPNet and GLiNER oracles are `scripts/bench/encoder_oracle/relpos_refs.py real`, checked
 //! against `tests/fixtures/real-relpos/MANIFEST.sha256` before they are read.
 
 #![expect(
@@ -92,7 +92,7 @@ fn gliner_mirror() -> PathBuf {
     parity_work().join("mirror/gliner-pii")
 }
 
-/// The GLiNER-PII snapshot converted to safetensors (`scripts/model_parity/convert_for_mirror.py`:
+/// The GLiNER-PII snapshot converted to safetensors (`scripts/bench/model_parity/convert_for_mirror.py`:
 /// knowledgator/gliner-pii-base-v1.0 at 61726e0a, values unchanged), and its weights' sha256.
 const GLINER_SHA256: &str = "fb7c68d5e0e61d637a468f84a12267388e82a12ff0e6a055139e0d9d4b82f6e4";
 /// all-mpnet-base-v2 at e8c3b32e: its `model.safetensors` blob.

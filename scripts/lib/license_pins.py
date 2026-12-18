@@ -24,8 +24,8 @@ import license_gate as gate
 
 COLUMNS = ('ecosystem', 'area', 'package', 'version', 'license', 'source', 'class', 'allowlisted')
 REGENERATE = (
-    'regenerate it from the gate: backend/venv/bin/python scripts/check-requirements-resolve.py '
-    '--report-dir DIR && python3 scripts/check-licenses.py --pip-report-dir DIR --update-inventory'
+    'regenerate it from the gate: backend/venv/bin/python scripts/guards/check-requirements-resolve.py '
+    '--report-dir DIR && python3 scripts/security/check-licenses.py --pip-report-dir DIR --update-inventory'
 )
 
 _PIN = re.compile(r'^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*==\s*([^\s;#]+)')

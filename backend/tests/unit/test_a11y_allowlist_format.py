@@ -3,7 +3,7 @@
 ``backend/tests/e2e/a11y_lib.py``'s ``parse_allowlist_text`` is the whole safeguard behind
 ``a11y-allowlist.txt``: it must REJECT a malformed or reason-less entry rather than silently
 accept it. A parser that cannot reject anything is indistinguishable from no parser at all —
-the same "guard the guard" concern ``scripts/audit-tests.py --selftest`` and
+the same "guard the guard" concern ``scripts/guards/audit-tests.py --selftest`` and
 ``frontend/scripts/audit-frontend-tests.mjs``'s self-test exist for, so this file follows the
 same must-fire / must-stay-clean shape rather than inventing a third one.
 
@@ -28,7 +28,7 @@ def _load_a11y_lib() -> ModuleType:
 
     ``a11y_lib.py`` is deliberately a plain module with no ``pytest`` import (its own module
     docstring) for exactly this reason: this file can import it directly via a `sys.path`
-    prepend, same as ``scripts/update-a11y-baseline.py`` already does, without needing the
+    prepend, same as ``scripts/dev/update-a11y-baseline.py`` already does, without needing the
     full E2E fixture graph (`playwright`, a live browser, `conftest.py`'s `tests.conftest`
     side-import) that `tests/e2e` requires to collect.
     """
@@ -149,7 +149,7 @@ def test_placeholder_reason_is_rejected(placeholder: str) -> None:
 
 @pytest.mark.unit
 def test_unedited_regeneration_placeholder_is_rejected() -> None:
-    """The exact placeholder `scripts/update-a11y-baseline.py` prints must never validate.
+    """The exact placeholder `scripts/dev/update-a11y-baseline.py` prints must never validate.
 
     If a reviewer pastes a generated line without replacing its reason, the parser must catch
     it — the whole point of `BACKLOG_PREFIX` printed with `— REPLACE THIS REASON` is that it is

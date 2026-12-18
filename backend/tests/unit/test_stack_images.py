@@ -1,4 +1,4 @@
-"""``scripts/stack-images.py``: the record that lets a later stack start prove it runs the images
+"""``scripts/test/stack-images.py``: the record that lets a later stack start prove it runs the images
 the test wave tested (owner rule: build once, every check runs against those images).
 
 Driven with a fake ``docker`` on PATH that answers ``ps`` and ``inspect`` from fixed tables; the
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-TOOL = REPO_ROOT / "scripts" / "stack-images.py"
+TOOL = REPO_ROOT / "scripts" / "test" / "stack-images.py"
 
 FAKE_DOCKER = """#!/bin/bash
 case "$1" in

@@ -252,7 +252,7 @@ pub fn recurrence(
 }
 
 /// Deterministic values in `[-bound, bound]`, the same in Rust and in
-/// `scripts/encoder_oracle/lstm_refs.py`: a 32-bit integer hash of `(index, seed)` mapped to
+/// `scripts/bench/encoder_oracle/lstm_refs.py`: a 32-bit integer hash of `(index, seed)` mapped to
 /// `(2u - 1) · bound` in `f64`, rounded once to FP32. Lets the fixture check a width-384 layer
 /// against PyTorch without storing its weights.
 #[must_use]

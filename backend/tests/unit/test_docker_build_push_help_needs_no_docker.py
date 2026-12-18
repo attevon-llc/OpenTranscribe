@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO_ROOT / "scripts" / "docker-build-push.sh"
+_SCRIPT = _REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
 
 
 @pytest.mark.parametrize("flag", ["help", "--help", "-h"])

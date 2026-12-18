@@ -371,7 +371,7 @@ class TestRegistry:
     reason=(
         "QMSum + AMI not present under $RAG_EVAL_DATA_DIR. The fixture tests above prove "
         "the algorithm; this one proves the measured distractor count really is 34. Fetch "
-        "with scripts/fetch-rag-eval-data.sh --accept-licenses."
+        "with scripts/bench/fetch-rag-eval-data.sh --accept-licenses."
     ),
 )
 class TestAgainstTheRealCorpus:

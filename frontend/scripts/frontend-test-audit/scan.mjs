@@ -60,48 +60,176 @@ function assertingHelpers(sourceFile) {
   return names;
 }
 
+/** Fold one call expression of a test body into the evidence the analysis collects. */
+function classifyCall(node, helpers, acc) {
+  const { base, modifiers } = calleeInfo(node.expression);
+
+  if (base === 'expect' || base === 'expectTypeOf') {
+    // `expect.arrayContaining(...)` etc. are matcher ARGUMENTS, not assertion heads.
+    if (modifiers.some((m) => EXPECT_UTILITIES.has(m))) return;
+    // Only the head of the chain: `expect(x).not.toBe(y)` has one expect() call.
+    acc.assertions.push({ call: node, ...matcherChain(node) });
+    return;
+  }
+  if (base === 'assert') {
+    acc.assertions.push({
+      call: node,
+      matcher: 'assert',
+      negated: false,
+      asyncChain: null,
+      awaited: true,
+      args: [],
+      node,
+    });
+    return;
+  }
+  if (base && helpers.has(base)) acc.helperCalls.push(node);
+
+  const tail = modifiers[modifiers.length - 1];
+  if (tail && MOCK_HELPERS.has(tail)) acc.mockRefs += 1;
+
+  // `screen.getByRole(...)` / bare `getByText(...)` throw when absent, so they assert.
+  const queryName = tail ?? base;
+  if (queryName && THROWING_QUERY.test(queryName)) acc.throwingQueries.push(node);
+}
+
 function analyseTest({ body, helpers }) {
   const stop = nestedTestCallbacks(body);
-  const assertions = [];
-  const throwingQueries = [];
-  const helperCalls = [];
-  let mockRefs = 0;
-
+  const acc = { assertions: [], throwingQueries: [], helperCalls: [], mockRefs: 0 };
   walkExcluding(body, stop, (node) => {
-    if (!ts.isCallExpression(node)) return;
-    const { base, modifiers } = calleeInfo(node.expression);
-
-    if (base === 'expect' || base === 'expectTypeOf') {
-      // `expect.arrayContaining(...)` etc. are matcher ARGUMENTS, not assertion heads.
-      if (modifiers.some((m) => EXPECT_UTILITIES.has(m))) return;
-      // Only the head of the chain: `expect(x).not.toBe(y)` has one expect() call.
-      assertions.push({ call: node, ...matcherChain(node) });
-      return;
-    }
-    if (base === 'assert') {
-      assertions.push({
-        call: node,
-        matcher: 'assert',
-        negated: false,
-        asyncChain: null,
-        awaited: true,
-        args: [],
-        node,
-      });
-      return;
-    }
-    if (base && helpers.has(base)) helperCalls.push(node);
-
-    const tail = modifiers[modifiers.length - 1];
-    if (base === 'vi' && tail && MOCK_HELPERS.has(tail)) mockRefs += 1;
-    else if (tail && MOCK_HELPERS.has(tail)) mockRefs += 1;
-
-    // `screen.getByRole(...)` / bare `getByText(...)` throw when absent, so they assert.
-    const queryName = tail ?? base;
-    if (queryName && THROWING_QUERY.test(queryName)) throwingQueries.push(node);
+    if (ts.isCallExpression(node)) classifyCall(node, helpers, acc);
   });
+  return acc;
+}
 
-  return { assertions, throwingQueries, helperCalls, mockRefs };
+/** Findings about one assertion alone: constant on both sides, or an async chain never awaited. */
+function assertionFindings(assertions, name, add) {
+  for (const a of assertions) {
+    const subject = a.call.arguments[0];
+    const constantSubject = isConstantExpression(subject);
+    const constantArgs = a.args.every(isConstantExpression);
+    if (constantSubject && constantArgs) {
+      add(
+        'unfalsifiable',
+        a.node,
+        name,
+        `expect(${subjectText(a.call)}).${a.negated ? 'not.' : ''}${a.matcher}(${a.args
+          .map((x) => x.getText())
+          .join(', ')}) — both sides constant`
+      );
+    }
+    if (a.asyncChain && !a.awaited) {
+      add(
+        'floating-async-assertion',
+        a.node,
+        name,
+        `.${a.asyncChain}.${a.matcher} is not awaited — resolves after the test passes`
+      );
+    }
+  }
+}
+
+/** Is this assertion one that passes on nearly any value? */
+function isWeakAssertion(a) {
+  if (!a.matcher || !WEAK_MATCHERS.has(a.matcher)) return false;
+  // `not.toThrow()` is weak; `toThrow()` asserts a real failure mode.
+  if (a.matcher === 'toThrow' || a.matcher === 'toThrowError') return a.negated;
+  // `not.toBeNull()`/`not.toBeUndefined()` are weak; the positive forms are exact.
+  if (a.matcher === 'toBeNull' || a.matcher === 'toBeUndefined') return a.negated;
+  return !a.negated;
+}
+
+/**
+ * weak-only: the test's entire assertion budget is spent on matchers that pass on nearly any
+ * value. A throwing query or helper call is real evidence, so its presence clears the finding.
+ */
+function weakOnlyFinding({ assertions, throwingQueries, helperCalls }, name, add) {
+  if (!assertions.length || throwingQueries.length || helperCalls.length) return;
+  const weak = assertions.filter(isWeakAssertion);
+  if (weak.length !== assertions.length) return;
+  add(
+    'weak-only',
+    weak[0].node,
+    name,
+    `${assertions.length} assertion(s), all weak: ${[
+      ...new Set(weak.map((a) => (a.negated ? `not.${a.matcher}` : a.matcher))),
+    ].join(', ')}`
+  );
+}
+
+/** conditional-only / conditional-skip: every piece of evidence sits behind a guard. */
+function conditionalFinding(evidence, body, name, add) {
+  if (!evidence.length) return;
+  const guards = evidence.map((n) => guardKind(n, body));
+  if (guards.every((g) => g === 'if-no-else')) {
+    add(
+      'conditional-only',
+      evidence[0],
+      name,
+      `${evidence.length} assertion(s), all inside if-without-else`
+    );
+  } else if (guards.every((g) => g !== null)) {
+    add(
+      'conditional-skip',
+      evidence[0],
+      name,
+      `${evidence.length} assertion(s), all behind a guard whose else only skips`
+    );
+  } else {
+    const guard = earlyReturnGuard(body, evidence[0]);
+    if (guard) {
+      add('conditional-skip', evidence[0], name, `early-return guard \`if (${guard})\``);
+    }
+  }
+}
+
+/** mock-only: proves the mock was called, never that anything rendered or returned. */
+function mockOnlyFinding({ assertions, throwingQueries, helperCalls }, name, add) {
+  if (!assertions.length || throwingQueries.length || helperCalls.length) return;
+  const allCallMatchers = assertions.every((a) => a.matcher && CALL_MATCHERS.has(a.matcher));
+  const anyDom = assertions.some((a) => DOM_SUBJECT.test(subjectText(a.call)));
+  const allMockSubjects = assertions.every((a) => MOCK_SUBJECT.test(subjectText(a.call)));
+  if (allCallMatchers && allMockSubjects && !anyDom) {
+    add(
+      'mock-only',
+      assertions[0].node,
+      name,
+      `${assertions.length} assertion(s), all toHaveBeenCalled* on a mock`
+    );
+  }
+}
+
+/** The findings of one test body, reported through *add*. */
+function checkTestBody(testNode, body, name, helpers, add) {
+  const analysis = analyseTest({ body, helpers });
+  const { assertions, throwingQueries, helperCalls, mockRefs } = analysis;
+
+  assertionFindings(assertions, name, add);
+  weakOnlyFinding(analysis, name, add);
+  if (assertions.length + throwingQueries.length + helperCalls.length === 0) {
+    add('no-assertion', testNode, name, 'no expect/assert/throwing query/assert-helper');
+  }
+  conditionalFinding(
+    [...assertions.map((a) => a.node), ...throwingQueries, ...helperCalls],
+    body,
+    name,
+    add
+  );
+  if (mockRefs >= MAX_MOCK_REFS) {
+    add('mock-heavy', testNode, name, `${mockRefs} vi.*/mock* references`);
+  }
+  mockOnlyFinding(analysis, name, add);
+}
+
+/** only-leak and skipped-test findings of a describe/it call. */
+function modifierFindings({ base, modifiers }, node, name, add) {
+  if (modifiers.includes('only')) {
+    add('only-leak', node, name, `${base}.only — disables every other test in the file`);
+  }
+  if (modifiers.includes('skip') || modifiers.includes('todo')) {
+    const which = modifiers.includes('todo') ? 'todo' : 'skip';
+    add('skipped-test', node, name, `${base}.${which}`);
+  }
 }
 
 /**
@@ -133,20 +261,14 @@ export function scanSource(text, rel) {
 
       if (isSuite || isTest) {
         const name = [...prefix, title ?? '<dynamic>'].join(' > ');
-        if (modifiers.includes('only')) {
-          add('only-leak', node, name, `${base}.only — disables every other test in the file`);
-        }
-        if (modifiers.includes('skip') || modifiers.includes('todo')) {
-          const which = modifiers.includes('todo') ? 'todo' : 'skip';
-          add('skipped-test', node, name, `${base}.${which}`);
-        }
+        modifierFindings({ base, modifiers }, node, name, add);
         const callback = node.arguments.find(isFunctionLike);
         if (isSuite) {
           if (callback?.body) visit_children(callback.body, [...prefix, title ?? '<dynamic>']);
           return;
         }
         testsSeen += 1;
-        if (callback?.body) checkTest(node, callback.body, name);
+        if (callback?.body) checkTestBody(node, callback.body, name, helpers, add);
         return;
       }
     }
@@ -154,112 +276,6 @@ export function scanSource(text, rel) {
   };
 
   const visit_children = (body, prefix) => body.forEachChild((child) => visit(child, prefix));
-
-  const checkTest = (testNode, body, name) => {
-    const { assertions, throwingQueries, helperCalls, mockRefs } = analyseTest({
-      body,
-      helpers,
-    });
-
-    for (const a of assertions) {
-      const subject = a.call.arguments[0];
-      const constantSubject = isConstantExpression(subject);
-      const constantArgs = a.args.every(isConstantExpression);
-      if (constantSubject && constantArgs) {
-        add(
-          'unfalsifiable',
-          a.node,
-          name,
-          `expect(${subjectText(a.call)}).${a.negated ? 'not.' : ''}${a.matcher}(${a.args
-            .map((x) => x.getText())
-            .join(', ')}) — both sides constant`
-        );
-      }
-      if (a.asyncChain && !a.awaited) {
-        add(
-          'floating-async-assertion',
-          a.node,
-          name,
-          `.${a.asyncChain}.${a.matcher} is not awaited — resolves after the test passes`
-        );
-      }
-    }
-
-    const total = assertions.length + throwingQueries.length + helperCalls.length;
-
-    // weak-only: the test's entire assertion budget is spent on matchers that pass on
-    // nearly any value. A throwing query or helper call is real evidence, so its presence
-    // clears the finding.
-    if (assertions.length && !throwingQueries.length && !helperCalls.length) {
-      const weak = assertions.filter((a) => {
-        if (!a.matcher || !WEAK_MATCHERS.has(a.matcher)) return false;
-        // `not.toThrow()` is weak; `toThrow()` asserts a real failure mode.
-        if (a.matcher === 'toThrow' || a.matcher === 'toThrowError') return a.negated;
-        // `not.toBeNull()`/`not.toBeUndefined()` are weak; the positive forms are exact.
-        if (a.matcher === 'toBeNull' || a.matcher === 'toBeUndefined') return a.negated;
-        return !a.negated;
-      });
-      if (weak.length === assertions.length) {
-        add(
-          'weak-only',
-          weak[0].node,
-          name,
-          `${assertions.length} assertion(s), all weak: ${[
-            ...new Set(weak.map((a) => (a.negated ? `not.${a.matcher}` : a.matcher))),
-          ].join(', ')}`
-        );
-      }
-    }
-
-    if (total === 0) {
-      add('no-assertion', testNode, name, 'no expect/assert/throwing query/assert-helper');
-    }
-
-    // conditional-only / conditional-skip
-    const evidence = [...assertions.map((a) => a.node), ...throwingQueries, ...helperCalls];
-    if (evidence.length) {
-      const guards = evidence.map((n) => guardKind(n, body));
-      if (guards.every((g) => g === 'if-no-else')) {
-        add(
-          'conditional-only',
-          evidence[0],
-          name,
-          `${evidence.length} assertion(s), all inside if-without-else`
-        );
-      } else if (guards.every((g) => g !== null)) {
-        add(
-          'conditional-skip',
-          evidence[0],
-          name,
-          `${evidence.length} assertion(s), all behind a guard whose else only skips`
-        );
-      } else {
-        const guard = earlyReturnGuard(body, evidence[0]);
-        if (guard) {
-          add('conditional-skip', evidence[0], name, `early-return guard \`if (${guard})\``);
-        }
-      }
-    }
-
-    if (mockRefs >= MAX_MOCK_REFS) {
-      add('mock-heavy', testNode, name, `${mockRefs} vi.*/mock* references`);
-    }
-
-    // mock-only: proves the mock was called, never that anything rendered or returned.
-    if (assertions.length && !throwingQueries.length && !helperCalls.length) {
-      const allCallMatchers = assertions.every((a) => a.matcher && CALL_MATCHERS.has(a.matcher));
-      const anyDom = assertions.some((a) => DOM_SUBJECT.test(subjectText(a.call)));
-      const allMockSubjects = assertions.every((a) => MOCK_SUBJECT.test(subjectText(a.call)));
-      if (allCallMatchers && allMockSubjects && !anyDom) {
-        add(
-          'mock-only',
-          assertions[0].node,
-          name,
-          `${assertions.length} assertion(s), all toHaveBeenCalled* on a mock`
-        );
-      }
-    }
-  };
 
   visit_children(sourceFile, []);
   return { findings, testsSeen };

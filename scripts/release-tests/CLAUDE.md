@@ -9,10 +9,10 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   safety firewall and `lib/{compose-patch,api-client,assertions,versions,model-cache}.sh`.
 
   ⚠️ **Scenario D, `test-cold-model-download.sh`, is the ONLY thing that runs
-  `download-models.sh` from an empty cache, and `rehearse` runs it first.** v0.6.0 shipped a
+  `scripts/ops/download-models.sh` from an empty cache, and `rehearse` runs it first.** v0.6.0 shipped a
   pyannote group that exits 1 for every user while A-C passed, because they install with
   `OPENTRANSCRIBE_UNATTENDED=1` (the installer then skips `download_ai_models`) and seed a warm
-  cache. Provisioning is engine-only now: D runs this checkout's `download-models.sh` once (the
+  cache. Provisioning is engine-only now: D runs this checkout's `scripts/ops/download-models.sh` once (the
   engine image's `models pull | convert | export-whisper | verify` for every set a default install provisions (not the `optional` or licensed ones unless `OT_ENGINE_OPTIONAL_SETS` names them), then the
   `punkt_tab` data), CPU-only, against the backend and engine images under test; every `docker run` it
   makes goes through a labelling shim on PATH so a deadline stops exactly those containers.
@@ -21,7 +21,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   A passing D exports
   `OT_COLD_CACHE_SEED` and Scenario A seeds from it. Needs no token; with `DOWNLOADER_IMAGE=`,
   `OT_ENGINE_IMAGE=`, `DOWNLOADER_SH=` or `OT_RELEASE_TEST_ALLOW_STALE_IMAGE=` it can fail but
-  never pass. It replaced `scripts/test-model-download.sh` (`:latest`, `--gpus all`, wired into
+  never pass. It replaced the old model-download test script (`:latest`, `--gpus all`, wired into
   nothing), which was deleted. Tests: `backend/tests/unit/test_release_cold_model_download.py`.
   Do not "speed it up" by seeding the cache: an empty cache is the whole measurement. It
   refuses a non-empty root, bounds the run (`OT_COLD_CACHE_PROVISION_TIMEOUT_S`,
@@ -68,7 +68,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   (`OT_HUB_CACHE_TTL_S`, default 6 h).** It used to be `${TEST_ROOT:-${TMPDIR:-/tmp}}/.hub-tags`,
   wrong in both directions at once: `TEST_ROOT` is a per-run timestamped directory, so a
   rehearsal re-probed every tag and the memo saved nothing in the case it exists for; and with
-  `TEST_ROOT` unset (`release.sh status`, `90-promote.sh`) it fell back to a bare `/tmp` file
+  `TEST_ROOT` unset (`release.sh status`, `scripts/release/90-promote.sh`) it fell back to a bare `/tmp` file
   that **never expired**, so a cached "no" for a tag published five minutes later stayed "no"
   forever — which makes a real published release invisible to the tooling that decides what to
   rehearse against. Entries are `<image> <yes|no> <epoch>`; a stampless (pre-TTL) entry is
@@ -95,7 +95,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   Independently of any one file, `gr_preflight` registers `gr_capture_stack_diagnostics`
   (`lib/stack-evidence.sh`) as an EXIT check: every scenario run, pass or fail, writes
   `docker ps -a`, each container's state and its log to `$TEST_ROOT/diagnostics/` while the stack
-  is still up. `65-rehearse.sh` tears scenarios down with `OT_RELEASE_TEST_KEEP_EVIDENCE=1`, which
+  is still up. `scripts/release/65-rehearse.sh` tears scenarios down with `OT_RELEASE_TEST_KEEP_EVIDENCE=1`, which
   removes only `install/`; it used to delete A's and C's whole TEST_ROOT, REPORT.md included
   (rehearsal run 2).
 
@@ -127,14 +127,14 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
 - **Stack ownership** (`lib/stack-ownership.sh`; 2026-12-10 a killed rehearsal left 20 containers
   and 11 volumes that blocked every later run). `gr_preflight` writes
   `$OT_TEST_RUNS_DIR/.stack-owners/<project>.owner` before the first `up` and holds an flock on
-  `<project>.lock`. Under `65-rehearse.sh` (`OT_RELEASE_TEST_TEARDOWN_ON_EXIT=1`) the EXIT check
+  `<project>.lock`. Under `scripts/release/65-rehearse.sh` (`OT_RELEASE_TEST_TEARDOWN_ON_EXIT=1`) the EXIT check
   tears the project down after the diagnostics capture, signals included; standalone runs leave it
   up. Later preflights, `--cleanup` and `reap-abandoned-stacks.sh` reap a recorded project whose
   lock is free (marker-probed, labelled only). No record or a live owner still refuses;
   `otfresh-*`, `transcribe-app` and `*homepage*` are never reaped. Tests:
-  `unit/test_release_stack_ownership.py`, selftest case 11.
+  `backend/tests/unit/test_release_stack_ownership.py`, selftest case 11.
 
-- **Harness self-test** — `release-tests/selftest-cleanup.sh` (29 checks). Run it
+- **Harness self-test** — `scripts/release-tests/selftest-cleanup.sh` (29 checks). Run it
   after ANY change to `lib/guardrails.sh`: it exercises the code that deletes
   volumes, and caught the live-data marker check deleting a volume it should have
   refused (the marker was read from the host, where the root-owned mountpoint made
@@ -143,7 +143,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   `gr_fingerprint_repo_backups`/`gr_assert_repo_backups_untouched`,
   `gr_assert_not_repo_cwd`) — the tail runs `DROP DATABASE`, which none of the
   earlier cases needed to guard against.
-  `release-tests/selftest-rollback-fault-injection.sh` (6 cases, ~1 minute) is the
+  `scripts/release-tests/selftest-rollback-fault-injection.sh` (6 cases, ~1 minute) is the
   sibling for `lib/db-snapshot.sh`: it proves `test-upgrade.sh`'s rollback-tail
   assertions can actually FAIL (a truncated dump, a stale comparison oracle, a
   skipped damage step) against a throwaway isolated Postgres container, never the

@@ -28,7 +28,7 @@ pub use read::{PcmError, PcmRead, Wait, check_range};
 pub use writer::{SpoolDir, SpoolError, SpoolReader, SpoolWriter};
 
 /// The decoder's output rate.
-pub const SAMPLE_RATE: u32 = 16_000;
+pub(crate) const SAMPLE_RATE: u32 = 16_000;
 
 /// Samples converted per step when a read changes format; bounds the temporary buffer.
 const CONVERT_CHUNK: usize = 16_384;
@@ -159,11 +159,6 @@ impl PcmSpool {
         Self { shared }
     }
 
-    /// How the samples are stored.
-    pub fn format(&self) -> PcmFormat {
-        self.shared.format
-    }
-
     /// Number of samples.
     pub fn len_samples(&self) -> u64 {
         self.shared.len()
@@ -174,7 +169,7 @@ impl PcmSpool {
         clippy::cast_precision_loss,
         reason = "sample counts stay far below 2^52"
     )]
-    pub fn duration(&self) -> AudioSeconds {
+    pub(crate) fn duration(&self) -> AudioSeconds {
         AudioSeconds(self.len_samples() as f64 / f64::from(SAMPLE_RATE))
     }
 
@@ -200,12 +195,5 @@ impl PcmSpool {
     /// `InvalidInput` unless the spool is f32; I/O errors from the mapping.
     pub fn map_f32(&self) -> io::Result<F32Map> {
         map::map_f32(&self.shared)
-    }
-
-    /// Tells the kernel the pages will not be read again. Call when the last consumer is done and
-    /// the handle will live on (a job that keeps its spool until it ends).
-    pub fn release_pages(&self) {
-        // Advice only; a failure leaves the pages cached, which is harmless.
-        let _ = rustix::fs::fadvise(&self.shared.file, 0, None, rustix::fs::Advice::DontNeed);
     }
 }

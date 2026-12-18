@@ -76,7 +76,7 @@ pub fn s3_store(config: &S3Config) -> Result<Arc<dyn ObjectStore>, FetchError> {
 }
 
 /// Ranged reads of one object (optionally one version).
-pub struct ObjectRangeSource {
+pub(crate) struct ObjectRangeSource {
     store: Arc<dyn ObjectStore>,
     path: ObjectPath,
     version: Option<String>,
@@ -97,7 +97,7 @@ impl ObjectRangeSource {
     ///
     /// # Errors
     /// [`FetchError::NotFound`] when the key is missing, otherwise [`FetchError::Transport`].
-    pub async fn open(
+    pub(crate) async fn open(
         store: Arc<dyn ObjectStore>,
         key: &str,
         version: Option<String>,

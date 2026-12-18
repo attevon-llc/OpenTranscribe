@@ -1,6 +1,6 @@
 //! Runs one ffmpeg child: slot, input, sandbox check, log, limits, and its end.
 //!
-//! [`Runner::start`] waits for a slot (`decode.concurrency`), prepares the input (pipe or capped
+//! `Runner::start` waits for a slot (`decode.concurrency`), prepares the input (pipe or capped
 //! copy, [`super::input`]), spawns the child in the sandbox, confirms the sandbox from
 //! `/proc/<pid>/status` before a byte of media is handed over, and returns a [`Running`]: the
 //! child's stdout for the caller to read, its parsed log header, and its end. One supervising
@@ -194,7 +194,7 @@ pub struct Running {
 
 impl Running {
     /// The log header, once the child printed it; `None` if it ended first.
-    pub async fn header(&mut self) -> Option<Header> {
+    pub(crate) async fn header(&mut self) -> Option<Header> {
         self.header
             .wait_for(Option::is_some)
             .await
@@ -203,7 +203,7 @@ impl Running {
     }
 
     /// Waits for the child to end and be reaped.
-    pub async fn finish(self) -> Finished {
+    pub(crate) async fn finish(self) -> Finished {
         let Self { done, _cancel, .. } = self;
         await_finished(done).await
     }
@@ -310,11 +310,6 @@ impl Runner {
         &self.settings
     }
 
-    /// Children that outlived SIGKILL and are still running. Their slots stay taken.
-    pub fn unreaped_children(&self) -> usize {
-        self.unreaped.load(Ordering::Relaxed)
-    }
-
     fn prefix_lib(&self) -> Option<PathBuf> {
         self.settings
             .ffmpeg
@@ -414,7 +409,7 @@ impl Runner {
     ///
     /// # Errors
     /// [`StartError`]; nothing is left running.
-    pub async fn start(
+    pub(crate) async fn start(
         &self,
         recipe: &Recipe,
         source: Arc<dyn MediaSource>,
@@ -430,7 +425,7 @@ impl Runner {
     ///
     /// # Errors
     /// [`StartError`]; nothing is left running.
-    pub async fn start_seekable(
+    pub(crate) async fn start_seekable(
         &self,
         recipe: &Recipe,
         source: Arc<dyn MediaSource>,
@@ -454,7 +449,7 @@ impl Runner {
     ///
     /// # Errors
     /// [`StartError`]; nothing is left running.
-    pub async fn start_subtitle_mux(
+    pub(crate) async fn start_subtitle_mux(
         &self,
         spec: &SubtitleMuxSpec,
         source: Arc<dyn MediaSource>,
@@ -530,7 +525,7 @@ impl Runner {
     ///
     /// # Errors
     /// [`StartError`]; `Spawn` for a part whose path cannot be written to a concat list.
-    pub async fn start_concat(
+    pub(crate) async fn start_concat(
         &self,
         recipe: &Recipe,
         parts: &[PathBuf],

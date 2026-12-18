@@ -13,7 +13,7 @@ pub use playback::{
 
 /// Which binary of the pinned build a recipe runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tool {
+pub(crate) enum Tool {
     /// `ffmpeg`.
     Ffmpeg,
     /// `ffprobe`, next to it in the same `bin` directory.
@@ -22,7 +22,7 @@ pub enum Tool {
 
 /// Where the child's output goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OutputKind {
+pub(crate) enum OutputKind {
     /// Streamed to stdout (`pipe:1`), read by the parent.
     Stdout,
     /// One file the runner creates in its output directory, at most `max_bytes`.
@@ -89,16 +89,11 @@ impl StitchSpec {
             max_bytes,
         })
     }
-
-    /// The extension.
-    pub fn extension(&self) -> &str {
-        &self.extension
-    }
 }
 
 /// How an audio export is encoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExportCodec {
+pub(crate) enum ExportCodec {
     /// MP3 by libmp3lame, VBR quality 2.
     Mp3,
     /// 16-bit PCM in a WAV file.
@@ -111,7 +106,7 @@ pub enum ExportCodec {
 
 impl ExportCodec {
     /// The extension of the file, without its dot.
-    pub fn extension(self) -> &'static str {
+    pub(crate) fn extension(self) -> &'static str {
         match self {
             Self::Mp3 => "mp3",
             Self::Wav => "wav",
@@ -123,7 +118,7 @@ impl ExportCodec {
 
 /// The audio export choices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AudioExportSpec {
+pub(crate) struct AudioExportSpec {
     /// Audio track (`-map 0:a:N?`).
     pub audio_stream: u32,
     /// How the track is written.
@@ -183,7 +178,7 @@ impl Recipe {
     /// s16le 16 kHz mono on stdout. Video, subtitle and data streams are discarded at the demuxer
     /// (`-vn -sn -dn` as input options) and never mapped, so no decoder but the one audio
     /// decoder is opened.
-    pub fn audio_decode(audio_stream: u32) -> Self {
+    pub(crate) fn audio_decode(audio_stream: u32) -> Self {
         Self::pcm_decode(audio_stream, None)
     }
 
@@ -192,7 +187,7 @@ impl Recipe {
     /// input is read to that point) and `-t` after it, which ends the output at the duration.
     /// The samples are those of the whole-file decode over that range, from the same decoder,
     /// downmix and resampler.
-    pub fn audio_span(span: &SpanSpec) -> Self {
+    pub(crate) fn audio_span(span: &SpanSpec) -> Self {
         Self::pcm_decode(span.audio_stream, Some((span.start_s, span.duration_s)))
     }
 
@@ -223,7 +218,7 @@ impl Recipe {
 
     /// The container header as JSON on stdout (`ffprobe -show_format -show_streams`): format,
     /// tags, and every stream with its dimensions, rates and tags.
-    pub fn probe_json() -> Self {
+    pub(crate) fn probe_json() -> Self {
         Self {
             tool: Tool::Ffprobe,
             input_options: Vec::new(),
@@ -244,7 +239,7 @@ impl Recipe {
     /// Audio stream `audio_stream` as a 16 kHz mono s16 WAV file: the recording the
     /// diarization and cloud providers read. Same stream selection and discarded streams as
     /// [`Recipe::audio_decode`].
-    pub fn wav_16k_mono(audio_stream: u32, max_bytes: u64) -> Self {
+    pub(crate) fn wav_16k_mono(audio_stream: u32, max_bytes: u64) -> Self {
         let mut output_options = strings(&["-map"]);
         output_options.push(format!("0:a:{audio_stream}").into());
         output_options.extend(strings(&[
@@ -271,7 +266,7 @@ impl Recipe {
 
     /// One audio track as an audio-only file (v0.7.0's `audio_extraction`): `-map 0:a:N?`, video,
     /// subtitles and data dropped, and the muxer chosen by the output's extension.
-    pub fn audio_export(spec: &AudioExportSpec) -> Self {
+    pub(crate) fn audio_export(spec: &AudioExportSpec) -> Self {
         let mut output_options = strings(&["-map"]);
         output_options.push(format!("0:a:{}?", spec.audio_stream).into());
         output_options.extend(strings(&["-vn", "-sn", "-dn"]));
@@ -295,7 +290,7 @@ impl Recipe {
     /// The video's video and audio streams copied and the SRT file at `subtitles` added as a
     /// default English track (v0.7.0's `embed_subtitles_in_video`). `subtitles` is a second input
     /// the runner wrote and lets the child read.
-    pub fn subtitle_mux(spec: &SubtitleMuxSpec, subtitles: &Path) -> Self {
+    pub(crate) fn subtitle_mux(spec: &SubtitleMuxSpec, subtitles: &Path) -> Self {
         let (codec, suffix) = match spec.target {
             SubtitleTarget::Mp4 => ("mov_text", ".mp4"),
             SubtitleTarget::Mkv => ("srt", ".mkv"),
@@ -335,7 +330,7 @@ impl Recipe {
 
     /// The parts listed in the input file, joined by the concat demuxer: every stream copied, or
     /// re-encoded to H.264 and AAC when the parts differ (v0.7.0's `stitch_files`).
-    pub fn stitch(spec: &StitchSpec) -> Self {
+    pub(crate) fn stitch(spec: &StitchSpec) -> Self {
         let output_options = if spec.copy {
             strings(&["-c", "copy"])
         } else {
@@ -371,7 +366,7 @@ impl Recipe {
     /// (sample at `fps`, optionally drop frames at least `black_percent` % black, take the most
     /// representative of `candidates` frames, scale the longest edge down to `max_dimension`,
     /// never up), from `seek_s` seconds in.
-    pub fn thumbnail(spec: &ThumbnailSpec, skip_black: bool) -> Self {
+    pub(crate) fn thumbnail(spec: &ThumbnailSpec, skip_black: bool) -> Self {
         let mut chain = format!("fps={}", spec.sample_fps);
         if skip_black {
             chain.push_str(&format!(
@@ -407,7 +402,7 @@ impl Recipe {
     /// An AAC/M4A playback rendition of one audio track, as v0.7.0's
     /// `playback_rendition.build_encode_command` wrote it: `-aac_coder fast` at `bitrate_kbps`,
     /// stereo when the source has more channels, 48 kHz when it is above, `+faststart`.
-    pub fn rendition(spec: &RenditionSpec) -> Self {
+    pub(crate) fn rendition(spec: &RenditionSpec) -> Self {
         let mut output_options = strings(&["-map"]);
         output_options.push(format!("0:a:{}?", spec.audio_stream).into());
         output_options.extend(strings(&[
@@ -438,22 +433,22 @@ impl Recipe {
     }
 
     /// The binary the recipe runs.
-    pub fn tool(&self) -> Tool {
+    pub(crate) fn tool(&self) -> Tool {
         self.tool
     }
 
     /// The suffix of the output file (`.wav`), empty when the muxer is chosen by `-f`.
-    pub fn output_suffix(&self) -> &str {
+    pub(crate) fn output_suffix(&self) -> &str {
         &self.output_suffix
     }
 
     /// The output kind.
-    pub fn output(&self) -> OutputKind {
+    pub(crate) fn output(&self) -> OutputKind {
         self.output
     }
 
     /// Whether the child opens the card, and so runs in the GPU sandbox profile.
-    pub fn uses_gpu(&self) -> bool {
+    pub(crate) fn uses_gpu(&self) -> bool {
         self.gpu
     }
 

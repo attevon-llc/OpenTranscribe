@@ -34,7 +34,7 @@ async fn read_exact(
 ///
 /// # Errors
 /// [`FetchError`] when a header cannot be read.
-pub async fn needs_seeking(source: &dyn MediaSource) -> Result<bool, FetchError> {
+pub(crate) async fn needs_seeking(source: &dyn MediaSource) -> Result<bool, FetchError> {
     let Some(first) = read_exact(source, 0, 12).await? else {
         return Ok(false);
     };
@@ -134,7 +134,7 @@ pub async fn spool(
 ///
 /// # Errors
 /// [`FetchError`] when the source cannot be read; stdin is closed and the child sees EOF.
-pub async fn feed(
+pub(crate) async fn feed(
     source: Arc<dyn MediaSource>,
     mut stdin: ChildStdin,
     chunk: u32,

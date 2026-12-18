@@ -22,7 +22,7 @@ use crate::errors::DecodeError;
 use crate::source::MediaSource;
 
 /// Largest gain expression, bytes (one argument may be 128 KiB on Linux).
-pub const MAX_EXPRESSION_BYTES: usize = 96_000;
+pub(crate) const MAX_EXPRESSION_BYTES: usize = 96_000;
 /// The tone's peak: -20 dBFS.
 const TONE_PEAK: &str = "0.1";
 /// The tone's pitch, Hz.
@@ -46,7 +46,7 @@ pub struct RedactSpec {
     pub style: RedactStyle,
     /// Ramp length at each interval edge, outside the interval, milliseconds.
     pub fade_ms: u32,
-    /// Intervals to redact, in seconds; see [`normalize_intervals`].
+    /// Intervals to redact, in seconds; see `normalize_intervals`.
     pub intervals: Vec<(f64, f64)>,
     /// AAC bitrate, kb/s.
     pub bitrate_kbps: u32,
@@ -63,7 +63,7 @@ pub struct RedactSpec {
 /// Sorts the intervals, clamps them to `t >= 0`, drops the empty and non-finite ones and merges
 /// those closer than two ramps, so the ramps of neighbours never overlap.
 #[must_use]
-pub fn normalize_intervals(raw: &[(f64, f64)], fade_s: f64) -> Vec<(f64, f64)> {
+pub(crate) fn normalize_intervals(raw: &[(f64, f64)], fade_s: f64) -> Vec<(f64, f64)> {
     let mut sorted: Vec<(f64, f64)> = raw
         .iter()
         .filter(|(s, e)| s.is_finite() && e.is_finite())
@@ -107,7 +107,7 @@ fn tree(intervals: &[(f64, f64)], fade_s: f64) -> String {
 /// The `aeval` filter for `intervals` (already [`normalize_intervals`]d), merging the closest
 /// pair until the expression fits [`MAX_EXPRESSION_BYTES`].
 #[must_use]
-pub fn gain_filter(intervals: &[(f64, f64)], style: RedactStyle, fade_s: f64) -> String {
+pub(crate) fn gain_filter(intervals: &[(f64, f64)], style: RedactStyle, fade_s: f64) -> String {
     let mut fitted = intervals.to_vec();
     let gain = loop {
         let gain = tree(&fitted, fade_s);
@@ -137,7 +137,7 @@ fn strings(items: &[&str]) -> Vec<OsString> {
 impl Recipe {
     /// The redacting copy of one audio track (see the module docs).
     #[must_use]
-    pub fn redact(spec: &RedactSpec) -> Self {
+    pub(crate) fn redact(spec: &RedactSpec) -> Self {
         let fade_s = f64::from(spec.fade_ms) / 1000.0;
         let intervals = normalize_intervals(&spec.intervals, fade_s);
         let mut output_options = Vec::new();

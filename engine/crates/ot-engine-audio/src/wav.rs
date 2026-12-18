@@ -18,7 +18,7 @@ use crate::errors::DecodeError;
 use crate::spool::SAMPLE_RATE;
 
 /// A canonical WAV, ready to stream into a spool.
-pub struct WavHandoff<R> {
+pub(crate) struct WavHandoff<R> {
     reader: hound::WavReader<BufReader<R>>,
     samples: u64,
 }
@@ -36,7 +36,7 @@ impl<R: Read + Seek> WavHandoff<R> {
     ///
     /// # Errors
     /// [`DecodeError::Corrupt`] when the bytes are not a valid WAV at all.
-    pub fn open(input: R) -> Result<Option<Self>, DecodeError> {
+    pub(crate) fn open(input: R) -> Result<Option<Self>, DecodeError> {
         let reader =
             hound::WavReader::new(BufReader::new(input)).map_err(|_| DecodeError::Corrupt)?;
         let spec = reader.spec();
@@ -51,7 +51,8 @@ impl<R: Read + Seek> WavHandoff<R> {
     }
 
     /// Number of samples the header declares.
-    pub fn len_samples(&self) -> u64 {
+    #[cfg(test)]
+    pub(crate) fn len_samples(&self) -> u64 {
         self.samples
     }
 }
@@ -62,7 +63,7 @@ impl<R: Read + Seek + Send + 'static> WavHandoff<R> {
     ///
     /// # Errors
     /// [`DecodeError::ZeroDuration`] for a WAV without samples.
-    pub fn start(self, req: &DecodeRequest) -> Result<DecodeSession, DecodeError> {
+    pub(crate) fn start(self, req: &DecodeRequest) -> Result<DecodeSession, DecodeError> {
         if self.samples == 0 {
             return Err(DecodeError::ZeroDuration);
         }

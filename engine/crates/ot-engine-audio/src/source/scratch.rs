@@ -18,7 +18,7 @@ use rustix::io::Errno;
 use super::{ByteCounter, FetchError, MediaSource, clamp_range};
 
 /// Positioned reads of one file under the scratch root.
-pub struct ScratchFileSource {
+pub(crate) struct ScratchFileSource {
     file: Arc<File>,
     size: u64,
     read: Arc<ByteCounter>,
@@ -34,7 +34,7 @@ impl std::fmt::Debug for ScratchFileSource {
 
 impl ScratchFileSource {
     /// The open file, for readers that need `Read + Seek` (the WAV handoff).
-    pub fn file(&self) -> &File {
+    pub(crate) fn file(&self) -> &File {
         &self.file
     }
 
@@ -43,7 +43,11 @@ impl ScratchFileSource {
     /// # Errors
     /// [`FetchError::PathEscape`] for `..`, a path outside the root or a symlink on the way;
     /// [`FetchError::NotFound`] for a missing file.
-    pub fn open(root: &Path, path: &Path, read: Arc<ByteCounter>) -> Result<Self, FetchError> {
+    pub(crate) fn open(
+        root: &Path,
+        path: &Path,
+        read: Arc<ByteCounter>,
+    ) -> Result<Self, FetchError> {
         let relative = path.strip_prefix(root).unwrap_or(path);
         if relative.is_absolute() {
             return Err(FetchError::PathEscape);

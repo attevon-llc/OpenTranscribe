@@ -18,7 +18,7 @@ pub const PINNED_VERSION: &str = env!("OT_FFMPEG_PINNED_VERSION");
 /// Encoders the engine uses: PCM for decode, AAC for renditions, WebP for thumbnails, H.264 for
 /// the playback lanes and stitches, MP3 and FLAC for audio exports, and the `mov_text` and SRT
 /// subtitle tracks of a subtitle mux.
-pub const REQUIRED_ENCODERS: &[&str] = &[
+pub(crate) const REQUIRED_ENCODERS: &[&str] = &[
     "pcm_s16le",
     "aac",
     "libwebp",
@@ -31,12 +31,12 @@ pub const REQUIRED_ENCODERS: &[&str] = &[
 
 /// Muxers the engine uses: raw PCM and WAV, MP4/M4A, MP3, FLAC and Matroska (audio exports and
 /// subtitle muxes), WebP, and HLS/segment for the playback lanes.
-pub const REQUIRED_MUXERS: &[&str] = &[
+pub(crate) const REQUIRED_MUXERS: &[&str] = &[
     "s16le", "wav", "mp4", "ipod", "mp3", "matroska", "webp", "hls", "segment", "flac",
 ];
 
 /// Demuxers the engine names (the rest are picked by probing): the concat list a stitch reads.
-pub const REQUIRED_DEMUXERS: &[&str] = &["concat"];
+pub(crate) const REQUIRED_DEMUXERS: &[&str] = &["concat"];
 
 /// How long one query of the binary may take.
 const QUERY_TIMEOUT: Duration = Duration::from_secs(20);

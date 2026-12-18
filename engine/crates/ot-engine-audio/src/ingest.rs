@@ -117,7 +117,7 @@ pub enum IngestError {
 /// What a decode calls, once, with a reader of the spool the moment it creates it: a consumer
 /// that follows the writer starts before the decode ends. Called from the decode's async task, so
 /// it must not block.
-pub type SpoolTap = Box<dyn FnOnce(SpoolReader) + Send + Sync>;
+pub(crate) type SpoolTap = Box<dyn FnOnce(SpoolReader) + Send + Sync>;
 
 /// An opened source.
 pub struct Fetched {
@@ -156,7 +156,7 @@ impl Fetched {
     }
 
     /// Seconds spent opening the source.
-    pub fn elapsed(&self) -> Duration {
+    pub(crate) fn elapsed(&self) -> Duration {
         self.started.elapsed()
     }
 }

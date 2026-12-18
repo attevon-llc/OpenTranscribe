@@ -25,10 +25,10 @@ use crate::source::MediaSource;
 use crate::spool::SpoolError;
 
 /// Largest thumbnail read from the child, bytes.
-pub const MAX_THUMBNAIL_BYTES: usize = 8 << 20;
+pub(crate) const MAX_THUMBNAIL_BYTES: usize = 8 << 20;
 
 /// Largest ffprobe output read from the child, bytes.
-pub const MAX_PROBE_BYTES: usize = 4 << 20;
+pub(crate) const MAX_PROBE_BYTES: usize = 4 << 20;
 
 /// Samples per second of the decoded PCM.
 const SAMPLE_RATE: f64 = 16_000.0;

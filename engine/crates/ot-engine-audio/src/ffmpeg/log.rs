@@ -3,15 +3,15 @@
 //! ffmpeg prints, at `-loglevel info`, `Input #0, <demuxers>, from ...`, a `Duration:` line, one
 //! `Stream #0:N...: <Kind>: <codec>` line per stream, then `Stream mapping:` with one
 //! `Stream #0:N -> #0:M (<decoder> (...) -> ...)` line per mapped stream, then `Output #0`. The
-//! header is complete at `Output #0`. Lines are capped and only the last [`TAIL_LINES`] are kept,
+//! header is complete at `Output #0`. Lines are capped and only the last `TAIL_LINES` are kept,
 //! so a hostile input cannot grow the parent's memory through the log.
 
 use std::collections::VecDeque;
 
 /// Lines of stderr kept for classifying a failure.
-pub const TAIL_LINES: usize = 48;
+pub(crate) const TAIL_LINES: usize = 48;
 /// Bytes of one line kept.
-pub const MAX_LINE: usize = 512;
+pub(crate) const MAX_LINE: usize = 512;
 /// Streams of the input dump kept.
 const MAX_STREAMS: usize = 64;
 
@@ -30,7 +30,7 @@ pub enum StreamKind {
 
 /// One input stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InputStream {
+pub(crate) struct InputStream {
     /// Its kind.
     pub kind: StreamKind,
     /// The codec name ffmpeg printed (`aac`, `h264`).
@@ -47,7 +47,7 @@ pub struct InputStream {
 
 /// One mapped stream and the decoder opened for it (`copy` for a stream copy).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Mapped {
+pub(crate) struct Mapped {
     /// Index of the input stream (`#0:N`).
     pub input_stream: usize,
     /// The decoder name.
@@ -56,7 +56,7 @@ pub struct Mapped {
 
 /// The parsed header.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Header {
+pub(crate) struct Header {
     /// The demuxer names (`mov,mp4,m4a,...`).
     pub container: String,
     /// The duration the container declares.
@@ -69,7 +69,7 @@ pub struct Header {
 
 impl Header {
     /// Number of audio streams in the input.
-    pub fn audio_streams(&self) -> u32 {
+    pub(crate) fn audio_streams(&self) -> u32 {
         let n = self
             .streams
             .iter()
@@ -108,7 +108,7 @@ impl Default for LogParser {
 impl LogParser {
     /// Takes one line (without its terminator). Returns `true` when this line completed the
     /// header.
-    pub fn push(&mut self, raw: &str) -> bool {
+    pub(crate) fn push(&mut self, raw: &str) -> bool {
         let line = truncate(raw, MAX_LINE);
         if self.tail.len() == TAIL_LINES {
             self.tail.pop_front();
@@ -155,23 +155,23 @@ impl LogParser {
     }
 
     /// The header, once complete.
-    pub fn header(&self) -> Option<&Header> {
+    pub(crate) fn header(&self) -> Option<&Header> {
         (self.section == Section::Done).then_some(&self.header)
     }
 
     /// The input dump so far, complete or not (a failure before the mapping still listed the
     /// streams).
-    pub fn partial_header(&self) -> &Header {
+    pub(crate) fn partial_header(&self) -> &Header {
         &self.header
     }
 
     /// Whether any kept line contains `needle`.
-    pub fn mentions(&self, needle: &str) -> bool {
+    pub(crate) fn mentions(&self, needle: &str) -> bool {
         self.tail.iter().any(|l| l.contains(needle))
     }
 
     /// Whether any kept line contains `needle`, ignoring ASCII case.
-    pub fn mentions_lowercase(&self, needle: &str) -> bool {
+    pub(crate) fn mentions_lowercase(&self, needle: &str) -> bool {
         self.tail
             .iter()
             .any(|l| l.to_ascii_lowercase().contains(needle))

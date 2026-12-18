@@ -14,10 +14,16 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 
+from app.auth.audit_cursor import decode_cursor
+from app.auth.audit_cursor import encode_cursor
 from app.core.config import settings
 
 if TYPE_CHECKING:
     from opensearchpy import OpenSearch
+
+
+_MAX_RESULT_WINDOW = 10_000  # OpenSearch's default index.max_result_window
+_TOTAL_CAP = 10_000  # `total` counts exactly up to here, then stays at the cap
 
 
 def _build_audit_opensearch_client() -> OpenSearch | None:
@@ -79,6 +85,46 @@ def build_org_scope_clause(scope_org_id: int, scope_user_ids: list[int] | None) 
     }
 
 
+def _build_must_clauses(
+    *,
+    start_date: datetime | None,
+    end_date: datetime | None,
+    event_type: str | None,
+    user_id: int | None,
+    target_user_id: int | None,
+    outcome: str | None,
+    resource_type: str | None,
+    resource_uuid: str | None,
+    scope_user_ids: list[int] | None,
+    scope_org_id: int | None,
+) -> list[dict[str, Any]]:
+    """The filter and tenant-scope clauses of the audit query."""
+    must_clauses: list[dict[str, Any]] = []
+    if start_date:
+        must_clauses.append({"range": {"timestamp": {"gte": start_date.isoformat()}}})
+    if end_date:
+        must_clauses.append({"range": {"timestamp": {"lte": end_date.isoformat()}}})
+    if event_type:
+        must_clauses.append({"term": {"event_type": event_type}})
+    if user_id is not None:
+        must_clauses.append({"term": {"user_id": user_id}})
+    if target_user_id is not None:
+        must_clauses.append({"term": {"target_user_id": target_user_id}})
+    if outcome:
+        must_clauses.append({"term": {"outcome": outcome}})
+    if resource_type:
+        must_clauses.append({"term": {"resource_type": resource_type}})
+    if resource_uuid:
+        must_clauses.append({"term": {"resource_uuid": resource_uuid}})
+    if scope_org_id is not None:
+        # Org-admin scope: org-stamped events OR legacy member-attributed.
+        must_clauses.append(build_org_scope_clause(scope_org_id, scope_user_ids))
+    elif scope_user_ids is not None:
+        # Member-only scope (pre-org callers): events acted by the members.
+        must_clauses.append({"terms": {"user_id": scope_user_ids}})
+    return must_clauses
+
+
 def query_audit_logs(
     *,
     start_date: datetime | None = None,
@@ -92,7 +138,7 @@ def query_audit_logs(
     scope_user_ids: list[int] | None = None,
     scope_org_id: int | None = None,
     limit: int = 100,
-    offset: int = 0,
+    cursor: str | None = None,
     index_pattern: str = "audit-logs-*",
 ) -> dict[str, Any]:
     """Query the OpenSearch audit-log indices with optional scoping.
@@ -129,12 +175,14 @@ def query_audit_logs(
             legacy-window semantics. Events stamped with another org are never
             returned.
         limit: Maximum number of log entries returned.
-        offset: Number of matching entries skipped before the page starts.
+        cursor: opaque token from a previous page's ``next_cursor`` (already validated by the
+            route; a bad one raises ``InvalidAuditCursorError`` here too). ``None`` is the first page.
         index_pattern: the indices to read. Only an integration test changes it, to read a
             throwaway index instead of the deployment's own audit history.
 
     Returns:
-        ``{"logs": [...], "total": int, "offset": int, "limit": int}`` or
+        ``{"logs": [...], "total": int, "next_cursor": str | None, "limit": int}`` (``total`` is
+        counted up to 10,000 only; ``next_cursor`` is ``None`` on the last page) or
         ``{"error": str, "logs": [], "total": 0}`` when audit-to-OpenSearch is
         disabled or the query fails.
     """
@@ -148,7 +196,9 @@ def query_audit_logs(
     if scope_org_id is None and scope_user_ids is not None and len(scope_user_ids) == 0:
         # Member-only scope with no members — nothing is visible. (With an org
         # scope, org-stamped events remain visible even for an empty member set.)
-        return {"logs": [], "total": 0, "offset": offset, "limit": limit}
+        return {"logs": [], "total": 0, "next_cursor": None, "limit": limit}
+
+    search_after = decode_cursor(cursor) if cursor else None
 
     client = _build_audit_opensearch_client()
     if client is None:
@@ -159,42 +209,45 @@ def query_audit_logs(
         }
 
     try:
-        must_clauses: list[dict] = []
-        if start_date:
-            must_clauses.append({"range": {"timestamp": {"gte": start_date.isoformat()}}})
-        if end_date:
-            must_clauses.append({"range": {"timestamp": {"lte": end_date.isoformat()}}})
-        if event_type:
-            must_clauses.append({"term": {"event_type": event_type}})
-        if user_id is not None:
-            must_clauses.append({"term": {"user_id": user_id}})
-        if target_user_id is not None:
-            must_clauses.append({"term": {"target_user_id": target_user_id}})
-        if outcome:
-            must_clauses.append({"term": {"outcome": outcome}})
-        if resource_type:
-            must_clauses.append({"term": {"resource_type": resource_type}})
-        if resource_uuid:
-            must_clauses.append({"term": {"resource_uuid": resource_uuid}})
-        if scope_org_id is not None:
-            # Org-admin scope: org-stamped events OR legacy member-attributed.
-            must_clauses.append(build_org_scope_clause(scope_org_id, scope_user_ids))
-        elif scope_user_ids is not None:
-            # Member-only scope (pre-org callers): events acted by the members.
-            must_clauses.append({"terms": {"user_id": scope_user_ids}})
-
+        must_clauses = _build_must_clauses(
+            start_date=start_date,
+            end_date=end_date,
+            event_type=event_type,
+            user_id=user_id,
+            target_user_id=target_user_id,
+            outcome=outcome,
+            resource_type=resource_type,
+            resource_uuid=resource_uuid,
+            scope_user_ids=scope_user_ids,
+            scope_org_id=scope_org_id,
+        )
         query = {
             "query": {"bool": {"must": must_clauses}} if must_clauses else {"match_all": {}},
-            "sort": [{"timestamp": {"order": "desc"}}],
-            "from": offset,
-            "size": limit,
+            # Total order: `_id` is unique per event (the sink indexes with the event id), so
+            # equal timestamps cannot split or repeat across a page boundary.
+            "sort": [{"timestamp": {"order": "desc"}}, {"_id": {"order": "desc"}}],
+            # The extra row says whether another page exists; `size` may not pass
+            # index.max_result_window, which the export's full-cap request would otherwise hit.
+            "size": min(limit + 1, _MAX_RESULT_WINDOW),
+            "track_total_hits": max(limit + 1, _TOTAL_CAP),
         }
+        if search_after is not None:
+            query["search_after"] = search_after
 
         response = client.search(index=index_pattern, body=query)
         # `_id` is the only stable row identity (the documents carry none); the UI keys rows on it.
-        logs = [{**hit["_source"], "id": hit["_id"]} for hit in response["hits"]["hits"]]
+        hits = response["hits"]["hits"]
+        page = hits[:limit]
+        logs = [{**hit["_source"], "id": hit["_id"]} for hit in page]
         total = response["hits"]["total"]["value"]
-        return {"logs": logs, "total": total, "offset": offset, "limit": limit}
+        if limit + 1 > _MAX_RESULT_WINDOW:
+            # No room for the extra row (only the export asks for this much, never with a
+            # cursor), so fall back on the exact total.
+            has_more = len(hits) == limit and total > limit
+        else:
+            has_more = len(hits) > limit
+        next_cursor = encode_cursor(page[-1]["sort"]) if page and has_more else None
+        return {"logs": logs, "total": total, "next_cursor": next_cursor, "limit": limit}
     except OpenSearchException as e:
         logging.getLogger("audit").error(f"Error querying audit logs: {e}", exc_info=True)
         return {

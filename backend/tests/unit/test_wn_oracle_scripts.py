@@ -1,7 +1,7 @@
 """The native-Whisper oracle scripts (WN lane LN-A): pins, CPU-only help, windows, GPU guard.
 
 The oracles are the judge of every other WN lane, so the tests pin what makes them trustworthy:
-their inline dependency pins track the baseline's (`backend/requirements-ci.txt`), they start
+their inline dependency pins track the baseline's (`backend/requirements.txt`), they start
 without torch, the committed windows manifest is well formed, and the GPU scripts refuse GPU 0.
 """
 
@@ -64,7 +64,7 @@ def _script_pins(name: str) -> tuple[str, dict[str, str]]:
 
 def _baseline_pins() -> dict[str, str]:
     pins = {}
-    for line in (_REPO / "backend" / "requirements-ci.txt").read_text().splitlines():
+    for line in (_REPO / "backend" / "requirements.txt").read_text().splitlines():
         m = re.match(r"([A-Za-z0-9_.-]+)==([^\s;#]+)", line)
         if m:
             pins[m[1].lower().replace("_", "-")] = m[2]
@@ -83,7 +83,7 @@ def test_inline_pins_equal_the_baseline_pins(name: str) -> None:
     assert _REQUIRED[name] <= set(pins), f"{name} is missing {_REQUIRED[name] - set(pins)}"
     baseline = _baseline_pins()
     drifted = {p: (v, baseline[p]) for p, v in pins.items() if p in baseline and baseline[p] != v}
-    assert not drifted, f"{name}: script pin vs requirements-ci pin {drifted}"
+    assert not drifted, f"{name}: script pin vs requirements.txt pin {drifted}"
 
 
 def test_every_oracle_script_declares_its_pins() -> None:

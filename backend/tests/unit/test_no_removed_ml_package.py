@@ -104,11 +104,10 @@ REMOVED_DISTRIBUTIONS = frozenset(
     }
 )
 
-#: The files an image installs from (Dockerfile.prod, Dockerfile.lite, the CI test job).
+#: The files an image installs from (Dockerfile.prod, Dockerfile.lite; CI installs the first).
 RUNTIME_REQUIREMENTS = (
     "requirements.txt",
     "requirements-lite.txt",
-    "requirements-ci.txt",
 )
 
 _IMPORT_CALLS = frozenset({"import_module", "__import__"})

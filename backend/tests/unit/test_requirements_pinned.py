@@ -33,7 +33,7 @@ BACKEND = REPO_ROOT / "backend"
 REQUIREMENTS = {
     "requirements.txt": "Dockerfile.prod, the dev venv",
     "requirements-lite.txt": "Dockerfile.lite (CPU-only image)",
-    "requirements-ci.txt": "GitHub Actions (CPU-only)",
+    "requirements-test.txt": "Dockerfile.test, GitHub Actions (beside requirements.txt), the venv",
     "requirements-dev.txt": "the venv only (pytest, linters, pre-commit)",
 }
 
@@ -118,7 +118,7 @@ REMOVED_REDACTION_STACK = frozenset(
 
 @pytest.mark.parametrize(
     "requirements",
-    ["requirements.txt", "requirements-ci.txt", "requirements-lite.txt"],
+    ["requirements.txt", "requirements-test.txt", "requirements-lite.txt"],
 )
 def test_no_requirements_file_reinstalls_the_python_redaction_stack(requirements: str) -> None:
     """v0.8.0 has no Python ML pipeline: Presidio, spaCy and GLiNER live in the engine."""
@@ -210,36 +210,12 @@ def test_the_packages_that_actually_drifted_are_pinned(package: str) -> None:
     assert spec and "==" in spec, f"{package} is not exactly pinned: {spec!r}"
 
 
-def test_ci_and_prod_do_not_pin_different_upstream_versions() -> None:
-    """CI is a CPU tree, but it must not validate a DIFFERENT program.
-
-    `requirements-ci.txt` installs CPU wheels so the GitHub job needs no CUDA
-    (~200 MB against ~3 GB), so its torch differs from prod's by the local version
-    tag — that is the point of the file. What would be drift is a different
-    upstream version: CI validating torch 2.12 while the image runs 2.11.
-    """
-    prod = _requirement_names("requirements.txt")
-    conflicts = []
-    for name, ci_spec in _requirement_names("requirements-ci.txt").items():
-        prod_spec = prod.get(name)
-        if not prod_spec or "==" not in prod_spec or "==" not in ci_spec:
-            continue
-        ci_version = ci_spec.split("==", 1)[1].split(";")[0].strip()
-        prod_version = prod_spec.split("==", 1)[1].split(";")[0].strip()
-        if ci_version.split("+", 1)[0] != prod_version.split("+", 1)[0]:
-            conflicts.append(f"{name}: ci={ci_version} prod={prod_version}")
-
-    assert not conflicts, (
-        "requirements-ci.txt pins a different upstream version from requirements.txt, "
-        f"so CI validates a different program from the one that ships: {conflicts}"
-    )
-
-
-#: Packages whose version CI and the lite image must take from requirements.txt verbatim.
+#: Packages whose version the lite image must take from requirements.txt verbatim.
 #: Each is either a direct dependency of the app or a transitive one that has already
-#: moved under us (starlette 1.9.0 in the image against 1.10.0 in a fresh lite/CI resolve).
-#: Every one is present and exactly pinned in all three files, so a bump in one file that
-#: skips the others fails here without needing the network. The resolved-set version of
+#: moved under us (starlette 1.9.0 in the image against 1.10.0 in a fresh lite resolve).
+#: Every one is present and exactly pinned in both files, so a bump in one file that
+#: skips the other fails here without needing the network. CI installs requirements.txt
+#: itself (tooling/test_requirements_consumers.py), so it has no copy to drift. The resolved-set version of
 #: this check (every shared package, not just these) is scripts/check-requirements-resolve.py.
 MUST_MATCH_ACROSS_FILES = (
     "starlette",
@@ -256,23 +232,22 @@ MUST_MATCH_ACROSS_FILES = (
 
 
 @pytest.mark.parametrize("package", MUST_MATCH_ACROSS_FILES)
-def test_shared_packages_cannot_drift_across_prod_lite_and_ci(package: str) -> None:
-    """The lite image and CI must run the version the prod image ships.
+def test_shared_packages_cannot_drift_across_prod_and_lite(package: str) -> None:
+    """The lite image must run the version the prod image ships.
 
-    ``requirements-lite.txt`` and ``requirements-ci.txt`` did not pin starlette, anyio,
-    regex, fsspec, filelock or protobuf, so a fresh resolve gave lite and CI starlette
-    1.10.0 while ``requirements.txt`` (the prod image) held 1.9.0 -- CI validated a
-    different program from the one that ships. The existing CI-vs-prod test only compares
-    packages BOTH files pin, so an absent pin was invisible to it.
+    ``requirements-lite.txt`` did not pin starlette, anyio, regex, fsspec, filelock or
+    protobuf, so a fresh resolve gave lite starlette 1.10.0 while ``requirements.txt`` (the
+    prod image) held 1.9.0. A test that only compares packages BOTH files pin cannot see an
+    absent pin, so every name here must be pinned in both.
     """
     versions = {}
-    for name in ("requirements.txt", "requirements-lite.txt", "requirements-ci.txt"):
+    for name in ("requirements.txt", "requirements-lite.txt"):
         spec = _requirement_names(name).get(_normalise(package))
         assert spec and "==" in spec, f"{name} does not exactly pin {package}: {spec!r}"
         versions[name] = spec.split("==", 1)[1].split(";")[0].strip().split("+", 1)[0]
     assert len(set(versions.values())) == 1, (
         f"{package} differs between requirements files: {versions}. Change it in "
-        "requirements.txt first, then copy the same version to the other two."
+        "requirements.txt first, then copy the same version to requirements-lite.txt."
     )
 
 

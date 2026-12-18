@@ -214,7 +214,7 @@ _CJK_SEGMENTER_PACKAGE_MARKERS = (
 _REQUIREMENTS_FILES = (
     "requirements.txt",
     "requirements-lite.txt",
-    "requirements-ci.txt",
+    "requirements-test.txt",
     "requirements-dev.txt",
     "requirements-eval.txt",
 )

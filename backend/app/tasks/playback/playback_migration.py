@@ -23,6 +23,7 @@ from typing import Any
 import app.core.constants.playback as playback_constants
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.playback import queries
 from app.services.playback.decision import build_profile
@@ -54,7 +55,7 @@ def _mark_done(key: str, description: str) -> None:
     logger.info("Playback pass %s complete; it will not be dispatched again", key)
 
 
-@celery_app.task(name="media.retire_legacy_playback_renditions")
+@celery_app.task(name="media.retire_legacy_playback_renditions", base=OneShotTask)
 def retire_legacy_playback_renditions(
     batch_size: int = playback_constants.PLAYBACK_MIGRATION_BATCH, after_id: int = 0
 ) -> dict[str, int]:
@@ -93,7 +94,7 @@ def retire_legacy_playback_renditions(
     return {"found": len(rows), "retired": len(retired), "failed": failed}
 
 
-@celery_app.task(name="media.backfill_playback_profiles")
+@celery_app.task(name="media.backfill_playback_profiles", base=OneShotTask)
 def backfill_playback_profiles(
     batch_size: int = playback_constants.PLAYBACK_MIGRATION_BATCH, after_id: int = 0
 ) -> dict[str, int]:

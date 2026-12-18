@@ -356,7 +356,7 @@ class _Retrying:
 def _run_task(file_uuid: str) -> _Retrying:
     bound = _Retrying()
     with pytest.raises(Retry):
-        tasks.pre_render_playback.run.__func__(bound, file_uuid)
+        tasks.pre_render_playback._orig_run.__func__(bound, file_uuid)
     return bound
 
 
@@ -387,7 +387,7 @@ def test_the_task_retries_when_the_engine_is_unreachable(
 def test_the_task_reports_a_stored_render(row, engine, bucket, own_session):
     engine.progress = engine_playback.RenderProgress("done", 3, 3)
 
-    assert tasks.pre_render_playback.run.__func__(_Retrying(), str(row.uuid)) == {
+    assert tasks.pre_render_playback._orig_run.__func__(_Retrying(), str(row.uuid)) == {
         "status": "stored",
         "segments": 3,
     }

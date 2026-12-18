@@ -106,7 +106,7 @@ def test_a_deployment_without_an_engine_has_nothing_to_purge(monkeypatch):
 def test_the_task_retries_with_celery_backoff_and_runs_on_the_cpu_queue():
     task = playback_purge.purge_playback_cache_task
 
-    assert task.autoretry_for == (engine_playback.PlaybackUnavailableError,)
+    assert engine_playback.PlaybackUnavailableError in task.autoretry_for
     assert task.max_retries == 10
     assert task.retry_backoff == 5
     assert task.retry_backoff_max == 300

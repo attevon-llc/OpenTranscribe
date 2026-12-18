@@ -528,10 +528,10 @@ frontend/src/components/settings/AuditLogViewer.svelte	keep	keep	-	-	-	proposed	
 frontend/src/components/settings/AuthConfigAuditPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuthMailDesignation.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuthMailDesignation.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/components/settings/AuthenticationSettings.envSource.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/settings/AuthenticationSettings.envSource.test.ts	DELETE	DELETE	WAVEFIX-3A	-	-	applied	merged into AuthenticationSettings.tabStrip.test.ts: both suites mock the same modules (duplicates guard)	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/settings/AuthenticationSettings.loading.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuthenticationSettings.localSave.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-frontend/src/components/settings/AuthenticationSettings.mailDot.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/AuthenticationSettings.mailDot.test.ts	frontend/src/components/settings/AuthenticationSettings.tabStrip.test.ts	move	WAVEFIX-3A	-	-	applied	renamed when the .env note suite joined it: both cover what the tab strip shows	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/settings/AuthenticationSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AutoLabelSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AutoLabelSettings.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

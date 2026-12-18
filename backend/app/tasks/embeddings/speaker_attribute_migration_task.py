@@ -23,6 +23,7 @@ from app.core.constants.notifications import NOTIFICATION_TYPE_ATTRIBUTE_MIGRATI
 from app.core.pipeline_constants import FILES_PER_BATCH_TASK
 from app.core.queues import CPUPriority
 from app.core.queues import GPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.engine_client.embed import Priority
 from app.services.embeddings.migration_admin_notify import notify_migration_admin
@@ -271,7 +272,9 @@ def _emit_attr_progress(
 # ---------------------------------------------------------------------------
 
 
-@celery_app.task(bind=True, name="migrate_speaker_attributes", priority=CPUPriority.ADMIN_BATCH)
+@celery_app.task(
+    bind=True, name="migrate_speaker_attributes", base=OneShotTask, priority=CPUPriority.ADMIN_BATCH
+)
 def migrate_speaker_attributes_task(self: Any, user_id: int, force: bool = False) -> dict[str, Any]:
     """Orchestrate bulk speaker attribute detection for existing files."""
     task_id = self.request.id
@@ -409,6 +412,7 @@ def _orchestrate_attributes(user_id: int, task_id: str, force: bool) -> dict[str
 @celery_app.task(
     bind=True,
     name="detect_speaker_attributes_batch",
+    base=OneShotTask,
     priority=GPUPriority.ADMIN_MIGRATION,
     soft_time_limit=1800,
     time_limit=2100,

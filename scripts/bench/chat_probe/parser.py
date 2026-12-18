@@ -1,7 +1,7 @@
-"""Live probe of the real chat-RAG HTTP path (issue #72), against a real LLM.
+r"""Live probe of the real chat-RAG HTTP path (issue #72), against a real LLM.
 
-    python3 scripts/bench/probe_chat_rag.py --port 5274 --question-set my-questions.json \\
-        --llm-base-url http://llm-test-vllm:8000/v1 --llm-model gemma-4-e4b \\
+    python3 scripts/bench/probe_chat_rag.py --port 5274 --question-set my-questions.json \
+        --llm-base-url http://llm-test-vllm:8000/v1 --llm-model gemma-4-e4b \
         --out /tmp/ot-probe --metrics-out tests/eval/baselines/probe-my-run
 
 Drives **login -> create a scoped conversation -> POST a message -> read the SSE
@@ -24,7 +24,7 @@ Two environment gotchas that cost a debugging cycle each, the first time:
   measurement stack cannot resolve it until the container is joined to that stack's
   network with the alias vLLM's own hostname is configured under, e.g.::
 
-      docker network connect --alias llm-test-vllm otfresh-<name>_default \\
+      docker network connect --alias llm-test-vllm otfresh-<name>_default \
           opentranscribe-llm-test-vllm
 
   ⚠️ The ``--alias`` is not optional. A plain ``docker network connect`` registers
@@ -63,6 +63,7 @@ from chat_probe.config import DEFAULT_EMAIL, DEFAULT_PASSWORD
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser for the chat probe."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

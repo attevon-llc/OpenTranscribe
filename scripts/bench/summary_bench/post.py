@@ -334,6 +334,7 @@ def _calibrate(run_dir: Path, labels_path: str | None) -> dict[str, Any] | None:
 
 
 def cmd_report(args: Namespace) -> int:
+    """Score a run, fold in judge results and calibration, and write the reports."""
     run = load_run(args)
     rows = [score.scores_row() for _, score in run.scored]
     judge_rows = {r['cell_id']: r for r in _read_jsonl(run.dir / 'judge.jsonl')}

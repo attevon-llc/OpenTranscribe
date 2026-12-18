@@ -95,6 +95,7 @@ def _with_embedding_provenance(index_state: dict[str, Any], settings) -> dict[st
 
 
 def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
+    """Run the RAG benchmark end to end and return the process exit code."""
     args = build_parser().parse_args(argv)
     refuse_off_surface(args)
     logging.basicConfig(

@@ -96,6 +96,7 @@ def _first_uuid(resp) -> str | None:
 
 
 def run(args: argparse.Namespace) -> int:
+    """Drive the review calls against a fresh stack and write the call log."""
     port = urlparse(args.base_url).port
     if port in LIVE_DEV_PORTS:
         print(
@@ -217,6 +218,7 @@ def attribute_dbq(
 
 
 def summarise(args: argparse.Namespace) -> int:
+    """Pair the calls with the access log and print per-endpoint query counts as CSV."""
     log = parse_access_log(Path(args.access_log).read_text(errors='replace').splitlines())
     with open(args.calls, newline='') as fh:
         paired = attribute_dbq(list(csv.DictReader(fh)), log)
@@ -258,6 +260,7 @@ def summarise(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
+    """Parse the ``run`` or ``summarise`` subcommand and execute it."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )

@@ -80,6 +80,7 @@ GROUPS = [
 
 
 def num(v: str | None) -> float | None:
+    """Parse a CSV cell to a float, or ``None`` for an empty or ``N/A`` value."""
     try:
         return float(v) if v not in (None, '', 'N/A') else None
     except ValueError:
@@ -87,6 +88,7 @@ def num(v: str | None) -> float | None:
 
 
 def group_of(t: str, n: str) -> str:
+    """Return the report group a request type and name belong to."""
     for name, pred in GROUPS:
         if pred(t, n):
             return name
@@ -123,6 +125,7 @@ def mixture_pct(rows: list[dict], q: float) -> float | None:
 
 
 def read_csv(p: Path) -> list[dict]:
+    """Read a CSV file into rows, or an empty list when it is missing."""
     if not p.is_file():
         return []
     with p.open(newline='') as fh:
@@ -130,8 +133,10 @@ def read_csv(p: Path) -> list[dict]:
 
 
 def error_class(cause: str) -> str:
-    """Bucket a Locust failure cause. Match status codes only in their own syntax, never a
-    bare substring: request UUIDs inside "no response (URL ...)" causes contain digits."""
+    """Bucket a Locust failure cause.
+
+    Match status codes only in their own syntax, never a bare substring: request UUIDs inside "no response (URL ...)" causes contain digits.
+    """
     m = re.search(r'HTTP (\d{3})|code=(\d{3})|\((\d{3})\)', cause)
     code = next((g for g in (m.groups() if m else ()) if g), None)
     if 'no response' in cause and 'timed out' in cause:
@@ -157,6 +162,7 @@ LOG_LINE = re.compile(
 
 
 def backend_stats(run: Path) -> dict:
+    """Collect pool, Redis and in-flight statistics from the backend log."""
     out: dict = {
         'pool_timeouts': 0,
         'redis_timeouts': 0,
@@ -207,6 +213,7 @@ def backend_stats(run: Path) -> dict:
 
 
 def probe_stats(run: Path) -> dict:
+    """Summarise the Postgres probe CSV into transaction and connection figures."""
     p = run / 'pgprobe.csv'
     if not p.is_file():
         return {}
@@ -231,6 +238,7 @@ def probe_stats(run: Path) -> dict:
 
 
 def sampler_stats(run: Path) -> dict:
+    """Summarise the sampler CSV into pool, CPU and memory figures."""
     rows = read_csv(run / 'samples.csv')
     ts = {r['ts'] for r in rows}
     metric_err = sum(1 for r in rows if r['source'] == 'error' and r['name'].startswith('pool:'))
@@ -251,12 +259,14 @@ def sampler_stats(run: Path) -> dict:
 
 
 def fmt(v: float | None) -> str:
+    """Format milliseconds as seconds above one second, else as whole milliseconds."""
     if v is None:
         return '-'
     return f'{v / 1000:.1f}s' if v >= 1000 else f'{v:.0f}'
 
 
 def block(run: Path) -> str:
+    """Render the Markdown results block for one run directory."""
     stats = [r for r in read_csv(run / 'locust_stats.csv') if r['Name'] != 'Aggregated']
     agg = next((r for r in read_csv(run / 'locust_stats.csv') if r['Name'] == 'Aggregated'), None)
     hist = [

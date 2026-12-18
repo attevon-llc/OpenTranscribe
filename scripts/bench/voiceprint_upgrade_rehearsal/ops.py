@@ -16,6 +16,7 @@ PROBE_BUDGET = 1.10  # plan 9.3: the interactive median may rise by at most 10%
 
 
 def probe_verdict(baseline_s: list[float], loaded_s: list[float]) -> dict[str, Any]:
+    """Compare loaded probe latency with baseline latency against the allowed budget."""
     base, loaded = statistics.median(baseline_s), statistics.median(loaded_s)
     return {
         'baseline_median_s': base,
@@ -126,10 +127,12 @@ def _poll(rn: Runner, stack: Stack, args: Any) -> int:
 
 
 def measure(rn: Runner, stack: Stack, args: Any) -> int:
+    """Poll the run's progress, or time one probe when ``--probe-label`` is given."""
     return _probe(rn, stack, args) if args.probe_label else _poll(rn, stack, args)
 
 
 def add_force_stop_arguments(p: Any) -> None:
+    """Add the arguments of the force-stop step to ``p``."""
     p.add_argument(
         '--service', default='celery-cpu-worker', help='service to restart (default: %(default)s)'
     )
@@ -141,6 +144,7 @@ def add_force_stop_arguments(p: Any) -> None:
 
 
 def add_measure_arguments(p: Any) -> None:
+    """Add the arguments of the measure step to ``p``."""
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--throttle', type=int, help='set the throttle (5..100) before polling')
     p.add_argument('--interval-s', type=int, default=30)

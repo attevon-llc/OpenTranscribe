@@ -20,6 +20,11 @@ from session_lifetime_audit.selftest import run_selftest, selftest_main
 
 
 def main(description: str) -> int:
+    """Run the session-lifetime audit and return a non-zero exit code on findings.
+
+    Args:
+        description: Text shown in ``--help``.
+    """
     ap = argparse.ArgumentParser(
         description=description, formatter_class=argparse.RawDescriptionHelpFormatter
     )

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export a benchmark run's transcripts as ``ot-parity-hyp/v1`` files for the parity scorers.
+r"""Export a benchmark run's transcripts as ``ot-parity-hyp/v1`` files for the parity scorers.
 
 Reads the uploaded files recorded in a ``benchmark_parallel.py`` ``metrics.json``, maps each
 uploaded corpus filename back to its ``recording_id`` through a ``parity_<set>.json`` manifest,
@@ -9,9 +9,9 @@ cleanup.
 
 Usage::
 
-    python3 scripts/bench/export_hypotheses.py --db-container otfresh-v080-postgres-1 \\
-        --run-metrics benchmark/results/v080/<run>/metrics.json \\
-        --map docs/results/benchmark-corpus/parity_ami_test16.json \\
+    python3 scripts/bench/export_hypotheses.py --db-container otfresh-v080-postgres-1 \
+        --run-metrics benchmark/results/v080/<run>/metrics.json \
+        --map docs/results/benchmark-corpus/parity_ami_test16.json \
         --system v070-baseline --out benchmark/results/v080/<run>/hyp
 """
 
@@ -147,6 +147,7 @@ def _git_commit() -> str:
 
 
 def main() -> int:
+    """Export the stored transcript hypotheses for a run to a file."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--db-container', required=True)
     parser.add_argument('--run-metrics', type=Path, required=True)

@@ -64,6 +64,7 @@ def dotted_name(node: ast.AST) -> str:
 
 
 def last_name(node: ast.AST) -> str:
+    """Return the final attribute or variable name of an expression, or an empty string."""
     if isinstance(node, ast.Attribute):
         return node.attr
     if isinstance(node, ast.Name):
@@ -231,6 +232,7 @@ def enclosing_scopes(tree: ast.AST) -> dict[ast.AST, str]:
 
 
 def nearest_scope(node: ast.AST, owner: dict[ast.AST, str], parents: dict[ast.AST, ast.AST]) -> str:
+    """Return the name of the closest enclosing function or class, or ``<module>``."""
     current: ast.AST | None = node
     while current is not None:
         if owner.get(current):
@@ -338,6 +340,7 @@ def scan_source(source: str, rel: str) -> list[Finding]:
 
 
 def scan_file(path: Path, root: Path) -> list[Finding]:
+    """Scan one file, skipping any that is not valid UTF-8."""
     try:
         source = path.read_text()
     except UnicodeDecodeError:

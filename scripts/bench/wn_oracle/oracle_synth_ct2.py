@@ -93,6 +93,7 @@ def prompt_for(layout: dict, tok, option: dict) -> list[int]:
 
 
 def convert(model_dir: Path, work: Path) -> Path:
+    """Convert the synthetic Hugging Face model to CTranslate2 in ``work``; return its path."""
     from ctranslate2.converters import TransformersConverter
 
     target = work / 'ct2'
@@ -103,6 +104,7 @@ def convert(model_dir: Path, work: Path) -> Path:
 
 
 def main() -> None:
+    """Run the synthetic model through CTranslate2 and write the oracle outputs under ``--out``."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

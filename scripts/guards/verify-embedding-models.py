@@ -280,6 +280,7 @@ def check_availability(short_name: str, version: str = '1.0.1') -> dict:
 
 
 def main() -> int:
+    """Check each configured embedding model loads and produces the expected output; return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--url', help='Base URL of a THROWAWAY OpenSearch')
     parser.add_argument(

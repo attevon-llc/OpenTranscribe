@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Progressive parallel transcription benchmark.
+r"""Progressive parallel transcription benchmark.
 
 Tests reprocessing pipeline throughput with increasing parallelism.
 Dispatches batches of 1, 3, 5, 8, 12, 20 files simultaneously, measures:
@@ -20,11 +20,11 @@ Usage:
     python scripts/bench/benchmark_parallel.py [--batches 1,3,5] [--output benchmarks/]
 
     # Recommended: use fixed corpus for repeatable whitepaper-quality results
-    python scripts/bench/benchmark_parallel.py --corpus-file docs/results/benchmark-corpus/corpus.json \\
+    python scripts/bench/benchmark_parallel.py --corpus-file docs/results/benchmark-corpus/corpus.json \
         --batches 1,4,8,10,12,16 --gpu-id 2
 
     # Duration curve (sequential, one file at a time, full corpus)
-    python scripts/bench/benchmark_parallel.py --corpus-file docs/results/benchmark-corpus/corpus.json \\
+    python scripts/bench/benchmark_parallel.py --corpus-file docs/results/benchmark-corpus/corpus.json \
         --sequential --output benchmarks/duration_curve/
 
     # Single file first to find bottlenecks

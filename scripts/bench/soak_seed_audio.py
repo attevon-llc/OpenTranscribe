@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seed `benchmark/test_audio/` with a tier-distributed subset of production audio.
+r"""Seed `benchmark/test_audio/` with a tier-distributed subset of production audio.
 
 Pulls original audio files from a running OpenTranscribe instance via the API
 and writes them to `benchmark/test_audio/` so the bench-stack soak has a
@@ -12,7 +12,7 @@ bring up the bench stack, and start the soak — the bench stack mounts
 
 Usage:
     source backend/venv/bin/activate
-    BENCHMARK_EMAIL=admin@example.com BENCHMARK_PASSWORD=password \\
+    BENCHMARK_EMAIL=admin@example.com BENCHMARK_PASSWORD=password \
         python scripts/bench/soak_seed_audio.py --total 20
 
     # Per-tier counts (defaults: 5 short / 5 medium / 5 long / 5 extra-long):
@@ -59,6 +59,7 @@ TIER_BOUNDS = {
 
 
 def authenticate(backend_url: str, email: str, password: str) -> str:
+    """Log in and return a bearer access token."""
     r = requests.post(
         f'{backend_url}/api/auth/token',
         data={'username': email, 'password': password},
@@ -123,6 +124,7 @@ def pick_files_for_tier(tier: int, count: int, exclude_uuids: set[str]) -> list[
 
 
 def sanitize(name: str) -> str:
+    """Make a filename safe by replacing odd characters and capping its length."""
     name = re.sub(r'[^\w\-.]+', '_', name)
     return name[:80]
 
@@ -164,6 +166,7 @@ def resolve_ext(fname: str, content_type: str = '', default: str = 'mp4') -> str
 def download_one(
     backend_url: str, token: str, f: dict[str, Any], dest_dir: Path, tier: int
 ) -> Path:
+    """Download one file into ``dest_dir`` under a canonical name and return its path."""
     uuid = f['uuid']
     fname = sanitize(f['filename'])
     ext = resolve_ext(fname, f.get('content_type', ''))
@@ -231,6 +234,7 @@ def download_many(
 
 
 def main() -> int:
+    """Seed the bench audio corpus from the backend across the duration tiers."""
     ap = argparse.ArgumentParser(description='Seed bench audio corpus from production')
     ap.add_argument('--backend-url', default=DEFAULT_BACKEND)
     ap.add_argument(

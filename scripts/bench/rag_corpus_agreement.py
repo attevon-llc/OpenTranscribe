@@ -219,6 +219,7 @@ class Winner:
 
     @property
     def same(self) -> bool:
+        """Whether the QMSum and synthetic corpora pick the same arm."""
         return self.qmsum_arm == self.synthetic_arm
 
 
@@ -424,6 +425,7 @@ def _render_winner(best: Winner) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser for the corpus-agreement measurement."""
     parser = argparse.ArgumentParser(
         description='Measure whether QMSum and the synthetic tier agree about retrieval arms.',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -457,6 +459,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Compute and print whether the two corpora agree about retrieval arms."""
     args = build_parser().parse_args(argv)
 
     if args.emit_manifest:

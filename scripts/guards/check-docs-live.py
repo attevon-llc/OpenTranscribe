@@ -60,6 +60,8 @@ class UnreachableError(Exception):
 
 @dataclass
 class Result:
+    """Outcome of one live-site check."""
+
     check: str
     status: str
     detail: str
@@ -82,6 +84,7 @@ def fetch(url: str, timeout: float = 20.0) -> tuple[int, str, dict[str, str]]:
 
 
 def read_version(repo: Path) -> str:
+    """Return the release version from the ``VERSION`` file without its leading ``v``."""
     return (repo / 'VERSION').read_text(encoding='utf-8').strip().lstrip('v')
 
 
@@ -120,6 +123,7 @@ def newest_upgrade_page(repo: Path) -> str | None:
 
 
 def key_page_ids(repo: Path, extra: list[str]) -> list[str]:
+    """List the doc page ids the live site must serve, from the sidebar plus ``extra``."""
     sidebars = repo / 'docs-site' / 'sidebars.ts'
     text = sidebars.read_text('utf-8') if sidebars.is_file() else ''
     text = re.sub(r'^\s*//.*$', '', text, flags=re.M)  # commented-out sidebars are not pages
@@ -136,6 +140,7 @@ def key_page_ids(repo: Path, extra: list[str]) -> list[str]:
 
 
 def last_change_time(repo: Path, ref: str) -> datetime | None:
+    """Return the time of the last commit touching the docs, or None when git cannot say."""
     try:
         out = subprocess.run(
             [
@@ -164,11 +169,13 @@ def last_change_time(repo: Path, ref: str) -> datetime | None:
 
 
 def shown_version(html: str) -> str | None:
+    """Extract the version shown in the home page hero badge, or None."""
     m = re.search(r'heroBadges[^"\s>]*"?>\s*<span[^>]*>\s*v?(\d+\.\d+\.\d+[^<\s]*)\s*</span>', html)
     return m.group(1) if m else None
 
 
 def run_content_checks(a: argparse.Namespace, repo: Path | None) -> list[Result]:
+    """Fetch the live site and check the home page, version badge and key pages."""
     base = a.base_url.rstrip('/')
     out: list[Result] = []
     status, home, _ = fetch(base + '/')
@@ -280,6 +287,11 @@ def deploy_run_state(repo_slug: str) -> str | None:
 
 
 def built_time(a: argparse.Namespace, headers: dict[str, str]) -> tuple[datetime | None, str]:
+    """Find when the live site was last built.
+
+    Returns:
+        The build time (or None) and the source it came from.
+    """
     if a.use_gh:
         try:
             out = subprocess.run(
@@ -313,6 +325,11 @@ def built_time(a: argparse.Namespace, headers: dict[str, str]) -> tuple[datetime
 def freshness(
     a: argparse.Namespace, repo: Path | None, headers: dict[str, str], now: datetime
 ) -> Result:
+    """Compare the last docs change with the site build time.
+
+    Returns:
+        A result that is pending while the deploy is still inside its grace window.
+    """
     changed = (
         datetime.fromisoformat(a.last_change_time)
         if a.last_change_time
@@ -354,6 +371,7 @@ def freshness(
 
 
 def run_once(a: argparse.Namespace, repo: Path | None) -> list[Result]:
+    """Run every check once; failures inside the deploy grace window are downgraded to pending."""
     now = datetime.now(UTC)
     _, _, headers = fetch(a.base_url.rstrip('/') + '/')
     fresh = freshness(a, repo, headers, now)
@@ -365,6 +383,7 @@ def run_once(a: argparse.Namespace, repo: Path | None) -> list[Result]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the live-docs checks, optionally polling, and return a non-zero exit code on failure."""
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

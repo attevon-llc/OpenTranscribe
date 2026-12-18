@@ -91,6 +91,7 @@ def _import(mod: str, *, preferred: bool = False):
 
 
 def routes_and_openapi(app) -> tuple[dict, dict]:
+    """Collect every API route with its dependencies, plus the OpenAPI operations."""
     from fastapi.routing import APIRoute
 
     def dep_names(dependant, out):
@@ -125,6 +126,7 @@ def routes_and_openapi(app) -> tuple[dict, dict]:
 
 
 def find_celery_app():
+    """Locate the Celery application object, preferring ``app.core.celery``."""
     from celery import Celery
 
     for mod, preferred in [
@@ -142,6 +144,7 @@ def find_celery_app():
 
 
 def celery_sections() -> dict:
+    """Inventory registered Celery tasks with their queue routing."""
     app = find_celery_app()
     app.loader.import_default_modules()
     router = app.amqp.router
@@ -164,6 +167,7 @@ def celery_sections() -> dict:
 
 
 def find_base():
+    """Locate the SQLAlchemy declarative ``Base``."""
     from sqlalchemy.orm import DeclarativeBase
 
     m = _import('app.db.base', preferred=True)
@@ -183,6 +187,7 @@ def find_base():
 
 
 def schema_section() -> dict:
+    """Inventory every table column with its type and constraints."""
     from sqlalchemy.dialects import postgresql
 
     meta = find_base().metadata
@@ -216,6 +221,7 @@ def schema_section() -> dict:
 
 
 def alembic_head() -> dict:
+    """Derive the Alembic head revision by parsing the version files."""
     revs, downs = {}, set()
     for p in _py_files(BACKEND / 'alembic' / 'versions'):
         vals = {}
@@ -236,6 +242,7 @@ def alembic_head() -> dict:
 
 
 def pydantic_settings() -> dict:
+    """Inventory the fields of every pydantic settings class."""
     from pydantic_settings import BaseSettings
 
     out = {}
@@ -288,6 +295,7 @@ def constants_section() -> dict:
 
 
 def ws_events() -> dict:
+    """Inventory the WebSocket event names the backend emits."""
     consts = constants_section()
     ntypes = {
         k: v for k, v in consts.items() if k.startswith('NOTIFICATION_TYPE_') and isinstance(v, str)
@@ -317,6 +325,7 @@ def ws_events() -> dict:
 
 
 def load_app():
+    """Import and return the FastAPI application object."""
     for mod, preferred in [
         ('app.main', True),
         *((m, False) for m in _find_module_defining(r'\bFastAPI\(')),

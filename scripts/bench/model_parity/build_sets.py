@@ -77,10 +77,12 @@ def select_e21_5(token_counts: dict[str, int]) -> list[str]:
 
 
 def e21_ids() -> list[str]:
+    """Return the sorted Earnings-21 file ids that have an NLP reference."""
     return sorted(p.stem for p in Path(NAS_E21, 'transcripts', 'nlp_references').glob('*.nlp'))
 
 
 def build_e21(out: Path) -> None:
+    """Write the per-file Earnings-21 turn sets under ``out``."""
     counts: dict[str, int] = {}
     for file_id in e21_ids():
         turns = e21.load_turns(
@@ -116,6 +118,7 @@ def _speaker_runs(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def read_rttm(path: Path) -> list[dict[str, Any]]:
+    """Parse the ``SPEAKER`` lines of an RTTM file into speaker/start/end segments."""
     segments = []
     for line in path.read_text(encoding='utf-8').splitlines():
         f = line.split()
@@ -137,6 +140,7 @@ def ami_sex() -> dict[str, str]:
 
 
 def build_b3(out: Path) -> None:
+    """Write the Baseline-3 sets (Karpathy, AMI meetings) with turns and reference RTTM."""
     words = load_json(Path(KARPATHY, 'reference.words.json'))
     dump_json(
         out / 'b3' / 'karpathy.json',
@@ -171,8 +175,11 @@ def build_b3(out: Path) -> None:
 
 
 def chunk_turns(doc: str, turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Chunks of 100 to 199 words: turns longer than 100 words are cut at word boundaries first,
-    then pieces are joined (newline) until a chunk holds at least ``CHUNK_WORDS`` words."""
+    """Cut turns into chunks of 100 to 199 words.
+
+    Turns longer than 100 words are cut at word boundaries first, then pieces are joined
+    (newline) until a chunk holds at least ``CHUNK_WORDS`` words.
+    """
     pieces: list[str] = []
     for turn in turns:
         words = turn['text'].split()
@@ -190,6 +197,7 @@ def chunk_turns(doc: str, turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def build_chunks(out: Path) -> None:
+    """Write ``chunks.json``, the word chunks cut from the Earnings-21 and Baseline-3 turns."""
     chunks = []
     for file_id in load_json(out / 'e21_5.json')['ids']:
         turns = load_json(out / 'e21' / f'{file_id}.json')['turns']
@@ -207,6 +215,7 @@ def _bag(text: str) -> Counter[str]:
 
 
 def build_rerank(out: Path) -> None:
+    """Write the rerank candidate pools: each query with its lexically scored chunk candidates."""
     chunks = load_json(out / 'chunks.json')['chunks']
     bags = [_bag(c['text']) for c in chunks]
     document_frequency: Counter[str] = Counter(w for b in bags for w in b)
@@ -229,6 +238,7 @@ def build_rerank(out: Path) -> None:
 
 
 def build_embed(out: Path) -> None:
+    """Write ``embed_inputs.json`` from the embedding parity probe texts."""
     probe = load_json(
         Path(__file__).resolve().parents[3] / 'backend/app/services/embeddings/parity_probe.json'
     )['texts']
@@ -254,6 +264,7 @@ def _table(path: Path, columns: list[str]) -> list[dict[str, Any]]:
 
 
 def build_tox1k(out: Path) -> None:
+    """Write the seeded 1,000-comment English toxicity sample."""
     rows = _table(
         Path(NAS_PARITY_DATA, 'civil-comments/data/test-00000-of-00001.parquet'),
         ['text', 'toxicity'],
@@ -266,6 +277,7 @@ def build_tox1k(out: Path) -> None:
 
 
 def build_tox_ml(out: Path) -> None:
+    """Write the seeded multilingual toxicity samples, one per language."""
     data: dict[str, Any] = {}
     for lang in TOX_ML_LANGUAGES:
         rows = _table(
@@ -283,6 +295,7 @@ def build_tox_ml(out: Path) -> None:
 
 
 def build_nemo(out: Path) -> None:
+    """Write the seeded Nemotron-PII documents with their parsed span lists."""
     rows = _table(
         Path(NAS_PARITY_DATA, 'nemotron-pii/data/test-00000-of-00001.parquet'),
         ['uid', 'text', 'spans'],
@@ -380,6 +393,7 @@ def source_entries(entry: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def compute(sets: list[dict[str, Any]], out: Path) -> dict[str, dict[str, Any]]:
+    """Compute the sources and derived-output digests of each set entry, keyed by set id."""
     result: dict[str, dict[str, Any]] = {}
     for entry in sets:
         found: dict[str, Any] = {'sources': source_entries(entry)}
@@ -391,6 +405,7 @@ def compute(sets: list[dict[str, Any]], out: Path) -> dict[str, dict[str, Any]]:
 
 
 def main() -> int:
+    """Build the parity input sets, or check or update their manifest; return the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument(
         '--set', action='append', choices=ORDER, help='build only these (default all)'

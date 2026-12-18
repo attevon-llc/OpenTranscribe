@@ -6,7 +6,7 @@
 #   "numpy==2.4.6",
 # ]
 # ///
-"""Record faster-whisper's host-side decoding rules, for ot-whisper's search module (LN-C3).
+r"""Record faster-whisper's host-side decoding rules, for ot-whisper's search module (LN-C3).
 
 No model is loaded and nothing is decoded: faster-whisper 1.2.1's own functions are called
 with scripted inputs (a stand-in for the CTranslate2 model and the tokenizer), and their
@@ -24,7 +24,7 @@ replays. Sections:
 
 CPU only, no network, about a second. Seeded, so the output is byte-identical run to run.
 
-    backend/venv/bin/python -I scripts/bench/wn_oracle/search_semantics_faster_whisper.py \\
+    backend/venv/bin/python -I scripts/bench/wn_oracle/search_semantics_faster_whisper.py \
         --out engine/crates/ot-whisper/tests/fixtures/faster_whisper_search.json
 
 Exit 0 on success, 2 on bad arguments.
@@ -98,6 +98,7 @@ def f32(value: float) -> float:
 
 
 def random_text(rng: random.Random, max_words: int = 60) -> str:
+    """Return random text, sometimes repeated or ending in Unicode, of up to ``max_words`` words."""
     if rng.random() < 0.3:
         unit = ' '.join(rng.choice(WORDS) for _ in range(rng.randint(1, 4)))
         text = (unit + ' ') * rng.randint(1, max_words // 2)
@@ -113,6 +114,7 @@ def random_text(rng: random.Random, max_words: int = 60) -> str:
 
 
 def defaults() -> dict[str, Any]:
+    """Return the default arguments of the faster-whisper model and batched pipeline calls."""
     from faster_whisper import BatchedInferencePipeline, WhisperModel
 
     def of(function: Any) -> dict[str, Any]:
@@ -130,6 +132,7 @@ def defaults() -> dict[str, Any]:
 
 
 def compression(rng: random.Random) -> list[dict[str, Any]]:
+    """Return compression-ratio cases for a fixed and random set of texts."""
     from faster_whisper.transcribe import get_compression_ratio
 
     texts = ['', ' ', 'a', '\u001c\u001dx\u001e\u001f', '​x​'] + [
@@ -142,11 +145,13 @@ class ScriptedModel:
     """Stands in for ``ctranslate2.models.Whisper``: returns the scripted results in order."""
 
     def __init__(self, results: list[dict[str, Any]]) -> None:
+        """Store the scripted generation results to return in order."""
         self.results = list(results)
         self.calls: list[dict[str, Any]] = []
         self.returned: list[Any] = []
 
     def generate(self, _encoder_output: Any, _prompts: Any, **kwargs: Any) -> list[Any]:
+        """Record the generation arguments and return the next scripted result."""
         self.calls.append(
             {
                 k: kwargs.get(k)
@@ -168,18 +173,24 @@ class ScriptedModel:
 
 
 class ScriptedTokenizer:
+    """Tokenizer stub that decodes token tuples from a fixed table."""
+
     def __init__(self, texts: dict[tuple[int, ...], str]) -> None:
+        """Store the token-tuple to text table."""
         self.texts = texts
 
     def decode(self, tokens: list[int]) -> str:
+        """Return the scripted text for ``tokens``."""
         return self.texts[tuple(tokens)]
 
 
 def maybe(rng: random.Random, value: float) -> float | None:
+    """Return ``value``, or ``None`` with a 15 percent chance."""
     return None if rng.random() < 0.15 else value
 
 
 def fallback(rng: random.Random) -> list[dict[str, Any]]:
+    """Return temperature-fallback cases computed with faster-whisper's own decision code."""
     from faster_whisper.transcribe import WhisperModel
 
     cases = []
@@ -274,6 +285,7 @@ def timestamp_tokens(rng: random.Random) -> list[int]:
 
 
 def segments(rng: random.Random) -> list[dict[str, Any]]:
+    """Return segment-splitting cases computed with faster-whisper's own code."""
     from faster_whisper.transcribe import WhisperModel
 
     model = object.__new__(WhisperModel)
@@ -355,6 +367,7 @@ def window_tokens(rng: random.Random, size: int) -> list[int]:
 
 
 def hallucination_case(rng: random.Random) -> dict[str, Any]:
+    """Build one hallucination-detection case with random window and timing data."""
     import numpy as np
     from faster_whisper.transcribe import WhisperModel
 
@@ -447,10 +460,12 @@ def hallucination_case(rng: random.Random) -> dict[str, Any]:
 
 
 def hallucination(rng: random.Random) -> list[dict[str, Any]]:
+    """Return the hallucination-detection cases."""
     return [hallucination_case(rng) for _ in range(400)]
 
 
 def main() -> int:
+    """Write the faster-whisper search-semantics fixture JSON and return the exit status."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

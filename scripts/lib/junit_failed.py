@@ -19,6 +19,13 @@ from xml.etree import ElementTree as ET  # nosec B405
 
 
 def node_id(classname: str, name: str, base: Path) -> str:
+    """Convert a JUnit ``classname`` and test name into a pytest node id.
+
+    Args:
+        classname: Dotted class name from the JUnit XML.
+        name: Test name.
+        base: Directory used to find the test file.
+    """
     parts = classname.split('.')
     for i in range(len(parts), 0, -1):
         rel = Path(*parts[:i]).with_suffix('.py')
@@ -28,6 +35,7 @@ def node_id(classname: str, name: str, base: Path) -> str:
 
 
 def failed_ids(xml_path: Path, base: Path) -> list[str]:
+    """Return the pytest node ids of every failed or errored test in a JUnit XML file."""
     tree = ET.parse(xml_path)  # nosec B314
     out: list[str] = []
     for case in tree.iter('testcase'):
@@ -37,6 +45,7 @@ def failed_ids(xml_path: Path, base: Path) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    """Print the failed test ids from a JUnit XML file, one per line."""
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
         return 2

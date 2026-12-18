@@ -44,6 +44,8 @@ class SchemaError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class RefWord:
+    """One reference word with optional timing and speaker."""
+
     w: str
     start: float | None
     end: float | None
@@ -52,6 +54,8 @@ class RefWord:
 
 @dataclass(frozen=True, slots=True)
 class HypWord:
+    """One hypothesis word with timing, optional speaker and optional confidence."""
+
     w: str
     start: float
     end: float
@@ -61,6 +65,8 @@ class HypWord:
 
 @dataclass(frozen=True, slots=True)
 class Turn:
+    """One speaker turn in seconds."""
+
     start: float
     end: float
     speaker: str
@@ -68,6 +74,8 @@ class Turn:
 
 @dataclass(frozen=True, slots=True)
 class Reference:
+    """Ground truth for one recording: words, RTTM turns and the scored region."""
+
     recording_id: str
     corpus: str
     words: tuple[RefWord, ...]
@@ -78,6 +86,8 @@ class Reference:
 
 @dataclass(frozen=True, slots=True)
 class Hypothesis:
+    """A system's output for one recording: words, turns and run metadata."""
+
     recording_id: str
     system: str
     words: tuple[HypWord, ...]
@@ -200,6 +210,7 @@ def _load_json(path: Path) -> Any:
 
 
 def load_reference(path: Path) -> Reference:
+    """Load and validate a reference file, prefixing errors with its path."""
     try:
         return replace(parse_reference(_load_json(path)), source_dir=path.parent)
     except SchemaError as exc:
@@ -207,6 +218,7 @@ def load_reference(path: Path) -> Reference:
 
 
 def load_hypothesis(path: Path) -> Hypothesis:
+    """Load and validate a hypothesis file, prefixing errors with its path."""
     try:
         return parse_hypothesis(_load_json(path))
     except SchemaError as exc:

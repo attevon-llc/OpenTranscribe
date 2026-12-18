@@ -180,6 +180,7 @@ class UserRow(NamedTuple):
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser for the test-user cleanup tool."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         '--execute',
@@ -313,6 +314,7 @@ def _delete_users(
 
 
 def main() -> int:
+    """Find leftover test users and delete them when ``--execute`` is given (default is a dry run)."""
     parser = build_parser()
     args = parser.parse_args()
 

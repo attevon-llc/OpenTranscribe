@@ -15,6 +15,7 @@ from bench_parallel.config import BACKEND_URL, DB_CONTAINER, DB_NAME, DB_USER
 
 
 def get_auth_token() -> str:
+    """Log in to the backend and return a bearer token, retrying transient failures."""
     email = os.environ.get('BENCHMARK_EMAIL', 'admin@example.com')
     password = os.environ.get('BENCHMARK_PASSWORD', 'password')
     last_exc: Exception | None = None

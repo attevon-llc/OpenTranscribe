@@ -109,8 +109,10 @@ def _is_real_platform(entry: dict) -> bool:
 
 
 def platform_set(doc: dict) -> set[str]:
-    """The set of "os/arch" strings a manifest (list or single) actually declares,
-    excluding attestation entries."""
+    """Return the "os/arch" strings a manifest (list or single) actually declares.
+
+    Attestation entries are excluded.
+    """
     out = set()
     for entry in _manifests(doc):
         platform = entry.get('platform', entry)
@@ -209,9 +211,12 @@ def check_leg(doc: dict, expect_platform: str) -> tuple[bool, str]:
 
 
 def check_index(doc: dict, expect_platforms: set[str]) -> tuple[bool, str]:
-    """An INDEX tag must declare EXACTLY the declared platform set — no fewer
+    """Check an INDEX tag declares EXACTLY the expected platform set.
+
+    No fewer
     (issue #680's original bug: a degraded/missing arch published anyway) and no
-    more (a leg nobody declared)."""
+    more (a leg nobody declared).
+    """
     _require_platform_bearing(doc)
     actual = platform_set(doc)
     missing = expect_platforms - actual
@@ -249,8 +254,11 @@ def _entry_size_and_layers(doc: dict) -> tuple[int, int]:
 
 
 def equivalence_ratio(a: dict, b: dict) -> tuple[bool, float, str]:
-    """(layer_counts_equal, size_ratio >= 1, message) between two single-platform
-    manifests of the SAME capability. size_ratio is always >= 1 (larger/smaller)."""
+    """Compare two single-platform manifests of the SAME capability.
+
+    Returns (layer_counts_equal, size_ratio >= 1, message) between two single-platform
+    manifests of the SAME capability. size_ratio is always >= 1 (larger/smaller).
+    """
     a_size, a_layers = _entry_size_and_layers(a)
     b_size, b_layers = _entry_size_and_layers(b)
 
@@ -271,6 +279,16 @@ def equivalence_ratio(a: dict, b: dict) -> tuple[bool, float, str]:
 
 
 def check_equivalence(a: dict, b: dict, bound: float) -> tuple[bool, str]:
+    """Check two single-platform manifests have the same layers and similar size.
+
+    Args:
+        a: First manifest.
+        b: Second manifest.
+        bound: Largest allowed size ratio.
+
+    Returns:
+        Whether they are equivalent, and a message.
+    """
     layers_equal, ratio, msg = equivalence_ratio(a, b)
     if not layers_equal:
         return False, f'layer count mismatch: {msg}'
@@ -280,7 +298,9 @@ def check_equivalence(a: dict, b: dict, bound: float) -> tuple[bool, str]:
 
 
 def _load(path: str) -> dict:
-    """Read a manifest document, mapping every unreadable/unparseable state to
+    """Read a manifest document, failing as "could not check" when it is unreadable.
+
+    Maps every unreadable/unparseable state to
     CannotCheckError so it exits 3 (could not check) rather than 1 (checked, wrong).
 
     An uncaught JSONDecodeError would exit 1 and be indistinguishable, in the caller's
@@ -350,6 +370,7 @@ def _dispatch(argv: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
+    """Run the manifest platform checks selected on the command line."""
     if len(argv) < 2:
         print(
             'usage: manifest_platform_check.py <check-leg|check-index|check-ratio'

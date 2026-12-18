@@ -183,6 +183,7 @@ def _delete_doc(doc_id: str) -> dict:
 
 
 def main(argv: list[str]) -> int:
+    """Probe the host OS for the release rehearsal and print the result."""
     commands = {
         'labels': lambda a: _labels(a[0]),
         'drift': lambda a: _drift(a[0]),

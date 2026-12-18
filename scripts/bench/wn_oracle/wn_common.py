@@ -65,6 +65,7 @@ def synth_layout() -> dict[str, Any]:
 
 
 def sha256_file(path: Path) -> str:
+    """Return the SHA-256 hex digest of the file at ``path``."""
     digest = hashlib.sha256()
     with path.open('rb') as fh:
         for block in iter(lambda: fh.read(1 << 20), b''):

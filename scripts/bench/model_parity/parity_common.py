@@ -71,6 +71,7 @@ def work_dir() -> Path:
 
 
 def inputs_dir() -> Path:
+    """Return the directory that holds the generated oracle inputs."""
     return work_dir() / 'inputs'
 
 
@@ -86,6 +87,7 @@ def oracle_dir(model: str, input_sha: str) -> Path:
 
 
 def load_json(path: Path) -> Any:
+    """Return the parsed JSON document at ``path``."""
     return json.loads(path.read_text(encoding='utf-8'))
 
 

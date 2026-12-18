@@ -60,8 +60,11 @@ OUT_SCHEMA = 'ot-assembly-golden-out/v1'
 
 
 def bootstrap_backend() -> None:
-    """Make ``app`` importable. ``app.core.config`` creates its temp dir at import, so keep it
-    out of the filesystem root."""
+    """Make ``app`` importable.
+
+    ``app.core.config`` creates its temp dir at import, so keep it
+    out of the filesystem root.
+    """
     sys.path.insert(0, str(REPO / 'backend'))
     os.environ.setdefault('TEMP_DIR', tempfile.mkdtemp(prefix='ot-assembly-goldens-'))
 

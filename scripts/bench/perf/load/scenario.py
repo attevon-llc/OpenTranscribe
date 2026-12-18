@@ -52,6 +52,8 @@ class NotIsolatedError(RuntimeError):
 
 @dataclass(frozen=True)
 class Target:
+    """A fresh deployment, its port offset and the backend URL it serves."""
+
     fresh: str
     offset: int
     base_url: str

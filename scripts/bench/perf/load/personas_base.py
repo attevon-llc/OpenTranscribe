@@ -47,9 +47,11 @@ class SeededUser(FastHttpUser):
     file_filter: dict[str, Any] = {}
 
     def identity_index(self) -> int:
+        """Return the index of the seeded account this simulated user logs in as."""
         return scenario.pool_index(self.pool, next(_COUNTERS[self.pool]), self.seeded_users)
 
     def on_start(self) -> None:
+        """Read the run options, then probe the session anonymously and log in."""
         options = self.environment.parsed_options
         self.timeout = options.request_timeout if options else 60.0
         self.seeded_users = options.seeded_users if options else 1000

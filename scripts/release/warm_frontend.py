@@ -66,6 +66,7 @@ def _first_file_id(api: str, token: str) -> str | None:
 
 
 def main() -> int:
+    """Warm the frontend build cache so later stages start fast."""
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', required=True, help='frontend URL')
     ap.add_argument('--api', required=True, help='backend URL')

@@ -67,6 +67,7 @@ def _resolve_questions(args: argparse.Namespace) -> list[Question]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse arguments, run the chat probe and return the process exit code."""
     args = build_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO, format='%(levelname)s %(message)s'
@@ -115,8 +116,11 @@ def _run(
     records: list[dict[str, Any]],
     requests: Any,
 ) -> int:
-    """The probe proper. Appends each finished record to ``records`` as it goes, so the
-    caller's cleanup sees every conversation even when a later question raises."""
+    """Run the probe proper.
+
+    Appends each finished record to ``records`` as it goes, so the
+    caller's cleanup sees every conversation even when a later question raises.
+    """
     if not args.skip_llm_config:
         config_uuid = ensure_llm_config(
             session,

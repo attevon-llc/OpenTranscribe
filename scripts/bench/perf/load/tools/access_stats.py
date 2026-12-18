@@ -21,6 +21,7 @@ LINE = re.compile(
 
 
 def pct(values: list[float], p: float) -> float:
+    """Return the ``p``-th percentile of ``values`` (0.0 when empty)."""
     if not values:
         return 0.0
     s = sorted(values)
@@ -28,6 +29,7 @@ def pct(values: list[float], p: float) -> float:
 
 
 def main() -> int:
+    """Print per-endpoint latency, query-count and status statistics from the backend access log."""
     run = Path(sys.argv[1])
     top = int(sys.argv[sys.argv.index('--top') + 1]) if '--top' in sys.argv else 30
     ms: dict[tuple[str, str], list[float]] = defaultdict(list)

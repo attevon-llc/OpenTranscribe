@@ -27,6 +27,7 @@ class Viewer(SeededUser):
     pool = 'viewer'
 
     def on_start(self) -> None:
+        """Log in, then cache the tag names and collection UUIDs this user can browse."""
         super().on_start()
         self.tag_names = [row['name'] for row in _items(self._call('tags.list')) if row.get('name')]
         self.collection_uuids = [
@@ -48,11 +49,13 @@ class Viewer(SeededUser):
 
     @task(10)
     def gallery(self) -> None:
+        """Load the first gallery page."""
         self._remember_files(self._call('files.list', params=GALLERY))
 
     @task(4)
     def gallery_next_page(self) -> None:
         # Keyset paging: the next page is the one after the first page's last row.
+        """Load the gallery, then follow its cursor to the next page."""
         first = self._call('files.list', params=GALLERY)
         cursor = first.json().get('next_cursor') if first.status_code == 200 else None
         if cursor:
@@ -60,6 +63,7 @@ class Viewer(SeededUser):
 
     @task(8)
     def gallery_filtered(self) -> None:
+        """Load the gallery with a random search, sort or filter applied."""
         choice, extra = random.choice(self._filters())
         self._call('files.list', params={**GALLERY, **extra}, label=f'filter={choice}')
 
@@ -81,6 +85,7 @@ class Viewer(SeededUser):
 
     @task(2)
     def filter_panel(self) -> None:
+        """Load the lists the gallery filter panel needs."""
         self._call('files.metadata_filters')
         self._call('files.owners')
         self._call('tags.list')
@@ -89,18 +94,21 @@ class Viewer(SeededUser):
 
     @task(2)
     def collection_page(self) -> None:
+        """Open the media page of a random collection."""
         if self.collection_uuids:
             fill = {'collection_uuid': random.choice(self.collection_uuids)}
             self._call('collections.media', fill=fill, params=GALLERY)
 
     @task(1)
     def trash_page(self) -> None:
+        """Open the trash page."""
         self._call('files.trash', params={'limit': 50})
 
     # --- a file's page --------------------------------------------------------------------
 
     @task(6)
     def open_file(self) -> None:
+        """Open a file page: detail, comments and speakers."""
         file_uuid = self._a_file()
         if file_uuid is None:
             return
@@ -126,6 +134,7 @@ class Viewer(SeededUser):
 
     @task(1)
     def export_file(self) -> None:
+        """Export a file in a random format and fetch its captions."""
         file_uuid = self._a_file()
         if file_uuid is None:
             return
@@ -138,6 +147,7 @@ class Viewer(SeededUser):
 
     @task(3)
     def search(self) -> None:
+        """Run a search with suggestions and a result count."""
         word = f'loadtest {random.randint(1, 1000)}'
         self._call('search.suggestions', params={'q': word[:6]})
         self._call('search', params={'q': word})
@@ -145,6 +155,7 @@ class Viewer(SeededUser):
 
     @task(2)
     def speakers_page(self) -> None:
+        """Open the speakers page with its profiles and clusters."""
         self._call('speakers.list', params={'for_filter': 'true', 'q': ''}, label='for_filter')
         # The unfiltered, paged listing (the speakers management page); M2 #14 never drove it.
         self._call('speakers.list', params={'limit': 100}, label='paged unfiltered')
@@ -153,12 +164,14 @@ class Viewer(SeededUser):
 
     @task(2)
     def tasks_page(self) -> None:
+        """Open the task list and the status of active tasks."""
         self._call('tasks.list', params={'limit': 25})
         self._call('tasks.active')
         self._call('my_files.status')
 
     @task(1)
     def settings_pages(self) -> None:
+        """Open each of the user settings pages."""
         for route in (
             'users.me',
             'settings.all',
@@ -187,6 +200,7 @@ class HeavyOwner(Viewer):
     fixed_count = 1
 
     def identity_index(self) -> int:
+        """Return the index of the heavy-data account this persona logs in as."""
         return scenario.HEAVY_INDEX
 
 
@@ -197,21 +211,25 @@ class Administrator(Viewer):
     fixed_count = 1
 
     def identity_index(self) -> int:
+        """Return the index of the admin account this persona logs in as."""
         return scenario.ADMIN_INDEX
 
     def on_start(self) -> None:
+        """Log in, then cache the UUIDs of the existing legal holds."""
         super().on_start()
         holds = _items(self._call('admin.holds', params={'active_only': 'false'}), 'holds')
         self.hold_uuids = [row['uuid'] for row in holds if row.get('uuid')]
 
     @task(3)
     def statistics(self) -> None:
+        """Open the system statistics and health pages."""
         self._call('system.stats')
         self._call('tasks.system_health')
         self._call('admin.timing_recent')
 
     @task(2)
     def people(self) -> None:
+        """Open the user, audit-log, lockout and approval admin pages."""
         self._call('admin.users', params={'limit': 50})
         self._call('admin.audit_logs', params={'limit': 50})
         self._call('admin.locked_accounts')
@@ -219,6 +237,7 @@ class Administrator(Viewer):
 
     @task(2)
     def governance(self) -> None:
+        """Open the quarantine, hold, takedown and index-health admin pages."""
         self._call('admin.quarantined', params={'limit': 50})
         self._call('admin.holds', params={'limit': 50})
         if self.hold_uuids:
@@ -229,6 +248,7 @@ class Administrator(Viewer):
 
     @task(1)
     def settings(self) -> None:
+        """Open each of the admin settings pages."""
         for route in (
             'admin.retention_config',
             'admin.retry_config',
@@ -257,9 +277,11 @@ class OrgAdmin(SeededUser):
     fixed_count = 1
 
     def identity_index(self) -> int:
+        """Return the index of the org-admin account this persona logs in as."""
         return scenario.ORG_ADMIN_INDEX
 
     def on_start(self) -> None:
+        """Log in, then keep only the org routes the account has the capability for."""
         super().on_start()
         resp = self._call('system.capabilities', label='org pages')
         body = resp.json() if resp.status_code == 200 else {}
@@ -274,6 +296,7 @@ class OrgAdmin(SeededUser):
 
     @task
     def org_pages(self) -> None:
+        """Open every org page this account is allowed to see."""
         for route in self.routes:
             if route == 'org.hold':
                 if self.hold_uuids:

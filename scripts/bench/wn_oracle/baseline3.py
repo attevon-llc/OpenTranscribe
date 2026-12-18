@@ -120,9 +120,11 @@ def _by_window(words: list[tuple[str, float]], spans: list[tuple[float, float]])
 
 
 def start_agreement(run: Path, recording: str) -> dict[str, int] | None:
-    """Native word starts against faster-whisper's on the windows of identical tokens:
-    words compared, those within 20 ms and within 100 ms, windows compared. ``None`` unless
-    both sides, their tokens and the window dump are there."""
+    """Compare native word starts with faster-whisper's on windows of identical tokens.
+
+    Returns the words compared, those within 20 ms and within 100 ms, and the windows
+    compared. ``None`` unless both sides, their tokens and the window dump are there.
+    """
     spans = _window_spans(run, recording)
     if spans is None:
         return None
@@ -273,6 +275,7 @@ def render(rows: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the chosen baseline-3 subcommand and return the exit status."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

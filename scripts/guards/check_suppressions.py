@@ -512,6 +512,7 @@ def count_errors(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check lint-suppression comments against the baseline; return non-zero on new ones."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument(
         '--root', type=Path, default=None, help='repository root (default: found from this file)'

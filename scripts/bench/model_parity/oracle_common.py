@@ -58,6 +58,7 @@ def bootstrap_app() -> None:
 
 
 def model_entry(model_id: str) -> dict[str, Any]:
+    """Return the manifest entry for ``model_id`` or exit if it is unknown."""
     for entry in load_json(SETS_MANIFEST)['models']:
         if entry['id'] == model_id:
             entry_dict: dict[str, Any] = entry
@@ -78,6 +79,7 @@ def snapshot(model_id: str) -> Path:
 
 
 def base_parser(description: str) -> argparse.ArgumentParser:
+    """Return the argument parser shared by the oracle scripts, using ``description`` for help."""
     parser = argparse.ArgumentParser(description=description.split('\n')[0], epilog=description)
     parser.add_argument('--out', type=Path, help='output directory (default: the cache directory)')
     parser.add_argument('--limit', type=int, default=0, help='first N inputs only (smoke runs)')
@@ -87,6 +89,7 @@ def base_parser(description: str) -> argparse.ArgumentParser:
 
 
 def limited(items: list[Any], limit: int) -> list[Any]:
+    """Return the first ``limit`` items, or all of them when ``limit`` is zero."""
     return items[:limit] if limit else items
 
 
@@ -142,6 +145,7 @@ def cache_key(inputs: list[Path], model_id: str | None, script: str, extra: dict
 
 
 def versions() -> dict[str, str]:
+    """Return the Python and library versions to record with the oracle output."""
     out = {'python': platform.python_version()}
     for module in ('torch', 'transformers', 'sentence_transformers', 'gliner', 'spacy', 'numpy'):
         try:
@@ -213,6 +217,7 @@ def run_cached(
 
 
 def set_threads(count: int) -> None:
+    """Set the number of torch intra-op threads."""
     import torch
 
     torch.set_num_threads(count)

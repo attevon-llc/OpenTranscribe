@@ -40,11 +40,14 @@ _TOOL = 'speaker_bank.reference/1'
 
 
 class ReferenceProducer:
+    """Produces embeddings from the reference labels with the reference embedder."""
+
     name = 'reference'
     kinds: tuple[str, ...] = ('turn', 'speaker')
     extras: dict[str, tuple[str, ...]] = {'turn': (), 'speaker': ()}
 
     def __init__(self, layout: Layout, device: str = 'cpu') -> None:
+        """Create the producer for a bank layout and torch device."""
         self.layout = layout
         self.device = device
         self._snapshot: Path | None = None
@@ -56,6 +59,7 @@ class ReferenceProducer:
         return self._snapshot
 
     def key_document(self, kind: str) -> dict[str, Any]:
+        """Return the key document that identifies the output of ``kind``."""
         policy_name = 'turn' if kind == 'turn' else 'speaker_reference'
         identity = {
             'producer': self.name,
@@ -196,6 +200,7 @@ class ReferenceProducer:
     def produce(
         self, recording: Recording, labels: list[dict[str, Any]], kinds: list[str]
     ) -> dict[str, Product]:
+        """Produce the requested kinds for one recording from its stored labels."""
         out: dict[str, Product] = {}
         if 'turn' in kinds:
             out['turn'] = self._turn_product(recording, labels)

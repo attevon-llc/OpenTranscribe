@@ -44,6 +44,8 @@ def _stderr(message: str) -> None:
 
 @dataclass(slots=True)
 class Report:
+    """Outcome of an export: files written and files skipped."""
+
     written: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
 

@@ -9,11 +9,11 @@
 #   "transformers==5.10.4",
 # ]
 # ///
-"""O-real-enc: three real BERT-family models through their production APIs, FP32 CPU (RF-E1).
+r"""O-real-enc: three real BERT-family models through their production APIs, FP32 CPU (RF-E1).
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
-        scripts/bench/encoder_oracle/real_refs.py \\
-        --out <main checkout>/.claude/work/model-parity/encoder-real \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \
+        scripts/bench/encoder_oracle/real_refs.py \
+        --out <main checkout>/.claude/work/model-parity/encoder-real \
         --manifest engine/crates/ot-encoder/tests/fixtures/real/MANIFEST.sha256
 
 Each model runs the call the backend makes, on three fixed texts of different lengths:
@@ -90,6 +90,7 @@ def batch_doc(features: dict, snapshot: Path) -> dict:
 
 
 def toxic(snapshot: Path) -> tuple[dict, dict]:
+    """Run the toxicity classifier on the fixed texts; return the batch document and outputs."""
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer, pipeline
 
@@ -117,6 +118,7 @@ def toxic(snapshot: Path) -> tuple[dict, dict]:
 
 
 def rerank(snapshot: Path) -> tuple[dict, dict]:
+    """Score the fixed query/text pairs with the cross-encoder; return its document and outputs."""
     import torch
     from sentence_transformers import CrossEncoder
 
@@ -137,6 +139,7 @@ def rerank(snapshot: Path) -> tuple[dict, dict]:
 
 
 def embed(snapshot: Path) -> tuple[dict, dict]:
+    """Embed the fixed texts with the sentence-transformer; return its document and outputs."""
     import torch
     from sentence_transformers import SentenceTransformer
 
@@ -147,6 +150,7 @@ def embed(snapshot: Path) -> tuple[dict, dict]:
 
 
 def main() -> None:
+    """Write the reference outputs of the real models for the chosen snapshots under ``--out``."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

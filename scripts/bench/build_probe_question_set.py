@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a stratified ``--question-set`` for :mod:`scripts.bench.probe_chat_rag` from QMSum.
+r"""Build a stratified ``--question-set`` for :mod:`scripts.bench.probe_chat_rag` from QMSum.
 
 QMSum's **Product** split *is* AMI's scenario corpus (a design team building a TV
 remote across four meetings), and it ships **human-written** queries with
@@ -55,7 +55,7 @@ Stratification, and why each stratum earns its place:
 
 Usage::
 
-    python3 scripts/bench/build_probe_question_set.py \\
+    python3 scripts/bench/build_probe_question_set.py \
         --out .rag-403/probe-runs/question-set-large.json --per-stratum 25
 """
 
@@ -261,8 +261,9 @@ def series_reference(
 
 
 def find_series(meeting_ids: list[str], min_size: int = 3) -> dict[str, list[str]]:
-    """Group AMI-style meeting ids (``ES2002a`` -> series ``ES2002``) with >= ``min_size``
-    sessions present. Shared by :func:`build` and :func:`build_corpus_scale` so the two
+    """Group AMI-style meeting ids into series of at least ``min_size`` sessions.
+
+    ``ES2002a`` belongs to series ``ES2002``. Shared by :func:`build` and :func:`build_corpus_scale` so the two
     strata cannot silently diverge on what counts as a "real" series.
     """
     series: dict[str, list[str]] = defaultdict(list)
@@ -398,9 +399,10 @@ def build_multi_file_expanded(
     indexed: dict[str, str],
     ami: dict[str, dict[str, list[str]]],
 ) -> list[dict[str, Any]]:
-    """#532 follow-up (Unit U8, ``docs/design/532_hybrid_summary_synthesis_plan.md``): every
-    grounded ``multi_file`` question the corpus can produce, not a random ``per_stratum``
-    sample of them.
+    """Build every grounded ``multi_file`` question the corpus can produce.
+
+    #532 follow-up (Unit U8, ``docs/design/532_hybrid_summary_synthesis_plan.md``): not a
+    random ``per_stratum`` sample of them.
 
     :func:`build`'s ``multi_file`` stratum takes ``per_stratum`` series at random and pairs
     each with exactly ONE shape (round-robin over :data:`MULTI_FILE_SHAPES`) — AMI-81's
@@ -631,6 +633,7 @@ def build_corpus_scale(
 
 
 def main() -> int:
+    """Build the probe question set and write it to the output JSON."""
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter

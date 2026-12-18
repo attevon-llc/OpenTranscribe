@@ -43,6 +43,7 @@ class CellId:
 
     @property
     def key(self) -> str:
+        """Return the unique ``input|arm|run`` key of the cell."""
         return f'{self.input_id}|{self.arm}|{self.run}'
 
 

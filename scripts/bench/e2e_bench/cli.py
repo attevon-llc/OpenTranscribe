@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 def main():
+    """Parse arguments and run the end-to-end transcription benchmark."""
     parser = argparse.ArgumentParser(
         description='E2E transcription benchmark',
         formatter_class=argparse.RawDescriptionHelpFormatter,

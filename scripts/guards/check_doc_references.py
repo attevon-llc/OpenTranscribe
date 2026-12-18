@@ -54,6 +54,7 @@ _DISPATCH_ARM = re.compile(r'^([ \t]+)([A-Za-z0-9_*|-]+)\)')
 
 
 def doc_files() -> list[str]:
+    """List tracked documentation files to scan for stale references."""
     out = subprocess.run(
         ['git', 'ls-files'], cwd=ROOT, capture_output=True, text=True, check=True
     ).stdout
@@ -73,6 +74,7 @@ def doc_files() -> list[str]:
 
 
 def resolves(ref: str) -> bool:
+    """Return True when a repo path (or ``path.symbol``) reference exists."""
     if _resolves(ref):
         return True
     # path.symbol notation, e.g. app/utils/url_validation.is_safe_url or $stores/websocket.addNotification
@@ -109,6 +111,7 @@ def _resolves(ref: str) -> bool:
 
 
 def module_resolves(mod: str) -> bool:
+    """Return True when a dotted backend module name maps to a file or package."""
     base = ROOT / 'backend' / mod.replace('.', '/')
     return base.with_suffix('.py').exists() or (base / '__init__.py').exists() or base.is_dir()
 
@@ -170,6 +173,7 @@ def _commands(text: str) -> list[tuple[str, str]]:
 
 
 def find_stale(text: str) -> list[str]:
+    """Return the path and module references in ``text`` that no longer exist."""
     stale = []
     for m in PATH_RE.finditer(text):
         if not resolves(m.group(1)):
@@ -187,6 +191,7 @@ def find_stale(text: str) -> list[str]:
 
 
 def load_allowlist() -> set[str]:
+    """Load references that are allowed to dangle, ignoring comments."""
     if not ALLOWLIST.exists():
         return set()
     return {
@@ -197,6 +202,11 @@ def load_allowlist() -> set[str]:
 
 
 def selftest() -> int:
+    """Check that the matcher flags a missing reference and accepts a real one.
+
+    Returns:
+        0 when the matcher behaves, 1 otherwise.
+    """
     ok = find_stale('see `backend/app/no_such_module_xyz.py` here') == [
         'backend/app/no_such_module_xyz.py'
     ]
@@ -224,6 +234,7 @@ def scan() -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Scan docs for stale references; return non-zero when any are not allowlisted."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--selftest', action='store_true')
     parser.add_argument('--baseline', type=Path, default=BASELINE)

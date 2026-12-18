@@ -121,6 +121,7 @@ def render_markdown(metrics: dict[str, Any]) -> str:
 
 
 def write_metrics(metrics: dict[str, Any], directory: Path) -> tuple[Path, Path]:
+    """Write ``metrics.json`` and ``metrics.md`` into ``directory`` and return both paths."""
     directory.mkdir(parents=True, exist_ok=True)
     json_path, md_path = directory / 'metrics.json', directory / 'metrics.md'
     json_path.write_text(json.dumps(metrics, indent=2, sort_keys=True) + '\n', encoding='utf-8')

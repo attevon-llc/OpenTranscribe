@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""#532 follow-up Phase 0 (Unit U9): the offline, no-GPU, no-LLM content oracle.
+r"""#532 follow-up Phase 0 (Unit U9): the offline, no-GPU, no-LLM content oracle.
 
 ``docs/design/532_hybrid_summary_synthesis_plan.md`` section 4.1. Decides — cheaply, before
 any GPU time is spent — which digest section to keep in the hybrid overview entry (R-sec),
@@ -31,9 +31,9 @@ H2      PI + Slast, budget-capped per plan section 2.3 (the PROPOSED hybrid)
 
 Usage::
 
-    python3 scripts/bench/overview_content_oracle.py \\
-        --question-set .rag-403/probe-runs/multi-file-expanded-v060synth.json \\
-        --pg-container otfresh-v060synth-postgres \\
+    python3 scripts/bench/overview_content_oracle.py \
+        --question-set .rag-403/probe-runs/multi-file-expanded-v060synth.json \
+        --pg-container otfresh-v060synth-postgres \
         --out backend/tests/eval/baselines/probe-532-oracle
 """
 
@@ -230,10 +230,12 @@ def build_candidates(
 def score_question_set(
     questions: list[dict[str, Any]], files: dict[str, dict[str, Any]], app: dict[str, Any]
 ) -> dict[str, Any]:
-    """Score every (question, file, candidate) triple. Returns metrics only — no
-    question/reference/answer text, matching this repo's eval-harness convention
+    """Score every (question, file, candidate) triple.
+
+    Returns metrics only, with no question/reference/answer text, matching this repo's eval-harness convention
     (``tests.eval.harness.probe_metrics.assert_no_prose``'s rule, applied by hand
-    here since this script lives outside that package)."""
+    here since this script lives outside that package).
+    """
     from tests.eval.harness import ami_recall
 
     per_composition: dict[str, dict[str, Any]] = {
@@ -444,6 +446,7 @@ def corpus_preconditions(container: str, title_like: str = 'QMSum Product%') -> 
 
 
 def main() -> int:
+    """Score the question set against the overview oracle and write the metrics."""
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter

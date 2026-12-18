@@ -195,6 +195,14 @@ def _stage(release: str, total: int, closed: int, tagged: set[str], planned: dic
 
 
 def build_data(issues: list[dict]) -> dict:
+    """Group GitHub issues by milestone and status into the roadmap page data.
+
+    Args:
+        issues: Issue dicts as returned by the GitHub API.
+
+    Returns:
+        The nested structure the roadmap page renders.
+    """
     grouped: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
     for issue in issues:
         milestone = (issue.get('milestone') or {}).get('title')
@@ -277,6 +285,7 @@ def build_data(issues: list[dict]) -> dict:
 
 
 def main() -> int:
+    """Fetch issues, build the roadmap data and write it, or verify it in check mode."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         '--check',

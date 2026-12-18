@@ -46,6 +46,7 @@ IGNORE_PACKAGES = {'my-test-package', 'opentranscribe-frontend', 'opentranscribe
 
 
 def write_csv(rows: list[dict], path: Path, fields: list[str]) -> None:
+    """Write rows to a CSV file with the given columns, creating parent directories."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=fields)
@@ -54,6 +55,7 @@ def write_csv(rows: list[dict], path: Path, fields: list[str]) -> None:
 
 
 def write_md_table(rows: list[dict], path: Path, fields: list[str], title: str) -> None:
+    """Write rows as a titled Markdown table, escaping pipes."""
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [f'# {title}', '']
     lines.append('| ' + ' | '.join(fields) + ' |')
@@ -67,6 +69,7 @@ def write_md_table(rows: list[dict], path: Path, fields: list[str], title: str) 
 
 # --- Backend: Python packages (from trivy image scan of the shipped image) --
 def load_backend_python() -> list[dict]:
+    """Read backend Python package licences from the Trivy report."""
     data = json.loads(Path('/tmp/trivy-backend.json').read_text())
     rows_by_pkg: dict[str, set[str]] = {}
     for r in data.get('Results', []):
@@ -104,6 +107,7 @@ def load_backend_python() -> list[dict]:
 
 # --- OS packages (Debian for backend image, Alpine for frontend image) ------
 def load_os_packages(trivy_json_path: str) -> list[dict]:
+    """Read OS package licences from a Trivy JSON report."""
     data = json.loads(Path(trivy_json_path).read_text())
     rows_by_pkg: dict[str, set[str]] = {}
     for r in data.get('Results', []):
@@ -131,6 +135,7 @@ def load_os_packages(trivy_json_path: str) -> list[dict]:
 
 # --- Frontend: npm packages (from license-checker) ---------------------------
 def load_npm(license_checker_json_path: str) -> list[dict]:
+    """Read npm package licences from a ``license-checker`` JSON report."""
     data = json.loads(Path(license_checker_json_path).read_text())
     out = []
     for key, meta in sorted(data.items()):
@@ -161,6 +166,7 @@ STATUS_COLUMNS = ['OK', 'REVIEW', 'PROPRIETARY-REVIEW', 'BLOCKER', 'UNKNOWN']
 
 
 def summarize(rows: list[dict]) -> dict:
+    """Count rows per licence status."""
     counts = dict.fromkeys(STATUS_COLUMNS, 0)
     for r in rows:
         counts[r['Status']] = counts.get(r['Status'], 0) + 1
@@ -168,6 +174,7 @@ def summarize(rows: list[dict]) -> dict:
 
 
 def main() -> None:
+    """Build the combined SBOM licence report files."""
     backend_py = load_backend_python()
     backend_os = load_os_packages('/tmp/trivy-backend.json')
     frontend_os = load_os_packages('/tmp/trivy-frontend.json')

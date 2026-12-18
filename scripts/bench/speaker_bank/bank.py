@@ -44,6 +44,7 @@ def _prefixes(args: argparse.Namespace) -> tuple[str, ...]:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
+    """Verify the bank against its manifest, or pin new files with ``--write-manifest``."""
     layout = _layout(args)
     if args.write_manifest:
         new = store.append_manifest(layout, args.manifest, args.keys)
@@ -77,6 +78,7 @@ def _known_keys(layout: store.Layout, keys_path: Path) -> dict[str, dict[str, An
 
 
 def cmd_plan(args: argparse.Namespace) -> int:
+    """Print which recordings and keys a run would produce, without producing anything."""
     layout = _layout(args)
     recordings = _recordings(args)
     unlabelled = [
@@ -100,6 +102,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
 
 def cmd_export(args: argparse.Namespace) -> int:
+    """Export the bank after confirming it still matches its manifest."""
     layout = _layout(args)
     recordings = _recordings(args)
     problems = store.verify(layout, args.manifest, args.keys, prefixes=())
@@ -138,6 +141,7 @@ def cmd_recordings(args: argparse.Namespace) -> int:
 
 
 def cmd_ls(args: argparse.Namespace) -> int:
+    """List the stored key sets and label files."""
     layout = _layout(args)
     for path in sorted((layout.root / 'sets').glob('*/KEY.json')):
         ident = json.loads(path.read_text(encoding='utf-8'))['identity']
@@ -149,6 +153,7 @@ def cmd_ls(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser with one subcommand per bank operation."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument(
         '--root', type=Path, help='bank root (default: <main checkout>/benchmark/speaker_bank)'
@@ -210,6 +215,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Dispatch the chosen subcommand; verify by default. Returns the exit code."""
     ap = build_parser()
     args = ap.parse_args(argv)
     if args.cmd is None:

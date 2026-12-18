@@ -86,6 +86,7 @@ def extract_audio_segment_np(source: str, start: float, duration: float):
 
 
 def main() -> int:
+    """Compute the gender classifier oracle outputs and return the exit status."""
     parser = oc.base_parser(__doc__ or '')
     parser.add_argument('--set', help='comma list of speaker bank recording sets (default: B3)')
     args = parser.parse_args()

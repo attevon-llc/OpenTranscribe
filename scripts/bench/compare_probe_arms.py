@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""#532 (plan unit U7): compare chat-RAG probe arms and apply the pre-registered rule.
+r"""#532 (plan unit U7): compare chat-RAG probe arms and apply the pre-registered rule.
 
 Thin wrapper over ``tests/eval/harness/arm_compare.py``; all logic and the decision rule live
 there (``docs/design/532_hybrid_summary_synthesis_plan.md`` section 5.2). Reads each arm's
@@ -9,11 +9,11 @@ full-fidelity ``results.json`` (which carries prose) and writes a metrics-only
 
 Usage::
 
-    python3 scripts/bench/compare_probe_arms.py \\
-        --arm control=.rag-403/probe-runs/532h-C1-mfx-<sha> \\
-        --arm arm-d=.rag-403/probe-runs/532h-D-mfx-<sha> \\
-        --arm hybrid=.rag-403/probe-runs/532h-H-mfx-<sha> \\
-        --arm repeat-control=.rag-403/probe-runs/532h-C2-mfx-<sha> \\
+    python3 scripts/bench/compare_probe_arms.py \
+        --arm control=.rag-403/probe-runs/532h-C1-mfx-<sha> \
+        --arm arm-d=.rag-403/probe-runs/532h-D-mfx-<sha> \
+        --arm hybrid=.rag-403/probe-runs/532h-H-mfx-<sha> \
+        --arm repeat-control=.rag-403/probe-runs/532h-C2-mfx-<sha> \
         --out backend/tests/eval/baselines/probe-532h-compare
 
 Roles: control and hybrid are required; arm-d and repeat-control are optional. Pass

@@ -151,6 +151,7 @@ def _qualnames(path: Path) -> dict[tuple[int, str], str]:
 
 
 def complexity_violations(root: Path) -> dict[str, int]:
+    """Count functions over the complexity limit per file."""
     rows = run_ruff(
         root,
         '--select',
@@ -264,6 +265,7 @@ def family_counts(root: Path) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check ruff findings and complexity against the baselines."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--complexity-baseline', type=Path, default=BASELINES / 'complexity.txt')
     parser.add_argument(

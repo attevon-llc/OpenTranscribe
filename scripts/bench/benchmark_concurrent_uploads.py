@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Concurrent-upload contention benchmark.
+r"""Concurrent-upload contention benchmark.
 
 Launches N simultaneous uploads of the same fixture file, polls each to
 completion, then reads the ``file_pipeline_timing`` table to produce p50/p95
@@ -13,8 +13,8 @@ Requires:
     - file_pipeline_timing table exists (Alembic migration v360+)
 
 Usage:
-    BENCHMARK_EMAIL=admin@example.com BENCHMARK_PASSWORD=password \\
-        python scripts/bench/benchmark_concurrent_uploads.py \\
+    BENCHMARK_EMAIL=admin@example.com BENCHMARK_PASSWORD=password \
+        python scripts/bench/benchmark_concurrent_uploads.py \
             --fixture-file /path/to/sample.mp4 --n 8
 """
 
@@ -184,6 +184,7 @@ def _one_upload(
 
 
 def main() -> None:
+    """Run the concurrent-upload contention benchmark from the command line."""
     parser = argparse.ArgumentParser(
         description='Concurrent-upload contention benchmark',
     )

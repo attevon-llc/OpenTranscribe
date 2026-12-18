@@ -11,23 +11,23 @@
 #   "onnxruntime==1.32.0",
 # ]
 # ///
-"""O-real-F: faster-whisper 1.2.1 on CTranslate2 4.8.4, the v0.7.0 engine's own decode (WN plan 3.1).
+r"""O-real-F: faster-whisper 1.2.1 on CTranslate2 4.8.4, the v0.7.0 engine's own decode (WN plan 3.1).
 
 Three steps; ``dump`` is CPU, the others are GPU legs (CUDA_VISIBLE_DEVICES, never GPU 0):
 
     # 1. the VAD windows and decoded audio of every source in the manifest
-    uv run scripts/bench/wn_oracle/oracle_real_faster_whisper.py dump \\
-        --manifest docs/results/benchmark-corpus/wn_oracle_windows.json --datasets D --karpathy K \\
+    uv run scripts/bench/wn_oracle/oracle_real_faster_whisper.py dump \
+        --manifest docs/results/benchmark-corpus/wn_oracle_windows.json --datasets D --karpathy K \
         [--lid-clips L] --out DUMPS_DIR
 
     # 2. per-window tokens, average log-probability and no-speech probability of one oracle set
-    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/bench/wn_oracle/oracle_real_faster_whisper.py windows \\
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/bench/wn_oracle/oracle_real_faster_whisper.py windows \
         --manifest M --dumps DUMPS_DIR --set O200 --model MODEL_DIR --beam 1,5 [--hotwords TEXT] --out OUT
 
     # 3. whole-file hypotheses (`ot-parity-hyp/v1`), timing, tokens and window dumps, through
     #    BatchedInferencePipeline
-    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/bench/wn_oracle/oracle_real_faster_whisper.py hyp \\
-        --files FILES.json --audio-root D [--recordings ID,ID] [--speech-regions REGIONS.json] \\
+    CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 uv run scripts/bench/wn_oracle/oracle_real_faster_whisper.py hyp \
+        --files FILES.json --audio-root D [--recordings ID,ID] [--speech-regions REGIONS.json] \
         --model MODEL_DIR --beam 1,5 --out OUT
 
 ``--speech-regions`` (``wn_regions.py``, ``ot-speech-regions/v1``) replaces the VAD stage with
@@ -78,6 +78,7 @@ HYP_SCHEMA = 'ot-parity-hyp/v1'
 
 
 def cmd_dump(a: argparse.Namespace) -> None:
+    """Decode, run the VAD on and window every manifest source, writing the results."""
     manifest = json.loads(a.manifest.read_text())
     roots = {'datasets': a.datasets, 'karpathy': a.karpathy, 'lid_clips': a.lid_clips}
     for source, record in manifest['sources'].items():
@@ -122,6 +123,7 @@ def build_options(beam: int, hotwords: str | None):
 
 
 def cmd_windows(a: argparse.Namespace) -> None:
+    """Run faster-whisper on each recorded window and write its tokens and timings."""
     import numpy as np
     from faster_whisper import BatchedInferencePipeline, WhisperModel
     from faster_whisper.audio import pad_or_trim
@@ -184,6 +186,7 @@ def cmd_windows(a: argparse.Namespace) -> None:
 
 
 def words_from_segments(segments) -> list[dict]:
+    """Flatten faster-whisper segments into a list of word dicts, skipping empty words."""
     words = []
     for segment in segments:
         for word in segment.words or []:
@@ -209,9 +212,11 @@ def dump_file_windows(
     a: argparse.Namespace,
     regions: dict | None = None,
 ) -> list:
-    """Write ``OUT/windows/<recording>/`` for one file; returns its ``windows.json`` entries
-    (``offset``, ``duration`` and source sample ``ranges`` of each window). ``regions`` (a
-    ``wn_regions`` document) replaces the VAD."""
+    """Write ``OUT/windows/<recording>/`` for one file.
+
+    Returns its ``windows.json`` entries (``offset``, ``duration`` and source sample
+    ``ranges`` of each window). ``regions`` (a ``wn_regions`` document) replaces the VAD.
+    """
     from faster_whisper.tokenizer import Tokenizer
     from faster_whisper.transcribe import get_suppressed_tokens
 
@@ -239,6 +244,7 @@ def dump_file_windows(
 
 
 def entry_recording(entry: dict) -> str:
+    """Return the recording id of a manifest entry, from its id or file name."""
     return entry.get('recording_id') or Path(entry['filename']).name.split('.')[0]
 
 
@@ -256,6 +262,7 @@ def selected_files(files_path: Path, recordings: str | None) -> list[dict]:
 
 
 def cmd_hyp(a: argparse.Namespace) -> None:
+    """Transcribe the selected files with faster-whisper and write the hypotheses."""
     import faster_whisper
     from faster_whisper import BatchedInferencePipeline, WhisperModel
 
@@ -322,6 +329,7 @@ def cmd_hyp(a: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    """Dispatch the dump, windows and hyp subcommands."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

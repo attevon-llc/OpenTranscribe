@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Toxicity oracle: the app's ``transformers`` text-classification pipeline on the CPU in FP32.
+r"""Toxicity oracle: the app's ``transformers`` text-classification pipeline on the CPU in FP32.
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_toxicity.py \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_toxicity.py \
         --model toxicity-en [--limit N] [--threads N]
 
 v0.7.0's production policy (the engine serves it now): ``pipeline("text-classification",
@@ -42,6 +42,7 @@ def inputs_for(model_id: str) -> tuple[list[Path], list[dict[str, str]]]:
 
 
 def main() -> int:
+    """Compute the toxicity oracle scores for the chosen model and return the exit status."""
     parser = oc.base_parser(__doc__ or '')
     parser.add_argument('--model', required=True, choices=['toxicity-en', 'toxicity-multi'])
     args = parser.parse_args()

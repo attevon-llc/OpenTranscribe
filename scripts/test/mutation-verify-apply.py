@@ -24,6 +24,7 @@ import sys
 
 
 def main() -> None:
+    """Apply one mutation to its source file for the verification run."""
     show = sys.stdin.read().splitlines()
     old: list[str] = []
     new: list[str] = []

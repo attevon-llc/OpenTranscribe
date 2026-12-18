@@ -16,6 +16,7 @@ from pathlib import Path
 
 
 def num(v: str | None) -> float | None:
+    """Parse a CSV cell to a float, or ``None`` for an empty or ``N/A`` value."""
     try:
         return float(v) if v not in (None, '', 'N/A') else None
     except ValueError:
@@ -23,6 +24,7 @@ def num(v: str | None) -> float | None:
 
 
 def main() -> int:
+    """Print the held stages of a ramp run, with their latency and failure rates."""
     run = Path(sys.argv[1])
     rows = [
         r

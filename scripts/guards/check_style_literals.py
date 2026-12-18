@@ -296,6 +296,7 @@ class Decl:
     __slots__ = ('prop', 'reduced_motion', 'selector', 'value')
 
     def __init__(self, prop: str, value: str, selector: str, reduced_motion: bool = False) -> None:
+        """Record one hard-coded style literal and where it was found."""
         self.prop, self.value, self.selector = prop, value, selector
         self.reduced_motion = reduced_motion
 
@@ -628,6 +629,7 @@ def scan(root: Path, files: list[str] | None = None) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check hard-coded style literals against the baseline; return non-zero on new ones."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--root', type=Path, default=None, help='repository root')
     parser.add_argument('--baseline', type=Path, default=None, help='baseline file')

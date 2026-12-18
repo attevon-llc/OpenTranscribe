@@ -202,6 +202,7 @@ def _check(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check dead-code findings against the baseline; return non-zero on new ones."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline', type=Path, default=BASELINE_PATH)
     parser.add_argument('--stale-baseline', type=Path, default=STALE_BASELINE_PATH)

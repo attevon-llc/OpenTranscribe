@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record faster-whisper's Silero v6 probabilities and speech regions for an engine VAD fixture.
+r"""Record faster-whisper's Silero v6 probabilities and speech regions for an engine VAD fixture.
 
 The engine's VAD (``engine/crates/ot-engine-vad``) must give the probabilities faster-whisper
 1.2.1 gives on the same audio, and its ``regions()`` must equal faster-whisper's
@@ -11,9 +11,9 @@ CPU only and offline, so recording a fixture never touches a GPU or the network:
 backend venv with ``CUDA_VISIBLE_DEVICES=`` and ``HF_HUB_OFFLINE=1``; the model is the one inside
 the faster-whisper wheel, so nothing is downloaded::
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python \\
-        scripts/engine/fixtures/record_silero_probs.py \\
-        backend/tests/fixtures/media/sample_short.wav \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python \
+        scripts/engine/fixtures/record_silero_probs.py \
+        backend/tests/fixtures/media/sample_short.wav \
         engine/crates/ot-engine-vad/tests/fixtures/silero_v6_sample_short.json
 """
 
@@ -74,6 +74,7 @@ def read_wav(path: Path) -> np.ndarray:
 
 
 def main() -> int:
+    """Record Silero VAD speech probabilities for the reference audio as a golden fixture."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('wav', type=Path, help='16 kHz mono 16-bit WAV, at most 30 s')
     parser.add_argument('out', type=Path, help='fixture JSON to write')

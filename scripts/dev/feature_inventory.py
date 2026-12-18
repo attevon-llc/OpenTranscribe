@@ -68,6 +68,7 @@ def parse_shell_case(text: str, var_re: str = r'\$\{?(?:1|COMMAND)\b') -> dict:
 
 
 def cli_sections(root: Path) -> dict:
+    """Inventory the commands and flags of the shell entry points under ``root``."""
     out: dict = {}
     for script, label in (('opentr.sh', 'cli.opentr'), ('opentranscribe.sh', 'cli.opentranscribe')):
         p = root / script
@@ -90,6 +91,7 @@ def cli_sections(root: Path) -> dict:
 
 
 def frontend_sections(root: Path) -> dict:
+    """Inventory frontend routes and locale files under ``root``."""
     fe = root / 'frontend' / 'src'
     routes = {
         str(p.relative_to(fe / 'routes')): True
@@ -133,6 +135,7 @@ def frontend_sections(root: Path) -> dict:
 
 
 def backend_sections(tree: Path) -> dict:
+    """Inventory the backend (routes, tasks, schema, settings) by importing it from ``tree`` in a subprocess."""
     py = REPO / 'backend' / 'venv' / 'bin' / 'python'
     env = {'PATH': os.environ.get('PATH', ''), 'HOME': str(tree), **DUMMY_ENV}
     for d in ('TEMP_DIR', 'DATA_DIR', 'MODELS_DIR'):
@@ -160,6 +163,14 @@ def backend_sections(tree: Path) -> dict:
 
 
 def snapshot(ref: str) -> dict:
+    """Export a git ref to a scratch tree and inventory it.
+
+    Args:
+        ref: Git ref to archive.
+
+    Returns:
+        Mapping of section name to its entries.
+    """
     tree = Path(tempfile.mkdtemp(prefix='ot-redcheck.'))
     try:
         arc = subprocess.Popen(['git', '-C', str(REPO), 'archive', ref], stdout=subprocess.PIPE)
@@ -176,6 +187,7 @@ def snapshot(ref: str) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Compare the feature inventory of two refs and report differences not on the accept list."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest='mode', required=True)
     s = sub.add_parser('snapshot')

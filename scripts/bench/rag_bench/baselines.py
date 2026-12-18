@@ -37,6 +37,7 @@ def resolve_baseline_metrics_path(baseline: str) -> Path:
 
 
 def load_baseline_metrics(baseline: str) -> dict[str, Any]:
+    """Load a baseline's ``metrics.json``, exiting when it is missing or not an object."""
     path = resolve_baseline_metrics_path(baseline)
     if not path.is_file():
         raise SystemExit(f'--compare-only: no metrics.json at {path}')

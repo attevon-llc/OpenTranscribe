@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Probes of a running ot-engine: cancel latency, reattach, host memory per job, shadow diff.
+r"""Probes of a running ot-engine: cancel latency, reattach, host memory per job, shadow diff.
 
 ``cancel``, ``reattach`` and ``shadow-assembly`` talk gRPC to the engine, whose port is never
 published, so they run inside the backend container (it has the generated stubs and the
 engine's secret file mounted), with this file piped in as the other probes of this repo are::
 
     ID=$(python3 scripts/bench/bench_identity.py --gpu 1)          # on the host
-    docker exec -i "$BACKEND" python3 - cancel --s3 BUCKET/KEY --family whisper \\
+    docker exec -i "$BACKEND" python3 - cancel --s3 BUCKET/KEY --family whisper \
         --identity-json "$ID" --system v080-w2-cancel < scripts/engine/engine_probes.py > cancel.json
 
 ``rss`` runs on the host (it reads ``/proc`` of the engine's container) while a job runs::
 
-    python3 scripts/engine/engine_probes.py rss --container "$ENGINE" --duration 1800 --identity-json "$ID" \\
+    python3 scripts/engine/engine_probes.py rss --container "$ENGINE" --duration 1800 --identity-json "$ID" \
         --system v080-w2-rss --out rss.json
 
 What each measures (all write an ``ot-parity-score/v1`` file that ``scripts/bench/parity_gate.py`` reads):
@@ -65,6 +65,15 @@ def _metric(value: float | None, n: int = 1) -> dict[str, Any]:
 
 
 def score_text(probe: str, system: str, aggregate: dict, identity: dict, extra: dict) -> str:
+    """Render a probe result as the score document text.
+
+    Args:
+        probe: Probe name.
+        system: System under test.
+        aggregate: Aggregate metrics.
+        identity: Engine and model identity block.
+        extra: Extra fields merged into the document.
+    """
     doc = {
         'schema': SCORE_SCHEMA,
         'kind': 'probe',
@@ -219,6 +228,7 @@ def shadow_diff(engine_words: list[dict], stored_words: list[dict]) -> dict[str,
 
 
 def engine_words(result: Any) -> list[dict]:
+    """Flatten the assigned segments of an engine result into word dicts with start time and speaker."""
     return [
         {'w': w.word, 'start': w.start_s, 'speaker': w.speaker}
         for seg in result.assigned_segments
@@ -227,6 +237,13 @@ def engine_words(result: Any) -> list[dict]:
 
 
 def build_request(pb: Any, args: argparse.Namespace, assigned: bool) -> Any:
+    """Build the engine job request for a probe from the CLI arguments.
+
+    Args:
+        pb: Generated protobuf module.
+        args: Parsed arguments naming the S3 object or presigned URL, family and model.
+        assigned: Whether to request speaker-assigned output.
+    """
     source = pb.Source()
     if args.s3:
         bucket, _, key = args.s3.partition('/')
@@ -279,6 +296,7 @@ def _grpc_session(args: argparse.Namespace, assigned: bool):
 
 
 def run_grpc_probe(args: argparse.Namespace) -> str:
+    """Run one gRPC probe against the engine and return its rendered score text."""
     identity = parse_identity(args.identity_json, args.cpu_only)
     pb, jobs, request, metadata, assembler = _grpc_session(args, args.probe == 'shadow-assembly')
     extra = {'job_id': request.job_id, 'source': args.s3 or '(presigned url)',
@@ -323,6 +341,7 @@ def _grpc_args(sub: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser with one subcommand per probe."""
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='probe', required=True)
     _grpc_args(sub.add_parser('cancel', help='Cancel-to-cancelled latency of a running job'))
@@ -362,6 +381,7 @@ def _run_rss(args: argparse.Namespace) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the selected probe and write its score document."""
     args = build_parser().parse_args(argv)
     try:
         if args.probe != 'rss' and not 0 < args.deadline_s <= _MAX_DEADLINE_S:

@@ -44,6 +44,8 @@ def unit_rows(centroids: np.ndarray) -> np.ndarray:
 
 
 class V070PyannoteProducer:
+    """Produces chunk and speaker output with the v0.7.0 pyannote diarizer."""
+
     name = 'v070-pyannote'
     kinds: tuple[str, ...] = ('chunk', 'speaker')
     extras: dict[str, tuple[str, ...]] = {
@@ -52,10 +54,12 @@ class V070PyannoteProducer:
     }
 
     def __init__(self, device: str = 'cuda') -> None:
+        """Create the producer for a torch device; the diarizer loads lazily."""
         self.device = device
         self._diarizer: Any = None
 
     def key_document(self, kind: str) -> dict[str, Any]:
+        """Return the key document that identifies the output of ``kind``."""
         snap = snapshot_dir()
         policy = 'chunk' if kind == 'chunk' else 'speaker_system'
         identity = {
@@ -112,6 +116,7 @@ class V070PyannoteProducer:
     def produce(
         self, recording: Recording, labels: list[dict[str, Any]], kinds: list[str]
     ) -> dict[str, Product]:
+        """Diarize one recording with pyannote and return the requested kinds."""
         samples = audio.read_wav(recording.audio_path)
         diarizer, raw, captured = self._run(samples)
         exclusive = diarizer._extract_diarization(raw, prefer_exclusive=True)

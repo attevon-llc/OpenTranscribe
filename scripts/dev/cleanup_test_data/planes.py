@@ -49,7 +49,9 @@ _MAX_LINES_PER_PLANE = 25
 def _delete_artifacts(
     plane: Any, findings: list[Any], cutoff: int, *, include_tier_b: bool
 ) -> tuple[int, bool]:
-    """The ONLY caller of a store plane's ``delete``. Each delete re-classifies its target
+    """Delete a plane's candidates; the ONLY caller of a store plane's ``delete``.
+
+    Each delete re-classifies its target
     first, so a protected or no-longer-eligible name is refused at the point of deletion too.
     """
     deleted = 0
@@ -222,8 +224,11 @@ def find_orphan_profile_docs(docs: list[dict[str, Any]], live_uuids: set[str]) -
 
 
 def _report_orphan_profile_docs(plane: Any, report: dict[str, Any]) -> None:
-    """REPORT ONLY (Tier C): the speaker index is a production index this tool never writes.
-    The fix for an orphan is the data-integrity reconcile in the admin UI, not this script."""
+    """Report orphan profile documents in the speaker index (Tier C, report only).
+
+    The speaker index is a production index this tool never writes.
+    The fix for an orphan is the data-integrity reconcile in the admin UI, not this script.
+    """
     try:
         resp = plane.session.post(
             f'{plane.base_url}/speakers*/_search',

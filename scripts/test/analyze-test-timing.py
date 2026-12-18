@@ -63,6 +63,7 @@ class Case:
 
     @property
     def nodeid(self) -> str:
+        """The pytest-style ``classname::name`` id."""
         return f'{self.classname}::{self.name}'
 
     @property
@@ -106,6 +107,7 @@ class Report:
         return [(g, count[g], t) for g, t in total.most_common()]
 
     def percentiles(self) -> dict[str, float]:
+        """Nearest-rank percentiles of the case durations, or an empty dict without cases."""
         if not self.cases:
             return {}
         ds = sorted(c.duration for c in self.cases)
@@ -280,6 +282,7 @@ def _check(label: str, ok: bool, detail: str) -> None:
 
 
 def main() -> int:
+    """Print the slowest tests and modules from a JUnit XML file."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

@@ -8,11 +8,13 @@ import sys
 
 
 def load(path: str) -> dict[str, dict]:
+    """Read a benchmark CSV into a mapping keyed by fixture name."""
     with open(path) as f:
         return {r['fixture']: r for r in csv.DictReader(f)}
 
 
 def main() -> None:
+    """Compare a branch CSV against the master CSV and print the differences."""
     if len(sys.argv) < 3:
         print('Usage: compare_baseline.py <master.csv> <branch.csv>')
         sys.exit(1)

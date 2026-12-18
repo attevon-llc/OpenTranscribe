@@ -104,6 +104,7 @@ class Phrasebook:
     """Phrases learned from one person's own pages."""
 
     def __init__(self, rng: random.Random | None = None) -> None:
+        """Create an empty phrasebook, optionally with a seeded random source."""
         self.rng: Any = rng or random
         self.phrases: list[str] = []
         self.names: list[str] = []
@@ -130,6 +131,7 @@ class Phrasebook:
 
     @property
     def empty(self) -> bool:
+        """Whether nothing has been learned yet."""
         return not (self.phrases or self.names)
 
     def term(self) -> str:

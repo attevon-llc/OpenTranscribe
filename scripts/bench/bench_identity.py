@@ -223,6 +223,7 @@ def extended_identity(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Collect the bench identity record and write it as JSON."""
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--gpu', type=int, help='GPU index (nvidia-smi / PCI order); omit for CPU-only')
     ap.add_argument(

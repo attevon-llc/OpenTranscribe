@@ -35,6 +35,7 @@ class Turn:
     length: int = 0
 
     def add(self, token: str, punctuation: str, ids: list[str]) -> None:
+        """Append a token and its punctuation, recording its character span and entity ids."""
         if self.parts:
             self.length += 1  # the joining space
         start = self.length
@@ -45,6 +46,7 @@ class Turn:
 
     @property
     def text(self) -> str:
+        """The joined text of all parts, separated by single spaces."""
         return ' '.join(self.parts)
 
 

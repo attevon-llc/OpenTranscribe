@@ -36,6 +36,7 @@ def _stack_options(p: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser with one subcommand per rehearsal step."""
     parser = argparse.ArgumentParser(prog='voiceprint-upgrade-rehearsal.sh', description=__doc__)
     sub = parser.add_subparsers(dest='cmd', required=True)
 
@@ -91,6 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the chosen rehearsal step and return its exit code."""
     args = build_parser().parse_args(argv)
     if args.cmd == 'compare':
         return compare.run(args)

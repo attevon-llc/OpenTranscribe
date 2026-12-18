@@ -148,6 +148,7 @@ class Editor(_Uploads):
 
     @task(4)
     def review_file(self) -> None:
+        """Open a file's detail and comments."""
         file_uuid = self._a_file()
         if file_uuid is not None:
             fill = {'file_uuid': file_uuid}
@@ -157,6 +158,7 @@ class Editor(_Uploads):
     @tag('write')
     @task(3)
     def comment(self) -> None:
+        """Add a comment to a file and delete it again."""
         file_uuid = self._a_file()
         if file_uuid is None:
             return
@@ -174,6 +176,7 @@ class Editor(_Uploads):
     @tag('write')
     @task(2)
     def tag_file(self) -> None:
+        """Add a tag to a file and remove it again."""
         file_uuid = self._a_file()
         if file_uuid is None:
             return
@@ -188,11 +191,13 @@ class Editor(_Uploads):
     @tag('write')
     @task(1)
     def collection(self) -> None:
+        """Create, edit and delete a collection in one task."""
         self._collection_roundtrip()
 
     @tag('write')
     @task(2)
     def edit_segment(self) -> None:
+        """Edit one transcript segment and restore its text."""
         file_uuid = self._a_file()
         if file_uuid is None:
             return
@@ -211,11 +216,13 @@ class Editor(_Uploads):
     @tag('write')
     @task(1)
     def speakers(self) -> None:
+        """Create a temporary speaker and merge it away."""
         self._temporary_speaker()
 
     @tag('write')
     @task(1)
     def hide_and_show(self) -> None:
+        """Hide a file and show it again."""
         file_uuid = self._a_file()
         if file_uuid is not None:
             fill = {'file_uuid': file_uuid}
@@ -225,6 +232,7 @@ class Editor(_Uploads):
     @tag('write')
     @task(1)
     def reprocess_analytics(self) -> None:
+        """Request an analytics reprocess of a file, tolerating one already in flight."""
         file_uuid = self._a_file()
         if file_uuid is not None:
             # 409: the file is already being reprocessed (another task got there first).
@@ -259,6 +267,7 @@ class Editor(_Uploads):
     @tag('write', 'gpu')
     @task(1)
     def upload_recording(self) -> None:
+        """Upload a recording and wait for it to finish processing."""
         self._upload_and_wait()
 
 
@@ -275,6 +284,7 @@ class PipelineUploader(_Uploads):
 
     @task
     def pipeline(self) -> None:
+        """Upload a recording, wait for it to complete and clean up."""
         self._upload_and_wait()
 
 
@@ -295,11 +305,13 @@ class ChatUser(SeededUser):
     may_chat = True
 
     def on_start(self) -> None:
+        """Log in and check the LLM status endpoint."""
         super().on_start()
         self.configs: dict[str, str] = {}
         self._call('llm.status')
 
     def on_stop(self) -> None:
+        """Delete the personal LLM configurations this user created."""
         for model, config_uuid in self.configs.items():
             self._call(
                 'llm.delete', fill={'config_uuid': config_uuid}, expect=(200, 204), label=model
@@ -329,6 +341,7 @@ class ChatUser(SeededUser):
 
     @task(3)
     def history(self) -> None:
+        """List past conversations and read one with its messages."""
         if not self.may_chat:
             return
         listing = _items(self._call('chat.list', params={'limit': 30}), 'conversations')
@@ -340,6 +353,7 @@ class ChatUser(SeededUser):
     @tag('write')
     @task(3)
     def chat_turn(self) -> None:
+        """Send one chat turn through the ordinary mock model."""
         if not self.may_chat:
             return
         self._turn('mock-gpt')
@@ -347,6 +361,7 @@ class ChatUser(SeededUser):
     @tag('write')
     @task(1)
     def long_stream(self) -> None:
+        """Send one chat turn through the slow mock model to hold a long stream open."""
         if not self.may_chat:
             return
         self._turn('mock-slow')

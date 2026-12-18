@@ -112,6 +112,7 @@ def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
 
 
 def cmd_hash_vectors(args: argparse.Namespace) -> int:
+    """Write the spaCy string hashes and ids of a seeded string set."""
     from spacy.strings import get_string_id, hash_string
     from spacy.symbols import NAMES
 
@@ -130,6 +131,7 @@ def cmd_hash_vectors(args: argparse.Namespace) -> int:
 
 
 def cmd_package_facts(args: argparse.Namespace) -> int:
+    """Write facts about the installed English model package (strings, tokenizer rules)."""
     import en_core_web_sm
     import srsly
     from spacy.strings import StringStore
@@ -180,6 +182,7 @@ def _earnings21_turns(path: Path) -> list[str]:
 
 
 def earnings21_docs(root: Path) -> list[dict[str, Any]]:
+    """Return the Earnings-21 turns and the joined whole transcript of each file as documents."""
     docs: list[dict[str, Any]] = []
     for path in sorted((root / 'transcripts' / 'nlp_references').glob('*.nlp')):
         turns = _earnings21_turns(path)
@@ -189,6 +192,7 @@ def earnings21_docs(root: Path) -> list[dict[str, Any]]:
 
 
 def baseline3_docs(ami: Path, karpathy: Path) -> list[dict[str, Any]]:
+    """Return the Baseline-3 documents built from the AMI meetings and the Karpathy transcript."""
     docs: list[dict[str, Any]] = []
     for meeting in ('ES2004a', 'IS1009a'):
         lines = []
@@ -216,6 +220,7 @@ def baseline3_docs(ami: Path, karpathy: Path) -> list[dict[str, Any]]:
 
 
 def cmd_inputs(args: argparse.Namespace) -> int:
+    """Write the Earnings-21 and Baseline-3 input JSONL files."""
     _write_jsonl(args.out / 'e21.jsonl', earnings21_docs(args.earnings21))
     _write_jsonl(args.out / 'b3.jsonl', baseline3_docs(args.ami, args.karpathy))
     print(f'wrote e21.jsonl and b3.jsonl to {args.out}')
@@ -235,6 +240,7 @@ def _sibling_module(name: str) -> Any:
 
 
 def cmd_tok_adv(args: argparse.Namespace) -> int:
+    """Write the adversarial tokenizer strings built from the tokenizer exception rules."""
     build_tok_adv = _sibling_module('tok_adv').build_tok_adv
     nlp = _load_nlp()
     strings = build_tok_adv(sorted(nlp.tokenizer.rules), seed=args.seed, total=args.total)
@@ -244,6 +250,7 @@ def cmd_tok_adv(args: argparse.Namespace) -> int:
 
 
 def cmd_tok_e21(args: argparse.Namespace) -> int:
+    """Write the Earnings-21 window strings used to compare tokenization."""
     build_e21_windows = _sibling_module('tok_adv').build_e21_windows
     texts = [d['text'] for d in earnings21_docs(args.earnings21) if not d['id'].endswith('/whole')]
     windows = build_e21_windows(texts, seed=args.seed, count=args.count)
@@ -280,6 +287,7 @@ def _token_row(tok: Any) -> list[Any]:
 
 
 def cmd_dump(args: argparse.Namespace) -> int:
+    """Dump the per-token attribute digests of every input document."""
     import spacy.attrs
 
     nlp = _load_nlp()
@@ -307,6 +315,7 @@ def cmd_dump(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
+    """Dispatch the subcommands that write the token oracle inputs and outputs."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

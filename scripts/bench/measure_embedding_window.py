@@ -110,6 +110,7 @@ def embed(base: str, model_id: str, texts: list[str]) -> list[list[float]]:
 
 
 def cosine(a: list[float], b: list[float]) -> float:
+    """Return the cosine similarity of two equal-length vectors."""
     dot = sum(x * y for x, y in zip(a, b, strict=True))
     return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
 
@@ -129,6 +130,7 @@ def find_cutoff(base: str, model_id: str, words: list[str], high: int) -> int:
 
 
 def deployed_model_id(base: str) -> str:
+    """Return the id of the first deployed OpenSearch ML model."""
     body = _post(
         f'{base}/_plugins/_ml/models/_search',
         {'query': {'match_all': {}}, 'size': 1, '_source': ['model_id']},
@@ -137,6 +139,7 @@ def deployed_model_id(base: str) -> str:
 
 
 def real_corpus_words(base: str, index: str) -> list[str]:
+    """Return words from indexed transcript content to pad probe texts with."""
     body = _post(
         f'{base}/{index}/_search',
         {'size': 40, '_source': ['content'], 'query': {'match_all': {}}},
@@ -146,6 +149,7 @@ def real_corpus_words(base: str, index: str) -> list[str]:
 
 
 def main() -> int:
+    """Measure the embedding model's effective input window and print the result."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         '--opensearch',

@@ -417,6 +417,11 @@ def parse_allowlist(text: str, source: str = '<allowlist>') -> dict[tuple[str, s
 
 
 def load_allowlist(path: Path) -> dict[tuple[str, str, str], str]:
+    """Read the licence allowlist file.
+
+    Raises:
+        InputError: If the file cannot be read or parsed.
+    """
     try:
         return parse_allowlist(path.read_text(encoding='utf-8'), str(path))
     except OSError as exc:
@@ -438,6 +443,8 @@ class Row:
 
 @dataclasses.dataclass
 class Result:
+    """Outcome of the licence evaluation: classified rows plus gate errors."""
+
     rows: list[Row]
     errors: list[str]
 
@@ -555,6 +562,7 @@ def _counts(rows: list[Row]) -> dict[str, dict[str, int]]:
 
 
 def render_json(result: Result, extra: Mapping[str, object]) -> str:
+    """Render the result as JSON, with ``extra`` merged into the document."""
     rows = result.rows
     payload = {
         'status': 'fail' if result.errors else 'pass',
@@ -584,6 +592,7 @@ def _row_dict(row: Row) -> dict[str, object]:
 
 
 def render_csv(result: Result) -> str:
+    """Render every package row as CSV."""
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator='\n')
     writer.writerow(
@@ -611,6 +620,7 @@ def _md_cell(text: str) -> str:
 
 
 def render_markdown(result: Result, notes: list[str]) -> str:
+    """Render the result as a Markdown report, with ``notes`` listed at the end."""
     rows = result.rows
     lines = [
         '# Dependency licence gate',

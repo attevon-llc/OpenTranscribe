@@ -149,6 +149,13 @@ def require_local_node_modules(frontend: Path) -> None:
 def run_knip(frontend: Path, *, production: bool = False, sync: bool = True) -> str:
     # ``production`` runs knip with the test-exclusion config; the default is the full-tree run.
     # Generates the route types knip's config resolution needs.
+    """Run knip over the frontend and return its report.
+
+    Args:
+        frontend: Frontend directory.
+        production: Analyse only production entry points.
+        sync: Run ``svelte-kit sync`` first so generated types exist.
+    """
     require_local_node_modules(frontend)
     if sync:
         result = _run(['npx', '--no-install', 'svelte-kit', 'sync'], frontend)
@@ -183,6 +190,7 @@ def run_knip(frontend: Path, *, production: bool = False, sync: bool = True) -> 
 
 
 def run_madge(frontend: Path) -> str:
+    """Run the frontend import-cycle check and return its combined output."""
     proc = _run(['npm', 'run', 'cycles'], frontend)
     return proc.stdout + proc.stderr
 
@@ -240,6 +248,7 @@ def _run_production(args: argparse.Namespace, frontend: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check knip and cycle findings against the baseline."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--root', type=Path, default=None, help='repo root (default: auto)')
     parser.add_argument('--baseline', type=Path, default=None, help='knip baseline')

@@ -156,6 +156,7 @@ def _targets(files: list[str], root: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check stylelint findings against the baseline; return non-zero on regression."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('files', nargs='*', help='lint only these repo-relative paths')
     parser.add_argument('--root', type=Path, default=None, help='repo root (default: auto-detect)')

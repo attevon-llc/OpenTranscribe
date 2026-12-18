@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Score an engine's words against a reference: WER, cpWER, WSER and word timing (issue #880).
+r"""Score an engine's words against a reference: WER, cpWER, WSER and word timing (issue #880).
 
 CPU only, no model, no network: it reads ``ot-parity-hyp/v1`` hypotheses and ``ot-parity-ref/v1``
 references and writes one ``ot-parity-score/v1`` file (see ``scripts/bench/parity/report.py`` for the
 metric names and units). Same inputs give byte-identical output.
 
-    python3 scripts/bench/score_asr_parity.py --hyp HYP_DIR --ref REF_DIR --out scores_asr.json \\
+    python3 scripts/bench/score_asr_parity.py --hyp HYP_DIR --ref REF_DIR --out scores_asr.json \
         [--recordings ES2004a,ES2004b]
 
 ``--normalizer whisper`` adds ``wer_whisper``: the WER after the Whisper English text normaliser
@@ -50,6 +50,7 @@ def whisper_normalizer(spelling_path: Path) -> Callable[[str], str]:
 def score(
     system: str, pairs: dict[str, tuple[Reference, Hypothesis]], args: Namespace
 ) -> dict[str, Any]:
+    """Score the hypotheses against the references and return the report document."""
     normalise = None
     options: dict[str, Any] = {}
     if args.normalizer == 'whisper':
@@ -96,6 +97,7 @@ def add_args(ap: Any) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the ASR parity scorer and return its exit code."""
     return run(__doc__ or '', argv, score, extra_args=add_args)
 
 

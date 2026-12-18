@@ -91,6 +91,7 @@ def scripts_errors(root: Path) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run mypy over the scripts and compare against the baseline."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--root', type=Path, default=REPO_ROOT)
     parser.add_argument('--baseline', type=Path, default=None)

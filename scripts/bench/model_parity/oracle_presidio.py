@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Presidio oracle: the app's ``AnalyzerEngine`` (spaCy ``en_core_web_sm`` + recognizers), CPU.
+r"""Presidio oracle: the app's ``AnalyzerEngine`` (spaCy ``en_core_web_sm`` + recognizers), CPU.
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_presidio.py \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_presidio.py \
         [--sets pii300,e21,b3,nemo500] [--nlp-sets pii300,b3] [--limit N]
 
 Builds v0.7.0's production analyzer with ``v070_analyzer.build_analyzer(use_gliner=False)``
@@ -33,6 +33,7 @@ import v070_analyzer
 
 
 def nlp_row(artifacts) -> dict:
+    """Return the tokens, offsets, lemmas and stop/punctuation flags of a Presidio NLP artifact."""
     doc = artifacts.tokens
     return {
         'tokens': [t.text for t in doc],
@@ -45,6 +46,7 @@ def nlp_row(artifacts) -> dict:
 
 
 def main() -> int:
+    """Compute the Presidio oracle outputs for the chosen sets and return the exit status."""
     parser = oc.base_parser(__doc__ or '')
     parser.add_argument('--sets', default=','.join(units.ALL_SETS))
     parser.add_argument('--nlp-sets', default='pii300,b3')

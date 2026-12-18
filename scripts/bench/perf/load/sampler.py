@@ -156,6 +156,7 @@ def parse_gpus(raw: str) -> tuple[int, ...]:
 
 
 def parse_pg(text: str) -> list[Row]:
+    """Parse ``pg_stat_activity`` connection counts into sample rows."""
     rows: list[Row] = []
     long_idle = oldest = 0.0
     for line in text.splitlines():
@@ -246,6 +247,7 @@ def parse_pressure(name: str, text: str) -> list[Row]:
 
 
 def parse_loadavg(text: str) -> list[Row]:
+    """Parse ``/proc/loadavg`` text into the 1, 5 and 15 minute load rows."""
     one, five, fifteen = text.split()[:3]
     return [
         ('host', 'loadavg_1m', float(one)),
@@ -268,6 +270,7 @@ def parse_metrics(text: str) -> list[Row]:
 
 
 def parse_queues(text: str) -> list[Row]:
+    """Parse the Redis queue depths, one per queue, into sample rows."""
     values = [line.strip() for line in text.splitlines() if line.strip()]
     if len(values) != len(QUEUES):
         raise ValueError(f'expected {len(QUEUES)} queue depths, got {values!r}')
@@ -298,6 +301,7 @@ def parse_docker_stats(text: str, services: dict[str, str]) -> list[Row]:
 
 
 def parse_nvidia(text: str, gpus: tuple[int, ...]) -> list[Row]:
+    """Parse ``nvidia-smi`` CSV output into rows for the allowed GPUs only."""
     rows: list[Row] = []
     for line in text.splitlines():
         parts = [p.strip() for p in line.split(',')]
@@ -338,6 +342,7 @@ class Sampler:
     """One sweep of every source; a source that fails records an ``error`` row and is skipped."""
 
     def __init__(self, base_url: str, containers: dict[str, str], gpus: tuple[int, ...]) -> None:
+        """Remember the target URL, the containers to sample and the GPUs to record."""
         self.base_url = base_url
         self.containers = containers
         self.gpus = gpus
@@ -377,6 +382,7 @@ class Sampler:
         return self._api_ips, self._capacity
 
     def sources(self) -> dict[str, Callable[[], list[Row]]]:
+        """Return the named sample sources, each a callable producing rows."""
         out: dict[str, Callable[[], list[Row]]] = {
             'pool': lambda: parse_metrics(self._metrics()),
             'container': lambda: parse_docker_stats(
@@ -445,6 +451,7 @@ class Sampler:
         return body.decode()
 
     def sweep(self) -> list[Row]:
+        """Run every source once, recording a failing source as an ``error`` row."""
         rows: list[Row] = []
         for name, source in self.sources().items():
             try:
@@ -455,6 +462,7 @@ class Sampler:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Sample the stack on an interval until the duration ends or a signal arrives."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--fresh', default='', help='the ./opentr.sh --fresh deployment')
     parser.add_argument('--out', required=True, type=Path, help='the run directory')

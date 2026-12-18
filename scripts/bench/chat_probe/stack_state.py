@@ -229,6 +229,7 @@ def snapshot_chat_flags(session: Any, base_url: str, fields: list[str]) -> dict[
 
 
 def active_llm_config(session: Any, base_url: str) -> str | None:
+    """Return the id of the active LLM configuration, or ``None`` when none is set."""
     response = session.get(f'{base_url}/llm-settings', timeout=30)
     response.raise_for_status()
     active = response.json().get('active_configuration_id')

@@ -131,8 +131,11 @@ def allowlisted(proc: Proc) -> str | None:
 
 
 def runs_from_repo(proc: Proc, repo_root: str) -> bool:
-    """True if cwd, exe or command line is inside one of our trees (not merely the repo root:
-    an operator's shell or editor sitting in the checkout is not ours to judge)."""
+    """Return True if cwd, exe or command line is inside one of our trees.
+
+    Not merely the repo root:
+    an operator's shell or editor sitting in the checkout is not ours to judge).
+    """
     haystack = ' '.join([proc.cwd, proc.exe, proc.cmdline])
     return any(f'{repo_root}/{tree}' in haystack for tree in REPO_TREES)
 

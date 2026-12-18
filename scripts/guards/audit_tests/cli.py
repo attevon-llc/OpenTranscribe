@@ -41,6 +41,7 @@ def _memoized_walk(node: ast.AST) -> Iterator[ast.AST]:
 
 
 def install_memoized_walk() -> None:
+    """Replace ``ast.walk`` with a memoized version so detectors share one traversal per node."""
     vars(ast)['walk'] = _memoized_walk
 
 
@@ -49,9 +50,12 @@ def _scan_one(job: tuple[Path, Path]) -> list[Finding]:
 
 
 def scan_tree(paths: list[Path], root: Path) -> list[Finding]:
-    """Findings for ``paths`` in input order. ``OT_AUDIT_WORKERS`` (default min(8, cpus)) caps the
+    """Return the findings for ``paths`` in input order.
+
+    ``OT_AUDIT_WORKERS`` (default min(8, cpus)) caps the
     process pool (``concurrent.futures``); 1 scans serially. ``map`` preserves order, so the
-    output is identical either way."""
+    output is identical either way.
+    """
     workers = int(os.environ.get('OT_AUDIT_WORKERS') or min(8, os.cpu_count() or 1))
     jobs = [(p, root) for p in paths]
     if workers <= 1 or len(jobs) < 2:
@@ -64,6 +68,11 @@ def scan_tree(paths: list[Path], root: Path) -> list[Finding]:
 
 
 def main(description: str) -> int:
+    """Run the test-quality audit over the given paths and return the exit code.
+
+    Args:
+        description: Text shown in ``--help``.
+    """
     ap = argparse.ArgumentParser(
         description=description, formatter_class=argparse.RawDescriptionHelpFormatter
     )

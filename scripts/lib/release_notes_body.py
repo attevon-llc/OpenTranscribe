@@ -56,12 +56,15 @@ _ANCHOR_REF_RE = re.compile(r'\]\(#([A-Za-z0-9_-]+)\)')
 
 @dataclass(frozen=True)
 class Section:
+    """A Markdown section: heading level, title and body."""
+
     level: int
     title: str
     body: str
 
     @property
     def text(self) -> str:
+        """The section rendered back to Markdown, heading included."""
         return f'{"#" * self.level} {self.title}\n{self.body}'
 
 
@@ -198,6 +201,7 @@ def build_body(section: str, changelog_url: str, cap: int = DEFAULT_CAP) -> tupl
 
 
 def main() -> int:
+    """Build the release notes body for a version and print it."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--changelog-url', required=True)
     ap.add_argument('--cap', type=int, default=DEFAULT_CAP)

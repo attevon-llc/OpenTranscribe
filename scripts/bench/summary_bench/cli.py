@@ -30,6 +30,7 @@ SMOKE_SET = 'smoke'
 
 
 def specs_for(args: Namespace) -> tuple[InputSpec, ...]:
+    """Return the input specs of the selected input set."""
     return INPUT_SETS[args.inputs]
 
 
@@ -39,12 +40,14 @@ def lock_dir_for(work_dir: str | Path, input_set: str) -> Path:
 
 
 def lock_path(args: Namespace) -> Path:
+    """Return the lock file path, honouring an explicit ``--lock``."""
     if getattr(args, 'lock', None):
         return Path(args.lock).expanduser()
     return lock_dir_for(args.work_dir, args.inputs)
 
 
 def run_dir_for(args: Namespace) -> Path:
+    """Return the run directory, a timestamped one under the work directory by default."""
     if args.run_dir:
         return Path(args.run_dir).expanduser()
     stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
@@ -88,6 +91,7 @@ def resolve_arms(args: Namespace) -> dict[str, Arm]:
 
 
 def cmd_plan_slices(args: Namespace) -> int:
+    """Choose and lock the slice layout for the selected inputs; needs no LLM."""
     paths = CorpusPaths.under(Path(args.data_dir))
     specs = specs_for(args)
     lock = build_lock(specs, paths)
@@ -121,6 +125,7 @@ def _llm_models(args: Namespace) -> Any:
 
 
 def cmd_run(args: Namespace) -> int:
+    """Run the benchmark matrix, or print the plan with ``--dry-run``."""
     ensure_app_environment()
     specs = specs_for(args)
     arms = resolve_arms(args)
@@ -252,6 +257,7 @@ def quiet_app_loggers() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Dispatch the chosen subcommand and return its exit code."""
     args = build_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if getattr(args, 'verbose', False) else logging.WARNING,

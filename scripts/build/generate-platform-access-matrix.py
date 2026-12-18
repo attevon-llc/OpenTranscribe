@@ -46,6 +46,7 @@ def _generate() -> str:
 
 
 def main() -> int:
+    """Write the platform access matrix doc, or verify it is current in check mode."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--write', action='store_true')

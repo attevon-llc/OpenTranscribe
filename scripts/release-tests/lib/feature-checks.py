@@ -54,8 +54,11 @@ def _is_bool(value: Any) -> bool:
 
 
 def head(db_head: str, derived_head: str, min_rev: str) -> Verdict:
-    """The database sits at the head derived from the migration graph, and that head is not older
-    than the revision that introduced the v0.6.0 columns (a floor, not a pinned head)."""
+    """Check the database sits at the head derived from the migration graph.
+
+    The head must also not be older
+    than the revision that introduced the v0.6.0 columns (a floor, not a pinned head).
+    """
     if not db_head or not derived_head:
         return FAIL, f'empty alembic head (db={db_head!r}, derived={derived_head!r})'
     if db_head != derived_head:
@@ -682,6 +685,7 @@ STDIN_FIRST = {
 
 
 def main(argv: list[str]) -> int:
+    """Run the named feature check against the stack and return its exit code."""
     if len(argv) < 2 or argv[1] not in PREDICATES:
         print(
             f'usage: {argv[0]} PREDICATE [ARGS...]; known: {", ".join(sorted(PREDICATES))}',

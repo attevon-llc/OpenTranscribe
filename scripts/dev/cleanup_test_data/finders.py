@@ -21,6 +21,8 @@ from cleanup_test_data.shapes import (
 
 
 class Candidate(NamedTuple):
+    """A resource that looks like leftover test data, with the owner for reporting."""
+
     resource: str  # "media_file" | "collection" | "tag" | "watch_source" | "speaker_profile"
     #                 | "chat_conversation" | "organization"
     uuid: str
@@ -29,6 +31,12 @@ class Candidate(NamedTuple):
 
 
 def find_media_by_filename(conn: Any, cutoff: int) -> list[Candidate]:
+    """Find media files whose filename matches a registered test shape and is older than the cutoff.
+
+    Args:
+        conn: Open database connection.
+        cutoff: Epoch seconds; newer rows are never candidates.
+    """
     found: list[Candidate] = []
     for spec in MEDIA_FILENAME_SPECS:
         rows = conn.execute(
@@ -107,6 +115,15 @@ def find_media_by_tier_a_owner(
 
 
 def find_named_resources(conn: Any, cutoff: int) -> dict[str, list[Candidate]]:
+    """Find collections, tags and similar resources whose name carries a test prefix.
+
+    Args:
+        conn: Open database connection.
+        cutoff: Epoch seconds; newer rows are never candidates.
+
+    Returns:
+        Candidates grouped by resource kind.
+    """
     results: dict[str, list[Candidate]] = {}
     for resource, (table, column) in NAME_PREFIX_SPECS.items():
         time_col = 'upload_time' if table == 'media_file' else 'created_at'

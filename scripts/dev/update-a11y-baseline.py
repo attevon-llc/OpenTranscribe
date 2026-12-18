@@ -175,6 +175,7 @@ def _resolve_target(args: argparse.Namespace) -> tuple[str, str] | int:
 
 
 def main() -> int:
+    """Recompute the accessibility ratchet baseline and write it."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

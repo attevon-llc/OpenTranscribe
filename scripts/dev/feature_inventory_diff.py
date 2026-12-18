@@ -13,6 +13,8 @@ class AcceptError(ValueError):
 
 @dataclass(frozen=True)
 class Difference:
+    """One inventory change: an entry added, removed or changed between two refs."""
+
     section: str
     key: str
     kind: str  # added | removed | changed
@@ -41,6 +43,7 @@ def load_accept(path: str | Path | None) -> list[tuple[str, str, str]]:
 
 
 def is_accepted(d: Difference, accept: list[tuple[str, str, str]]) -> str | None:
+    """Return the recorded reason when a difference is on the accept list, else None."""
     for section, key, reason in accept:
         if section != d.section:
             continue
@@ -50,6 +53,11 @@ def is_accepted(d: Difference, accept: list[tuple[str, str, str]]) -> str | None
 
 
 def compute_diff(a: dict, b: dict) -> list[Difference]:
+    """Diff two inventories section by section, key by key.
+
+    Returns:
+        One ``Difference`` per added, removed or changed entry.
+    """
     out = []
     for section in sorted(set(a) | set(b)):
         sa, sb = a.get(section), b.get(section)

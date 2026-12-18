@@ -156,6 +156,7 @@ def _include_object(_obj, name: str | None, _type, _reflected, _compare_to) -> b
 
 
 def collect_diffs() -> list:
+    """Compare the model metadata with the migrated database and return Alembic's raw diffs."""
     from alembic.autogenerate import compare_metadata
     from alembic.migration import MigrationContext
 
@@ -185,6 +186,7 @@ def collect_diffs() -> list:
 
 
 def classify(diffs: list) -> dict[str, list[str]]:
+    """Group Alembic diffs by kind (added table, removed column, type change and so on)."""
     grouped: dict[str, list[str]] = defaultdict(list)
     for diff in diffs:
         # Nested diffs arrive as a list of tuples (column-level modifications).
@@ -200,6 +202,7 @@ def classify(diffs: list) -> dict[str, list[str]]:
 
 
 def main() -> int:
+    """Report schema drift and return a non-zero exit code when models and migrations disagree."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--json', action='store_true')
     parser.add_argument(

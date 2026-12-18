@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Promote an image's OCI licence annotation into CycloneDX `metadata.component.licenses`
-(issue #886).
+"""Promote an image's OCI licence annotation into CycloneDX component licences.
+
+Fills `metadata.component.licenses` (issue #886).
 
 WHY THIS EXISTS — three facts, each measured against syft 1.33.0 rather than assumed:
 

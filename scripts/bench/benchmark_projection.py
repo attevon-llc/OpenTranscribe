@@ -229,6 +229,7 @@ def read_benchmark_csv(csv_path: str) -> dict:
 
 
 def main():
+    """Analyse the database and print the reprocessing-time projection."""
     parser = argparse.ArgumentParser(
         description='Database analysis and reprocessing time projection',
         formatter_class=argparse.RawDescriptionHelpFormatter,

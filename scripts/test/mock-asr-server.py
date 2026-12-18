@@ -194,9 +194,12 @@ def _parse_multipart(body: bytes, content_type: str) -> dict[str, bytes]:
 
 
 class Handler(BaseHTTPRequestHandler):
+    """HTTP handler serving canned ASR responses and recording the last request."""
+
     protocol_version = 'HTTP/1.1'
 
     def log_message(self, fmt, *args):  # quieter console
+        """Print request log lines to stdout instead of stderr."""
         print(f'  {self.address_string()} {fmt % args}')
 
     def _json(self, payload: dict, status: int = 200) -> None:
@@ -212,6 +215,7 @@ class Handler(BaseHTTPRequestHandler):
         return f'http://{host}'
 
     def do_GET(self) -> None:
+        """Serve the liveness probe and the recorded-request endpoint."""
         if self.path.rstrip('/') == '/v2/live':
             self._json({'status': 'ok'})
             return
@@ -295,6 +299,7 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self) -> None:
+        """Serve the mock transcription endpoints."""
         length = int(self.headers.get('Content-Length') or 0)
         raw = self.rfile.read(length) if length else b''
 
@@ -369,6 +374,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    """Start the mock ASR server."""
     global CANNED_UTTERANCES
 
     parser = argparse.ArgumentParser(description=__doc__)

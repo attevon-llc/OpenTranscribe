@@ -89,6 +89,7 @@ def _exit_on_fallback(verdict: str, selection) -> None:
 
 
 def main():
+    """Parse arguments and run the progressive parallel transcription benchmark."""
     parser = argparse.ArgumentParser(
         description='Progressive parallel transcription benchmark',
         formatter_class=argparse.RawDescriptionHelpFormatter,

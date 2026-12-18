@@ -8,7 +8,7 @@
 #   "transformers==5.10.4",
 # ]
 # ///
-"""Record CTranslate2's Whisper search on CPU, for ot-whisper's search reference (LN-C3).
+r"""Record CTranslate2's Whisper search on CPU, for ot-whisper's search reference (LN-C3).
 
 The fixture lets ``engine/crates/ot-whisper/tests/ct2_search.rs`` replay CTranslate2 4.8.4 (the
 v0.7.0 baseline's engine) through the Rust reference, without a GPU and without a model.
@@ -25,7 +25,7 @@ hotword prompts, sampling) and every result is recorded.
 
 CPU only (``CUDA_VISIBLE_DEVICES`` is cleared before torch loads); no network; about 10 s.
 
-    backend/venv/bin/python -I scripts/bench/wn_oracle/search_semantics_ct2.py \\
+    backend/venv/bin/python -I scripts/bench/wn_oracle/search_semantics_ct2.py \
         --out engine/crates/ot-whisper/tests/fixtures/ct2_search.json
 
 Exit 0 on success, 2 on bad arguments.
@@ -126,6 +126,7 @@ def build_model(seed: int, scale: float, out_dir: Path) -> Any:
 
 
 def features(batch: int) -> Any:
+    """Return an all-zero encoder output of the given batch size as a CTranslate2 storage view."""
     import ctranslate2
     import numpy as np
 
@@ -197,6 +198,7 @@ def option_grid() -> list[dict[str, Any]]:
 
 
 def run_case(whisper: Any, case: dict[str, Any]) -> dict[str, Any]:
+    """Generate with one search-settings case and record the hypotheses and scores."""
     prompt = PROMPTS[case['prompt']]
     kwargs = {k: v for k, v in case.items() if k != 'prompt'}
     kwargs.setdefault('max_length', len(prompt) + 40 if case['prompt'] == 'hotwords' else 448)
@@ -217,8 +219,11 @@ def run_case(whisper: Any, case: dict[str, Any]) -> dict[str, Any]:
 
 
 def sampled_cases(whisper: Any) -> list[dict[str, Any]]:
-    """Sampled runs: CTranslate2's draws cannot be reproduced, so only the score semantics are
-    checked (scores are untempered log probabilities of the drawn tokens)."""
+    """Run the sampled cases.
+
+    CTranslate2's draws cannot be reproduced, so only the score semantics are checked
+    (scores are untempered log probabilities of the drawn tokens).
+    """
     import ctranslate2
 
     ctranslate2.set_random_seed(1234)
@@ -243,6 +248,7 @@ def sampled_cases(whisper: Any) -> list[dict[str, Any]]:
 
 
 def main() -> int:
+    """Write the CTranslate2 search-semantics fixture JSON and return the exit status."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

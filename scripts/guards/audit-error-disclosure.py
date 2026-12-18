@@ -55,6 +55,8 @@ WIRE_PREFIXES = (
 
 @dataclass(frozen=True)
 class Finding:
+    """One place where raw exception text may reach a client response."""
+
     path: str
     line: int
     scope: str
@@ -136,6 +138,12 @@ def _outermost_functions(tree: ast.AST) -> list[ast.FunctionDef | ast.AsyncFunct
 
 
 def scan_source(source: str, relpath: str) -> list[Finding]:
+    """Scan Python source for error-detail disclosure.
+
+    Args:
+        source: File contents.
+        relpath: Repo-relative path, which decides whether the file is on the wire.
+    """
     tree = ast.parse(source)
     findings: list[Finding] = []
 
@@ -179,6 +187,7 @@ def scan_source(source: str, relpath: str) -> list[Finding]:
 
 
 def scan_file(path: Path, root: Path) -> list[Finding]:
+    """Scan one file, reporting paths relative to ``root``."""
     relpath = path.relative_to(root).as_posix()
     return scan_source(path.read_text(encoding='utf-8'), relpath)
 
@@ -251,6 +260,7 @@ def run_selftest(verbose: bool = True) -> list[str]:
 
 
 def main() -> int:
+    """Scan the tree, or run the self-test, and return a non-zero exit code on findings."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

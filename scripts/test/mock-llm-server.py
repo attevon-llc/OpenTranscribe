@@ -296,9 +296,12 @@ def _reply_text(model: str, messages: list[dict], system_sha256: str) -> str:
 
 
 class Handler(BaseHTTPRequestHandler):
+    """HTTP handler serving scripted OpenAI-style chat responses."""
+
     protocol_version = 'HTTP/1.1'
 
     def log_message(self, fmt, *args):  # quieter console
+        """Print request log lines to stdout instead of stderr."""
         print(f'  {self.address_string()} {fmt % args}')
 
     def _json(self, payload: dict, status: int = 200) -> None:
@@ -311,6 +314,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         # Model discovery — the app lists models for OpenAI-compatible providers.
+        """Serve the model list and request log endpoints."""
         if self.path.rstrip('/').endswith('/models'):
             self._json(
                 {
@@ -327,6 +331,7 @@ class Handler(BaseHTTPRequestHandler):
         self._json({'status': 'ok', 'model': MODEL_ID})
 
     def do_POST(self) -> None:
+        """Serve chat completions according to the selected scenario, plus the request-log reset."""
         length = int(self.headers.get('Content-Length') or 0)
         try:
             body = json.loads(self.rfile.read(length) or b'{}')
@@ -496,6 +501,7 @@ def _exit_when_gone(pid: int, interval: float = 0.5) -> None:
 
 
 def main() -> None:
+    """Start the mock LLM server."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=5199)
     # Loopback by DEFAULT: this server answers every prompt with no

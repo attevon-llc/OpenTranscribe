@@ -208,6 +208,7 @@ def arm_record(knobs: dict[str, Any], fusion) -> dict[str, Any]:
 def run_search_surface(  # a CLI stage, read top to bottom
     args, loaded, user_id: int, client, settings, index_state: dict[str, Any], target
 ) -> int:
+    """Score the search surface against the gold file relevance judgements and return an exit code."""
     from tests.eval.harness import index_reader
     from tests.eval.harness import metrics as metrics_mod
     from tests.eval.harness import report as report_mod

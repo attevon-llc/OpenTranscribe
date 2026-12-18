@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 
 @dataclass
 class VramSample:
+    """One GPU memory and utilisation reading."""
+
     timestamp: float
     used_mb: int
     total_mb: int
@@ -26,6 +28,8 @@ class CpuSample:
 
 @dataclass
 class FileResult:
+    """Timing and stage outcome of one file within a batch."""
+
     uuid: str
     filename: str
     duration_s: float
@@ -40,6 +44,8 @@ class FileResult:
 
 @dataclass
 class BatchResult:
+    """Aggregate result of one batch: wall time, per-file results and resource samples."""
+
     batch_size: int
     wall_start: float = 0.0
     wall_end: float = 0.0

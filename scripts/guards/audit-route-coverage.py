@@ -17,8 +17,7 @@ discredits the number, which is what happened here.
 
 So this resolves string constants, parametrize tables and f-string / ``str.format``
 templates per test file and reconstructs the URLs actually handed to an HTTP client call,
-before matching. It still measures *reference*, not execution — an upper bound on
-"untested" — and says so in its output rather than letting the reader forget.
+before matching. It measures reference, not execution, and says so in its output.
 
 Why the evidence is CALL-scoped, not file-scoped
 ------------------------------------------------
@@ -921,6 +920,7 @@ def _scan_tests() -> tuple[dict[int, list[_Evidence]], int]:
 
 
 def main() -> int:
+    """Audit route test coverage and return a non-zero exit code on new gaps."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--list', action='store_true', help='print every uncovered route')
     ap.add_argument('--json', action='store_true', help='machine-readable output')

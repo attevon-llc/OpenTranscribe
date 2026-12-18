@@ -223,9 +223,16 @@ def query_audit_logs(
         )
         query = {
             "query": {"bool": {"must": must_clauses}} if must_clauses else {"match_all": {}},
-            # Total order: `_id` is unique per event (the sink indexes with the event id), so
-            # equal timestamps cannot split or repeat across a page boundary.
-            "sort": [{"timestamp": {"order": "desc"}}, {"_id": {"order": "desc"}}],
+            # Total order: `event_id` is a keyword copy of the document id (sorting on `_id`
+            # itself needs fielddata, off by default), unique per event, so equal timestamps
+            # cannot split or repeat across a page boundary. Events written before `event_id`
+            # existed have none and sort last within their timestamp: legacy events that share
+            # a millisecond can tie, so a page boundary landing between them may skip or repeat
+            # one. Accepted for pre-upgrade history.
+            "sort": [
+                {"timestamp": {"order": "desc"}},
+                {"event_id": {"order": "desc", "missing": "_last"}},
+            ],
             # The extra row says whether another page exists; `size` may not pass
             # index.max_result_window, which the export's full-cap request would otherwise hit.
             "size": min(limit + 1, _MAX_RESULT_WINDOW),

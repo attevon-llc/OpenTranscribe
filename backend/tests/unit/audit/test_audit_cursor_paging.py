@@ -25,6 +25,10 @@ def test_cursor_round_trips_and_is_url_safe():
     assert decode_cursor(token) == [1700000000000, "evt/+=id"]
 
 
+def test_cursor_after_a_legacy_event_carries_a_null_event_id():
+    assert decode_cursor(encode_cursor([1700000000000, None])) == [1700000000000, None]
+
+
 @pytest.mark.parametrize(
     "token",
     [
@@ -35,6 +39,7 @@ def test_cursor_round_trips_and_is_url_safe():
         _b64(["not-int", "id"]),
         _b64([True, "id"]),
         _b64([1, 5]),
+        _b64([1, ""]),
         _b64([1, "x" * 200]),
         _b64({"a": 1}),
         base64.urlsafe_b64encode(b"\xff\xfe").decode(),
@@ -66,7 +71,10 @@ class _PagingFake:
         rows = rows[: body["size"]]
         return {
             "hits": {
-                "hits": [{"_id": i, "_source": {"timestamp": t}, "sort": [t, i]} for i, t in rows],
+                "hits": [
+                    {"_id": i, "_source": {"timestamp": t, "event_id": i}, "sort": [t, i]}
+                    for i, t in rows
+                ],
                 "total": {"value": len(self.docs)},
             }
         }
@@ -87,7 +95,11 @@ def test_query_body_uses_total_sort_and_no_offset(fake):
     audit_query.query_audit_logs(limit=3)
     body = fake.bodies[0]
     assert "from" not in body
-    assert body["sort"] == [{"timestamp": {"order": "desc"}}, {"_id": {"order": "desc"}}]
+    assert body["sort"] == [
+        {"timestamp": {"order": "desc"}},
+        {"event_id": {"order": "desc", "missing": "_last"}},
+    ]
+    assert all("_id" not in clause for clause in body["sort"])
     assert body["size"] == 4  # one extra row tells whether another page exists
     assert "search_after" not in body
 
@@ -141,3 +153,17 @@ def test_route_pages_by_cursor(client, super_admin_token_headers, fake):
         if cursor is None:
             break
     assert ids == ["e7", "e6", "e5", "e4", "e3", "e2", "e1"]
+
+
+def test_sink_writes_event_id_into_the_source_and_the_mapping_types_it(monkeypatch):
+    from app.auth.audit_sink import AUDIT_PROPERTIES
+    from app.auth.audit_sink import AuditSink
+    from tests.unit.audit_bulk_fakes import FakeBulkOpenSearch
+
+    assert AUDIT_PROPERTIES["event_id"] == {"type": "keyword"}
+    fake = FakeBulkOpenSearch()
+    sink = AuditSink()
+    monkeypatch.setattr(sink, "_get_drain_client", lambda: fake)
+    sink._bulk_create({"evt-1": {"timestamp": "2026-01-01T00:00:00+00:00"}})
+    ((_, source),) = fake.docs.items()
+    assert source["event_id"] == "evt-1"

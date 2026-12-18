@@ -1,4 +1,4 @@
-"""v0.22.0 - Add speaker clustering tables for pre-clustering and batch labeling
+"""v0.22.0 - Add speaker clustering tables for pre-clustering and batch labeling.
 
 Revision ID: v220_add_speaker_clusters
 Revises: v211_add_sharing_constraints_and_indexes
@@ -24,7 +24,6 @@ depends_on = None
 
 def upgrade():
     """Create speaker clustering tables and add FK columns."""
-
     # --- speaker_cluster table ---
     op.execute(
         """

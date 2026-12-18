@@ -210,9 +210,11 @@ DOWNGRADE_SQL = """
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(RENAME_COLUMNS_SQL)
     op.execute(AUTH_TYPE_SWAP_SQL)
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

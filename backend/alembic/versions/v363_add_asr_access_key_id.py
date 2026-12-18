@@ -20,8 +20,10 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute("ALTER TABLE user_asr_settings ADD COLUMN IF NOT EXISTS access_key_id VARCHAR(200)")
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute("ALTER TABLE user_asr_settings DROP COLUMN IF EXISTS access_key_id")

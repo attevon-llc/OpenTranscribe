@@ -116,6 +116,7 @@ def env_asr_is_local() -> bool:
 
 
 def upgrade():
+    """Apply this revision."""
     import sqlalchemy as sa
 
     op.get_bind().execute(sa.text(RESET_SQL), {"env_local": env_asr_is_local()})

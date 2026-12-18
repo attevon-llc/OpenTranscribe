@@ -112,8 +112,10 @@ REVERT_SQL = """
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(RENAME_SQL)
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute(REVERT_SQL)

@@ -1,4 +1,4 @@
-"""v0.29.0 - Add password_reset_token table for self-service password recovery
+"""v0.29.0 - Add password_reset_token table for self-service password recovery.
 
 Revision ID: v290_add_password_reset_tokens
 Revises: v280_add_upload_sessions
@@ -17,6 +17,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("""
         CREATE TABLE IF NOT EXISTS password_reset_token (
             id SERIAL PRIMARY KEY,
@@ -35,4 +36,5 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP TABLE IF EXISTS password_reset_token")

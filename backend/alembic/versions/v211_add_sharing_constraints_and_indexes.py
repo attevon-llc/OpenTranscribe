@@ -15,7 +15,6 @@ depends_on = None
 
 def upgrade():
     """Add CHECK constraints on enum-like columns and missing FK indexes."""
-
     # CHECK constraint on user_group_member.role
     op.execute("""
         DO $$ BEGIN
@@ -80,6 +79,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP INDEX IF EXISTS ix_user_group_member_group_id")
     op.execute("DROP INDEX IF EXISTS ix_user_group_member_user_id")
     op.execute("DROP INDEX IF EXISTS ix_user_group_owner_id")

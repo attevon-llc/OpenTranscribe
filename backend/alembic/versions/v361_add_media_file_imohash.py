@@ -26,6 +26,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(
         """
         DO $$
@@ -43,5 +44,6 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP INDEX IF EXISTS ix_media_file_imohash")
     op.execute("ALTER TABLE media_file DROP COLUMN IF EXISTS imohash")

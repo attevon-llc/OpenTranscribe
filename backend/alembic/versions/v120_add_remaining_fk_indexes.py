@@ -1,4 +1,4 @@
-"""v1.2.0 - Add remaining FK indexes for query performance
+"""v1.2.0 - Add remaining FK indexes for query performance.
 
 Revision ID: v120_add_remaining_fk_indexes
 Revises: v110_add_missing_fk_indexes

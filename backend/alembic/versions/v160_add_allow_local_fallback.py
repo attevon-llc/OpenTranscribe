@@ -1,4 +1,4 @@
-"""v0.16.0 - Add allow_local_fallback column for super admin hybrid auth
+"""v0.16.0 - Add allow_local_fallback column for super admin hybrid auth.
 
 Revision ID: v160_add_allow_local_fallback
 Revises: v150_add_file_retention_settings

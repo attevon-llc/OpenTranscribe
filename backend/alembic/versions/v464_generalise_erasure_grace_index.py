@@ -75,8 +75,10 @@ DROP INDEX IF EXISTS uq_erasure_ledger_open_grace_subject;
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(UPGRADE_SQL)
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

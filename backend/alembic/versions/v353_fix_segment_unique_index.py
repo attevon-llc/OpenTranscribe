@@ -20,6 +20,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("""
         DO $$
         BEGIN
@@ -43,6 +44,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("""
         DROP INDEX IF EXISTS uq_transcript_segment_content;
         ALTER TABLE transcript_segment

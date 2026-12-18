@@ -14,6 +14,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute("""
         DO $$
         BEGIN
@@ -28,4 +29,5 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("ALTER TABLE speaker_cluster DROP COLUMN IF EXISTS suggested_name")

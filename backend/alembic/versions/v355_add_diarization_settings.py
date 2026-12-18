@@ -14,6 +14,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     # Create user_diarization_settings table
     op.execute(
         """
@@ -68,6 +69,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     # Reverse the setting migration: diarization_source=off -> disable_diarization=true
     op.execute(
         """

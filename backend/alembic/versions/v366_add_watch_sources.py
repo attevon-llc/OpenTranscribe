@@ -22,6 +22,7 @@ depends_on = None
 
 
 def upgrade():
+    """Apply this revision."""
     op.execute(
         """
         CREATE TABLE IF NOT EXISTS watch_source (
@@ -196,6 +197,7 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     op.execute("DROP TABLE IF EXISTS watch_source_email")
     op.execute("DROP TABLE IF EXISTS watch_source_file")
     op.execute("DROP TABLE IF EXISTS email_notification_config")

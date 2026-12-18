@@ -1,4 +1,4 @@
-"""v1.1.0 - Add missing FK indexes for comment and transcript_segment
+"""v1.1.0 - Add missing FK indexes for comment and transcript_segment.
 
 Revision ID: v110_add_missing_fk_indexes
 Revises: v100_optimize_query_performance

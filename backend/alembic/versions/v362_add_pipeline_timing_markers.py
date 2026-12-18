@@ -34,6 +34,7 @@ _NEW_COLUMNS: tuple[str, ...] = (
 
 
 def upgrade():
+    """Apply this revision."""
     # Idempotent — each column is guarded by a not-exists check so the
     # migration is safe to re-run against partially-upgraded databases.
     for col in _NEW_COLUMNS:
@@ -54,5 +55,6 @@ def upgrade():
 
 
 def downgrade():
+    """Revert this revision."""
     for col in _NEW_COLUMNS:
         op.execute(f"ALTER TABLE file_pipeline_timing DROP COLUMN IF EXISTS {col}")

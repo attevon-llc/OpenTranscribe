@@ -1,4 +1,4 @@
-"""v0.9.1 - Add suggestion_source column to speaker table
+"""v0.9.1 - Add suggestion_source column to speaker table.
 
 Revision ID: v091_add_speaker_suggestion_source
 Revises: v090_add_error_category

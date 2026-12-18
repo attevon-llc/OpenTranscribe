@@ -246,6 +246,7 @@ def _setting(bind, key: str) -> str | None:
 
 
 def upgrade() -> None:
+    """Apply this revision."""
     op.execute(CREATE_TABLES_SQL)
     bind = op.get_bind()
     has_settings = bind.execute(sa.text("SELECT to_regclass('system_settings')")).scalar()
@@ -259,4 +260,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Revert this revision."""
     op.execute(DOWNGRADE_SQL)

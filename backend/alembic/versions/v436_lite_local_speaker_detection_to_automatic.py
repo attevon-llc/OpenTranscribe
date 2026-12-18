@@ -107,6 +107,7 @@ def statements() -> list[str]:
 
 
 def upgrade():
+    """Apply this revision."""
     for statement in statements():
         op.execute(statement)
 

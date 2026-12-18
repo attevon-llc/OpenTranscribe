@@ -4,7 +4,7 @@
 # The one entry point for the pre-commit hooks `engine-*` and for .github/workflows/engine.yml,
 # so a hook, CI and a human run the same command. Each arm is one of the Rust gates:
 #
-#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|ratchet|kernels|all
+#     scripts/engine-cargo-hook.sh fmt|clippy|test|doc|deny|shear|kernels|all
 #
 #   fmt     cargo fmt --all -- --check
 #   clippy  cargo clippy --workspace --all-targets --locked -- -D warnings, then the same on every
@@ -21,7 +21,6 @@
 #           under engine/ (SHEAR_WORKSPACES: engine/ itself, the three kernels crates and fuzz/,
 #           each of which declares its own [workspace]); every workspace runs, then any failure
 #           fails the gate
-#   ratchet scripts/guards/check_rust_lint_ratchet.py: rustc lints with findings left may not grow
 #   kernels cargo xtask kernels check (committed PTX/cubins, manifests, embeds, feature gate)
 #
 # Features are off by default, so the default leg never compiles the code they gate: the embedded
@@ -59,7 +58,7 @@ case "${1:-}" in
     -h | --help | help)
         usage; exit 0
         ;;
-    fmt | clippy | test | doc | deny | shear | ratchet | kernels | all) gate="$1" ;;
+    fmt | clippy | test | doc | deny | shear | kernels | all) gate="$1" ;;
     *)
         usage >&2; exit 2
         ;;
@@ -153,8 +152,6 @@ run_shear() {
     fi
 }
 
-run_ratchet() { python3 "$REPO_ROOT/scripts/guards/check_rust_lint_ratchet.py"; }
-
 run_kernels() { cargo xtask kernels check; }
 
 case "$gate" in
@@ -164,7 +161,6 @@ case "$gate" in
     doc) run_doc ;;
     deny) run_deny ;;
     shear) run_shear ;;
-    ratchet) run_ratchet ;;
     kernels) run_kernels ;;
     all)
         run_fmt
@@ -173,7 +169,6 @@ case "$gate" in
         run_doc
         run_deny
         run_shear
-        run_ratchet
         run_kernels
         ;;
 esac

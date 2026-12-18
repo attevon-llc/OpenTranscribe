@@ -44,7 +44,10 @@ fn judge32(
 /// # Errors
 ///
 /// A device error, including an sm_75 device (the `nattn` area does not load there).
-pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &NnRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let mut rows = embed_rows(runtime, tolerances)?;
     rows.extend(attention_rows(runtime, tolerances)?);
     rows.extend(glue_rows(runtime, tolerances)?);

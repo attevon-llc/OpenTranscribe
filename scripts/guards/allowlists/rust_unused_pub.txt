@@ -113,6 +113,10 @@ ot-engine-text::tokenize::TokenizeError	1	public-signature: named by the signatu
 ot-engine-vad::endpoint::endpointer::Tick	1	public-signature: named by the signature of `Endpointer::push`; rustc private_interfaces rejects pub(crate)
 ot-engine-vad::frames::VadFrames::is_empty	1	lint-required: clippy::len_without_is_empty requires a pub is_empty beside the pub len other crates call
 ot-engine-vad::silero::device::SileroGpu	1	public-signature: named by the signature of `SileroCuda::model`; rustc private_interfaces rejects pub(crate)
+ot-nn::kernels::Act	1	public-signature: named by the signature of `DebertaScratch<T>` and `DebertaUnfused::launch` (+1 more); rustc private_interfaces rejects pub(crate)
+ot-nn::kernels::lstm::schedule::Schedule	1	public-signature: named by the signature of `BiLstmScratch::schedule`; rustc private_interfaces rejects pub(crate)
+ot-nn::kernels::lstm::schedule::WeightsIn	1	public-signature: named by the signature of `Schedule::weights`; rustc private_interfaces rejects pub(crate)
+ot-nn::reference::lstm_head::HeadRun	1	public-signature: named by the signature of `recurrence_head`; rustc private_interfaces rejects pub(crate)
 ot-pii::gliner::decode::DecodedSpan	1	public-signature: named by the signature of `gliner::decode::decode` and `decode::decode`; rustc private_interfaces rejects pub(crate)
 ot-spacy-nn::arc_eager::Parse	1	public-signature: named by the signature of an allowlisted item of its crate; rustc private_interfaces rejects pub(crate)
 ot-spacy-nn::moves::MoveClass	1	public-signature: named by the signature of an allowlisted item of its crate; rustc private_interfaces rejects pub(crate)

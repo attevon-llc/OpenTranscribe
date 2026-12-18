@@ -24,7 +24,10 @@ const BERT_EPS: f32 = 1e-12;
 /// # Errors
 ///
 /// A device error, including an sm_75 device, where `wattn` does not load.
-pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &NnRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let stream = runtime.stream();
     let mut rows = Vec::new();
     let glue = EncoderGlue::load(runtime)?;

@@ -42,13 +42,14 @@ impl State {
 
     /// `h` then `c`: the kernel's `state_in` and `state_out` layout.
     #[must_use]
-    pub fn to_words(&self) -> Vec<f32> {
+    pub(crate) fn to_words(&self) -> Vec<f32> {
         self.h.iter().chain(&self.c).copied().collect()
     }
 
     /// The state from the kernel's layout (`h` then `c`).
+    #[cfg(test)]
     #[must_use]
-    pub fn from_words(words: &[f32]) -> Self {
+    pub(crate) fn from_words(words: &[f32]) -> Self {
         let (h, c) = words.split_at(words.len() / 2);
         Self {
             h: h.to_vec(),

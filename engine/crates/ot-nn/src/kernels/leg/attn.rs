@@ -24,7 +24,10 @@ fn cases() -> Vec<(usize, usize, usize, usize, Vec<u32>)> {
 /// # Errors
 ///
 /// A device error, including an sm_75 device, where the area does not load.
-pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &NnRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let stream = runtime.stream();
     let mut rows = Vec::new();
     for (index, (batch, seq, d, head_dim, lens)) in cases().into_iter().enumerate() {

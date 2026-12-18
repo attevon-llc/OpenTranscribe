@@ -83,7 +83,7 @@ pub fn channel_stats(x: &[f32], shape: ChannelNorm, g: usize, c: usize) -> (f64,
 
 /// [`channel_stats`] over the first `valid` frames of the item only (the rest is padding).
 #[must_use]
-pub fn channel_stats_over(
+pub(crate) fn channel_stats_over(
     x: &[f32],
     shape: ChannelNorm,
     g: usize,

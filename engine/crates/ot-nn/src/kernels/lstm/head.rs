@@ -27,7 +27,7 @@ pub(super) const RECURRENCE_HEAD: &str = "nlstm_recurrence_head";
 /// Dynamic shared memory of one block at `hidden`: its `16 × hidden` recurrent weights, the two
 /// rows of the hidden tile and the `2 × 16` recurrent sums, FP32.
 #[must_use]
-pub const fn head_shared_bytes(hidden: usize) -> usize {
+pub(crate) const fn head_shared_bytes(hidden: usize) -> usize {
     4 * (4 * UNITS * hidden + 2 * hidden + 2 * 4 * UNITS)
 }
 
@@ -63,12 +63,6 @@ impl HeadWeights {
             head: stream.clone_htod(head)?,
             head_bias,
         })
-    }
-
-    /// The hidden width.
-    #[must_use]
-    pub fn hidden(&self) -> usize {
-        self.hidden
     }
 }
 

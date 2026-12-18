@@ -13,7 +13,10 @@ use crate::reference::head::{sigmoid, softmax};
 /// # Errors
 ///
 /// A device error.
-pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &NnRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let stream = runtime.stream();
     let kernels = HeadKernels::load(runtime)?;
     let mut rows = Vec::new();

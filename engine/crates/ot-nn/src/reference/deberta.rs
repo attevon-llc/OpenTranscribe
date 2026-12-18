@@ -14,7 +14,7 @@
 //! first gather is c2p (`c2p_pos = clamp(relative_pos + att_span)`) and the second p2c, which
 //! `transformers` gathers at `c'(i, j) = clamp(-r(j, i) + span)` from the key's row and then
 //! transposes. `r` is odd, so `c'(i, j) = c(i, j)` and the kernel reads one index table
-//! ([`RelPositions::index_table`]); [`p2c_index`] keeps the literal form and a test proves the
+//! ([`RelPositions::index_table`]); `p2c_index` keeps the literal form and a test proves the
 //! two equal. The mask is the outer product of the key mask with itself
 //! (`DebertaV2Encoder.get_attention_mask`), filled with `finfo.min` before the softmax: a padded
 //! query row therefore attends uniformly to every position, which the kernel reproduces.
@@ -77,14 +77,14 @@ impl RelPositions {
 
     /// The c2p row index of `rel = query - key`: `clamp(bucket(rel) + span, 0, 2·span - 1)`.
     #[must_use]
-    pub fn index(self, rel: i64) -> u32 {
+    pub(crate) fn index(self, rel: i64) -> u32 {
         let span = self.span() as i64;
         // The clamp keeps it in 0..2·span, which a u32 holds for every model.
         (self.bucket(rel) + span).clamp(0, 2 * span - 1) as u32
     }
 
     /// The kernel's index table for `seq` positions: entry `i - j + seq - 1` is
-    /// [`Self::index`] of `i - j` (`2·seq - 1` entries).
+    /// `Self::index` of `i - j` (`2·seq - 1` entries).
     #[must_use]
     pub fn index_table(self, seq: usize) -> Vec<u32> {
         let last = seq as i64 - 1;
@@ -94,8 +94,9 @@ impl RelPositions {
 
 /// The p2c row index of query `i`, key `j` as `transformers` forms it: the key's row of
 /// `k · pqᵀ` gathered at `clamp(-r(j, i) + span)`, then transposed.
+#[cfg(test)]
 #[must_use]
-pub fn p2c_index(positions: RelPositions, query: usize, key: usize) -> u32 {
+pub(crate) fn p2c_index(positions: RelPositions, query: usize, key: usize) -> u32 {
     let span = positions.span() as i64;
     let rel = key as i64 - query as i64;
     (-positions.bucket(rel) + span).clamp(0, 2 * span - 1) as u32
@@ -201,7 +202,7 @@ pub struct DebertaAttention {
 impl DebertaAttention {
     /// The scores' shape of this call.
     #[must_use]
-    pub fn scores(self) -> RelScores {
+    pub(crate) fn scores(self) -> RelScores {
         RelScores {
             batch: self.batch,
             heads: self.d / self.head_dim,
@@ -219,7 +220,7 @@ impl DebertaAttention {
 ///
 /// When `qkv` is not `[batch · seq, 3d]` or `pos_q` / `pos_k` are not `[2·span, d]`.
 #[must_use]
-pub fn terms(
+pub(crate) fn terms(
     qkv: &[f32],
     (pos_q, pos_k): (&[f32], &[f32]),
     shape: DebertaAttention,
@@ -264,11 +265,11 @@ pub fn terms(
 /// The disentangled attention of `qkv` (`[batch · seq, 3d]`, Q then K then V) with the
 /// projected relative embeddings `pos_q = query_proj(rel)` and `pos_k = key_proj(rel)`
 /// (`[2·span, d]`), as `[batch · seq, d]` (the context before the output projection): the
-/// [`terms`], the [`probabilities`] and `P · V` in `f64`, rounded to `f32`.
+/// `terms`, the [`probabilities`] and `P · V` in `f64`, rounded to `f32`.
 ///
 /// # Panics
 ///
-/// As [`terms`].
+/// As `terms`.
 #[must_use]
 pub fn attention(
     qkv: &[f32],

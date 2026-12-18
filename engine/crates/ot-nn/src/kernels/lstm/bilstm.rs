@@ -120,7 +120,7 @@ impl BiLstm {
     ///
     /// # Errors
     ///
-    /// [`LstmRecurrence::load`]'s; cudakit's error when cuBLASLt cannot be loaded; the driver's
+    /// `LstmRecurrence::load`'s; cudakit's error when cuBLASLt cannot be loaded; the driver's
     /// when the stream cannot be created.
     pub fn load(runtime: &NnRuntime) -> Result<Self, Error> {
         runtime.gpu().prepare(Library::CublasLt)?;
@@ -135,7 +135,7 @@ impl BiLstm {
     ///
     /// # Errors
     ///
-    /// [`LstmRecurrence::schedule`]'s; the driver's allocation error.
+    /// `LstmRecurrence::schedule`'s; the driver's allocation error.
     pub fn scratch(&self, runtime: &NnRuntime, shape: LstmShape) -> Result<BiLstmScratch, Error> {
         self.scratch_with(runtime, shape, &WeightsIn::ORDER)
     }
@@ -146,7 +146,7 @@ impl BiLstm {
     /// # Errors
     ///
     /// As [`Self::scratch`].
-    pub fn scratch_with(
+    pub(crate) fn scratch_with(
         &self,
         runtime: &NnRuntime,
         shape: LstmShape,

@@ -44,7 +44,7 @@ impl<T: Act> DebertaScratch<T> {
     /// # Errors
     ///
     /// The driver's allocation error.
-    pub fn new(stream: &Arc<CudaStream>, shape: DebertaAttention) -> Result<Self, Error> {
+    pub(crate) fn new(stream: &Arc<CudaStream>, shape: DebertaAttention) -> Result<Self, Error> {
         Self::with_capacity(stream, DebertaScratch::needs(shape), shape)
     }
 
@@ -86,19 +86,6 @@ impl<T: Act> DebertaScratch<T> {
         self.shape = shape;
         Ok(())
     }
-
-    /// The call shape these buffers are for.
-    #[must_use]
-    pub fn shape(&self) -> DebertaAttention {
-        self.shape
-    }
-
-    /// The probabilities of the last call, `[batch][heads][seq][row_stride(seq)]`; for the
-    /// kernel leg.
-    #[must_use]
-    pub fn probs(&self) -> &CudaSlice<T> {
-        &self.probs
-    }
 }
 
 /// [`Error::BufferLength`] when `need` exceeds `held`.
@@ -131,7 +118,7 @@ pub struct DebertaInputs<'a, 'b, T = u16> {
 }
 
 /// The unfused disentangled attention: four strided-batched products a launch order step
-/// (module `strided`) around [`DebertaRel`].
+/// (module `strided`) around `DebertaRel`.
 #[derive(Debug)]
 pub struct DebertaUnfused {
     rel: DebertaRel,
@@ -142,7 +129,7 @@ impl DebertaUnfused {
     ///
     /// # Errors
     ///
-    /// As [`DebertaRel::load`]; cudakit's error when cuBLAS cannot be loaded.
+    /// As `DebertaRel::load`; cudakit's error when cuBLAS cannot be loaded.
     pub fn load(runtime: &NnRuntime) -> Result<Self, Error> {
         runtime.gpu().prepare(Library::Cublas)?;
         Ok(Self {
@@ -157,7 +144,7 @@ impl DebertaUnfused {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a buffer that does not match the shape; cuBLAS's error;
-    /// [`DebertaRel::launch`]'s.
+    /// `DebertaRel::launch`'s.
     pub fn launch<T: Act>(
         &self,
         runtime: &NnRuntime,

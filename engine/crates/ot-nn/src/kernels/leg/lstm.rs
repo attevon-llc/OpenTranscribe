@@ -105,7 +105,10 @@ fn describe(scratch: &BiLstmScratch, lens: &[u32]) -> String {
 /// # Errors
 ///
 /// A device error.
-pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &NnRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let stream = runtime.stream();
     let layer = BiLstm::load(runtime)?;
     let mut rows = Vec::new();

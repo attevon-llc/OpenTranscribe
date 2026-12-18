@@ -8,7 +8,7 @@ use ot_whisper::kernels::launch::{elements, u32_of};
 use super::{NnKernels, NnRuntime};
 
 /// The `nhead` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[SIGMOID, SOFTMAX];
+pub(crate) const ENTRIES: &[&str] = &[SIGMOID, SOFTMAX];
 
 const SIGMOID: &str = "nhead_sigmoid";
 const SOFTMAX: &str = "nhead_softmax";

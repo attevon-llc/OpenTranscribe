@@ -103,7 +103,7 @@ impl CardRules {
 ///
 /// A failed driver or NVML call, or [`GpuError::UnverifiableDevice`] when NVML does not know
 /// the card CUDA reports.
-pub fn card_facts(
+pub(crate) fn card_facts(
     ordinal: u32,
     cuda: &dyn CudaIdentity,
     nvml: Option<&dyn NvmlSource>,

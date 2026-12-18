@@ -10,6 +10,7 @@ use ot_engine_proto::v1 as pb;
 use ot_engine_vad::VadFrames;
 
 use super::{Recogniser, Run, Served, Transcript, Verdict, family, identify_with, plan_whole};
+#[cfg(any(test, feature = "whisper-cpu", feature = "native-whisper"))]
 use crate::asr::hot_list::HotList;
 
 /// A loaded on-demand Whisper model.
@@ -30,8 +31,9 @@ impl std::fmt::Debug for WhisperModel {
 impl WhisperModel {
     /// A loaded model, the language identification it runs, and the provenance it is reported
     /// under.
+    #[cfg(any(test, feature = "whisper-cpu", feature = "native-whisper"))]
     #[must_use]
-    pub fn new(
+    pub(crate) fn new(
         backend: Arc<dyn AsrBackend>,
         lid: Arc<dyn LanguageIdentifier>,
         served: Served,
@@ -52,16 +54,18 @@ impl WhisperModel {
 
 impl Recogniser {
     /// Adds the on-demand Whisper models.
+    #[cfg(any(test, feature = "whisper-cpu", feature = "native-whisper"))]
     #[must_use]
-    pub fn with_on_demand(mut self, models: Vec<WhisperModel>) -> Self {
+    pub(crate) fn with_on_demand(mut self, models: Vec<WhisperModel>) -> Self {
         self.on_demand = Arc::new(HotList::new(models));
         self
     }
 
     /// The on-demand Whisper models, which an install from the admin surface appends to while
     /// the engine runs (`asr::activate`).
+    #[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
     #[must_use]
-    pub fn on_demand_models(&self) -> Arc<HotList<WhisperModel>> {
+    pub(crate) fn on_demand_models(&self) -> Arc<HotList<WhisperModel>> {
         Arc::clone(&self.on_demand)
     }
 

@@ -6,27 +6,39 @@
 //! `embed.gender` nor `jobs.gender` is advertised), with the reason logged. A verified set that
 //! fails to load is a fault and is returned as one.
 
+#[cfg(any(test, feature = "diar-backend"))]
 use std::path::Path;
+#[cfg(any(test, feature = "diar-backend"))]
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "diar-backend"))]
 use ot_cpu::Compute;
+#[cfg(any(test, feature = "diar-backend"))]
 use ot_engine_config::{EngineConfig, SpeakrsMode};
+#[cfg(any(test, feature = "diar-backend"))]
 use ot_engine_diar::SpeakerGender;
+#[cfg(any(test, feature = "diar-backend"))]
 use ot_engine_diar::gender_model::{
     GenderDevice, GenderProvenance, leased_bytes, load_speaker_gender,
 };
+#[cfg(any(test, feature = "diar-backend"))]
 use ot_engine_gpu::{Governor, Lease, ModelId, Residency};
 
+#[cfg(any(test, feature = "diar-backend"))]
 use crate::diar::GENDER_MODEL_ID;
+#[cfg(any(test, feature = "diar-backend"))]
 use crate::models::manifest::Manifest;
+#[cfg(any(test, feature = "diar-backend"))]
 use crate::models::provision::{self, GENDER_SET, State};
 
+#[cfg(any(test, feature = "diar-backend"))]
 const MIB: u64 = 1 << 20;
 
 /// Where the model runs: where speakrs runs, the CPU (on the engine's one CPU pool, `cpu_pool`)
 /// or the card the process sees as ordinal 0.
+#[cfg(any(test, feature = "diar-backend"))]
 #[must_use]
-pub fn device(mode: SpeakrsMode, cpu_pool: &Arc<Compute>) -> GenderDevice {
+pub(crate) fn device(mode: SpeakrsMode, cpu_pool: &Arc<Compute>) -> GenderDevice {
     match mode {
         SpeakrsMode::Cpu => GenderDevice::Cpu {
             compute: Arc::clone(cpu_pool),
@@ -38,6 +50,7 @@ pub fn device(mode: SpeakrsMode, cpu_pool: &Arc<Compute>) -> GenderDevice {
 /// The card memory the model leases before it loads: `[models.gender.vram]`, as two leases
 /// (weights, then workspace) from `governor`, when it runs on the card; nothing on the CPU or
 /// without a ledger. A set whose shapes need more than the rows hold is refused, naming both.
+#[cfg(any(test, feature = "diar-backend"))]
 fn leases(
     dir: &Path,
     provenance: &GenderProvenance,
@@ -80,7 +93,8 @@ fn leases(
 /// # Errors
 ///
 /// The reason a verified set could not be loaded, or the ledger refused the lease.
-pub fn load_from_config(
+#[cfg(any(test, feature = "diar-backend"))]
+pub(crate) fn load_from_config(
     cfg: &EngineConfig,
     cpu_pool: &Arc<Compute>,
     governor: Option<&dyn Governor>,

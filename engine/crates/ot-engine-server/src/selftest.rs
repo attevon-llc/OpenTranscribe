@@ -26,7 +26,7 @@ impl std::fmt::Debug for SelftestCtx<'_> {
 }
 
 /// One self-test.
-pub struct Case {
+pub(crate) struct Case {
     /// Stable name (`ot-engine selftest <name>` runs only this one).
     pub name: &'static str,
     /// What it checks, for `--list`.
@@ -64,7 +64,7 @@ fn metrics_render(_ctx: &SelftestCtx<'_>) -> Result<(), String> {
 }
 
 /// Every self-test, in run order.
-pub const CASES: &[Case] = &[
+pub(crate) const CASES: &[Case] = &[
     Case {
         name: "config-resolved",
         about: "the effective configuration has no value pending an M0 row",

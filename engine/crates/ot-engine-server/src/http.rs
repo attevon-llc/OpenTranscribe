@@ -254,7 +254,7 @@ pub(crate) fn router(
 /// # Errors
 ///
 /// An I/O error from the listener.
-pub async fn serve(
+pub(crate) async fn serve(
     listener: TcpListener,
     router: Router,
     stop: impl Future<Output = ()> + Send + 'static,

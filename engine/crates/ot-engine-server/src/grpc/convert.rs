@@ -78,7 +78,7 @@ pub(crate) fn job_spec(req: &pb::SubmitRequest) -> Result<JobSpec, EngineError> 
 
 /// The coarse progress stage the thin task maps onto `TranscriptionStage`.
 #[must_use]
-pub const fn progress_stage(stage: StageName) -> pb::ProgressStage {
+pub(crate) const fn progress_stage(stage: StageName) -> pb::ProgressStage {
     match stage {
         StageName::Queue | StageName::Fetch => pb::ProgressStage::Fetch,
         StageName::Decode | StageName::Vad => pb::ProgressStage::Decode,
@@ -119,7 +119,7 @@ fn event(kind: pb::job_event::Kind) -> pb::JobEvent {
 /// A result as one `result` event, or as ordered `result_chunk` events when its encoding is
 /// larger than `chunk_bytes` (versioning rule 5).
 #[must_use]
-pub fn result_events(result: &pb::JobResult, chunk_bytes: usize) -> Vec<pb::JobEvent> {
+pub(crate) fn result_events(result: &pb::JobResult, chunk_bytes: usize) -> Vec<pb::JobEvent> {
     if result.encoded_len() <= chunk_bytes {
         return vec![event(pb::job_event::Kind::Result(Box::new(result.clone())))];
     }
@@ -141,7 +141,7 @@ pub fn result_events(result: &pb::JobResult, chunk_bytes: usize) -> Vec<pb::JobE
 
 /// One core event as the wire events it becomes.
 #[must_use]
-pub fn wire_events(
+pub(crate) fn wire_events(
     ev: &JobEvent<pb::JobResult>,
     chunk_bytes: usize,
     state: &ReadyState,

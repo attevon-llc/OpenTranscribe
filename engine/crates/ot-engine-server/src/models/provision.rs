@@ -376,7 +376,8 @@ pub(crate) fn file_matches(path: &Path, expected_size: u64, expected_sha: &str) 
 /// The model set the engine's `models.speakrs-community1.dir` points at.
 pub(crate) const SERVED_SET: &str = "diar";
 /// The model set the engine's `models.gender.dir` points at.
-pub const GENDER_SET: &str = "gender";
+#[cfg(all(feature = "gender", any(test, feature = "diar-backend")))]
+pub(crate) const GENDER_SET: &str = "gender";
 
 /// The state the serving process reports at start for the directory configured under `key`
 /// for model set `set_name`.

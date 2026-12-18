@@ -9,7 +9,9 @@
 use std::collections::HashMap;
 
 use crate::Error;
-use crate::unicode::tables::{SYMBOL_NAMES, SYMBOLS_BY_NAME};
+#[cfg(test)]
+use crate::unicode::tables::SYMBOL_NAMES;
+use crate::unicode::tables::SYMBOLS_BY_NAME;
 
 /// The seed spaCy passes to MurmurHash64A for every string (`hash_utf8`).
 pub(crate) const HASH_SEED: u64 = 1;
@@ -39,7 +41,8 @@ pub fn string_id(s: &str) -> u64 {
 }
 
 /// The symbol name of a reserved id below the table length.
-pub fn symbol_name(id: u64) -> Option<&'static str> {
+#[cfg(test)]
+pub(crate) fn symbol_name(id: u64) -> Option<&'static str> {
     usize::try_from(id)
         .ok()
         .and_then(|i| SYMBOL_NAMES.get(i))

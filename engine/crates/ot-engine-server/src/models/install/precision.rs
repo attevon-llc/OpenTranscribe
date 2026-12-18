@@ -44,7 +44,7 @@ impl Installer {
     /// The precisions this engine can serve `set` at, the default first: none for a set that is
     /// not a native Whisper set, else the lane's (`Lane::precisions`).
     #[must_use]
-    pub fn precisions(&self, set: &str) -> Vec<Precision> {
+    pub(crate) fn precisions(&self, set: &str) -> Vec<Precision> {
         if set.ends_with(NATIVE_SUFFIX) {
             self.lane.precisions()
         } else {
@@ -57,7 +57,7 @@ impl Installer {
     /// the recorded choice or the default (the slot's model: `native.weights`; any other: FP16);
     /// FP32 on the CPU lane. `None` for a set that is not a native Whisper set.
     #[must_use]
-    pub fn precision(&self, set: &str) -> Option<Precision> {
+    pub(crate) fn precision(&self, set: &str) -> Option<Precision> {
         let model = set.strip_suffix(NATIVE_SUFFIX)?;
         if self.lane == Lane::Cpu {
             return Some(Precision::Fp32);
@@ -81,7 +81,7 @@ impl Installer {
     /// Whether the chosen precision of `set` is not the one the running engine serves: it waits
     /// for a restart or a reload, or its loader fell back to the default.
     #[must_use]
-    pub fn precision_pending(&self, set: &str) -> bool {
+    pub(crate) fn precision_pending(&self, set: &str) -> bool {
         let Some(model) = set.strip_suffix(NATIVE_SUFFIX) else {
             return false;
         };
@@ -102,7 +102,7 @@ impl Installer {
     ///
     /// [`Refused`]: an unknown set, a set not installed, a precision this engine or set does not
     /// serve (or a lane with nothing to choose), or another install or removal running.
-    pub fn start_precision(
+    pub(crate) fn start_precision(
         self: &Arc<Self>,
         set: &str,
         wanted: Precision,

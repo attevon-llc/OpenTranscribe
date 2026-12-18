@@ -34,7 +34,9 @@ use load::load_from_config;
 pub(crate) use recognise::{Accepted, Decoding, LidSettings, Transcript};
 pub use recognise::{ParakeetModel, Recogniser, Served, WhisperModel};
 pub(crate) use vad::EarlyScan;
-pub use vad::{SileroDevice, SileroFile, VadPool, VadSource};
+#[cfg(any(feature = "whisper-cpu", feature = "native-whisper"))]
+pub(crate) use vad::{SileroDevice, SileroFile};
+pub use vad::{VadPool, VadSource};
 
 use crate::align::{ALIGN_FEATURE, Alignment};
 use crate::diar::PipelineSizes;

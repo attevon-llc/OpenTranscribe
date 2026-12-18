@@ -305,7 +305,7 @@ impl InvariantPlans {
 
     /// Plans built so far.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         lock(&self.state).plans.len()
     }
 

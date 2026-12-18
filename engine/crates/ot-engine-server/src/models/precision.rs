@@ -20,7 +20,7 @@ use super::ModelsError;
 
 /// A precision a native Whisper model can be served at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Precision {
+pub(crate) enum Precision {
     /// FP32 arithmetic: the CPU lane (from the FP16 export). The CUDA kernels have no FP32 path.
     Fp32,
     /// FP16 weights and operands: the CUDA lane's default.
@@ -32,7 +32,7 @@ pub enum Precision {
 impl Precision {
     /// The `native.weights` storage that serves it on the CUDA lane; `None` for FP32.
     #[must_use]
-    pub const fn weights(self) -> Option<NativeWeights> {
+    pub(crate) const fn weights(self) -> Option<NativeWeights> {
         match self {
             Self::Fp32 => None,
             Self::Fp16 => Some(NativeWeights::F16),
@@ -42,7 +42,7 @@ impl Precision {
 
     /// The precision a CUDA model stored as `weights` is served at.
     #[must_use]
-    pub const fn of(weights: NativeWeights) -> Self {
+    pub(crate) const fn of(weights: NativeWeights) -> Self {
         match weights {
             NativeWeights::F16 => Self::Fp16,
             NativeWeights::I8 => Self::Int8,
@@ -83,7 +83,8 @@ pub struct StartedAt(Arc<Mutex<BTreeMap<String, NativeWeights>>>);
 
 impl StartedAt {
     /// `model` was started at `weights`.
-    pub fn note(&self, model: &str, weights: NativeWeights) {
+    #[cfg(any(test, feature = "whisper-cpu", feature = "native-whisper"))]
+    pub(crate) fn note(&self, model: &str, weights: NativeWeights) {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -92,7 +93,7 @@ impl StartedAt {
 
     /// The storage `model` was last started at, `None` when it has not been started.
     #[must_use]
-    pub fn get(&self, model: &str) -> Option<NativeWeights> {
+    pub(crate) fn get(&self, model: &str) -> Option<NativeWeights> {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -164,7 +165,7 @@ fn write(root: &Path, models: BTreeMap<String, NativeWeights>) -> Result<(), Mod
 /// # Errors
 ///
 /// The record cannot be written (an I/O error).
-pub fn record(root: &Path, model: &str, weights: NativeWeights) -> Result<(), ModelsError> {
+pub(crate) fn record(root: &Path, model: &str, weights: NativeWeights) -> Result<(), ModelsError> {
     let mut models = read(root);
     models.insert(model.to_owned(), weights);
     write(root, models)

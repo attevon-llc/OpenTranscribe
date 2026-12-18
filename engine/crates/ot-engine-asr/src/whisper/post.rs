@@ -21,20 +21,27 @@
 //! segment's end with [`crate::calibration::MIN_WORD_S`] each, and no word starts before the one
 //! before it.
 
+#[cfg(any(test, feature = "native"))]
 use crate::calibration::MIN_WORD_S;
+#[cfg(any(test, feature = "native"))]
 use crate::types::{Segment, Word};
+#[cfg(any(test, feature = "native"))]
 use crate::whisper::py_strip;
 
 /// `MAX_WORD_DURATION`: the longest a word may last, seconds.
+#[cfg(any(test, feature = "native"))]
 pub(crate) const MAX_WORD_DURATION_S: f64 = 5.0;
 
 /// `_LOW_CONFIDENCE_THRESHOLD`: words below this probability are re-timed.
+#[cfg(any(test, feature = "native"))]
 pub(crate) const LOW_CONFIDENCE: f64 = 0.3;
 
 /// The shortest word v0.7.0 makes, seconds.
+#[cfg(any(test, feature = "native"))]
 const MIN_V070_WORD_S: f64 = 0.01;
 
 /// `_collect_segments` over segments already on the file's timeline.
+#[cfg(any(test, feature = "native"))]
 #[must_use]
 pub(crate) fn collect_segments(segments: Vec<Segment>, audio_duration_s: f64) -> Vec<Segment> {
     segments
@@ -75,6 +82,7 @@ pub(crate) fn collect_segments(segments: Vec<Segment>, audio_duration_s: f64) ->
 /// The engine's word rule over v0.7.0's result: a word left starting past the segment end (it
 /// ran past the audio, which clamps the segment) starts at the segment end, no word starts
 /// before the word before it, and a word without length keeps [`MIN_WORD_S`].
+#[cfg(any(test, feature = "native"))]
 fn keep_in_order(words: &mut [Word], seg_end: f64) {
     let mut previous = f64::NEG_INFINITY;
     for w in words {
@@ -88,6 +96,7 @@ fn keep_in_order(words: &mut [Word], seg_end: f64) {
 
 /// `_validate_word_timestamps`: durations capped at 5 s, then each word starts at or after the
 /// previous word's end.
+#[cfg(any(test, feature = "native"))]
 pub(crate) fn validate_word_timestamps(words: &mut [Word], seg_end: f64) {
     for i in 0..words.len() {
         if words[i].end_s - words[i].start_s > MAX_WORD_DURATION_S {
@@ -109,6 +118,7 @@ pub(crate) fn validate_word_timestamps(words: &mut [Word], seg_end: f64) {
     clippy::cast_precision_loss,
     reason = "a run is a handful of words in one segment"
 )]
+#[cfg(any(test, feature = "native"))]
 pub(crate) fn interpolate_low_confidence_words(words: &mut [Word], seg_start: f64, seg_end: f64) {
     let n = words.len();
     let low = |w: &Word| f64::from(w.probability) < LOW_CONFIDENCE;

@@ -93,7 +93,7 @@ impl MirrorError {
 /// # Errors
 ///
 /// [`MirrorError::Store`] when a credential file cannot be read or the client cannot be built.
-pub fn store(cfg: &MirrorConfig) -> Result<Arc<dyn ObjectStore>, MirrorError> {
+pub(crate) fn store(cfg: &MirrorConfig) -> Result<Arc<dyn ObjectStore>, MirrorError> {
     s3_store(&S3Config {
         endpoint: cfg.endpoint.clone(),
         bucket: cfg.bucket.clone(),

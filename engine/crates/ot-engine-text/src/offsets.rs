@@ -6,6 +6,7 @@
 //! engine. The tokenizer does not need it: `tokenizers` reports code point offsets itself
 //! (`Tokenizer::encode_batch_char_offsets`).
 
+#[cfg(any(test, feature = "test-fakes"))]
 use std::ops::Range;
 
 /// The byte offset of every code point of one text, for conversions in both directions.
@@ -32,6 +33,7 @@ impl CodePointIndex {
     }
 
     /// The code point offset of a byte offset; `None` inside a character or past the end.
+    #[cfg(any(test, feature = "test-fakes"))]
     #[must_use]
     pub(crate) fn code_point(&self, byte: usize) -> Option<usize> {
         self.starts.binary_search(&byte).ok()
@@ -45,6 +47,7 @@ impl CodePointIndex {
 
     /// A byte range as a code point range; `None` when either end is not a character boundary
     /// of this text or the range is reversed.
+    #[cfg(any(test, feature = "test-fakes"))]
     #[must_use]
     pub(crate) fn span(&self, bytes: Range<usize>) -> Option<Range<usize>> {
         let start = self.code_point(bytes.start)?;

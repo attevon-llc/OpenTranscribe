@@ -23,20 +23,29 @@
 use std::path::{Path, PathBuf};
 
 use ot_engine_config::{EngineConfig, LiveStreamingPrecision, LiveStreamingSet};
-use ot_engine_gpu::Residency;
 use ot_engine_gpu::registry::residency;
+use ot_engine_gpu::{ModelId, Residency};
 
 use crate::models::manifest::Manifest;
 use crate::models::provision::{self, State};
 
 mod languages;
+#[cfg(any(test, feature = "parakeet"))]
 mod registry;
 
 pub use languages::languages;
-pub(crate) use registry::model_id;
-pub use registry::{Claim, Held, RegistryStreaming, register};
+
+#[cfg(feature = "parakeet")]
+pub(crate) use registry::register;
 
 const MIB: u64 = 1024 * 1024;
+
+/// The registry id of the streaming model of `set` at `lookahead` encoder frames: each lookahead a
+/// session runs at is its own model on the card.
+#[must_use]
+pub(crate) fn model_id(set: &str, lookahead: usize) -> ModelId {
+    ModelId::new(&format!("{set}-lookahead-{lookahead}"))
+}
 
 /// How the streaming model is loaded (`[live.streaming]`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,8 +90,9 @@ pub(crate) fn settings(cfg: &EngineConfig) -> StreamingSettings {
 impl StreamingSettings {
     /// These settings for the model of `lookahead`: pinned only when it is the default one, since
     /// each lookahead is its own copy of the weights and the budget commits one.
+    #[cfg(any(test, feature = "parakeet"))]
     #[must_use]
-    pub fn for_lookahead(&self, lookahead: usize) -> Self {
+    pub(crate) fn for_lookahead(&self, lookahead: usize) -> Self {
         Self {
             lookahead,
             residency: if lookahead == self.lookahead {
@@ -97,8 +107,9 @@ impl StreamingSettings {
 
 /// Audio samples of one chunk at `lookahead`: `1 + lookahead` encoder frames of 80 ms at 16 kHz
 /// (scriptrs `StreamingConfig::lookahead`), known before the model loads.
+#[cfg(any(test, feature = "parakeet"))]
 #[must_use]
-pub const fn chunk_samples(lookahead: usize) -> usize {
+pub(crate) const fn chunk_samples(lookahead: usize) -> usize {
     1_280 * (1 + lookahead)
 }
 
@@ -110,7 +121,8 @@ pub const fn chunk_samples(lookahead: usize) -> usize {
 /// `k * chunk - 1280 + 200 = k * chunk - 1080` samples (`chunk = 1280 * frames`). The margin of
 /// one 160-sample hop keeps a rounding or a frontend change from running a chunk before it is
 /// complete; it costs 10 ms.
-pub const READY_LEAD_SAMPLES: usize = 1_080 - 160;
+#[cfg(any(test, feature = "parakeet"))]
+pub(crate) const READY_LEAD_SAMPLES: usize = 1_080 - 160;
 
 /// Whether `set` at `dir` may be served: accepted, pulled, converted and verified.
 ///

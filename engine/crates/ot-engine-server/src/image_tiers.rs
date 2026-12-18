@@ -13,7 +13,7 @@ use ot_engine_config::KernelTier;
 
 /// The speakrs PTX tiers a build compiles in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ImageFamily {
+pub(crate) enum ImageFamily {
     /// No CUDA backend (the CPU image, a test build): it runs no card kernels, so it has none
     /// to be missing and is never refused here.
     Cpu,
@@ -29,7 +29,7 @@ pub enum ImageFamily {
 
 impl ImageFamily {
     /// The family this binary was built as.
-    pub const BUILT: Self = if cfg!(feature = "cuda") {
+    pub(crate) const BUILT: Self = if cfg!(feature = "cuda") {
         Self::Every
     } else if cfg!(feature = "cuda-rtx50") {
         Self::Blackwell
@@ -48,7 +48,7 @@ impl ImageFamily {
     /// Whether the build carries the speakrs tier a card of `tier` loads (a CPU build loads
     /// none, so it is not refused).
     #[must_use]
-    pub const fn serves(self, tier: KernelTier) -> bool {
+    pub(crate) const fn serves(self, tier: KernelTier) -> bool {
         match (self, tier) {
             (_, KernelTier::NoGpu) | (Self::Every | Self::Blackwell | Self::Cpu, _) => true,
             (Self::Ampere, t) => !matches!(t, KernelTier::Sm120),
@@ -59,7 +59,7 @@ impl ImageFamily {
 
 /// The published image built for cards of `tier`.
 #[must_use]
-pub const fn image_for(tier: KernelTier) -> &'static str {
+pub(crate) const fn image_for(tier: KernelTier) -> &'static str {
     match tier {
         KernelTier::Sm75 => "opentranscribe-engine-sm75",
         KernelTier::Sm80 | KernelTier::Sm86 => "opentranscribe-engine",
@@ -74,7 +74,7 @@ pub const fn image_for(tier: KernelTier) -> &'static str {
 ///
 /// # Errors
 /// A message naming the card, its tier and the image to run instead.
-pub fn check(family: ImageFamily, tier: KernelTier, card: &str) -> Result<(), String> {
+pub(crate) fn check(family: ImageFamily, tier: KernelTier, card: &str) -> Result<(), String> {
     if family.serves(tier) {
         return Ok(());
     }

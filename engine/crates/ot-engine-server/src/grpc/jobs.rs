@@ -15,23 +15,24 @@ use super::status::{status_with_reason, to_status};
 use crate::state::{Jobs, Shared};
 
 /// The stream `JobsService.Submit` answers with.
-pub type SubmitEvents = Pin<Box<dyn Stream<Item = Result<pb::SubmitResponse, Status>> + Send>>;
+pub(crate) type SubmitEvents =
+    Pin<Box<dyn Stream<Item = Result<pb::SubmitResponse, Status>> + Send>>;
 /// The stream `JobsService.Get` answers with.
-pub type GetEvents = Pin<Box<dyn Stream<Item = Result<pb::GetResponse, Status>> + Send>>;
+pub(crate) type GetEvents = Pin<Box<dyn Stream<Item = Result<pb::GetResponse, Status>> + Send>>;
 
 /// Most files one `Holdings` call may ask about.
-pub const MAX_HOLDINGS_REFS: usize = 1000;
+pub(crate) const MAX_HOLDINGS_REFS: usize = 1000;
 
 /// The `JobsService`.
 #[derive(Debug, Clone)]
-pub struct JobsService {
+pub(crate) struct JobsService {
     shared: Arc<Shared>,
 }
 
 impl JobsService {
     /// The service over the shared state.
     #[must_use]
-    pub const fn new(shared: Arc<Shared>) -> Self {
+    pub(crate) const fn new(shared: Arc<Shared>) -> Self {
         Self { shared }
     }
 

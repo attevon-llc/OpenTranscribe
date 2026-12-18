@@ -14,7 +14,7 @@ struct Slot<T> {
 }
 
 /// The list.
-pub struct HotList<T>(RwLock<Vec<Slot<T>>>);
+pub(crate) struct HotList<T>(RwLock<Vec<Slot<T>>>);
 
 impl<T> std::fmt::Debug for HotList<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -47,6 +47,12 @@ impl<T> HotList<T> {
         self.0.read().unwrap_or_else(PoisonError::into_inner)
     }
 
+    #[cfg(any(
+        test,
+        feature = "whisper-cpu",
+        feature = "native-whisper",
+        feature = "parakeet"
+    ))]
     fn write(&self) -> std::sync::RwLockWriteGuard<'_, Vec<Slot<T>>> {
         self.0.write().unwrap_or_else(PoisonError::into_inner)
     }
@@ -111,7 +117,13 @@ impl<T> HotList<T> {
     }
 
     /// Appends `item` unless a live entry `same` accepts is already there; true when it was added.
-    pub fn push_unless(&self, item: T, same: impl Fn(&T) -> bool) -> bool {
+    #[cfg(any(
+        test,
+        feature = "whisper-cpu",
+        feature = "native-whisper",
+        feature = "parakeet"
+    ))]
+    pub(crate) fn push_unless(&self, item: T, same: impl Fn(&T) -> bool) -> bool {
         let mut slots = self.write();
         if slots.iter().any(|s| !s.withdrawn && same(&s.item)) {
             return false;
@@ -124,15 +136,33 @@ impl<T> HotList<T> {
     }
 
     /// Withdraws the live entry at `index`; false when there is none.
-    pub fn withdraw(&self, index: usize) -> bool {
+    #[cfg(any(
+        test,
+        feature = "whisper-cpu",
+        feature = "native-whisper",
+        feature = "parakeet"
+    ))]
+    pub(crate) fn withdraw(&self, index: usize) -> bool {
         self.set_withdrawn(index, true)
     }
 
     /// Puts back the entry at `index` withdrawn by [`Self::withdraw`]; false when there is none.
-    pub fn restore(&self, index: usize) -> bool {
+    #[cfg(any(
+        test,
+        feature = "whisper-cpu",
+        feature = "native-whisper",
+        feature = "parakeet"
+    ))]
+    pub(crate) fn restore(&self, index: usize) -> bool {
         self.set_withdrawn(index, false)
     }
 
+    #[cfg(any(
+        test,
+        feature = "whisper-cpu",
+        feature = "native-whisper",
+        feature = "parakeet"
+    ))]
     fn set_withdrawn(&self, index: usize, withdrawn: bool) -> bool {
         let mut slots = self.write();
         match slots.get_mut(index) {

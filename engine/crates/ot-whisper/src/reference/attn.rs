@@ -16,7 +16,8 @@ use super::ops::Attention;
 use super::ops::dot;
 
 /// Keys per tile of the kernel's online softmax.
-pub const KEY_TILE: usize = 64;
+#[cfg(test)]
+pub(crate) const KEY_TILE: usize = 64;
 
 /// Head width of every Whisper model.
 pub(crate) const HEAD_DIM: usize = 64;
@@ -33,8 +34,9 @@ pub struct EncAttention {
 }
 
 /// Whether `tiled` rounds the probabilities and the output to FP16, as the kernel does.
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Probabilities {
+pub(crate) enum Probabilities {
     /// FP16 probabilities into `P · V` and an FP16 output: the kernel's arithmetic.
     Fp16,
     /// FP32 throughout: the tiling alone, comparable with [`plain`].

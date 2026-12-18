@@ -216,7 +216,13 @@ mod real {
                 let model = SileroCuda::open(Path::new(&cfg.vad.model), 0)
                     .map_err(|e| format!("vad.device = \"cuda\": {e}"))?;
                 tracing::info!("the VAD scans batch jobs on the card");
-                Ok((Some(SileroDevice { model, lease }), Some(card)))
+                Ok((
+                    Some(SileroDevice {
+                        model,
+                        _lease: lease,
+                    }),
+                    Some(card),
+                ))
             }
         }
     }

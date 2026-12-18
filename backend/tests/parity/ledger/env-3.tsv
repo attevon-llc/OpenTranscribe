@@ -1,0 +1,2 @@
+# ENV-3: tests removed with the long .env.example (plan 04 ENV-3).
+backend/tests/unit/tooling/test_offline_install_hf_offline_flag.py::test_installer_sed_flips_the_shipped_env_example	replaced by test_the_offline_overlay_turns_hf_hub_offline_on and test_installers_no_longer_edit_hf_hub_offline: the short template carries no HF_HUB_OFFLINE line to edit, so the offline compose overlay (now including backend) sets HF_HUB_OFFLINE=1 and the installers edit nothing

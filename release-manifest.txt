@@ -97,6 +97,8 @@ scripts/lib/secrets.sh	exec
 scripts/lib/service-credentials.sh	exec
 # Sourced by opentranscribe.sh: warns about stale .env values before an upgrade (#709).
 scripts/lib/stale-env-values.sh	exec
+# Read by opentranscribe.sh update-full: the .env names the admin UI edits (generated, ENV-3).
+scripts/lib/admin-editable-env.txt	optional
 # Sourced by opentranscribe.sh: verifies the release signature before update-full downloads anything.
 # The installer embeds a verbatim copy; test_release_signing_verify.py pins the two together.
 scripts/lib/release-verify.sh	exec

@@ -7,7 +7,6 @@ and outputs a CSV + summary table + VRAM map.
 
 Requires:
     - ENABLE_BENCHMARK_TIMING=true in .env
-    - ENABLE_VRAM_PROFILING=true in .env (optional, for VRAM data)
     - Backend running and accessible at BACKEND_URL
     - Redis accessible at REDIS_URL
 

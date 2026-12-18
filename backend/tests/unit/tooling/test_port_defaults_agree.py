@@ -129,9 +129,9 @@ def test_every_copy_of_a_published_port_agrees_with_the_compose_files() -> None:
         ),
         (
             ".env.example",
-            "\nPOSTGRES_PORT=5176",
-            "\nPOSTGRES_PORT=5999",
-            ".env.example:POSTGRES_PORT",
+            "\nFRONTEND_PORT=5173",
+            "\nFRONTEND_PORT=5999",
+            ".env.example:FRONTEND_PORT",
         ),
         (
             "scripts/lib/embeddings-overlay.sh",

@@ -35,6 +35,7 @@ from app.core.config import settings
 from app.core.security import get_password_hash
 from app.core.security import normalize_password
 from app.core.security import verify_password
+from tests.fixtures.env_documented import reference_rows
 
 
 def _find_repo_root() -> Path:
@@ -610,7 +611,8 @@ class TestMfaRequiredForAdmins:
         assert not mfa_required_for_user(get_process_auth_settings(), self._user("admin"))
 
     def test_env_example_documents_it(self):
-        assert "MFA_REQUIRED_FOR_ADMINS" in (REPO_ROOT / ".env.example").read_text()
+        """Documented on the generated env reference page as an admin setting (plan 04 ENV-3)."""
+        assert "authentication/mfa" in reference_rows()["MFA_REQUIRED_FOR_ADMINS"]
 
 
 class _FakeQuery:

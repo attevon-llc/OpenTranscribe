@@ -127,7 +127,7 @@ MINIO_ROOT_USER=minioadmin
 MINIO_ROOT_PASSWORD=strong-minio-password
 
 # GPU Settings (auto-detected by installer)
-USE_GPU=true                  # not in .env.example (default: auto); false for CPU-only
+FORCE_CPU_MODE=false          # true keeps a GPU host on the CPU path
 WHISPER_MODEL=large-v3-turbo  # large-v3-turbo, large-v3, medium, base
 
 # Model Cache (where AI models are stored)

@@ -24,6 +24,9 @@ from pathlib import Path
 import pytest
 
 from app.core.config import Settings
+from tests.fixtures.env_documented import ENV_EXAMPLE
+from tests.fixtures.env_documented import reference_default
+from tests.fixtures.env_documented import reference_rows
 
 _PRINT_FIELD_TEMPLATE = "from app.core.config import Settings; print(Settings().{field})"
 
@@ -73,29 +76,29 @@ def test_empty_env_values_fall_back_to_defaults(
 
 
 def test_every_env_example_blank_var_constructs(run_in_clean_process, tmp_path) -> None:
-    """The exact scenario that crashed: every deliberately-blank `.env.example` var, empty."""
-    env_example = Path(__file__).parents[4] / ".env.example"
-    assert env_example.is_file(), env_example
+    """The exact scenario that crashed: every deliberately-blank `.env.example` var, empty.
 
+    The template now holds only the basic set (plan 04 ENV-3), but an upgraded deployment's
+    `.env` still carries the long template's blanks. A blank meant "the default", and the names
+    whose default is empty are the `backend` rows of the generated env reference page with an
+    empty default column, so each of those is set empty too, with the template's own blanks.
+    """
     blank_vars: dict[str, str] = {}
-    for line in env_example.read_text().splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)=$", stripped)
+    for line in ENV_EXAMPLE.read_text().splitlines():
+        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)=$", line.strip())
         if m:
             blank_vars[m.group(1)] = ""
+    for name, rest in reference_rows().items():
+        if "backend" in rest and reference_default(name) is None:
+            blank_vars[name] = ""
 
     # Sanity: this must actually find a nontrivial number of blanks, or the test proves
-    # nothing (an empty .env.example, or one that stopped using the blank convention,
-    # would make this pass vacuously).
-    assert len(blank_vars) >= 8, blank_vars
+    # nothing (a reference page that lost its rows would make this pass vacuously).
+    assert len(blank_vars) >= 50, len(blank_vars)
 
+    blank_vars.update(UPLOAD_DIR=str(tmp_path / "up"), TEMP_DIR=str(tmp_path / "tmp"))
     out = run_in_clean_process(
-        "from app.core.config import Settings; Settings(); print('OK')",
-        UPLOAD_DIR=str(tmp_path / "up"),
-        TEMP_DIR=str(tmp_path / "tmp"),
-        **blank_vars,
+        "from app.core.config import Settings; Settings(); print('OK')", **blank_vars
     )
     assert out == "OK"
 

@@ -604,7 +604,6 @@ create_env_file() {
     sed -i "s|^MINIO_KMS_SECRET_KEY=.*|MINIO_KMS_SECRET_KEY=${MINIO_KMS_KEY}|g" "$INSTALL_DIR/.env"
 
     # Update hardware-specific settings (auto-detected)
-    sed -i "s|USE_GPU=.*|USE_GPU=${use_gpu}|g" "$INSTALL_DIR/.env"
     sed -i "s|GPU_DEVICE_ID=.*|GPU_DEVICE_ID=${gpu_device_id}|g" "$INSTALL_DIR/.env"
 
     # Update installation-specific paths
@@ -612,16 +611,11 @@ create_env_file() {
     # Note: TEMP_DIR no longer needs override - all containers use /app/temp internally
     # Explicit TEMP_DIR=/app/temp set in docker-compose.yml for all backend services
 
-    # Enable offline mode for HuggingFace. .env.example ships the key ACTIVE (HF_HUB_OFFLINE=0), so
-    # the pattern must match it with or without a leading `#` — an uncomment-only pattern matched
-    # nothing and left every install at 0.
-    sed -i "s|^#\?[[:space:]]*HF_HUB_OFFLINE=.*|HF_HUB_OFFLINE=1|g" "$INSTALL_DIR/.env"
-
     # Note: Database schema is managed by Alembic migrations on backend startup
 
     print_success "Environment configuration created (using .env.example template)"
     print_info "✓ Secure credentials auto-generated (64-char JWT/encryption, 32-char passwords)"
-    print_info "✓ Offline mode enabled (HF_HUB_OFFLINE=1) - AI models pre-installed"
+    print_info "✓ Offline mode (HF_HUB_OFFLINE=1, set by docker-compose.offline.yml) - AI models pre-installed"
     print_info "✓ HUGGINGFACE_TOKEN not required for offline operation"
 }
 

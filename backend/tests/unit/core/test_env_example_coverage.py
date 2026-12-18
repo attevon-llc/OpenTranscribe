@@ -29,6 +29,9 @@ from pathlib import Path
 import pytest
 
 from tests.fixtures.compose_tree import compose_files
+from tests.fixtures.env_documented import documented_names
+from tests.fixtures.env_documented import reference_rows
+from tests.fixtures.env_documented import template_names
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
@@ -136,14 +139,9 @@ MUST_BE_DOCUMENTED = {
 
 
 def _documented_keys() -> set[str]:
-    """Keys in .env.example, including commented-out `# KEY=value` examples."""
-    keys = set()
-    for line in ENV_EXAMPLE.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip().lstrip("#").strip()
-        match = re.match(r"^([A-Z_][A-Z0-9_]*)=", stripped)
-        if match:
-            keys.add(match.group(1))
-    return keys
+    """Keys an operator can find: ``.env.example`` (commented ones too) or the generated
+    reference page (plan 04 ENV-3 moved every non-basic name there)."""
+    return documented_names()
 
 
 #: Local wrapper functions (K2) whose first string-literal argument is an env var
@@ -399,20 +397,28 @@ def test_documented_keys_are_actually_consumed():
 
     Caught two real ones on introduction: MIGRATION_GPU_WORKERS and
     MIGRATION_MAX_CONCURRENT_TASKS appeared only in .env.example — no compose
-    file, no script, no application code.
+    file, no script, no application code. The template is checked by scan; each row
+    of the generated reference names its reader, so a row whose reader column says
+    ``none found`` is the same finding.
     """
     consumed = _keys_genuinely_consumed() | _keys_consumed_on_the_surface()
-    unread = _documented_keys() - consumed - EXTERNALLY_CONSUMED
+    unread = template_names() - consumed - EXTERNALLY_CONSUMED
     assert not unread, (
         f"{len(unread)} key(s) documented in .env.example that NOTHING in the repo "
         f"consumes: {sorted(unread)}. Delete them from .env.example, fix the "
         "spelling, or add them to EXTERNALLY_CONSUMED with a reason."
     )
+    rows = reference_rows()
+    assert len(rows) > 400, "the reference page lost its generated rows"
+    orphans = sorted(n for n, rest in rows.items() if "none found" in rest)
+    assert not orphans, f"reference rows whose generator found no reader: {orphans}"
 
 
 def test_operationally_significant_keys_are_documented():
     missing = MUST_BE_DOCUMENTED - _documented_keys()
-    assert not missing, f"these must stay documented in .env.example: {sorted(missing)}"
+    assert not missing, (
+        f"these must stay documented (.env.example or the env reference page): {sorted(missing)}"
+    )
 
 
 def test_compose_vars_without_defaults_are_documented():
@@ -446,7 +452,7 @@ def test_compose_vars_without_defaults_are_documented():
 
     assert not undocumented, (
         "compose files interpolate variables with no default and no .env.example "
-        f"entry: { {k: sorted(v) for k, v in undocumented.items()} }"
+        f"or env reference entry: { {k: sorted(v) for k, v in undocumented.items()} }"
     )
 
 
@@ -607,6 +613,11 @@ LIBRARY_CONSUMED_COMPOSE_ENV: dict[str, str] = {
     "UVICORN_WORKERS": "uvicorn CLI reads it (click auto_envvar_prefix=UVICORN) via backend/scripts/api-start.sh",
     "UVICORN_TIMEOUT_WORKER_HEALTHCHECK": "uvicorn CLI reads it (click auto_envvar_prefix=UVICORN) via backend/scripts/api-start.sh",
     "UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN": "uvicorn CLI reads it (click auto_envvar_prefix=UVICORN) via backend/scripts/api-start.sh",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "OpenTelemetry SDK OTLP exporter (app/core/tracing.py builds it; the SDK reads the name)",
+    "OTEL_EXPORTER_OTLP_PROTOCOL": "OpenTelemetry SDK OTLP exporter reads it",
+    "OTEL_TRACES_SAMPLER": "OpenTelemetry SDK sampler configuration",
+    "OTEL_PYTHON_FASTAPI_EXCLUDED_URLS": "opentelemetry-instrumentation-fastapi reads it",
+    "OTEL_SERVICE_NAME": "OpenTelemetry SDK resource service.name",
 }
 
 

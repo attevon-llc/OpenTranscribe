@@ -2,7 +2,7 @@
 
 ``setup-opentranscribe.sh`` records the user's GPU pick as ``GPU_DEVICE_ID`` (default 0) and
 never writes ``ENGINE_GPU_DEVICE_ID``. The shipped overlays used to read only
-``ENGINE_GPU_DEVICE_ID`` (default 1), so on a one-GPU host the engine asked Docker for a card
+``ENGINE_GPU_DEVICE_ID`` (default 1 then), so on a one-GPU host the engine asked Docker for a card
 that does not exist. The dev launcher exports ``ENGINE_GPU_DEVICE_ID`` itself
 (``scripts/lib/engine-overlay.sh``: ``ENGINE_GPU_DEVICE_ID`` > ``GPU_DEVICE_ID`` > 1), so it
 never reaches these fallbacks. Docker is not available here, so the Compose interpolation of
@@ -61,7 +61,9 @@ def _reported_card() -> str:
         ({"GPU_DEVICE_ID": "0"}, "0"),  # the one-GPU installer pick
         ({"GPU_DEVICE_ID": "3"}, "3"),
         ({"GPU_DEVICE_ID": "0", "ENGINE_GPU_DEVICE_ID": "2"}, "2"),  # explicit engine card wins
-        ({"GPU_DEVICE_ID": "", "ENGINE_GPU_DEVICE_ID": ""}, "1"),  # nothing set: never GPU 0
+        # nothing set: the first card, as on any single-GPU host; "never GPU 0" is the dev
+        # launcher's own default (test_engine_gpu_overlay_never_names_gpu_zero)
+        ({"GPU_DEVICE_ID": "", "ENGINE_GPU_DEVICE_ID": ""}, "0"),
     ],
 )
 def test_engine_card_resolution(resolve, env, card) -> None:

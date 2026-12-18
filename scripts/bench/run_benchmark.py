@@ -546,7 +546,6 @@ def phase_env(phase: Phase, conc: int, dual_a6000: int, dual_ti: int) -> dict:
     env = {
         'WHISPER_MODEL': 'large-v3-turbo',
         'ENABLE_BENCHMARK_TIMING': 'true',
-        'ENABLE_VRAM_PROFILING': 'true',
         'GPU_SCALE_DEFAULT_WORKER': '0',
     }
     # The engine is pinned to the phase's primary card so it

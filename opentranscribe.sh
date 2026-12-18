@@ -829,7 +829,7 @@ compose_overlay_gpu() {
     fi
     if [ -f deploy/compose/docker-compose.engine-gpu.yml ]; then
         printf ' -f %s' deploy/compose/docker-compose.engine-gpu.yml
-        echo -e "${BLUE}Engine GPU reservation enabled (card ENGINE_GPU_DEVICE_ID, default GPU_DEVICE_ID from .env, else 1)${NC}" >&2
+        echo -e "${BLUE}Engine GPU reservation enabled (card ENGINE_GPU_DEVICE_ID, default GPU_DEVICE_ID from .env, else 0)${NC}" >&2
     fi
     return 0
 }
@@ -2090,6 +2090,26 @@ update_report_env_drift() {
             echo "$stale_findings"
         fi
     fi
+    declare -F update_report_admin_editable_env >/dev/null && update_report_admin_editable_env
+    return 0
+}
+
+# .env lines the admin UI now edits (plan 04 ENV-3). The list is generated from the settings
+# registry (scripts/lib/admin-editable-env.txt, scripts/build/generate-env-reference.py); a
+# value in .env still applies until an admin saves one. Lists only, never edits the file.
+update_report_admin_editable_env() {
+    local list=./scripts/lib/admin-editable-env.txt editable
+    [ -f .env ] && [ -f "$list" ] || return 0
+    editable=$(grep -v '^#' "$list" | while IFS=$'\t' read -r key page; do
+        [ -n "$key" ] && grep -qE "^${key}=" .env && echo "  • $key (Settings: $page)"
+    done)
+    if [ -n "$editable" ]; then
+        echo ""
+        echo -e "${BLUE}ℹ️  Settings in your .env that the admin UI now edits (your .env was NOT modified):${NC}"
+        echo "$editable"
+        echo -e "${BLUE}   The .env value applies until an admin saves one in the UI.${NC}"
+    fi
+    return 0
 }
 
 # A release can introduce a NEW model (v0.5.0 adds the chat reranker and

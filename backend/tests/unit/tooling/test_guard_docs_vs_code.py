@@ -91,6 +91,11 @@ def test_a_route_outside_the_contract_fails(tmp_path: Path) -> None:
     assert set(_found(root)) == {"docs/page.md::route::/api/nope/{id}"}
 
 
+def test_a_host_qualified_url_is_a_third_party_api_not_ours(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "Flower serves `http://flower:5555/api/workers`; ours is `/api/nope`\n")
+    assert set(_found(root)) == {"docs/page.md::route::/api/nope"}
+
+
 def test_a_route_group_prefix_is_accepted(tmp_path: Path) -> None:
     assert _found(_repo(tmp_path, "the `/api/files` routes\n")) == {}
 

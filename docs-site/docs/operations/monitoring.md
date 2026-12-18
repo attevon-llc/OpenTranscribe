@@ -166,7 +166,7 @@ The exporters below add host, GPU and data-store metrics the in-app `/metrics` d
 - **PostgreSQL Exporter**: Use [postgres_exporter](https://github.com/prometheus-community/postgres_exporter) pointed at the exposed PostgreSQL port
 - **Redis Exporter**: Use [redis_exporter](https://github.com/oliver006/redis_exporter) for Redis metrics
 - **OpenSearch**: OpenSearch exposes `/_prometheus/metrics` via the [prometheus-exporter plugin](https://github.com/aiven/prometheus-exporter-plugin-for-opensearch)
-- **Flower**: its JSON API (`/api/workers`, `/api/tasks`) can feed a custom exporter. `/api/workers` without `?refresh=1` is a snapshot cached at Flower's start and never refreshed (issue [#609](https://github.com/attevon-llc/OpenTranscribe/issues/609)), so a worker that was still starting when Flower booted stays absent; pass `?refresh=1` on every poll (Flower waits up to `--inspect_timeout`, 10 s here).
+- **Flower**: its JSON API (`http://flower:5555/api/workers`, `http://flower:5555/api/tasks`) can feed a custom exporter. `http://flower:5555/api/workers` without `?refresh=1` is a snapshot cached at Flower's start and never refreshed (issue [#609](https://github.com/attevon-llc/OpenTranscribe/issues/609)), so a worker that was still starting when Flower booted stays absent; pass `?refresh=1` on every poll (Flower waits up to `--inspect_timeout`, 10 s here).
 - **Docker**: Use [cAdvisor](https://github.com/google/cadvisor) for per-container resource metrics
 
 ### Other monitoring stacks

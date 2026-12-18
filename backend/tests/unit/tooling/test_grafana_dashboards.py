@@ -13,7 +13,7 @@ EXPORTER_PREFIXES = ("pg_", "redis_", "container_", "node_")
 # A queried metric that is neither an exporter's nor named in the backend source needs an entry
 # here with the reason it is legitimate; there is no prefix that exempts a name from the check.
 ALLOWED_UNEXPORTED: dict[str, str] = {}
-KNOWN_DATASOURCES = {"prometheus", "opentranscribe-pg"}
+KNOWN_DATASOURCES = {"prometheus", "opentranscribe-pg", "jaeger"}
 _NOT_METRICS = {"sum", "rate", "histogram_quantile", "by", "le", "irate", "avg", "max", "min", "or"}
 
 

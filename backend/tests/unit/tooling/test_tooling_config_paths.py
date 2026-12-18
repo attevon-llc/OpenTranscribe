@@ -43,7 +43,12 @@ PRECOMMIT_CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
 # Entries that are stale on today's tree. Ratchet: each must be removed from this table in the
 # same change that fixes the config, and the test fails if one stops being stale. Key format is
 # `<kind>::<config file relative to repo root>::<entry>`.
-KNOWN_STALE: dict[str, str] = {}
+KNOWN_STALE: dict[str, str] = {
+    "precommit::.pre-commit-config.yaml::docs-site/docs/operations/_generated/footprints.tsv": (
+        "the rehearsal's recorded footprint results are written to this file by a release round; "
+        "the footprints hook must trigger on it the moment a round records it"
+    ),
+}
 
 # mypy top-level package -> distribution that provides it (must appear in requirements).
 THIRD_PARTY_DISTS = {

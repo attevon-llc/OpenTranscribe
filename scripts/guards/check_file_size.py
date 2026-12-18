@@ -13,7 +13,8 @@ Hard caps (a file over its cap must be in ``baselines/file_size.txt``):
   whole file at 2000. Markup and CSS length is not a concern signal; long stylesheets are
   solved by shared styles and components, not by splitting a component.
 * every ``CLAUDE.md``: 200 lines (it is loaded into agent context), and all tracked
-  ``CLAUDE.md`` files together: 9000 lines (key ``CLAUDE.md::total``).
+  ``CLAUDE.md`` files together: a ratchet recorded under key ``CLAUDE.md::total``
+  (``--tighten`` lowers it), with a hard ceiling of 9000 lines.
 
 Soft targets (about half the hard cap) are only reported, as a count and the largest few;
 they never fail.
@@ -171,7 +172,7 @@ def scan(repo_root: Path, files: list[str] | None = None) -> tuple[dict[str, int
                 violations[key] = value
             elif value >= soft:
                 advisories[key] = value
-    if claude_md_total > CLAUDE_MD_TOTAL_MAX:
+    if claude_md_total and files is None:
         violations[CLAUDE_MD_TOTAL_KEY] = claude_md_total
     return violations, advisories
 
@@ -202,6 +203,11 @@ def main(argv: list[str] | None = None) -> int:
     errors = _baseline.compare(
         violations, baseline, unit='lines', allowlist=allowlist, uncapped=UNCAPPED_CLASSES
     )
+    if violations.get(CLAUDE_MD_TOTAL_KEY, 0) > CLAUDE_MD_TOTAL_MAX:
+        errors.append(
+            f'{CLAUDE_MD_TOTAL_KEY}: {violations[CLAUDE_MD_TOTAL_KEY]} lines is over the '
+            f'{CLAUDE_MD_TOTAL_MAX} ceiling'
+        )
     if not args.tighten and _baseline.self_tighten(args.baseline, errors, violations, baseline):
         return 1
     if args.tighten:

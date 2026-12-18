@@ -84,13 +84,33 @@ def test_dispatcher_arms_come_from_each_script_not_a_list() -> None:
     assert "update-full" not in guard.subcommands("opentr.sh")
 
 
+def test_offline_pages_are_checked_against_the_offline_wrapper() -> None:
+    page = "```bash\n./opentr.sh restart\n./opentr.sh clean\n./opentr.sh fresh-destroy x\n```"
+    assert guard.find_stale(page, offline=True) == ["./opentr.sh fresh-destroy"]
+    assert guard.find_stale("```bash\n./opentr.sh no-such-sub-zzz\n```", offline=True) == [
+        "./opentr.sh no-such-sub-zzz"
+    ]
+    assert {"restart", "clean", "restart-backend"} <= guard.subcommands(guard.OFFLINE_WRAPPER)
+    assert "fresh-destroy" not in guard.subcommands(guard.OFFLINE_WRAPPER)
+
+
+def test_offline_package_file_names_resolve_only_on_offline_pages() -> None:
+    names = "`uninstall.sh` and `scripts/common.sh`"
+    assert guard.find_stale(names, offline=True) == []
+    assert "uninstall.sh" in guard.find_stale(names)
+
+
 def test_repository_docs_have_no_unbaselined_stale_references(capsys) -> None:
     assert guard.main([]) == 0, capsys.readouterr().err
 
 
-def test_empty_ignores_the_baseline_and_reports_it(capsys) -> None:
-    # The baseline holds today's findings: under --empty they are findings again.
-    assert guard.main(["--empty"]) == 1
+def test_empty_ignores_the_baseline_and_reports_it(capsys, monkeypatch, tmp_path) -> None:
+    finding = {"docs-site/docs/x.md::backend/app/gone.py": 1}
+    monkeypatch.setattr(guard, "scan", lambda: finding)
+    baseline = tmp_path / "baseline.txt"
+    baseline.write_text("docs-site/docs/x.md::backend/app/gone.py\t1\tbaselined for the test\n")
+    assert guard.main(["--baseline", str(baseline)]) == 0
+    assert guard.main(["--baseline", str(baseline), "--empty"]) == 1
     assert "(new violation, not in the baseline)" in capsys.readouterr().err
 
 

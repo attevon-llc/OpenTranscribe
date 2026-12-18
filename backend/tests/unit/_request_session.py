@@ -38,13 +38,23 @@ def forbid_private_sessions(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def db_returning(rows: list[Any]) -> MagicMock:
-    """A ``Session`` whose ``query(...).filter(...)...`` chain yields ``rows``."""
+    """A ``Session`` whose statements yield ``rows``.
+
+    Both styles a ``*_queries`` module uses answer: the legacy ``query(...).filter(...)``
+    chain and ``execute(select(...))`` give ``rows``; ``scalars(select(...))`` gives each
+    row's first column.
+    """
     db = MagicMock(spec=Session)
     query = db.query.return_value
     query.filter.return_value = query
     query.distinct.return_value = query
     query.all.return_value = rows
     query.first.return_value = rows[0] if rows else None
+    db.execute.return_value.all.return_value = rows
+    db.execute.return_value.first.return_value = rows[0] if rows else None
+    db.scalars.side_effect = lambda *_a, **_k: iter(
+        [row[0] if isinstance(row, tuple) else row for row in rows]
+    )
     return db
 
 

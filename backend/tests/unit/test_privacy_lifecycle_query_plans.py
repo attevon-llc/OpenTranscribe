@@ -29,7 +29,7 @@ from app.services.erasure_receipt.types import ErasureScope
 from app.services.privacy import export_queries as export
 from app.services.privacy import profile_privacy_queries as profiles
 from app.services.privacy.purge import PurgeScope
-from app.services.privacy.purge_voiceprints import matches_touching
+from app.services.privacy.purge_voiceprints_queries import matches_touching
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_user
 

@@ -724,7 +724,7 @@ docker context rm remote-arm64
 ## Docker Build & Push Script
 
 Builds the production images and pushes them to Docker Hub from your machine. **For a release use
-`./scripts/release.sh` instead** (see [scripts/CLAUDE.md](CLAUDE.md) and
+`./scripts/release/release.sh` instead** (see [scripts/CLAUDE.md](CLAUDE.md) and
 `docs-site/docs/developer-guide/releasing.md`); it drives this script through its `build` and
 `publish` stages. `.github/workflows/docker-publish.yml` is retired, so GitHub Actions does not
 publish images.
@@ -870,7 +870,7 @@ docker pull davidamacey/opentranscribe-backend:vX.Y.Z
 - [../backend/Dockerfile.prod](../backend/Dockerfile.prod) - Backend (CUDA) production Dockerfile
 - [../backend/Dockerfile.lite](../backend/Dockerfile.lite) - Backend (CPU) production Dockerfile
 - [../frontend/Dockerfile.prod](../frontend/Dockerfile.prod) - Frontend production Dockerfile
-- [release.sh](./release.sh) - The release pipeline that normally drives this script
+- [release.sh](./release/release.sh) - The release pipeline that normally drives this script
 
 ---
 

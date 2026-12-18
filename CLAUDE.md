@@ -82,9 +82,9 @@ set into a doc or a script: ask `./scripts/build/docker-build-push.sh list-platf
 (`component<TAB>capability<TAB>platforms`), which is the single home for it. Full table and the
 reason `cuda-arm64` is reserved-but-unbuilt: `scripts/notes/docker-build-push.md`.
 
-### Cutting a release — `./scripts/release.sh`, never by hand
+### Cutting a release — `./scripts/release/release.sh`, never by hand
 
-**Do not hand-run git tag / docker push / gh release.** `./scripts/release.sh status | explain <stage> | preflight <v> | run <v> [--dry-run]`; stages are `preflight, bump, verify, build, test, scan, rehearse, tag, publish, smoke, promote, finish`, and `tag` / `publish` / `promote` / `finish` reach outside the repo (they need `--yes` and their `ask` rule in `.claude/settings.json`). Gates are overridable only with `--force-<stage> "reason"`, recorded in the ledger. `rehearse` requires the live stack stopped. Stage contracts, exit codes, the four rehearsal scenarios and the version-facts rule: `scripts/release/CLAUDE.md` (root-`CLAUDE.md` text moved intact to its end), `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
+**Do not hand-run git tag / docker push / gh release.** `./scripts/release/release.sh status | explain <stage> | preflight <v> | run <v> [--dry-run]`; stages are `preflight, bump, verify, build, test, scan, rehearse, tag, publish, smoke, promote, finish`, and `tag` / `publish` / `promote` / `finish` reach outside the repo (they need `--yes` and their `ask` rule in `.claude/settings.json`). Gates are overridable only with `--force-<stage> "reason"`, recorded in the ledger. `rehearse` requires the live stack stopped. Stage contracts, exit codes, the four rehearsal scenarios and the version-facts rule: `scripts/release/CLAUDE.md` (root-`CLAUDE.md` text moved intact to its end), `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
 
 ### Backend / venv
 
@@ -348,7 +348,7 @@ subsystem, and put new subsystem detail **there**, not in this file.
   merged"). Only once the branch is fully green does a PR go open from it into `master`; `master`
   changes **only** via that merged PR, never via a local `git merge <branch>` on `master` pushed
   directly — that bypasses review and produces a merge commit nobody chose the message for.
-- **Where files live.** Worktrees in `.claude/worktrees/`, scratch in `.claude/tmp/`, private notes in `.claude/work/` (all git-ignored), generic tooling committed under `scripts/`; nothing in `~`, `/tmp` or beside the repo. Close every task with a cleanup pass; run `scripts/dev/orphan-check.sh` at start and end (reports only) and `scripts/release-tidy.sh` (dry-run, then `--yes`) at every wave end. Rules and lifetimes: `docs/agent-workflow/where-files-live.md`.
+- **Where files live.** Worktrees in `.claude/worktrees/`, scratch in `.claude/tmp/`, private notes in `.claude/work/` (all git-ignored), generic tooling committed under `scripts/`; nothing in `~`, `/tmp` or beside the repo. Close every task with a cleanup pass; run `scripts/dev/orphan-check.sh` at start and end (reports only) and `scripts/release/release-tidy.sh` (dry-run, then `--yes`) at every wave end. Rules and lifetimes: `docs/agent-workflow/where-files-live.md`.
 - **More than one writer in a checkout? ONE of them commits**, everyone else hands over exact paths plus a commit message. Inside a stash window your uncommitted work is GONE from disk and a green test run can have tested the OLD code: check the run used YOUR code. To watch a test fail against old code use a `git archive HEAD` tree (`ot-redcheck.` prefix), never swap files in the shared checkout. `audit-tests` is a whole-tree gate; commit with an explicit pathspec (and `git add` untracked files first). The reasoning and incidents: `docs/agent-workflow/pre-commit-and-concurrent-writers.md`.
 - **Every `.py` edit under `backend/app/` restarts the hot-reloading dev backend, and startup
   dispatches `search_index_maintenance`.** That corrupted three reindexes in one day. Batch app-file

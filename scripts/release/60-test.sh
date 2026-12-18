@@ -70,7 +70,7 @@ PREFLIGHT_WHY="$(fresh_stack_preflight_before "$FRESH_NAME" 2>&1)" ||
 # The legs `build` recorded: the images this stage runs and must find running.
 LEGS_FILE=".release/${VERSION}/legs.tsv"
 [[ -s "$LEGS_FILE" ]] || fail_precondition "no ${LEGS_FILE}: the test stage runs on the built legs" \
-    "./scripts/release.sh build ${VERSION}"
+    "./scripts/release/release.sh build ${VERSION}"
 # Every opentr.sh start this stage causes (run-dev-tests.sh's overlay start included) runs the
 # legs and never builds: dev-test-overlays.sh's start_stack_or_die appends these flags.
 export OT_GATE_START_FLAGS="--local-images ${VERSION}"
@@ -128,7 +128,7 @@ if ! python3 scripts/test/stack-images.py record --project "$ST_PROJECT" --out "
     parity_rc=1
 elif ! legs_why="$(tested_images_are_built_legs "$LEGS_FILE" "$TESTED_FILE" "$HOST_ARCH")"; then
     record tested-images-recorded fail "the stack does not run the built legs: ${legs_why}" \
-        "./scripts/release.sh build ${VERSION}, then re-run test (it starts with --local-images ${VERSION})"
+        "./scripts/release/release.sh build ${VERSION}, then re-run test (it starts with --local-images ${VERSION})"
     parity_rc=1
 else
     record tested-images-recorded pass "backend and engine are the ${HOST_ARCH} legs of legs.tsv; all services in ${TESTED_FILE}"

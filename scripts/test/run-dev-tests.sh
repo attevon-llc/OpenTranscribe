@@ -58,7 +58,7 @@
 #
 # Requires: ./opentr.sh start dev (live stack up) for any phase but --frontend-only.
 #
-# Exit codes (matches scripts/release.sh / scripts/test/test-matrix.sh):
+# Exit codes (matches scripts/release/release.sh / scripts/test/test-matrix.sh):
 #   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 5 NOT MEASURED
 # 5, not 4: under the standard contract 4 already means operator abort — see EXIT_NOT_MEASURED.
 

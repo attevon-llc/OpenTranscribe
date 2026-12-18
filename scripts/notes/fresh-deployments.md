@@ -108,7 +108,7 @@ exemptions (below).
 ./opentr.sh start dev --fresh test1 [--port-offset 100] [--seed-benchmark]
 ./opentr.sh stop|status --fresh test1        # stop keeps volumes
 ./opentr.sh fresh-list                       # list fresh deployments + volumes
-./opentr.sh fresh-list --names               # bare names, one per line (scripts/release-tidy.sh)
+./opentr.sh fresh-list --names               # bare names, one per line (scripts/release/release-tidy.sh)
 ./opentr.sh fresh-destroy test1              # containers+volumes (y/N; the ONLY destructive fresh op)
 ./opentr.sh fresh-destroy test1 --yes --keep-images   # same, but its otfresh-test1 image tags stay
 ./opentr.sh start dev --fresh test1 --no-build        # the images already built, never a build/pull

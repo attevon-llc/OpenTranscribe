@@ -44,9 +44,9 @@ on:
       # this filter, so a PR changing overlay assembly ran the deployment matrix zero times.
       - 'opentr.sh'
       - 'scripts/lib/common.sh'
-      # scripts/release.sh is the orchestrator FILE; 'scripts/release/**' above only covers
+      # scripts/release/release.sh is the orchestrator FILE; 'scripts/release/**' above only covers
       # the stage DIRECTORY. Same for the rehearsal harness the release stages invoke.
-      - 'scripts/release.sh'
+      - 'scripts/release/release.sh'
       - 'scripts/release-tests/**'
       # The two scripts a user actually runs were in NO path filter, so a PR editing the
       # installer ran this workflow zero times. That is how #683 merged: the commit adding
@@ -149,7 +149,7 @@ jobs:
             setup-opentranscribe.sh \
             opentranscribe.sh \
             scripts/verify-install-paths.sh \
-            scripts/release.sh \
+            scripts/release/release.sh \
             scripts/release/*.sh \
             scripts/validate-deployments.sh \
             scripts/security-scan.sh \

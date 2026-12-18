@@ -1,10 +1,10 @@
-name: Build and Publish Docker Images (RETIRED — see scripts/release.sh)
+name: Build and Publish Docker Images (RETIRED — see scripts/release/release.sh)
 
 # ⚠️ RETIRED, DELIBERATELY, by issue #680. Do not re-enable the jobs below without
 # reading this whole comment.
 #
 # This workflow was a SECOND publisher, parallel to and unaware of the release
-# pipeline (`scripts/release.sh` → `scripts/release/80-publish.sh`), and it published
+# pipeline (`scripts/release/release.sh` → `scripts/release/80-publish.sh`), and it published
 # under the OLD tag grammar: `:latest-amd64` / `:latest-arm64` legs assembled into
 # `:latest` by `docker buildx imagetools create`.
 #
@@ -38,8 +38,8 @@ name: Build and Publish Docker Images (RETIRED — see scripts/release.sh)
 # To publish images, use the release pipeline, which builds, SCANS, rehearses,
 # publishes and only then promotes:
 #
-#     ./scripts/release.sh run <version>          # full sequence
-#     ./scripts/release.sh publish <version> --yes
+#     ./scripts/release/release.sh run <version>          # full sequence
+#     ./scripts/release/release.sh publish <version> --yes
 #
 # If CI-side image builds are ever wanted again, they must call
 # `scripts/build/docker-build-push.sh` (so they inherit the platform/capability table and
@@ -53,13 +53,13 @@ on:
       i_understand_this_is_retired:
         description: >-
           This workflow is retired (issue #680) and will fail on purpose.
-          Use ./scripts/release.sh instead. Type RETIRED to acknowledge.
+          Use ./scripts/release/release.sh instead. Type RETIRED to acknowledge.
         required: true
         default: ''
 
 jobs:
   refuse:
-    name: This workflow is retired — use scripts/release.sh
+    name: This workflow is retired — use scripts/release/release.sh
     runs-on: ubuntu-latest
     steps:
       - name: Explain and fail
@@ -73,8 +73,8 @@ jobs:
           echo "amd64-only index by hand -- the exact shape of the #680 bug."
           echo ""
           echo "Publish with the release pipeline instead:"
-          echo "  ./scripts/release.sh run <version>"
-          echo "  ./scripts/release.sh publish <version> --yes"
+          echo "  ./scripts/release/release.sh run <version>"
+          echo "  ./scripts/release/release.sh publish <version> --yes"
           echo ""
           echo "Current tag grammar (single source of truth):"
           echo "  ./scripts/build/docker-build-push.sh list-platforms"

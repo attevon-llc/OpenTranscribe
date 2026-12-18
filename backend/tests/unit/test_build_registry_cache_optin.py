@@ -143,7 +143,7 @@ def test_the_release_pipeline_threads_the_cache_opt_in_through(
     40-build.sh and 80-publish.sh are the only two places that actually invoke
     docker-build-push.sh during a real release, and neither named BUILD_CACHE_REGISTRY in its
     env-var prefix before this test existed. An operator opting in
-    (`BUILD_CACHE_REGISTRY=true ./scripts/release.sh build ...`) would set the variable, it
+    (`BUILD_CACHE_REGISTRY=true ./scripts/release/release.sh build ...`) would set the variable, it
     would do nothing, and nothing would say so -- the cache would just silently never hit,
     indistinguishable from "not measured yet".
     """

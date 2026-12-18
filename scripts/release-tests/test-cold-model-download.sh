@@ -182,7 +182,7 @@ mkdir -p "$CACHE/nltk_data" "$CACHE/engine"
 # ─── Preconditions (exit 3: nothing about the release was measured) ──────────
 for image in "$DOWNLOADER_IMAGE" "$ENGINE_IMAGE"; do
     if ! docker image inspect "$image" >/dev/null 2>&1; then
-        gr_warn "image $image is not present — build it first (./scripts/release.sh build <version>)"
+        gr_warn "image $image is not present — build it first (./scripts/release/release.sh build <version>)"
         exit 3
     fi
 done

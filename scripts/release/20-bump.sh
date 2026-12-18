@@ -40,13 +40,13 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 # are unchecked, and the library exits 2 for that, which would rewrite a gate failure (1) or
 # a misuse (2 from the usage checks) into something else.
 #
-# This stage had NO --json emitter at all, while scripts/release.sh's header states every
+# This stage had NO --json emitter at all, while scripts/release/release.sh's header states every
 # stage emits one with a stable shape. That gap is closed here rather than left as the one
 # stage an agent driving --json gets silence from.
 die() {
     echo -e "${RED}[bump] ✗${NC} $1" >&2
     if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"bump","version":"%s","status":"fail","criteria":[%s],"next":["fix the finding above, then re-run: ./scripts/release.sh bump %s"]}\n' \
+        printf '{"stage":"bump","version":"%s","status":"fail","criteria":[%s],"next":["fix the finding above, then re-run: ./scripts/release/release.sh bump %s"]}\n' \
             "${VERSION:-}" "$(criteria_json)" "${VERSION:-vX.Y.Z}"
     fi
     exit "${2:-1}"

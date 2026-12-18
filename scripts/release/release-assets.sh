@@ -174,7 +174,7 @@ release_assets_checksum_dir() {
 # 50-scan.sh writes .release/<version>/scan-dir unconditionally, as soon as it resolves its
 # own OUT_DIR — so a scan that ran against a relocated OT_SCAN_DIR leaves a breadcrumb this
 # stage can follow. Without this, a relocated scan followed by a bare
-# `./scripts/release.sh finish` would silently look in ./security/reports, find nothing, and
+# `./scripts/release/release.sh finish` would silently look in ./security/reports, find nothing, and
 # (before this file existed) ship no SBOM at all.
 #
 # Preference order: the marker 50-scan.sh actually wrote for THIS version, then the

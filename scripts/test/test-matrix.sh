@@ -7,7 +7,7 @@
 # (scripts/test/run-backend-tests.sh, scripts/validate-deployments.sh,
 # scripts/test/run-integration-tests.sh, scripts/test/run-auth-e2e.sh,
 # scripts/engine-smoke.sh, scripts/test/lite-smoke.sh, scripts/test/gpu-scale-smoke.sh,
-# scripts/release-tests/*, scripts/release.sh). If a leg needs new behaviour, the
+# scripts/release-tests/*, scripts/release/release.sh). If a leg needs new behaviour, the
 # behaviour belongs in the wrapped script, not here.
 #
 # ANTI-STALENESS (the reason this file exists rather than a hand-run checklist)
@@ -33,7 +33,7 @@
 # (`--only <leg>`), on the new pinned commit, and gets its own directory and status.tsv.
 #
 # Exit codes: 0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 4 operator abort.
-# Identical meaning to scripts/release.sh's contract.
+# Identical meaning to scripts/release/release.sh's contract.
 
 set -uo pipefail
 
@@ -96,7 +96,7 @@ EXPECT_HEAD=""
 # invoked with the flags full-test-matrix.md already documents for that leg.
 # Where a leg needs a sequence, it calls the script that already owns that
 # sequence (stage 3 -> scripts/release/65-rehearse.sh, which is the same thing
-# `scripts/release.sh rehearse` runs; stage 4 -> scripts/release/50-scan.sh).
+# `scripts/release/release.sh rehearse` runs; stage 4 -> scripts/release/50-scan.sh).
 # Those stage scripts are pure: only release.sh writes the .release/<v>/ ledger,
 # so running them from here cannot corrupt a real release's recorded state.
 #
@@ -156,7 +156,7 @@ LEGS=(
     # redundant: 65-rehearse.sh gained Scenario C after the leg was written, and the doc still
     # described the stage script as "A then B". Removed rather than skipped inside
     # 65-rehearse.sh, because this file's contract is that leg 3 IS what
-    # `scripts/release.sh rehearse` runs — one engine, two callers. To run lite alone:
+    # `scripts/release/release.sh rehearse` runs — one engine, two callers. To run lite alone:
     #   ./scripts/release-tests/test-lite-mode.sh --yes
     "3|3|deployment mode rehearsal (fresh-install + upgrade + lite)|scripts/release/65-rehearse.sh \"\$(tr -d '[:space:]' < VERSION)\"|standard"
     "3-pki|3|PKI/mTLS (prod+nginx only)|scripts/ops/pki/run-pki-e2e-leg.sh --yes|standard"

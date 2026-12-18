@@ -77,7 +77,7 @@ def cli_sections(root: Path) -> dict:
             {f'flag:{f}': True for f in set(re.findall(r'(?<![\w-])(--[a-z][a-z0-9-]+)', text))}
         )
         out[label] = dict(sorted(entries.items()))
-    rel = root / 'scripts' / 'release.sh'
+    rel = root / 'scripts' / 'release' / 'release.sh'
     stages: dict = {}
     if rel.is_file():
         m = re.search(r'^STAGES=\(([^)]*)\)', rel.read_text('utf-8'), re.M)

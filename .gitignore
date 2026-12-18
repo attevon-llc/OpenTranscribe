@@ -363,7 +363,7 @@ test-results/
 # Fresh deployment generated compose overlays (opentr.sh --fresh)
 .fresh/
 
-# Release orchestrator ledger (scripts/release.sh) — per-release stage state
+# Release orchestrator ledger (scripts/release/release.sh) — per-release stage state
 .release/
 
 # Local test matrix ledger (scripts/test/test-matrix.sh) — per-run leg state

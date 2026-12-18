@@ -188,7 +188,7 @@ change to overlay selection propagates by itself". Verified by reading each scri
 | `scripts/test/run-auth-e2e.sh` | The auth-specific E2E driver (local / LDAP / OIDC / PKI / MFA), including the PKI frontend swap that no other script does. | a developer; `test-matrix.sh` leg 2a's cycle |
 | `scripts/{engine,gpu-scale,lite}-smoke.sh` | Falsifiable topology checks against an **already-running** stack (GPU residency via nvidia-smi, worker topology, concurrent uploads). They start nothing. | `test-matrix.sh` legs 2b/2c/2d |
 | `scripts/release-tests/test-fresh-install.sh` · `test-upgrade.sh` · `test-lite-mode.sh` | **The engine.** The only things that actually install, upgrade, damage, restore and roll back a real deployment. | `release.sh rehearse`, `test-matrix.sh` stage 3 |
-| `scripts/release.sh` | Ships a release: 12 stages, ledger, gates, the only path to Docker Hub/GitHub. Its `rehearse` stage runs Scenario A → cleanup → Scenario B. | a release manager |
+| `scripts/release/release.sh` | Ships a release: 12 stages, ledger, gates, the only path to Docker Hub/GitHub. Its `rehearse` stage runs Scenario A → cleanup → Scenario B. | a release manager |
 | `scripts/test/test-matrix.sh` | A **dispatcher**, by its own header: "owns no test logic of its own". Four stages of legs, each wrapping an existing script; self-enforces against `full-test-matrix.md` drift in both directions. | a release manager, pre-release |
 
 ### Where it only LOOKS like duplication

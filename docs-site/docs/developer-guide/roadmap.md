@@ -82,7 +82,7 @@ So `0.x.y` patch releases run **between** the minors, on their own rhythm.
 image**. If reverting needs a migration, a data fix, or a config change, it was never a patch and
 should not have been numbered as one.
 
-Cutting one uses the same `scripts/release.sh` pipeline as a minor. Nothing is hand-run.
+Cutting one uses the same `scripts/release/release.sh` pipeline as a minor. Nothing is hand-run.
 
 ## Requirements every release carries
 

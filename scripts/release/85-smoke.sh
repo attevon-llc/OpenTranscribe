@@ -244,7 +244,7 @@ else
 
     if ((${#sig_bad[@]})); then
         record published-signatures-verify fail "do not verify: ${sig_bad[*]}" \
-            "./scripts/release.sh publish ${VERSION} --yes   # re-sign; check COSIGN_KEY is a key in security/keys/*.pub"
+            "./scripts/release/release.sh publish ${VERSION} --yes   # re-sign; check COSIGN_KEY is a key in security/keys/*.pub"
         fail=1
     elif ((sig_checked == 0)); then
         record published-signatures-verify not-measured "no published repo was checked"

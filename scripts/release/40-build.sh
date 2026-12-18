@@ -47,7 +47,7 @@ source "$SCRIPT_DIR/criteria-lib.sh"
 build_fail_out() {
     local rc="$1"
     if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"build","version":"%s","status":"fail","criteria":[%s],"next":["fix the build, then re-run: ./scripts/release.sh build %s"]}\n' \
+        printf '{"stage":"build","version":"%s","status":"fail","criteria":[%s],"next":["fix the build, then re-run: ./scripts/release/release.sh build %s"]}\n' \
             "$VERSION" "$(criteria_json)" "$VERSION"
     fi
     exit "$rc"
@@ -88,7 +88,7 @@ build_leg() {
     # which local mode's "publishes nothing" contract forbids) -- and stores it as a
     # `:buildcache-*` tag in the component's OWN repo, never touching `:vX.Y.Z`/`:latest`.
     # It stays an unmeasured, explicit opt-in (`BUILD_CACHE_REGISTRY=true
-    # ./scripts/release.sh build ...`) -- see test_build_registry_cache_optin.py's
+    # ./scripts/release/release.sh build ...`) -- see test_build_registry_cache_optin.py's
     # docstring for why that bar exists. 80-publish.sh no longer builds (issue #938's
     # "publish repeats this stage's work" is gone: it pushes these legs), so this is the
     # only build in a release.
@@ -287,7 +287,7 @@ record platform-table-readable pass "$legs_declared leg(s) declared"
 if [[ "$HOST_ONLY" == "true" ]]; then
     record every-declared-leg-built not-measured \
         "host-arch-only: ${skipped_remote} non-host legs not built" \
-        "run ./scripts/release.sh build ${VERSION} without --host-arch-only before publish" waived
+        "run ./scripts/release/release.sh build ${VERSION} without --host-arch-only before publish" waived
 elif [[ "$BUILD_REUSED" == "true" ]]; then
     record every-declared-leg-built pass "$legs_built leg(s) reused: built at HEAD from a clean tree, image IDs unchanged"
 else
@@ -358,7 +358,7 @@ done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 if ((${#bare_wrong[@]})); then
     record bare-tag-is-host-arch fail "${bare_wrong[*]}" \
-        "./scripts/release.sh build $VERSION   # the host leg did not build, or its leg tag is missing"
+        "./scripts/release/release.sh build $VERSION   # the host leg did not build, or its leg tag is missing"
     echo -e "${RED}the bare :$VERSION tag does not name the ${host_arch} leg: ${bare_wrong[*]}${NC}" >&2
     build_fail_out 1
 elif ((bare_retagged == 0)); then
@@ -420,7 +420,7 @@ done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 if ((${#leg_problems[@]})); then
     record leg-image-ids-recorded fail "${leg_problems[*]}" \
-        "./scripts/release.sh build $VERSION   # a declared leg is missing or is the wrong architecture"
+        "./scripts/release/release.sh build $VERSION   # a declared leg is missing or is the wrong architecture"
     echo -e "${RED}could not capture every leg's image ID: ${leg_problems[*]}${NC}" >&2
     build_fail_out 1
 elif ((${#leg_rows[@]} == 0)); then

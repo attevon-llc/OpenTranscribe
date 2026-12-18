@@ -60,8 +60,6 @@ scripts/public-smoke.sh	1	a loose or mis-named script that ROOT-3 moves into its
 scripts/push-security-reports.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/rag_corpus_agreement.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/reindex_eval_corpus.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/release-tidy.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/release.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/rttm_io.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/run-summary-eval.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/run_benchmark.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty

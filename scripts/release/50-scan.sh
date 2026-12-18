@@ -98,7 +98,7 @@ done
 if ((${#missing[@]})); then
     echo -e "${RED}not built locally at ${VERSION}:${NC}" >&2
     printf '  %s\n' "${missing[@]}" >&2
-    echo "run the build stage first: ./scripts/release.sh build ${VERSION}" >&2
+    echo "run the build stage first: ./scripts/release/release.sh build ${VERSION}" >&2
     exit 3
 fi
 
@@ -182,7 +182,7 @@ rm -rf "$scan_log_dir"
 if ((${#could_not_scan[@]} > 0)); then
     record could-not-scan-is-not-a-pass fail \
         "never scanned: ${could_not_scan[*]}" \
-        "build the missing image/leg, then re-run: ./scripts/release.sh scan $VERSION"
+        "build the missing image/leg, then re-run: ./scripts/release/release.sh scan $VERSION"
 else
     record could-not-scan-is-not-a-pass pass \
         "every component was examined; ${#findings_in[@]} reported findings"
@@ -234,7 +234,7 @@ done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 if ((${#hygiene_dirty[@]} > 0)); then
     record images-carry-no-dev-artifacts fail "${hygiene_dirty[*]}" \
-        "exclude the paths in the component's .dockerignore, rebuild, re-run: ./scripts/release.sh scan $VERSION"
+        "exclude the paths in the component's .dockerignore, rebuild, re-run: ./scripts/release/release.sh scan $VERSION"
     rc=1
 elif ((${#hygiene_unchecked[@]} > 0 || hygiene_clean == 0)); then
     record images-carry-no-dev-artifacts not-measured \
@@ -319,7 +319,7 @@ if ((legs_verified == 0)); then
     rc=1
     record every-arch-leg-scanned not-measured \
         "no leg reports found at all (expected ${legs_expected})" \
-        "./scripts/release.sh build $VERSION   # builds every declared leg"
+        "./scripts/release/release.sh build $VERSION   # builds every declared leg"
 elif ((${#legs_missing[@]} > 0)); then
     record every-arch-leg-scanned fail "unscanned legs: ${legs_missing[*]}"
 elif ((${#legs_not_built[@]} > 0)); then

@@ -1,9 +1,9 @@
-"""`scripts/release.sh`'s ledger must distinguish an operator ABORT from a real FAILURE.
+"""`scripts/release/release.sh`'s ledger must distinguish an operator ABORT from a real FAILURE.
 
 `65-rehearse.sh` correctly propagates exit code 4 (the operator declined the scenario's
 `I UNDERSTAND` confirmation prompt — nothing ran) up from `guardrails.sh`'s `gr_abort`,
 distinct from exit 1 (a genuine regression a rehearsal actually found). But `run_stage()`'s
-case block in `scripts/release.sh` had explicit arms only for `0`, `$EXIT_MISUSE`, and
+case block in `scripts/release/release.sh` had explicit arms only for `0`, `$EXIT_MISUSE`, and
 `$EXIT_PRECONDITION` — exit 4 fell into the catch-all `*)`, which records
 `status=failed detail=exit=4`, identical to a real failure, and returns `$EXIT_GATE` (1)
 from `run_stage()` itself. An adversarial review confirmed this by running the case block
@@ -20,7 +20,7 @@ they declined", which is not a decision. So exit 4 is never looked up in `FORCE_
 the correct recovery is re-running the stage and answering the prompt (or passing --yes).
 
 These tests extract `run_stage()` (plus the ledger/lookup helpers it calls) out of
-`scripts/release.sh` and execute it directly against a throwaway `SCRIPT_DIR`/`REPO_ROOT`
+`scripts/release/release.sh` and execute it directly against a throwaway `SCRIPT_DIR`/`REPO_ROOT`
 with a stub stage script — the same technique `test_install_upgrade_scripts.py` uses for
 `setup-opentranscribe.sh` — rather than running the real 45-120 minute rehearsal scenario.
 """
@@ -34,10 +34,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-RELEASE_SH = REPO_ROOT / "scripts" / "release.sh"
+RELEASE_SH = REPO_ROOT / "scripts" / "release" / "release.sh"
 
 pytestmark = pytest.mark.skipif(
-    not RELEASE_SH.exists(), reason="scripts/release.sh not present in this checkout"
+    not RELEASE_SH.exists(), reason="scripts/release/release.sh not present in this checkout"
 )
 
 
@@ -96,7 +96,7 @@ err()  {{ echo "ERR: $*" >&2; }}
 {_extract_function(RELEASE_SH, "stage_script")}
 {_extract_function(RELEASE_SH, "run_stage")}
 
-SCRIPT_DIR="{script_dir}"
+SCRIPT_DIR="{release_dir}"
 REPO_ROOT="{tmp_path}"
 ASSUME_YES=false
 DRY_RUN=false

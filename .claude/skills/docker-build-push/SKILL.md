@@ -79,7 +79,7 @@ tags need neither. Install the pinned cosign with `scripts/ops/install-cosign.sh
 
 ## Don't publish by hand for a release
 
-`./scripts/release.sh run <version>` owns build → scan → rehearse → publish → smoke → promote.
+`./scripts/release/release.sh run <version>` owns build → scan → rehearse → publish → smoke → promote.
 `.github/workflows/docker-publish.yml` is **retired** (it published under the old `latest-amd64`
 grammar and would overwrite the promoted `:latest` index).
 

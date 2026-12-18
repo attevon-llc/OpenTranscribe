@@ -1,7 +1,7 @@
 # v0.7.0 release runbook
 
 What happens after the code is final: verification, rehearsal, and the public artifacts. A fresh agent must
-be able to run it standalone. The release is cut ONLY through `./scripts/release.sh` (never hand-run
+be able to run it standalone. The release is cut ONLY through `./scripts/release/release.sh` (never hand-run
 `git tag`, `docker push` or `gh release`); `tag`, `publish`, `promote` and `finish` need `--yes` and the
 owner's go. Companions:
 `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
@@ -34,14 +34,14 @@ owner's go. Companions:
 
 ## Stages (each independently runnable and resumable; see `release.sh explain <stage>`)
 ```text
-./scripts/release.sh reset 0.7.0         # clear rehearsal history before a REAL run
-./scripts/release.sh preflight 0.7.0     # seconds, fails fast
-./scripts/release.sh bump 0.7.0          # makes the version-bump commit; do not edit VERSION by hand
-./scripts/release.sh verify 0.7.0
-./scripts/release.sh test 0.7.0          # dev stack UP; full suites, e2e and the browser journeys
-./scripts/release.sh build 0.7.0         # backend, backend-lite, frontend, docs
-./scripts/release.sh scan 0.7.0          # an override needs --force-scan "reason" and is ledgered
-./scripts/release.sh rehearse 0.7.0 --yes   # D (model download), fresh install, upgrade, lite
+./scripts/release/release.sh reset 0.7.0         # clear rehearsal history before a REAL run
+./scripts/release/release.sh preflight 0.7.0     # seconds, fails fast
+./scripts/release/release.sh bump 0.7.0          # makes the version-bump commit; do not edit VERSION by hand
+./scripts/release/release.sh verify 0.7.0
+./scripts/release/release.sh test 0.7.0          # dev stack UP; full suites, e2e and the browser journeys
+./scripts/release/release.sh build 0.7.0         # backend, backend-lite, frontend, docs
+./scripts/release/release.sh scan 0.7.0          # an override needs --force-scan "reason" and is ledgered
+./scripts/release/release.sh rehearse 0.7.0 --yes   # D (model download), fresh install, upgrade, lite
 ```
 Then, on the same rehearsal images and back to back: the mutation verify for `lockout_admin` (#1373), alert
 fault injection per rule (#791), a load run with the sizing numbers (#1174), the query re-measure (#1337).

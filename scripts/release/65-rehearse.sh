@@ -31,7 +31,7 @@
 #
 # Exit: 0 all scenarios passed · 1 a scenario failed · 3 live stack still running ·
 #       4 operator declined a scenario's confirmation prompt (nothing ran —
-#       scripts/release.sh records this as ledger status=aborted, never
+#       scripts/release/release.sh records this as ledger status=aborted, never
 #       =failed, and --force-rehearse does not apply to it: re-run and answer
 #       the prompt, or pass --yes)
 

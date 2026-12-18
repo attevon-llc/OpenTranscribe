@@ -9,7 +9,7 @@
 # wire release criteria for all 12 stages"; this comment used to name only
 # those four and had drifted stale by the time #781/#784 landed. Do not
 # transcribe the stage list here a second time — `order:` at the bottom of
-# this file, and STAGES in scripts/release.sh, are the two places that name
+# this file, and STAGES in scripts/release/release.sh, are the two places that name
 # them, and both already say a mismatch between them is a bug.
 #
 # It is enforced from both directions. Each stage script loads its own stage
@@ -28,7 +28,7 @@
 #
 # This file used to describe all twelve stages and claimed in its own header
 # that the local orchestrator and CI both read it. Nothing read it: the only
-# reference outside the docs was a COMMENT in scripts/release.sh, and every
+# reference outside the docs was a COMMENT in scripts/release/release.sh, and every
 # stage script hand-coded its ids into a printf. Predictably it drifted, and the
 # drift was invisible:
 #
@@ -915,7 +915,7 @@ stages:
 #     never be a window where releases/latest names a version whose images do not
 #     exist yet.
 #
-# This list is DOCUMENTATION. `STAGES` in scripts/release.sh is what runs, and
+# This list is DOCUMENTATION. `STAGES` in scripts/release/release.sh is what runs, and
 # says so at its definition — the one honest label this file already had.
 order:
   - preflight

@@ -8,7 +8,7 @@ See also: [Releasing](releasing.md), [Testing](testing.md).
 
 This is the **local** test matrix: everything worth running against a real stack before you
 trust a change, staged so the cheap, CI-safe checks run first and the expensive, GPU-hungry ones
-run last. [`scripts/release.sh`](releasing.md) is the **release** pipeline — its 12 stages exist
+run last. [`scripts/release/release.sh`](releasing.md) is the **release** pipeline — its 12 stages exist
 to cut and publish a version, not to re-derive test coverage. The two compose rather than
 duplicate: Stage 1 here is what `release.sh preflight <v>` and `verify <v>` already run, Stage 3's
 fresh-install/upgrade/lite legs *are* `release.sh rehearse <v>`, and Stage 4 here is nothing more than
@@ -18,7 +18,7 @@ matrix on a branch before opening a PR; run `release.sh` when you are actually c
 Every leg here wraps an existing script. This doc does not introduce new test logic — it
 sequences `scripts/validate-deployments.sh`, `scripts/test/run-integration-tests.sh`,
 `scripts/test/run-auth-e2e.sh`, `scripts/engine-smoke.sh`,
-`scripts/release-tests/{test-fresh-install,test-upgrade}.sh`, and `scripts/release.sh` itself.
+`scripts/release-tests/{test-fresh-install,test-upgrade}.sh`, and `scripts/release/release.sh` itself.
 `scripts/test/test-matrix.sh` is a thin dispatcher over exactly this table — see
 ["Anti-staleness"](#anti-staleness) below.
 
@@ -51,7 +51,7 @@ no" and "the rehearsal found a regression" look identical. `gr_confirmation_gate
 `scripts/release/65-rehearse.sh` preserves `3`/`4` instead of flattening them — so a rehearsal
 nobody agreed to run is no longer recorded as a rehearsal that failed.
 
-**Exit codes are the shared contract** with `scripts/release.sh`: `0` pass, `1` gate failed,
+**Exit codes are the shared contract** with `scripts/release/release.sh`: `0` pass, `1` gate failed,
 `2` misuse, `3` precondition unmet, `4` operator abort. `test-matrix.sh` itself adds `5`
 (`EXIT_NOT_MEASURED`): every leg that ran passed, but a smoke leg reported NOT MEASURED, which
 must not share an exit code with a fully measured pass. Stage 3 legs additionally require
@@ -135,7 +135,7 @@ only the legs the fix touched, `scripts/test/test-matrix.sh --only <leg> --expec
 writes its own `status.tsv` for the new commit. Nothing reads the file yet; the release round
 reads it by hand.
 
-This overlaps with, but is not identical to, what `./scripts/release.sh preflight <v>` and
+This overlaps with, but is not identical to, what `./scripts/release/release.sh preflight <v>` and
 `verify <v>` run (version consistency, the deployment matrix and the docs build are in both).
 Run this stage standalone when you are **not** cutting a release; the release pipeline runs its
 own gates, defined in `scripts/release/release-criteria.yaml`.
@@ -321,7 +321,7 @@ REQUIRE_PREVIOUS=1 ./scripts/release-tests/test-upgrade.sh --yes
 ```
 
 Pass: every assertion in each scenario's `REPORT.md` is `PASS`. This sequence is exactly what
-`./scripts/release.sh rehearse <v>` runs — **that is the preferred invocation**, since it owns the
+`./scripts/release/release.sh rehearse <v>` runs — **that is the preferred invocation**, since it owns the
 ledger and records the run against a real version. Use the raw commands above only when
 rehearsing outside a release cut.
 
@@ -361,7 +361,7 @@ constraint as `test-fresh-install.sh`/`test-upgrade.sh` — see
 There is deliberately **no separate `3-lite` matrix leg**. There used to be, from before
 `65-rehearse.sh` gained Scenario C — so `test-matrix.sh 3` ran this ~30-45 minute rehearsal
 **twice**. The duplicate leg was removed rather than adding a `--skip-lite` to the stage script,
-because leg `3` must stay exactly what `./scripts/release.sh rehearse` runs.
+because leg `3` must stay exactly what `./scripts/release/release.sh rehearse` runs.
 
 Runs the real `deploy/compose/docker-compose.lite.yml` (no-GPU, cloud-ASR-only) topology against a **mocked**
 cloud ASR provider (`scripts/test/mock-asr-server.py`, a Gladia stand-in) and a **mocked** LLM
@@ -391,7 +391,7 @@ cannot terminate mTLS.
 RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py -v
 ```
 
-Before a release, run the leg on the images `./scripts/release.sh build vX.Y.Z` already made:
+Before a release, run the leg on the images `./scripts/release/release.sh build vX.Y.Z` already made:
 `OT_LOCAL_IMAGES_TAG=vX.Y.Z scripts/test/test-matrix.sh --only 3-pki --yes` (or
 `scripts/ops/pki/run-pki-e2e-leg.sh --yes --local-images vX.Y.Z`). Without a tag the leg builds prod images
 itself (`start prod --build`).
@@ -464,10 +464,10 @@ the reasoning in full.
 not new work.**
 
 ```
-./scripts/release.sh build <v>       # local images, every declared arch leg; non-host arches need USE_REMOTE_BUILDER=true, else 2-3h under QEMU
-./scripts/release.sh scan <v>        # scans what build just produced
-./scripts/release.sh publish <v> --yes
-./scripts/release.sh promote <v> --yes
+./scripts/release/release.sh build <v>       # local images, every declared arch leg; non-host arches need USE_REMOTE_BUILDER=true, else 2-3h under QEMU
+./scripts/release/release.sh scan <v>        # scans what build just produced
+./scripts/release/release.sh publish <v> --yes
+./scripts/release/release.sh promote <v> --yes
 ```
 
 `scan`'s security-tooling check is a **warn**-severity preflight, not a blocking one — a missing
@@ -518,7 +518,7 @@ checkable:
 
 | Tool | What it does |
 |---|---|
-| `./scripts/release.sh build vX.Y.Z` | Builds every leg once. `BUILD_TIME`/`SOURCE_DATE_EPOCH` come from the commit, and a re-run at the same clean HEAD reuses the legs (`legs.meta`); `RELEASE_BUILD_FORCE=1` rebuilds |
+| `./scripts/release/release.sh build vX.Y.Z` | Builds every leg once. `BUILD_TIME`/`SOURCE_DATE_EPOCH` come from the commit, and a re-run at the same clean HEAD reuses the legs (`legs.meta`); `RELEASE_BUILD_FORCE=1` rebuilds |
 | `./opentr.sh start dev\|prod ... --local-images vX.Y.Z` | Runs those legs; builds nothing (dev builds only its dev-only frontend/docs images, unless `--no-build`) |
 | `./opentr.sh start ... --no-build` | `up --no-build --pull never`: the images already in the daemon, never a build |
 | `./opentr.sh fresh-destroy <name> --yes --keep-images` | New database, same images |
@@ -529,7 +529,7 @@ The order, with `N` a free port offset:
 
 ```bash
 # 1. Build once (pushes nothing).
-./scripts/release.sh build vX.Y.Z
+./scripts/release/release.sh build vX.Y.Z
 # 2. The pre-soak test wave on those images, then record their IDs.
 ./opentr.sh start dev --fresh gs --port-offset N --gpu-device 1 --local-images vX.Y.Z
 python3 scripts/test/stack-images.py record --fresh gs --out .release/vX.Y.Z/wave-images.tsv
@@ -541,10 +541,10 @@ OT_GATE_START_FLAGS="--local-images vX.Y.Z" ./scripts/test/run-dev-tests.sh --fu
 ./opentr.sh start dev --fresh gs --gpu-scale --local-images vX.Y.Z --no-build
 python3 scripts/test/stack-images.py assert --fresh gs --in .release/vX.Y.Z/wave-images.tsv
 # 4. Final release checks: build is reused, test and scan run on the legs.
-./scripts/release.sh run vX.Y.Z --only build,test,scan
+./scripts/release/release.sh run vX.Y.Z --only build,test,scan
 OT_LOCAL_IMAGES_TAG=vX.Y.Z scripts/test/test-matrix.sh pre-release --yes
 # 5. Rehearse the unpushed commit (the live stack stopped).
-RELEASE_REHEARSE_SOURCE=local ./scripts/release.sh rehearse vX.Y.Z --yes
+RELEASE_REHEARSE_SOURCE=local ./scripts/release/release.sh rehearse vX.Y.Z --yes
 ```
 
 ## Anti-staleness

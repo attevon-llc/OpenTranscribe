@@ -341,7 +341,7 @@ Write them, watch them fail with the `git archive HEAD` red-check tree described
   stack** (`./opentr.sh start dev --fresh legal450`) to prove the full chain from scratch.
 - `scripts/dev/safe-precommit.sh run --all-files` plus `--hook-stage pre-push`;
   `python3 scripts/guards/audit-tests.py backend/tests`; `./scripts/test/run-integration-tests.sh`.
-- Upgrade rehearsal: the `rehearse` stage of `scripts/release.sh` (fresh + upgrade + lite).
+- Upgrade rehearsal: the `rehearse` stage of `scripts/release/release.sh` (fresh + upgrade + lite).
 - Rollback: deploy the previous image. v0.6.0 code ignores the new columns. The only v0.6.0
   constraint that changed is the user-scope UNIQUE, which became partial (strictly more
   permissive); v0.6.0 never writes `scope='organization'`, so it is unaffected. **No downgrade

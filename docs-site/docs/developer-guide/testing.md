@@ -150,7 +150,7 @@ phase overlays, `--gpu-scale`, `--with-llm-test`); that start is `up --wait`, so
 healthcheck passes.
 
 Per-phase logs are written to a fresh `/tmp/ot-run-dev-tests.*` directory and the path is
-printed in the final report. Exit codes follow `scripts/release.sh`'s convention: `0` pass, `1`
+printed in the final report. Exit codes follow `scripts/release/release.sh`'s convention: `0` pass, `1`
 gate failed, `2` misuse, `3` precondition unmet (e.g. the dev stack isn't up) — plus `5` for
 NOT MEASURED (a phase verified nothing). It is `5`, not `4`, because `4` already means operator
 abort in the release contract.

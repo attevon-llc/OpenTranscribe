@@ -570,8 +570,8 @@ def test_competitor_check_lets_build_and_scan_run_beside_test_but_not_other_gate
         return f'echo "  4242     1 {args}"'
 
     for sibling in (
-        "/bin/bash ./scripts/release.sh build 0.6.1",
-        "/bin/bash ./scripts/release.sh scan 0.6.1 --force-scan reason",
+        "/bin/bash ./scripts/release/release.sh build 0.6.1",
+        "/bin/bash ./scripts/release/release.sh scan 0.6.1 --force-scan reason",
         "/bin/bash scripts/release/40-build.sh 0.6.1",
         "/bin/bash scripts/release/50-scan.sh 0.6.1",
         "/bin/bash ./scripts/build/docker-build-push.sh frontend",
@@ -580,12 +580,12 @@ def test_competitor_check_lets_build_and_scan_run_beside_test_but_not_other_gate
         assert rc == 0, f"{sibling!r} must not block the test stage: {err}"
 
     for rival in (
-        "/bin/bash ./scripts/release.sh test 0.6.1",
-        "/bin/bash ./scripts/release.sh rehearse 0.6.1 --yes",
+        "/bin/bash ./scripts/release/release.sh test 0.6.1",
+        "/bin/bash ./scripts/release/release.sh rehearse 0.6.1 --yes",
         "/bin/bash ./scripts/test/run-dev-tests.sh --full",
         "/bin/bash ./scripts/test/run-integration-tests.sh",
         "/bin/bash scripts/release/65-rehearse.sh 0.6.1",
-        "/bin/bash ./scripts/release.sh run 0.6.1",
+        "/bin/bash ./scripts/release/release.sh run 0.6.1",
     ):
         rc, err = _run(chk, tmp_path, {"ps": ps_with(rival), "docker": docker_none})
         assert rc == 1 and "4242" in err, f"{rival!r} must block: rc={rc} {err}"

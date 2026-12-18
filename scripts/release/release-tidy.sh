@@ -5,7 +5,7 @@
 # scoped tool; nothing here removes anything itself, and nothing here ever runs
 # `docker ... prune`, `-a` or `--volumes` (the host Docker daemon is shared).
 #
-# Usage: scripts/release-tidy.sh [--yes] [--base BRANCH] [--project COMPOSE_PROJECT]...
+# Usage: scripts/release/release-tidy.sh [--yes] [--base BRANCH] [--project COMPOSE_PROJECT]...
 #
 # Shapes (the complete list):
 #   merged-branch   local branch fully merged into --base (default master): `git branch -d`,
@@ -40,12 +40,12 @@
 # Exit: 0 ok · 1 a delegated step failed · 2 misuse.
 
 set -uo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT" || exit 2
 OPENTR="${OT_TIDY_OPENTR:-$REPO_ROOT/opentr.sh}"
 DOCKER="${OT_TIDY_DOCKER:-docker}"
 CARGO="${OT_TIDY_CARGO:-cargo}"
-# shellcheck source=release-tests/lib/main-checkout.sh
+# shellcheck source=scripts/release-tests/lib/main-checkout.sh
 source "$REPO_ROOT/scripts/release-tests/lib/main-checkout.sh"
 MAIN_ROOT="$(ot_main_checkout_root "$REPO_ROOT")"
 RUNS_DIR="${OT_TEST_RUNS_DIR:-$MAIN_ROOT/.test-runs}"

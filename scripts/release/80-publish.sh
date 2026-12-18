@@ -54,8 +54,8 @@ publish_fail_out() {
 HOST_ONLY_MARKER="$(dirname "${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}")/host-arch-only"
 if [[ -f "$HOST_ONLY_MARKER" ]]; then
     echo -e "${RED}the build for ${VERSION} was host-arch-only ($(cat "$HOST_ONLY_MARKER")) -- refusing to publish a partial manifest${NC}" >&2
-    echo "  rebuild every leg: ./scripts/release.sh build ${VERSION}" >&2
-    publish_fail_out 3 '"./scripts/release.sh build '"$VERSION"'"'
+    echo "  rebuild every leg: ./scripts/release/release.sh build ${VERSION}" >&2
+    publish_fail_out 3 '"./scripts/release/release.sh build '"$VERSION"'"'
 fi
 
 if ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
@@ -136,9 +136,9 @@ inspect_raw() {
 LEGS_FILE="${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}"
 if [[ ! -s "$LEGS_FILE" ]]; then
     record built-legs-match-ledger not-measured "no build ledger at ${LEGS_FILE}" \
-        "./scripts/release.sh build ${VERSION}"
-    echo -e "${RED}no build ledger at ${LEGS_FILE} -- nothing to push. Run: ./scripts/release.sh build ${VERSION}${NC}" >&2
-    publish_fail_out 3 "\"./scripts/release.sh build ${VERSION}\""
+        "./scripts/release/release.sh build ${VERSION}"
+    echo -e "${RED}no build ledger at ${LEGS_FILE} -- nothing to push. Run: ./scripts/release/release.sh build ${VERSION}${NC}" >&2
+    publish_fail_out 3 "\"./scripts/release/release.sh build ${VERSION}\""
 fi
 
 # Captured, not `< <(...)`: a failing list-platforms inside a process substitution would
@@ -197,7 +197,7 @@ if ((${#declared_legs[@]} == 0)); then
     publish_fail_out 3 '"./scripts/build/docker-build-push.sh list-platforms"'
 elif ((${#ledger_problems[@]})); then
     record built-legs-match-ledger fail "${ledger_problems[*]}" \
-        "./scripts/release.sh build ${VERSION} && scan && rehearse   # the validated image is gone or changed"
+        "./scripts/release/release.sh build ${VERSION} && scan && rehearse   # the validated image is gone or changed"
     echo -e "${RED}refusing to push -- these legs are not what build recorded: ${ledger_problems[*]}${NC}" >&2
     publish_fail_out 1 '"rebuild, then re-run scan and rehearse so the bytes pushed are the bytes validated"'
 fi
@@ -529,7 +529,7 @@ else
     done
     if ((${#sign_failed[@]})); then
         record images-signed fail "signing failed: ${sign_failed[*]} (images are published but NOT fully signed)" \
-            "fix the key problem, then re-run: ./scripts/release.sh publish ${VERSION} --yes"
+            "fix the key problem, then re-run: ./scripts/release/release.sh publish ${VERSION} --yes"
     elif ((signed_count == 0)); then
         record images-signed not-measured "no index was signed"
     else
@@ -558,7 +558,7 @@ else
             "re-run publish; the signatures above are unaffected"
     elif ((${#sbom_missing[@]})); then
         record sbom-attested not-measured "no SBOM in ${sbom_dir} for: ${sbom_missing[*]}" \
-            "./scripts/release.sh scan ${VERSION}"
+            "./scripts/release/release.sh scan ${VERSION}"
     else
         record sbom-attested pass "${sbom_count} leg SBOM(s) attested"
     fi
@@ -576,7 +576,7 @@ if [[ $manifest_check_rc -ne 0 ]]; then
 fi
 if ((${#sign_failed[@]})); then
     echo -e "${RED}signing FAILED: ${sign_failed[*]} — the images are on Docker Hub UNSIGNED; do not promote${NC}" >&2
-    publish_fail_out 1 "\"fix the signing key, then re-run: ./scripts/release.sh publish ${VERSION} --yes\""
+    publish_fail_out 1 "\"fix the signing key, then re-run: ./scripts/release/release.sh publish ${VERSION} --yes\""
 fi
 
 echo -e "${GREEN}published ${VERSION} — manifest structure verified for every declared leg/index${NC}" >&2

@@ -26,28 +26,28 @@
 #   4  aborted by the operator
 #
 # Usage:
-#   ./scripts/release.sh status
-#   ./scripts/release.sh reset 0.5.0            # clear the ledger, keep artifacts
-#   ./scripts/release.sh explain publish
-#   ./scripts/release.sh preflight 0.5.0
-#   ./scripts/release.sh run 0.5.0 --skip scan,rehearse
-#   ./scripts/release.sh scan 0.5.0 --force-scan "reason recorded in the ledger"
-#   ./scripts/release.sh run 0.5.0 --from build --dry-run
-#   ./scripts/release.sh run 0.5.1 --patch      # from release/0.5 — see releasing.md's
+#   ./scripts/release/release.sh status
+#   ./scripts/release/release.sh reset 0.5.0            # clear the ledger, keep artifacts
+#   ./scripts/release/release.sh explain publish
+#   ./scripts/release/release.sh preflight 0.5.0
+#   ./scripts/release/release.sh run 0.5.0 --skip scan,rehearse
+#   ./scripts/release/release.sh scan 0.5.0 --force-scan "reason recorded in the ledger"
+#   ./scripts/release/release.sh run 0.5.0 --from build --dry-run
+#   ./scripts/release/release.sh run 0.5.1 --patch      # from release/0.5 — see releasing.md's
 #                                                # "Cutting a patch release"
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$REPO_ROOT"
 
-# shellcheck source=release-tests/lib/versions.sh
-source "$SCRIPT_DIR/release-tests/lib/versions.sh"
-# shellcheck source=release/patch-lib.sh
-source "$SCRIPT_DIR/release/patch-lib.sh"
-# shellcheck source=release/live-stack-lib.sh
-source "$SCRIPT_DIR/release/live-stack-lib.sh"
+# shellcheck source=scripts/release-tests/lib/versions.sh
+source "$SCRIPT_DIR/../release-tests/lib/versions.sh"
+# shellcheck source=scripts/release/patch-lib.sh
+source "$SCRIPT_DIR/patch-lib.sh"
+# shellcheck source=scripts/release/live-stack-lib.sh
+source "$SCRIPT_DIR/live-stack-lib.sh"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -195,7 +195,7 @@ cmd_explain() {
         err "explain needs a stage name"; return $EXIT_MISUSE
     }
     local script
-    script="$SCRIPT_DIR/release/$(stage_script "$stage")"
+    script="$SCRIPT_DIR/$(stage_script "$stage")"
     if [[ ! -f "$script" ]]; then
         err "no script for stage '$stage'"
         return $EXIT_MISUSE
@@ -238,7 +238,7 @@ run_stage() {
         return 0
     fi
 
-    local script="$SCRIPT_DIR/release/$script_name"
+    local script="$SCRIPT_DIR/$script_name"
     [[ -x "$script" ]] || {
         err "missing or non-executable: $script"; return $EXIT_MISUSE
     }
@@ -504,7 +504,7 @@ start_cold_cache_early() {
     [[ -z "${OT_PATCH_SKIP_REASON:-}" ]] || return 0
     [[ " ${to_run[*]} " == *" rehearse "* ]] || return 0
     log "scenario D starts now, beside scan (log: $logdir/cold-cache.log)"
-    RELEASE_VERSION="$version" "$SCRIPT_DIR/release/65-rehearse.sh" --cold-cache-only "$version" \
+    RELEASE_VERSION="$version" "$SCRIPT_DIR/65-rehearse.sh" --cold-cache-only "$version" \
         >"$logdir/cold-cache.log" 2>&1 &
     COLD_EARLY_PID=$!
 }

@@ -4,7 +4,7 @@ description: How an OpenTranscribe release is cut, gated, and published — the 
 ---
 
 A release is a set of **independently runnable, skippable, resumable stages**
-driven by `scripts/release.sh`. Nothing here is a checklist you follow by hand;
+driven by `scripts/release/release.sh`. Nothing here is a checklist you follow by hand;
 the mechanics are code, and the gates fail loudly.
 
 :::info[Why it works this way]
@@ -17,11 +17,11 @@ documented knob that nothing reads.
 ## The command
 
 ```bash
-./scripts/release.sh status              # where am I?
-./scripts/release.sh reset 0.5.0         # clear the ledger before a real run
-./scripts/release.sh explain publish     # what does this stage do, and is it reversible?
-./scripts/release.sh preflight           # seconds — fails fast on the usual suspects
-./scripts/release.sh run 0.5.0 --yes     # the whole sequence (without --yes it stops at `tag`, exit 4)
+./scripts/release/release.sh status              # where am I?
+./scripts/release/release.sh reset 0.5.0         # clear the ledger before a real run
+./scripts/release/release.sh explain publish     # what does this stage do, and is it reversible?
+./scripts/release/release.sh preflight           # seconds — fails fast on the usual suspects
+./scripts/release/release.sh run 0.5.0 --yes     # the whole sequence (without --yes it stops at `tag`, exit 4)
 ```
 
 Useful flags on `run`:
@@ -68,7 +68,7 @@ Add `--json` to any stage for a machine-readable result. Logs go to **stderr**
 and JSON to **stdout**, so they never interleave:
 
 ```bash
-./scripts/release.sh verify 0.5.0 --json | jq -e '.status'
+./scripts/release/release.sh verify 0.5.0 --json | jq -e '.status'
 ```
 
 ```json
@@ -80,7 +80,7 @@ and JSON to **stdout**, so they never interleave:
 `next[]` enumerates the **legal moves** from that state — it exists so automation
 recovers with a supported action instead of inventing one.
 
-`./scripts/release.sh status --json` returns the whole ledger, which is the
+`./scripts/release/release.sh status --json` returns the whole ledger, which is the
 resume point after an interrupted run.
 
 ### Overriding a gate
@@ -88,7 +88,7 @@ resume point after an interrupted run.
 A gate can be overridden, never silently:
 
 ```bash
-./scripts/release.sh scan 0.5.0 --force-scan "why this is acceptable"
+./scripts/release/release.sh scan 0.5.0 --force-scan "why this is acceptable"
 ```
 
 The reason is **mandatory** — there is deliberately no bare `--force`, because an
@@ -102,7 +102,7 @@ rather than silently ignored.
 
 ## Host-arch-only builds
 
-When the remote arm64 builder is slow or unreachable, `./scripts/release.sh run X.Y.Z --host-arch-only`
+When the remote arm64 builder is slow or unreachable, `./scripts/release/release.sh run X.Y.Z --host-arch-only`
 (or `RELEASE_HOST_ARCH_ONLY=1`) builds, scans and rehearses only the legs for the host architecture so
 the release test and rehearsal can run on the Linux images. It is a recorded exception, never a pass:
 `preflight`'s `remote-builder`, `build`'s `every-declared-leg-built`, `scan`'s `every-arch-leg-scanned`
@@ -165,7 +165,7 @@ Re-run `build` without the flag (it removes the file) to build every leg before 
 
 The scenarios download every `release-manifest.txt` file from `<raw base>/<branch>/`, by default
 `raw.githubusercontent.com`, so the default (`origin`) mode needs the branch pushed and equal to HEAD.
-`RELEASE_REHEARSE_SOURCE=local ./scripts/release.sh rehearse X.Y.Z` serves the local commit instead:
+`RELEASE_REHEARSE_SOURCE=local ./scripts/release/release.sh rehearse X.Y.Z` serves the local commit instead:
 `scripts/release/rehearse-local-source.sh` refuses a tree with uncommitted tracked changes, extracts
 `git archive HEAD` of the manifest's files under `.release/<version>/rehearse-src/`, and serves them as
 `<base>/vX.Y.Z/<path>` from Python's `http.server` wrapped in TLS on a free `127.0.0.1` port (a throwaway
@@ -202,9 +202,9 @@ release. Opt out with `RELEASE_DEFER_STACK_RESTORE=0`. The shared logic is
 `scripts/release/live-stack-lib.sh`.
 
 **The final gate is `release.sh test`.** For a release candidate the backend phase is
-`./scripts/release.sh test <version>` run in the checkout the release is cut from, not a separate
+`./scripts/release/release.sh test <version>` run in the checkout the release is cut from, not a separate
 `run-integration-tests.sh` pass: the release test's flags are a superset, so running it once covers
-both. Then `./scripts/release.sh run <version> --from build`; `tag` accepts a `test` entry at HEAD or
+both. Then `./scripts/release/release.sh run <version> --from build`; `tag` accepts a `test` entry at HEAD or
 at an ancestor with only evidence-neutral changes since.
 
 **What `test` does and does not cover.** `test` exercises the dev images (bind-mounted source), not the
@@ -218,7 +218,7 @@ pushed (criterion `arm64-web-legs-run`, blocking: with no reachable `remote-arm6
 The `test` stage runs the dev gate against its own isolated `--fresh` stack, never the dev stack or
 live data, so its verdict does not depend on what a long-lived database happens to hold. It may run
 beside `build` then `scan`. Closing a release (git, docker, scratch, records, milestone) has a
-mechanical half in `scripts/release-tidy.sh`, which lists by default and acts only with `--yes`,
+mechanical half in `scripts/release/release-tidy.sh`, which lists by default and acts only with `--yes`,
 delegating every deletion to `git branch -d`, `./opentr.sh fresh-destroy` (`rel-*` stacks only),
 `./opentr.sh test-cleanup` and `cargo clean --target-dir` (worktree build output). It also removes old
 rehearsal run folders (the newest per kind stays) and a stale full-copy engine model cache, and refuses
@@ -251,7 +251,7 @@ git cherry-pick -x <sha-from-master>
 gh pr create --base release/0.5
 # ... review, merge ...
 git switch release/0.5 && git pull
-./scripts/release.sh run 0.5.1 --patch
+./scripts/release/release.sh run 0.5.1 --patch
 ```
 
 **What `--patch` does.** It VERIFIES a claim, it does not declare one — there is
@@ -419,7 +419,7 @@ pattern (see the admonition above): a documented feature that did not exist.
 :::warning[The live stack must be stopped]
 The scenarios run under the installer's stock container names and ports
 5173-5180 **by design**, so they exercise exactly what a real user gets. They
-cannot run alongside a live deployment. `./scripts/release.sh rehearse` will stop
+cannot run alongside a live deployment. `./scripts/release/release.sh rehearse` will stop
 the stack (`./opentr.sh stop`, data preserved) and restart it afterwards, but only
 with approval: `--yes`, `RELEASE_AUTO_STOP_STACK=true`, or an interactive `y`. With
 none of those and no tty it refuses with exit 3 and prints the command. Any other
@@ -443,7 +443,7 @@ fails with `No such device or address` rather than hanging. Pass `--yes` to skip
 it (both scripts also accept `--cleanup`, `--force`, and `test-upgrade.sh` also
 takes `--no-rollback`/`--only-rollback` — see each script's own `--help`).
 `scripts/release/65-rehearse.sh` already passes `--yes` on every scenario when
-driven through `./scripts/release.sh rehearse`.
+driven through `./scripts/release/release.sh rehearse`.
 :::
 
 ### What the upgrade scenario proves
@@ -573,7 +573,7 @@ The backend production image is ~13.8 GB. GitHub's free runners cannot build it.
 was a second publisher using the old `:latest-amd64` / `:latest-arm64` grammar, and
 its final step assembled `:latest` by hand — which would overwrite the index
 `promote` had copied by digest, silently breaking the ":latest and :vX.Y.Z are the
-same bytes" guarantee. Publishing happens only through `./scripts/release.sh`.
+same bytes" guarantee. Publishing happens only through `./scripts/release/release.sh`.
 ARM64 legs use a remote builder over SSH (`scripts/build/setup-remote-builder.sh`), which
 turns 2-3 hours of QEMU emulation into roughly 20 minutes of native build.
 :::
@@ -727,8 +727,8 @@ drift.
 **Each release:**
 
 ```bash
-./scripts/release.sh publish vX.Y.Z --yes     # signs the images after the indexes are assembled
-./scripts/release.sh finish X.Y.Z --yes       # signs release-artifacts.sums with the same key
+./scripts/release/release.sh publish vX.Y.Z --yes     # signs the images after the indexes are assembled
+./scripts/release/release.sh finish X.Y.Z --yes       # signs release-artifacts.sums with the same key
 unset COSIGN_PASSWORD
 ```
 
@@ -809,7 +809,7 @@ matrix runs the release twice.
 
 | File | What it covers |
 |---|---|
-| `scripts/release.sh` | The orchestrator — arg parsing, ledger, dispatch |
+| `scripts/release/release.sh` | The orchestrator — arg parsing, ledger, dispatch |
 | `scripts/release/NN-<stage>.sh` | One file per stage; each runnable on its own |
 | `scripts/release/release-criteria.yaml` | Gate definitions, read by the script **and** CI |
 | `scripts/release/sign-artifacts.sh`, `signing-keys.sh`, `signing-lib.sh` | Release signing: sign the file list, manage the embedded keyring |

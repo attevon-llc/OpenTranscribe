@@ -1499,7 +1499,7 @@ print_data_paths() {
 }
 
 # `fresh-list` — list all known fresh deployments (by generated overlay) plus
-# their running containers and volumes. `--names`: bare names only (scripts/release-tidy.sh).
+# their running containers and volumes. `--names`: bare names only (scripts/release/release-tidy.sh).
 fresh_list() {
   local names_only=false; [ "${1:-}" = "--names" ] && names_only=true
   $names_only || echo "🧪 Fresh deployments:"

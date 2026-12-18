@@ -21,7 +21,7 @@
 # be invented (that sentence is in the doc verbatim). nginx does the client-cert termination,
 # which only the prod+nginx+pki overlay chain provides.
 #
-# Exit codes — the STANDARD contract shared with scripts/release.sh and scripts/test/test-matrix.sh:
+# Exit codes — the STANDARD contract shared with scripts/release/release.sh and scripts/test/test-matrix.sh:
 #   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 4 operator abort
 #
 # Usage: scripts/ops/pki/run-pki-e2e-leg.sh [--yes] [--keep-stack] [--local-images <tag>]

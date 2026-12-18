@@ -37,7 +37,7 @@ HOST_ONLY_MARKER="$(dirname "${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}")/hos
 if [[ -f "$HOST_ONLY_MARKER" ]]; then
     echo -e "${RED}the build for ${VERSION} was host-arch-only ($(cat "$HOST_ONLY_MARKER")) -- refusing to promote${NC}" >&2
     if [[ "$JSON_OUT" == "true" ]]; then
-        printf '{"stage":"promote","version":"%s","status":"fail","criteria":[],"next":["./scripts/release.sh build %s"]}\n' \
+        printf '{"stage":"promote","version":"%s","status":"fail","criteria":[],"next":["./scripts/release/release.sh build %s"]}\n' \
             "$VERSION" "$VERSION"
     fi
     exit 3
@@ -140,7 +140,7 @@ while IFS=$'\t' read -r component img; do
 
     # version-tag-published is still asserted on the backport path (we just proved the tag
     # exists, above) — only the :latest MOVE is skipped. This is the load-bearing guard: it
-    # fires even when an operator invokes `./scripts/release.sh promote vX.Y.Z --yes` directly,
+    # fires even when an operator invokes `./scripts/release/release.sh promote vX.Y.Z --yes` directly,
     # bypassing release.sh's own --patch bookkeeping entirely.
     if [[ "$IS_BACKPORT" == "true" ]]; then
         echo -e "${YELLOW}SKIP  ${repo}: ${VERSION} is a backport older than :latest (${newest}) — not moving :latest${NC}" >&2
@@ -199,7 +199,7 @@ if ((repos_seen == 0)); then
 else
     if ((${#unpublished[@]})); then
         record version-tag-published fail "no :${VERSION} published for: ${unpublished[*]}" \
-            "./scripts/release.sh publish $VERSION --yes"
+            "./scripts/release/release.sh publish $VERSION --yes"
     else
         record version-tag-published pass
     fi
@@ -225,7 +225,7 @@ else
         record latest-copied fail "imagetools create failed for: ${copy_failed[*]}"
     elif ((${#unsigned[@]})); then
         record latest-copied fail "not copied, :${VERSION} does not verify (or cosign is unavailable) for: ${unsigned[*]}" \
-            "./scripts/release.sh publish ${VERSION} --yes   # sign, then promote"
+            "./scripts/release/release.sh publish ${VERSION} --yes   # sign, then promote"
     elif ((${#unpublished[@]} == repos_seen)); then
         record latest-copied not-measured "nothing was published, so no copy was attempted"
     else

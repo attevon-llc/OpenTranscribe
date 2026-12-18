@@ -55,9 +55,9 @@ record gh-cli-available pass
 
 if ! git rev-parse "$VERSION" >/dev/null 2>&1; then
     record tag-exists fail "$VERSION is not tagged in this repo" \
-        "./scripts/release.sh tag $VERSION --yes"
+        "./scripts/release/release.sh tag $VERSION --yes"
     echo -e "${RED}$VERSION is not tagged${NC}" >&2
-    fail_out 1 "\"./scripts/release.sh tag $VERSION --yes\""
+    fail_out 1 "\"./scripts/release/release.sh tag $VERSION --yes\""
 fi
 record tag-exists pass
 
@@ -101,10 +101,10 @@ if ((repos_seen == 0)); then
 fi
 if [[ ${#missing[@]} -gt 0 ]]; then
     record all-images-published fail "absent from Docker Hub: ${missing[*]}" \
-        "./scripts/release.sh publish $VERSION --yes"
+        "./scripts/release/release.sh publish $VERSION --yes"
     echo -e "${RED}not on Docker Hub — publish before finishing:${NC}" >&2
     printf '  %s\n' "${missing[@]}" >&2
-    fail_out 1 "\"./scripts/release.sh publish $VERSION --yes\""
+    fail_out 1 "\"./scripts/release/release.sh publish $VERSION --yes\""
 fi
 record all-images-published pass
 
@@ -256,9 +256,9 @@ done
 if ((${#missing_sboms[@]} > 0)); then
     record sbom-per-published-leg fail \
         "missing in ${scan_dir}: ${missing_sboms[*]}" \
-        "./scripts/release.sh scan $VERSION"
+        "./scripts/release/release.sh scan $VERSION"
     echo -e "${RED}missing SBOM(s) in ${scan_dir}: ${missing_sboms[*]}${NC}" >&2
-    fail_out 1 "\"./scripts/release.sh scan $VERSION\""
+    fail_out 1 "\"./scripts/release/release.sh scan $VERSION\""
 fi
 record sbom-per-published-leg pass
 
@@ -274,9 +274,9 @@ if ((${#wrong_version_sboms[@]} > 0)); then
     # exist there.
     record sbom-describes-this-version fail \
         "describing another version (or unreadable): ${wrong_version_sboms[*]}" \
-        "./scripts/release.sh scan $VERSION"
+        "./scripts/release/release.sh scan $VERSION"
     echo -e "${RED}SBOM(s) do not describe ${VERSION}: ${wrong_version_sboms[*]}${NC}" >&2
-    fail_out 1 "\"./scripts/release.sh scan $VERSION\""
+    fail_out 1 "\"./scripts/release/release.sh scan $VERSION\""
 fi
 record sbom-describes-this-version pass
 

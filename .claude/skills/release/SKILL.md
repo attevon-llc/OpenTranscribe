@@ -1,11 +1,11 @@
 ---
 name: release
-description: Cut an OpenTranscribe release. Use when the user says "cut a release", "release vX.Y.Z", "ship a version", "publish a release", "/release", or asks to bump the version and tag. Drives scripts/release.sh; do NOT hand-run the individual git/docker/gh commands.
+description: Cut an OpenTranscribe release. Use when the user says "cut a release", "release vX.Y.Z", "ship a version", "publish a release", "/release", or asks to bump the version and tag. Drives scripts/release/release.sh; do NOT hand-run the individual git/docker/gh commands.
 ---
 
 # Release
 
-**The mechanics are code, not a checklist.** `scripts/release.sh` owns every
+**The mechanics are code, not a checklist.** `scripts/release/release.sh` owns every
 step. Your job is the two things a script cannot do — writing the CHANGELOG prose
 and the blog post — plus reading gate output and deciding what to do about it.
 
@@ -19,7 +19,7 @@ and silently skipped.
 
 | Don't | Do |
 |---|---|
-| Edit `VERSION`, `pyproject.toml`, `package.json`, `package-lock.json` | `./scripts/release.sh bump X.Y.Z` |
+| Edit `VERSION`, `pyproject.toml`, `package.json`, `package-lock.json` | `./scripts/release/release.sh bump X.Y.Z` |
 | `docker build ... -t ...:latest` | `BUILD_MODE=local ./scripts/build/docker-build-push.sh` |
 | `git tag` + `git push` + `gh release create` | the `tag` / `finish` stages |
 | Append a row to `expected-schemas.tsv` | nothing — that file is deleted; the Alembic head is derived |
@@ -31,25 +31,25 @@ test" assertion fails. That is the single most common way to waste an hour here.
 ## The flow
 
 ```bash
-./scripts/release.sh status              # where am I?
-./scripts/release.sh preflight           # seconds; fails fast on the usual suspects
-./scripts/release.sh bump 0.5.0          # all five version sources, self-verified
+./scripts/release/release.sh status              # where am I?
+./scripts/release/release.sh preflight           # seconds; fails fast on the usual suspects
+./scripts/release/release.sh bump 0.5.0          # all five version sources, self-verified
 #   <- write the CHANGELOG section and the blog post here
-./scripts/release.sh verify              # fast gate: consistency, matrix, docs build
-./scripts/release.sh test                # the pre-merge gate on its OWN fresh stack (see "Running the stages")
-./scripts/release.sh build               # local images, nothing published
-./scripts/release.sh scan                # scans the LOCAL images + image-hygiene check per leg
+./scripts/release/release.sh verify              # fast gate: consistency, matrix, docs build
+./scripts/release/release.sh test                # the pre-merge gate on its OWN fresh stack (see "Running the stages")
+./scripts/release/release.sh build               # local images, nothing published
+./scripts/release/release.sh scan                # scans the LOCAL images + image-hygiene check per leg
 git push -u origin <branch>              # rehearse installs the branch's files from origin
 ./opentr.sh stop                         # optional: with --yes, rehearse and smoke stop/restore it themselves
-./scripts/release.sh rehearse            # fresh-install, upgrade and lite-mode scenarios
-./scripts/release.sh tag --yes           # ← first step that leaves this machine
-./scripts/release.sh publish --yes       # pushes the BUILT legs + assembles :vX.Y.Z; never :latest, never rebuilds
-./scripts/release.sh smoke               # install from Hub; check capability and arch
-./scripts/release.sh promote --yes       # move :latest by digest
-./scripts/release.sh finish --yes        # GitHub release + assets
+./scripts/release/release.sh rehearse            # fresh-install, upgrade and lite-mode scenarios
+./scripts/release/release.sh tag --yes           # ← first step that leaves this machine
+./scripts/release/release.sh publish --yes       # pushes the BUILT legs + assembles :vX.Y.Z; never :latest, never rebuilds
+./scripts/release/release.sh smoke               # install from Hub; check capability and arch
+./scripts/release/release.sh promote --yes       # move :latest by digest
+./scripts/release/release.sh finish --yes        # GitHub release + assets
 ```
 
-`run` does the whole sequence: `./scripts/release.sh run 0.5.0 --yes --skip scan`
+`run` does the whole sequence: `./scripts/release/release.sh run 0.5.0 --yes --skip scan`
 (without `--yes` it stops at `tag` with exit 4).
 `--dry-run` prints without executing. `--from <stage>` resumes. `--only a,b` runs
 just those stages. `--json` on any stage gives machine-readable criteria and an
@@ -85,7 +85,7 @@ operator abort.
   Scenario D beside `scan`. For a release candidate the final wave's backend phase IS `release.sh test`
   on the release SHA (one gate, not two), then `run <v> --from build`.
 - **Detach long stages** and wait on the pid; a harness task stop must not kill them:
-  `setsid nohup ./scripts/release.sh <stage> 0.X.Y > .claude/tmp/<name>.log 2>&1 &` then
+  `setsid nohup ./scripts/release/release.sh <stage> 0.X.Y > .claude/tmp/<name>.log 2>&1 &` then
   `timeout 590 tail --pid=<pid> -f /dev/null`. Logs under `.claude/tmp/` in the repo, never `/tmp` (it is cleaned).
   No watcher loops, no signals.
 - **Waivers are recorded as such.** `MUTATION_RATCHET_PARTIAL_OK=1` (modules whose source changed since the
@@ -111,7 +111,7 @@ test stage" and "Lessons learned"). Library and flag reference: `scripts/CLAUDE.
 A release is a repo milestone: tidy, then start the next task. Everything here is scoped and
 non-destructive by default; anything marked "owner" needs David's word.
 
-**The mechanical half is `scripts/release-tidy.sh`** (dry-run by default; `--yes` acts). It handles merged
+**The mechanical half is `scripts/release/release-tidy.sh`** (dry-run by default; `--yes` acts). It handles merged
 local branches (`git branch -d`), `rel-*` fresh stacks (`./opentr.sh fresh-destroy`) and, per `--project P`,
 `./opentr.sh test-cleanup`; it only lists worktrees and `/tmp/ot-redcheck.*` trees. Run it without `--yes`
 first and read the list; the steps below remain the reference for what it covers and for the parts it does not.

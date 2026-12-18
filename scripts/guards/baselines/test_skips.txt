@@ -363,7 +363,6 @@ engine/crates/ot-engine-asr/tests/native_concurrency_gpu.rs	1	conditional skips,
 engine/crates/ot-engine-asr/tests/native_registry_gpu.rs	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-engine-assemble/tests/goldens.rs	3	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-engine-assemble/tests/splitting.rs	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
-engine/crates/ot-engine-diar/tests/bank_format.rs	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-engine-diar/tests/common/mod.rs	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-engine-diar/tests/models_cpu.rs	6	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-engine-diar/tests/models_cuda.rs	6	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall

@@ -190,6 +190,9 @@ def test_precommit_workflow_leaves_the_engine_gates_to_engine_yml() -> None:
         assert "ENGINE_GATE_HOOKS" in steps[name]["env"]["SKIP"], name
 
 
-@pytest.mark.parametrize("arm", ["fmt", "clippy", "test", "doc", "deny", "kernels"])
+@pytest.mark.parametrize(
+    "arm",
+    ["fmt", "clippy", "check", "patched", "test", "doc", "deny", "shear", "kernels", "fixtures"],
+)
 def test_every_arm_is_dispatched_by_the_script(arm: str) -> None:
     assert re.search(rf"^\s*{arm}\)", HOOK_SCRIPT.read_text(), re.M), arm

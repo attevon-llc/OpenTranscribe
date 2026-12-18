@@ -8,7 +8,7 @@
 //! source's docs (`engine/kernels/ot-whisper-kernels/src/wdec.rs`): `DecoderStep::embed`, then
 //! per layer `DecoderStep::kv_write`, `DecoderStep::self_attn`, `DecoderStep::cross_attn`
 //! around the GEMMs and layer norms, and after the search kernels `DecoderStep::advance`. The
-//! GEMMs of up to [`MAX_ROWS`] rows can be `DecoderStep::gemv`.
+//! GEMMs of up to 8 rows can be `DecoderStep::gemv`.
 
 mod attn;
 mod cross;
@@ -24,7 +24,6 @@ use cudakit::{Error, check_len, element_count};
 pub use self::cross::{Capture, Cross, CrossScratch};
 pub(crate) use self::cross::{MAX_WIDTH, capture_len};
 pub(crate) use self::gemv::Linear;
-pub use self::gemv::MAX_ROWS;
 use super::launch::{elements, u32_of, words};
 use super::{WhisperKernels, WhisperRuntime};
 pub use crate::reference::dec::StepShape;

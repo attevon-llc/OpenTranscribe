@@ -89,7 +89,7 @@ impl TopK {
     ///
     /// # Errors
     ///
-    /// [`GpuError::Limit`] when `k` is 0 or above [`MAX_K`], `max_q` above the grid limit
+    /// [`GpuError::Limit`] when `k` is 0 or above `MAX_K`, `max_q` above the grid limit
     /// (65 535), `max_n` above [`MAX_N`], or the pool's blocks are too small;
     /// [`GpuError::Cudakit`] when the area cannot load (for example a build without the
     /// `kernels-*` features) or `device` is another card; [`GpuError::Driver`] when an

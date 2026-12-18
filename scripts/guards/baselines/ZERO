@@ -9,6 +9,7 @@ madge_cycles.txt
 migration_safety.txt
 process_ids.txt
 raw_env.txt
+rust_unused_pub.txt
 stylelint.txt
 suppressions.txt
 svelte_unused.txt

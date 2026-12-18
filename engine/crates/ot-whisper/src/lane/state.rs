@@ -3,7 +3,7 @@
 //!
 //! This is the contract between the step kernels, the search kernels and the
 //! lane (first with a fixed set of `W = 1` rows, then with refill and beams): each side
-//! computes a buffer's address from the same [`LaneLayout`]. Everything that changes between
+//! computes a buffer's address from the same `LaneLayout`. Everything that changes between
 //! steps lives here, never in launch arguments, so one captured graph replays every
 //! step. Every buffer and every row of a buffer starts on a 16-byte boundary (F7).
 //!
@@ -18,7 +18,8 @@
 //! (`LaneShape::finished_slots`), because up to `W` can finish in the step that reaches `C`.
 
 /// Alignment of every buffer start and row pitch, bytes (cudakit `MATMUL_ALIGNMENT`).
-pub const ALIGN: usize = 16;
+#[cfg(test)]
+pub(crate) const ALIGN: usize = 16;
 
 /// Bits of a row's `flags` word.
 pub mod flag {
@@ -95,8 +96,9 @@ pub mod gstate {
 }
 
 /// Element type of a buffer.
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Elem {
+pub(crate) enum Elem {
     /// `i32`.
     I32,
     /// `u32`.
@@ -107,10 +109,12 @@ pub enum Elem {
     F16,
 }
 
+#[cfg(test)]
 impl Elem {
     /// Bytes per element.
+    #[cfg(test)]
     #[must_use]
-    pub fn bytes(self) -> usize {
+    pub(crate) fn bytes(self) -> usize {
         match self {
             Self::F16 => 2,
             Self::I32 | Self::U32 | Self::F32 => 4,
@@ -242,8 +246,9 @@ impl LaneShape {
 }
 
 /// One buffer of the arena.
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Buffer {
+pub(crate) struct Buffer {
     /// The name in the plan's table.
     pub name: &'static str,
     /// Element type.
@@ -258,17 +263,20 @@ pub struct Buffer {
     pub offset: usize,
 }
 
+#[cfg(test)]
 impl Buffer {
     /// Bytes the buffer spans.
+    #[cfg(test)]
     #[must_use]
-    pub fn bytes(&self) -> usize {
+    pub(crate) fn bytes(&self) -> usize {
         self.rows * self.pitch
     }
 }
 
 /// Every lane buffer at its offset.
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq)]
-pub struct LaneLayout {
+pub(crate) struct LaneLayout {
     /// The shape it was built for.
     pub shape: LaneShape,
     /// Buffers in the plan's order.
@@ -277,6 +285,7 @@ pub struct LaneLayout {
     pub bytes: usize,
 }
 
+#[cfg(test)]
 impl LaneLayout {
     /// Lays out the lane buffers for `shape`.
     #[cfg(test)]

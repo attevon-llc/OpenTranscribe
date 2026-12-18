@@ -36,7 +36,8 @@ pub mod device_entries {
 pub const PAD_ID: u32 = u32::MAX;
 
 /// The largest `k` `TopK` accepts: each rank costs the kernels one scan of their input.
-pub const MAX_K: usize = 64;
+#[cfg(feature = "kernels-sm75")]
+pub(crate) const MAX_K: usize = 64;
 
 /// The `k` best of each row.
 #[derive(Debug, Clone, PartialEq)]

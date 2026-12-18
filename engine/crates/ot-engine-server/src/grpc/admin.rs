@@ -13,14 +13,14 @@ use crate::state::Shared;
 
 /// The `Admin` service.
 #[derive(Debug, Clone)]
-pub struct AdminService {
+pub(crate) struct AdminService {
     shared: Arc<Shared>,
 }
 
 impl AdminService {
     /// The service over the shared state.
     #[must_use]
-    pub const fn new(shared: Arc<Shared>) -> Self {
+    pub(crate) const fn new(shared: Arc<Shared>) -> Self {
         Self { shared }
     }
 }

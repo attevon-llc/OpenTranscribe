@@ -13,6 +13,7 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::time::{Duration, Instant};
 
 use ed25519_dalek::pkcs8::EncodePrivateKey;
@@ -22,13 +23,26 @@ use ot_engine_config::{LoadInputs, MapEnv, canonical, load};
 use rustix::process::{Pid, Signal, kill_process};
 use tokio::net::TcpListener;
 
-/// A free loopback port (bound and released, so another process can take it).
+/// A loopback port for a child process to bind, free now and BELOW the kernel's ephemeral range
+/// (`net.ipv4.ip_local_port_range`, 32768 and up on Linux).
+///
+/// A port taken from `bind(127.0.0.1:0)` and released is ephemeral: until the engine binds it,
+/// the kernel may hand it to any other `bind(:0)` or outgoing connection on the host (the scripted
+/// servers of the tests beside this one, another lane's suite). The engine then failed to bind and
+/// the runner's `Admin.Capacity` reached that other socket, which is how this file failed under
+/// load and passed alone. Nothing is given a port of this range by the kernel, so only another
+/// process asking for the same number can take one: the base is spread by process id and every
+/// candidate is probed.
 fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
+    static NEXT: AtomicU16 = AtomicU16::new(0);
+    const FIRST: u16 = 20_000;
+    const SLOTS: u32 = 400;
+    const PER_PROCESS: u16 = 25;
+    let base = FIRST + u16::try_from(std::process::id() % SLOTS).unwrap() * PER_PROCESS;
+    (0..PER_PROCESS * 4)
+        .map(|_| base + NEXT.fetch_add(1, Ordering::Relaxed) % PER_PROCESS)
+        .find(|port| std::net::TcpListener::bind(("127.0.0.1", *port)).is_ok())
         .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
 }
 
 /// An engine configuration listening on the given ports, with its secret in a file.
@@ -322,4 +336,40 @@ async fn a_runner_that_gets_sigterm_stops_its_engine_gracefully_and_fails() {
     assert_eq!(status.code(), Some(1));
     assert!(engine_log(&s).contains("drained"), "{}", engine_log(&s));
     assert!(!s.dir.path().join("cell.json").exists());
+}
+
+/// The gRPC bind used to happen inside a spawned task whose error nobody read: with the port
+/// taken, the engine still answered ready over HTTP and the runner's `Admin.Capacity` went to
+/// whoever held the port (a 404 from another test's HTTP server).
+#[tokio::test]
+async fn a_fake_engine_whose_grpc_port_is_taken_fails_at_start_and_names_the_port() {
+    let dir = tempfile::tempdir().unwrap();
+    let held = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let grpc = held.local_addr().unwrap().port();
+    let (config, _) = engine_config(dir.path(), free_port(), grpc, SECRET);
+    let mut child = Command::new(FAKE)
+        .args(["serve", "--operator-file"])
+        .arg(&config)
+        .stdin(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            let pid = Pid::from_raw(i32::try_from(child.id()).unwrap()).unwrap();
+            kill_process(pid, Signal::TERM).unwrap();
+            child.wait().unwrap();
+            break std::process::ExitStatus::default();
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    let mut stderr = String::new();
+    std::io::Read::read_to_string(&mut child.stderr.take().unwrap(), &mut stderr).unwrap();
+    // An engine that had to be stopped at the deadline was running without its gRPC port.
+    assert_eq!(status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains(&format!("127.0.0.1:{grpc}")), "{stderr}");
 }

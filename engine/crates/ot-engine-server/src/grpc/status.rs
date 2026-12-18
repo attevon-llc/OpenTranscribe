@@ -96,7 +96,7 @@ pub(crate) fn to_status(e: &EngineError, state: &ReadyState) -> Status {
 
 /// The `JobError` event of a job that failed after `Accepted`.
 #[must_use]
-pub fn to_job_error(e: &EngineError, state: &ReadyState) -> pb::JobError {
+pub(crate) fn to_job_error(e: &EngineError, state: &ReadyState) -> pb::JobError {
     let code = match code(e) {
         Code::InvalidArgument => pb::ErrorCode::InvalidArgument,
         Code::DeadlineExceeded => pb::ErrorCode::DeadlineExceeded,

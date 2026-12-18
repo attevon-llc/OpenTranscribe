@@ -44,7 +44,8 @@ const ATTN_WARPS: usize = 4;
 /// windows, so the INT32 sums need a quarter of a gigabyte less than a whole batch of eight
 /// (fc1: 8 · 1,500 · 5,120 · 4 bytes). Rows are independent in a W8A8 product, so the chunks
 /// change no bit of the output.
-pub const INT8_CHUNK_WINDOWS: usize = 4;
+#[cfg(any(test, feature = "int8"))]
+pub(crate) const INT8_CHUNK_WINDOWS: usize = 4;
 
 /// Element counts `[q, sx, acc]` of the INT8 scratch of an encoder of `batch` windows: the INT8
 /// activations of the widest input, a scale per row, the INT32 sums of the widest output, for
@@ -58,7 +59,8 @@ pub const INT8_CHUNK_WINDOWS: usize = 4;
 /// # Errors
 ///
 /// cudakit's `DimensionOverflow` when a size overflows.
-pub fn int8_scratch_lens(dims: &Dims, batch: usize) -> Result<[usize; 3], cudakit::Error> {
+#[cfg(any(test, feature = "int8"))]
+pub(crate) fn int8_scratch_lens(dims: &Dims, batch: usize) -> Result<[usize; 3], cudakit::Error> {
     let rows = batch.clamp(1, INT8_CHUNK_WINDOWS) * dims.max_source_positions;
     let (d, ffn) = (dims.d_model, dims.encoder_ffn_dim);
     Ok([

@@ -6,19 +6,25 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ot_engine_config::EngineConfig;
+#[cfg(any(test, feature = "voiceprint-device"))]
 use ot_engine_core::StageName;
+#[cfg(test)]
 use ot_engine_core::admission::DeviceCapacity;
+#[cfg(any(test, feature = "voiceprint-device"))]
 use ot_engine_core::job::JobMeter;
 use ot_engine_core::metrics::{EngineMetrics, ModelLabel, ModelLabels, VramKind, VramLabels};
 use ot_engine_core::metrics::{
     EvictionReasonLabel, LoadFailureLabel, ModelEvictionLabels, ModelFailureLabels,
 };
+#[cfg(any(test, feature = "voiceprint-device"))]
 use ot_engine_core::transfer::{HostMemory, Transfer, TransferKind, TransferMeter};
 use ot_engine_gpu::{
-    CudaDevice, Direction, EvictReason, EvictingGovernor, FailureReason, Governor, GpuError,
-    GpuIdentity, GpuMetricsSink, GpuSample, ModelEvents, ModelId, ModelRegistry, NvmlLib,
-    NvmlSampler, NvmlSource, RegistrySettings, SystemClock, TransferSink, VramBudget, VramProbe,
+    CudaDevice, EvictReason, EvictingGovernor, FailureReason, Governor, GpuError, GpuIdentity,
+    GpuMetricsSink, GpuSample, ModelEvents, ModelId, ModelRegistry, NvmlLib, NvmlSampler,
+    NvmlSource, RegistrySettings, SystemClock, VramBudget, VramProbe,
 };
+#[cfg(any(test, feature = "voiceprint-device"))]
+use ot_engine_gpu::{Direction, TransferSink};
 
 use crate::card_rules::CardRules;
 use crate::settings::need;
@@ -293,8 +299,9 @@ impl ModelEvents for MetricsSink {
 }
 
 /// Pinned copies of one call site (a job, a kind, a stage) into the transfer meter.
+#[cfg(any(test, feature = "voiceprint-device"))]
 #[derive(Debug, Clone)]
-pub struct PinnedTransfers {
+pub(crate) struct PinnedTransfers {
     /// The engine's meter.
     pub meter: TransferMeter,
     /// The job the copies belong to, if any.
@@ -305,6 +312,7 @@ pub struct PinnedTransfers {
     pub stage: StageName,
 }
 
+#[cfg(any(test, feature = "voiceprint-device"))]
 impl TransferSink for PinnedTransfers {
     fn pinned_copy(&self, direction: Direction, bytes: u64) {
         let job = self.job.as_deref();
@@ -336,15 +344,18 @@ impl TransferSink for PinnedTransfers {
 }
 
 /// Admission's device-bytes check over the VRAM governor: what leases may still take.
+#[cfg(test)]
 #[derive(Clone)]
-pub struct GovernorCapacity(pub Arc<dyn Governor>);
+pub(crate) struct GovernorCapacity(pub Arc<dyn Governor>);
 
+#[cfg(test)]
 impl std::fmt::Debug for GovernorCapacity {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GovernorCapacity").finish_non_exhaustive()
     }
 }
 
+#[cfg(test)]
 impl DeviceCapacity for GovernorCapacity {
     fn available_bytes(&self) -> Option<u64> {
         let s = self.0.snapshot();

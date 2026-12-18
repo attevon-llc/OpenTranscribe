@@ -10,7 +10,8 @@ pub(crate) const TIME_PRECISION: f64 = 0.02;
 /// Mel frames per timestamp token (`transcribe.py:711`).
 pub(crate) const INPUT_STRIDE: i64 = 2;
 /// Mel frames per second (`transcribe.py:715-720`: 16 000 / 160).
-pub const FRAMES_PER_SECOND: i64 = 100;
+#[cfg(test)]
+pub(crate) const FRAMES_PER_SECOND: i64 = 100;
 
 /// One segment of a window.
 #[derive(Debug, Clone, PartialEq)]

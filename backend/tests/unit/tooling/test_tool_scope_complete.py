@@ -96,6 +96,15 @@ GAPS: list[Gap] = [
     ),
     Gap("vulture", "tools/engine-spikes/", _SPIKES, "RS-2"),
 ]
+_HELM_TESTS = (
+    "deploy/helm/tests/check_parity.py, the chart's compose parity checker: one standalone "
+    "script, selected by ruff but not yet by this tool's hook"
+)
+GAPS += [
+    Gap("mypy", "deploy/helm/tests/", _HELM_TESTS, "K8S-3"),
+    Gap("bandit", "deploy/helm/tests/", _HELM_TESTS, "K8S-3"),
+    Gap("vulture", "deploy/helm/tests/", _HELM_TESTS, "K8S-3"),
+]
 
 
 def _hooks(config: dict[str, Any], ids: tuple[str, ...]) -> list[dict[str, Any]]:

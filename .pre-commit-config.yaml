@@ -59,9 +59,9 @@ repos:
     hooks:
       - id: ruff-check
         args: [--fix, --show-fixes]
-        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/|^engine/crates/.*\.py$
+        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes|deploy/helm/tests)/|^engine/crates/.*\.py$
       - id: ruff-format
-        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/|^engine/crates/.*\.py$
+        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes|deploy/helm/tests)/|^engine/crates/.*\.py$
 
   # A `# type:` comment is invisible to mypy's strict settings and to readers; use an annotation.
   - repo: https://github.com/pre-commit/pygrep-hooks

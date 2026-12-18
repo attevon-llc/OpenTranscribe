@@ -3,8 +3,8 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "OpenTranscribe — Backend Module Map",
+    "output": "backend-modules.html",
     "quality_profile": "showcase",
-    "viewBox": [1340, 650],
     "views": [
       { "id": "request-path", "label": "A request's path", "focus": ["api", "auth", "schemas", "services", "models"], "note": "FastAPI routers validate with schemas, call services, services touch models — the layering pyreverse couldn't see." },
       { "id": "async-path", "label": "Async work's path", "focus": ["tasks", "services", "models", "core"], "note": "Celery tasks reuse the same services layer as the API, not a separate copy of the logic." },

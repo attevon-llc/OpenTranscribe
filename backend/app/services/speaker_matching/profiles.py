@@ -4,17 +4,14 @@ import logging
 from typing import TYPE_CHECKING
 from typing import Any
 
-from sqlalchemy.orm import selectinload
-
 from app.core.exceptions import ConflictError
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
-from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.services.access.permission_service import org_scope_pred
-from app.services.files.file_availability import exclude_unavailable
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
+from app.services.speaker_matching import match_row_queries as rows
+from app.services.speakers import speaker_lookup_queries as lookup
 from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_ASSIGNED
 from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
@@ -59,7 +56,7 @@ def assign_speaker_to_profile(
     Returns:
         Updated Speaker instance
     """
-    speaker = self.db.query(Speaker).filter(Speaker.id == speaker_id).first()
+    speaker = lookup.speaker_by_id(self.db, speaker_id)
     if not speaker:
         raise ValueError(f"Speaker {speaker_id} not found")
 
@@ -131,17 +128,9 @@ def find_speaker_occurrences(
     # exists to let the quarantine exclusion filter on it. Without this a taken-down
     # file's speaker kept appearing in a profile's occurrence list (filename, title,
     # upload time) even though the file itself 404s everywhere under `files/`.
-    query = (
-        self.db.query(Speaker)
-        .join(MediaFile, Speaker.media_file_id == MediaFile.id)
-        .filter(Speaker.profile_id == profile_id, Speaker.user_id == user_id)
-        .options(selectinload(Speaker.media_file))
+    speakers = rows.profile_occurrence_speakers(
+        self.db, profile_id, user_id, organization_id, include_quarantined
     )
-    query = exclude_unavailable(query, include_quarantined=include_quarantined)
-    tenant_pred = org_scope_pred(MediaFile.organization_id, organization_id)
-    if tenant_pred is not None:
-        query = query.filter(tenant_pred)
-    speakers = query.all()
 
     # A link a voiceprint made is hidden while its FILE's voiceprints are off (issue #1280),
     # so the file is not an occurrence of the profile; the scope is the speaker's file's,

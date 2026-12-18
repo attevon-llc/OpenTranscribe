@@ -15,8 +15,8 @@ from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.engine import Connection
 
-from app.scripts.scale_dataset import pg_synthetic as pg
-from app.scripts.scale_dataset.pg_governance import seed_all
+from app.scripts.scale_dataset import pg_synthetic_queries as pg
+from app.scripts.scale_dataset.pg_governance_queries import seed_all
 
 # Both seed suites write fixed natural keys (perf-N@loadtest.invalid, loadtest-tag-N), so two
 # of them open at once on the shared database block on each other's uncommitted rows.

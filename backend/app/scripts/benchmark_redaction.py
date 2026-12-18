@@ -51,30 +51,15 @@ def _synth_segments(n: int) -> list[dict]:
 
 
 def _db_segments() -> tuple[list[dict], float]:
-    from app.core.enums import FileStatus
     from app.db.session_utils import session_scope
-    from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.scripts.benchmark_redaction_queries import longest_completed_file
+    from app.scripts.benchmark_redaction_queries import ordered_segments
 
     with session_scope() as db:
-        mf = (
-            db.query(MediaFile)
-            .filter(MediaFile.status == FileStatus.COMPLETED, MediaFile.duration.isnot(None))
-            .order_by(MediaFile.duration.desc())
-            .first()
-        )
+        mf = longest_completed_file(db)
         if not mf:
             return [], 0.0
-        rows = (
-            db.query(TranscriptSegment)
-            .filter(TranscriptSegment.media_file_id == mf.id)
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
-        )
+        rows = ordered_segments(db, mf.id)
         segs = [{"text": r.text, "words": r.words} for r in rows]
         return segs, float(mf.duration or 0.0)
 

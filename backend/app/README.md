@@ -348,7 +348,7 @@ from sqlalchemy.orm import Session
 # Local application
 from app.core.config import settings
 from app.models.user import User
-from app.schemas.user import UserCreate
+from app.schemas.user import UserBase
 ```
 
 ---

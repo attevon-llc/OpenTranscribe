@@ -71,10 +71,6 @@ _ALLOWED: dict[str, str] = {
         "(a permission leak after a share revocation), and a digest with stale tags drops "
         "out of tag-scoped chat."
     ),
-    "tasks/tenant_backfill_task.py::_backfill_file_uuid_docs": (
-        "G5: the tenant stamp keys on file_uuid and must reach every plane, or a "
-        "digest stays personal-scope inside an organization."
-    ),
     "services/search/availability_stamp.py::_stamped_unavailable_ids": (
         "G5: lists every file whose documents read availability trashed or quarantined, to "
         "un-stamp the restored and released ones. Their digests and summary leaves are stamped "

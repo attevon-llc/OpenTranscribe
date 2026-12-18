@@ -64,9 +64,9 @@ from app.services.privacy import settings_admin
 from app.services.privacy.policy import gender_decision
 from app.services.privacy.policy import voiceprint_decision
 from app.services.privacy.presets import PresetError
-from app.services.privacy.purge import PurgeScope
-from app.services.privacy.purge import purge_audit_event_types
-from app.services.privacy.purge import read_record
+from app.services.privacy.purge_report import purge_audit_event_types
+from app.services.privacy.purge_report import read_record
+from app.services.privacy.purge_scope import PurgeScope
 from app.services.privacy.settings_registry import ChangeRecord
 from app.services.privacy.settings_registry import PrivacySettingError
 from app.tasks.privacy.privacy_purge_task import TASK_TYPE

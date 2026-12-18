@@ -110,11 +110,3 @@ def test_a_task_leaked_from_another_celery_app_is_not_counted():
         assert "leak_probe.unrouted" not in unrouted_task_names()
     finally:
         celery_app.tasks.unregister("leak_probe.unrouted")
-
-
-def test_the_tenant_backfill_task_is_registered_by_include_and_routed():
-    # A route for a task no worker registers is meaningless (and test_celery_app_resolution
-    # rejects it): the module must be in include=, so a plain worker import registers it.
-    assert "tenant_backfill_organization_id" in _registered_app_tasks()
-    assert celery_app.conf.task_routes["tenant_backfill_organization_id"] == {"queue": "cpu"}
-    assert "tenant_backfill_organization_id" not in unrouted_task_names()

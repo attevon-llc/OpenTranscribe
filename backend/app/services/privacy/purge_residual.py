@@ -26,7 +26,7 @@ from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope
     from app.services.privacy.purge_voiceprints import VoiceprintTargets
 
 #: The measures of a voiceprint purge, in the order they are shown.

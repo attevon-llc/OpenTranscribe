@@ -22,8 +22,8 @@ from fixtures.fake_tagging_store import FakeTaggingStore
 from fixtures.fake_tagging_store import install
 from fixtures.fake_tagging_store import quarantine_deny_policy
 
-from app.auth.audit import AuditEventType
-from app.auth.audit import AuditOutcome
+from app.auth.audit_events import AuditEventType
+from app.auth.audit_events import AuditOutcome
 from app.core.config import settings
 from app.core.enums import FileStatus
 from app.models.media import MediaFile

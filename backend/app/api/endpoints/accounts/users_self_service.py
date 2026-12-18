@@ -25,9 +25,9 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.identity_email_queries import find_other_user_by_identity_email
+from app.auth.password_aging import password_min_age_remaining
 from app.auth.password_history import add_password_to_history
 from app.auth.password_history import check_password_against_history
-from app.auth.password_policy import password_min_age_remaining
 from app.auth.password_policy import password_policy
 from app.core.security import get_password_hash
 from app.core.security import verify_password

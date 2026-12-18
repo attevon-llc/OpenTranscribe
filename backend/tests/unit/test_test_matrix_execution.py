@@ -636,7 +636,9 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
         re.MULTILINE,
     ), done.stderr
     assert re.search(
-        r"^\[dry-run\] 1\.9 .*python3 scripts/dependency-audit\.py", done.stderr, re.MULTILINE
+        r"^\[dry-run\] 1\.9 .*python3 scripts/security/dependency-audit\.py",
+        done.stderr,
+        re.MULTILINE,
     ), done.stderr
     assert re.search(
         r"^\[dry-run\] 1\.10 .*scripts/run-backend-tests\.sh --throwaway-db "
@@ -652,7 +654,7 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
         pytest.param(
             "| 1b | `scripts/safe-precommit.sh run --all-files --hook-stage pre-push`", id="1.1b"
         ),
-        pytest.param("| 9 | `python3 scripts/dependency-audit.py`", id="1.9"),
+        pytest.param("| 9 | `python3 scripts/security/dependency-audit.py`", id="1.9"),
         pytest.param("| 10 | `scripts/run-backend-tests.sh --throwaway-db", id="1.10"),
     ],
 )

@@ -152,7 +152,7 @@ jobs:
             scripts/release.sh \
             scripts/release/*.sh \
             scripts/validate-deployments.sh \
-            scripts/security-scan.sh \
+            scripts/security/security-scan.sh \
             scripts/release-tests/*.sh \
             scripts/release-tests/lib/*.sh
 

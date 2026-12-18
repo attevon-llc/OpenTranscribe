@@ -866,7 +866,7 @@ docker pull davidamacey/opentranscribe-backend:vX.Y.Z
 ### Related Files
 
 - [docker-build-push.sh](./docker-build-push.sh) - Main build script
-- [security-scan.sh](./security-scan.sh) - Scanner behind the post-build scan; `list-components` / `list-repos` print its component table
+- [security-scan.sh](./security/security-scan.sh) - Scanner behind the post-build scan; `list-components` / `list-repos` print its component table
 - [../backend/Dockerfile.prod](../backend/Dockerfile.prod) - Backend (CUDA) production Dockerfile
 - [../backend/Dockerfile.lite](../backend/Dockerfile.lite) - Backend (CPU) production Dockerfile
 - [../frontend/Dockerfile.prod](../frontend/Dockerfile.prod) - Frontend production Dockerfile

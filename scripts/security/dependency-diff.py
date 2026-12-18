@@ -28,8 +28,8 @@ is never printed beside it.
 
 Usage::
 
-    python3 scripts/dependency-diff.py --base origin/master --head HEAD --out-dir out
-    python3 scripts/dependency-diff.py --base HEAD --head WORKTREE --out-dir out
+    python3 scripts/security/dependency-diff.py --base origin/master --head HEAD --out-dir out
+    python3 scripts/security/dependency-diff.py --base HEAD --head WORKTREE --out-dir out
 
 Exit codes: 0 report written, 2 unusable input. It does not say whether a change is safe.
 """
@@ -43,7 +43,7 @@ import posixpath
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 from dependency_inventory import collect
 from dependency_model import (
     Dep,

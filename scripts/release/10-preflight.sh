@@ -274,7 +274,7 @@ if [[ ${#missing_tools[@]} -eq 0 ]]; then
 else
     record security-tooling fail \
         "not installed: ${missing_tools[*]} (scan stage will skip those)" \
-        "see scripts/security-scan.sh — it can self-install"
+        "see scripts/security/security-scan.sh — it can self-install"
 fi
 
 # ── Image signing ──────────────────────────────────────────────────────────

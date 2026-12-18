@@ -1,4 +1,4 @@
-"""scripts/dependency-audit.py: what blocks, what an allowlist entry may and may not do.
+"""scripts/security/dependency-audit.py: what blocks, what an allowlist entry may and may not do.
 
 The parsers get the real report shapes (npm audit --json, pip-audit -f json). Each must-fire case
 has a clean twin, so a parser that returned nothing for everything could not pass.
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def _load() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
-        "dependency_audit_under_test", ROOT / "scripts" / "dependency-audit.py"
+        "dependency_audit_under_test", ROOT / "scripts" / "security" / "dependency-audit.py"
     )
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)

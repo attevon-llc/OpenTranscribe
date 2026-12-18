@@ -24,14 +24,14 @@ import importlib.util
 import json
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 OUT_DIR = REPO_ROOT / 'security/reports' / 'license-compliance'
 # The scanned image tag is the release in VERSION; hardcoding it left the report naming v0.5.1.
 IMAGE_TAG = (REPO_ROOT / 'VERSION').read_text().strip()
 
 # The classification policy lives in scripts/lib/license_policy.py (loaded by path: scripts/ is not a package).
 _spec = importlib.util.spec_from_file_location(
-    'license_policy', Path(__file__).resolve().parent / 'lib' / 'license_policy.py'
+    'license_policy', Path(__file__).resolve().parents[1] / 'lib' / 'license_policy.py'
 )
 assert _spec is not None and _spec.loader is not None
 _policy = importlib.util.module_from_spec(_spec)

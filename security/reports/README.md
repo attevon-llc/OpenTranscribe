@@ -58,7 +58,7 @@ it is to not commit machine blobs nobody needs committed.
 Need the JSON? Regenerate it:
 
 ```bash
-./scripts/security-scan.sh backend        # writes the report files for every leg of the component, locally
+./scripts/security/security-scan.sh backend        # writes the report files for every leg of the component, locally
 ```
 
 > ⚠️ **Do not commit a report under a name no scanner writes.** The pre-#667 un-suffixed names
@@ -68,8 +68,8 @@ Need the JSON? Regenerate it:
 > `backend/tests/unit/test_security_reports_are_regenerable.py` now fails on any tracked report
 > whose filename the current scanner could not produce.
 
-Regenerate with `./scripts/security-scan.sh <component>` (`./scripts/security-scan.sh list-components`
-prints the valid names) and publish with `scripts/push-security-reports.sh`.
+Regenerate with `./scripts/security/security-scan.sh <component>` (`./scripts/security/security-scan.sh list-components`
+prints the valid names) and publish with `scripts/security/push-security-reports.sh`.
 
 ## Understanding the Reports
 
@@ -139,7 +139,7 @@ release it was last written for.
   images for the release tag and gates the release on the result.
 - The "Security Scanning" GitHub workflow runs only when dispatched by hand; it has no
   schedule.
-- Nothing commits the reports automatically. `scripts/push-security-reports.sh` does, and
+- Nothing commits the reports automatically. `scripts/security/push-security-reports.sh` does, and
   `docker-build-push.sh` calls it only when `PUSH_SECURITY_REPORTS=true`.
 
 ## Security Response
@@ -156,14 +156,14 @@ If you discover a security vulnerability:
 ## Generating Reports
 
 ```bash
-./scripts/security-scan.sh all                      # every component, every architecture leg
-IMAGE_TAG=<tag> ./scripts/security-scan.sh lite     # one component at a given image tag (default: latest)
-SCAN_PLATFORM=linux/arm64 ./scripts/security-scan.sh frontend   # one architecture leg
+./scripts/security/security-scan.sh all                      # every component, every architecture leg
+IMAGE_TAG=<tag> ./scripts/security/security-scan.sh lite     # one component at a given image tag (default: latest)
+SCAN_PLATFORM=linux/arm64 ./scripts/security/security-scan.sh frontend   # one architecture leg
 ```
 
 Other knobs: `OUTPUT_DIR` (default `./security/reports`), `SEVERITY_THRESHOLD` (default
 `MEDIUM`), `FAIL_ON_CRITICAL` (default `true`). Exit codes: `0` clean, `1` scanned and found
-something, `2` could not scan (never a pass). Run `./scripts/security-scan.sh help` for the rest.
+something, `2` could not scan (never a pass). Run `./scripts/security/security-scan.sh help` for the rest.
 Docker is required; the script tries to install any missing scanner (`install` does only that).
 
 For the full build-and-scan pipeline (`scripts/build-all.sh`), see

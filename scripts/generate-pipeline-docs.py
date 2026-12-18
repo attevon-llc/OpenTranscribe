@@ -10,7 +10,7 @@ Deployment variants page (and, for ``model-licences.md``, by Local Transcription
 page cannot drift from what ships:
 
 - ``images.md``: ``./scripts/docker-build-push.sh list-platforms`` (component, capability,
-  platforms) joined with ``./scripts/security-scan.sh list-repos`` (component, repository).
+  platforms) joined with ``./scripts/security/security-scan.sh list-repos`` (component, repository).
 - ``provider-speakers.md``: ``ASR_PROVIDER_CATALOG`` read through
   ``ASRProviderFactory.get_model_capabilities`` (the same call the pipeline plan uses).
 - ``model-licences.md``: ``core/local_asr_catalog`` (licence, commercial use, memory estimate,
@@ -95,7 +95,7 @@ def _tags(capability: str, platforms: list[str]) -> str:
 
 
 def render_images() -> str:
-    repos = dict(_script_rows('./scripts/security-scan.sh', 'list-repos'))
+    repos = dict(_script_rows('./scripts/security/security-scan.sh', 'list-repos'))
     rows = []
     for component, capability, platforms in _script_rows(
         './scripts/docker-build-push.sh', 'list-platforms'

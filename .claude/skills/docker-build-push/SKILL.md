@@ -9,7 +9,7 @@ description: Build and push OpenTranscribe production images (backend, lite back
 
 ```bash
 ./scripts/docker-build-push.sh list-platforms   # component<TAB>capability<TAB>platforms
-./scripts/security-scan.sh list-components      # must be the SAME key set (asserted at runtime)
+./scripts/security/security-scan.sh list-components      # must be the SAME key set (asserted at runtime)
 ```
 
 Current output (re-derive it, do not trust this paste):

@@ -235,7 +235,7 @@ stages:
         description: >-
           The locked dependencies of THIS tree carry no critical/high npm advisory (frontend,
           docs-site, repo root), no pip-audit finding in any shipped backend requirements file and
-          no cargo-deny advisory in any Rust workspace (scripts/dependency-audit.py). It audits the
+          no cargo-deny advisory in any Rust workspace (scripts/security/dependency-audit.py). It audits the
           tree being released, not GitHub's alerts for the default branch, which lag a release
           branch in both directions. Exceptions live in security/dependency-audit-allowlist.yaml
           with a reason and an expiry date.

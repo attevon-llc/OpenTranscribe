@@ -179,10 +179,10 @@ def _run_retag_block(
     _fake_docker(bin_dir, arch_after_tag=arch_after_tag, tag_log=tag_log)
 
     fake_repo = tmp_path / "repo"
-    (fake_repo / "scripts").mkdir(parents=True)
+    (fake_repo / "scripts" / "security").mkdir(parents=True)
     for name, payload in (
         ("docker-build-push.sh", f'[ "$1" = "list-platforms" ] && printf %s "{platforms}"'),
-        ("security-scan.sh", f'[ "$1" = "list-repos" ] && printf %s "{FAKE_REPOS}"'),
+        ("security/security-scan.sh", f'[ "$1" = "list-repos" ] && printf %s "{FAKE_REPOS}"'),
     ):
         stub = fake_repo / "scripts" / name
         stub.write_text(f"#!/bin/bash\n{payload}\nexit 0\n", encoding="utf-8")

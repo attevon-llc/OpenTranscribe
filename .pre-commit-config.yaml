@@ -521,16 +521,16 @@ repos:
       # Offline leg only (npm lockfile); the Python leg needs a resolver run and lives in CI.
       - id: license-gate-npm
         name: npm dependency licences stay within the permissive-only policy
-        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/check-licenses.py --npm-only'
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/security/check-licenses.py --npm-only'
         language: system
         pass_filenames: false
-        files: ^(frontend/package(-lock)?\.json|docs-site/docs/legal/third-party-licenses\.md|scripts/(check-licenses\.py|licenses-allowlist\.txt|lib/license_.*\.py))$
+        files: ^(frontend/package(-lock)?\.json|docs-site/docs/legal/third-party-licenses\.md|scripts/(security/check-licenses\.py|security/licenses-allowlist\.txt|lib/license_.*\.py))$
       - id: license-gate-pip
         name: Python dependency licences stay within the permissive-only policy
-        entry: python3 scripts/check-licenses.py --pins-only
+        entry: python3 scripts/security/check-licenses.py --pins-only
         language: system
         pass_filenames: false
-        files: ^(backend/requirements(-lite)?\.txt|security/reports/license-compliance/pinned-requirements-licenses\.csv|docs-site/docs/legal/third-party-licenses\.md|scripts/(check-licenses\.py|licenses-allowlist\.txt|lib/license_.*\.py))$
+        files: ^(backend/requirements(-lite)?\.txt|security/reports/license-compliance/pinned-requirements-licenses\.csv|docs-site/docs/legal/third-party-licenses\.md|scripts/(security/check-licenses\.py|security/licenses-allowlist\.txt|lib/license_.*\.py))$
       # --offline: the online audits need a token and make the hook depend on the network.
       - id: zizmor
         name: GitHub Actions workflows pass the zizmor security audit
@@ -1179,7 +1179,7 @@ repos:
         entry: scripts/tests/test-scan-not-a-pass.sh
         language: system
         pass_filenames: false
-        files: ^scripts/(docker-build-push\.sh|security-scan\.sh|lib/scan-db\.sh|lib/scan-grype\.sh|lib/scan-trivy\.sh|lib/scan-verdict\.sh|release/50-scan\.sh|tests/test-scan-not-a-pass\.sh)$
+        files: ^scripts/(docker-build-push\.sh|security/security-scan\.sh|lib/scan-db\.sh|lib/scan-grype\.sh|lib/scan-trivy\.sh|lib/scan-verdict\.sh|release/50-scan\.sh|tests/test-scan-not-a-pass\.sh)$
 
       # ⚠️ This `files:` list is NOT free-form — it must select every file the suite makes
       # an assertion about, or a change to one of them runs with the guard silent. It was
@@ -1199,7 +1199,7 @@ repos:
         entry: scripts/tests/test-publish-platforms.sh
         language: system
         pass_filenames: false
-        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(docker-build-push\.sh|engine/engine-image-build\.sh|security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|tests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
+        files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.(prod|lite)|app/services/asr/factory\.py)|scripts/(docker-build-push\.sh|engine/engine-image-build\.sh|security/security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|tests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
 
   # Rust gates of the native Whisper spike crate (fmt, clippy -D warnings, test --locked, doc,
   # deny). Scoped to that crate only: workspace-wide hooks for `tools/engine-spikes/` replace

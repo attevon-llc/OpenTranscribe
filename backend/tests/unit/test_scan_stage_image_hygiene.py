@@ -41,8 +41,9 @@ def _world(tmp_path: Path, hygiene: dict[str, int]) -> tuple[Path, dict[str, str
     for name in ("50-scan.sh", "criteria-lib.sh", "release-criteria.yaml"):
         shutil.copy(REPO_ROOT / "scripts" / "release" / name, repo / "scripts" / "release" / name)
     s = repo / "scripts"
+    (s / "security").mkdir()
     _exe(
-        s / "security-scan.sh",
+        s / "security" / "security-scan.sh",
         'if [[ "$1" == list-repos ]]; then\n'
         "  printf 'backend\\ttest/ot-backend\\ndocs\\ttest/ot-docs\\n'\n"
         "  exit 0\nfi\n"

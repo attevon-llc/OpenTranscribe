@@ -2,7 +2,7 @@
 # https://github.com/goodwithtech/dockle
 #
 # This file documents which CIS Docker Benchmark checks are suppressed and why.
-# Note: Actual suppressions are in scripts/security-scan.sh via CLI flags.
+# Note: Actual suppressions are in scripts/security/security-scan.sh via CLI flags.
 
 # Suppressed False Positives
 # ==========================

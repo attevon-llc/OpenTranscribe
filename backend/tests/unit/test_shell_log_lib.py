@@ -19,8 +19,8 @@ CONVERTED = [
     "scripts/build-all.sh",
     "scripts/docker-build-push.sh",
     "scripts/setup-remote-builder.sh",
-    "scripts/security-scan.sh",
-    "scripts/push-security-reports.sh",
+    "scripts/security/security-scan.sh",
+    "scripts/security/push-security-reports.sh",
 ]
 
 
@@ -90,7 +90,8 @@ def test_sourcing_twice_is_harmless_and_keeps_colours() -> None:
 @pytest.mark.parametrize("script", CONVERTED)
 def test_converted_scripts_source_the_lib_and_drop_their_copies(script: str) -> None:
     text = (REPO / script).read_text()
-    assert 'source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"' in text
+    to_scripts = "/.." * (len(Path(script).parts) - 2)
+    assert f'source "$(dirname "${{BASH_SOURCE[0]}}"){to_scripts}/lib/log.sh"' in text
     for func in ("print_info", "print_success", "print_error", "print_warning"):
         assert not re.search(rf"^{func}\(\)", text, re.M), f"{script} still defines {func}"
     assert not re.search(r"^RED='", text, re.M), f"{script} still defines RED"

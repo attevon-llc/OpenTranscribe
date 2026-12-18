@@ -5,7 +5,7 @@ set -e
 # Handles pre-commit hook modifications with retry logic
 
 # shellcheck source=scripts/lib/log.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
 
 # Configuration
 MAX_RETRIES=3

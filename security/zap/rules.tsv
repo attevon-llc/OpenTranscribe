@@ -1,4 +1,4 @@
-# ZAP baseline rule actions for scripts/zap-baseline.sh.
+# ZAP baseline rule actions for scripts/security/zap-baseline.sh.
 # Columns are tab separated: rule id, IGNORE|WARN|FAIL, (reason).
 # Rules not listed use ZAP's default (WARN).
 #

@@ -31,9 +31,10 @@ def _run(
     for name in ("50-scan.sh", "criteria-lib.sh", "release-criteria.yaml"):
         shutil.copy(REPO_ROOT / "scripts" / "release" / name, repo / "scripts" / "release" / name)
     s = repo / "scripts"
+    (s / "security").mkdir()
     cases = "".join(f"{c}) rc={rc} ;; " for c, rc in rc_for.items())
     _exe(
-        s / "security-scan.sh",
+        s / "security" / "security-scan.sh",
         'if [[ "$1" == list-repos ]]; then printf "a\\tt/a\\nb\\tt/b\\nc\\tt/c\\n"; exit 0; fi\n'
         'if [[ "$1" == pin-dbs ]]; then echo "pinned" >> "$PIN_LOG"; exit 0; fi\n'
         'sleep 1; rc=0; case "$1" in ' + cases + "esac\n"

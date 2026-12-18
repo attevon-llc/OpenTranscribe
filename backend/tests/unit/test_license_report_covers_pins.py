@@ -1,7 +1,7 @@
 """The committed pinned-requirements licence inventory must cover every pin the product ships.
 
 ``security/reports/license-compliance/pinned-requirements-licenses.csv`` is written by
-``scripts/check-licenses.py`` (its ``license-gate.csv`` evidence) from the resolved closure of the
+``scripts/security/check-licenses.py`` (its ``license-gate.csv`` evidence) from the resolved closure of the
 shipped requirements files plus the frontend lockfile. The image-level trivy report beside it
 describes a past release; this file is what a reviewer can check against the current pins.
 

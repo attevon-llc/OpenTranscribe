@@ -17,7 +17,7 @@ fails CI.
 
 | Output | Source | Regenerate | Drift check |
 |---|---|---|---|
-| `docs/installation/_generated/*.md` (images, provider speakers/timing, validity matrix), imported by `docs/installation/deployment-variants.md` | `scripts/docker-build-push.sh list-platforms`, `scripts/security-scan.sh list-repos`, `ASR_PROVIDER_CATALOG`, `services/pipeline_plan.resolve_pipeline_plan` | `backend/venv/bin/python scripts/generate-pipeline-docs.py --write` | `--check` in CI's backend job, `backend/tests/unit/test_pipeline_docs_tables.py` |
+| `docs/installation/_generated/*.md` (images, provider speakers/timing, validity matrix), imported by `docs/installation/deployment-variants.md` | `scripts/docker-build-push.sh list-platforms`, `scripts/security/security-scan.sh list-repos`, `ASR_PROVIDER_CATALOG`, `services/pipeline_plan.resolve_pipeline_plan` | `backend/venv/bin/python scripts/generate-pipeline-docs.py --write` | `--check` in CI's backend job, `backend/tests/unit/test_pipeline_docs_tables.py` |
 | `static/architecture/*.html` (the `/architecture` page) | `architecture-diagrams/specs/*.json` | `scripts/generate-architecture-diagrams.sh [name]` (needs Archify; see `architecture-diagrams/README.md`) | `architecture-diagram-drift` pre-commit hook, `backend/tests/unit/test_architecture_diagram_drift.py` |
 
 So a change to the ASR catalog, the pipeline plan or the image platform table is a docs change

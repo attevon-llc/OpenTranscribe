@@ -21,7 +21,7 @@ Scope
     expected). Nor does it read licence texts, detect vendored code, or give legal advice.
 
 Fail closed: UNKNOWN or missing licences, and BLOCKERs, fail unless
-``scripts/licenses-allowlist.txt`` approves that exact ``ecosystem:name`` AND licence string with a
+``scripts/security/licenses-allowlist.txt`` approves that exact ``ecosystem:name`` AND licence string with a
 written reason (a relicense invalidates the approval). A stale allowlist line also fails. Every
 non-permissive package must also be named in ``docs-site/docs/legal/third-party-licenses.md``.
 
@@ -30,11 +30,11 @@ zero packages, malformed allowlist).
 
 Usage::
 
-    scripts/check-licenses.py --npm-only                       # offline, no pip: the npm hook
-    scripts/check-licenses.py --pins-only                      # offline: the Python hook
-    scripts/check-licenses.py --pip-report-dir out/head        # full gate
-    scripts/check-licenses.py --pip-report-dir out/head --update-inventory
-    scripts/check-licenses.py --verify-report-version          # committed report vs VERSION
+    scripts/security/check-licenses.py --npm-only                       # offline, no pip: the npm hook
+    scripts/security/check-licenses.py --pins-only                      # offline: the Python hook
+    scripts/security/check-licenses.py --pip-report-dir out/head        # full gate
+    scripts/security/check-licenses.py --pip-report-dir out/head --update-inventory
+    scripts/security/check-licenses.py --verify-report-version          # committed report vs VERSION
 
 ``--pins-only`` (``scripts/lib/license_pins.py``) judges the committed inventory
 ``security/reports/license-compliance/pinned-requirements-licenses.csv``: every ``==`` pin of the
@@ -50,12 +50,12 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import license_gate as gate
 import license_pins as pins
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ALLOWLIST = REPO_ROOT / 'scripts' / 'licenses-allowlist.txt'
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ALLOWLIST = REPO_ROOT / 'scripts' / 'security' / 'licenses-allowlist.txt'
 DEFAULT_LICENSE_DOC = REPO_ROOT / 'docs-site' / 'docs' / 'legal' / 'third-party-licenses.md'
 REPORT_DIR = REPO_ROOT / 'security/reports' / 'license-compliance'
 REPORT_SUMMARY = REPORT_DIR / 'SBOM-SUMMARY.md'

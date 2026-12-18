@@ -40,7 +40,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REPORTS = REPO_ROOT / "security/reports"
-SCANNER = REPO_ROOT / "scripts" / "security-scan.sh"
+SCANNER = REPO_ROOT / "scripts" / "security" / "security-scan.sh"
 
 #: Architecture suffixes the multi-arch legs use (issue #667).
 ARCHES = {"amd64", "arm64"}
@@ -79,13 +79,14 @@ PROSE = {"README.md", "SECURITY-ADVISORY.md"}
 #: Subdirectories that are a different kind of report entirely and are not, and will never be,
 #: produced by ``security-scan.sh``'s ``<component>-<arch>-<tool>.<ext>`` vocabulary. This test
 #: only reasons about that one scanner's output; a license-compliance SBOM has its own generator
-#: (``scripts/generate-sbom-report.py``) and its own regeneration instructions
+#: (``scripts/security/generate-sbom-report.py``) and its own regeneration instructions
 #: (``security/reports/license-compliance/README.md``), and is exempt for the same "committed
 #: for security transparency, but not something this scanner writes" reason `PROSE` is.
 EXEMPT_SUBDIRS = ("license-compliance/",)
 
 pytestmark = pytest.mark.skipif(
-    not SCANNER.is_file(), reason="scripts/security-scan.sh is not present in this checkout"
+    not SCANNER.is_file(),
+    reason="scripts/security/security-scan.sh is not present in this checkout",
 )
 
 
@@ -159,7 +160,7 @@ def test_every_published_report_is_a_name_the_scanner_still_writes():
         "they can never be refreshed and will be read as the current security posture "
         f"forever:\n  {chr(10).join('  ' + o for o in sorted(orphans))}\n"
         "Since #667 the scanner writes <component>-<arch>-<tool>.<ext>. Delete the orphans and "
-        "publish the arch-suffixed set (scripts/push-security-reports.sh), or the directory's "
+        "publish the arch-suffixed set (scripts/security/push-security-reports.sh), or the directory's "
         "stated purpose — security transparency — is served by month-old data."
     )
 
@@ -176,7 +177,7 @@ def test_the_machine_json_stays_out_of_git():
         offenders = sorted(n for n in committed if n.endswith(suffix))
         assert not offenders, (
             f"{len(offenders)} '{suffix}' report(s) are tracked, but {reason}. Regenerate them "
-            f"locally with ./scripts/security-scan.sh <component> instead: {offenders[:4]}"
+            f"locally with ./scripts/security/security-scan.sh <component> instead: {offenders[:4]}"
         )
 
 

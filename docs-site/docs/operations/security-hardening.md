@@ -351,7 +351,7 @@ ship (`pkg:generic/ffmpeg@<version>`, the identifier grype assigns the libraries
 CVE-2026-135743 (af_dynaudnorm) as `not_affected` in FFmpeg 9.1: neither filter is compiled in,
 and both fixes are in 9.1 anyway.
 
-`scripts/security-scan.sh` passes every `security/vex/*.openvex.json` to grype with `--vex`, so the
+`scripts/security/security-scan.sh` passes every `security/vex/*.openvex.json` to grype with `--vex`, so the
 release scan applies it; grype still lists the finding under `ignoredMatches` in its JSON report.
 Apply it to your own scan the same way:
 

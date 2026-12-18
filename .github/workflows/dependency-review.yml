@@ -87,7 +87,7 @@ jobs:
           if [ "$RESOLVED" = "true" ]; then
             args+=(--resolved-base "$RUNNER_TEMP/resolved-base" --resolved-head "$RUNNER_TEMP/resolved-head")
           fi
-          python3 scripts/dependency-diff.py "${args[@]}"
+          python3 scripts/security/dependency-diff.py "${args[@]}"
 
       - name: Write the job summary
         if: ${{ !cancelled() }}
@@ -163,7 +163,7 @@ jobs:
       # Fails the job on exit 1 (policy violation) and 2 (unusable input): the gate is not report-only.
       - name: Check licences and the committed report version
         run: |
-          python3 scripts/check-licenses.py --pip-report-dir pipreports --out-dir out --verify-report-version
+          python3 scripts/security/check-licenses.py --pip-report-dir pipreports --out-dir out --verify-report-version
 
       - name: Write the job summary
         if: ${{ !cancelled() }}

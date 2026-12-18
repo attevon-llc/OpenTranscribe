@@ -5,10 +5,10 @@
 # or against a public URL with the owner's go-ahead:
 #
 #   ./opentr.sh start prod --build --fresh smoke --port-offset 200
-#   scripts/public-smoke.sh http://127.0.0.1:5373 --allow-http
+#   scripts/security/public-smoke.sh http://127.0.0.1:5373 --allow-http
 #
 # Checks, in order (all unauthenticated):
-#   1. scripts/check-public-headers.py <url>   headers, cookies, TLS, http->https redirect
+#   1. scripts/security/check-public-headers.py <url>   headers, cookies, TLS, http->https redirect
 #   2. GET  /api/auth/session                  200 for an anonymous visitor
 #   3. GET  /api/auth/me                       401 without cookies
 #   4. POST /api/auth/login                    NONEXISTENT account until the limiter answers 429
@@ -93,8 +93,8 @@ case "$BASE" in
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/refuse_live_stack.sh
-source "$SCRIPT_DIR/lib/refuse_live_stack.sh"
+# shellcheck source=scripts/lib/refuse_live_stack.sh
+source "$SCRIPT_DIR/../lib/refuse_live_stack.sh"
 guard_rc=0
 refuse_live_stack "$BASE" "$ALLOW_LIVE" || guard_rc=$?
 [ "$guard_rc" -eq 0 ] || exit 2

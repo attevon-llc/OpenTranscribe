@@ -103,7 +103,7 @@ changed by it.
 ## Published images
 
 The table is generated from `./scripts/docker-build-push.sh list-platforms` and
-`./scripts/security-scan.sh list-repos`, the two scripts the release pipeline builds and scans
+`./scripts/security/security-scan.sh list-repos`, the two scripts the release pipeline builds and scans
 from, so it always matches what is published.
 
 <Images />

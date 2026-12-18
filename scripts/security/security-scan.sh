@@ -6,7 +6,7 @@ set -e
 # No Docker Hub/Scout subscription required
 
 # shellcheck source=scripts/lib/log.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
 
 # Configuration
 DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-davidamacey}"
@@ -20,10 +20,10 @@ OUTPUT_DIR="${OUTPUT_DIR:-./security/reports}"
 SEVERITY_THRESHOLD="${SEVERITY_THRESHOLD:-MEDIUM}"
 FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-true}"
 
-# This script's own directory, so the helpers under scripts/lib/ resolve regardless of the
+# scripts/ (this file's parent folder), so the helpers under scripts/lib/ resolve regardless of the
 # caller's cwd (the release pipeline invokes it from the repo root, docker-build-push.sh from
 # scripts/, and a developer from anywhere).
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/scan-db.sh
 source "${SCRIPT_DIR}/lib/scan-db.sh"
 # shellcheck source=scripts/lib/scan-grype.sh

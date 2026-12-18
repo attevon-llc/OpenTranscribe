@@ -135,7 +135,7 @@ LEGS=(
     "1.2|1|backend test summary|scripts/run-backend-tests.sh --require-fresh --summary|standard"
     "1.6|1|deployment matrix validation|scripts/validate-deployments.sh --json|standard"
     "1.8|1|route coverage|backend/venv/bin/python3 scripts/audit-route-coverage.py --json|standard"
-    "1.9|1|dependency advisory audit|python3 scripts/dependency-audit.py|standard"
+    "1.9|1|dependency advisory audit|python3 scripts/security/dependency-audit.py|standard"
     # Needs no stack: --throwaway-db migrates a disposable Postgres with this tree's own alembic.
     "1.10|1|migration gate (throwaway DB)|scripts/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration|standard"
     "2a|2|Cycle 2A — integration gate + full e2e + frontend + auth e2e (real vLLM leg excluded, see doc)|scripts/run-dev-tests.sh --full --all-overlays --search-quality && scripts/run-auth-e2e.sh --cleanup --skip-pki|standard"

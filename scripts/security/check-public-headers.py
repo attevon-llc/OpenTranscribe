@@ -2,7 +2,7 @@
 """Check the security headers, cookies and TLS posture of a deployed OpenTranscribe URL.
 
 Run it by hand after each public deploy, against a ``--fresh`` stack, or from
-``scripts/public-smoke.sh``. Stdlib only. It enforces what ``nginx/site.conf.template``
+``scripts/security/public-smoke.sh``. Stdlib only. It enforces what ``nginx/site.conf.template``
 sets, so a regression there (or a ``location`` block whose own ``add_header`` silently
 drops the inherited ones) becomes a finding instead of a quiet gap.
 
@@ -51,8 +51,8 @@ Exit codes: 0 all checks passed, 1 findings, 2 target unreachable, hung past ``-
 or given an unusable URL. An error is never a pass.
 
 Examples:
-    scripts/check-public-headers.py https://opentranscribe.example.com
-    scripts/check-public-headers.py http://127.0.0.1:5373 --allow-http   # fresh stack
+    scripts/security/check-public-headers.py https://opentranscribe.example.com
+    scripts/security/check-public-headers.py http://127.0.0.1:5373 --allow-http   # fresh stack
 """
 
 from __future__ import annotations

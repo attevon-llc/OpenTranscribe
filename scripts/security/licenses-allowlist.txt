@@ -1,4 +1,4 @@
-# Reasoned exceptions to the licence gate (scripts/check-licenses.py).
+# Reasoned exceptions to the licence gate (scripts/security/check-licenses.py).
 #
 # Line format, tab separated:  ecosystem:name <TAB> licence string exactly as the package declares it <TAB> reason
 # The approval is bound to the licence string: if the package is relicensed the line stops matching,

@@ -32,9 +32,9 @@ a tool that did not run is not a pass.
 
 Usage::
 
-    python3 scripts/dependency-audit.py                      # everything, threshold high
-    python3 scripts/dependency-audit.py --only npm,pip       # CI jobs without a Rust toolchain
-    python3 scripts/dependency-audit.py --json-out audit.json
+    python3 scripts/security/dependency-audit.py                      # everything, threshold high
+    python3 scripts/security/dependency-audit.py --only npm,pip       # CI jobs without a Rust toolchain
+    python3 scripts/security/dependency-audit.py --json-out audit.json
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ from pathlib import Path
 
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 ALLOWLIST = REPO_ROOT / 'security' / 'dependency-audit-allowlist.yaml'
 
 NPM_DIRS = ('frontend', 'docs-site')

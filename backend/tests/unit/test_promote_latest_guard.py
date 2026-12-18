@@ -147,7 +147,8 @@ def _scaffold(tmp_path: Path, tags: list[str], repos_tsv: str) -> Path:
     lib_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy(VERSIONS_SH, lib_dir / "versions.sh")
 
-    scan_stub = repo / "scripts" / "security-scan.sh"
+    scan_stub = repo / "scripts" / "security" / "security-scan.sh"
+    scan_stub.parent.mkdir(parents=True, exist_ok=True)
     scan_stub.write_text(
         f'#!/bin/bash\nif [ "$1" = "list-repos" ]; then\n  printf \'{repos_tsv}\'\nfi\n'
     )

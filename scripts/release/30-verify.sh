@@ -264,14 +264,14 @@ if [[ "${SKIP_DEPENDENCY_AUDIT:-false}" == "true" ]]; then
         "unset SKIP_DEPENDENCY_AUDIT to measure it" waived
 else
     audit_rc=0
-    audit_out="$("$CRITERIA_PY" scripts/dependency-audit.py 2>&1)" || audit_rc=$?
+    audit_out="$("$CRITERIA_PY" scripts/security/dependency-audit.py 2>&1)" || audit_rc=$?
     audit_summary="$(printf '%s' "$audit_out" | grep -E '^(BLOCKING|EXPIRED|COULD NOT RUN|FAIL|NOT MEASURED)' | head -5 | tr '\n' ' ' || true)"
     case "$audit_rc" in
         0) record dependency-audit-clean pass ;;
         1) record dependency-audit-clean fail "$audit_summary" \
-            "python3 scripts/dependency-audit.py; upgrade forward, or add a reasoned, dated entry to security/dependency-audit-allowlist.yaml" ;;
+            "python3 scripts/security/dependency-audit.py; upgrade forward, or add a reasoned, dated entry to security/dependency-audit-allowlist.yaml" ;;
         *) record dependency-audit-clean not-measured "$audit_summary" \
-            "python3 scripts/dependency-audit.py (needs network, pip-audit or uv, and cargo-deny), or SKIP_DEPENDENCY_AUDIT=true to opt out on the record" ;;
+            "python3 scripts/security/dependency-audit.py (needs network, pip-audit or uv, and cargo-deny), or SKIP_DEPENDENCY_AUDIT=true to opt out on the record" ;;
     esac
 fi
 

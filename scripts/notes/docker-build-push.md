@@ -116,7 +116,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   `| grep -q` half, and `test_opentr_docker_probe_sigpipe.py` covers the assignment/abort half
   and the wider reader set over an owned-script list.
 - **The scannable component list has exactly one home**: the `SCAN_COMPONENT_*` tables in
-  `security-scan.sh`, exposed as `./scripts/security-scan.sh list-components` (and
+  `security-scan.sh`, exposed as `./scripts/security/security-scan.sh list-components` (and
   `list-repos`, `component<TAB>repo`, which `scripts/release/50-scan.sh` derives its
   component→repo map from). `docker-build-push.sh` validates `BUILT_COMPONENTS` against that
   before pulling anything, and both its pull dispatches have a failing `*)`. Adding a component

@@ -363,7 +363,7 @@ CLEAN_ENGINE = [
 def test_engine_repositories_come_from_the_scan_table():
     """The script must not carry its own engine list: every `engine*` repo in the table is covered."""
     table = subprocess.run(
-        ["bash", str(REPO_ROOT / "scripts" / "security-scan.sh"), "list-repos"],
+        ["bash", str(REPO_ROOT / "scripts" / "security" / "security-scan.sh"), "list-repos"],
         capture_output=True,
         text=True,
         check=True,

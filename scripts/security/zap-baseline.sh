@@ -7,7 +7,7 @@
 # the stack publishes (5173-5190, 80, 443) is refused before docker runs
 # (lib/target_guard.py); `--allow-live-dev` overrides it. Use `--port-offset` of 100 or more:
 #   ./opentr.sh start prod --build --fresh zap --port-offset 300     # own containers + volumes
-#   scripts/zap-baseline.sh http://127.0.0.1:5473 .zap-reports/zap1
+#   scripts/security/zap-baseline.sh http://127.0.0.1:5473 .zap-reports/zap1
 #   ./opentr.sh fresh-destroy zap
 # (use `start dev --fresh zap` if the fresh path does not support prod; `--dry-run` shows
 # what would start). A scan against a public URL needs the site owner's explicit go-ahead.
@@ -68,13 +68,13 @@ case "$MINUTES" in '' | *[!0-9]*)
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/refuse_live_stack.sh
-source "$SCRIPT_DIR/lib/refuse_live_stack.sh"
+# shellcheck source=scripts/lib/refuse_live_stack.sh
+source "$SCRIPT_DIR/../lib/refuse_live_stack.sh"
 guard_rc=0
 refuse_live_stack "$URL" "$ALLOW_LIVE" || guard_rc=$?
 [ "$guard_rc" -eq 0 ] || exit 64
 
-RULES="$SCRIPT_DIR/../security/zap/rules.tsv"
+RULES="$SCRIPT_DIR/../../security/zap/rules.tsv"
 [ -f "$RULES" ] || {
     echo "missing $RULES" >&2; exit 64
 }

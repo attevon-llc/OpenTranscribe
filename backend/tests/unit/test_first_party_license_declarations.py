@@ -24,7 +24,7 @@ measured against syft 1.33.0, not assumed:
 
 So the mechanism is the **OCI annotation** `org.opencontainers.image.licenses`, as a `LABEL`
 on the final stage of every production Dockerfile. syft surfaces image labels, and
-`scripts/lib/sbom_license.py` (called from `generate_sbom()` in `scripts/security-scan.sh`)
+`scripts/lib/sbom_license.py` (called from `generate_sbom()` in `scripts/security/security-scan.sh`)
 promotes that value into CycloneDX `metadata.component.licenses`. This file is the gate on
 the declaration; that script is the gate on it reaching the document.
 
@@ -49,7 +49,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LICENSE_FILE = REPO_ROOT / "LICENSE"
-SECURITY_SCAN_SCRIPT = REPO_ROOT / "scripts" / "security-scan.sh"
+SECURITY_SCAN_SCRIPT = REPO_ROOT / "scripts" / "security" / "security-scan.sh"
 
 #: The OCI annotation a production image declares its licence with.
 OCI_LICENSE_LABEL = "org.opencontainers.image.licenses"

@@ -25,13 +25,18 @@ fi
 # shellcheck source=/dev/null  # written into the package by build-offline-package.sh
 . "$INSTALL_DIR/scripts/layout-migration.sh"
 
-# The shared logging helpers ship in the package (a release-manifest.txt row).
-if [ ! -f "$INSTALL_DIR/scripts/lib/log.sh" ]; then
-    echo "$INSTALL_DIR/scripts/lib/log.sh is missing; rebuild the package with build-offline-package.sh" >&2
-    exit 1
-fi
+# The shared helpers ship in the package (release-manifest.txt rows).
+for _lib in log.sh secrets.sh; do
+    if [ ! -f "$INSTALL_DIR/scripts/lib/$_lib" ]; then
+        echo "$INSTALL_DIR/scripts/lib/$_lib is missing; rebuild the package with build-offline-package.sh" >&2
+        exit 1
+    fi
+done
+unset _lib
 # shellcheck source=scripts/lib/log.sh
 . "$INSTALL_DIR/scripts/lib/log.sh"
+# shellcheck source=scripts/lib/secrets.sh
+. "$INSTALL_DIR/scripts/lib/secrets.sh"
 
 #######################
 # HELPER FUNCTIONS
@@ -92,19 +97,6 @@ check_env() {
     # operators to fix something that does not exist.
     # shellcheck source=/dev/null  # Runtime .env file, not available during static analysis
     source "$INSTALL_DIR/.env"
-}
-
-# 32 random bytes as hex, mode 0600, created only when missing, never printed. `docker compose
-# up` fails when the file is absent. Same body as opentranscribe.sh's ensure_engine_secret.
-ensure_engine_secret() {
-    local file="${OT_ENGINE_SECRET_FILE:-$INSTALL_DIR/secrets/ot_engine_internal_secret}"
-    [ -s "$file" ] && return 0
-    mkdir -p "$(dirname "$file")"
-    (
-        umask 077
-        head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >"$file"
-    )
-    chmod 600 "$file"
 }
 
 # Compose command wrapper - COMPOSE_FILES must be set before calling

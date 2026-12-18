@@ -82,6 +82,8 @@ scripts/lib/backup.sh	exec
 scripts/lib/log.sh	exec
 # command_exists and get_dir_size, shared by the shipped scripts.
 scripts/lib/host.sh	exec
+# ot_random_hex and ensure_engine_secret, shared by the offline installer and manager.
+scripts/lib/secrets.sh	exec
 # Sourced by opentranscribe.sh: refuses an upgrade whose .env lacks required service credentials.
 scripts/lib/service-credentials.sh	exec
 # Sourced by opentranscribe.sh: warns about stale .env values before an upgrade (#709).

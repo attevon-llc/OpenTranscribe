@@ -10,7 +10,7 @@ INSTALL_DIR="/opt/opentranscribe"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # The shared helpers ship in the package beside this script's install tree (release-manifest.txt rows).
-for _lib in log.sh host.sh; do
+for _lib in log.sh host.sh secrets.sh; do
     if [ ! -f "$SCRIPT_DIR/scripts/lib/$_lib" ]; then
         echo "$SCRIPT_DIR/scripts/lib/$_lib is missing; rebuild the package with build-offline-package.sh" >&2
         exit 1
@@ -21,6 +21,8 @@ unset _lib
 . "$SCRIPT_DIR/scripts/lib/log.sh"
 # shellcheck source=scripts/lib/host.sh
 . "$SCRIPT_DIR/scripts/lib/host.sh"
+# shellcheck source=scripts/lib/secrets.sh
+. "$SCRIPT_DIR/scripts/lib/secrets.sh"
 
 #######################
 # HELPER FUNCTIONS
@@ -332,16 +334,8 @@ install_files() {
         print_info "  Copied deploy/compose/docker-compose.engine-gpu.yml (engine GPU reservation)"
     fi
 
-    # The engine's internal secret FILE (compose secret ot_engine_internal_secret): 32 random
-    # bytes as hex, mode 0600, created once, never printed. `docker compose up` fails without it.
-    mkdir -p "$INSTALL_DIR/secrets"
-    if [ ! -s "$INSTALL_DIR/secrets/ot_engine_internal_secret" ]; then
-        (
-            umask 077
-            head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >"$INSTALL_DIR/secrets/ot_engine_internal_secret"
-        )
-        chmod 600 "$INSTALL_DIR/secrets/ot_engine_internal_secret"
-    fi
+    # The engine's internal secret FILE (compose secret ot_engine_internal_secret), created once.
+    ensure_engine_secret "$INSTALL_DIR/secrets/ot_engine_internal_secret"
 
     cp "$SCRIPT_DIR/config/nginx.conf" "$INSTALL_DIR/config/"
 

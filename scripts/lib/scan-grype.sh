@@ -10,10 +10,13 @@
 VEX_DIR="${SCRIPT_DIR}/../security/vex"
 
 # Comma-joined paths of the OpenVEX documents (grype's `--vex` list form); fails if there are none,
-# so a moved or deleted directory cannot silently turn the VEX off.
+# so a moved or deleted directory cannot silently turn the VEX off, and fails if a statement
+# accepts a finding without a justification (lib/scan_vex.py: OpenVEX `justification` + a written
+# impact_statement), so an unexplained entry cannot hide a finding.
 grype_vex_documents() {
     local docs=("${VEX_DIR}"/*.openvex.json)
     [ -f "${docs[0]}" ] || return 1
+    python3 -I "${SCRIPT_DIR}/lib/scan_vex.py" "${docs[@]}" >&2 || return 1
     local IFS=,
     echo "${docs[*]}"
 }

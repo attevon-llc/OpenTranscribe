@@ -206,6 +206,20 @@ def get_retry_config(db: Session) -> dict:
     }
 
 
+def retry_count_ceiling(db: Session) -> int | None:
+    """The retry count a file must stay below to be retried, or None when there is no limit.
+
+    The limit is off when ``retry_limit_enabled`` is false, and ``max_retries == 0`` means
+    unlimited (documented in admin.py's settings response and schemas/admin.py's validator
+    message, "0 = unlimited").
+    """
+    config = get_retry_config(db)
+    max_retries = int(config["max_retries"])
+    if not config["retry_limit_enabled"] or max_retries == 0:
+        return None
+    return max_retries
+
+
 def should_retry_file(db: Session, retry_count: int) -> bool:
     """Check if a file should be retried based on system settings.
 
@@ -216,21 +230,8 @@ def should_retry_file(db: Session, retry_count: int) -> bool:
     Returns:
         True if the file should be retried, False otherwise
     """
-    config = get_retry_config(db)
-
-    # If retry limit is disabled, always allow retries
-    if not config["retry_limit_enabled"]:
-        return True
-
-    # 0 means unlimited retries -- documented here, in admin.py's settings
-    # response, and in schemas/admin.py's validator message ("0 = unlimited").
-    # `retry_count < 0` is never true, so without this branch an admin setting
-    # 0 meaning "never give up" got the opposite: zero retries, immediately.
-    max_retries = config["max_retries"]
-    if max_retries == 0:
-        return True
-
-    return bool(retry_count < max_retries)
+    ceiling = retry_count_ceiling(db)
+    return ceiling is None or retry_count < ceiling
 
 
 def retry_ceiling_message(db: Session, retry_count: int) -> str | None:

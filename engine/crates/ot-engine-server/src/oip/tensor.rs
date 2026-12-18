@@ -70,7 +70,7 @@ const NAMES: [(Datatype, &str); 14] = [
 impl Datatype {
     /// The protocol name (`FP32`).
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         NAMES
             .iter()
             .find(|(d, _)| *d == self)
@@ -79,7 +79,7 @@ impl Datatype {
 
     /// The type a protocol name names; names are case-sensitive.
     #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
+    pub(crate) fn parse(name: &str) -> Option<Self> {
         NAMES.iter().find(|(_, n)| *n == name).map(|(d, _)| *d)
     }
 
@@ -128,7 +128,7 @@ pub enum Data {
 impl Data {
     /// The number of elements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         match self {
             Self::Bool(v) => v.len(),
             Self::Int(v) => v.len(),
@@ -136,12 +136,6 @@ impl Data {
             Self::Fp64(v) => v.len(),
             Self::Bytes(v) => v.len(),
         }
-    }
-
-    /// No elements.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
     }
 }
 
@@ -163,7 +157,7 @@ pub struct Tensor {
 /// # Errors
 ///
 /// A negative dimension, or a product that overflows.
-pub fn element_count(shape: &[i64]) -> Result<usize, String> {
+pub(crate) fn element_count(shape: &[i64]) -> Result<usize, String> {
     shape.iter().try_fold(1_usize, |n, &d| {
         let d =
             usize::try_from(d).map_err(|_| format!("shape {shape:?} has a negative dimension"))?;
@@ -178,7 +172,7 @@ impl Tensor {
     /// # Errors
     ///
     /// The count does not match, or the shape is invalid.
-    pub fn new(
+    pub(crate) fn new(
         name: String,
         datatype: Datatype,
         shape: Vec<i64>,
@@ -226,7 +220,7 @@ fn flatten<'a>(v: &'a Value, out: &mut Vec<&'a Value>) {
 /// # Errors
 ///
 /// An element that is not of the type, or a type that is refused.
-pub fn data_from_json(datatype: Datatype, data: &Value) -> Result<Data, String> {
+pub(crate) fn data_from_json(datatype: Datatype, data: &Value) -> Result<Data, String> {
     refuse_half(datatype)?;
     let mut flat = Vec::new();
     flatten(data, &mut flat);
@@ -277,7 +271,7 @@ pub fn data_from_json(datatype: Datatype, data: &Value) -> Result<Data, String> 
 
 /// The JSON `data` array of `data`, flat.
 #[must_use]
-pub fn data_to_json(data: &Data) -> Value {
+pub(crate) fn data_to_json(data: &Data) -> Value {
     match data {
         Data::Bool(v) => Value::from(v.clone()),
         Data::Int(v) => Value::Array(

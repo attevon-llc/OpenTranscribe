@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 /// The WARN a provisional capacity earns, or `None` when no live slot is configured or the slots
 /// were measured.
 #[must_use]
-pub fn warning(live: &LiveConfig, profile: &str) -> Option<String> {
+pub(crate) fn warning(live: &LiveConfig, profile: &str) -> Option<String> {
     (live.enabled() && live.capacity_source == CapacitySource::Provisional).then(|| {
         let r = live.max_redecode_sessions;
         format!(
@@ -25,7 +25,7 @@ pub fn warning(live: &LiveConfig, profile: &str) -> Option<String> {
 
 /// Logs the WARN, if any, and adds the `live` object to the `/healthz` fields `health`: present
 /// only when a live slot is configured.
-pub fn announce(config: &EngineConfig, health: &mut Map<String, Value>) {
+pub(crate) fn announce(config: &EngineConfig, health: &mut Map<String, Value>) {
     let live = &config.live;
     if !live.enabled() {
         return;

@@ -27,7 +27,7 @@ pub(super) const EMBED_DEADLINE: Duration = Duration::from_secs(300);
 const MIN_CHARGE_S: f64 = 0.1;
 
 /// Where the audio of an embed request comes from.
-pub enum EmbedAudio {
+pub(crate) enum EmbedAudio {
     /// Samples already in memory (`samples_f32le`, `samples_b64`).
     Samples(Arc<dyn HostPcm>),
     /// A recording the engine fetches and decodes.
@@ -46,7 +46,7 @@ impl std::fmt::Debug for EmbedAudio {
 }
 
 /// What the embed pipeline consumes.
-pub struct EmbedIn {
+pub(crate) struct EmbedIn {
     /// The audio.
     pub audio: EmbedAudio,
     /// The items to embed.
@@ -106,7 +106,7 @@ impl Stage for EmbedIngest {
 
 /// How an [`Embedder`] cuts windows and what bounds it.
 #[derive(Debug, Clone)]
-pub struct EmbedSetup {
+pub(crate) struct EmbedSetup {
     /// The window rule.
     pub rule: WindowRule,
     /// Bounds of one request and one unit.
@@ -118,7 +118,7 @@ pub struct EmbedSetup {
 }
 
 /// Runs embed requests: one admission and one pipeline pass per request.
-pub struct Embedder {
+pub(crate) struct Embedder {
     core: Arc<Core>,
     pipeline: Pipeline<EmbedIn, EmbedDone>,
     rule: WindowRule,
@@ -176,31 +176,25 @@ impl Embedder {
 
     /// Whether a gender model is loaded, so `request_gender` is answered.
     #[must_use]
-    pub const fn serves_gender(&self) -> bool {
+    pub(crate) const fn serves_gender(&self) -> bool {
         self.serves_gender
     }
 
     /// The most windows one request may name.
     #[must_use]
-    pub const fn max_windows_per_request(&self) -> usize {
+    pub(crate) const fn max_windows_per_request(&self) -> usize {
         self.limits.max_windows_per_request
     }
 
     /// The engine's readiness, for the status a failure maps to.
     #[must_use]
-    pub fn state(&self) -> ot_engine_core::ReadyState {
+    pub(crate) fn state(&self) -> ot_engine_core::ReadyState {
         self.core.readiness.state()
-    }
-
-    /// The window rule results are produced with.
-    #[must_use]
-    pub const fn rule(&self) -> WindowRule {
-        self.rule
     }
 
     /// What every reply reports as its provenance.
     #[must_use]
-    pub fn provenance(&self) -> pb::Provenance {
+    pub(crate) fn provenance(&self) -> pb::Provenance {
         let mut p = self.core.provenance.clone();
         p.embed_window_rule = health::rule_name(self.rule).to_owned();
         p
@@ -212,7 +206,7 @@ impl Embedder {
     /// # Errors
     ///
     /// Admission refusals, the stage's errors, and [`EngineError::DeadlineExceeded`].
-    pub async fn run(
+    pub(crate) async fn run(
         &self,
         class: Class,
         fairness: FairnessKey,

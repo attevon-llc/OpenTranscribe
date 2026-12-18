@@ -51,7 +51,7 @@ impl std::fmt::Debug for LiveAsrSource {
 
 /// What building the engines reads from the rest of the server.
 #[derive(Clone, Copy)]
-pub struct LiveAsrDeps<'a> {
+pub(crate) struct LiveAsrDeps<'a> {
     /// Where every window's job is admitted.
     pub admission: &'a Admission,
     /// The recognisers that are loaded.
@@ -60,6 +60,7 @@ pub struct LiveAsrDeps<'a> {
     pub metrics: &'a EngineMetrics,
     /// The card's model registry, when the process has a card: the streaming engine's model is
     /// one of its lazy models.
+    #[cfg(feature = "parakeet")]
     pub registry: Option<&'a ot_engine_gpu::ModelRegistry>,
     /// The live control loop, when it runs: each engine it has a budget for records its
     /// latency into it.
@@ -539,6 +540,7 @@ mod tests {
             admission: &admission,
             sources: &sources,
             metrics: &metrics,
+            #[cfg(feature = "parakeet")]
             registry: None,
             control: None,
         };
@@ -559,6 +561,7 @@ mod tests {
             admission: &admission,
             sources: &sources,
             metrics: &metrics,
+            #[cfg(feature = "parakeet")]
             registry: None,
             control: None,
         };

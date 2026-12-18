@@ -67,7 +67,7 @@ impl CardRules {
     /// The guard's [`GpuError`]: [`GpuError::RefusedHostCard`] for a forbidden card,
     /// [`GpuError::CardMismatch`] for a card other than the declared one, and
     /// [`GpuError::UnverifiableDevice`] when a rule cannot be proven here.
-    pub fn resolve(
+    pub(crate) fn resolve(
         &self,
         ordinal: u32,
         env: &VisibleDevices,
@@ -87,7 +87,7 @@ impl CardRules {
     /// # Errors
     ///
     /// As [`Self::resolve`]; [`GpuError::Nvml`] when NVML is present but fails to start.
-    pub fn resolve_system(&self, ordinal: u32) -> Result<SelectedDevice, GpuError> {
+    pub(crate) fn resolve_system(&self, ordinal: u32) -> Result<SelectedDevice, GpuError> {
         let nvml = NvmlLib::load()?;
         let nvml = nvml.as_ref().map(|n| n as &dyn NvmlSource);
         self.resolve(ordinal, &VisibleDevices::from_env(), &DriverIdentity, nvml)

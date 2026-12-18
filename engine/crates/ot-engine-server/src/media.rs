@@ -16,7 +16,7 @@ use crate::routes::{Components, RouteCtx, RouteError};
 
 /// The features the `MediaService` always serves (`media.align` only with an alignment model:
 /// [`ALIGN_FEATURE`]).
-pub const FEATURES: [&str; 10] = [
+pub(crate) const FEATURES: [&str; 10] = [
     "media.audio_export",
     "media.audio_export.flac",
     "media.probe",
@@ -30,7 +30,7 @@ pub const FEATURES: [&str; 10] = [
 ];
 
 /// Served when an alignment model is loaded.
-pub const ALIGN_FEATURE: &str = "media.align";
+pub(crate) const ALIGN_FEATURE: &str = "media.align";
 
 /// Builds the shared media child. A spool directory or a `[decode]` value the child cannot use
 /// leaves the engine serving but not ready, with the reason.

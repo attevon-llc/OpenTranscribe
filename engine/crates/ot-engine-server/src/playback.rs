@@ -20,7 +20,7 @@ use crate::routes::{Components, RouteCtx, RouteError};
 /// Builds the service and adds its routes and sweeper. Playback is an extra: when its runner or
 /// cache cannot be set up the engine serves everything else, logs why at ERROR, and the backend
 /// sees no playback routes (`/stream-url` then answers `playback: unavailable`).
-pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) {
+pub(crate) fn register(ctx: &RouteCtx<'_>, components: &mut Components) {
     match build(ctx, components.card.as_ref()) {
         Ok(routes) => {
             components.http = std::mem::take(&mut components.http).merge(routes);

@@ -50,7 +50,7 @@ pub fn model_table<'a>(cfg: &'a EngineConfig, id: &str) -> Result<&'a ParakeetMo
 /// `scratch.spool_dir`, the engine's own writable volume. Never under `scratch.root`, which
 /// compose mounts read-only into the engine (every load failed with EROFS there).
 #[must_use]
-pub fn stage_dir(cfg: &EngineConfig, id: &str) -> PathBuf {
+pub(crate) fn stage_dir(cfg: &EngineConfig, id: &str) -> PathBuf {
     Path::new(&cfg.scratch.spool_dir)
         .join("parakeet-stage")
         .join(id)
@@ -59,7 +59,7 @@ pub fn stage_dir(cfg: &EngineConfig, id: &str) -> PathBuf {
 /// The configuration of the Parakeet backend of model `id`: `batching.max_batch` and `max_queue_delay_us` are
 /// scriptrs' `max_batch` and `batch_wait`, and `vram.weights_mb` plus `scriptrs.cache_budget_mb`
 /// size the model's one lease (scriptrs keeps its shape caches until the model is unloaded). Its
-/// `stage_dir` is [`stage_dir`].
+/// `stage_dir` is `stage_dir`.
 ///
 /// # Errors
 ///

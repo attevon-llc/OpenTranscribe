@@ -7,7 +7,7 @@
 //! model's VRAM from the ledger before loading.
 
 #[cfg(not(feature = "diar-backend"))]
-pub use none::load_from_config;
+pub(crate) use none::load_from_config;
 
 #[cfg(not(feature = "diar-backend"))]
 mod none {
@@ -19,7 +19,7 @@ mod none {
     /// # Errors
     ///
     /// Always: this build has no backend.
-    pub fn load_from_config(
+    pub(crate) fn load_from_config(
         _ctx: &RouteCtx<'_>,
         _media: Option<std::sync::Arc<crate::ingest::audio::AudioIngest>>,
     ) -> Result<Wiring, String> {
@@ -32,7 +32,7 @@ mod none {
 }
 
 #[cfg(feature = "diar-backend")]
-pub use real::load_from_config;
+pub(crate) use real::load_from_config;
 
 #[cfg(feature = "diar-backend")]
 mod real {
@@ -219,7 +219,7 @@ mod real {
     /// # Errors
     ///
     /// The reason the models cannot be made ready.
-    pub fn load_from_config(
+    pub(crate) fn load_from_config(
         ctx: &RouteCtx<'_>,
         media: Option<Arc<AudioIngest>>,
     ) -> Result<Wiring, String> {

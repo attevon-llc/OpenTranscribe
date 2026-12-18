@@ -52,7 +52,7 @@ impl Precision {
 
 /// Where the engine runs its native Whisper models, which decides the precisions it can serve.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lane {
+pub(crate) enum Lane {
     /// The native CPU backend: FP32 only.
     Cpu,
     /// The CUDA kernels: FP16, and INT8 when the build has the INT8 encoder.
@@ -65,7 +65,7 @@ pub enum Lane {
 impl Lane {
     /// The precisions this lane serves, the default first.
     #[must_use]
-    pub fn precisions(self) -> Vec<Precision> {
+    pub(crate) fn precisions(self) -> Vec<Precision> {
         match self {
             Self::Cpu => vec![Precision::Fp32],
             Self::Cuda { int8: false } => vec![Precision::Fp16],
@@ -102,9 +102,9 @@ impl StartedAt {
 }
 
 /// File name of the record under the models root.
-pub const FILE: &str = "model-precision.json";
+pub(crate) const FILE: &str = "model-precision.json";
 /// `schema` of the record.
-pub const SCHEMA: &str = "ot-model-precision/v1";
+pub(crate) const SCHEMA: &str = "ot-model-precision/v1";
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -136,7 +136,7 @@ fn read(root: &Path) -> BTreeMap<String, NativeWeights> {
 
 /// The precision recorded for `model`, or `None` when none was chosen.
 #[must_use]
-pub fn chosen(root: &Path, model: &str) -> Option<NativeWeights> {
+pub(crate) fn chosen(root: &Path, model: &str) -> Option<NativeWeights> {
     read(root).get(model).copied()
 }
 
@@ -175,7 +175,7 @@ pub fn record(root: &Path, model: &str, weights: NativeWeights) -> Result<(), Mo
 /// # Errors
 ///
 /// The record cannot be written (an I/O error).
-pub fn forget(root: &Path, model: &str) -> Result<(), ModelsError> {
+pub(crate) fn forget(root: &Path, model: &str) -> Result<(), ModelsError> {
     let mut models = read(root);
     if models.remove(model).is_none() {
         return Ok(());

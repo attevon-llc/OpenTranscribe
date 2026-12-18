@@ -17,9 +17,9 @@ use ot_engine_gpu::{EvictingGovernor, ExternalLease, GpuError, MemoryProbe, Mode
 use ot_engine_playback::backend::{GpuLease, GpuLeases, GpuUse, Refusal};
 
 /// The governor model name every encoding playback session leases under.
-pub const NVENC_MODEL: &str = "nvenc-playback";
+pub(crate) const NVENC_MODEL: &str = "nvenc-playback";
 /// The governor model name every decode-only playback session leases under.
-pub const NVDEC_MODEL: &str = "nvdec-playback";
+pub(crate) const NVDEC_MODEL: &str = "nvdec-playback";
 
 #[derive(Debug)]
 struct Declared(u64);

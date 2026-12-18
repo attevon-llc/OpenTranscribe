@@ -19,16 +19,16 @@ use crate::models::hex;
 use crate::models::provision::file_matches;
 
 /// `schema` of the index.
-pub const INDEX_SCHEMA: u32 = 1;
+pub(crate) const INDEX_SCHEMA: u32 = 1;
 /// Name of the index under a cache's key.
-pub const INDEX: &str = "index.json";
+pub(crate) const INDEX: &str = "index.json";
 /// Files one cache may hold; a bound on what a start downloads and an upload walks.
-pub const MAX_FILES: usize = 65_536;
+pub(crate) const MAX_FILES: usize = 65_536;
 
 /// The index of one mirrored cache.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Index {
+pub(crate) struct Index {
     /// [`INDEX_SCHEMA`].
     pub schema: u32,
     /// Every file, by path relative to the cache directory (`/`-separated).
@@ -38,7 +38,7 @@ pub struct Index {
 /// One file of a mirrored cache.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct IndexEntry {
+pub(crate) struct IndexEntry {
     /// Path under the cache directory.
     pub path: String,
     /// Bytes.

@@ -26,7 +26,7 @@ const LOAD_POLL: Duration = Duration::from_millis(250);
 
 /// One language's set, as the registry loads it.
 #[derive(Debug, Clone)]
-pub struct AlignModel {
+pub(crate) struct AlignModel {
     /// The set's directory.
     pub dir: PathBuf,
     /// Where its weights came from.
@@ -85,7 +85,11 @@ impl ModelLoader for AlignLoader {
 /// # Errors
 ///
 /// The set's files do not describe a wav2vec2 model, or `id` is registered twice.
-pub fn register(registry: &ModelRegistry, id: &str, model: AlignModel) -> Result<ModelId, String> {
+pub(crate) fn register(
+    registry: &ModelRegistry,
+    id: &str,
+    model: AlignModel,
+) -> Result<ModelId, String> {
     let bytes = device_bytes(&model.dir, &model.provenance).map_err(|e| e.to_string())?;
     let id = ModelId::new(id);
     // The alignment pass follows recognition in a job and answers an edit in the editor: the
@@ -110,7 +114,7 @@ pub fn register(registry: &ModelRegistry, id: &str, model: AlignModel) -> Result
 /// # Errors
 ///
 /// That refusal.
-pub fn admit(registry: &ModelRegistry, id: &ModelId) -> Result<(), EngineError> {
+pub(crate) fn admit(registry: &ModelRegistry, id: &ModelId) -> Result<(), EngineError> {
     Ok(registry.admit(id)?)
 }
 
@@ -120,7 +124,7 @@ pub fn admit(registry: &ModelRegistry, id: &ModelId) -> Result<(), EngineError> 
 /// # Errors
 ///
 /// `RESOURCE_EXHAUSTED` when room cannot be made in time, `UNAVAILABLE` when the load fails.
-pub fn acquire(registry: &ModelRegistry, id: &ModelId) -> Result<ModelHandle, EngineError> {
+pub(crate) fn acquire(registry: &ModelRegistry, id: &ModelId) -> Result<ModelHandle, EngineError> {
     Ok(registry.acquire_waiting(id, registry.now(), LOAD_POLL)?)
 }
 
@@ -129,7 +133,7 @@ pub fn acquire(registry: &ModelRegistry, id: &ModelId) -> Result<ModelHandle, En
 /// # Errors
 ///
 /// `INTERNAL` when the registry holds another model under this id.
-pub fn aligner(handle: &ModelHandle) -> Result<&Aligner, EngineError> {
+pub(crate) fn aligner(handle: &ModelHandle) -> Result<&Aligner, EngineError> {
     handle
         .model()
         .as_any()

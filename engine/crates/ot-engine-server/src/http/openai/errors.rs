@@ -17,7 +17,7 @@ use crate::catalog::NotOffered;
 
 /// A failed request in OpenAI's error shape.
 #[derive(Debug)]
-pub struct Failure {
+pub(crate) struct Failure {
     status: StatusCode,
     kind: &'static str,
     code: &'static str,
@@ -29,7 +29,7 @@ pub struct Failure {
 impl Failure {
     /// A malformed request (400 `invalid_request_error`).
     #[must_use]
-    pub fn bad(message: impl Into<String>) -> Self {
+    pub(crate) fn bad(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::BAD_REQUEST,
             kind: "invalid_request_error",
@@ -42,7 +42,7 @@ impl Failure {
 
     /// A malformed field `param`; the message names it.
     #[must_use]
-    pub fn param(param: &str, problem: &str) -> Self {
+    pub(crate) fn param(param: &str, problem: &str) -> Self {
         Self {
             param: Some(param.to_owned()),
             ..Self::bad(format!("{param}: {problem}"))
@@ -51,7 +51,7 @@ impl Failure {
 
     /// A request over a size limit (413).
     #[must_use]
-    pub fn too_large(message: impl Into<String>) -> Self {
+    pub(crate) fn too_large(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::PAYLOAD_TOO_LARGE,
             code: "file_too_large",
@@ -62,7 +62,7 @@ impl Failure {
 
     /// A model this engine does not serve (404 `model_not_found`).
     #[must_use]
-    pub fn model_not_found(requested: &str, served: &[String]) -> Self {
+    pub(crate) fn model_not_found(requested: &str, served: &[String]) -> Self {
         Self {
             status: StatusCode::NOT_FOUND,
             code: "model_not_found",
@@ -75,7 +75,7 @@ impl Failure {
 
     /// A model the catalog profile does not offer (403 `model_not_offered`).
     #[must_use]
-    pub fn model_not_offered(refused: &NotOffered) -> Self {
+    pub(crate) fn model_not_offered(refused: &NotOffered) -> Self {
         Self {
             status: StatusCode::FORBIDDEN,
             code: "model_not_offered",
@@ -86,19 +86,13 @@ impl Failure {
 
     /// A failure of the server itself (500).
     #[must_use]
-    pub fn internal(message: impl Into<String>) -> Self {
+    pub(crate) fn internal(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::INTERNAL_SERVER_ERROR,
             kind: "server_error",
             code: "internal",
             ..Self::bad(message)
         }
-    }
-
-    /// The message (for tests and logs).
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
     }
 }
 

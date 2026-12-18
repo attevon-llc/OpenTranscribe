@@ -72,7 +72,7 @@ fn shape_meta(t: &super::TensorMeta) -> pb::model_metadata_response::TensorMetad
 ///
 /// # Errors
 ///
-/// [`InferError::bad`] for an unknown type, contents mixed with raw buffers, a raw buffer count
+/// `InferError::bad` for an unknown type, contents mixed with raw buffers, a raw buffer count
 /// that is not one per input, or elements that do not match a shape.
 pub fn inputs(
     tensors: Vec<pb::model_infer_request::InferInputTensor>,

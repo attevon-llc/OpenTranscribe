@@ -20,13 +20,13 @@ use ot_engine_audio::ssrf::SsrfPolicy;
 use ot_engine_config::{DecodeConfig, EngineConfig};
 
 /// Wait before SIGTERM, after it, and after SIGKILL when ending a media child.
-pub const REAP_GRACE: Duration = Duration::from_secs(5);
+pub(crate) const REAP_GRACE: Duration = Duration::from_secs(5);
 
 const MIB: u64 = 1024 * 1024;
 
 /// A `[decode]` value the decoder cannot use.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
-pub enum DecodeSettingsError {
+pub(crate) enum DecodeSettingsError {
     /// `decode.concurrency` still waits for its measurement row.
     #[error("decode.concurrency is still pending the measurement row {0}")]
     Pending(String),
@@ -52,7 +52,7 @@ fn bytes(key: &'static str, mib: u64) -> Result<usize, DecodeSettingsError> {
 /// # Errors
 ///
 /// [`DecodeSettingsError`] when `decode.concurrency` is pending or a size does not fit.
-pub fn runner_settings(cfg: &EngineConfig) -> Result<RunnerSettings, DecodeSettingsError> {
+pub(crate) fn runner_settings(cfg: &EngineConfig) -> Result<RunnerSettings, DecodeSettingsError> {
     let decode = &cfg.decode;
     let concurrency = match &decode.concurrency {
         ot_engine_config::Resolvable::Value(v) => *v,
@@ -84,7 +84,7 @@ pub fn runner_settings(cfg: &EngineConfig) -> Result<RunnerSettings, DecodeSetti
 /// The fence for presigned URLs: `decode.allowed_hosts`, and private networks only when
 /// `decode.allow_private_networks` says so.
 #[must_use]
-pub fn ssrf_policy(decode: &DecodeConfig) -> SsrfPolicy {
+pub(crate) fn ssrf_policy(decode: &DecodeConfig) -> SsrfPolicy {
     SsrfPolicy::new(
         decode.allowed_hosts.iter().cloned(),
         decode.allow_private_networks,

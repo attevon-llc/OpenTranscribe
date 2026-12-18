@@ -248,7 +248,7 @@ fn zip_member(source: &Path, entry: &ConvertedFile, target: &Path) -> Result<(),
 ///
 /// [`ModelsError::Convert`] when the file is not a flat state dict of tensors candle can read or
 /// the safetensors cannot be written; an I/O error.
-pub fn pickle_to_safetensors(source: &Path, target: &Path) -> Result<(), ModelsError> {
+pub(crate) fn pickle_to_safetensors(source: &Path, target: &Path) -> Result<(), ModelsError> {
     let tensors = pickle::read_all(source)
         .map_err(|e| failed(format!("reading {}: {e}", source.display())))?;
     if tensors.is_empty() {

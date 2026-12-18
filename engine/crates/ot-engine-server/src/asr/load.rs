@@ -10,7 +10,7 @@
 //! loads at start and stays.
 
 #[cfg(not(feature = "whisper-cpu"))]
-pub use none::load_from_config;
+pub(crate) use none::load_from_config;
 
 #[cfg(not(feature = "whisper-cpu"))]
 mod none {
@@ -23,7 +23,7 @@ mod none {
     /// # Errors
     ///
     /// Always: this build has no native Whisper backend.
-    pub fn load_from_config(
+    pub(crate) fn load_from_config(
         _ctx: &RouteCtx<'_>,
         _card: Option<CardLedger>,
         _served: &crate::models::precision::StartedAt,
@@ -37,7 +37,7 @@ mod none {
 }
 
 #[cfg(feature = "whisper-cpu")]
-pub use real::load_from_config;
+pub(crate) use real::load_from_config;
 #[cfg(feature = "whisper-cpu")]
 pub(super) use real::{check_export, chosen_export, lane_sizes};
 
@@ -255,7 +255,7 @@ mod real {
     ///
     /// Why it cannot be served: another backend, a pending batcher or budget value, a refused
     /// card or lease, the VAD model or the Whisper weights not loading.
-    pub fn load_from_config(
+    pub(crate) fn load_from_config(
         ctx: &RouteCtx<'_>,
         card: Option<CardLedger>,
         served: &StartedAt,

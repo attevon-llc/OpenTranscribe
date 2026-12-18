@@ -18,12 +18,12 @@ use super::{
 };
 
 /// The input tensor name.
-pub const INPUT: &str = "text";
+pub(crate) const INPUT: &str = "text";
 /// The output tensor name.
-pub const OUTPUT: &str = "embedding";
+pub(crate) const OUTPUT: &str = "embedding";
 
 /// One embedder over the service.
-pub struct EmbedModel {
+pub(crate) struct EmbedModel {
     service: Arc<TextService>,
     embedder: Arc<dyn Embedder>,
 }
@@ -36,7 +36,7 @@ impl std::fmt::Debug for EmbedModel {
 
 /// A model for every embedder `service` serves.
 #[must_use]
-pub fn models(service: &Arc<TextService>) -> Vec<Arc<dyn Model>> {
+pub(crate) fn models(service: &Arc<TextService>) -> Vec<Arc<dyn Model>> {
     service
         .embedders()
         .iter()
@@ -51,7 +51,7 @@ pub fn models(service: &Arc<TextService>) -> Vec<Arc<dyn Model>> {
 
 /// The protocol error of a `Text` failure.
 #[must_use]
-pub fn error(e: TextError) -> InferError {
+pub(crate) fn error(e: TextError) -> InferError {
     let message = e.to_string();
     let (kind, retry_after) = match &e {
         TextError::Engine(EngineError::ResourceExhausted { retry_after, .. }) => {

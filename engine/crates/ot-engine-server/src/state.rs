@@ -12,7 +12,7 @@ use tonic::{Code, Status};
 use crate::grpc::status::status_with_reason;
 
 /// The job registry the `Jobs` service serves.
-pub type Jobs = JobRegistry<pb::SubmitRequest, pb::JobResult>;
+pub(crate) type Jobs = JobRegistry<pb::SubmitRequest, pb::JobResult>;
 
 /// A feature name a component asked to advertise that contract v1 does not define.
 #[derive(Debug, thiserror::Error)]
@@ -29,7 +29,9 @@ impl Features {
     /// # Errors
     ///
     /// [`UnknownFeature`] for a name outside `ot_engine_proto::FEATURES`.
-    pub fn new(names: impl IntoIterator<Item = &'static str>) -> Result<Self, UnknownFeature> {
+    pub(crate) fn new(
+        names: impl IntoIterator<Item = &'static str>,
+    ) -> Result<Self, UnknownFeature> {
         let mut set = BTreeSet::new();
         for name in names {
             if !ot_engine_proto::FEATURES.contains(&name) {
@@ -42,7 +44,7 @@ impl Features {
 
     /// The names, sorted.
     #[must_use]
-    pub fn names(&self) -> Vec<String> {
+    pub(crate) fn names(&self) -> Vec<String> {
         self.0.iter().map(|s| (*s).to_owned()).collect()
     }
 
@@ -51,7 +53,7 @@ impl Features {
     /// # Errors
     ///
     /// `FAILED_PRECONDITION` with reason `UNKNOWN_FEATURE`, naming the missing features.
-    pub fn require(&self, required: &[String]) -> Result<(), Status> {
+    pub(crate) fn require(&self, required: &[String]) -> Result<(), Status> {
         let missing: Vec<&str> = required
             .iter()
             .map(String::as_str)
@@ -87,7 +89,7 @@ impl Shared {
     /// from the admin surface registered since (`models::install::Installer::activated`), less
     /// those whose set was removed since (`Installer::withdrawn`).
     #[must_use]
-    pub fn loaded_models(&self) -> Vec<String> {
+    pub(crate) fn loaded_models(&self) -> Vec<String> {
         let mut models = self.loaded_models.clone();
         if let Some(installer) = &self.installer {
             for model in installer.activated() {

@@ -162,7 +162,7 @@ impl AudioIngest {
     }
 
     /// The media child runner (thumbnails and renditions share its slots).
-    pub fn runner(&self) -> &Arc<Runner> {
+    pub(crate) fn runner(&self) -> &Arc<Runner> {
         &self.runner
     }
 
@@ -172,7 +172,7 @@ impl AudioIngest {
     /// # Errors
     ///
     /// The fetch stage's errors (`INVALID_ARGUMENT` for a missing or forbidden source).
-    pub async fn open(
+    pub(crate) async fn open(
         &self,
         source: &pb::Source,
         deadline: Duration,
@@ -192,7 +192,7 @@ impl AudioIngest {
     ///
     /// `INVALID_ARGUMENT` for a source that is not a scratch file, or one the fetch stage
     /// refuses (outside the root, a symlink, missing).
-    pub async fn open_scratch_part(
+    pub(crate) async fn open_scratch_part(
         &self,
         source: &pb::Source,
         deadline: Duration,
@@ -219,7 +219,7 @@ impl AudioIngest {
     /// # Errors
     ///
     /// The fetch and decode stages' errors.
-    pub async fn waveform(
+    pub(crate) async fn waveform(
         &self,
         source: &pb::Source,
         audio_stream_index: u32,
@@ -253,7 +253,7 @@ impl AudioIngest {
     /// The child's limits for one `MediaService` RPC: the CPU limit of an unknown duration, the
     /// configured address space, and the request's deadline as wall clock.
     #[must_use]
-    pub fn limits(&self, deadline: Duration) -> Limits {
+    pub(crate) fn limits(&self, deadline: Duration) -> Limits {
         Limits {
             cpu_seconds: self.child_limits.0,
             address_space_mib: self.child_limits.1,
@@ -267,7 +267,7 @@ impl AudioIngest {
     /// # Errors
     ///
     /// `FAILED_PRECONDITION` naming why the binary is refused.
-    pub async fn ensure_verified(&self) -> Result<&Verified, EngineError> {
+    pub(crate) async fn ensure_verified(&self) -> Result<&Verified, EngineError> {
         self.verified
             .get_or_init(|| verify(&self.runner))
             .await

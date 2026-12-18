@@ -18,7 +18,7 @@ use crate::grpc::convert::{stage_timings, wire_gender};
 
 /// The last stage of the job pipeline.
 #[derive(Debug)]
-pub struct AssembleStage {
+pub(crate) struct AssembleStage {
     base: pb::Provenance,
     diar: Option<pb::Provenance>,
     asr: Option<(String, String)>,
@@ -30,7 +30,7 @@ impl AssembleStage {
     /// A stage that stamps the parts' provenance on each result and splits sentences with
     /// `punkt` (none: sentences are left whole).
     #[must_use]
-    pub fn new(parts: &JobParts, punkt: Option<Arc<PunktTokenizer>>) -> Self {
+    pub(crate) fn new(parts: &JobParts, punkt: Option<Arc<PunktTokenizer>>) -> Self {
         Self {
             punkt,
             embedder: Embedder::new(parts.diar.as_ref()),

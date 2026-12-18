@@ -49,7 +49,7 @@ const ALIGN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
 const MIN_CHARGE_S: f64 = 0.1;
 
 /// What the service is made of.
-pub struct Parts {
+pub(crate) struct Parts {
     /// The shared media child.
     pub ingest: Arc<AudioIngest>,
     /// The alignment models the jobs loaded; `Align` shares them, it loads none.
@@ -81,7 +81,7 @@ const MAX_STITCH_BYTES: u64 = 64 << 30;
 const MAX_STITCH_PARTS: usize = 256;
 
 /// The service.
-pub struct MediaGrpc {
+pub(crate) struct MediaGrpc {
     ingest: Arc<AudioIngest>,
     alignment: Arc<Alignment>,
     admission: Admission,
@@ -102,7 +102,7 @@ impl std::fmt::Debug for MediaGrpc {
 
 /// The tonic server, with message sizes set from `server.max_message_bytes`.
 #[must_use]
-pub fn service(
+pub(crate) fn service(
     parts: Parts,
     max_message_bytes: usize,
     chunk_bytes: usize,

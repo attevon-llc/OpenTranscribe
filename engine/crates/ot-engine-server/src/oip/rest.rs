@@ -39,7 +39,7 @@ use crate::state::Shared;
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The open endpoints: server metadata and health.
-pub fn open_router(shared: Arc<Shared>) -> Router {
+pub(crate) fn open_router(shared: Arc<Shared>) -> Router {
     Router::new()
         .route("/v2", get(server_metadata))
         .route("/v2/", get(server_metadata))
@@ -49,7 +49,7 @@ pub fn open_router(shared: Arc<Shared>) -> Router {
 }
 
 /// The model endpoints; `body_limit` is `server.max_message_bytes`, the same bound as gRPC.
-pub fn model_router(shared: Arc<Shared>, body_limit: usize) -> Router {
+pub(crate) fn model_router(shared: Arc<Shared>, body_limit: usize) -> Router {
     Router::new()
         .route("/v2/models/{*tail}", get(model_get).post(model_post))
         .layer(DefaultBodyLimit::max(body_limit))
@@ -108,7 +108,7 @@ async fn ready(State(s): State<Arc<Shared>>) -> StatusCode {
 
 /// What a model path asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Action {
+pub(crate) enum Action {
     /// Model metadata.
     Metadata,
     /// Model ready.
@@ -122,7 +122,7 @@ pub enum Action {
 /// # Errors
 ///
 /// An empty name or version.
-pub fn parse_tail(tail: &str) -> Result<(&str, Option<&str>, Action), InferError> {
+pub(crate) fn parse_tail(tail: &str) -> Result<(&str, Option<&str>, Action), InferError> {
     let (rest, action) = if let Some(r) = tail.strip_suffix("/ready") {
         (r, Action::Ready)
     } else if let Some(r) = tail.strip_suffix("/infer") {
@@ -147,7 +147,7 @@ fn meta_json(t: &super::TensorMeta) -> Value {
 
 /// The model metadata response of `model`.
 #[must_use]
-pub fn model_metadata(model: &dyn Model) -> Value {
+pub(crate) fn model_metadata(model: &dyn Model) -> Value {
     json!({
         "name": model.name(),
         "versions": [model.version()],

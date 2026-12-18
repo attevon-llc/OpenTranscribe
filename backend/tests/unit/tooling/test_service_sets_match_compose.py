@@ -3,7 +3,7 @@
 The compose files are the source (``docker-compose.yml`` and every overlay of ``overlays.tsv``).
 Checked against them:
 
-* ``opentr.sh`` ``FRESH_NAMED_SERVICES`` is the base file's services that pin a literal
+* ``scripts/cli/opentr-fresh.sh`` ``FRESH_NAMED_SERVICES`` is the base file's services that pin a literal
   ``opentranscribe-*`` ``container_name``; ``FRESH_BAKED_SERVICES`` is the services the dev overlay
   bind-mounts ``./backend:/app`` into (row 9, 10).
 * Every hand list of backend-image services in a script (a shell line holding six or more of
@@ -32,7 +32,6 @@ ROOT = Path(__file__).resolve().parents[4]
 KNOWN_DRIFT: dict[str, str] = {
     "omits:scripts/lib/common.sh:internal-rpc": "SH-1",
     "omits:scripts/ops/opentr-offline.sh:internal-rpc": "SH-1",
-    "omits:scripts/release-tests/test-upgrade.sh:internal-rpc": "SH-1",
     "omits:docs-site/docs/operations/backup-restore.md:internal-rpc": "DOC-1a",
     "prometheus:unscraped-engine:ot-engine": "FP-2",
     "prometheus:unscraped-engine:ot-engine-b": "FP-2",
@@ -70,9 +69,11 @@ EXEC = re.compile(
     r"docker\s+(?:exec|logs|stop|restart|inspect|cp|kill)\s+(?:-\S+\s+)*(opentranscribe-[a-z0-9-]+)"
 )
 EXEC_SUFFIXES = (".sh", ".py", ".md", ".mdx", ".yml")
+#: CLI-1 moved the fresh-stack arrays out of ``opentr.sh`` into its fresh module.
+FRESH_CLI = "scripts/cli/opentr-fresh.sh"
 SERVES_METRICS = ("ot-engine", "ot-engine-b", "ot-engine-c", "ot-engine-d")
 FILES = [
-    "opentr.sh",
+    "scripts/cli/opentr-fresh.sh",
     "frontend/vite.config.ts",
     "scripts/lib/engine-scale.sh",
     "scripts/lib/restart-services.sh",
@@ -115,7 +116,7 @@ def findings(root: Path) -> dict[str, str]:
     pinned = {
         n for n, s in base.items() if str(s.get("container_name", "")).startswith("opentranscribe-")
     }
-    named = set(drift.shell_array(drift.read(root, "opentr.sh"), "FRESH_NAMED_SERVICES"))
+    named = set(drift.shell_array(drift.read(root, FRESH_CLI), "FRESH_NAMED_SERVICES"))
     if named != pinned:
         out["FRESH_NAMED_SERVICES"] = (
             f"differs from pinned container_names by {sorted(named ^ pinned)}"
@@ -126,7 +127,7 @@ def findings(root: Path) -> dict[str, str]:
         for n, s in dev.items()
         if any(str(v).startswith("./backend:/app") for v in s.get("volumes") or [])
     }
-    baked = set(drift.shell_array(drift.read(root, "opentr.sh"), "FRESH_BAKED_SERVICES"))
+    baked = set(drift.shell_array(drift.read(root, FRESH_CLI), "FRESH_BAKED_SERVICES"))
     if baked != mounted:
         out["FRESH_BAKED_SERVICES"] = (
             f"differs from the bind-mounted set by {sorted(baked ^ mounted)}"
@@ -216,15 +217,15 @@ def test_a_docker_exec_on_an_unknown_container_is_reported(tree: Path) -> None:
     ("rel", "old", "new", "key"),
     [
         (
-            "opentr.sh",
-            "celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat\n  frontend",
-            "celery-nlp-worker celery-embedding-worker celery-beat\n  frontend",
+            "scripts/cli/opentr-fresh.sh",
+            "celery-cloud-asr-worker celery-nlp-worker celery-embedding-worker celery-beat\n    frontend",
+            "celery-nlp-worker celery-embedding-worker celery-beat\n    frontend",
             "FRESH_NAMED_SERVICES",
         ),
         (
-            "opentr.sh",
-            "  celery-worker-gpu-scaled internal-rpc\n)",
-            "  celery-worker-gpu-scaled\n)",
+            "scripts/cli/opentr-fresh.sh",
+            "    celery-worker-gpu-scaled internal-rpc\n)",
+            "    celery-worker-gpu-scaled\n)",
             "FRESH_BAKED_SERVICES",
         ),
         (

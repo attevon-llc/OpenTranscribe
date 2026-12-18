@@ -227,6 +227,9 @@ const sidebars: SidebarsConfig = {
       items: [
         'operations/fresh-deployments',
         'developer-guide/architecture',
+        'developer-guide/architecture-pipeline',
+        'developer-guide/response-cache',
+        'developer-guide/response-cache-debugging',
         'developer-guide/contributing',
         'developer-guide/writing-docs',
         'developer-guide/roadmap',

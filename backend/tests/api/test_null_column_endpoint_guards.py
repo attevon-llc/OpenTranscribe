@@ -247,27 +247,6 @@ def test_tasks_retry_rejects_a_null_status_with_400(
     assert "unknown" in response.json()["detail"]
 
 
-def test_fix_inconsistent_file_reports_a_null_status(
-    client, admin_token_headers, normal_user, db_session
-):
-    """``POST /tasks/system/fix-file/{uuid}`` must report a NULL status as null.
-
-    Site: ``tasks.py`` ``fix_inconsistent_file`` — ``"new_status":
-    media_file.status.value``. The fix itself succeeds; the response builder is
-    what raises, so the operator sees a 500 for a repair that actually ran.
-    Against the old code this test fails with 500.
-    """
-    media_file = _make_file(db_session, normal_user)
-    _null_out(db_session, MediaFile, media_file.id, "status")
-
-    response = client.post(
-        f"/api/tasks/system/fix-file/{media_file.uuid}", headers=admin_token_headers
-    )
-
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json()["new_status"] is None
-
-
 # =============================================================================
 # groups.py — UserGroup.created_at / updated_at, UserGroupMember.joined_at
 # =============================================================================

@@ -129,6 +129,26 @@ class TestRetryAfterFromWindowStatsUsesTheRealResetTime:
         ):
             assert _retry_after_from_window_stats(request, exc) is None
 
+    def test_a_storage_outage_is_counted_and_logged_as_a_warning(self, caplog):
+        """The fallback keeps the 429 answerable; the outage itself must not be silent."""
+        request = _make_request()
+        exc = _make_exc("10 per 1 minute")
+        request.state.view_rate_limit = (_limit_item(exc), ["k", "s"])
+
+        with (
+            patch.object(
+                rate_limit_module.limiter.limiter,
+                "get_window_stats",
+                side_effect=RuntimeError("storage unreachable"),
+            ),
+            patch.object(rate_limit_module, "record_degradation") as record,
+            caplog.at_level("WARNING", logger=rate_limit_module.logger.name),
+        ):
+            assert _retry_after_from_window_stats(request, exc) is None
+
+        record.assert_called_once_with("rate_limit", "local")
+        assert any(r.levelname == "WARNING" for r in caplog.records)
+
 
 class TestRateLimitExceededHandlerPrefersTheRealResetTime:
     """The end-to-end proof — this is what a client actually receives.

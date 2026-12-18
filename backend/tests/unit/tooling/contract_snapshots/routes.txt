@@ -64,17 +64,11 @@ GET	/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s	hls_segment
 POST	/api/files/complete	complete_upload
 POST	/api/files/multipart/parts	sign_upload_parts
 GET	/api/files/{file_uuid}/subtitles	get_subtitles
-GET	/api/files/{file_uuid}/subtitles/validate	validate_subtitles
 POST	/api/files/bulk-export/prepare	prepare_bulk_export
 GET	/api/files/bulk-export-stream	bulk_export_stream
-GET	/api/files/supported-formats	get_supported_formats
 GET	/api/files/{file_uuid}/export	export_transcript
 POST	/api/files/{file_uuid}/export/document	request_document_export
 GET	/api/files/{file_uuid}/waveform	get_audio_waveform
-GET	/api/files/{file_uuid}/waveform/peaks	get_audio_waveform_peaks
-POST	/api/files/{file_uuid}/waveform/generate	generate_waveform_for_file
-POST	/api/files/waveforms/generate	generate_waveforms_for_files
-GET	/api/files/waveforms/status	get_waveform_status
 POST	/api/files/process-url	process_media_url
 GET	/api/files/youtube/quota	get_youtube_download_quota
 GET	/api/files/{file_uuid}/segments	get_file_segments
@@ -102,7 +96,6 @@ GET	/api/files/{file_uuid}/analytics	get_file_analytics
 POST	/api/files/{file_uuid}/analytics/refresh	refresh_analytics
 GET	/api/files/{file_uuid}/status-detail	get_file_status_detail
 POST	/api/files/{file_uuid}/cancel	cancel_file_processing
-POST	/api/files/{file_uuid}/retry	retry_file_processing
 POST	/api/files/{file_uuid}/recover	recover_file
 DELETE	/api/files/{file_uuid}/force	force_delete_file
 GET	/api/files/management/stuck	get_stuck_files
@@ -145,9 +138,6 @@ GET	/api/search/models/neural/status	get_neural_search_status
 GET	/api/search/occurrences	list_file_matches
 POST	/api/speakers	create_speaker
 GET	/api/speakers	list_speakers
-POST	/api/speakers/cleanup-orphaned-embeddings	cleanup_orphaned_embeddings
-GET	/api/speakers/debug/cross-media-data	debug_cross_media_data
-GET	/api/speakers/debug/cross-media-by-name	debug_cross_media_by_name
 GET	/api/speakers/{speaker_uuid}/cross-media	get_speaker_cross_media_occurrences
 POST	/api/speakers/{speaker_uuid}/verify	verify_speaker_identification
 POST	/api/speakers/{speaker_uuid}/confirm-gender	confirm_speaker_gender
@@ -268,7 +258,6 @@ POST	/api/tasks/system/startup-recovery	trigger_startup_recovery
 POST	/api/tasks/system/recover-all-user-files	trigger_all_user_file_recovery
 POST	/api/tasks/system/recover-user-files/{user_uuid}	trigger_user_file_recovery
 POST	/api/tasks/system/recover-task/{task_id}	recover_task
-POST	/api/tasks/system/fix-file/{file_uuid}	fix_inconsistent_file
 POST	/api/tasks/fix-inconsistent-files	fix_all_inconsistent_files
 POST	/api/tasks/retry/{file_uuid}	retry_file_processing
 GET	/api/tasks/{task_id}	get_task
@@ -288,10 +277,6 @@ POST	/api/admin/settings/cache-config/clear	clear_cache_now
 GET	/api/admin/settings/retention-config/preview	preview_retention_deletion
 POST	/api/admin/settings/retention-config/run	trigger_retention_run
 GET	/api/admin/settings/retention-config/status	get_retention_status
-GET	/api/admin/settings/media-sources	get_media_sources
-POST	/api/admin/settings/media-sources	add_media_source
-PUT	/api/admin/settings/media-sources/{source_id}	update_media_source
-DELETE	/api/admin/settings/media-sources/{source_id}	delete_media_source
 GET	/api/admin/settings/playback	get_playback_settings
 PUT	/api/admin/settings/playback	update_playback_settings
 POST	/api/admin/playback/pre-render	start_pre_render_backfill
@@ -318,8 +303,6 @@ POST	/api/admin/media-duration-backfill	start_media_duration_backfill
 POST	/api/admin/profile-embeddings/repair	repair_profile_embeddings
 GET	/api/admin/system/ai-summary	get_system_ai_summary_setting
 PUT	/api/admin/system/ai-summary	update_system_ai_summary_setting
-GET	/api/admin/imohash-recompute/status	get_imohash_recompute_status
-POST	/api/admin/imohash-recompute/start	start_imohash_recompute
 GET	/api/admin/files/quarantined	list_quarantined_files
 POST	/api/admin/files/{file_uuid}/quarantine	quarantine_media_file
 POST	/api/admin/files/{file_uuid}/release	release_media_file
@@ -386,7 +369,6 @@ GET	/api/org-admin/support-access/{grant_uuid}/uses	list_org_grant_uses
 POST	/api/org-admin/support-access/{grant_uuid}/approve	approve_org_grant
 POST	/api/org-admin/support-access/{grant_uuid}/deny	deny_org_grant
 GET	/api/admin/auth-config	get_all_configs
-GET	/api/admin/auth-config/status	get_auth_status
 GET	/api/admin/auth-config/{category}	get_config_by_category
 PUT	/api/admin/auth-config/{category}	update_config_category
 POST	/api/admin/auth-config/{category}/test	test_auth_connection
@@ -457,7 +439,6 @@ GET	/api/files/{file_uuid}/summary/export	export_summary
 POST	/api/files/{file_uuid}/identify-speakers	identify_speakers
 DELETE	/api/files/{file_uuid}/summary	delete_summary
 GET	/api/prompts	get_prompts
-GET	/api/prompts/by-content-type/{content_type}	get_prompts_by_content_type
 POST	/api/prompts	create_prompt
 GET	/api/prompts/active/current	get_active_prompt
 POST	/api/prompts/active/set	set_active_prompt
@@ -494,7 +475,6 @@ GET	/api/llm-settings/bedrock/server-credentials	get_bedrock_server_credentials
 GET	/api/llm/status	get_llm_status
 POST	/api/llm/test-connection	test_llm_connection
 GET	/api/asr-settings/providers	get_providers
-GET	/api/asr-settings/local-models	get_local_models
 GET	/api/asr-settings/status	get_asr_status
 GET	/api/asr-settings	list_asr_settings
 GET	/api/asr-settings/config/{config_uuid}	get_asr_config

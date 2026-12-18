@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
-from app.api.endpoints.speakers import speakers_debug
 from app.api.endpoints.speakers import speakers_history
 from app.api.endpoints.speakers import speakers_merge
 from app.api.endpoints.speakers import speakers_occurrences
@@ -143,7 +142,7 @@ router.get(
 # intercept requests meant for specific nested paths.
 #
 # CORRECT ORDER:
-#   1. Static routes (no parameters): /, /cleanup-orphaned-embeddings, etc.
+#   1. Static routes (no parameters): /, etc.
 #   2. Nested parameterized routes: /{uuid}/verify, /{uuid}/cross-media
 #   3. Single-param routes (catch-all): /{uuid}
 #
@@ -158,7 +157,6 @@ router.get(
 # Sub-routers are included here, in the exact original registration order. FastAPI matches
 # in definition order: static routes first, then nested parameterized routes, then the
 # single-param catch-alls (get/update/delete below). Do not reorder.
-router.include_router(speakers_debug.router)
 router.include_router(speakers_occurrences.router)
 router.include_router(speakers_suggestions.router)
 router.include_router(speakers_merge.router)

@@ -529,12 +529,3 @@ class Analytics(AnalyticsBase, UUIDBaseSchema):
     media_file_id: UUID
     computed_at: datetime | None = None
     version: str | None = None
-
-
-class SubtitleValidationResult(BaseModel):
-    """Result of subtitle validation."""
-
-    is_valid: bool = Field(..., description="Whether subtitles are valid")
-    issues: list[str] = Field(default_factory=list, description="List of validation issues found")
-    total_segments: int = Field(..., description="Total number of subtitle segments")
-    total_duration: float = Field(..., description="Total duration of subtitles in seconds")

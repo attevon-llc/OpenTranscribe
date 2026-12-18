@@ -722,27 +722,3 @@ class AuthConfigService:
 
         logger.info(f"Migration complete: {migrated} settings migrated from env")
         return migrated
-
-    @staticmethod
-    def get_config_status(db: Session) -> dict[str, bool]:
-        """Get the enabled/disabled status of each authentication method.
-
-        Args:
-            db: Database session
-
-        Returns:
-            Dictionary with enabled status for each auth method
-        """
-        return {
-            "ldap_enabled": bool(AuthConfigService.get_effective_config(db, "ldap_enabled")),
-            "oidc_enabled": bool(AuthConfigService.get_effective_config(db, "oidc_enabled")),
-            "pki_enabled": bool(AuthConfigService.get_effective_config(db, "pki_enabled")),
-            "proxy_enabled": bool(AuthConfigService.get_effective_config(db, "proxy_enabled")),
-            "mfa_enabled": bool(AuthConfigService.get_effective_config(db, "mfa_enabled")),
-            "password_policy_enabled": bool(
-                AuthConfigService.get_effective_config(db, "password_policy_enabled")
-            ),
-            "login_banner_enabled": bool(
-                AuthConfigService.get_effective_config(db, "login_banner_enabled")
-            ),
-        }

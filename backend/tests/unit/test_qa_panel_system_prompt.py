@@ -131,7 +131,7 @@ def test_the_prompt_is_seeded_as_a_selectable_system_default() -> None:
 def test_its_content_type_is_accepted_by_the_api() -> None:
     """A seeded prompt whose content_type the API rejects is unreachable.
 
-    ``/prompts/by-content-type`` 400s on a type outside the selectable set, so a seeded type
+    the prompt API rejects a type outside the selectable set, so a seeded type
     missing from it would sit in the database where nothing could list it.
     """
     from app.core.prompt_content_types import SELECTABLE_CONTENT_TYPES

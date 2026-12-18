@@ -80,16 +80,6 @@ def test_users_by_id_empty_set_runs_no_lookup(db_session, normal_user):
     assert set(q.users_by_id(db_session, {normal_user.id})) == {normal_user.id}
 
 
-def test_content_type_listing_filters_and_orders(db_session, normal_user):
-    _prompt(db_session, normal_user.id, name="zz", content_type="podcast")
-    _prompt(db_session, normal_user.id, name="aa", content_type="podcast")
-    _prompt(db_session, normal_user.id, name="mid", content_type="meeting")
-    rows = q.prompts_for_content_type(
-        db_session, "podcast", models.SummaryPrompt.user_id == normal_user.id
-    )
-    assert [r.name for r in rows] == ["aa", "zz"]
-
-
 def test_shared_library_tags_and_search(db_session, normal_user):
     _prompt(db_session, normal_user.id, is_shared=True, tags=["alpha", "beta"], name="needle one")
     visible = models.SummaryPrompt.user_id == normal_user.id

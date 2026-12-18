@@ -24,7 +24,11 @@ from app.api.endpoints.auth import get_current_active_user
 from app.db.base import get_db
 from app.models.custom_vocabulary import SUPPORTED_DOMAINS
 from app.models.custom_vocabulary import CustomVocabulary
+from app.schemas.custom_vocabulary import CustomVocabularyBulkImport
+from app.schemas.custom_vocabulary import CustomVocabularyBulkResult
 from app.schemas.custom_vocabulary import CustomVocabularyCreate
+from app.schemas.custom_vocabulary import CustomVocabularyList
+from app.schemas.custom_vocabulary import CustomVocabularyResponse
 from app.schemas.custom_vocabulary import CustomVocabularyUpdate
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import require_resource_owner
@@ -105,7 +109,7 @@ def list_domains(
     return {"domains": list(SUPPORTED_DOMAINS)}
 
 
-@router.get("")
+@router.get("", response_model=CustomVocabularyList)
 def list_vocabulary(
     domain: str | None = None,
     active_only: bool = True,
@@ -138,7 +142,7 @@ def list_vocabulary(
     }
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=CustomVocabularyResponse)
 def create_vocabulary_term(
     body: CustomVocabularyCreate,
     db: Session = Depends(get_db),
@@ -172,7 +176,7 @@ def create_vocabulary_term(
     return _term_to_dict(term)
 
 
-@router.put("/{term_id}")
+@router.put("/{term_id}", response_model=CustomVocabularyResponse)
 def update_vocabulary_term(
     term_id: int,
     body: CustomVocabularyUpdate,
@@ -252,9 +256,9 @@ def delete_vocabulary_term(
     db.commit()
 
 
-@router.post("/bulk", status_code=201)
+@router.post("/bulk", status_code=201, response_model=CustomVocabularyBulkResult)
 def bulk_import_vocabulary(
-    body: dict,
+    body: CustomVocabularyBulkImport,
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
@@ -268,7 +272,7 @@ def bulk_import_vocabulary(
     """
 
     current_user = ctx.user
-    raw_terms = body.get("terms", [])
+    raw_terms = body.terms
     if not isinstance(raw_terms, list):
         raise HTTPException(status_code=400, detail="'terms' must be a list")
     if len(raw_terms) > _MAX_BULK_IMPORT_ITEMS:

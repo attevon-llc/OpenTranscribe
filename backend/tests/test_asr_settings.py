@@ -881,11 +881,6 @@ class TestLocalModelDiscovery:
 
         assert served_local_models() == []
 
-    def test_local_models_endpoint(self, client, user_token_headers):
-        resp = client.get("/api/asr-settings/local-models", headers=user_token_headers)
-        assert resp.status_code == 200
-        assert "models" in resp.json()
-
     def test_providers_catalog_includes_downloaded_flag(self, client, user_token_headers):
         """The /providers endpoint should annotate local models with a 'downloaded' field."""
         resp = client.get("/api/asr-settings/providers", headers=user_token_headers)

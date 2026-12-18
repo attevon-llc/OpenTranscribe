@@ -68,12 +68,10 @@ CONTENT_GUARDS: dict[str, str] = {
     "GET /api/files/{file_uuid}/stage-timings": "bypass",
     "GET /api/files/{file_uuid}/status-detail": "bypass",
     "GET /api/files/{file_uuid}/stream-url": "bypass",
-    "GET /api/files/{file_uuid}/subtitles/validate": "bypass",
     "GET /api/files/{file_uuid}/suggestions": "bypass",
     "GET /api/files/{file_uuid}/summary": "bypass",
     "GET /api/files/{file_uuid}/summary-status": "bypass",
     "GET /api/files/{file_uuid}/waveform": "bypass",
-    "GET /api/files/{file_uuid}/waveform/peaks": "bypass",
     "GET /api/groups": "caller",
     "GET /api/groups/{group_uuid}": "caller",
     "GET /api/legal/acknowledgments": "caller",
@@ -92,7 +90,6 @@ CONTENT_GUARDS: dict[str, str] = {
     "GET /api/voiceprint-upgrade/banner": "caller",
     "GET /api/prompts": "caller",
     "GET /api/prompts/active/current": "caller",
-    "GET /api/prompts/by-content-type/{content_type}": "caller",
     "GET /api/prompts/shared/library": "caller",
     "GET /api/prompts/{prompt_uuid}": "caller",
     "GET /api/speaker-clusters": "caller",
@@ -146,8 +143,6 @@ CONTENT_GUARDS: dict[str, str] = {
     "POST /api/files/{file_uuid}/playback-session": "bypass",
     "POST /api/files/{file_uuid}/recover": "bypass",
     "POST /api/files/{file_uuid}/reprocess": "bypass",
-    "POST /api/files/{file_uuid}/retry": "bypass",
-    "POST /api/files/{file_uuid}/waveform/generate": "bypass",
     "POST /api/groups": "caller",
     "POST /api/groups/{group_uuid}/members": "caller",
     "POST /api/llm-settings/config/{config_uuid}/context-window-probe": "caller",
@@ -235,15 +230,6 @@ INLINE_ROLE_ROUTES: dict[str, tuple[str, str]] = {
             "super_admin (write), and the body is run counters with no tenant content",
         ),
     ),
-    "POST /api/files/waveforms/generate": (
-        "state-repair",
-        "queues waveform generation for files that lack it and returns counts and a task id; "
-        "never returns file content",
-    ),
-    "GET /api/files/waveforms/status": (
-        "platform-ops",
-        "deployment-wide waveform coverage counts; no filenames or content",
-    ),
     "POST /api/files/management/cleanup-orphaned": (
         "state-repair",
         "recovers files stuck in processing and returns counts and ids' outcome; never returns "
@@ -312,10 +298,6 @@ INLINE_ROLE_ROUTES: dict[str, tuple[str, str]] = {
     "GET /api/files/{file_uuid}/status-detail": (
         "display-hint",
         "the role only decides whether the force-delete action is offered in the response; the file was resolved with ctx.bypass first",
-    ),
-    "POST /api/files/{file_uuid}/retry": (
-        "retry-ceiling",
-        "admins skip the retry ceiling, evaluated after the file was resolved with ctx.bypass and editor permission",
     ),
     "POST /api/tasks/retry/{file_uuid}": (
         "retry-ceiling",
@@ -393,9 +375,6 @@ SCOPE_WIDENER_SITES: dict[str, str] = {
     ),
     "api/endpoints/speakers/speakers_list_filters.py::_resolve_profile_filter_id": (
         "widens a list to every user's rows; a profile uuid resolves only inside the active tenant"
-    ),
-    "api/endpoints/speakers/speakers_debug.py::debug_cross_media_by_name": (
-        "widens a list to every user's rows; the admin diagnostic stays inside the active tenant and widens the owner filter only under the bypass"
     ),
     "api/endpoints/speakers/speakers_list.py::list_speakers": (
         "widens a list to every user's rows; every speaker of files in the active scope; the owner filter is the only thing dropped"
@@ -482,7 +461,6 @@ TENANT_MARKERS: dict[str, tuple[str, ...]] = {
     "api/endpoints/speakers/speakers_list_filters.py::_resolve_profile_filter_id": (
         "org_scope_pred",
     ),
-    "api/endpoints/speakers/speakers_debug.py::debug_cross_media_by_name": ("file_ids_in_scope",),
     "api/endpoints/speakers/speakers_list.py::list_speakers": ("file_ids_in_scope",),
     "services/jobs/task_endpoint_queries.py::find_task_row": (),
     "services/jobs/task_endpoint_queries.py::visible_in_tenant": ("org_scope_pred",),

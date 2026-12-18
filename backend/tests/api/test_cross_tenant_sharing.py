@@ -311,13 +311,8 @@ def _prompt_listed(client) -> set:
     listing = client.get(
         "/api/prompts", params={"include_system": "false", "include_user": "false"}
     )
-    by_type = client.get("/api/prompts/by-content-type/general")
     assert listing.status_code == 200, listing.text
-    assert by_type.status_code == 200, by_type.text
-    a = {str(p["uuid"]) for p in listing.json()["prompts"]}
-    b = {str(p["uuid"]) for p in by_type.json()["shared_prompts"]}
-    assert a == b
-    return a
+    return {str(p["uuid"]) for p in listing.json()["prompts"]}
 
 
 def _prompt_use(client, prompt_uuid: str) -> bool:

@@ -42,37 +42,6 @@ def _make_file(db_session, owner, *, file_status: str = "completed", **overrides
 
 
 # ---------------------------------------------------------------------------
-# POST /api/files/{uuid}/waveform/generate — 500
-# ---------------------------------------------------------------------------
-
-
-def test_waveform_generate_failure_does_not_echo_the_exception(
-    client, user_token_headers, normal_user, db_session, monkeypatch, caplog
-):
-    """The waveform router's one remaining 500: the Celery publish failing.
-
-    ``GET /waveform/peaks`` no longer decodes media in the request (e7fa71142), so it has no
-    failure of its own to sanitize; the broker error behind ``/waveform/generate`` does.
-    """
-    media_file = _make_file(db_session, normal_user)
-
-    def _raise(*args, **kwargs):
-        raise RuntimeError(f"broker refused the publish at {SENTINEL}")
-
-    monkeypatch.setattr("app.api.endpoints.files.waveform.trigger_waveform_generation", _raise)
-
-    with caplog.at_level(logging.ERROR):
-        response = client.post(
-            f"/api/files/{media_file.uuid}/waveform/generate", headers=user_token_headers
-        )
-
-    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-    assert SENTINEL not in response.text
-    assert response.json()["detail"] == "Could not start waveform generation."
-    assert SENTINEL in caplog.text
-
-
-# ---------------------------------------------------------------------------
 # DELETE /api/tags/cleanup — 500
 # ---------------------------------------------------------------------------
 

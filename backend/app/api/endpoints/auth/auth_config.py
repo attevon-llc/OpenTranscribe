@@ -32,7 +32,6 @@ from app.models.user import User
 from app.schemas.auth_config import AuthConfigAuditPage
 from app.schemas.auth_config import AuthConfigAuditResponse
 from app.schemas.auth_config import AuthConfigResponse
-from app.schemas.auth_config import AuthConfigStatusResponse
 from app.services.accounts.user_queries import get_email_by_user_id
 from app.services.auth import auth_config_keys
 from app.services.auth.auth_config_queries import configs_by_category
@@ -196,23 +195,6 @@ def get_all_configs(
             result[category].append(AuthConfigResponse(**config_dict))
 
     return result
-
-
-@router.get("/status", response_model=AuthConfigStatusResponse)
-def get_auth_status(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_superuser),
-) -> AuthConfigStatusResponse:
-    """Get the enabled/disabled status of each authentication method.
-
-    Returns a summary of which authentication methods are currently enabled.
-
-    Returns:
-        Status object with boolean flags for each auth method
-    """
-    logger.info(f"Auth status requested by super admin {current_user.email}")
-    status_dict = AuthConfigService.get_config_status(db)
-    return AuthConfigStatusResponse(**status_dict)
 
 
 @router.get("/{category}", response_model=dict[str, Any])

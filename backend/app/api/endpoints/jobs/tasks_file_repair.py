@@ -39,46 +39,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.post("/system/fix-file/{file_uuid}", response_model=dict[str, Any])
-def fix_inconsistent_file(
-    file_uuid: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_admin_user),  # Only admins can fix files
-    ctx: RequestContext = Depends(get_current_context),
-) -> Any:
-    """
-    Attempt to fix a media file with inconsistent state
-    """
-    try:
-        media_file = get_file_by_uuid_with_permission(
-            db,
-            file_uuid,
-            current_user.id,
-            bypass=ctx.bypass,
-            organization_id=ctx.org_id,
-            min_permission="editor",
-        )
-
-        # Attempt to fix the file
-        success = task_recovery_service.fix_inconsistent_media_file(db, media_file)
-
-        return {
-            "success": success,
-            "file_id": str(media_file.uuid),  # Use UUID for frontend
-            "message": "File fixed successfully" if success else "Failed to fix file",
-            # Nullable status: a fix that could not determine a status leaves it as it was.
-            "new_status": media_file.status.value if media_file.status else None,
-        }
-    except (HTTPException, DomainError):
-        raise
-    except Exception as e:
-        logger.error("Error in fix_inconsistent_file: %s", e, exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="An internal error occurred. Please try again.",
-        ) from e
-
-
 @router.post("/fix-inconsistent-files", response_model=dict[str, Any])
 def fix_all_inconsistent_files(
     db: Session = Depends(get_db),

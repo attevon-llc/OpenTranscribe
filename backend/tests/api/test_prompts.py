@@ -127,27 +127,6 @@ def test_list_prompts_foreign_cursor_422(client, user_token_headers):
 
 
 # ---------------------------------------------------------------------------
-# GET /api/prompts/by-content-type/{content_type}
-# ---------------------------------------------------------------------------
-
-
-def test_by_content_type_groups(client, user_token_headers, normal_user, db_session):
-    mine = _make_prompt(db_session, normal_user, content_type="meeting")
-    response = client.get("/api/prompts/by-content-type/meeting", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["content_type"] == "meeting"
-    user_uuids = {p["uuid"] for p in body["user_prompts"]}
-    assert str(mine.uuid) in user_uuids
-
-
-def test_by_content_type_invalid_400(client, user_token_headers):
-    response = client.get("/api/prompts/by-content-type/not-a-type", headers=user_token_headers)
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert "Invalid content type" in response.json()["detail"]
-
-
-# ---------------------------------------------------------------------------
 # POST /api/prompts  (create) + per-user cap
 # ---------------------------------------------------------------------------
 

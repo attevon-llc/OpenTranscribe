@@ -105,11 +105,6 @@ class ProviderRegistry:
                 self._found = tuple(self._discover())
             return self._found
 
-    def reload(self) -> None:
-        """Forget what was discovered so the next lookup finds the plugins afresh."""
-        with self._lock:
-            self._found = None
-
     def provider_for(self, request: MediaRequest) -> ProtectedMediaProvider | None:
         """The first provider that claims the request's URL, or None.
 

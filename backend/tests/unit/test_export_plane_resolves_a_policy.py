@@ -89,11 +89,6 @@ EXEMPT: dict[str, str] = {
         "added are member names and file or collection titles resolved from Postgres inside the "
         "caller's own organization, which is not transcript-derived content."
     ),
-    "GET /api/files/{file_uuid}/subtitles/validate": (
-        "Emits a timing report — 'Segment 4: Overlaps with previous segment' — built by "
-        "SubtitleService.validate_subtitle_timing from indices and float offsets. No "
-        "transcript text reaches the response."
-    ),
     "POST /api/files/bulk-export/prepare": (
         "Dispatches the ZIP build; the artifact is produced in a Celery task which resolves "
         "the policy at RUN time from a user_id, never from a config serialized into the "

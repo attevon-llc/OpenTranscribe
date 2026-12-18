@@ -72,6 +72,8 @@ _LITERAL = re.compile(
 _OPENERS = {')': '(', ']': '[', '}': '{'}
 _CALL_SPAN = 600  # characters of one call read on each side of its URL literal
 _PLACEHOLDER_REF = re.compile(r'\$\{(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*)\}')
+# What a URL holds once its placeholders are wildcards (RFC 3986 section 2).
+_URL_TEXT = re.compile(r"[\w\-./~%:@!$&'*+,;=?#\x00]*")
 _PLACEHOLDER = re.compile(r'\$\{[^}]*\}|\$\w+|\{[^}/]*\}|<[^>/]*>|(?<=/):\w+')
 
 
@@ -202,6 +204,8 @@ class _Named:
             self._add(text, method)
 
     def _add(self, text: str, method: str | None) -> None:
+        if not _URL_TEXT.fullmatch(_PLACEHOLDER.sub(_WILD, text)):
+            return  # a label such as "${name} (${done}/${total})" is not a URL
         if text.startswith('/') and len(text) > 1:
             self.whole.add((method, _api_segments(text)))
         elif text.startswith('${') and '}/' in text:

@@ -88,8 +88,8 @@ backend/tests/unit/system/test_stats_helpers.py	1	pre-existing duplicated blocks
 backend/tests/unit/trash/test_trash_restore_purge_race.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v386_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v387_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/db/test_v392_migration_consistency.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/db/test_v431_migration_consistency.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+backend/tests/unit/db/test_v392_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+backend/tests/unit/db/test_v431_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v438_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v460_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/privacy/test_voiceprint_file_purge.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

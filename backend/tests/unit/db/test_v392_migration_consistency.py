@@ -25,7 +25,9 @@ from pathlib import Path
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from tests.unit.support._migration_scratch import load_revision
+from tests.unit.support._migration_detection import assert_detected_below_without_column
+from tests.unit.support._migration_detection import assert_downgrade_round_trip
+from tests.unit.support._migration_detection import assert_upgrade_rerun_is_noop
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
@@ -198,45 +200,14 @@ def test_detection_stamps_lower_without_the_column(ddl_session):
     Asserted as a *band* — at or after v390, strictly before v391 — because an exact
     ``==`` on a lower revision goes red or vacuous the next time the ladder changes.
     """
-    from app.db.migrations import _detect_schema_version
-    from tests.unit.support._migration_detection import _chain_order
-
-    conn = ddl_session.connection()
-    try:
-        conn.execute(text(f"ALTER TABLE media_file DROP COLUMN {_COLUMN}"))
-        detected = _detect_schema_version(conn, inspect(conn).get_table_names())
-    finally:
-        # finally, not a trailing call: this mutates the SHARED dev schema.
-        ddl_session.rollback()
-
-    assert detected is not None, "the ladder matched no revision at all"
-    order = _chain_order()
-    assert (
-        order.index("v391_add_recorded_date_provenance")
-        <= order.index(detected)
-        < order.index(REVISION)
+    assert_detected_below_without_column(
+        ddl_session, REVISION, "v391_add_recorded_date_provenance", "media_file", _COLUMN
     )
 
 
 def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The invariant the startup runner depends on, executed rather than asserted about."""
-    module = load_revision(REVISION)
-    conn = ddl_session.connection()
-    try:
-        conn.execute(text(module.UPGRADE_SQL))
-        conn.execute(text(module.UPGRADE_SQL))
-        assert (
-            conn.execute(
-                text(
-                    "SELECT count(*) FROM information_schema.columns "
-                    "WHERE table_name = 'media_file' AND column_name = :c"
-                ),
-                {"c": _COLUMN},
-            ).scalar()
-            == 1
-        )
-    finally:
-        ddl_session.rollback()
+    assert_upgrade_rerun_is_noop(ddl_session, REVISION, "media_file", _COLUMN)
 
 
 def test_the_downgrade_removes_the_column_and_the_upgrade_restores_it(ddl_session):
@@ -245,14 +216,4 @@ def test_the_downgrade_removes_the_column_and_the_upgrade_restores_it(ddl_sessio
     Before issue #431 no downgrade in this chain had ever been run by a test, so
     "downgrade mirrors upgrade" was a claim about source text.
     """
-    module = load_revision(REVISION)
-    conn = ddl_session.connection()
-    try:
-        conn.execute(text(module.DOWNGRADE_SQL))
-        conn.execute(text(module.DOWNGRADE_SQL))  # idempotent both ways
-        assert _COLUMN not in {c["name"] for c in inspect(conn).get_columns("media_file")}
-
-        conn.execute(text(module.UPGRADE_SQL))
-        assert _COLUMN in {c["name"] for c in inspect(conn).get_columns("media_file")}
-    finally:
-        ddl_session.rollback()
+    assert_downgrade_round_trip(ddl_session, REVISION, "media_file", _COLUMN)

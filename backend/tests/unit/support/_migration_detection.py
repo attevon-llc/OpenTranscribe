@@ -223,3 +223,66 @@ def scratch_connection(prefix: str) -> Iterator[Connection]:
         with admin.connect() as conn:
             conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         admin.dispose()
+
+
+def assert_detected_below_without_column(
+    ddl_session, revision: str, floor_revision: str, table: str, column: str
+) -> None:
+    """Drop ``column`` and the ladder must stop matching ``revision``.
+
+    Asserted as a band (at or after ``floor_revision``, strictly before ``revision``) because
+    an exact ``==`` on a lower revision goes red or vacuous the next time the ladder changes.
+    The drop is rolled back in ``finally``: it mutates the cloned schema this session owns.
+    """
+    from sqlalchemy import inspect
+
+    from app.db.migrations import _detect_schema_version
+
+    conn = ddl_session.connection()
+    try:
+        conn.execute(text(f"ALTER TABLE {table} DROP COLUMN {column}"))
+        detected = _detect_schema_version(conn, inspect(conn).get_table_names())
+    finally:
+        ddl_session.rollback()
+
+    assert detected is not None, "the ladder matched no revision at all"
+    order = _chain_order()
+    assert order.index(floor_revision) <= order.index(detected) < order.index(revision)
+
+
+def assert_upgrade_rerun_is_noop(ddl_session, revision: str, table: str, column: str) -> None:
+    """Run the revision's ``UPGRADE_SQL`` twice and still find exactly one ``column``."""
+    module = load_revision_module(revision)
+    conn = ddl_session.connection()
+    try:
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        assert (
+            conn.execute(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE table_name = :t AND column_name = :c"
+                ),
+                {"t": table, "c": column},
+            ).scalar()
+            == 1
+        )
+    finally:
+        ddl_session.rollback()
+
+
+def assert_downgrade_round_trip(ddl_session, revision: str, table: str, column: str) -> None:
+    """Execute ``DOWNGRADE_SQL`` (twice: idempotent) and then restore ``column`` with the upgrade."""
+    from sqlalchemy import inspect
+
+    module = load_revision_module(revision)
+    conn = ddl_session.connection()
+    try:
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        assert column not in {c["name"] for c in inspect(conn).get_columns(table)}
+
+        conn.execute(text(module.UPGRADE_SQL))
+        assert column in {c["name"] for c in inspect(conn).get_columns(table)}
+    finally:
+        ddl_session.rollback()

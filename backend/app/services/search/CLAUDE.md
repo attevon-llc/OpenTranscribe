@@ -111,7 +111,7 @@ The chunk plane in this package carries no voiceprint and is not gated.
   a required `organization_id` and stamps org files only, and its readers (the gallery's
   `apply_transcript_search_filter`) gate on it instead of relying
   only on the SQL query they are intersected with. Docs written before that carry no stamp —
-  `tasks/tenant_backfill_task.py` stamps them (its runbook covers both indices). An index
+  a reindex of the file stamps them. An index
   created before the field existed gets the `organization_id: integer` mapping on bootstrap
   (`opensearch_service/indices.py:ensure_transcript_tenant_mapping`, #1115) — additive
   `put_mapping`, no reindex; run the backfill after that deploy.

@@ -113,7 +113,6 @@ system.recover_user_files	utility
 system.startup_recovery	utility
 system.update_gpu_stats	cpu
 telemetry.usage_report	utility
-tenant_backfill_organization_id	cpu
 transcription.engine_job	engine
 transcription.engine_save	cpu
 transcription.enrich_and_dispatch	cpu

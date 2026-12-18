@@ -128,7 +128,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.search.search_maintenance_task",
         "app.tasks.speakers.speaker_profile_sync_task",
         "app.tasks.search.opensearch_integrity_task",
-        "app.tasks.tenant_backfill_task",
         "app.tasks.storage.storage_orphan_sweep_task",
         "app.tasks.search.search_indexing_task",
         "app.tasks.search.search_file_field_tasks",

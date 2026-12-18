@@ -47,7 +47,6 @@ task-no-caller::compare_transcript_baseline	1	endpoint or task that no caller or
 task-no-caller::export_transcript_baseline	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::recovery.youtube_metadata_backfill	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::recovery.youtube_metadata_fetch	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-task-no-caller::tenant_backfill_organization_id	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-test::account.inactivity_sweep	1	shell over account_lifecycle_service.run_inactivity_sweep (tested in test_account_lifecycle_service.py); the overlap-lock skip branch has no task-level test; JOB-3 adds it
 task-no-test::legal.acceptance_retention_sweep	1	beat shell in tasks/legal_retention.py that no test calls; test_legal_acceptance_survives_deletion.py exercises only the retention-days setting; JOB-3 adds the task-level test
 task-no-test::privacy.retention_sweep	1	beat shell over the per-step retention logic tested in test_privacy_retention_steps.py; the task function itself is never called by a test; JOB-3 adds that

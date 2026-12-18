@@ -239,7 +239,6 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/auth/session_cap.py::run_session_cap_sweep_task",
             "tasks/auth/token_cleanup.py::cleanup_expired_refresh_tokens_task",
             "tasks/system/telemetry.py::usage_report_task",
-            "tasks/tenant_backfill_task.py::backfill_organization_id_task",
             "tasks/system/utility.py::update_gpu_stats",
             "tasks/storage/recovery_tasks.py::youtube_metadata_fetch",
             "tasks/watch_sources/watch_source_tasks.py::send_notification",

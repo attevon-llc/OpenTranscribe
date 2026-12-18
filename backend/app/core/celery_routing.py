@@ -146,7 +146,6 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # forever there (issue #584).
     "extract_speaker_embeddings": {"queue": CeleryQueues.CPU},
     # One-off operator backfill (priority CPUPriority.MAINTENANCE).
-    "tenant_backfill_organization_id": {"queue": CeleryQueues.CPU},
     # NLP Queue - LLM API calls (concurrency=4, no GPU needed)
     "ai.generate_summary": {"queue": CeleryQueues.NLP},
     "ai.identify_speakers": {"queue": CeleryQueues.NLP},

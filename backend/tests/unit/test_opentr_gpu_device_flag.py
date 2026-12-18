@@ -48,6 +48,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
@@ -67,7 +69,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def _script() -> str:
-    return OPENTR.read_text(encoding="utf-8")
+    return opentr_text()
 
 
 def _function_body(text: str, name: str) -> str:
@@ -235,7 +237,7 @@ def sandbox(tmp_path):
     """
     checkout = tmp_path / "checkout"
     checkout.mkdir()
-    (checkout / "opentr.sh").write_text(_script())
+    (checkout / "opentr.sh").write_text(OPENTR.read_text())
     # opentr.sh sources its whole library set at the top; copy it so the script runs as shipped.
     shutil.copytree(
         COMMON.parent.parent,

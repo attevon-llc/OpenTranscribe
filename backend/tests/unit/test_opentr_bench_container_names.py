@@ -39,6 +39,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 BENCH_COMPOSE = REPO_ROOT / "deploy/compose/dev/docker-compose.bench.yml"
@@ -54,7 +56,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def _script() -> str:
-    return OPENTR.read_text(encoding="utf-8")
+    return opentr_text()
 
 
 def _block(text: str, start_pattern: str, end_pattern: str) -> str:
@@ -166,9 +168,10 @@ def _bench_arms() -> set[str]:
     """
     arms: set[str] = set()
     for line in _bench_case_block().splitlines():
-        match = re.match(r"^\s{6}([a-z|*]+)\)\s*$", line)
+        # The bench case's labels sit one level inside opentr_cmd_bench (shfmt: `a | b)`).
+        match = re.match(r"^\s{8}([a-z|* ]+)\)\s*$", line)
         if match:
-            arms.update(match.group(1).split("|"))
+            arms.update(part.strip() for part in match.group(1).split("|"))
     return arms
 
 
@@ -278,7 +281,7 @@ def test_show_help_documents_every_bench_subcommand():
 def test_bench_usage_text_documents_every_bench_subcommand():
     """The `bench help` arm is the second help surface and drifts independently."""
     usage = _bench_case_block()
-    usage = usage[usage.index("help|*)") :]
+    usage = usage[usage.index("help | *)") :]
     missing = sorted(
         arm for arm in _bench_arms() - NON_DOCUMENTED_ARMS if f"bench {arm}" not in usage
     )
@@ -331,8 +334,8 @@ def test_bench_rag_is_a_peer_arm_that_targets_an_isolated_deployment():
     block = _bench_case_block()
     assert "rag" in _bench_arms(), "`bench rag` is no longer a dispatched arm"
 
-    rag = block[block.index("      rag)") :]
-    rag = rag[: rag.index("\n      help|*)")]
+    rag = block[block.index("        rag)") :]
+    rag = rag[: rag.index("\n        help | *)")]
     # The arm itself is `bench_rag`, which lives in scripts/lib/bench-rag.sh (opentr.sh's size is
     # ratcheted); the assertions below are about the whole arm.
     assert "bench_rag " in rag, "the rag arm no longer delegates to scripts/lib/bench-rag.sh"

@@ -32,6 +32,7 @@ from tests.unit._shell_extract import INSTALLER
 from tests.unit._shell_extract import MANAGER
 from tests.unit._shell_extract import REPO_ROOT
 from tests.unit._shell_extract import extract_function
+from tests.unit.tooling._opentr_source import opentr_text
 
 OPENTR = REPO_ROOT / "opentr.sh"
 
@@ -256,7 +257,7 @@ def test_manager_dotenv_without_the_key_keeps_the_gpu(tmp_path: Path):
 
 
 def _opentr_function(name: str) -> str:
-    text = OPENTR.read_text(encoding="utf-8")
+    text = opentr_text()
     start = text.index(f"\n{name}() {{")
     end = text.index("\n}\n", start)
     return text[start:end]

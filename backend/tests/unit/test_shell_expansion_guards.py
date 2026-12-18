@@ -36,6 +36,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: The scripts in scope. `common.sh` is sourced by both front ends: `opentr.sh` (dev, `set -u`)
@@ -44,6 +46,15 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 #: guard uniform across the code `common.sh` now shares between them, even though only two of
 #: the three scripts can actually abort on an unset variable.
 _SCRIPTS = ("opentr.sh", "scripts/lib/common.sh", "opentranscribe.sh")
+
+
+def _script_text(script: str) -> str:
+    """One script's text. ``opentr.sh`` is read with the ``scripts/cli`` modules it sources:
+    they are one shell, so a global the option parser assigns guards a read in ``start``."""
+    if script == "opentr.sh":
+        return opentr_text()
+    return (_REPO_ROOT / script).read_text(encoding="utf-8")
+
 
 #: Variables **bash itself** maintains, which therefore cannot be unset at reference time.
 #: Deliberately excludes `USER`, `LOGNAME`, `TERM`, `LANG`, `TMPDIR` and `EDITOR`: those are
@@ -283,7 +294,7 @@ def _scan_repo() -> list[_Ref]:
     that is precisely how `$ENVIRONMENT` slipped through, being set only inside `opentr.sh`'s
     `start` path while `common.sh` reads it unconditionally.
     """
-    texts = {script: (_REPO_ROOT / script).read_text(encoding="utf-8") for script in _SCRIPTS}
+    texts = {script: _script_text(script) for script in _SCRIPTS}
     prologue = {name for text in texts.values() for name in _prologue_defaults(text)}
     found: list[_Ref] = []
     for script, text in texts.items():
@@ -398,7 +409,7 @@ def test_scanner_actually_parses_the_real_scripts() -> None:
     """
     counts = {}
     for script in _SCRIPTS:
-        text = (_REPO_ROOT / script).read_text(encoding="utf-8")
+        text = _script_text(script)
         refs = [m for line in text.splitlines() for m in _REF_RE.finditer(_strip_comment(line))]
         counts[script] = len(refs)
     thin = sorted(script for script, count in counts.items() if count < 20)

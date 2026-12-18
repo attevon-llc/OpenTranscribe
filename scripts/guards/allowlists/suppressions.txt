@@ -1,1 +1,2 @@
 # kind::tree<TAB>extra allowed<TAB>phase-review <reason accepted by a phase review>
+shellcheck-disable::scripts	4	phase-review CLI-1 split opentr.sh into scripts/cli modules that share globals: the option parser, the fresh arrays, rebuild-backend and resolve_data_paths assign variables other modules read, and ShellCheck checks each module alone, so SC2034 fires on a variable that is used (each site names its reader); the 22 SC2086 and SC1091 directives the move carried were removed, not moved

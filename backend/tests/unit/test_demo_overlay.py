@@ -21,6 +21,7 @@ from tests.unit.test_compose_file_selection import LITE
 from tests.unit.test_compose_file_selection import NGINX
 from tests.unit.test_compose_file_selection import _files
 from tests.unit.test_compose_file_selection import _resolve
+from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 #: Profile-gated services never start unless their profile is activated, which the demo
@@ -189,6 +190,12 @@ def test_opentr_adds_no_cloudflare_overlay_without_nginx():
 
 def test_opentr_adds_nginx_before_the_demo_overlays_like_the_installer():
     """The Cloudflare step reads COMPOSE_FILES for nginx, so nginx must already be in it."""
-    source = (REPO_ROOT / "opentr.sh").read_text(encoding="utf-8")
-    calls = re.findall(r"^  (add_nginx_overlay|add_lite_and_demo_overlays)\b", source, re.M)
-    assert calls == ["add_nginx_overlay", "add_lite_and_demo_overlays"] * 2, calls
+    source = opentr_text()
+    # start and reset share one body for these overlays (add_shared_stack_overlays, CLI-1).
+    shared = source[source.index("\nadd_shared_stack_overlays() {") :]
+    shared = shared[: shared.index("\n}\n")]
+    calls = re.findall(r"^\s+(add_nginx_overlay|add_lite_and_demo_overlays)\b", shared, re.M)
+    assert calls == ["add_nginx_overlay", "add_lite_and_demo_overlays"], calls
+    for function in ("start_app", "reset_and_init"):
+        body = source[source.index(f"\n{function}() {{") :]
+        assert "add_shared_stack_overlays" in body[: body.index("\n}\n")], function

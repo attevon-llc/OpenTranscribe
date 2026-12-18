@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 
@@ -43,7 +45,7 @@ def _path_without_docker(tmp_path: Path) -> str:
 
 
 def _run_prepare(tmp_path: Path, target: Path) -> None:
-    body = _function_body(OPENTR.read_text(encoding="utf-8"), "fresh_prepare_owned_dir")
+    body = _function_body(opentr_text(), "fresh_prepare_owned_dir")
     bash = shutil.which("bash") or "/bin/bash"
     subprocess.run(
         [bash, "-c", f'{body}\nfresh_prepare_owned_dir "{target}" || true'],

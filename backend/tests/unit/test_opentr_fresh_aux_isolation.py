@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 OPENTR = Path(__file__).resolve().parents[3] / "opentr.sh"
 
 #: Flags deliberately NOT isolated, each with the reason it is exempt. An entry
@@ -51,7 +53,7 @@ EXEMPT: dict[str, str] = {
 @pytest.fixture(scope="module")
 def source() -> str:
     assert OPENTR.is_file(), f"opentr.sh not found at {OPENTR}"
-    return OPENTR.read_text(encoding="utf-8")
+    return opentr_text()
 
 
 def _with_flags(source: str) -> set[str]:
@@ -68,11 +70,12 @@ def _isolated_flags(source: str) -> set[str]:
     """
     isolated: set[str] = set()
     for match in re.finditer(
-        r'if \[ -n "\$(WITH_[A-Z0-9_]+_FLAG)" \]; then\n(.*?)\n    fi',
+        r'^(?P<indent>[ \t]*)if \[ -n "\$(?P<flag>WITH_[A-Z0-9_]+_FLAG)" \]; then\n'
+        r"(?P<body>.*?)\n(?P=indent)fi$",
         source,
-        re.DOTALL,
+        re.DOTALL | re.MULTILINE,
     ):
-        flag, body = match.group(1), match.group(2)
+        flag, body = match.group("flag"), match.group("body")
         if "_aux_files+=" in body or "_aux_services+=" in body or "_port_vars+=" in body:
             isolated.add(flag)
     return isolated
@@ -138,11 +141,11 @@ def test_the_isolation_scanner_would_notice_an_unisolated_flag():
     exact failure mode that let llm-test through.
     """
     isolated_shape = (
-        'if [ -n "$WITH_EXAMPLE_FLAG" ]; then\n'
-        '      _aux_files+=("docker-compose.example.yml")\n'
+        '    if [ -n "$WITH_EXAMPLE_FLAG" ]; then\n'
+        '        _aux_files+=("docker-compose.example.yml")\n'
         "    fi"
     )
-    bare_shape = 'if [ -n "$WITH_BARE_FLAG" ]; then\n      echo hello\n    fi'
+    bare_shape = '    if [ -n "$WITH_BARE_FLAG" ]; then\n        echo hello\n    fi'
 
     assert _isolated_flags(isolated_shape) == {"WITH_EXAMPLE_FLAG"}
     assert _isolated_flags(bare_shape) == set()
@@ -480,7 +483,7 @@ def test_a_slot_placement_can_come_from_its_env_var():
 def test_the_embeddings_flag_rejects_bad_values(arg, source):
     out = _parse_embeddings(arg)
     assert out.returncode == 7 and "--with-embeddings" in out.stdout
-    assert "--with-embeddings|--with-embeddings=*)" in source
+    assert "--with-embeddings | --with-embeddings=*)" in source
 
 
 def _budget(slots: str, env: str = "") -> subprocess.CompletedProcess[str]:

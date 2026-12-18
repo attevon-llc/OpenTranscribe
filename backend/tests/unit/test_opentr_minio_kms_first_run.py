@@ -42,6 +42,7 @@ from pathlib import Path
 import pytest
 
 from tests.unit._shell_extract import extract_function
+from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
@@ -104,7 +105,7 @@ def test_both_start_and_reset_call_ensure_minio_kms_secret(function_name):
     crash on its very first real-world use: a reset IS a fresh boot of every
     volume, MinIO's included.
     """
-    body = _function_body(OPENTR.read_text(encoding="utf-8"), function_name)
+    body = _function_body(opentr_text(), function_name)
     assert "ensure_minio_kms_secret" in body, (
         f"{function_name}() never calls ensure_minio_kms_secret — a fresh .env with the "
         f".env.example placeholder still crash-loops MinIO from this path (issue #614)"
@@ -374,7 +375,7 @@ def test_no_key_is_fine_for_an_external_object_store(tmp_path):
 @pytest.mark.parametrize("script", ["opentr.sh", "opentranscribe.sh"])
 def test_start_paths_stop_when_the_key_check_refuses(script):
     """opentr.sh runs without `set -e`, so an unchecked call would start MinIO anyway."""
-    text = (REPO_ROOT / script).read_text()
+    text = opentr_text() if script == "opentr.sh" else (REPO_ROOT / script).read_text()
     calls = re.findall(r"^\s*ensure_minio_kms_secret \"\.env\".*$", text, re.MULTILINE)
     assert calls, f"{script} never calls ensure_minio_kms_secret"
     for call in calls:

@@ -145,7 +145,16 @@ def _names_a_compose_file(path: Path) -> list[str]:
 
 
 def _all_scripts() -> list[Path]:
-    return sorted(p for p in SCRIPTS.rglob("*.sh") if p.is_file())
+    """Every script under scripts/, except the modules of ``./opentr.sh`` itself.
+
+    ``scripts/cli/opentr-*.sh`` are ``opentr.sh`` split by command group (CLI-1): sourced by it
+    alone, they ARE the dev front end, which owns its chain, as the root file did before.
+    """
+    return sorted(
+        p
+        for p in SCRIPTS.rglob("*.sh")
+        if p.is_file() and not (p.parent.name == "cli" and p.name.startswith("opentr-"))
+    )
 
 
 @pytest.mark.parametrize("rel", sorted(DELEGATING_SCRIPTS), ids=lambda r: r)

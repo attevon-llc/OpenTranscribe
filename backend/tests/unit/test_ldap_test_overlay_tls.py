@@ -29,6 +29,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO = Path(__file__).resolve().parents[3]
 LLDAP_COMPOSE = REPO / "deploy/compose/dev/docker-compose.ldap-test.yml"
 TRUST_COMPOSE = REPO / "deploy/compose/dev/docker-compose.ldap-test-trust.yml"
@@ -57,7 +59,7 @@ def _env(service: dict) -> dict[str, str]:
 
 @pytest.fixture(scope="module")
 def opentr_source() -> str:
-    return OPENTR.read_text(encoding="utf-8")
+    return opentr_text()
 
 
 @pytest.fixture(scope="module")

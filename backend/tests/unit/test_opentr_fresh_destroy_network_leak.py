@@ -29,12 +29,14 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 
 
 def _fresh_destroy_body() -> str:
-    src = OPENTR.read_text(encoding="utf-8")
+    src = opentr_text()
     match = re.search(r"^fresh_destroy\(\) \{$", src, re.M)
     assert match, "fresh_destroy() not found in opentr.sh — renamed?"
     end = re.search(r"^\}$", src[match.start() :], re.M)
@@ -45,7 +47,11 @@ def _fresh_destroy_body() -> str:
 def test_the_down_exit_status_is_not_discarded() -> None:
     """`|| true` on the teardown is what made a failed removal look like a success."""
     body = _fresh_destroy_body()
-    down = [ln for ln in body.splitlines() if "docker compose $chain down" in ln]
+    down = [
+        ln
+        for ln in body.splitlines()
+        if re.search(r'docker compose (?:\$chain|"\$\{chain_args\[@\]\}") down', ln)
+    ]
     assert down, "the `docker compose ... down` line is gone — did the teardown move?"
     for line in down:
         assert "|| true" not in line, (

@@ -30,6 +30,7 @@ from tests.unit._shell_extract import INSTALLER
 from tests.unit._shell_extract import MANAGER
 from tests.unit._shell_extract import extract_function
 from tests.unit._shell_extract import run_shell
+from tests.unit.tooling._opentr_source import opentr_text
 
 pytestmark = pytest.mark.unit
 
@@ -180,7 +181,7 @@ def test_every_compose_arm_applies_the_frontend_pin():
 
 
 def test_opentr_defaults_the_frontend_to_loopback_wherever_it_loads_the_https_overlay():
-    text = OPENTR.read_text(encoding="utf-8")
+    text = opentr_text()
     loads = [
         m.start() for m in re.finditer(r"-f deploy/compose/docker-compose\.nginx\.yml\"\n", text)
     ]

@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _OPENTR = _REPO_ROOT / "opentr.sh"
 _BENCH_OVERLAY = _REPO_ROOT / "deploy/compose/dev/docker-compose.bench.yml"
@@ -44,7 +46,7 @@ _BENCH_IMAGE = "opentranscribe-backend:bench"
 
 def _opentr_source() -> str:
     assert _OPENTR.is_file(), f"{_OPENTR} is missing"
-    return _OPENTR.read_text()
+    return opentr_text()
 
 
 def _bench_block(source: str) -> str:
@@ -54,13 +56,11 @@ def _bench_block(source: str) -> str:
     its markers raises instead of silently returning the whole file — which would make every
     assertion below vacuous.
     """
-    start = source.index("  bench)")
-    # The next top-level subcommand label ends the block.
-    remainder = source[start + len("  bench)") :]
-    match = re.search(r"\n  [a-z][a-z|-]*\)\n", remainder)
-    end = start + len("  bench)") + (match.start() if match else len(remainder))
+    # The bench command lives in its own function (scripts/cli/opentr-bench.sh since CLI-1).
+    start = source.index("\nopentr_cmd_bench() {\n")
+    end = source.index("\n}\n", start)
     block = source[start:end]
-    assert "all|phase)" in block, "the bench block slice missed the arms it is meant to cover"
+    assert "all | phase)" in block, "the bench block slice missed the arms it is meant to cover"
     return block
 
 
@@ -95,8 +95,9 @@ def test_no_bench_arm_gates_on_the_dev_stacks_container_names():
 def _bench_arms(block: str) -> set[str]:
     """Every subcommand word handled by the bench ``case``, minus the fallback."""
     arms: set[str] = set()
-    for labels in re.findall(r"^      ([a-z][a-z|*-]*)\)$", block, re.MULTILINE):
-        for label in labels.split("|"):
+    # The bench case's own labels sit one level inside the function body (shfmt layout).
+    for labels in re.findall(r"^        ([a-z][a-z|* -]*)\)$", block, re.MULTILINE):
+        for label in (part.strip() for part in labels.split("|")):
             if label not in {"*", "help"}:
                 arms.add(label)
     return arms

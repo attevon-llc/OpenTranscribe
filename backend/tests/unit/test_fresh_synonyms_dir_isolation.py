@@ -15,6 +15,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO = Path(__file__).resolve().parents[3]
 OPENTR = REPO / "opentr.sh"
 LIB = REPO / "scripts" / "lib" / "fresh-synonyms.sh"
@@ -28,7 +30,7 @@ def _body(text: str, name: str) -> str:
 def _run(
     tmp_path: Path, script: str, *, flags: str = 'FRESH_FLAG="--fresh"; FRESH_NAME="Audit 1"'
 ) -> str:
-    text = OPENTR.read_text(encoding="utf-8")
+    text = opentr_text()
     overlay = re.search(r'^FRESH_OVERLAY_DIR=".*"$', text, re.MULTILINE)
     assert overlay
     preamble = "\n".join(
@@ -129,7 +131,7 @@ def _run_command(tmp_path: Path, command: str) -> str:
     what is asserted. The functions are the real ones: opentr.sh's resolver and chain builder,
     scripts/lib/restart-services.sh's ``restart_backend``.
     """
-    text = OPENTR.read_text(encoding="utf-8")
+    text = opentr_text()
     wanted = (
         "fresh_project_name",
         "fresh_aux_file",
@@ -188,7 +190,7 @@ def test_reclaim_removes_the_overlay_too(tmp_path: Path):
 
 def test_opentr_wires_prepare_before_compose_and_reclaim_on_destroy():
     """The hooks: opentr.sh is at its size cap, so each is an existing line, not a new one."""
-    text = OPENTR.read_text(encoding="utf-8")
+    text = opentr_text()
     assert "fresh_synonyms_reclaim" in _body(text, "fresh_destroy")
     prod = (REPO / "scripts" / "lib" / "fresh-prod.sh").read_text(encoding="utf-8")
     assert "fresh_synonyms_prepare" in _body(prod, "fresh_prod_dispatch")

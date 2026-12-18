@@ -34,6 +34,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 MANAGER = REPO_ROOT / "opentranscribe.sh"
@@ -168,7 +170,7 @@ def test_opentr_sh_locks_permissions_at_both_first_run_paths(function_name):
     """Same reasoning as the sibling ensure_minio_kms_secret test
     (test_opentr_minio_kms_first_run.py): a start_app-only wiring would leave
     `./opentr.sh reset dev` -- which also brings every volume up fresh -- unprotected."""
-    body = _function_body(OPENTR.read_text(encoding="utf-8"), function_name)
+    body = _function_body(opentr_text(), function_name)
     assert "ensure_env_permissions" in body, (
         f"{function_name}() never calls ensure_env_permissions — a .env left over from "
         f"an older install, or created by a path this fix doesn't cover, stays "

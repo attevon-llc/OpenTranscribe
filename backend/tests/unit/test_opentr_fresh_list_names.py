@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 OPENTR = Path(__file__).resolve().parents[3] / "opentr.sh"
 
 pytestmark = pytest.mark.skipif(not OPENTR.exists(), reason="opentr.sh not present")
@@ -24,7 +26,7 @@ def _function_body(text: str, name: str) -> str:
 
 
 def _fresh_list(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    text = OPENTR.read_text(encoding="utf-8")
+    text = opentr_text()
     parts = [
         # `docker` must never be reached by --names; make any call fail loudly.
         "docker() { echo DOCKER-WAS-CALLED; return 9; }",

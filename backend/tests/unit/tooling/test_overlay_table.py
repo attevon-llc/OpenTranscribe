@@ -108,6 +108,7 @@ def test_every_overlay_is_named_by_a_launcher() -> None:
     """A row no launcher can select is a dead file: each path appears in a CLI or its library."""
     sources = [
         REPO_ROOT / "opentr.sh",
+        *sorted((REPO_ROOT / "scripts" / "cli").glob("opentr-*.sh")),
         REPO_ROOT / "opentranscribe.sh",
         REPO_ROOT / "scripts" / "ops" / "opentr-offline.sh",
         REPO_ROOT / "scripts" / "bench" / "run_benchmark.py",

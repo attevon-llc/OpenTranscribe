@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_module_for
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # opentr.sh links the main checkout's .env into a worktree it runs in; the shell tests run it
@@ -38,7 +40,12 @@ def extract_function(script: Path, name: str) -> str:
     ``if ! declare -F <name>; then ... fi`` guard (common.sh's copy wins when present) —
     they are indented, and a ``^name()`` match cannot see them. Extracting the whole
     guard block yields valid bash either way.
+
+    ``opentr.sh`` is a dispatcher over ``scripts/cli/opentr-*.sh`` modules (CLI-1), so a function
+    asked of it is read from the module that defines it.
     """
+    if script == REPO_ROOT / "opentr.sh":
+        script = opentr_module_for(name)
     out = subprocess.run(
         ["sed", "-n", f"/^{name}()/,/^}}/p", str(script)],
         capture_output=True,

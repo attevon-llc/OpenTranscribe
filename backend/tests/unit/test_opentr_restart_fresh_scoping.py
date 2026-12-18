@@ -26,6 +26,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import dispatch_arm
+from tests.unit.tooling._opentr_source import opentr_files
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 LIB = REPO_ROOT / "scripts" / "lib" / "restart-services.sh"
@@ -87,8 +91,10 @@ def harness_prelude() -> str:
     future `$VAR` added to these functions would have detonated the same way. Including
     the real block keeps the harness testing the real script instead of a subset of it.
     """
-    source = OPENTR.read_text(encoding="utf-8")
-    defaults = "\n".join(re.findall(r'^: "\$\{[A-Za-z_][A-Za-z0-9_]*:=[^}]*\}"$', source, re.M))
+    source = opentr_text()
+    defaults = "\n".join(
+        re.findall(r'^\s*(: "\$\{[A-Za-z_][A-Za-z0-9_]*:=[^}]*\}")$', source, re.M)
+    )
     # Without this, a regex that silently stops matching yields an EMPTY prelude and every
     # test fails with the same confusing `unbound variable` this fixture exists to prevent
     # -- a guard that stops guarding must say so, not fail as the thing it guards against.
@@ -273,19 +279,18 @@ def test_dispatch_arms_forward_their_arguments() -> None:
     This is the half the harness above cannot see: `restart_backend` was correct in isolation
     and still ignored `--fresh`, because the case arm called it with no arguments.
     """
-    source = OPENTR.read_text(encoding="utf-8")
+    source = opentr_text()
     for command, func in (
         ("restart-backend", "restart_backend"),
         ("restart-frontend", "restart_frontend"),
         ("restart-all", "restart_all"),
     ):
-        arm = re.search(rf"^  {re.escape(command)}\)\n(.*?)^    ;;$", source, re.M | re.S)
-        assert arm, f"dispatch arm for {command} not found"
-        assert f'{func} "$@"' in arm.group(1), (
+        arm = dispatch_arm(command)
+        assert f'{func} "$@"' in arm, (
             f"the `{command}` dispatch arm does not forward its arguments to {func}, so every "
-            f"flag the user typed is dropped before it can be parsed:\n{arm.group(1)}"
+            f"flag the user typed is dropped before it can be parsed:\n{arm}"
         )
-        assert "shift" in arm.group(1), (
+        assert "shift" in arm, (
             f"the `{command}` arm forwards $@ without `shift`, so {func} receives the command "
             "name itself as its first option and rejects it"
         )
@@ -294,7 +299,11 @@ def test_dispatch_arms_forward_their_arguments() -> None:
 @pytest.mark.skipif(shutil.which("shellcheck") is None, reason="shellcheck not installed")
 def test_opentr_shellcheck_clean() -> None:
     proc = subprocess.run(
-        ["shellcheck", "-S", "warning", str(OPENTR)], capture_output=True, text=True, timeout=180
+        ["shellcheck", "-S", "warning", *map(str, opentr_files())],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        cwd=REPO_ROOT,
     )
     assert proc.returncode == 0, f"shellcheck findings in opentr.sh:\n{proc.stdout}"
 

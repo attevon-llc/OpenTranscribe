@@ -16,6 +16,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import dispatch_arm
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR_SH = REPO_ROOT / "opentr.sh"
 
@@ -27,17 +30,14 @@ exit 0
 
 
 def _function_source() -> str:
-    source = OPENTR_SH.read_text(encoding="utf-8")
+    source = opentr_text()
     match = re.search(r"^fresh_destroy\(\) \{.*?^\}\n", source, re.MULTILINE | re.DOTALL)
     assert match, "no fresh_destroy() in opentr.sh -- was it renamed?"
     return match.group(0)
 
 
 def _dispatch_arm() -> str:
-    source = OPENTR_SH.read_text(encoding="utf-8")
-    match = re.search(r"^  fresh-destroy\)\n(.*?)^    ;;\n", source, re.MULTILINE | re.DOTALL)
-    assert match, "no fresh-destroy) arm in opentr.sh's command dispatch"
-    return match.group(1)
+    return dispatch_arm("fresh-destroy")
 
 
 @pytest.fixture

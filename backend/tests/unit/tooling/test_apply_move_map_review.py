@@ -271,3 +271,40 @@ def test_a_line_marked_move_map_keep_is_never_rewritten_and_never_reported(
 
     assert tree.read(holder) == after
     assert tree.run("--check") == (0, "no leftover reference to 1 applied rows\n")
+
+
+# --- --rehearse ----------------------------------------------------------------------------
+
+
+def test_rehearse_applies_a_copy_of_head_and_leaves_this_checkout_alone(tmp_path: Path) -> None:
+    tree = two_file_tree(tmp_path)
+
+    code, printed = tree.run("--rehearse", "--rows", ITEM)
+
+    assert code == 0
+    assert f"{ITEM}: 2 moved, 0 already applied, 3 files rewritten" in printed
+    assert f"{ITEM}: settles (check clean, a second run rewrites nothing)" in printed
+    assert tree.git("status", "--porcelain") == "", "the checkout itself is not touched"
+    assert not (tree.root / ".claude").exists() or not any(
+        (tree.root / ".claude").rglob("ot-redcheck.*")
+    ), "the copy is deleted"
+
+
+def test_rehearse_fails_when_a_second_run_would_rewrite_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rewriter that never settles (here: one that appends a character each run) is caught."""
+    tree = two_file_tree(tmp_path)
+    cli = tool("cli")
+    real = cli.rewrite_text
+
+    def never_settles(text: str, holder: str, *rest: object) -> str:
+        new: str = real(text, holder, *rest)
+        return new + "#" if holder == "run.sh" else new
+
+    monkeypatch.setattr(cli, "rewrite_text", never_settles)
+
+    code, printed = tree.run("--rehearse", "--rows", ITEM)
+
+    assert code == 1
+    assert "second run: rewrite run.sh" in printed

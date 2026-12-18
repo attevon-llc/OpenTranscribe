@@ -11,6 +11,7 @@ The ledger is every ``docs/design/repo-hardening/inventory/move-map*.tsv`` read 
     $PY scripts/dev/apply-move-map.py --check                        # leftover references
     $PY scripts/dev/apply-move-map.py --coverage backend/app         # one row per tracked path
     $PY scripts/dev/apply-move-map.py --self-paths --rows ROOT-3     # own-location lines to read
+    $PY scripts/dev/apply-move-map.py --rehearse --rows BE-6         # try it on a copy of HEAD
 
 ``--rows WORK_ITEM``
     ``git mv`` each row of the work item that is not applied yet, then rewrite, in every
@@ -33,6 +34,12 @@ The ledger is every ``docs/design/repo-hardening/inventory/move-map*.tsv`` read 
     Exit 1 when a tracked path under TREE has no row, or a row names a path that is gone.
 ``--self-paths [--rows WORK_ITEM]``
     List the lines of moving files that find other files from the file's own location.
+``--rehearse [--rows WORK_ITEM]``
+    Apply the work item (every one with a row left to move, when none is named) to a
+    ``git archive`` copy of HEAD under ``.claude/tmp/move-map/``, then ``--check`` it and apply
+    it again there. Exit 1 when ``--check`` still finds something the tool can rewrite or the
+    second run is not empty. This checkout is not written; the copy is deleted. Minutes per
+    work item. Run it after changing this tool and before a lane applies a work item.
 
 Keeping an old path on purpose: write ``move-map: keep`` on the line, in a comment of the
 file's kind (``# move-map: keep``, ``<!-- move-map: keep -->``, ``// move-map: keep``). The

@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from move_map import globs, ledger, python_refs, self_paths
+from move_map import globs, ledger, python_refs, rehearse, self_paths
 from move_map.ledger import Row
 from move_map.refs import ALIAS_CONFIGS, MIN_DOTTED_PARTS, Moves, dotted_names, read_aliases
 from move_map.text import rewrite_text
@@ -287,6 +287,11 @@ def main(argv: list[str] | None, usage: str) -> int:
         '--self-paths', action='store_true', help='list own-location lines of moving files'
     )
     parser.add_argument(
+        '--rehearse',
+        action='store_true',
+        help='apply to a copy of HEAD, then prove --check is clean and a second run is empty',
+    )
+    parser.add_argument(
         '--under', metavar='PREFIX', help='with --rows: only rows whose OLD path starts so'
     )
     parser.add_argument('--dry-run', action='store_true', help='with --rows: print, change nothing')
@@ -297,14 +302,11 @@ def main(argv: list[str] | None, usage: str) -> int:
         '--inventory', type=Path, help=f'ledger folder (default: REPO/{ledger.INVENTORY})'
     )
     options = parser.parse_args(argv)
-    modes = [
-        bool(options.check),
-        options.coverage is not None,
-        options.self_paths or options.rows is not None,
-    ]
-    if sum(modes) != 1:
+    modes = [options.check, options.coverage is not None, options.self_paths, options.rehearse]
+    if sum(modes) > 1 or (not any(modes) and options.rows is None):
         parser.error(
-            'give exactly one of --rows, --check, --coverage, --self-paths (--self-paths may add --rows)'
+            'give exactly one of --rows, --check, --coverage, --self-paths, --rehearse '
+            '(--self-paths and --rehearse may add --rows)'
         )
     try:
         rows = ledger.load(options.inventory or options.repo / ledger.INVENTORY)
@@ -318,4 +320,10 @@ def main(argv: list[str] | None, usage: str) -> int:
         return coverage(tree, options.coverage)
     if options.self_paths:
         return list_self_paths(tree, options.rows, options.under)
+    if options.rehearse:
+        pending, _applied, _problems = split_by_state(rows, set(tree.tracked()))
+        items = [options.rows] if options.rows else sorted({row.work_item for row in pending})
+        return rehearse.run(
+            options.repo, items, lambda copy, arguments: main(['--repo', str(copy), *arguments], '')
+        )
     return apply(tree, options.rows, options.under, options.dry_run)

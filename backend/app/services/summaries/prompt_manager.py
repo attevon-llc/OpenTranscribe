@@ -5,16 +5,16 @@ Prompt management utilities for AI summarization
 import logging
 import uuid
 
-from sqlalchemy import and_
-from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.elements import ColumnElement
 
 from app.db.base import SessionLocal
 from app.models import SummaryPrompt
-from app.models import UserSetting
-from app.services.access.tenant_sharing import shared_usable_by
+from app.services.summaries.summary_prompt_queries import general_system_prompt
+from app.services.summaries.summary_prompt_queries import get_active_prompt_setting
+from app.services.summaries.summary_prompt_queries import prompt_by_id_or_uuid
+from app.services.summaries.summary_prompt_queries import usable_prompt_by_id
+from app.services.summaries.summary_prompt_queries import usable_prompt_by_uuid
 
 # Database-only prompt management - no fallbacks needed
 
@@ -73,40 +73,6 @@ def get_user_active_prompt_info(
             db.close()
 
 
-def _usable_by(user_id: int) -> ColumnElement[bool]:
-    """Prompts ``user_id`` may run: a system default, their own, or one shared in their tenant.
-
-    The one predicate behind both the explicit ``prompt_uuid`` branch and the stored
-    active-prompt pointer. A pointer or a dispatched uuid outlives sharing and membership
-    changes, so it is re-checked at use, never trusted.
-    """
-    return or_(
-        SummaryPrompt.is_system_default,
-        shared_usable_by(
-            SummaryPrompt.user_id,
-            SummaryPrompt.is_shared,
-            user_id,
-            org_col=SummaryPrompt.organization_id,
-        ),
-    )
-
-
-def usable_prompt_by_uuid(
-    db: Session, prompt_uuid: str, user_id: int | None
-) -> SummaryPrompt | None:
-    """The active prompt ``prompt_uuid`` when ``user_id`` may run it, else None.
-
-    With no user (a job that has no owner) only a system default qualifies.
-    """
-    access = SummaryPrompt.is_system_default if user_id is None else _usable_by(user_id)
-    found: SummaryPrompt | None = (
-        db.query(SummaryPrompt)
-        .filter(SummaryPrompt.uuid == prompt_uuid, SummaryPrompt.is_active, access)
-        .first()
-    )
-    return found
-
-
 def _resolve_active_prompt_record(
     user_id: int | None,
     db: Session,
@@ -141,16 +107,7 @@ def _resolve_active_prompt_record(
         return get_system_default_prompt_record(db)
 
     # Resolve the user's active prompt setting.
-    active_setting = (
-        db.query(UserSetting)
-        .filter(
-            and_(
-                UserSetting.user_id == user_id,
-                UserSetting.setting_key == "active_summary_prompt_id",
-            )
-        )
-        .first()
-    )
+    active_setting = get_active_prompt_setting(db, user_id)
 
     active_prompt: SummaryPrompt | None = None
     if active_setting and active_setting.setting_value:
@@ -158,15 +115,7 @@ def _resolve_active_prompt_record(
             prompt_id = int(active_setting.setting_value)
             # Own, system, or shared within a tenant the owner and user share. The stored
             # pointer outlives sharing and membership changes, so it is re-checked here.
-            active_prompt = (
-                db.query(SummaryPrompt)
-                .filter(
-                    SummaryPrompt.id == prompt_id,
-                    SummaryPrompt.is_active,
-                    _usable_by(user_id),
-                )
-                .first()
-            )
+            active_prompt = usable_prompt_by_id(db, prompt_id, user_id)
             if active_prompt is None:
                 logger.warning(
                     f"User {user_id} active prompt {prompt_id} is missing, inactive or "
@@ -210,12 +159,7 @@ def increment_prompt_usage(db: Session, prompt_id_or_uuid: int | str | uuid.UUID
         prompt_id_or_uuid: Internal integer id or UUID/str of the prompt
     """
     try:
-        query = db.query(SummaryPrompt)
-        if isinstance(prompt_id_or_uuid, int):
-            query = query.filter(SummaryPrompt.id == prompt_id_or_uuid)
-        else:
-            query = query.filter(SummaryPrompt.uuid == str(prompt_id_or_uuid))
-        prompt = query.first()
+        prompt = prompt_by_id_or_uuid(db, prompt_id_or_uuid)
         if prompt is None:
             return
         prompt.usage_count = (prompt.usage_count or 0) + 1
@@ -241,21 +185,7 @@ def get_system_default_prompt_record(db: Session) -> SummaryPrompt | None:
     try:
         # First try to find a universal/general prompt
         logger.info("Querying for universal/general system prompt")
-        default_prompt: SummaryPrompt | None = (
-            db.query(SummaryPrompt)
-            .filter(
-                and_(
-                    SummaryPrompt.is_system_default,
-                    SummaryPrompt.content_type == "general",
-                    SummaryPrompt.is_active,
-                    or_(
-                        SummaryPrompt.name.ilike("%universal%"),
-                        SummaryPrompt.name.ilike("%general%"),
-                    ),
-                )
-            )
-            .first()
-        )
+        default_prompt = general_system_prompt(db, universal_only=True)
 
         if default_prompt:
             logger.info(f"Found universal system prompt: {default_prompt.name}")
@@ -263,17 +193,7 @@ def get_system_default_prompt_record(db: Session) -> SummaryPrompt | None:
 
         # If no universal prompt found, fallback to any general system prompt
         logger.info("No universal prompt found, trying any general system prompt")
-        default_prompt = (
-            db.query(SummaryPrompt)
-            .filter(
-                and_(
-                    SummaryPrompt.is_system_default,
-                    SummaryPrompt.content_type == "general",
-                    SummaryPrompt.is_active,
-                )
-            )
-            .first()
-        )
+        default_prompt = general_system_prompt(db, universal_only=False)
 
         if default_prompt:
             logger.info(f"Found general system prompt: {default_prompt.name}")

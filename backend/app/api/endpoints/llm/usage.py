@@ -34,8 +34,8 @@ from app.services.chat.usage import EVENT_TYPE_CHAT_TOKENS
 from app.services.llm.llm_budget import TOKEN_EVENT_TYPES
 from app.services.llm.llm_budget import status_for
 from app.services.llm.llm_call_events import FEATURE_OF_EVENT_TYPE
-from app.services.llm.usage_service import daily_token_totals
-from app.services.llm.usage_service import user_events_since
+from app.services.llm.usage_event_queries import daily_token_totals
+from app.services.llm.usage_event_queries import user_events_since
 
 logger = logging.getLogger(__name__)
 

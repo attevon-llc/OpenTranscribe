@@ -36,14 +36,12 @@ from functools import lru_cache
 from typing import Literal
 
 from redis.exceptions import RedisError
-from sqlalchemy import select
 
 from app.core.redis import get_request_redis
 from app.db.session_utils import session_scope
 from app.engine_client.http_auth import engine_secret
 from app.engine_client.request_builder import fairness_key
-from app.models.organization import Organization
-from app.models.user import User
+from app.services.live import voiceprint_event_queries as queries
 
 logger = logging.getLogger(__name__)
 
@@ -60,16 +58,14 @@ _ID_CACHE = 4096
 @lru_cache(maxsize=_ID_CACHE)
 def _user_uuid(user_id: int) -> str | None:
     with session_scope() as db:
-        found = db.execute(select(User.uuid).where(User.id == user_id)).scalar_one_or_none()
+        found = queries.user_uuid(db, user_id)
     return str(found) if found is not None else None
 
 
 @lru_cache(maxsize=_ID_CACHE)
 def _org_uuid(org_id: int) -> str | None:
     with session_scope() as db:
-        found = db.execute(
-            select(Organization.uuid).where(Organization.id == org_id)
-        ).scalar_one_or_none()
+        found = queries.organization_uuid(db, org_id)
     return str(found) if found is not None else None
 
 

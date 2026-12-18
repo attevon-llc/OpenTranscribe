@@ -42,9 +42,12 @@ export interface paths {
          *     Org-admins get a tenant-scoped view of the same data at
          *     ``GET /org-admin/audit-logs`` (see ``endpoints/org_admin.py``).
          *
-         *     ``user_id`` filters by the ACTOR who performed the action; ``target_user_id``
+         *     ``user_uuid`` filters by the ACTOR who performed the action; ``target_user_uuid``
          *     filters by the SUBJECT the action was performed on (e.g. the erased user in a
-         *     GDPR erasure) — see issue #443/#828 for the actor/subject convention.
+         *     GDPR erasure) — see issue #443/#828 for the actor/subject convention. An unknown
+         *     uuid matches nothing. Each event names people and its organization by uuid
+         *     (``user_uuid``, ``target_user_uuid``, ``organization_uuid``), never the integer keys
+         *     the append-only index stores (BE-10).
          *
          *     Note: This endpoint queries OpenSearch if audit logging to OpenSearch is
          *     enabled. If OpenSearch is not available, returns an error message.
@@ -2649,6 +2652,8 @@ export interface paths {
         /**
          * List Recent Timings
          * @description Return the most recent persisted timing rows, most-recent first.
+         *
+         *     An unknown ``user_uuid`` matches nothing (an empty list, never every row).
          */
         get: operations["list_recent_timings_api_admin_timing_get"];
         put?: never;
@@ -7992,17 +7997,16 @@ export interface paths {
          *     org's member user-ids (the pre-v372 rule, kept so history written before
          *     org stamping stays readable; see ``build_org_scope_clause`` for the
          *     legacy-window caveat about shared members). Events stamped with another
-         *     org are never visible. The ``user_id`` filter, if given, is constrained to
+         *     org are never visible. The ``user_uuid`` filter, if given, is constrained to
          *     a member of the org (403 otherwise) so it can't be used to probe outside
-         *     the tenant. ``target_user_id`` (the subject — e.g. the erased user in a GDPR
+         *     the tenant. ``target_user_uuid`` (the subject — e.g. the erased user in a GDPR
          *     erasure, issue #443/#828) gets the identical membership guard: without it,
          *     an org-admin could enumerate erasure/action history for a user outside
          *     their own org merely by supplying an ID and reading whether any rows came
          *     back, even though the org-scope clause on the query itself already narrows
          *     the result set to nothing for a non-member — the guard exists so that
          *     probe fails loudly (403) rather than silently (empty list indistinguishable
-         *     from "no such events"). ``user_uuid`` / ``target_user_uuid`` are the same
-         *     filters by uuid, which is what the SPA holds.
+         *     from "no such events"). Integer user keys are not accepted (BE-10).
          *
          *     Each event gains ``actor_display``, ``target_display`` and ``resource_display``, resolved at
          *     read time and only inside this organization (see ``services/org_audit_view``); an id that
@@ -13671,8 +13675,6 @@ export interface components {
         };
         /** ASRSettingsList */
         ASRSettingsList: {
-            /** Active Config Id */
-            active_config_id?: number | null;
             /** Active Config Uuid */
             active_config_uuid?: string | null;
             /** Configs */
@@ -14058,8 +14060,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Id */
-            id: number;
             /** Ip Address */
             ip_address?: string | null;
             /** New Value */
@@ -14092,8 +14092,6 @@ export interface components {
             data_type: string;
             /** Description */
             description?: string | null;
-            /** Id */
-            id: number;
             /**
              * Is Sensitive
              * @default false
@@ -24221,16 +24219,18 @@ export interface components {
         /**
          * StorageOrphanFile
          * @description One file whose row is gone but whose objects remain.
+         *
+         *     Named by its opaque object-key prefix (``user_<n>/file_<n>/``): the row is gone, so there is
+         *     no public uuid to give, and the integer keys the sweep parses stay on the server (BE-10,
+         *     ruling K13).
          */
         StorageOrphanFile: {
             /** Bytes */
             bytes: number;
-            /** File Id */
-            file_id: number;
+            /** Key Prefix */
+            key_prefix: string;
             /** Objects */
             objects: number;
-            /** User Id */
-            user_id: number;
         };
         /**
          * StorageOrphanReport
@@ -26454,8 +26454,6 @@ export interface components {
             has_access_key_id: boolean;
             /** Has Api Key */
             has_api_key: boolean;
-            /** Id */
-            id: number;
             /**
              * Is Active
              * @default true
@@ -27853,10 +27851,10 @@ export interface operations {
                 end_date?: string | null;
                 /** @description Filter by event type */
                 event_type?: string | null;
-                /** @description Filter by user ID (the actor) */
-                user_id?: number | null;
-                /** @description Filter by the affected/erased subject's user ID */
-                target_user_id?: number | null;
+                /** @description Filter by the actor's uuid */
+                user_uuid?: string | null;
+                /** @description Filter by the affected/erased subject's uuid */
+                target_user_uuid?: string | null;
                 /** @description Filter by outcome */
                 outcome?: string | null;
                 /** @description Maximum results */
@@ -31874,8 +31872,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                /** @description Filter by owning user */
-                user_id?: number | null;
+                /** @description Filter by the owning user's uuid */
+                user_uuid?: string | null;
             };
             header?: never;
             path?: never;
@@ -39296,12 +39294,8 @@ export interface operations {
                 end_date?: string | null;
                 /** @description Filter by event type */
                 event_type?: string | null;
-                /** @description Filter by user ID — the actor (must be an org member) */
-                user_id?: number | null;
                 /** @description Filter by the actor's uuid (must be an org member) */
                 user_uuid?: string | null;
-                /** @description Filter by the affected/erased subject's user ID (must be an org member) */
-                target_user_id?: number | null;
                 /** @description Filter by the subject's uuid (must be an org member) */
                 target_user_uuid?: string | null;
                 /** @description Filter by outcome */
@@ -39353,12 +39347,8 @@ export interface operations {
                 end_date?: string | null;
                 /** @description Filter by event type */
                 event_type?: string | null;
-                /** @description Filter by actor user ID (an org member) */
-                user_id?: number | null;
                 /** @description Filter by actor uuid (an org member) */
                 user_uuid?: string | null;
-                /** @description Filter by subject user ID (a member) */
-                target_user_id?: number | null;
                 /** @description Filter by subject uuid (a member) */
                 target_user_uuid?: string | null;
                 /** @description Filter by outcome */
@@ -41431,9 +41421,7 @@ export interface operations {
                 date_to?: string | null;
                 /** @description Filter by file type: audio, video */
                 file_type?: string[] | null;
-                /** @description Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`. */
-                collection_id?: number | null;
-                /** @description Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`. */
+                /** @description Filter by collection UUID. A collection the caller cannot see matches nothing. */
                 collection_uuid?: string | null;
                 /** @description Minimum duration in seconds */
                 min_duration?: number | null;
@@ -41688,9 +41676,7 @@ export interface operations {
                 date_to?: string | null;
                 /** @description Filter by file type: audio, video */
                 file_type?: string[] | null;
-                /** @description Filter by collection integer ID (API callers). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_uuid`. */
-                collection_id?: number | null;
-                /** @description Filter by collection UUID (what the SPA sends). A collection the caller cannot see matches nothing. Mutually exclusive with `collection_id`. */
+                /** @description Filter by collection UUID. A collection the caller cannot see matches nothing. */
                 collection_uuid?: string | null;
                 /** @description Minimum duration in seconds */
                 min_duration?: number | null;

@@ -172,7 +172,7 @@ def test_task_listing_and_lookup_follow_the_active_tenant(
         assert (str(media_file.uuid) in file_uuids) is visible
 
         by_task_id = client.get(f"/api/tasks/{task_id}")
-        by_legacy_id = client.get(f"/api/tasks/task_{media_file.id}")
+        by_legacy_id = client.get(f"/api/tasks/task_{media_file.uuid}")
 
     expected = 200 if visible else 404
     assert by_task_id.status_code == expected, by_task_id.text
@@ -374,10 +374,11 @@ def test_custom_vocabulary_delete_and_bulk_follow_the_active_tenant(client, worl
         assert client.delete(f"/api/custom-vocabulary/{personal_term['uuid']}").status_code == 204
 
     remaining = {
-        t.id for t in w.db.query(CustomVocabulary).filter(CustomVocabulary.user_id == w.alice.id)
+        str(t.uuid)
+        for t in w.db.query(CustomVocabulary).filter(CustomVocabulary.user_id == w.alice.id)
     }
-    assert org_term["id"] in remaining, "a personal-scope delete removed an org's term"
-    assert personal_term["id"] not in remaining
+    assert org_term["uuid"] in remaining, "a personal-scope delete removed an org's term"
+    assert personal_term["uuid"] not in remaining
 
 
 def test_transcription_vocabulary_comes_from_the_files_tenant(world):

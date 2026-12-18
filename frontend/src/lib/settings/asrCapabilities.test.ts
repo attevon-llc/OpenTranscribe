@@ -102,7 +102,6 @@ function config(
   extra: Partial<UserASRSettingsResponse> = {}
 ): UserASRSettingsResponse {
   return {
-    id: 1,
     uuid,
     name: `${providerId} ${model}`,
     provider: providerId as UserASRSettingsResponse['provider'],

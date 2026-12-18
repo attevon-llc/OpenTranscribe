@@ -90,13 +90,14 @@ def test_row_to_dict_iterates_typed_columns(db_session, normal_user):
     that the typed-models conversion (Phase 4) must not break.
     """
     row = _make_timing_row(db_session, normal_user)
-    data = _row_to_dict(row)
+    data = _row_to_dict(row, {row.file_id: "file-uuid"}, {normal_user.id: "user-uuid"})
 
-    # __table__ still present + iterable on the typed declarative model.
+    # __table__ still present + iterable on the typed declarative model. Every declared
+    # column appears exactly once, except the two integer foreign keys, which are named by
+    # uuid instead (BE-10).
     column_names = {c.name for c in FilePipelineTiming.__table__.columns}
-    assert column_names <= set(data.keys())
-    # Every declared column appears exactly once.
-    assert set(data.keys()) == column_names
+    assert set(data.keys()) == (column_names - {"file_id", "user_id"}) | {"file_uuid", "user_uuid"}
+    assert (data["file_uuid"], data["user_uuid"]) == ("file-uuid", "user-uuid")
     assert data["task_id"] == row.task_id
     assert data["whisper_model"] == "large-v3-turbo"
     # created_at is serialized to an ISO string (or None) by the helper.
@@ -189,13 +190,30 @@ def test_list_timing_includes_created_row(client, admin_token_headers, admin_use
 
 
 def test_list_timing_user_filter(client, admin_token_headers, admin_user, db_session):
-    """The optional ``user_id`` filter scopes the rows returned."""
+    """The optional ``user_uuid`` filter scopes the rows returned."""
     row = _make_timing_row(db_session, admin_user)
-    response = client.get(f"/api/admin/timing?user_id={admin_user.id}", headers=admin_token_headers)
+    response = client.get(
+        f"/api/admin/timing?user_uuid={admin_user.uuid}", headers=admin_token_headers
+    )
     assert response.status_code == status.HTTP_200_OK
     for item in response.json()["items"]:
-        assert item["user_id"] == admin_user.id
+        assert item["user_uuid"] == str(admin_user.uuid)
+        assert "user_id" not in item and "file_id" not in item
     assert row.task_id in {item["task_id"] for item in response.json()["items"]}
+
+
+def test_list_timing_unknown_user_uuid_matches_nothing(
+    client, admin_token_headers, admin_user, db_session
+):
+    """An unknown owner uuid is an empty list, never every row; the integer form is gone."""
+    _make_timing_row(db_session, admin_user)
+    unknown = client.get(f"/api/admin/timing?user_uuid={uuid.uuid4()}", headers=admin_token_headers)
+    assert unknown.status_code == status.HTTP_200_OK
+    assert unknown.json() == {"count": 0, "items": []}
+    not_a_uuid = client.get(
+        f"/api/admin/timing?user_uuid={admin_user.id}", headers=admin_token_headers
+    )
+    assert not_a_uuid.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
 def test_list_timing_limit_validation(client, admin_token_headers):
@@ -230,8 +248,8 @@ def test_timing_summary_projection_fields(client, admin_token_headers, admin_use
     assert match is not None, "freshly persisted row missing from summary"
     for key in (
         "task_id",
-        "file_id",
-        "user_id",
+        "file_uuid",
+        "user_uuid",
         "created_at",
         "audio_duration_s",
         "file_size_bytes",

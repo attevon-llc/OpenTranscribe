@@ -23,7 +23,6 @@ import { defined } from '$testMocks/defined';
 
 const baseHit: SummaryHit = {
   file_uuid: 'uuid-1',
-  file_id: 42,
   title: 'Q3 Planning Meeting',
   matches: [
     { key_path: 'major_topics[0].key_points[2]', snippet: 'Cut travel spend by 20%.' },

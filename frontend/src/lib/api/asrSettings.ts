@@ -119,8 +119,6 @@ export interface UserASRSettingsUpdate {
 }
 
 export interface UserASRSettingsResponse {
-  /** Integer primary key — included in all backend responses */
-  id: number;
   uuid: string;
   name: string;
   provider: ASRProvider;
@@ -408,7 +406,7 @@ export class ASRSettingsApi {
    * Get all user ASR configurations.
    *
    * Backend returns:
-   *   { configs: [...], active_config_id: <int|null>, active_config_uuid: <uuid|null> }
+   *   { configs: [...], shared_configs: [...], active_config_uuid: <uuid|null> }
    *
    * Normalised to the consistent ASRSettingsList interface.
    */

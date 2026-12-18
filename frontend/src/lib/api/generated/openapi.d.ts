@@ -243,6 +243,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/auth-config/password-policy/tiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Password Tier Presets
+         * @description The rules each password tier enforces with the stored settings.
+         *
+         *     The password-policy panel previews a tier from this before the admin saves it.
+         */
+        get: operations["get_password_tier_presets_api_admin_auth_config_password_policy_tiers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/auth-config/{category}": {
         parameters: {
             query?: never;
@@ -582,6 +604,9 @@ export interface paths {
         /**
          * Get Data Integrity Counts
          * @description Quick dry-run scan to count orphaned documents without deleting.
+         *
+         *     Besides the per-index stats it carries ``removable_docs`` and ``held_docs``, the
+         *     totals the admin panel shows and confirms, so the panel does not re-derive them.
          */
         get: operations["get_data_integrity_counts_api_admin_data_integrity_counts_get"];
         put?: never;
@@ -2821,7 +2846,8 @@ export interface paths {
          * Get Admin Users
          * @description Get users for the admin panel, by name, one keyset page at a time.
          *
-         *     Pass ``next_cursor`` back as ``cursor`` until it is ``null``.
+         *     Pass ``next_cursor`` back as ``cursor`` until it is ``null``. ``q`` searches the whole
+         *     directory on the server, so a search is never limited to the pages already loaded.
          */
         get: operations["get_admin_users_api_admin_users_get"];
         put?: never;
@@ -13886,6 +13912,77 @@ export interface components {
             targets: ("voiceprints" | "inferred_gender")[];
         };
         /**
+         * AdminUser
+         * @description An account as the admin user list shows it, with what the caller may do to it.
+         */
+        AdminUser: {
+            /** Account Expires At */
+            account_expires_at?: string | null;
+            /**
+             * Allow Local Fallback
+             * @default false
+             */
+            allow_local_fallback: boolean;
+            /** Allowed Actions */
+            allowed_actions?: ("change_role" | "toggle_local_fallback" | "reset_password" | "lock" | "force_logout" | "reset_mfa" | "link_identity" | "edit_expiration" | "delete")[];
+            /**
+             * Approval Status
+             * @default approved
+             */
+            approval_status: string;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Auth Type */
+            auth_type: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /**
+             * Email Verified
+             * @default false
+             */
+            email_verified: boolean;
+            /** Email Verified At */
+            email_verified_at?: string | null;
+            /** Full Name */
+            full_name?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Superuser */
+            is_superuser: boolean;
+            /** Last Login At */
+            last_login_at?: string | null;
+            /** Ldap Uid */
+            ldap_uid?: string | null;
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
+            /** Oidc Subject */
+            oidc_subject?: string | null;
+            /** Password Changed At */
+            password_changed_at?: string | null;
+            /** Pki Subject Dn */
+            pki_subject_dn?: string | null;
+            /** Role */
+            role: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
+        /**
          * AiSummaryPreference
          * @description The caller's auto-summary preference and the deployment-wide switch above it.
          */
@@ -20285,7 +20382,7 @@ export interface components {
             speaking_pace?: number | null;
             /**
              * @default {
-             *       "by_speaker": {},
+             *       "by_speaker": [],
              *       "total": 0
              *     }
              */
@@ -20449,6 +20546,48 @@ export interface components {
              * @default
              */
             email: string;
+        };
+        /**
+         * PasswordTierPresetsResponse
+         * @description The rules of every tier, so the admin panel previews a tier without a copy of them.
+         */
+        PasswordTierPresetsResponse: {
+            /** Tier Presets */
+            tier_presets: {
+                [key: string]: components["schemas"]["PasswordTierRules"];
+            };
+        };
+        /**
+         * PasswordTierRules
+         * @description What one password tier enforces with the stored settings (``auth.password_policy``).
+         */
+        PasswordTierRules: {
+            /** Blocklist Default */
+            blocklist_default: boolean;
+            /** Blocklist Enabled */
+            blocklist_enabled: boolean;
+            /** History Count */
+            history_count: number;
+            /** Is Preset */
+            is_preset: boolean;
+            /** Max Age Days */
+            max_age_days: number;
+            /** Max Length */
+            max_length: number;
+            /** Min Age Hours */
+            min_age_hours: number;
+            /** Min Length */
+            min_length: number;
+            /** Min Length With Mfa */
+            min_length_with_mfa: number;
+            /** Require Digit */
+            require_digit: boolean;
+            /** Require Lowercase */
+            require_lowercase: boolean;
+            /** Require Special */
+            require_special: boolean;
+            /** Require Uppercase */
+            require_uppercase: boolean;
         };
         /**
          * PendingAccount
@@ -24116,15 +24255,31 @@ export interface components {
             /** Source */
             source?: string | null;
         };
-        /** SpeakerTimeStats */
+        /**
+         * SpeakerTalkTime
+         * @description One speaker's talk time and its share of the total, in percent.
+         */
+        SpeakerTalkTime: {
+            /** Percent */
+            percent: number;
+            /** Seconds */
+            seconds: number;
+            /** Speaker */
+            speaker: string;
+        };
+        /**
+         * SpeakerTimeStats
+         * @description Talk time per speaker, most talk time first (ties by speaker key), and the total.
+         *
+         *     Rows stored before this shape hold ``by_speaker`` as a ``{speaker: seconds}`` map; it is
+         *     ranked on read, so every row answers in the one shape.
+         */
         SpeakerTimeStats: {
             /**
              * By Speaker
-             * @default {}
+             * @default []
              */
-            by_speaker: {
-                [key: string]: number;
-            };
+            by_speaker: components["schemas"]["SpeakerTalkTime"][];
             /**
              * Total
              * @default 0
@@ -26950,7 +27105,7 @@ export interface components {
          */
         UserPage: {
             /** Items */
-            items: components["schemas"]["User"][];
+            items: components["schemas"]["AdminUser"][];
             /** Limit */
             limit: number;
             /** Next Cursor */
@@ -28134,6 +28289,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_password_tier_presets_api_admin_auth_config_password_policy_tiers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordTierPresetsResponse"];
                 };
             };
         };
@@ -32174,6 +32349,8 @@ export interface operations {
                 limit?: number;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;
+                /** @description Keep the accounts whose name or email contains this, ignoring case */
+                q?: string | null;
             };
             header?: never;
             path?: never;
@@ -34898,6 +35075,8 @@ export interface operations {
             query?: {
                 /** @description Filter: 'mine' (owned), 'shared' (shared with me), 'all' (both) */
                 ownership?: string;
+                /** @description 'id' (creation order, default) or 'usage' (most visible files first) */
+                sort?: string;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;
                 limit?: number;

@@ -49,8 +49,8 @@ describe('CollectionsApi.list', () => {
 
     expect(all.map((c) => c.uuid)).toEqual(['a', 'b']);
     expect(mockInstance.get.mock.calls.map(([, o]) => o.params)).toEqual([
-      { ownership: 'mine', limit: 1000, cursor: undefined },
-      { ownership: 'mine', limit: 1000, cursor: 'c2' },
+      { ownership: 'mine', sort: 'id', limit: 1000, cursor: undefined },
+      { ownership: 'mine', sort: 'id', limit: 1000, cursor: 'c2' },
     ]);
   });
 
@@ -58,5 +58,11 @@ describe('CollectionsApi.list', () => {
     mockInstance.get.mockResolvedValue({ data: { items: [], limit: 1000, next_cursor: null } });
     await CollectionsApi.list();
     expect(mockInstance.get.mock.calls[0]?.[1].params.ownership).toBe('all');
+  });
+
+  it('asks the server for the usage order (most used first) when the picker wants it', async () => {
+    mockInstance.get.mockResolvedValue({ data: { items: [], limit: 1000, next_cursor: null } });
+    await CollectionsApi.list('all', 'usage');
+    expect(mockInstance.get.mock.calls[0]?.[1].params.sort).toBe('usage');
   });
 });

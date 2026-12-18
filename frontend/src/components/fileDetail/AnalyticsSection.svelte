@@ -103,13 +103,7 @@
              remount-on-change key is redundant, not wrong — harmless belt-and-braces. -->
         {#key combinedKey}
           <SpeakerStats
-            analytics={{
-              talk_time: analyticsData.talk_time || { by_speaker: {}, total: 0 },
-              interruptions: analyticsData.interruptions || { by_speaker: {}, total: 0 },
-              turn_taking: analyticsData.turn_taking || { by_speaker: {}, total_turns: 0 },
-              questions: analyticsData.questions || { by_speaker: {}, total: 0 },
-              ...analyticsData,
-            }}
+            analytics={analyticsData}
             speakerList={activeSpeakers as Array<{ name: string; display_name: string }>}
             {speakerOrdinals}
             {diarizationDisabled}

@@ -1033,6 +1033,200 @@
         "title": "AdminPurgeRequest",
         "type": "object"
       },
+      "AdminUser": {
+        "description": "An account as the admin user list shows it, with what the caller may do to it.",
+        "properties": {
+          "account_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Expires At"
+          },
+          "allow_local_fallback": {
+            "default": false,
+            "title": "Allow Local Fallback",
+            "type": "boolean"
+          },
+          "allowed_actions": {
+            "items": {
+              "enum": [
+                "change_role",
+                "toggle_local_fallback",
+                "reset_password",
+                "lock",
+                "force_logout",
+                "reset_mfa",
+                "link_identity",
+                "edit_expiration",
+                "delete"
+              ],
+              "type": "string"
+            },
+            "title": "Allowed Actions",
+            "type": "array"
+          },
+          "approval_status": {
+            "default": "approved",
+            "title": "Approval Status",
+            "type": "string"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "auth_type": {
+            "title": "Auth Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "email_verified": {
+            "default": false,
+            "title": "Email Verified",
+            "type": "boolean"
+          },
+          "email_verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Verified At"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_superuser": {
+            "title": "Is Superuser",
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "ldap_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ldap Uid"
+          },
+          "must_change_password": {
+            "default": false,
+            "title": "Must Change Password",
+            "type": "boolean"
+          },
+          "oidc_subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oidc Subject"
+          },
+          "password_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Changed At"
+          },
+          "pki_subject_dn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pki Subject Dn"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "email",
+          "role",
+          "created_at",
+          "updated_at",
+          "is_active",
+          "is_superuser",
+          "auth_type"
+        ],
+        "title": "AdminUser",
+        "type": "object"
+      },
       "AiSummaryPreference": {
         "description": "The caller's auto-summary preference and the deployment-wide switch above it.",
         "properties": {
@@ -16593,7 +16787,7 @@
           "talk_time": {
             "$ref": "#/components/schemas/SpeakerTimeStats",
             "default": {
-              "by_speaker": {},
+              "by_speaker": [],
               "total": 0.0
             }
           },
@@ -16913,6 +17107,105 @@
           }
         },
         "title": "PasswordResetRequestBody",
+        "type": "object"
+      },
+      "PasswordTierPresetsResponse": {
+        "description": "The rules of every tier, so the admin panel previews a tier without a copy of them.",
+        "properties": {
+          "tier_presets": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PasswordTierRules"
+            },
+            "propertyNames": {
+              "enum": [
+                "basic",
+                "standard",
+                "hardened",
+                "custom"
+              ]
+            },
+            "title": "Tier Presets",
+            "type": "object"
+          }
+        },
+        "required": [
+          "tier_presets"
+        ],
+        "title": "PasswordTierPresetsResponse",
+        "type": "object"
+      },
+      "PasswordTierRules": {
+        "description": "What one password tier enforces with the stored settings (``auth.password_policy``).",
+        "properties": {
+          "blocklist_default": {
+            "title": "Blocklist Default",
+            "type": "boolean"
+          },
+          "blocklist_enabled": {
+            "title": "Blocklist Enabled",
+            "type": "boolean"
+          },
+          "history_count": {
+            "title": "History Count",
+            "type": "integer"
+          },
+          "is_preset": {
+            "title": "Is Preset",
+            "type": "boolean"
+          },
+          "max_age_days": {
+            "title": "Max Age Days",
+            "type": "integer"
+          },
+          "max_length": {
+            "title": "Max Length",
+            "type": "integer"
+          },
+          "min_age_hours": {
+            "title": "Min Age Hours",
+            "type": "integer"
+          },
+          "min_length": {
+            "title": "Min Length",
+            "type": "integer"
+          },
+          "min_length_with_mfa": {
+            "title": "Min Length With Mfa",
+            "type": "integer"
+          },
+          "require_digit": {
+            "title": "Require Digit",
+            "type": "boolean"
+          },
+          "require_lowercase": {
+            "title": "Require Lowercase",
+            "type": "boolean"
+          },
+          "require_special": {
+            "title": "Require Special",
+            "type": "boolean"
+          },
+          "require_uppercase": {
+            "title": "Require Uppercase",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_preset",
+          "min_length",
+          "min_length_with_mfa",
+          "max_length",
+          "require_uppercase",
+          "require_lowercase",
+          "require_digit",
+          "require_special",
+          "history_count",
+          "max_age_days",
+          "min_age_hours",
+          "blocklist_enabled",
+          "blocklist_default"
+        ],
+        "title": "PasswordTierRules",
         "type": "object"
       },
       "PendingAccount": {
@@ -25580,15 +25873,40 @@
         "title": "SpeakerSuggestion",
         "type": "object"
       },
+      "SpeakerTalkTime": {
+        "description": "One speaker's talk time and its share of the total, in percent.",
+        "properties": {
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "speaker": {
+            "title": "Speaker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speaker",
+          "seconds",
+          "percent"
+        ],
+        "title": "SpeakerTalkTime",
+        "type": "object"
+      },
       "SpeakerTimeStats": {
+        "description": "Talk time per speaker, most talk time first (ties by speaker key), and the total.\n\nRows stored before this shape hold ``by_speaker`` as a ``{speaker: seconds}`` map; it is\nranked on read, so every row answers in the one shape.",
         "properties": {
           "by_speaker": {
-            "additionalProperties": {
-              "type": "number"
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SpeakerTalkTime"
             },
-            "default": {},
             "title": "By Speaker",
-            "type": "object"
+            "type": "array"
           },
           "total": {
             "default": 0.0,
@@ -31627,7 +31945,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/User"
+              "$ref": "#/components/schemas/AdminUser"
             },
             "title": "Items",
             "type": "array"
@@ -34722,6 +35040,33 @@
         ]
       }
     },
+    "/api/admin/auth-config/password-policy/tiers": {
+      "get": {
+        "description": "The rules each password tier enforces with the stored settings.\n\nThe password-policy panel previews a tier from this before the admin saves it.",
+        "operationId": "get_password_tier_presets_api_admin_auth_config_password_policy_tiers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordTierPresetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Password Tier Presets",
+        "tags": [
+          "auth-config"
+        ]
+      }
+    },
     "/api/admin/auth-config/{category}": {
       "get": {
         "description": "Get configuration for a specific category.\n\nArgs:\n    category: Configuration category (ldap, oidc, pki, etc.)\n\nReturns:\n    Dictionary of configuration key-value pairs for the category\n\nRaises:\n    HTTPException: If category is not valid",
@@ -35377,7 +35722,7 @@
     },
     "/api/admin/data-integrity/counts": {
       "get": {
-        "description": "Quick dry-run scan to count orphaned documents without deleting.",
+        "description": "Quick dry-run scan to count orphaned documents without deleting.\n\nBesides the per-index stats it carries ``removable_docs`` and ``held_docs``, the\ntotals the admin panel shows and confirms, so the panel does not re-derive them.",
         "operationId": "get_data_integrity_counts_api_admin_data_integrity_counts_get",
         "responses": {
           "200": {
@@ -41147,7 +41492,7 @@
     },
     "/api/admin/users": {
       "get": {
-        "description": "Get users for the admin panel, by name, one keyset page at a time.\n\nPass ``next_cursor`` back as ``cursor`` until it is ``null``.",
+        "description": "Get users for the admin panel, by name, one keyset page at a time.\n\nPass ``next_cursor`` back as ``cursor`` until it is ``null``. ``q`` searches the whole\ndirectory on the server, so a search is never limited to the pages already loaded.",
         "operationId": "get_admin_users_api_admin_users_get",
         "parameters": [
           {
@@ -41180,6 +41525,25 @@
               ],
               "description": "Opaque cursor from the previous next_cursor",
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Keep the accounts whose name or email contains this, ignoring case",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the accounts whose name or email contains this, ignoring case",
+              "title": "Q"
             }
           }
         ],
@@ -45221,6 +45585,19 @@
               "description": "Filter: 'mine' (owned), 'shared' (shared with me), 'all' (both)",
               "pattern": "^(mine|shared|all)$",
               "title": "Ownership",
+              "type": "string"
+            }
+          },
+          {
+            "description": "'id' (creation order, default) or 'usage' (most visible files first)",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "id",
+              "description": "'id' (creation order, default) or 'usage' (most visible files first)",
+              "pattern": "^(id|usage)$",
+              "title": "Sort",
               "type": "string"
             }
           },

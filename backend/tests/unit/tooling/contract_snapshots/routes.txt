@@ -355,6 +355,7 @@ GET	/api/org-admin/support-access/{grant_uuid}/uses	list_org_grant_uses
 POST	/api/org-admin/support-access/{grant_uuid}/approve	approve_org_grant
 POST	/api/org-admin/support-access/{grant_uuid}/deny	deny_org_grant
 GET	/api/admin/auth-config	get_all_configs
+GET	/api/admin/auth-config/password-policy/tiers	get_password_tier_presets
 GET	/api/admin/auth-config/{category}	get_config_by_category
 PUT	/api/admin/auth-config/{category}	update_config_category
 POST	/api/admin/auth-config/{category}/test	test_auth_connection

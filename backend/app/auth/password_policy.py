@@ -250,6 +250,11 @@ class PasswordPolicy:
         override = str(get_process_auth_settings().get("password_blocklist_enabled", "")).strip()
         if override:
             return is_truthy(override)
+        return self.blocklist_default
+
+    @property
+    def blocklist_default(self) -> bool:
+        """The tier's own blocklist setting, used when ``PASSWORD_BLOCKLIST_ENABLED`` is unset."""
         return self.is_preset
 
     @property
@@ -523,6 +528,47 @@ class PasswordPolicy:
             "max_age_days": self.max_age_days,
             "min_age_hours": self.min_age_hours,
         }
+
+
+class _FixedTierPolicy(PasswordPolicy):
+    """The policy as it would be under one named tier, every other setting as stored."""
+
+    def __init__(self, profile: str) -> None:
+        self._fixed_profile = profile
+
+    @property
+    def profile(self) -> str:
+        """The tier this view was made for, whatever ``password_policy_profile`` holds."""
+        return self._fixed_profile
+
+
+def tier_rules(profile: str) -> dict[str, int | bool]:
+    """The rules ``profile`` enforces with the stored settings: the same properties, one tier.
+
+    The admin panel previews a tier before it is saved from this, so it holds no copy of the
+    tier rules.
+    """
+    view = _FixedTierPolicy(profile)
+    return {
+        "is_preset": view.is_preset,
+        "min_length": view.min_length,
+        "min_length_with_mfa": view.min_length_for(True),
+        "max_length": view.max_length,
+        "require_uppercase": view.require_uppercase,
+        "require_lowercase": view.require_lowercase,
+        "require_digit": view.require_digit,
+        "require_special": view.require_special,
+        "history_count": view.history_count,
+        "max_age_days": view.max_age_days,
+        "min_age_hours": view.min_age_hours,
+        "blocklist_enabled": view.blocklist_enabled,
+        "blocklist_default": view.blocklist_default,
+    }
+
+
+def tier_presets() -> dict[str, dict[str, int | bool]]:
+    """:func:`tier_rules` for every tier, keyed by tier name."""
+    return {profile: tier_rules(profile) for profile in VALID_PROFILES}
 
 
 # Global password policy instance

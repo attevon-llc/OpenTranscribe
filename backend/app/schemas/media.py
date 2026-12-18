@@ -500,9 +500,42 @@ class PaginatedTaskResponse(BaseModel):
 
 
 # Analytics-related schemas
+class SpeakerTalkTime(BaseModel):
+    """One speaker's talk time and its share of the total, in percent."""
+
+    speaker: str
+    seconds: float
+    percent: float
+
+
 class SpeakerTimeStats(BaseModel):
-    by_speaker: dict[str, float] = {}
+    """Talk time per speaker, most talk time first (ties by speaker key), and the total.
+
+    Rows stored before this shape hold ``by_speaker`` as a ``{speaker: seconds}`` map; it is
+    ranked on read, so every row answers in the one shape.
+    """
+
+    by_speaker: list[SpeakerTalkTime] = []
     total: float = 0.0
+
+    @model_validator(mode="before")
+    @classmethod
+    def _rank_speakers(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or not isinstance(data.get("by_speaker"), dict):
+            return data
+        total = float(data.get("total") or 0.0)
+        ranked = sorted(data["by_speaker"].items(), key=lambda item: (-item[1], item[0]))
+        return {
+            **data,
+            "by_speaker": [
+                {
+                    "speaker": speaker,
+                    "seconds": seconds,
+                    "percent": seconds / total * 100 if total > 0 else 0.0,
+                }
+                for speaker, seconds in ranked
+            ],
+        }
 
 
 class InterruptionStats(BaseModel):

@@ -189,6 +189,11 @@ _V3_V4_EMBEDDING_REASON = (
     "'Endpoints'); test_not_yet_verified_entries_are_real_routes then fails until this entry goes."
 )
 
+_SETTINGS_REGISTRY_REASON = (
+    "ENV-1 s1 lands the settings registry routes first; the admin pages of ENV-2a/ENV-2b call "
+    "them (source badge and the system_settings fields). test_not_yet_verified_entries_are_real_"
+    "routes keeps the entry honest, and it goes when the SPA calls them."
+)
 _NOT_YET_VERIFIED: dict[str, str] = {
     # --- voiceprint upgrade (v0.8.0 Wave E): LE-C2's lib/api/voiceprintUpgrade.ts now calls
     # the status, pause/resume/stop/throttle, banner and review-queue routes, so their entries
@@ -250,6 +255,9 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # --- investigation found the SPA calling a different route for this feature ---
     "/api/files/{file_uuid}/thumbnail": _SUPERSEDED_OR_DUPLICATE_REASON,
     # --- unverified: no call site found, no specific alternate explanation ---
+    # --- settings registry (ENV-1 s1): backend lands first, ENV-2a/ENV-2b call it ---
+    "/api/admin/settings/registry": _SETTINGS_REGISTRY_REASON,
+    "/api/admin/settings/registry/{env_name}": _SETTINGS_REGISTRY_REASON,
     "/api/tasks/{task_id}": _UNVERIFIED_REASON,
     "/api/admin/users/{user_uuid}": _UNVERIFIED_REASON,
     "/api/files/batch-extract": _UNVERIFIED_REASON,

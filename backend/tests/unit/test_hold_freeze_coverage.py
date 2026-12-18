@@ -576,7 +576,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
         for k in (
             "asr/custom_vocabulary.py::create_vocabulary_term",
             "asr/custom_vocabulary.py::update_vocabulary_term",
-            "asr/custom_vocabulary.py::delete_all_user_vocabulary",
             "asr/custom_vocabulary.py::delete_vocabulary_term",
             "asr/custom_vocabulary.py::bulk_import_vocabulary",
         )

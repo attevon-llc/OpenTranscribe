@@ -5,19 +5,24 @@ set -e
 # Removes OpenTranscribe from air-gapped systems
 # Usage: sudo /opt/opentranscribe/uninstall.sh
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-CYAN='\033[0;36m'
-NC='\033[0m' # No Color
-
 # Configuration
 INSTALL_DIR="/opt/opentranscribe"
 # Use base + offline override pattern
 COMPOSE_FILES="-f $INSTALL_DIR/docker-compose.yml -f $INSTALL_DIR/deploy/compose/docker-compose.offline.yml"
 BACKUP_DIR="$INSTALL_DIR/backups"
+
+# The shared helpers ship in the package beside this script's install tree (release-manifest.txt rows).
+for _lib in log.sh host.sh; do
+    if [ ! -f "$INSTALL_DIR/scripts/lib/$_lib" ]; then
+        echo "$INSTALL_DIR/scripts/lib/$_lib is missing; rebuild the package with build-offline-package.sh" >&2
+        exit 1
+    fi
+done
+unset _lib
+# shellcheck source=scripts/lib/log.sh
+. "$INSTALL_DIR/scripts/lib/log.sh"
+# shellcheck source=scripts/lib/host.sh
+. "$INSTALL_DIR/scripts/lib/host.sh"
 
 # Grace period (seconds) for CUDA-holding services on stop/down (issue #782). This script
 # ships standalone inside the offline package and sources nothing else, so it carries its
@@ -43,33 +48,6 @@ ot_drain_gpu_workers() {
 #######################
 # HELPER FUNCTIONS
 #######################
-
-print_header() {
-    echo -e "\n${CYAN}================================================================${NC}"
-    echo -e "${CYAN}  $1${NC}"
-    echo -e "${CYAN}================================================================${NC}\n"
-}
-
-print_info() {
-    echo -e "${BLUE}[INFO]${NC} $1"
-}
-
-print_success() {
-    echo -e "${GREEN}[SUCCESS]${NC} $1"
-}
-
-print_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
-}
-
-print_warning() {
-    echo -e "${YELLOW}[WARNING]${NC} $1"
-}
-
-# Check if command exists
-command_exists() {
-    command -v "$1" >/dev/null 2>&1
-}
 
 # Check if running as root
 check_root() {

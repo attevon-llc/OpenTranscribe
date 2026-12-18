@@ -55,6 +55,12 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
   `mark_expired`, `due_expiry_batch`, `stale_running_batch`.
 - `profile_privacy_queries.py` — `stale_profiles_batch` (skips profiles named on a held file),
   `profile_ids_linked_speakers`.
+- Policy-side repositories (BE-9a.2r; session first, never commit; plans and statement counts in
+  `tests/unit/privacy/test_privacy_sql_plans.py`, `test_privacy_statement_counts.py`):
+  `policy_queries` (the stored layers, file consent and scope), `redact_view_queries` (file scopes,
+  off-scope files, gender vote), `settings_queries`, `label_reindex_queries`, `policy_admin_queries`,
+  `profile_consent_queries`, `migration_scope_queries`. The decision modules keep the savepoints and
+  every fail-closed `except`; a layer read that fails denies exactly the scopes that read it.
 - The lists' opaque keyset cursor is `app/db/keyset.py` (`decode_id_cursor`, `next_id_cursor`,
   `clamp_limit`); lists page newest first, never `OFFSET`.
 - Every function above has a plan test in `tests/unit/test_privacy_rights_query_plans.py`.

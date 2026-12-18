@@ -119,7 +119,7 @@ Enrichment (speaker embeddings, indexing, summarization, topics, facts, redactio
 
 ## Analytics Tasks (`analytics.py`)
 
-`analytics.analyze_transcript` computes per-file analytics (word counts, speaker talk time, turn-taking, interruptions, pace) through `services/analytics_service.py` and stores them in the `analytics` table. `POST /api/files/{uuid}/analytics/refresh` recomputes on demand.
+`analytics.analyze_transcript` computes per-file analytics (word counts, speaker talk time, turn-taking, interruptions, pace) through `services/analytics_service.py` and stores them in the `analytics` table. It is recomputed after a speaker or transcript edit.
 
 ## AI Summarization Tasks (`summarization.py`)
 

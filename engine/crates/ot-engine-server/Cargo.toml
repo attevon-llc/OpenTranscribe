@@ -74,6 +74,11 @@ tower = { workspace = true, features = ["limit", "util"] }
 # `fs`: ServeFile for playback segments (Range, conditional requests).
 tower-http = { workspace = true, features = ["timeout", "fs"] }
 tracing.workspace = true
+# Span export, off unless OTEL_EXPORTER_OTLP_*ENDPOINT is set (src/trace_context.rs, src/logging.rs).
+opentelemetry.workspace = true
+opentelemetry_sdk.workspace = true
+opentelemetry-otlp.workspace = true
+tracing-opentelemetry.workspace = true
 tracing-subscriber = { workspace = true, features = ["fmt", "json", "env-filter", "std", "ansi"] }
 uuid = { workspace = true, features = ["v4"] }
 zip.workspace = true
@@ -153,6 +158,8 @@ tonic = { workspace = true, features = ["channel"] }
 # and the WebSocket client of `/v1/live`.
 ot-engine-live = { path = "../ot-engine-live", features = ["test-support"] }
 tokio-tungstenite.workspace = true
+# The in-memory span exporter of tests/trace_context.rs.
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

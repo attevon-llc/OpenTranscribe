@@ -268,6 +268,12 @@ LEFTOVER_FORMS = [
         'SCRIPT = ROOT / "scripts" / "foo.sh"\n',
         id="a path joined from parts",
     ),
+    pytest.param(
+        {"scripts/perf/load/tools/ab.py": "scripts/bench/perf/load/tools/ab.py"},
+        "backend/tests/unit/test_late.py",
+        'TOOL = ROOT / "scripts" / "perf/load/tools/ab.py"\n',
+        id="a path joined from a folder and a part that holds slashes",
+    ),
 ]
 
 

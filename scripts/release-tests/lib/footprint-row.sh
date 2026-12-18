@@ -40,7 +40,7 @@ fpr_write_record() {
     local file="$1" name="$2" commit="$3" root="$4" project="$5" ids count mem clip
     ids="$(docker ps -q --filter "label=com.docker.compose.project=${project}")"
     count="$(printf '%s\n' "$ids" | grep -c . || true)"
-    mem="$(printf '%s\n' "$ids" | xargs -r docker stats --no-stream --format '{{.MemUsage}}' 2>/dev/null | fpr_sum_mb)"
+    mem="$(printf '%s\n' "$ids" | xargs -r docker stats --no-stream --format '{{.MemUsage}}' 2>/dev/null | fpr_sum_mb)" || mem=unmeasured
     clip="$(cat "$root/footprint-clip-seconds" 2>/dev/null || echo unmeasured)"
     [ -s "$file" ] || printf '%s\n' "$FPR_HEADER" >"$file"
     printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$count" "$mem" "$clip" "$commit" >>"$file"

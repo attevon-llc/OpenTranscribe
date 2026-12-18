@@ -70,7 +70,7 @@ impl Lemmatizer {
     ///
     /// [`Error::Morph`] when a token's analysis does not parse (it was normalized when set, so
     /// this does not happen for analyses this crate wrote).
-    pub fn apply(&self, doc: &Doc, tokens: &mut [Annotation]) -> Result<(), Error> {
+    pub(crate) fn apply(&self, doc: &Doc, tokens: &mut [Annotation]) -> Result<(), Error> {
         for (token, ann) in doc.tokens.iter().zip(tokens.iter_mut()) {
             if ann.lemma.is_none() {
                 let forms = self.rule_lemmatize(token.text(), &ann.pos, ann.morph_str())?;
@@ -86,7 +86,12 @@ impl Lemmatizer {
     /// # Errors
     ///
     /// [`Error::Morph`] when `morph` does not parse.
-    pub fn rule_lemmatize(&self, text: &str, pos: &str, morph: &str) -> Result<Vec<String>, Error> {
+    pub(crate) fn rule_lemmatize(
+        &self,
+        text: &str,
+        pos: &str,
+        morph: &str,
+    ) -> Result<Vec<String>, Error> {
         let univ_pos = lower(pos);
         if matches!(univ_pos.as_str(), "" | "eol" | "space") {
             return Ok(vec![lower(text)]);
@@ -154,7 +159,7 @@ fn py_isalpha(s: &str) -> bool {
 /// # Errors
 ///
 /// [`Error::Morph`] when `morph` does not parse.
-pub fn is_base_form(univ_pos: &str, morph: &str) -> Result<bool, Error> {
+pub(crate) fn is_base_form(univ_pos: &str, morph: &str) -> Result<bool, Error> {
     let feats = feats_to_dict(morph)?;
     let get = |field: &str| feats.get(field).map(String::as_str);
     Ok((univ_pos == "noun" && get("Number") == Some("Sing"))

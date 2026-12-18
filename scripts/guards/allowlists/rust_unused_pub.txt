@@ -114,3 +114,16 @@ ot-engine-vad::endpoint::endpointer::Tick	1	public-signature: named by the signa
 ot-engine-vad::frames::VadFrames::is_empty	1	lint-required: clippy::len_without_is_empty requires a pub is_empty beside the pub len other crates call
 ot-engine-vad::silero::device::SileroGpu	1	public-signature: named by the signature of `SileroCuda::model`; rustc private_interfaces rejects pub(crate)
 ot-pii::gliner::decode::DecodedSpan	1	public-signature: named by the signature of `gliner::decode::decode` and `decode::decode`; rustc private_interfaces rejects pub(crate)
+ot-spacy::annotation::Annotation	1	public-signature: named by the signature of `Document::annotations` and `apply_rules` (+1 more); rustc private_interfaces rejects pub(crate)
+ot-spacy::config::Config	1	public-signature: named by the signature of `Package::config`; rustc private_interfaces rejects pub(crate)
+ot-spacy::language::Entity	1	public-signature: named by the signature of `Document::ents`; rustc private_interfaces rejects pub(crate)
+ot-spacy::lexeme::Interned	1	public-signature: named by the signature of `Lexeme::orth` and `Lexeme::lower` (+4 more); rustc private_interfaces rejects pub(crate)
+ot-spacy::lexeme::Lexeme	1	public-signature: named by the signature of `lexeme::Vocab::lexeme` and `Vocab::lexeme`; rustc private_interfaces rejects pub(crate)
+ot-spacy::package::ComponentFiles	1	public-signature: named by the signature of `Package::component`; rustc private_interfaces rejects pub(crate)
+ot-spacy::package::FileCheck	1	public-signature: named by the signature of `Package::verify_all`; rustc private_interfaces rejects pub(crate)
+ot-spacy::package::Meta	1	public-signature: named by the signature of `Package::meta`; rustc private_interfaces rejects pub(crate)
+ot-spacy::package::SpecialToken	1	public-signature: named by the signature of `TokenizerData::exceptions`; rustc private_interfaces rejects pub(crate)
+ot-spacy::package::TokenizerData	1	public-signature: named by the signature of `Package::tokenizer_data`; rustc private_interfaces rejects pub(crate)
+ot-spacy::strings::StringStore	1	public-signature: named by the signature of `Package::strings`; rustc private_interfaces rejects pub(crate)
+ot-spacy::strings::StringStore::is_empty	1	lint-required: clippy::len_without_is_empty requires a pub is_empty beside the pub len other crates call
+ot-spacy::tokenizer::Token	1	public-signature: named by the signature of `token_row` and `pipeline_token_row` (+1 more); rustc private_interfaces rejects pub(crate)

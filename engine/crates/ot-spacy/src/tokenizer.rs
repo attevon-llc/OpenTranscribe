@@ -50,7 +50,7 @@ pub struct Token {
 
 impl Token {
     /// The token's NORM id (`Token.get_struct_attr(NORM)`, `token.pxd:41-45`).
-    pub fn norm(&self) -> u64 {
+    pub(crate) fn norm(&self) -> u64 {
         self.norm_override
             .as_ref()
             .map_or(self.lex.norm.id, |(id, _)| *id)
@@ -64,7 +64,7 @@ impl Token {
     }
 
     /// The value `Doc.to_array` gives for `attr`.
-    pub fn attr(&self, attr: Attr) -> u64 {
+    pub(crate) fn attr(&self, attr: Attr) -> u64 {
         match attr {
             Attr::Orth => self.lex.orth.id,
             Attr::Lower => self.lex.lower.id,

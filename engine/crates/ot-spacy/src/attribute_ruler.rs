@@ -26,14 +26,14 @@ use crate::morphology;
 use crate::tokenizer::Doc;
 
 /// The universal POS names (`spacy/parts_of_speech.pyx`, `IDS` without the empty `NO_TAG`).
-pub const UNIVERSAL_POS: [&str; 20] = [
+pub(crate) const UNIVERSAL_POS: [&str; 20] = [
     "ADJ", "ADP", "ADV", "AUX", "CONJ", "CCONJ", "DET", "INTJ", "NOUN", "NUM", "PART", "PRON",
     "PROPN", "PUNCT", "SCONJ", "SYM", "VERB", "X", "EOL", "SPACE",
 ];
 
 /// The attributes one rule sets.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct RuleAttrs {
+pub(crate) struct RuleAttrs {
     /// `TAG`.
     pub tag: Option<String>,
     /// `POS` (a universal POS name).
@@ -101,7 +101,7 @@ impl RuleAttrs {
 
 /// One rule: alternative patterns, the attributes to set, and which matched token gets them.
 #[derive(Debug)]
-pub struct Rule {
+pub(crate) struct Rule {
     patterns: Vec<Pattern>,
     /// What the rule sets.
     pub attrs: RuleAttrs,
@@ -156,18 +156,13 @@ impl AttributeRuler {
         Ok(Self { rules })
     }
 
-    /// The rules, in file order.
-    pub fn rules(&self) -> &[Rule] {
-        &self.rules
-    }
-
     /// Run the ruler on one document whose tags and parse are in `tokens`.
     ///
     /// # Errors
     ///
     /// [`Error::Pattern`] when a rule's index falls outside its match (spaCy's E1001), and
     /// [`Error::Regex`] when a `REGEX` hits its backtracking limit.
-    pub fn apply(&self, doc: &Doc, tokens: &mut [Annotation]) -> Result<(), Error> {
+    pub(crate) fn apply(&self, doc: &Doc, tokens: &mut [Annotation]) -> Result<(), Error> {
         let views: Vec<TokenView<'_>> = doc
             .tokens
             .iter()

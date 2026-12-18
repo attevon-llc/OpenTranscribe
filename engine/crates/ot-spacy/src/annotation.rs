@@ -9,7 +9,7 @@ pub struct Annotation {
     /// `Token.pos_` (`""` when unset).
     pub pos: String,
     /// The morphological analysis key string (normalized, `_` for the empty analysis); `None`
-    /// when never set (`Token.has_morph()` is false). See [`crate::morphology::display`].
+    /// when never set (`Token.has_morph()` is false). See `crate::morphology::display`.
     pub morph: Option<String>,
     /// `Token.lemma_`; `None` until the attribute ruler or the lemmatizer sets it.
     pub lemma: Option<String>,
@@ -23,7 +23,7 @@ pub struct Annotation {
 
 impl Annotation {
     /// `str(token.morph)`.
-    pub fn morph_str(&self) -> &str {
+    pub(crate) fn morph_str(&self) -> &str {
         crate::morphology::display(self.morph.as_deref())
     }
 

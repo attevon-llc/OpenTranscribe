@@ -151,17 +151,3 @@ def validate_provenance(payload: Any) -> None:
                 raise ProvenanceError(f"char_range provenance needs an int {key}")
         if payload["char_end"] < payload["char_start"]:
             raise ProvenanceError("char_range end precedes start")
-
-
-def provenance_timespan(payload: Provenance) -> tuple[float, float] | None:
-    """Return ``(start_time, end_time)`` for time-addressable provenance, else ``None``.
-
-    Stage 4's citation builder calls this instead of reading ``start_time`` directly:
-    a document digest has no timestamp, and ``None`` is the signal to emit a file-level
-    citation rather than a deep link to ``0:00`` (addendum G7).
-    """
-    if payload.get("kind") != KIND_SEGMENT_IDS:
-        return None
-    if "start_time" not in payload or "end_time" not in payload:
-        return None
-    return float(payload["start_time"]), float(payload["end_time"])

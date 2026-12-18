@@ -131,7 +131,7 @@ tinfoil · custom (`claude` is a deprecated alias for `anthropic`).
   False for Bedrock and `aws_region` / `has_aws_credentials` are the only things a response
   sees). `services/bedrock_settings.py` is the ONLY place that decides a Bedrock region and
   builds boto3 client kwargs (`resolve_region`, `client_kwargs`, `merge_stored`, `scrub`,
-  `describe_failure`); `LLMService.credentials_from_row` is the one decryption point and puts the
+  `classify_failure`); `LLMService.credentials_from_row` is the one decryption point and puts the
   result on `LLMConfig.bedrock` (`BedrockConnection`, secrets excluded from repr). Blank
   credentials mean the server's boto3 chain and `settings.BEDROCK_REGION` (which `Settings`
   already folded from `AWS_REGION` / `AWS_DEFAULT_REGION`); the environment-selected system

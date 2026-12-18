@@ -404,3 +404,73 @@ class LLMProvider(enum.StrEnum):
     CUSTOM = "custom"
     # Legacy - kept for backward compatibility with existing database records
     CLAUDE = "claude"  # Deprecated: use ANTHROPIC instead
+
+
+class NotificationType(enum.StrEnum):
+    """The ``type`` of a websocket notification frame: the single source of the backend's set.
+
+    ``frontend/src/lib/notifications/types.ts`` (``NOTIFICATION_TYPES``) and
+    ``lib/websocket/frameRouting.ts`` (``FRAME_ROUTES``) must name every member
+    (``tests/unit/test_notification_types_reach_the_frontend.py``). The sections of the old
+    ``NOTIFICATION_TYPE_*`` constants (search reindex, embedding migration, clustering,
+    sharing, trash, auto-label, redaction) are kept as the order here.
+    """
+
+    REINDEX_PROGRESS = "reindex_progress"
+    REINDEX_COMPLETE = "reindex_complete"
+    MIGRATION_COMPLETE = "migration_complete"
+    MIGRATION_FINALIZED = "migration_finalized"
+    CLUSTERING_PROGRESS = "clustering_progress"
+    CLUSTERING_COMPLETE = "clustering_complete"
+    CLUSTERING_FILE_COMPLETE = "clustering_file_complete"
+    ATTRIBUTE_MIGRATION_PROGRESS = "attribute_migration_progress"
+    ATTRIBUTE_MIGRATION_COMPLETE = "attribute_migration_complete"
+    DATA_INTEGRITY_PROGRESS = "data_integrity_progress"
+    DATA_INTEGRITY_COMPLETE = "data_integrity_complete"
+    POST_PROCESSING_STATUS = "post_processing_status"
+    COLLECTION_SHARED = "collection_shared"
+    COLLECTION_SHARE_REVOKED = "collection_share_revoked"
+    COLLECTION_SHARE_UPDATED = "collection_share_updated"
+    COLLECTION_ACCESS_CHANGED = "collection_access_changed"
+    GROUP_MEMBER_ADDED = "group_member_added"
+    GROUP_MEMBER_REMOVED = "group_member_removed"
+    FILE_TRASHED = "file_trashed"
+    FILE_RESTORED = "file_restored"
+    AUTO_LABEL_STATUS = "auto_label_status"
+    REDACTION_STATUS = "redaction_status"
+
+
+class TaskStatus(enum.StrEnum):
+    """The lifecycle word of a ``Task`` row, on the wire as ``Task.status``."""
+
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    #: A terminal, non-error outcome: the task ran but deliberately did no real work (an
+    #: idempotency guard found the result already present, or a duplicate dispatch was caught
+    #: mid-flight). Distinct from COMPLETED so the Tasks UI can tell "did the work" apart from
+    #: "correctly decided not to" (issue #622).
+    SKIPPED = "skipped"
+    #: Parked because the engine role the task needs could not serve after its bounded retries;
+    #: ``system.health_check`` re-queues it when the role reports ready. Not active: the
+    #: re-driven run opens a new row.
+    WAITING = "waiting"
+
+
+class UserErrorReason(enum.StrEnum):
+    """User-facing error reasons for classification (the wire ``error_reason``)."""
+
+    FILE_QUALITY = "file_quality"
+    NO_AUDIO_TRACK = "no_audio_track"
+    EMPTY_FILE = "empty_file"
+    NO_SPEECH = "no_speech"
+    FORMAT_ISSUE = "format_issue"
+    PROCESSING_ERROR = "processing_error"
+    INTERRUPTED = "interrupted"
+    NETWORK_ERROR = "network_error"
+    PERMISSION_ERROR = "permission_error"
+    DIARIZATION_NOT_CONFIGURED = "diarization_not_configured"
+    PIPELINE_NOT_RUNNABLE = "pipeline_not_runnable"
+    LIVE_RECORDING_FAILED = "live_recording_failed"
+    UNCLASSIFIED = "unclassified"

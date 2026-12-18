@@ -11,10 +11,8 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
-from typing import Any
 
 from app.core.config import settings as env_settings
-from app.core.env import is_truthy
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -107,53 +105,40 @@ class OIDCConfig:
 
         auth = get_auth_settings(db)
 
-        def _get(key: str, default: Any) -> Any:
-            val = auth.get(key)
-            return val if val is not None else default
-
-        def _get_bool(key: str, default: bool) -> bool:
-            val = auth.get(key)
-            if val is None:
-                return default
-            if isinstance(val, bool):
-                return val
-            if isinstance(val, str):
-                return is_truthy(val)
-            return bool(val)
-
-        def _get_int(key: str, default: int) -> int:
-            val = auth.get(key)
-            if val is None:
-                return default
-            try:
-                return int(val)
-            except (ValueError, TypeError):
-                return default
-
         return cls(
-            enabled=_get_bool("oidc_enabled", env_settings.OIDC_ENABLED),
-            server_url=str(_get("oidc_server_url", env_settings.OIDC_SERVER_URL) or ""),
-            internal_url=str(_get("oidc_internal_url", env_settings.OIDC_INTERNAL_URL) or ""),
-            realm=str(_get("oidc_realm", env_settings.OIDC_REALM) or "opentranscribe"),
-            client_id=str(_get("oidc_client_id", env_settings.OIDC_CLIENT_ID) or ""),
-            client_secret=str(_get("oidc_client_secret", env_settings.OIDC_CLIENT_SECRET) or ""),
-            callback_url=str(_get("oidc_callback_url", env_settings.OIDC_CALLBACK_URL) or ""),
-            admin_role=str(_get("oidc_admin_role", env_settings.OIDC_ADMIN_ROLE) or "admin"),
-            timeout=_get_int("oidc_timeout", env_settings.OIDC_TIMEOUT),
-            use_pkce=_get_bool("oidc_use_pkce", env_settings.OIDC_USE_PKCE),
-            verify_issuer=_get_bool("oidc_verify_issuer", env_settings.OIDC_VERIFY_ISSUER),
-            verify_audience=_get_bool("oidc_verify_audience", env_settings.OIDC_VERIFY_AUDIENCE),
-            audience=str(_get("oidc_audience", env_settings.OIDC_AUDIENCE) or ""),
-            discovery_url=str(_get("oidc_discovery_url", env_settings.OIDC_DISCOVERY_URL) or ""),
-            issuer=str(_get("oidc_issuer", env_settings.OIDC_ISSUER) or ""),
+            enabled=auth.get_bool("oidc_enabled", env_settings.OIDC_ENABLED),
+            server_url=str(auth.get("oidc_server_url", env_settings.OIDC_SERVER_URL) or ""),
+            internal_url=str(auth.get("oidc_internal_url", env_settings.OIDC_INTERNAL_URL) or ""),
+            realm=str(auth.get("oidc_realm", env_settings.OIDC_REALM) or "opentranscribe"),
+            client_id=str(auth.get("oidc_client_id", env_settings.OIDC_CLIENT_ID) or ""),
+            client_secret=str(
+                auth.get("oidc_client_secret", env_settings.OIDC_CLIENT_SECRET) or ""
+            ),
+            callback_url=str(auth.get("oidc_callback_url", env_settings.OIDC_CALLBACK_URL) or ""),
+            admin_role=str(auth.get("oidc_admin_role", env_settings.OIDC_ADMIN_ROLE) or "admin"),
+            timeout=auth.get_int("oidc_timeout", env_settings.OIDC_TIMEOUT),
+            use_pkce=auth.get_bool("oidc_use_pkce", env_settings.OIDC_USE_PKCE),
+            verify_issuer=auth.get_bool("oidc_verify_issuer", env_settings.OIDC_VERIFY_ISSUER),
+            verify_audience=auth.get_bool(
+                "oidc_verify_audience", env_settings.OIDC_VERIFY_AUDIENCE
+            ),
+            audience=str(auth.get("oidc_audience", env_settings.OIDC_AUDIENCE) or ""),
+            discovery_url=str(
+                auth.get("oidc_discovery_url", env_settings.OIDC_DISCOVERY_URL) or ""
+            ),
+            issuer=str(auth.get("oidc_issuer", env_settings.OIDC_ISSUER) or ""),
             roles_claim=str(
-                _get("oidc_roles_claim", env_settings.OIDC_ROLES_CLAIM or DEFAULT_ROLES_CLAIM)
+                auth.get("oidc_roles_claim", env_settings.OIDC_ROLES_CLAIM or DEFAULT_ROLES_CLAIM)
                 or DEFAULT_ROLES_CLAIM
             ),
             scopes=str(
-                _get("oidc_scopes", env_settings.OIDC_SCOPES or DEFAULT_OIDC_SCOPES)
+                auth.get("oidc_scopes", env_settings.OIDC_SCOPES or DEFAULT_OIDC_SCOPES)
                 or DEFAULT_OIDC_SCOPES
             ),
-            allowed_groups=str(_get("oidc_allowed_groups", env_settings.OIDC_ALLOWED_GROUPS) or ""),
-            blocked_groups=str(_get("oidc_blocked_groups", env_settings.OIDC_BLOCKED_GROUPS) or ""),
+            allowed_groups=str(
+                auth.get("oidc_allowed_groups", env_settings.OIDC_ALLOWED_GROUPS) or ""
+            ),
+            blocked_groups=str(
+                auth.get("oidc_blocked_groups", env_settings.OIDC_BLOCKED_GROUPS) or ""
+            ),
         )

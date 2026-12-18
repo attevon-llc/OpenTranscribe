@@ -6,7 +6,7 @@ into something else first: before lane A, a pool timeout during the revocation l
 answered **401** (the caller signed out for a busy database), and the optional-auth path
 answered the caller as **anonymous**.
 
-This scans ``backend/app/api``, ``backend/app/auth`` and ``SCANNED_MODULES`` for ``except`` clauses broad enough
+This scans ``backend/app/api``, ``backend/app/auth`` and ``backend/app/services/auth`` for ``except`` clauses broad enough
 to catch an overload (bare, ``Exception``, ``BaseException``, ``SQLAlchemyError``,
 ``OperationalError``, ``DBAPIError``) around code that uses a session, and requires each
 to do one of:
@@ -32,14 +32,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 BACKEND = Path(__file__).resolve().parents[2]
-SCANNED = ("app/api", "app/auth")
-#: Request-path modules that lived in ``app/auth`` until the domain re-layout moved them;
-#: they stay in the scan (the rest of ``app/services/auth`` was never part of it).
-SCANNED_MODULES = (
-    "app/services/auth/email_verification.py",
-    "app/services/auth/invitations.py",
-    "app/services/auth/password_reset.py",
-)
+SCANNED = ("app/api", "app/auth", "app/services/auth")
 ALLOWLIST = Path(__file__).with_name("overload_swallow_allowlist.txt")
 
 _BROAD = {"Exception", "BaseException", "SQLAlchemyError", "OperationalError", "DBAPIError"}
@@ -163,7 +156,7 @@ def scan_tree() -> list[Finding]:
 def scanned_files() -> list[Path]:
     """Every module the scan reads; a named module that is gone fails here, not silently."""
     files = [f for directory in SCANNED for f in sorted((BACKEND / directory).rglob("*.py"))]
-    files += [BACKEND / module for module in SCANNED_MODULES]
+    assert files, "the scan found no modules: a moved package emptied it"
     missing = [f.as_posix() for f in files if not f.is_file()]
     assert missing == [], f"scanned modules that no longer exist: {missing}"
     return files

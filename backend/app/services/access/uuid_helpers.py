@@ -111,27 +111,6 @@ def get_by_uuid_optional[T: UuidKeyed](
     return db.query(model).filter_by(uuid=uuid).first()
 
 
-def uuid_to_id[T: UuidKeyed](db: Session, model: type[T], uuid: UUID | str) -> int:
-    """
-    Convert UUID to internal integer ID.
-
-    Useful for constructing queries with foreign keys.
-
-    Args:
-        db: Database session
-        model: SQLAlchemy model class
-        uuid: UUID to look up
-
-    Returns:
-        Integer ID
-
-    Raises:
-        DomainError: 404 if not found
-    """
-    instance = get_by_uuid(db, model, uuid)
-    return int(instance.id)
-
-
 def validate_uuids(uuids: list[str]) -> list[UUID]:
     """
     Validate and convert list of UUID strings.

@@ -452,9 +452,6 @@ def test_another_providers_speaker_detection_calls_the_vendor_outside_the_sessio
         def supports_diarization(self) -> bool:
             return self._speaker is not None
 
-        def supports_vocabulary(self) -> bool:
-            return False
-
         def supports_translation(self) -> bool:
             return False
 

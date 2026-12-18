@@ -257,6 +257,7 @@ def min_retention_override_days() -> int | None:
     """
     try:
         return _min_retention_resolver()
+    # Fails open by design: a failing seam leaves the global cleanup window, which keeps data longer, never shorter.
     except Exception:
         logger.exception("min-retention resolver failed; not widening cleanup window")
         return None
@@ -287,6 +288,7 @@ def resolve_upload_limits(organization_id: int | None) -> TenantUploadLimits | N
     """
     try:
         return _upload_limits_resolver(organization_id)
+    # Fails to the global upload ceiling: the cloud seam is optional and its failure must not block uploads.
     except Exception:
         logger.exception("upload-limits resolver failed; falling back to global ceiling")
         return None
@@ -328,6 +330,7 @@ def resolve_chat_limits(organization_id: int | None) -> TenantChatLimits | None:
     """
     try:
         return _chat_limits_resolver(organization_id)
+    # Fails to the global chat settings: more permissive, so the cloud edition enforces limits in its before-message hook.
     except Exception:
         logger.exception("chat-limits resolver failed; falling back to global settings")
         return None
@@ -346,6 +349,7 @@ def resolve_allowed_models(organization_id: int | None) -> set[str] | None:
     """
     try:
         return _allowed_models_resolver(organization_id)
+    # Fails open by owner choice: no model restriction when the resolver breaks (the OSS default resolver never raises).
     except Exception:
         logger.exception("allowed-models resolver failed; allowing any model")
         return None

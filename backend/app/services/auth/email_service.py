@@ -41,6 +41,7 @@ from app.core.config import settings
 from app.core.constants.auth import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.core.constants.auth import DEFAULT_AUTH_EMAIL_CONFIG_UUID
 from app.core.constants.auth import DEFAULT_FRONTEND_URL
+from app.core.db_overload import OVERLOAD_EXCEPTION_CLASSES
 from app.core.exceptions import EmailDeliveryError
 from app.core.exceptions import EmailTransientError
 from app.services.watch_sources import watch_email_service
@@ -372,8 +373,8 @@ class EmailService:
     def _designated_config(self) -> EmailNotificationConfig | None:
         """Resolve the designated auth-mail config, or ``None`` for env SMTP.
 
-        Never raises: a database hiccup degrades to the env transport rather than
-        taking down a login-adjacent request.
+        A database error degrades to the env transport rather than taking down a
+        login-adjacent request; a database overload propagates (answered 503).
         """
         factory = self._session_factory
         if factory is None:
@@ -384,6 +385,10 @@ class EmailService:
         try:
             db = factory()
             return load_auth_mail_config(db)
+        except OVERLOAD_EXCEPTION_CLASSES:
+            # Falling back to the env transport would send from the wrong sender; a busy
+            # database is answered 503 and retried instead.
+            raise
         except Exception as exc:  # degrade to env SMTP, never fail the caller
             logger.warning(
                 "Could not resolve the designated auth mail config: %s", exc, exc_info=True

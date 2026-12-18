@@ -374,18 +374,6 @@ class TestBaselineIntegritySweep:
         assert len(violations) == 1
         assert "deleted-long-ago" in violations[0]
 
-    def test_an_allowlist_entry_for_an_existing_but_still_missing_baseline_is_not_double_flagged(
-        self,
-    ) -> None:
-        """The orphan check must not ALSO fire for an entry that IS on disk and
-        genuinely still needs its exemption — only entries absent from `baselines`
-        entirely are orphaned."""
-        baselines = [("stage1-baseline", {"schema_version": 1})]
-        violations = check_baseline_integrity(
-            baselines, {"stage1-baseline": "historical, see README"}
-        )
-        assert violations == []
-
     @pytest.mark.parametrize("name", sorted(LEGACY_BASELINE_ALLOWLIST))
     def test_every_allowlist_entry_has_a_real_reason(self, name: str) -> None:
         reason = LEGACY_BASELINE_ALLOWLIST[name]

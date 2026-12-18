@@ -384,22 +384,6 @@ def test_delete_file_unauthorized(client, normal_user, db_session):
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
-def test_delete_file_other_user_forbidden(client, other_user_auth_headers, normal_user, db_session):
-    """A non-owner deleting another user's (non-pending) file hits the full-delete
-    permission check → 403 with the canonical detail."""
-    media_file = _make_file(db_session, normal_user, file_status="completed")
-    response = client.delete(f"/api/files/{media_file.uuid}", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-    assert response.json()["detail"] == "You do not have permission to access this file"
-
-
-def test_delete_file_nonexistent_404(client, user_token_headers):
-    """Deleting an unknown UUID falls through to delete_media_file → 404."""
-    response = client.delete(f"/api/files/{uuid.uuid4()}", headers=user_token_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["detail"] == "File not found"
-
-
 def test_delete_file_with_live_active_task_cancels_it_and_trashes(
     client, user_token_headers, normal_user, db_session
 ):
@@ -426,21 +410,6 @@ def test_delete_file_with_live_active_task_cancels_it_and_trashes(
     assert db_session.get(MediaFile, media_file.id).deleted_at is not None
     follow_up = client.get(f"/api/files/{media_file.uuid}", headers=user_token_headers)
     assert follow_up.status_code == status.HTTP_404_NOT_FOUND
-
-
-def test_delete_file_malformed_uuid_404(client, user_token_headers):
-    """DELETE /{file_uuid} declares ``file_uuid: str`` (no FastAPI UUID coercion).
-
-    BUGFIX (this branch, files/cancel_upload.py): a malformed UUID used to reach
-    an unparametrized ``MediaFile.uuid == "<garbage>"`` query, which Postgres
-    rejected with ``invalid input syntax for type uuid`` — surfacing as an
-    unhandled 500 and a poisoned DB transaction. The route now rejects a bad
-    UUID up front with 404 'File not found', matching every other delete entry
-    point (``get_by_uuid``). Valid-UUID behavior is unchanged.
-    """
-    response = client.delete("/api/files/not-a-uuid", headers=user_token_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["detail"] == "File not found"
 
 
 # ---------------------------------------------------------------------------

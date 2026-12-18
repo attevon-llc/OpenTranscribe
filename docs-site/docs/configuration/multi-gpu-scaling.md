@@ -1,6 +1,6 @@
 ---
 title: "Multi-GPU Scaling (`--gpu-scale`)"
-description: Run one engine per GPU with --gpu-scale: the cards, the queue worker and the admission limits
+description: "Run one engine per GPU with --gpu-scale: the cards, the queue worker and the admission limits"
 ---
 
 Transcription, speaker detection and live sessions run in the engine (`ot-engine`), not in the

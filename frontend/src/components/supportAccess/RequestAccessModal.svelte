@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import GrantTargetFields, { type TargetChoice } from './GrantTargetFields.svelte';
   import {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { formatCompactDuration } from '$lib/utils/formatting';
   import {
     JOB_STEP_KEYS,

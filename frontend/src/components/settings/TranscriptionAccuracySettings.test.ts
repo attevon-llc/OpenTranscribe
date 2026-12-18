@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 vi.mock('$lib/api/asrSettings', () => ({
   ASRSettingsApi: {
     getStatus: vi.fn().mockResolvedValue({}),
@@ -22,7 +24,7 @@ vi.mock('$lib/api/transcriptionSettings', async (importOriginal) => {
 });
 
 import TranscriptionAccuracySettings from './TranscriptionAccuracySettings.svelte';
-import { resetCapabilities } from '$stores/capabilities';
+import { resetCapabilities } from '$stores/app/capabilities';
 
 const SETTINGS = {
   garbage_cleanup_enabled: true,

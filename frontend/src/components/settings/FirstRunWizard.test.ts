@@ -4,17 +4,19 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return { user: svelteStore.readable({ role: 'super_admin' }) };
 });
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import FirstRunWizard from './FirstRunWizard.svelte';
-import { settingsModalStore } from '$stores/settingsModalStore';
+import { settingsModalStore } from '$stores/settings/settingsModalStore';
 
 const baseStatus = {
   completed_at: null,
@@ -364,7 +366,7 @@ describe('FirstRunWizard terms step', () => {
   it('stays on the terms step and toasts when the acknowledgment fails', async () => {
     legalStatus();
     mockAxios.post.mockRejectedValue(new Error('boom'));
-    const { toastStore } = await import('$stores/toast');
+    const { toastStore } = await import('$stores/app/toast');
     render(FirstRunWizard);
 
     await fireEvent.click(await screen.findByTestId('terms-checkbox'));

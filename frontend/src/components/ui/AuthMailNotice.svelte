@@ -32,7 +32,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import Banner from '$components/ui/Banner.svelte';
   import { AuthConfigApi, type AuthMailDesignation, type AuthMailReadiness } from '$lib/api/authConfig';
 

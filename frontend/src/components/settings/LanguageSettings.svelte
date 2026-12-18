@@ -1,7 +1,7 @@
 <script lang="ts">
   import FormField from '$components/ui/FormField.svelte';
-  import { locale, SUPPORTED_LANGUAGES, t } from "$stores/locale";
-  import { toastStore } from "$stores/toast";
+  import { locale, SUPPORTED_LANGUAGES, t } from "$stores/app/locale";
+  import { toastStore } from "$stores/app/toast";
   import { isMachineTranslated } from "$lib/i18n/languages";
 
   // The <select> renders the store directly rather than mirroring it into a

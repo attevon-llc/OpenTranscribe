@@ -10,7 +10,7 @@
    * controls, over the picture.
    */
   import { CAPTION_SIZES, CAPTION_SCALE, captionSize, isCaptionSize, setCaptionSize } from '$lib/player/captionSize';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let audio = false;
   /** Unique id of the trigger button; the menu ids derive from it. */

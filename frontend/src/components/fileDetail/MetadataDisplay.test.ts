@@ -9,11 +9,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { MediaFileDetail } from '$lib/types/media';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 
-vi.mock('$stores/auth', () => ({
+vi.mock('$stores/auth/auth', () => ({
   authStore: {
     subscribe: (run: (value: unknown) => void) => {
       run({ user: { email: 'admin@example.com' } });
@@ -25,7 +25,7 @@ vi.mock('$stores/auth', () => ({
 vi.mock('$lib/axios', () => ({ default: { put: vi.fn() } }));
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
 const clipboard = vi.hoisted(() => ({ copied: [] as string[] }));
 vi.mock('$lib/utils/clipboard', () => ({
   copyToClipboard: async (text: string, onSuccess?: () => void) => {

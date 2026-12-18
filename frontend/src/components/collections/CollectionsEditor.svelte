@@ -2,8 +2,8 @@
   import { createEventDispatcher, onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
   import { CollectionsApi } from '$lib/api/collections';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage, getErrorStatus, getErrorCode } from '$lib/utils/apiError';
   import { reportHoldRefusal } from '$lib/legalHold/refusal';
   import AISuggestionsDropdown from '$components/tags/AISuggestionsDropdown.svelte';

@@ -5,7 +5,7 @@
   The server says so with `recording.assembling`; the note disappears once the recording exists.
 -->
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import Banner from '$components/ui/Banner.svelte';
   import type { LiveRecordingState } from '$lib/api/live';
 

@@ -22,20 +22,22 @@ const mockAxios = vi.hoisted(() => ({
 }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   return { user: writable<{ uuid: string; role: string } | null>(null) };
 });
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 
 import UserManagementTable from './UserManagementTable.svelte';
-import { user as mockUser } from '$stores/auth';
-import { toastStore } from '$stores/toast';
+import { user as mockUser } from '$stores/auth/auth';
+import { toastStore } from '$stores/app/toast';
 
 function setCurrentUser(uuid: string, role: 'admin' | 'super_admin') {
   (mockUser as unknown as { set: (v: { uuid: string; role: string }) => void }).set({ uuid, role });

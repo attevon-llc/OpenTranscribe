@@ -6,7 +6,7 @@
    */
   import BaseModal from '$components/ui/BaseModal.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { singleKeyShortcuts, setSingleKeyShortcuts } from '$lib/player/shortcutPrefs';
   import { shortcutRows } from '$lib/player/shortcutList';
 

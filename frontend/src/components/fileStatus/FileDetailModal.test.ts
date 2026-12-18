@@ -15,7 +15,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import FileDetailModal from './FileDetailModal.svelte';
 

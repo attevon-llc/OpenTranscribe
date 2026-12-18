@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import type { SpeakerCluster } from '$lib/types/speakerCluster';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import GenderBadge from './GenderBadge.svelte';
 
   export let cluster: SpeakerCluster;

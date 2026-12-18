@@ -36,7 +36,7 @@ vi.mock('$lib/transcriptCore/followScroll', () => ({
   },
 }));
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 

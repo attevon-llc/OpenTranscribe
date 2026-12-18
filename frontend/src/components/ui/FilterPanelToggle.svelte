@@ -4,7 +4,7 @@
    * the gallery and Transcript Search so the two can never drift apart again
    * (issue #1197). One glyph and one `rotate()` keeps it RTL-correct.
    */
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let expanded: boolean;
 

@@ -1,4 +1,9 @@
-import { SEARCH_SOURCES, searchStore, type SearchSource, type SearchState } from '$stores/search';
+import {
+  SEARCH_SOURCES,
+  searchStore,
+  type SearchSource,
+  type SearchState,
+} from '$stores/search/search';
 
 /** The slice of the search store that shapes a request. */
 type RequestState = Pick<

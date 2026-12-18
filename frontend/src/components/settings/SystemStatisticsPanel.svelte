@@ -16,7 +16,7 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { taskStatusIcon } from '$lib/ui/menuIcons';
   import { createEventDispatcher } from 'svelte';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import { diarEngineLabel } from '$lib/i18n/backendLabels';
   import Spinner from '$components/ui/Spinner.svelte';
   import Badge from '$components/ui/Badge.svelte';

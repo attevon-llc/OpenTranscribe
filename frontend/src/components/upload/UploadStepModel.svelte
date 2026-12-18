@@ -2,7 +2,7 @@
   import './upload-shared.css';
   import Toggle from '$components/ui/Toggle.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import PerFileModelSelect from '$components/reprocess/PerFileModelSelect.svelte';
 
   export let selectedWhisperModel: string | null = null;

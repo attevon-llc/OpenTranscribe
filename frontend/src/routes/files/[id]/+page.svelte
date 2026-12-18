@@ -5,7 +5,7 @@
   import type { Tag } from '$lib/types/tag';
   import { guardUnsavedChanges } from '$lib/navigation/unsavedChangesGuard';
   import axiosInstance from '$lib/axios';
-  import { websocketStore, type Notification } from '$stores/websocket';
+  import { websocketStore, type Notification } from '$stores/websocket/websocket';
   import { handleFileNotification } from '$lib/fileDetail/notificationHandler';
   import { isForFile, latestNotificationForFile, notificationSignature } from '$lib/fileDetail/notificationSelect';
   import { createPageTimers } from '$lib/fileDetail/pageTimers';
@@ -52,8 +52,8 @@
   import CommentSection from '$components/comments/CommentSection.svelte';
   import CollectionsSection from '$components/collections/CollectionsSection.svelte';
   import SelectiveReprocessModal from '$components/reprocess/SelectiveReprocessModal.svelte';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
   import FileSummary from '$components/fileDetail/FileSummary.svelte';
   import TranscriptViewModal from '$components/transcript/TranscriptViewModal.svelte';
@@ -66,10 +66,10 @@
   import MediaPreparingNotice from '$components/fileDetail/MediaPreparingNotice.svelte';
   import RedactionPendingPanel from '$components/fileDetail/RedactionPendingPanel.svelte';
   import SpeakerProfileConfirmModal from '$components/fileDetail/SpeakerProfileConfirmModal.svelte';
-  import { isLLMAvailable, isLLMSettingsUnavailable } from '$stores/llmStatus';
-  import { transcriptStore } from '$stores/transcriptStore';
-  import { downloadStore } from '$stores/downloads';
-  import { supportSessionGate } from '$stores/supportSession';
+  import { isLLMAvailable, isLLMSettingsUnavailable } from '$stores/app/llmStatus';
+  import { transcriptStore } from '$stores/transcript/transcriptStore';
+  import { downloadStore } from '$stores/export/downloads';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import type { TagSuggestion, CollectionSuggestion } from '$lib/api/suggestions';
   import type { TransportState } from '$lib/player/transport';
   import {

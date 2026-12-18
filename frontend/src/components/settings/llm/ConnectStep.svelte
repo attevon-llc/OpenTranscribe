@@ -10,7 +10,7 @@
    */
   import FormField from '$components/ui/FormField.svelte';
   import Banner from '$components/ui/Banner.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { ProviderDefaults, UserLLMSettings } from '$lib/api/llmSettings';
   import { connectFields } from '$lib/settings/llmCatalog';
   import type { LLMFormData } from '$lib/settings/llmConfigForm';

@@ -19,9 +19,9 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
-  import { user } from '$stores/auth';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
+  import { user } from '$stores/auth/auth';
   import { getErrorMessage } from '$lib/utils/apiError';
   import {
     LLMSettingsApi,

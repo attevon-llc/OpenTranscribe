@@ -24,7 +24,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import BaseModal from './BaseModal.svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 function backdrop(container: HTMLElement): HTMLElement {
   const el = container.querySelector('.modal-backdrop');

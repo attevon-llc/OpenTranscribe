@@ -3,8 +3,8 @@
   import { createEventDispatcher } from 'svelte';
   import type { Group } from '$lib/types/groups';
   import { GroupsApi } from '$lib/api/groups';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import BaseModal from '$components/ui/BaseModal.svelte';
 

@@ -13,7 +13,7 @@ vi.mock('$lib/axios', () => ({
   isRequestCancelled: () => false,
 }));
 
-vi.mock('$stores/auth', () => ({
+vi.mock('$stores/auth/auth', () => ({
   authStore: {
     subscribe: (run: (value: { user: { uuid: string; email: string } | null }) => void) => {
       run({ user: { uuid: 'user-1', email: 'me@example.com' } });
@@ -22,11 +22,11 @@ vi.mock('$stores/auth', () => ({
   },
 }));
 
-vi.mock('$stores/toast', () => ({
+vi.mock('$stores/app/toast', () => ({
   toastStore: { error: vi.fn(), success: vi.fn() },
 }));
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, opts?: Record<string, unknown>) => string) => void) => {
       run((key: string, opts?: Record<string, unknown>) =>
@@ -44,7 +44,7 @@ vi.mock('$stores/locale', () => ({
 }));
 
 import axiosInstance from '$lib/axios';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 import CommentSection from './CommentSection.svelte';
 
 const FILE = 'file-uuid-1';

@@ -3,7 +3,7 @@
   import { formatDateTime, formatElapsed } from '$lib/utils/formatting';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { QUEUE_NAME_KEYS, labelFor } from '$lib/i18n/keyMaps';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import { diarEngineLabel, modelPurposeLabel } from '$lib/i18n/backendLabels';
   import BaseModal from '$components/ui/BaseModal.svelte';
 

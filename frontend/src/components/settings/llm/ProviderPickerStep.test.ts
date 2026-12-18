@@ -8,7 +8,7 @@ import type { LocalEndpointStatus } from '$lib/api/llmSettings';
 import { CATALOG } from '$testMocks/llmCatalog';
 import { copy } from '$testMocks/llmStepper';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import ProviderPickerStep from './ProviderPickerStep.svelte';
 

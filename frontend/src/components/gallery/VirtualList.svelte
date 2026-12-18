@@ -5,7 +5,7 @@
   const speakerNames = (names: string[]) => names.map(translateSpeakerLabel).join(', ');
   import './file-list-grid.css';
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
-  import { locale, t } from '$stores/locale';
+  import { locale, t } from '$stores/app/locale';
   import {
     activateFileRow,
     prefetchOnMouseDown,

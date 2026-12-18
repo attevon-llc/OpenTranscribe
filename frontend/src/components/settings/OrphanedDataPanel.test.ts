@@ -16,11 +16,13 @@ vi.mock('$lib/api/dataIntegrity', () => ({
   removeStorageOrphans: vi.fn(),
 }));
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ code: null })
 );
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
 import {
   getSearchOrphanCounts,

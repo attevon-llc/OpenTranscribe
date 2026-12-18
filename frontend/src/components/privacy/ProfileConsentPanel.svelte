@@ -24,10 +24,10 @@
   import { PrivacyRightsApi } from '$lib/api/privacyRights';
   import { isNoticeOutdated, privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
   import { getErrorStatus } from '$lib/utils/apiError';
-  import { resetEffectivePrivacy } from '$stores/privacyPolicy';
+  import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { locale, t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
 
   export let profileUuid: string;
   export let profileName = '';

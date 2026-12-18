@@ -16,7 +16,7 @@
   import type { TimestampGranularity } from '$lib/api/asrSettings';
   import { capabilityNotes } from '$lib/settings/asrCapabilities';
   import { TIMING_KEYS } from '$lib/settings/pipelineKeys';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   /** Null hides the speakers pill (steps where it does not apply). */
   export let returnsSpeakers: boolean | null = null;

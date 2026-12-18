@@ -13,8 +13,8 @@
  * pending watchdog timer, mirroring what `TranscriptDisplay`'s `onDestroy` used to do.
  */
 import { get } from 'svelte/store';
-import { downloadStore } from '$stores/downloads';
-import { t } from '$stores/locale';
+import { downloadStore } from '$stores/export/downloads';
+import { t } from '$stores/app/locale';
 import axiosInstance from '$lib/axios';
 import { getErrorMessage } from '$lib/utils/apiError';
 

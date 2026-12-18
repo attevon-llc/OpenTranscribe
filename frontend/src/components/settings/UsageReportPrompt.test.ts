@@ -2,11 +2,11 @@ import { tick } from 'svelte';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const api = vi.hoisted(() => ({ getTelemetryStatus: vi.fn(), setTelemetryEnabled: vi.fn() }));
 vi.mock('$lib/api/telemetry', () => api);
-vi.mock('$stores/toast', () => ({ toastStore: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('$stores/app/toast', () => ({ toastStore: { success: vi.fn(), error: vi.fn() } }));
 
 import UsageReportPrompt from './UsageReportPrompt.svelte';
 

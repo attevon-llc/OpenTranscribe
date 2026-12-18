@@ -20,7 +20,7 @@
    * surfaced with a confidence score for manual verification, never presented as settled.
    */
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { DerivedFieldProvenance } from '$lib/types/media';
 
   export let label: string;

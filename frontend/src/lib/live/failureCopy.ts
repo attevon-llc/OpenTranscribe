@@ -3,7 +3,7 @@
  * there is one) for each `LiveFailure`. Presentation only; what failed is decided by the
  * store and the controller.
  */
-import type { LiveFailure } from '$stores/liveSession';
+import type { LiveFailure } from '$stores/live/liveSession';
 
 export interface FailureCopy {
   titleKey: string;

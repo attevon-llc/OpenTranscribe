@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { savedConnection } from '$testMocks/llmCatalog';
 import { copy } from '$testMocks/llmStepper';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import LLMConnectionCard from './LLMConnectionCard.svelte';
 

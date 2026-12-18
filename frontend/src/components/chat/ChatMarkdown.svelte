@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { loadChatMath, mathPending, renderChatMarkdown } from '$lib/utils/chatMarkdown';
 
   export let content = '';

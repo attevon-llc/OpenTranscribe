@@ -1,5 +1,5 @@
 /**
- * The window event `$stores/websocket` raises for the four support-access push messages
+ * The window event `$stores/websocket/websocket` raises for the four support-access push messages
  * (issue #1122), so panels can reload without importing the socket store.
  *
  * `type` is the backend WebSocket type; `data` is its payload.

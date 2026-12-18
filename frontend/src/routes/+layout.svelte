@@ -22,21 +22,21 @@
   import "$styles/utilities.css";
 
   // Import auth store
-  import { isAuthenticated, initAuth, authReady, getAuthMethods, accountLifecycle, installAccountLifecycleInterceptor, token, user } from "$stores/auth";
-  import { capabilities, isCapabilityEnabled } from "$stores/capabilities";
-  import { supportSession } from "$stores/supportSession";
+  import { isAuthenticated, initAuth, authReady, getAuthMethods, accountLifecycle, installAccountLifecycleInterceptor, token, user } from "$stores/auth/auth";
+  import { capabilities, isCapabilityEnabled } from "$stores/app/capabilities";
+  import { supportSession } from "$stores/supportAccess/supportSession";
   import { isCloudEdition } from "$lib/edition";
   import { startupRedirect } from "$lib/auth/startupRedirect";
-  import { theme } from "$stores/theme";
-  import { locale, localeReady, t } from "$stores/locale";
-  import { llmStatusStore } from "$stores/llmStatus";
-  import { networkStore } from "$stores/network";
+  import { theme } from "$stores/app/theme";
+  import { locale, localeReady, t } from "$stores/app/locale";
+  import { llmStatusStore } from "$stores/app/llmStatus";
+  import { networkStore } from "$stores/app/network";
   import { unregisterServiceWorkers } from "$lib/serviceWorkerCleanup";
   import { resetScrollLock } from '$lib/scrollLock';
   import { initMonitoring } from '$lib/monitoring';
   import { initDownloadNotifications } from '$lib/services/downloadNotifications';
   import { runStartup } from '$lib/startup';
-  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { settingsModalStore } from '$stores/settings/settingsModalStore';
   import {
     loadSettingsModal,
     loadSettingsModalShell,
@@ -46,7 +46,7 @@
 
   // Import components
   import Navbar from "$components/navbar/Navbar.svelte";
-  import { demoMode, loadDemoAttributions } from "$stores/demo";
+  import { demoMode, loadDemoAttributions } from "$stores/demo/demo";
   import NotificationsPanel from "$components/notifications/NotificationsPanel.svelte";
   import ToastContainer from "$components/ui/ToastContainer.svelte";
   import UploadManager from "$components/upload/UploadManager.svelte";
@@ -196,7 +196,7 @@
     : ["/login", ...LOCAL_CREDENTIAL_PATHS, ...TOKEN_PUBLIC_PATHS];
 
   // A lifecycle hold (`must_change_password` / expired account) confines the
-  // session to the login route, which renders the remedy. See $stores/auth.
+  // session to the login route, which renders the remedy. See $stores/auth/auth.
   $: lifecycleHold = $accountLifecycle !== null;
 
   // The onMount auth guard below only reaches its `if (isAuth) { llmStatusStore.initialize() }`

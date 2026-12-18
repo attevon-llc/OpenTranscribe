@@ -1,9 +1,9 @@
 <script lang="ts">
   import { fly } from 'svelte/transition';
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { retryWaitLabel } from '$lib/utils/formatting';
-  import type { ToastAction } from '$stores/toast';
+  import type { ToastAction } from '$stores/app/toast';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import type { MenuIconName } from '$lib/ui/menuIcons';
 

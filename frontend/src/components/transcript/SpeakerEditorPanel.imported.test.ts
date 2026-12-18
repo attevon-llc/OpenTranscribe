@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/svelte';
 
 const api = vi.hoisted(() => ({ getEffective: vi.fn() }));
 vi.mock('$lib/api/privacy', () => ({ PrivacyApi: api }));
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import SpeakerEditorPanel from './SpeakerEditorPanel.svelte';
 

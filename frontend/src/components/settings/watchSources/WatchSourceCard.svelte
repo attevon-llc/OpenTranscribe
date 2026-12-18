@@ -9,7 +9,7 @@
    */
   import { createEventDispatcher } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import {
     getSourceTypeLabel,
     type WatchSource,

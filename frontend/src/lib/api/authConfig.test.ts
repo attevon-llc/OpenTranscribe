@@ -18,7 +18,7 @@ vi.mock('$lib/axios', async () =>
   (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
 );
 import { AuthConfigApi, AUTH_CONFIG_AUDIT_MAX_LIMIT } from './authConfig';
-import { getAuthMethods, invalidateAuthMethods } from '$stores/auth';
+import { getAuthMethods, invalidateAuthMethods } from '$stores/auth/auth';
 
 beforeEach(() => {
   vi.clearAllMocks();

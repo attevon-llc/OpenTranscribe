@@ -6,8 +6,8 @@
   import { fade } from 'svelte/transition';
   import axiosInstance from '$lib/axios';
   import { PromptsApi } from '$lib/api/prompts';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
@@ -15,7 +15,7 @@
   import ShareCollectionModal from '$components/sharing/ShareCollectionModal.svelte';
   import { SharingApi } from '$lib/api/sharing';
   import { CollectionsApi } from '$lib/api/collections';
-  import { user as userStore } from '$stores/auth';
+  import { user as userStore } from '$stores/auth/auth';
   import type { SharedCollection } from '$lib/types/groups';
   import Spinner from '$components/ui/Spinner.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';

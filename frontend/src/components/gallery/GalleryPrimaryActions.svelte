@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { galleryStore, galleryState } from '$stores/gallery';
-  import { t } from '$stores/locale';
-  import { supportSessionGate } from '$stores/supportSession';
-  import { demoMode } from '$stores/demo';
+  import { galleryStore, galleryState } from '$stores/gallery/gallery';
+  import { t } from '$stores/app/locale';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
+  import { demoMode } from '$stores/demo/demo';
   import { onMount } from 'svelte';
-  import { toastStore } from '$stores/toast';
+  import { toastStore } from '$stores/app/toast';
   import { listenForImportFailures } from '$lib/gallery/galleryTriggers';
   import ImportTranscriptDialog from '$components/import/ImportTranscriptDialog.svelte';
 

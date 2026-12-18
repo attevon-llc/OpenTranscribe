@@ -4,15 +4,15 @@
   import { CollectionsApi } from '$lib/api/collections';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
 
-  import { recordingStore, recordingManager, hasActiveRecording } from '$stores/recording';
-  import { uploadsStore } from '$stores/uploads';
+  import { recordingStore, recordingManager, hasActiveRecording } from '$stores/live/recording';
+  import { uploadsStore } from '$stores/upload/uploads';
   import type { UploadTranscriptionParams } from '$lib/services/uploadService';
   import type { ConsentNoticeRef } from '$lib/services/upload/types';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
-  import { loadEffectivePrivacy } from '$stores/privacyPolicy';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
+  import { loadEffectivePrivacy } from '$stores/privacy/privacyPolicy';
   import { isCloudEdition } from '$lib/edition';
-  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
   import { usageStore, isOverLimit, showQuotaExceeded } from '$lib/cloud';
   import { get } from 'svelte/store';
 

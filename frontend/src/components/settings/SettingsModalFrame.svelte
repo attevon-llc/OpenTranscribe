@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   /** The `.settings-modal` dialog element (for hosts that query inside it). */
   export let element: HTMLElement | undefined = undefined;

@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
 );
 
@@ -21,7 +21,7 @@ const toast = vi.hoisted(() => ({
 
 vi.mock('$lib/api/admin', () => api);
 vi.mock('$lib/api/takedownNotices', () => notices);
-vi.mock('$stores/toast', () => toast);
+vi.mock('$stores/app/toast', () => toast);
 
 import QuarantineModal from './QuarantineModal.svelte';
 import type { MediaFile } from '$lib/types/media';

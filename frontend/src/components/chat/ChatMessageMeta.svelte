@@ -9,7 +9,7 @@
 <script lang="ts">
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { ChatMessage } from '$lib/types/chat';
 
   export let message: ChatMessage;

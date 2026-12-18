@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import LiveSpeakerCard from '$components/live/LiveSpeakerCard.svelte';
   import LiveSpeakerChip from '$components/live/LiveSpeakerChip.svelte';
   import { watchWideRail } from '$lib/live/railLayout';

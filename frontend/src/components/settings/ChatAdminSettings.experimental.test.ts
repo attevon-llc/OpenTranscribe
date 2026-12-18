@@ -10,7 +10,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
-import type { LLMStatusState } from '$stores/llmStatus';
+import type { LLMStatusState } from '$stores/app/llmStatus';
 import type { ChatAdminSettings as ChatAdminSettingsType } from '$lib/types/chat';
 
 vi.mock('$lib/api/chatApi', () => ({
@@ -25,18 +25,20 @@ const llmState = writable<LLMStatusState>({
   lastChecked: null,
 });
 
-vi.mock('$stores/llmStatus', () => ({
+vi.mock('$stores/app/llmStatus', () => ({
   llmStatusStore: {
     subscribe: (run: (value: LLMStatusState) => void) => llmState.subscribe(run),
     initialize: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
-vi.mock('$stores/settingsModalStore', () => ({
+vi.mock('$stores/settings/settingsModalStore', () => ({
   settingsModalStore: { setDirty: vi.fn() },
 }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
 import { getChatAdminSettings } from '$lib/api/chatApi';
 import ChatAdminSettings from './ChatAdminSettings.svelte';

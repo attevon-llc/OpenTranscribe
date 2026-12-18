@@ -10,7 +10,7 @@
   import Banner from '$components/ui/Banner.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
   import ConnectionSummary from './ConnectionSummary.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { ProviderDefaults } from '$lib/api/llmSettings';
   import { catalogEgress } from '$lib/settings/llmCatalog';
   import type { LLMFormData } from '$lib/settings/llmConfigForm';

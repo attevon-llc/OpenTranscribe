@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const api = vi.hoisted(() => ({
   getMine: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock('$lib/api/privacy', async (importOriginal) => {
 const attrs = vi.hoisted(() => ({ getSpeakerAttributeSettings: vi.fn() }));
 vi.mock('$lib/api/speakerAttributeSettings', () => attrs);
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
 
 import UserPrivacyCard from './UserPrivacyCard.svelte';
 

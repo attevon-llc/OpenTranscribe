@@ -6,7 +6,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
 vi.mock('$lib/axios', () => ({

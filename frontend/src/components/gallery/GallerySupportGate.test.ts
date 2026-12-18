@@ -9,22 +9,24 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 
 const h = vi.hoisted(() => ({ gate: null as unknown as import('svelte/store').Writable<unknown> }));
 
-vi.mock('$stores/supportSession', async () => {
+vi.mock('$stores/supportAccess/supportSession', async () => {
   const { writable } = await import('svelte/store');
   h.gate = writable({ active: false, readOnly: false });
   return { supportSessionGate: h.gate };
 });
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).keyOnlyLocale()
 );
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/chat', () => ({ chatStore: { setPendingContext: vi.fn() } }));
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
+vi.mock('$stores/chat/chat', () => ({ chatStore: { setPendingContext: vi.fn() } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   return { user: writable({ role: 'admin' }) };
 });
-vi.mock('$stores/gallery', async () => {
+vi.mock('$stores/gallery/gallery', async () => {
   const { readable, writable } = await import('svelte/store');
   const noop = () => {};
   return {
@@ -37,7 +39,7 @@ vi.mock('$stores/gallery', async () => {
 
 import GalleryPrimaryActions from './GalleryPrimaryActions.svelte';
 import GallerySelectionActions from './GallerySelectionActions.svelte';
-import { galleryState } from '$stores/gallery';
+import { galleryState } from '$stores/gallery/gallery';
 import type { Writable } from 'svelte/store';
 
 const state = galleryState as unknown as Writable<{ isSelecting: boolean }>;

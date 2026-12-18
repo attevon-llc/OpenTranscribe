@@ -16,8 +16,8 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(
 
 vi.mock('$lib/api/localModels', () => api);
 vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asr }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyColonVarsLocale()
 );
 

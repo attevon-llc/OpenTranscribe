@@ -12,7 +12,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import type { MediaFileStatus } from '$lib/types/media';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import FileStatusIndicator from './FileStatusIndicator.svelte';
 

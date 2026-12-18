@@ -13,7 +13,7 @@ import { render, fireEvent, within } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-vi.mock('$stores/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
+vi.mock('$stores/app/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
 vi.mock('$lib/prefetch', () => ({ prefetchFileDetails: vi.fn(), cancelPrefetch: vi.fn() }));
 
 import SearchResultCard from './SearchResultCard.svelte';

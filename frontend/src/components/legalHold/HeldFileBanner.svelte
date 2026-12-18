@@ -11,7 +11,7 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { HOLD_BANNER_KEYS, holdAuthorityKey, labelFor } from '$lib/i18n/keyMaps';
   import type { HoldSummary } from '$lib/types/hold';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let hold: HoldSummary | null | undefined = undefined;
 

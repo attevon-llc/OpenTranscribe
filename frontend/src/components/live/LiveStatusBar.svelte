@@ -7,13 +7,13 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import Button from '$components/ui/Button.svelte';
   import LiveLevelMeter from '$components/live/LiveLevelMeter.svelte';
   import type { LiveEngineName } from '$lib/api/live';
   import { engineLabelKey } from '$lib/live/engineChoices';
   import { formatDuration } from '$lib/utils/formatting';
-  import type { LivePhase } from '$stores/liveSession';
+  import type { LivePhase } from '$stores/live/liveSession';
 
   export let phase: LivePhase;
   /** Engine kind the session resolved to (`parakeet`...), for the connection pill. */

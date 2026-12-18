@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import type { AdminFileHit } from '$lib/api/fileSearch';
 
-vi.mock('$stores/locale', async () => {
+vi.mock('$stores/app/locale', async () => {
   const mocks = await import('$testMocks/galleryToolbarMocks');
   const { readable } = await import('svelte/store');
   return { ...mocks.englishLocale(), locale: readable('en') };

@@ -1,6 +1,6 @@
 /**
  * Issue #752: five defects in the existing upload tray (UploadManager +
- * UploadProgress). Persistence is covered in stores/uploads.persistence.test.ts.
+ * UploadProgress). Persistence is covered in stores/upload/uploads.persistence.test.ts.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
@@ -8,7 +8,7 @@ import { tick } from 'svelte';
 import fs from 'fs';
 import path from 'path';
 import UploadManager from './UploadManager.svelte';
-import { uploadsStore } from '$stores/uploads';
+import { uploadsStore } from '$stores/upload/uploads';
 import type { UploadItem, UploadEvent } from '$lib/services/uploadService';
 
 const captured = vi.hoisted(() => ({ listener: null as ((e: UploadEvent) => void) | null }));
@@ -27,7 +27,7 @@ const mockUploadService = vi.hoisted(() => ({
   reset: vi.fn(),
 }));
 vi.mock('$lib/services/uploadService', () => ({ uploadService: mockUploadService }));
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 function makeUpload(overrides: Partial<UploadItem> = {}): UploadItem {
   return {

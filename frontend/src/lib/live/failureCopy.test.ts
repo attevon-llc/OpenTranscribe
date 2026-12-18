@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { failureCopy, retryAfterSeconds } from '$lib/live/failureCopy';
-import type { LiveFailure } from '$stores/liveSession';
+import type { LiveFailure } from '$stores/live/liveSession';
 
 const busy = (reason: 'live_slots' | 'vram' | 'model_loading', retryAfterMs = 0): LiveFailure => ({
   kind: 'busy',

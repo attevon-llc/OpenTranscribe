@@ -6,7 +6,7 @@ const clipboard = vi.hoisted(() => ({
 }));
 vi.mock('$lib/utils/clipboard', () => clipboard);
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import PromptCopyButton from './PromptCopyButton.svelte';
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { GroupRole } from '$lib/types/groups';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let role: GroupRole;
 

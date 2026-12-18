@@ -26,8 +26,8 @@ const timeouts = vi.hoisted(() => ({
 timeouts.sessionLock = writable<LockState>({ phase: 'active' });
 
 vi.mock('$lib/auth/sessionTimeouts', () => timeouts);
-vi.mock('$stores/uploads', () => ({ hasActiveUploads: writable(false) }));
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/upload/uploads', () => ({ hasActiveUploads: writable(false) }));
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, vars?: Record<string, unknown>) => string) => void) => {
       run((key, vars) => (vars ? `${key} ${JSON.stringify(vars)}` : key));

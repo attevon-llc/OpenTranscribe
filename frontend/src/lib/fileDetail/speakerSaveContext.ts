@@ -3,7 +3,7 @@
  * the rendered state (#338); {@link SpeakerSaveContext} is the only way these modules touch it.
  */
 import { get } from 'svelte/store';
-import { t } from '$stores/locale';
+import { t } from '$stores/app/locale';
 import type { SegmentBearingFile } from './segmentSync';
 import type { SpeakerLoaderContext } from './speakerLoader';
 

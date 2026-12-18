@@ -12,9 +12,9 @@
   import { taskStatusIcon } from '$lib/ui/menuIcons';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount, createEventDispatcher } from 'svelte';
-  import { toastStore } from '$stores/toast';
+  import { toastStore } from '$stores/app/toast';
   import axiosInstance from '$lib/axios';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import RetrySettings from '$components/settings/RetrySettings.svelte';
   import FairShareSettings from '$components/settings/FairShareSettings.svelte';

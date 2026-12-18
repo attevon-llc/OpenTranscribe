@@ -1,10 +1,10 @@
 <script lang="ts">
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount, onDestroy } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import axiosInstance from '$lib/axios';
-  import { toastStore } from '$stores/toast';
-  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
+  import { toastStore } from '$stores/app/toast';
+  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
   import LiveProgressCard from '$components/ui/LiveProgressCard.svelte';
 
   // Bulk processing state

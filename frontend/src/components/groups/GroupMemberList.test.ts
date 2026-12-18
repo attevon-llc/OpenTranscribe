@@ -12,7 +12,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
   t: {
     subscribe: (run: (value: (key: string, vars?: Record<string, unknown>) => string) => void) => {
@@ -30,9 +30,11 @@ const mockGroupsApi = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/groups', () => ({ GroupsApi: mockGroupsApi }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   return {
     authStore: writable<{ user: { uuid: string } | null }>({ user: { uuid: 'me-uuid' } }),
@@ -42,7 +44,7 @@ vi.mock('$stores/auth', async () => {
 // Svelte 5 removed `component.$on(...)`, so dispatched events are only
 // observable through an `on:event` listener in a consumer's markup.
 import GroupMemberListTestHost from './GroupMemberListTestHost.svelte';
-import { authStore } from '$stores/auth';
+import { authStore } from '$stores/auth/auth';
 import type { GroupMember } from '$lib/types/groups';
 
 function makeMember(overrides: Partial<GroupMember> = {}): GroupMember {

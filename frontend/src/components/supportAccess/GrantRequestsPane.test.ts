@@ -3,13 +3,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 const { listRequests } = vi.hoisted(() => ({ listRequests: vi.fn() }));
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string) => string) => void) => (run((k) => k), () => {}),
   },
   locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
 }));
-vi.mock('$stores/toast', () => ({ toastStore: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('$stores/app/toast', () => ({ toastStore: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('$lib/api/supportAccess', () => ({ SupportAccessApi: { listRequests } }));
 
 import GrantRequestsPane from './GrantRequestsPane.svelte';

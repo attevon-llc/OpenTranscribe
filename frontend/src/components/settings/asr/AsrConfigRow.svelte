@@ -18,7 +18,7 @@
   import { ASRSettingsApi, type UserASRSettingsResponse } from '$lib/api/asrSettings';
   import { ASR_TEST_STATUS_KEYS } from '$lib/i18n/keyMaps';
   import type { ModelCapability } from '$lib/settings/asrCapabilities';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let config: UserASRSettingsResponse;
   /** Shared by someone else: no switch, no edit, share or delete. */

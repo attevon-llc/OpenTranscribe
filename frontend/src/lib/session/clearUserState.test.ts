@@ -17,10 +17,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { clearUserState } from '$lib/session/clearUserState';
 import { apiCache, CacheTTL } from '$lib/apiCache';
-import { capabilities } from '$stores/capabilities';
+import { capabilities } from '$stores/app/capabilities';
 import { peekSectionData, setSectionData } from '$lib/settings/sectionData';
-import { loadEffectivePrivacy } from '$stores/privacyPolicy';
-import { currentLiveSession, dispatchLive } from '$stores/liveSession';
+import { loadEffectivePrivacy } from '$stores/privacy/privacyPolicy';
+import { currentLiveSession, dispatchLive } from '$stores/live/liveSession';
 
 const privacyApi = vi.hoisted(() => ({ getEffective: vi.fn() }));
 vi.mock('$lib/api/privacy', () => ({ PrivacyApi: privacyApi }));
@@ -131,7 +131,7 @@ describe('clearUserState', () => {
   it('ends an active support-access session on logout and forgets the tab-scoped pointer', async () => {
     // A grant must not outlive the login that started it (issue #1122): the header
     // would otherwise ride the NEXT user's requests in this tab.
-    const { supportSession } = await import('$stores/supportSession');
+    const { supportSession } = await import('$stores/supportAccess/supportSession');
     const { getSupportAccessHeaders, setActiveSupportGrant } = await import(
       '$lib/supportAccess/headers'
     );

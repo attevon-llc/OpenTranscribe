@@ -19,8 +19,10 @@ const toast = vi.hoisted(() => ({
   warning: vi.fn(),
   info: vi.fn(),
 }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/app/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyWithVarsLocale()
+);
 
 import AsrTabsHost from './AsrTabsTestHost.svelte';
 

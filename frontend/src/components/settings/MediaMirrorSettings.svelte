@@ -4,8 +4,8 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { createEventDispatcher, onMount } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
-  import { toastStore } from '$stores/toast';
-  import { t, locale } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/app/locale';
   import Badge from '$components/ui/Badge.svelte';
   import Banner from '$components/ui/Banner.svelte';
   import {

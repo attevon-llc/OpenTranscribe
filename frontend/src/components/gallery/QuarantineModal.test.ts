@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ code: null, plurals: true })
 );
 
@@ -22,7 +22,9 @@ const notices = vi.hoisted(() => ({
 vi.mock('$lib/api/admin', () => api);
 vi.mock('$lib/api/takedownNotices', () => notices);
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
 import QuarantineModal from './QuarantineModal.svelte';
 import type { MediaFile } from '$lib/types/media';
@@ -106,7 +108,7 @@ describe('QuarantineModal', () => {
   });
 
   it('warns, rather than calling it a clean success, when issued links were not revoked', async () => {
-    const { toastStore } = await import('$stores/toast');
+    const { toastStore } = await import('$stores/app/toast');
     const revocation = (complete: boolean) => ({
       uuid: 'x',
       is_quarantined: true,

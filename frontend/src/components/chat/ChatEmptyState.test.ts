@@ -8,11 +8,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 vi.mock('$components/search/RetrievalQualityNotice.svelte', () => ({ default: () => {} }));
 
 import ChatEmptyState from './ChatEmptyState.svelte';
-import { capabilities } from '$stores/capabilities';
+import { capabilities } from '$stores/app/capabilities';
 
 function setUserLlmSettings(enabled: boolean) {
   capabilities.update((s) => ({

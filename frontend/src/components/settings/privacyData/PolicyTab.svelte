@@ -16,7 +16,7 @@
   import NoticeEditor from './NoticeEditor.svelte';
   import { PrivacyApi, type PrivacyPolicyAdmin } from '$lib/api/privacy';
   import { POLICY_FIELDS } from '$lib/settings/privacyPolicyFields';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   let policy: PrivacyPolicyAdmin | null = null;
   let loading = true;

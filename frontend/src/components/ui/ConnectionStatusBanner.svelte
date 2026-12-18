@@ -6,9 +6,9 @@
    * *observes* {@link connectionStatus} and tells the user when live updates are paused so a
    * silent disconnect doesn't look like a frozen app. Hidden entirely while connected.
    */
-  import { connectionStatus, websocketStore } from '$stores/websocket';
-  import { t } from '$stores/locale';
-  import { demoMode } from '$stores/demo';
+  import { connectionStatus, websocketStore } from '$stores/websocket/websocket';
+  import { t } from '$stores/app/locale';
+  import { demoMode } from '$stores/demo/demo';
 
   $: status = $connectionStatus;
   // A first connect in flight is not a lost connection; saying "Reconnecting" there

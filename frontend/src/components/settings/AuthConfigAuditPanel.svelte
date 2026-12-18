@@ -6,8 +6,8 @@
     type AuthConfigAuditResponse,
     type AuthConfigCategory,
   } from '$lib/api/authConfig';
-  import { toastStore } from '$stores/toast';
-  import { t, locale } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { formatAuditTimestamp } from '$lib/utils/formatting';
   import EmptyState from '$components/ui/EmptyState.svelte';

@@ -12,14 +12,14 @@
   import { onMount, onDestroy } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { page } from '$app/state';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import ClustersSection from '$components/speakers/ClustersSection.svelte';
   import ProfilesSection from '$components/speakers/ProfilesSection.svelte';
   import InboxTab from '$components/speakers/InboxTab.svelte';
   import SpeakerPreviewPlayer from '$components/speakers/SpeakerPreviewPlayer.svelte';
   import RetrievalQualityNotice from '$components/search/RetrievalQualityNotice.svelte';
-  import { audioPlaybackStore } from '$stores/audioPlaybackStore';
+  import { audioPlaybackStore } from '$stores/speakers/audioPlaybackStore';
   import {
     getSpeakerMediaPreview,
     RENAME_PROPAGATION_TIMEOUT_MS

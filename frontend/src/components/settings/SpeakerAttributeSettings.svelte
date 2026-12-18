@@ -2,15 +2,15 @@
   import Toggle from '$components/ui/Toggle.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount, createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import {
     getSpeakerAttributeSettings,
     updateSpeakerAttributeSettings,
     resetSpeakerAttributeSettings,
     type SpeakerAttributeSettings,
   } from '$lib/api/speakerAttributeSettings';
-  import { refreshSpeakerAttributePrefs } from '$stores/speakerAttributePrefs';
-  import { llmStatusStore } from '$stores/llmStatus';
+  import { refreshSpeakerAttributePrefs } from '$stores/speakers/speakerAttributePrefs';
+  import { llmStatusStore } from '$stores/app/llmStatus';
   import { PrivacyApi, type PrivacyLayer } from '$lib/api/privacy';
   import { LOCKED_BY_KEYS, isLockedAboveUser } from '$lib/settings/privacyPolicy';
   import Banner from '$components/ui/Banner.svelte';

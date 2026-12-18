@@ -8,11 +8,11 @@
  * returns the same shape, so a snapshot read after a missed frame merges exactly like a plan.
  *
  * Ordering is by SERVER timestamp, never by arrival: last write wins per task, and a plan
- * drops every entry older than its `run_at` (the previous run). Pure; `stores/websocket.ts`
+ * drops every entry older than its `run_at` (the previous run). Pure; `stores/websocket/websocket.ts`
  * keeps the result on a `post_processing_status` record that the file's card folds in.
  * Kept small on purpose: it sits in the root bundle with the store.
  */
-import type { Notification, NotificationData } from '$stores/websocket';
+import type { Notification, NotificationData } from '$stores/websocket/websocket';
 
 type PostProcessingWireState = 'queued' | 'started' | 'done' | 'failed' | 'skipped';
 

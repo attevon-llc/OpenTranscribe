@@ -17,7 +17,7 @@
     perFileOptions,
     type PerFileFacts,
   } from '$lib/settings/perFileModel';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { FAMILY_KEYS } from '$lib/settings/localModelView';
   import CapabilityBadges from '$components/settings/CapabilityBadges.svelte';
 

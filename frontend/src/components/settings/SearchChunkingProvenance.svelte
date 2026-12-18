@@ -27,7 +27,7 @@
 
 <script lang="ts">
   import Banner from '$components/ui/Banner.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let chunking: ChunkingReport | undefined = undefined;
 </script>

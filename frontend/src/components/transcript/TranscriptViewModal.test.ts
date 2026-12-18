@@ -13,15 +13,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import TranscriptViewModal from './TranscriptViewModal.svelte';
-import type { SearchOccurrence } from '$stores/search';
+import type { SearchOccurrence } from '$stores/search/search';
 
 vi.mock('$lib/axios', () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, opts?: Record<string, unknown>) => string) => void) => {
       run((key: string, opts?: Record<string, unknown>) =>

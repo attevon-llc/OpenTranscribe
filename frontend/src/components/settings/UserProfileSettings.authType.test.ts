@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 vi.mock('$lib/axios', () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
   isRequestCancelled: () => false,
@@ -25,7 +25,7 @@ vi.mock('$components/settings/SecuritySettings.svelte', () => ({ default: noopCo
 vi.mock('$components/settings/ActiveSessionsPanel.svelte', () => ({ default: noopComponent() }));
 
 import UserProfileSettings from './UserProfileSettings.svelte';
-import { authStore } from '$stores/auth';
+import { authStore } from '$stores/auth/auth';
 
 type AuthUser = NonNullable<Parameters<typeof authStore.setUser>[0]>;
 

@@ -242,7 +242,7 @@ _STORE_IMPORT_RE = re.compile(r"/src/stores/([A-Za-z0-9_.-]+?)\.ts\?t=(\d+)")
 def split_store_modules(sources: dict[str, str]) -> dict[str, dict[str, list[str]]]:
     """Find shared stores the dev server is serving under MORE THAN ONE URL.
 
-    ES modules are keyed by URL, so two importers that resolve ``$stores/auth`` to
+    ES modules are keyed by URL, so two importers that resolve ``$stores/auth/auth`` to
     two different ``?t=`` stamps each get their own copy of the module — and
     therefore their own copy of every store it creates. The layout writes the
     signed-in user into one instance; a component holding the other sees ``$user``

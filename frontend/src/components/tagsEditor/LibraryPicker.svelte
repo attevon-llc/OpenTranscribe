@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { TagWithCount } from '$lib/types/tag';
   import SearchableMultiSelect from '$components/ui/SearchableMultiSelect.svelte';
 

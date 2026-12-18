@@ -7,7 +7,7 @@
    * the state never rests on colour alone; the sentence under it says what happens to the text.
    */
   import Badge from '$components/ui/Badge.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let egress: 'local' | 'remote' | null | undefined = null;
   /** Print the explanatory sentence under the badge (cards); tooltip only otherwise (task rows). */

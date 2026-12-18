@@ -48,7 +48,7 @@ sharing, etc.) that the routes compose. Primitives live in `ui/`.
   `<img>` of `assets/logo-icon.png` (the only non-SVG entry, so tests query `.notification-icon img`);
   topic/auto-label share the tag glyph and collection notifications use the folder glyph.
   **Retention (issue #1217):** the list is an inbox, pruned — never animated away. The policy is a
-  pure function in `$lib/notifications/retention.ts` (injected `now`, no timers); `stores/notificationStorage.ts`
+  pure function in `$lib/notifications/retention.ts` (injected `now`, no timers); `stores/notifications/notificationStorage.ts`
   runs it on load, on add and on panel close, and it is a no-op while the panel is open. Never
   removed: errors/warnings (`status`/`data.status` anything but completed), in-flight items,
   `persistent` types, unread items under 14 days. A file's card is retained as ONE unit (all its
@@ -91,7 +91,7 @@ sharing, etc.) that the routes compose. Primitives live in `ui/`.
   the action-items/speaker-analysis sections doing so; it now calls
   `requestSummaryExport.ts` -> `GET /api/files/{uuid}/summary/export`, which renders from the
   same masked copy the summary read endpoint returns.
-- i18n everywhere via `$t(...)` from `$stores/locale`. Light/dark parity required.
+- i18n everywhere via `$t(...)` from `$stores/app/locale`. Light/dark parity required.
 - Prefer `$store` auto-subscription in markup over `get(store)`.
 
 ## How it connects

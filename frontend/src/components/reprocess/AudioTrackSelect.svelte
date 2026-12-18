@@ -7,7 +7,7 @@
   as it did before.
 -->
 <script lang="ts">
-  import { locale, t } from '$stores/locale';
+  import { locale, t } from '$stores/app/locale';
   import {
     selectableTracks,
     trackOptionLabel,

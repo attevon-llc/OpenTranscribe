@@ -6,7 +6,7 @@
   arrives, which is unusable; instead we announce stage changes and completion.
 -->
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { StreamStatus } from '$lib/types/chat';
 
   export let status: StreamStatus = 'idle';

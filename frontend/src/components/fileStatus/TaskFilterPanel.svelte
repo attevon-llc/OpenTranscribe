@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { UserFileStatusSummary } from '$lib/types/fileStatus';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import DateRangePicker from '$components/ui/DateRangePicker.svelte';
   import FilterChipButton from '$components/ui/FilterChipButton.svelte';
   import { format } from 'date-fns';

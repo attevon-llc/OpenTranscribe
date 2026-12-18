@@ -4,7 +4,7 @@
    * corner of a grid card; `row` fills the list table's checkbox column (width from the shared
    * `--file-list-check` track).
    */
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { handleCheckboxChange, handleCheckboxLabelClick } from '$lib/gallery/fileRowActions';
 
   export let fileId: string;

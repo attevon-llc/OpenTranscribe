@@ -3,7 +3,10 @@ import { render, waitFor } from '@testing-library/svelte';
 
 import { listUses } from './GrantUsesModal.testHelpers';
 
-vi.mock('$stores/locale', async () => (await import('./GrantUsesModal.testHelpers')).localeStub);
+vi.mock(
+  '$stores/app/locale',
+  async () => (await import('./GrantUsesModal.testHelpers')).localeStub
+);
 vi.mock(
   '$lib/api/supportAccess',
   async () => (await import('./GrantUsesModal.testHelpers')).supportAccessStub

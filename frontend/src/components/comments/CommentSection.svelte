@@ -1,9 +1,9 @@
 <script>
-  import { supportSessionGate } from '$stores/supportSession';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import { onMount, createEventDispatcher } from 'svelte';
   // Use the shared axios instance so auth token is always sent
   import axiosInstance from '$lib/axios';
-  import { authStore } from '$stores/auth';
+  import { authStore } from '$stores/auth/auth';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import CommentComposer from '$components/comments/CommentComposer.svelte';
   import CommentItem from '$components/comments/CommentItem.svelte';
@@ -16,11 +16,11 @@
   } from '$components/comments/commentRequests';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
-  import { toastStore } from '$stores/toast';
+  import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
   import { reportHoldRefusal } from '$lib/legalHold/refusal';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   // The Svelte component is exported by default automatically
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const h = vi.hoisted(() => ({
   loginAsDemo: vi.fn(),
@@ -9,8 +9,8 @@ const h = vi.hoisted(() => ({
   getDemoInfo: vi.fn(),
   getServerVersion: vi.fn(),
 }));
-vi.mock('$stores/auth', () => ({ loginAsDemo: h.loginAsDemo }));
-vi.mock('$stores/toast', () => ({ toastStore: { error: h.error } }));
+vi.mock('$stores/auth/auth', () => ({ loginAsDemo: h.loginAsDemo }));
+vi.mock('$stores/app/toast', () => ({ toastStore: { error: h.error } }));
 vi.mock('$lib/api/version', () => ({ getServerVersion: h.getServerVersion }));
 vi.mock('$lib/demo/demoApi', () => ({
   getDemoInfo: h.getDemoInfo,
@@ -20,7 +20,7 @@ vi.mock('$lib/demo/demoApi', () => ({
 import DemoSignIn from './DemoSignIn.svelte';
 import DemoBanner from './DemoBanner.svelte';
 import DemoAttribution from './DemoAttribution.svelte';
-import { demoAttributions, demoInfo, demoMode } from '$stores/demo';
+import { demoAttributions, demoInfo, demoMode } from '$stores/demo/demo';
 
 beforeEach(() => {
   vi.clearAllMocks();

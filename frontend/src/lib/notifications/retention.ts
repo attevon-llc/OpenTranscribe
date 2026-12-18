@@ -9,7 +9,7 @@
  * Never auto-removed: errors and warnings, in-flight items, actionable or
  * system-notice types, and unread items younger than {@link UNREAD_RETENTION_MS}.
  */
-import type { Notification, NotificationType } from '$stores/websocket';
+import type { Notification, NotificationType } from '$stores/websocket/websocket';
 import { jobKeyOf } from './jobGrouping';
 import { taskStateFromStatus } from './runTiming';
 

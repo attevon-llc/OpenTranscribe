@@ -8,7 +8,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
+vi.mock('$stores/app/locale', async () => {
   const svelteStore = await import('svelte/store');
   return { t: svelteStore.readable((k: string) => k), locale: svelteStore.readable('en') };
 });

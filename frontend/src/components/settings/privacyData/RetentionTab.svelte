@@ -14,8 +14,8 @@
   import PolicyFieldsForm from './PolicyFieldsForm.svelte';
   import { PrivacyApi, type LinkedPrivacySettings, type PrivacyPolicyAdmin } from '$lib/api/privacy';
   import { LINKED_ROWS, RETENTION_FIELDS } from '$lib/settings/privacyPolicyFields';
-  import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';
-  import { t } from '$stores/locale';
+  import { settingsModalStore, type SettingsSection } from '$stores/settings/settingsModalStore';
+  import { t } from '$stores/app/locale';
 
   let policy: PrivacyPolicyAdmin | null = null;
   let loading = true;

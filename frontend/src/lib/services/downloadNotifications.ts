@@ -1,6 +1,6 @@
 /**
- * Bridges `$stores/downloads` (in-memory, download-tray state) into the
- * persistent bell (`$stores/websocket`) as a `download_progress` notification —
+ * Bridges `$stores/export/downloads` (in-memory, download-tray state) into the
+ * persistent bell (`$stores/websocket/websocket`) as a `download_progress` notification —
  * one row per file, deduped on `progressId`. Issue #569.
  *
  * Design rationale lives in the v0.6.0 app-chrome plan, §3.2. The two points
@@ -22,9 +22,9 @@
  *   there is no notification-list state to react to.
  */
 import { get } from 'svelte/store';
-import { downloadStore, type DownloadState, type DownloadType } from '$stores/downloads';
-import { websocketStore } from '$stores/websocket';
-import { t } from '$stores/locale';
+import { downloadStore, type DownloadState, type DownloadType } from '$stores/export/downloads';
+import { websocketStore } from '$stores/websocket/websocket';
+import { t } from '$stores/app/locale';
 
 const PROGRESS_ID_PREFIX = 'download-';
 

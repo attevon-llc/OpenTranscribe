@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import {
     formatDateTime,
     formatFileAge,

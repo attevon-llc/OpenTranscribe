@@ -5,7 +5,7 @@
  * so it holds only dynamic-import thunks and must never import `sectionLoaders` or a component
  * statically.
  */
-import type { SettingsSection } from '$stores/settingsModalStore';
+import type { SettingsSection } from '$stores/settings/settingsModalStore';
 
 /** The modal and its sections. Shared so the layout, the prefetchers and the first open make one request. */
 export const loadSettingsModal = () => import('$components/settings/SettingsModal.svelte');

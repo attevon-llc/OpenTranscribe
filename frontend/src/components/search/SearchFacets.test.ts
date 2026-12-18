@@ -6,7 +6,7 @@ vi.mock('$lib/axios', () => ({
   default: { get: mockGet },
   isRequestCancelled: () => false,
 }));
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 

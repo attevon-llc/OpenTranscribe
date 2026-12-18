@@ -17,7 +17,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, vars?: Record<string, unknown>) => string) => void) => {
       run((key: string, vars?: Record<string, unknown>) =>
@@ -34,10 +34,12 @@ const mockSharingApi = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/sharing', () => ({ SharingApi: mockSharingApi }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
 import CurrentSharesList from './CurrentSharesList.svelte';
-import { sharingStore } from '$stores/sharing';
+import { sharingStore } from '$stores/sharing/sharing';
 import type { Share } from '$lib/types/groups';
 
 function makeShare(overrides: Partial<Share> = {}): Share {

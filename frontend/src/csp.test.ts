@@ -4,7 +4,7 @@
  * A bare scheme source allows a socket to ANY host (and `ws:` a plaintext one), so
  * injected or supply-chain script could stream transcript content anywhere. `'self'`
  * already matches same-host ws:/wss: under CSP Level 3, which is all
- * `stores/websocket.ts` needs — it builds its URL from `window.location`.
+ * `stores/websocket/websocket.ts` needs — it builds its URL from `window.location`.
  *
  * The built meta itself is gated by `scripts/check-built-csp.mjs` (`postbuild`); this
  * file pins the config that produces it and the checker's own parsing.

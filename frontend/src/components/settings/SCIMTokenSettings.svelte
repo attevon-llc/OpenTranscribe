@@ -3,8 +3,8 @@
   import { formatDateTime } from '$lib/utils/formatting';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount } from 'svelte';
-  import { t, locale } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t, locale } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { ScimTokensApi, type ScimToken } from '$lib/api/scimTokens';
   import EmptyState from '$components/ui/EmptyState.svelte';

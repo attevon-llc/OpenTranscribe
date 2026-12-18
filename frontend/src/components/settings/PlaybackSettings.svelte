@@ -4,8 +4,8 @@
   import FormField from '$components/ui/FormField.svelte';
   import { onMount } from 'svelte';
   import { AdminSettingsApi, type PlaybackConfig } from '$lib/api/adminSettings';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
 
   const HEIGHTS: PlaybackConfig['max_height'][] = [480, 720, 1080];

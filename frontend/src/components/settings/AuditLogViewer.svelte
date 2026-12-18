@@ -10,8 +10,8 @@
   } from '$components/settings/audit/auditFilters';
   import { onMount } from 'svelte';
   import { AdminApi, type AuditLogEntry } from '$lib/api/admin';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
 
   let auditLogs: AuditLogEntry[] = [];
   let loading = false;

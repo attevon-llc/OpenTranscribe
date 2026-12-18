@@ -17,9 +17,11 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 const mockUploadsStore = vi.hoisted(() => ({
   addFile: vi.fn(
@@ -44,7 +46,7 @@ const mockUploadsStore = vi.hoisted(() => ({
   ),
   addExtractedAudio: vi.fn(),
 }));
-vi.mock('$stores/uploads', () => ({ uploadsStore: mockUploadsStore }));
+vi.mock('$stores/upload/uploads', () => ({ uploadsStore: mockUploadsStore }));
 
 vi.mock('$lib/services/configService', async () =>
   (await import('$testMocks/fileUploaderMocks')).configServiceMock()
@@ -78,7 +80,7 @@ import { apiCache } from '$lib/apiCache';
 import { listTags } from '$lib/api/tags';
 import { selectFile, selectFiles, sizedFile } from '$testMocks/fileUploaderMocks';
 import { loadProtectedMediaAuthConfig } from '$lib/services/configService';
-import { capabilities, resetCapabilities } from '$stores/capabilities';
+import { capabilities, resetCapabilities } from '$stores/app/capabilities';
 
 const PREVIOUS_VALUES_KEY = 'opentr:uploadPreviousValues';
 

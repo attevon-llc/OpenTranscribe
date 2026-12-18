@@ -7,8 +7,8 @@
    * It shows what the owner was told, never the operator's internal basis or the requester.
    */
   import { onMount } from 'svelte';
-  import { t, locale } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t, locale } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import Spinner from '$components/ui/Spinner.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';

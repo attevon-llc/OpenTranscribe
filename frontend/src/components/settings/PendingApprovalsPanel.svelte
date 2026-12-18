@@ -1,8 +1,8 @@
 <script lang="ts">
   import { formatDateTime } from '$lib/utils/formatting';
   import { createEventDispatcher, onMount } from 'svelte';
-  import { t, locale } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t, locale } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import Badge from '$components/ui/Badge.svelte';
   import { UserApprovalsApi, isAlreadyDecided, type PendingAccount } from '$lib/api/userApprovals';

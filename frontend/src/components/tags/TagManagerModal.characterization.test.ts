@@ -1,15 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 
 vi.mock('$lib/api/tags');
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return {
     user: svelteStore.readable({ uuid: 'caller', email: 'caller@example.com', role: 'user' }),

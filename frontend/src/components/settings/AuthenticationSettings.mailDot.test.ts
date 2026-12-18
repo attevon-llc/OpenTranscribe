@@ -28,9 +28,11 @@ vi.mock('$lib/passwordPolicy', () => ({
   fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
 }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import { AuthConfigApi } from '$lib/api/authConfig';
 import { getEmailConfigs } from '$lib/api/watchSourcesApi';

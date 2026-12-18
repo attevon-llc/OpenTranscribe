@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { IconName, Tone } from '$lib/notifications/display';
   import NotificationIcon from './NotificationIcon.svelte';
 

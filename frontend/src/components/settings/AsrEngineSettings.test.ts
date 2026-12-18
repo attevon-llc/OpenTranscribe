@@ -8,8 +8,8 @@ const api = vi.hoisted(() => ({
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 
 vi.mock('$lib/api/transcriptionSettings', () => api);
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ code: null })
 );
 

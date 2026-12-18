@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
-import { dispatchLive, idleLiveSession, liveSession } from '$stores/liveSession';
+import { dispatchLive, idleLiveSession, liveSession } from '$stores/live/liveSession';
 import { toLive } from '$testMocks/liveSessionView';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
 );
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
@@ -27,7 +27,7 @@ vi.mock('$lib/api/speakerClusters', () => ({ listProfiles: vi.fn(async () => [])
 vi.mock('$lib/api/liveSpeakers', () => ({
   liveIdentityWriter: { listSpeakers: vi.fn(async () => []), nameSpeaker: vi.fn() },
 }));
-vi.mock('$stores/privacyPolicy', () => ({ loadEffectivePrivacy: vi.fn(async () => null) }));
+vi.mock('$stores/privacy/privacyPolicy', () => ({ loadEffectivePrivacy: vi.fn(async () => null) }));
 
 import LiveSessionView from '$components/live/LiveSessionView.svelte';
 

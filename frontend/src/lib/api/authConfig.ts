@@ -2,7 +2,7 @@
  * API client for authentication configuration management.
  */
 import axiosInstance from '$lib/axios';
-import { invalidateAuthMethods } from '$stores/auth';
+import { invalidateAuthMethods } from '$stores/auth/auth';
 
 export interface AuthConfigResponse {
   id: number;

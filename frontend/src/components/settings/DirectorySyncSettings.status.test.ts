@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const api = vi.hoisted(() => ({
   getDirectorySyncSettings: vi.fn(),
@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
   runDirectorySyncNow: vi.fn(),
 }));
 vi.mock('$lib/api/directorySyncApi', () => api);
-vi.mock('$stores/toast', () => ({ toastStore: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('$stores/app/toast', () => ({ toastStore: { success: vi.fn(), error: vi.fn() } }));
 
 import DirectorySyncSettings from './DirectorySyncSettings.svelte';
 import en from '$lib/i18n/locales/en.json';

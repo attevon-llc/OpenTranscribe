@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/toast';
+  import { toastStore } from '$stores/app/toast';
   import { SharingApi } from '$lib/api/sharing';
-  import { sharingStore } from '$stores/sharing';
+  import { sharingStore } from '$stores/sharing/sharing';
   import PermissionLevelSelect from './PermissionLevelSelect.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';

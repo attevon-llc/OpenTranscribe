@@ -13,7 +13,7 @@
 <script lang="ts">
   import SanitizedHtml from '$components/ui/SanitizedHtml.svelte';
   import { createEventDispatcher, tick } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { FuzzyIndex } from '$lib/search/fuzzyMatcher';
   import type { SettingsSearchItem } from '$lib/search/settingsSearchIndex';
   import { highlightText } from '$lib/utils/searchHighlight';

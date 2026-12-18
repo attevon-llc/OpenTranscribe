@@ -7,9 +7,9 @@ import {
   holdAuthorityKey,
 } from '$lib/i18n/keyMaps';
 import { SUPPORT_ERROR_TOAST, supportGrantErrorCode } from '$lib/supportAccess/errors';
-import { readAccountLifecycle } from '$stores/auth';
-import { toastStore } from '$stores/toast';
-import { t } from '$stores/locale';
+import { readAccountLifecycle } from '$stores/auth/auth';
+import { toastStore } from '$stores/app/toast';
+import { t } from '$stores/app/locale';
 
 interface RateLimitedError {
   retryAfterSeconds?: number;
@@ -20,7 +20,7 @@ interface RateLimitedError {
  * ~600 hand-rolled try/catch→toast sites are migrated opportunistically, not en masse.
  *
  * Composes with the shared axios instance ($lib/axios), which already handles CSRF and
- * 401 refresh, and with the toast store ($stores/toast).
+ * 401 refresh, and with the toast store ($stores/app/toast).
  */
 
 interface AxiosLikeError {
@@ -163,7 +163,7 @@ export function getErrorMessage(
  * otherwise surfaces a toast. Returns the resolved message so callers can also use it inline.
  *
  * Account-lifecycle refusals are ignored for the same reason as cancellations: the app is
- * already handling them somewhere else. `$stores/auth` renders them as a **blocking screen**,
+ * already handling them somewhere else. `$stores/auth/auth` renders them as a **blocking screen**,
  * and no route is exempt from the approval gate — so every in-flight request answers 403 and
  * a toast per request would stack up in front of the very screen that explains the situation.
  */

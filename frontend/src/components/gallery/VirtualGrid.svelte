@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import { onMount, onDestroy, createEventDispatcher, tick } from 'svelte';
   import { cachedThumbnail } from '$lib/thumbnailCache';
-  import { locale, t } from '$stores/locale';
+  import { locale, t } from '$stores/app/locale';
   import {
     activateFileRow,
     prefetchOnMouseDown,

@@ -11,7 +11,7 @@ vi.mock('i18next', () => ({
   },
 }));
 
-import type { CapabilitiesState } from '$stores/capabilities';
+import type { CapabilitiesState } from '$stores/app/capabilities';
 import { buildSectionAccess } from './sectionCapabilities';
 import {
   buildSettingsFuzzyIndex,

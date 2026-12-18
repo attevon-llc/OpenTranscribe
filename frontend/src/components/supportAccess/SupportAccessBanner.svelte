@@ -1,9 +1,9 @@
 <script lang="ts">
   import { SUPPORT_LEVEL_KEYS } from '$lib/i18n/keyMaps';
   import { onDestroy } from 'svelte';
-  import { locale, t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
-  import { supportSession } from '$stores/supportSession';
+  import { locale, t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { supportSession } from '$stores/supportAccess/supportSession';
   import StatusChip from './StatusChip.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';

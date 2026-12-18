@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let shareCount: number = 0;
   export let isShared: boolean = false;

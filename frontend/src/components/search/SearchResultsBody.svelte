@@ -18,8 +18,8 @@
    * for the session) and changes leave as `setMatchListsOpen`.
    */
   import { createEventDispatcher } from 'svelte';
-  import type { SearchHit, SummaryHit } from '$stores/search';
-  import { t } from '$stores/locale';
+  import type { SearchHit, SummaryHit } from '$stores/search/search';
+  import { t } from '$stores/app/locale';
   import ExpandableSection from '$components/ui/ExpandableSection.svelte';
   import RetrievalQualityNotice from '$components/search/RetrievalQualityNotice.svelte';
   import SearchResultCard from './SearchResultCard.svelte';

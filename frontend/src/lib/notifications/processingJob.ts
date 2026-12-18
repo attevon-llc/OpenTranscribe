@@ -17,7 +17,7 @@
  * no plan was ever seen, rather than guessing. Design and the event inventory:
  * `docs/design/consolidated_processing_notification_plan.md`.
  */
-import type { Notification } from '$stores/websocket';
+import type { Notification } from '$stores/websocket/websocket';
 import { formatCompactDuration } from '$lib/utils/formatting';
 import { JOB_TASK_BY_TYPE, type JobItem, type MemberTask } from './jobGrouping';
 import { taskStateFromStatus, type StepMark, type TaskState } from './runTiming';

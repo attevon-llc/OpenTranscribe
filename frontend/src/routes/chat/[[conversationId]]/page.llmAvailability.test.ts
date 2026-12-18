@@ -19,7 +19,7 @@ const mockAxios = vi.hoisted(() => ({
 }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
 
@@ -47,9 +47,9 @@ vi.mock('$components/chat/TokenUsagePanel.svelte', () => ({
 }));
 
 import Page from './+page.svelte';
-import { llmStatusStore } from '$stores/llmStatus';
+import { llmStatusStore } from '$stores/app/llmStatus';
 import { llmService } from '$lib/services/llmService';
-import { capabilities } from '$stores/capabilities';
+import { capabilities } from '$stores/app/capabilities';
 
 const SYSTEM_STATUS = {
   available: true,

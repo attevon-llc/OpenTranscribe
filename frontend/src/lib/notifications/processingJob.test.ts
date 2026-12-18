@@ -10,7 +10,7 @@
  * durations taken from the recording length instead of the processing time.
  */
 import { describe, it, expect } from 'vitest';
-import type { Notification, NotificationType } from '$stores/websocket';
+import type { Notification, NotificationType } from '$stores/websocket/websocket';
 import {
   PLAN_GRACE_MS,
   STALE_AFTER_MS,

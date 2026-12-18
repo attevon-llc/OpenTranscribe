@@ -4,7 +4,7 @@
  * `org.legal_hold` acts for their organization; an instance admin places an operator hold.
  */
 import { describe, it, expect } from 'vitest';
-import type { CapabilitiesState } from '$stores/capabilities';
+import type { CapabilitiesState } from '$stores/app/capabilities';
 import { holdAuthorityForCaller, holdReasonValid } from './authority';
 
 function caps(over: Partial<CapabilitiesState> = {}): CapabilitiesState {

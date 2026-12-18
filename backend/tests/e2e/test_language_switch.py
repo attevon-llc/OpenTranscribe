@@ -4,7 +4,7 @@ REGRESSION (reported 2026-09-13, driving the v0.5.0 UI by hand): pick a language
 it applies; pick a second and the UI only partly changes; pick a third and the UI
 shows the SECOND. The rendered language trailed the selection by exactly one change.
 
-Cause, in `frontend/src/stores/locale.ts`:
+Cause, in `frontend/src/stores/app/locale.ts`:
 
     set: (newLocale) => {
       set(newLocale);                  // store updates SYNCHRONOUSLY
@@ -28,7 +28,7 @@ were CORRECT throughout the bug. A test that checked them would have passed agai
 broken build while the UI was visibly stale. The only honest signal is a translated
 string the user can read.
 
-Unit-level coverage of the same defect lives in `frontend/src/stores/locale.test.ts`;
+Unit-level coverage of the same defect lives in `frontend/src/stores/app/locale.test.ts`;
 this file is the end-to-end half, because the failure is a re-render that only a real
 browser performs.
 """

@@ -1,7 +1,7 @@
 /**
  * A minimal, browser-faithful `WebSocket` double for jsdom.
  *
- * jsdom ships no WebSocket, which is one reason `$stores/websocket` (481 lines,
+ * jsdom ships no WebSocket, which is one reason `$stores/websocket/websocket` (481 lines,
  * 81 functions) had zero test coverage. This models the parts of the contract
  * the store depends on, and — importantly — models them HONESTLY:
  *

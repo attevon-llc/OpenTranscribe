@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { GroupsApi } from '$lib/api/groups';
   import { createDebouncedHandler } from '$lib/utils/debounce';
   import { getErrorStatus } from '$lib/utils/apiError';

@@ -42,7 +42,7 @@ describe('i18n lazy locale loading', () => {
   });
 
   it('locale.set() fetches the chunk before switching i18next', async () => {
-    const { locale } = await import('$stores/locale');
+    const { locale } = await import('$stores/app/locale');
     expect(i18next.hasResourceBundle('de', 'translation')).toBe(false);
 
     locale.set('de');

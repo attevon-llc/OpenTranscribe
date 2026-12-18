@@ -59,7 +59,7 @@ const EXEMPT: Record<string, string> = {
     'Stateless helpers; `clearSelection` is a hook parameter passed by the caller, not a ' +
     'store held here. The Undo closure is per delete and unreachable after the toast ends.',
   // ── Reset by a different, deliberate mechanism in logout() ──
-  'stores/auth':
+  'stores/auth/auth':
     'authStore.reset() is called explicitly by logout() and every failed-login path; ' +
     'clearUserState must NOT reset auth or it would race the caller.',
   'lib/axios':
@@ -127,7 +127,7 @@ const EXEMPT: Record<string, string> = {
 
   // ── Covered transitively by a registered module ──
   'lib/supportAccess/headers':
-    'activeGrantUuid is written only by stores/supportSession, which IS registered: ' +
+    'activeGrantUuid is written only by stores/supportAccess/supportSession, which IS registered: ' +
     "clearUserState calls supportSession.end('logout'), and end() sets it to null.",
   'lib/services/uploadService':
     'uploadService.reset() is called by uploadsStore.reset(), which IS registered.',
@@ -157,7 +157,7 @@ const EXEMPT: Record<string, string> = {
     'file-detail page mount gets its own manager and calls cleanup() from onDestroy, which ' +
     'closes every EventSource and clears every timer before the page (and any session) ends. ' +
     "No previous user's data can survive here between sessions.",
-  'stores/websocketNotifications':
+  'stores/notifications/websocketNotifications':
     'createNotificationActions() is a FACTORY bound to the websocket store; it holds no ' +
     'module-level state. The list lives in websocketStore, whose clearAll() clearUserState ' +
     'already calls.',
@@ -178,7 +178,7 @@ const EXEMPT: Record<string, string> = {
     'server’s processed-video cache, not module state.',
   'lib/chat/streamActions':
     'Per-store factory: the stream bookkeeping (AbortController, pending context) lives in ' +
-    'the ChatSession that stores/chat creates, and chatStore.reset(), which IS registered, ' +
+    'the ChatSession that stores/chat/chat creates, and chatStore.reset(), which IS registered, ' +
     'aborts and clears it. The detector matched `reset: false`, a SvelteKit goto() option.',
   'lib/fileDetail/speakerSave':
     'createSpeakerSaveFlow() is a FACTORY: the profile-decision queue and bulk decisions live ' +
@@ -201,12 +201,12 @@ const EXEMPT: Record<string, string> = {
 
   // ── Pure UI state with no user data ──
   'lib/scrollLock': 'A nesting counter for overflow:hidden. Reset per navigation by afterNavigate.',
-  'stores/notificationRetention':
+  'stores/notifications/notificationRetention':
     'The retention choice is a browser UI preference (like theme/locale) and is kept on ' +
     'purpose: it holds no user data. The only per-session value, the cleared-notice count, ' +
     'is reset by websocketStore.clearAll(), which clearUserState already calls.',
-  'stores/toast': 'toastCounter is a monotonic id source; toastStore.clear() IS registered.',
-  'stores/recording':
+  'stores/app/toast': 'toastCounter is a monotonic id source; toastStore.clear() IS registered.',
+  'stores/live/recording':
     'The module-level `toastStore` binding is an imported reference, not state; the recording ' +
     'blob and tracks ARE cleared via recordingManager, which is registered.',
 
@@ -242,7 +242,7 @@ function walk(dir: string, acc: string[] = []): string[] {
   return acc;
 }
 
-/** `src`-relative, extension-less module id: `src/stores/toast.ts` → `stores/toast`. */
+/** `src`-relative, extension-less module id: `src/stores/app/toast.ts` → `stores/app/toast`. */
 function moduleId(absPath: string): string {
   return relative(SRC, absPath)
     .replace(/\\/g, '/')
@@ -325,14 +325,14 @@ describe('clearUserState completeness', () => {
     // apiCache: User B saw User A's file list/tags/collections for the 5 min TTL.
     expect(registered.has('lib/apiCache')).toBe(true);
     // capabilities: cloud User B inherited User A's tier-scoped surface map.
-    expect(registered.has('stores/capabilities')).toBe(true);
+    expect(registered.has('stores/app/capabilities')).toBe(true);
   });
 
   it('registers the privacy-policy cache (issue #1280), which holds the previous tenant’s policy', () => {
-    expect(registered.has('stores/privacyPolicy')).toBe(true);
+    expect(registered.has('stores/privacy/privacyPolicy')).toBe(true);
     // And it really is a detected candidate, so the "registered or exempted" sweep covers it
     // rather than the store silently falling outside the detectors.
-    expect(candidates.map((c) => c.id)).toContain('stores/privacyPolicy');
+    expect(candidates.map((c) => c.id)).toContain('stores/privacy/privacyPolicy');
   });
 
   it('every module holding module-level state is registered or exempted with a reason', () => {

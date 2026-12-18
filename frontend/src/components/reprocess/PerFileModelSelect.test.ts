@@ -7,7 +7,9 @@ import { render, waitFor } from '@testing-library/svelte';
 
 const asrApi = vi.hoisted(() => ({ getProviders: vi.fn(), getStatus: vi.fn() }));
 vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asrApi }));
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
+vi.mock('$stores/app/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyWithVarsLocale()
+);
 
 import PerFileModelSelect from './PerFileModelSelect.svelte';
 

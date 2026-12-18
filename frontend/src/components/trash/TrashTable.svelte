@@ -9,7 +9,7 @@
   import { createEventDispatcher } from 'svelte';
   import HoldBadge from '$components/ui/HoldBadge.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import { formatDateTime } from '$lib/utils/formatting';
   import type { TrashedFile } from '$lib/api/trash';
   import { canOfferRestore, trashRowState } from '$lib/trash/rowState';

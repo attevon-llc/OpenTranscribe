@@ -2,7 +2,7 @@
   import '$styles/auth.css';
   import { resolve } from '$app/paths';
   import axiosInstance from '$lib/axios';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   import logoBanner from '$assets/logo-banner.png';
   import FormField from '$components/ui/FormField.svelte';

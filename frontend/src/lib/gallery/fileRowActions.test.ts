@@ -9,7 +9,9 @@ const { goto, handleMultiSelect, toggleFileSelection, prefetchFileDetails } = vi
 
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$app/paths', () => ({ resolve: (_p: string, a: { id: string }) => `/files/${a.id}` }));
-vi.mock('$stores/gallery', () => ({ galleryStore: { handleMultiSelect, toggleFileSelection } }));
+vi.mock('$stores/gallery/gallery', () => ({
+  galleryStore: { handleMultiSelect, toggleFileSelection },
+}));
 vi.mock('$lib/prefetch', () => ({ prefetchFileDetails }));
 
 import {

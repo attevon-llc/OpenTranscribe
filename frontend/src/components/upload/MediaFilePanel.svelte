@@ -1,7 +1,7 @@
 <script lang="ts">
   import { formatFileSize } from '$lib/utils/formatting';
   import { createEventDispatcher, onDestroy } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import {
     AUDIO_ONLY_PREVIEW_FORMATS,
     BROWSER_PLAYABLE_FORMATS,

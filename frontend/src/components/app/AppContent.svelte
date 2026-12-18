@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pageStore } from '$stores/pageStore';
+  import { pageStore } from '$stores/app/pageStore';
 
   // Track if we're on a full-bleed page (own layout, no wrapper padding)
   $: isFullBleedPage = $pageStore.url.pathname === '/' || ($pageStore.url.pathname as string) === '' || $pageStore.url.pathname === '/search';

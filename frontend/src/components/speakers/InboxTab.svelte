@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import SpeakerInboxItem from '$components/speakers/SpeakerInboxItem.svelte';
   import VoiceReviewSection from '$components/speakers/VoiceReviewSection.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';

@@ -10,8 +10,8 @@
   import { getLlmBudget, updateLlmBudget, type LlmBudgetSettings } from '$lib/api/llmUsage';
   import { formatTokens, parseLimit, percentUsed } from '$lib/settings/llmUsageView';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/toast';
-  import { t, locale } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/app/locale';
 
   const dispatch = createEventDispatcher<{ saved: LlmBudgetSettings }>();
 

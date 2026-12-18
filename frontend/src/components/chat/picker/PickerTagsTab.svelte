@@ -8,7 +8,7 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import Spinner from '$components/ui/Spinner.svelte';
 
   export let selected: string[] = [];

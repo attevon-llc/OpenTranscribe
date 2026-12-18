@@ -8,13 +8,13 @@
     INVITE_EXPIRY_MIN_HOURS,
     INVITE_EXPIRY_MAX_HOURS
   } from '$lib/api/invitations';
-  import { user } from '$stores/auth';
-  import { toastStore } from '$stores/toast';
+  import { user } from '$stores/auth/auth';
+  import { toastStore } from '$stores/app/toast';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import LinkIdentityModal from './LinkIdentityModal.svelte';
   import PasswordResetModal from '$components/users/PasswordResetModal.svelte';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import { getErrorMessage } from '$lib/utils/apiError';
   import AuthMailNotice from '$components/ui/AuthMailNotice.svelte';

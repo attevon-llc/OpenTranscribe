@@ -21,7 +21,7 @@
 
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import { citationQuery, formatClock } from '$lib/utils/chatMarkdown';
   import type { ChatSource } from '$lib/types/chat';

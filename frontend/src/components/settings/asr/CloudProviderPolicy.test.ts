@@ -8,8 +8,10 @@ vi.mock('$lib/api/asrProviderPolicy', async (importOriginal) => ({
   updateProviderPolicy: api.updateProviderPolicy,
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/app/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyWithVarsLocale()
+);
 
 import CloudProviderPolicy from './CloudProviderPolicy.svelte';
 

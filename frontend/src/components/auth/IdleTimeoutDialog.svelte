@@ -10,8 +10,8 @@
 <script lang="ts">
   import { formatClock } from '$lib/utils/formatting';
   import { onDestroy, onMount } from 'svelte';
-  import { t } from '$stores/locale';
-  import { hasActiveUploads } from '$stores/uploads';
+  import { t } from '$stores/app/locale';
+  import { hasActiveUploads } from '$stores/upload/uploads';
   import { focusTrap } from '$lib/actions/focusTrap';
   import {
     sessionLock,

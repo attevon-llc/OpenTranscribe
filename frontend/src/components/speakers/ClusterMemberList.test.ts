@@ -11,7 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, vars?: Record<string, unknown>) => string) => void) => {
       run((key: string, vars?: Record<string, unknown>) =>
@@ -22,7 +22,7 @@ vi.mock('$stores/locale', () => ({
   },
 }));
 
-vi.mock('$stores/audioPlaybackStore', async () => {
+vi.mock('$stores/speakers/audioPlaybackStore', async () => {
   const { writable } = await import('svelte/store');
   return { audioPlaybackStore: writable({ activeSpeakerUuid: null, isPlaying: false }) };
 });

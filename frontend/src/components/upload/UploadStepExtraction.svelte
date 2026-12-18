@@ -2,7 +2,7 @@
   import InfoIcon from '$components/ui/InfoIcon.svelte';
   import SanitizedHtml from '$components/ui/SanitizedHtml.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import {
     calculateCompressionRatio,
     estimateAudioSize,

@@ -2,12 +2,12 @@
   import FiltersIcon from '$components/ui/FiltersIcon.svelte';
   import { resolve } from '$app/paths';
   import { onMount, onDestroy, tick } from 'svelte';
-  import { pageStore } from '$stores/pageStore';
+  import { pageStore } from '$stores/app/pageStore';
   import { goto, beforeNavigate } from '$app/navigation';
   import axiosInstance, { isRequestCancelled } from '$lib/axios';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage, getErrorStatus, searchSyntaxErrorKey } from '$lib/utils/apiError';
-  import { searchStore, type SearchResponse, type SearchOccurrence, type SearchSource, SEARCH_SOURCES } from '$stores/search';
+  import { searchStore, type SearchResponse, type SearchOccurrence, type SearchSource, SEARCH_SOURCES } from '$stores/search/search';
   import SearchResultsBody from '$components/search/SearchResultsBody.svelte';
   import TranscriptViewModal from '$components/transcript/TranscriptViewModal.svelte';
   import SearchPagination from '$components/search/SearchPagination.svelte';

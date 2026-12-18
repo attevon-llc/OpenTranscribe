@@ -15,15 +15,15 @@
    */
   import { createEventDispatcher, onMount } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import { copyToClipboard } from '$lib/utils/clipboard';
   import {
     setupMfaEnrollment,
     verifyMfaEnrollment,
     type MfaSetupData,
     type MfaEnrollmentError,
-  } from '$stores/auth';
+  } from '$stores/auth/auth';
 
   export let mfaToken: string = '';
 

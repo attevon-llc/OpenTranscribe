@@ -6,7 +6,7 @@
   Nothing here writes anything.
 -->
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import ExpandableSection from '$components/ui/ExpandableSection.svelte';
 </script>
 

@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 const stub = vi.hoisted(() => async () => ({
@@ -34,7 +34,7 @@ const toast = vi.hoisted(() => ({
   info: vi.fn(),
   warning: vi.fn(),
 }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
 
 import ClustersSection from './ClustersSection.svelte';
 import { apiCache } from '$lib/apiCache';

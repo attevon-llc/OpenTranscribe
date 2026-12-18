@@ -10,7 +10,7 @@
 </script>
 
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { createEventDispatcher } from 'svelte';
   import { fade } from 'svelte/transition';
   import { clickOutside } from '$lib/actions/clickOutside';

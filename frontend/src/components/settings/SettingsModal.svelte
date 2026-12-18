@@ -7,11 +7,11 @@
   import { page } from '$app/state';
   import { afterNavigate } from '$app/navigation';
   import { reopenSettingsAfterBack } from '$lib/settings/returnToSettings';
-  import { user as userStore } from '$stores/auth';
-  import { capabilities } from '$stores/capabilities';
+  import { user as userStore } from '$stores/auth/auth';
+  import { capabilities } from '$stores/app/capabilities';
   import { isCloudEdition } from '$lib/edition';
-  import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';
-  import { toastStore } from '$stores/toast';
+  import { settingsModalStore, type SettingsSection } from '$stores/settings/settingsModalStore';
+  import { toastStore } from '$stores/app/toast';
   import { listLegalDocuments } from '$lib/api/legal';
   import type { RecordingSettings } from '$lib/api/userSettings';
 
@@ -75,7 +75,7 @@
   } from '$lib/settings/sectionAliases';
 
   // Import i18n
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
 
   /** The root layout shows the shell first when the chunk was still loading; skip the enter animation then. */
@@ -200,7 +200,7 @@
 
   // The modal's default landing section is 'system-statistics' (self-host: a
   // reasonable dashboard for any signed-in user). The capabilities store is
-  // fail-open until its fetch resolves (see stores/capabilities.ts) so on a
+  // fail-open until its fetch resolves (see stores/app/capabilities.ts) so on a
   // deployment where system.hardware_stats is disabled (cloud), the default
   // section is briefly selected before capabilities arrive and hide its nav
   // entry. A purely local derived fallback (rather than writing the correction
@@ -529,7 +529,7 @@
 
   async function loadStats() {
     // Cloud only: capabilities are fail-open until their fetch resolves (see
-    // stores/capabilities.ts), and system-statistics is the modal's default
+    // stores/app/capabilities.ts), and system-statistics is the modal's default
     // section, so on mount this can fire before capabilities confirm
     // system.hardware_stats is disabled for this tenant -- hitting the
     // capability-gated endpoint and surfacing a user-visible 404 toast for a

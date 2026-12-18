@@ -3,7 +3,7 @@ import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { render } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
+vi.mock('$stores/app/locale', async () => {
   const { SUPPORTED_LANGUAGES } = await import('$lib/i18n/languages');
   return {
     SUPPORTED_LANGUAGES,
@@ -16,7 +16,9 @@ vi.mock('$stores/locale', async () => {
     },
   };
 });
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
 import LanguageSettings from './LanguageSettings.svelte';
 
@@ -29,7 +31,7 @@ describe('LanguageSettings machine-translation notice', () => {
   });
 
   it('shows the note for the selected machine-translated locale only', async () => {
-    const { locale } = await import('$stores/locale');
+    const { locale } = await import('$stores/app/locale');
     locale.set('en');
     const { container } = render(LanguageSettings);
     const select = container.querySelector('select#ui-language') as HTMLSelectElement;

@@ -12,14 +12,14 @@ import type { HoldSummary } from '$lib/types/hold';
 
 const mockAxios = vi.hoisted(() => ({ put: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
-vi.mock('$stores/locale', async () => {
+vi.mock('$stores/app/locale', async () => {
   const mocks = await import('$testMocks/galleryToolbarMocks');
   const svelteStore = await import('svelte/store');
   return { ...mocks.englishLocale(), locale: svelteStore.readable('en') };
 });
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return { user: svelteStore.readable({ uuid: 'u-admin', role: 'admin' }) };
 });

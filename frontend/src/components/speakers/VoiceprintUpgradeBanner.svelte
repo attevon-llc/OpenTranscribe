@@ -8,7 +8,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import { getUpgradeBanner, type VoiceprintUpgradeBanner } from '$lib/api/voiceprintUpgrade';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   const DISMISSED_KEY = 'voiceprintUpgradeBannerDismissed';
   const FRAME_EVENT = 'voiceprint-upgrade-update';

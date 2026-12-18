@@ -9,7 +9,7 @@ is frontend-specific. Folder-level `CLAUDE.md` files add detail where you're wor
   **client-side SPA** (`fallback: index.html`, no SSR, no `+page.server.ts`). Data is fetched
   client-side (`onMount`/reactive) from the FastAPI backend.
 - i18n via i18next (**12** locales in `src/lib/i18n/locales`: ar de en es fr it ja ko nl pt ru zh
-  — `ar` is RTL, driven by `document.documentElement.dir` from `stores/locale.ts`). This said
+  — `ar` is RTL, driven by `document.documentElement.dir` from `stores/app/locale.ts`). This said
   11 and called `it` the one language the UI lacked; `it.json` exists and `it` is registered in
   `lib/i18n/languages.ts`, so the count and the caveat were both stale.
   Node pinned to 26 (`.nvmrc`).
@@ -278,7 +278,7 @@ See `src/lib/player/CLAUDE.md`.
 ## Theming — two rules that have both already shipped a bug (issue #746)
 
 Tokens live in `src/styles/theme.css`; the light values are on `:root`, the dark ones on
-`[data-theme='dark']`. `src/stores/theme.js` sets **`data-theme` on `<html>`** and
+`[data-theme='dark']`. `src/stores/app/theme.js` sets **`data-theme` on `<html>`** and
 `theme-<light|dark>` on `<body>`.
 
 - **The dark-mode selector is `:global([data-theme='dark'])`, never `:global(.dark)`.** No

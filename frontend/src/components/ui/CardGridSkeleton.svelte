@@ -1,6 +1,6 @@
 <script lang="ts">
   import './skeleton-shimmer.css';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   /**
    * Reusable card-grid skeleton loader for page/section-level loads.

@@ -10,9 +10,9 @@ const mockAxios = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
 const modal = vi.hoisted(() => ({ open: vi.fn() }));
-vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: modal }));
+vi.mock('$stores/settings/settingsModalStore', () => ({ settingsModalStore: modal }));
 
-vi.mock('$stores/llmStatus', async () => {
+vi.mock('$stores/app/llmStatus', async () => {
   const svelteStore = await import('svelte/store');
   return { isLLMAvailable: svelteStore.writable(false) };
 });

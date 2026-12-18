@@ -18,9 +18,9 @@
     type SelfErasureReceipt,
     type SelfErasureStatus,
   } from '$lib/api/selfErasure';
-  import { locale, t } from '$stores/locale';
-  import { lastErasureOutcome, openErasureRequest } from '$stores/selfErasure';
-  import { toastStore } from '$stores/toast';
+  import { locale, t } from '$stores/app/locale';
+  import { lastErasureOutcome, openErasureRequest } from '$stores/privacy/selfErasure';
+  import { toastStore } from '$stores/app/toast';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
 
   let status: SelfErasureStatus | null = null;

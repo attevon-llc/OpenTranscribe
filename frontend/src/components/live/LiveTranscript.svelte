@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import LiveTurnBlock from '$components/live/LiveTurnBlock.svelte';
   import { createFollowScroll, type FollowScroll } from '$lib/transcriptCore/followScroll';
   import type { SpeakerDisplay } from '$lib/live/speakerDisplay';

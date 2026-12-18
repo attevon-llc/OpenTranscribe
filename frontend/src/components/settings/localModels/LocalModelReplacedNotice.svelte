@@ -7,8 +7,8 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { ASRSettingsApi, type LocalModelReplacement } from '$lib/api/asrSettings';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
 
   export let replacement: LocalModelReplacement;

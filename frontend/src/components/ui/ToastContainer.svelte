@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { toastStore } from '$stores/toast';
+  import { toastStore } from '$stores/app/toast';
   import Toast from './Toast.svelte';
 </script>
 

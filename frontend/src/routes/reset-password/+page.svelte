@@ -2,10 +2,10 @@
   import '$styles/auth.css';
   import EyeIcon from '$components/ui/EyeIcon.svelte';
   import { resolve } from '$app/paths';
-  import { pageStore } from '$stores/pageStore';
+  import { pageStore } from '$stores/app/pageStore';
   import axiosInstance from '$lib/axios';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   import logoBanner from '$assets/logo-banner.png';
   import FormField from '$components/ui/FormField.svelte';

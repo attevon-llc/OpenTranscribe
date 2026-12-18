@@ -9,7 +9,7 @@ vi.mock('$lib/api/llmSettings', async () => {
     await vi.importActual<typeof import('$lib/api/llmSettings')>('$lib/api/llmSettings');
   return { ...actual, LLMSettingsApi: { ...actual.LLMSettingsApi, ...api } };
 });
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import ReplaceKeyDialog from './ReplaceKeyDialog.svelte';
 

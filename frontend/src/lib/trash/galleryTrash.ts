@@ -1,7 +1,7 @@
 import type { BulkFileResult } from '$lib/api/bulkActions';
 import { getTrashRetentionDays, moveFilesToTrash, restoreFiles } from '$lib/api/trash';
 import { getErrorMessage } from '$lib/utils/apiError';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 
 /**
  * The gallery's "delete" (issue #1101): the selection moves to the trash, the confirmation says

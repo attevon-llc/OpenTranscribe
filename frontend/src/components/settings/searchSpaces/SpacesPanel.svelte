@@ -10,7 +10,7 @@
   import type { SpaceStat } from '$lib/api/searchSpaces';
   import { healthLabel, spaceStateLabel } from '$lib/settings/searchSpaces';
   import { formatFileSize } from '$lib/utils/formatting';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let spaces: SpaceStat[];
   export let maxSpaces: number;

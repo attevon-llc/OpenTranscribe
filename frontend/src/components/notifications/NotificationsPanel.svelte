@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { lockScroll, unlockScroll } from '$lib/scrollLock';
-  import { showNotificationsPanel } from '$stores/notificationsPanel';
-  import { t } from '$stores/locale';
+  import { showNotificationsPanel } from '$stores/notifications/notificationsPanel';
+  import { t } from '$stores/app/locale';
 
   /**
    * The bell panel's always-mounted shell (mounted once, by routes/+layout.svelte): open state,

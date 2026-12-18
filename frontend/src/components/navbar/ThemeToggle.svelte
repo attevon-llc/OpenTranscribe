@@ -1,6 +1,6 @@
 <script>
-  import { theme, toggleTheme } from '$stores/theme';
-  import { t } from '$stores/locale';
+  import { theme, toggleTheme } from '$stores/app/theme';
+  import { t } from '$stores/app/locale';
 
   // Determine whether to show the toggle as checked (dark mode)
   $: isDarkMode = $theme === 'dark';

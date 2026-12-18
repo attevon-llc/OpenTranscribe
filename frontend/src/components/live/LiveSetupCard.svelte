@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import Banner from '$components/ui/Banner.svelte';
   import Button from '$components/ui/Button.svelte';
   import LiveEngineSelect from '$components/live/LiveEngineSelect.svelte';
@@ -18,7 +18,7 @@
   import { liveLanguages, noEngineForLanguage } from '$lib/live/engineChoices';
   import { startMicPreview, type MicPreview } from '$lib/live/micPreview';
   import type { StartLiveRequest } from '$lib/live/sessionController';
-  import { loadEffectivePrivacy } from '$stores/privacyPolicy';
+  import { loadEffectivePrivacy } from '$stores/privacy/privacyPolicy';
 
   /** True while a start is in flight (requesting or connecting). */
   export let starting = false;

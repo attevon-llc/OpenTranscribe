@@ -11,7 +11,7 @@
    * on AWS. An administrator also sees whether the server's credentials currently resolve.
    */
   import { onMount } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import {
     LLMSettingsApi,
     type BedrockServerCredentialStatus

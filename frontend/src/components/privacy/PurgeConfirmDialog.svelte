@@ -28,7 +28,7 @@
     type PurgeTarget,
   } from '$lib/api/privacy';
   import { privacyErrorKey } from '$lib/settings/privacyPolicy';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let isOpen = false;
   export let onClose: () => void = () => {};

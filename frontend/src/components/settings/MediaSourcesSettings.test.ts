@@ -15,8 +15,10 @@ vi.mock('$lib/api/mediaSourcesApi', () => ({
   deleteMediaSource: vi.fn(),
   toggleMediaSourceShare: vi.fn(),
 }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import MediaSourcesSettings from './MediaSourcesSettings.svelte';
 

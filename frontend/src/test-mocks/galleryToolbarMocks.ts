@@ -4,7 +4,7 @@
  * `vi.mock` factories are hoisted above every import, so a test pulls these in
  * through a dynamic import inside the factory:
  *
- *   vi.mock('$stores/locale', async () =>
+ *   vi.mock('$stores/app/locale', async () =>
  *     (await import('$testMocks/galleryToolbarMocks')).keyOnlyLocale()
  *   );
  *
@@ -19,13 +19,13 @@ import english from '$lib/i18n/locales/en.json';
 
 type Options = Record<string, unknown>;
 
-/** `$stores/locale` whose translator answers with the key it was asked for. */
+/** `$stores/app/locale` whose translator answers with the key it was asked for. */
 export function keyOnlyLocale() {
   return { t: readable((key: string) => key) };
 }
 
 /**
- * `$stores/locale` backed by the real English catalogue, resolved the way
+ * `$stores/app/locale` backed by the real English catalogue, resolved the way
  * i18next resolves it: a numeric `count` picks the `_one` / `_other` variant
  * when the catalogue has one, and every `{{name}}` placeholder takes the option
  * of that name. A key the catalogue lacks comes back as the key.
@@ -77,7 +77,7 @@ const selectedCount = writable(0);
 const galleryState = writable({ isSelecting: true, selectedFiles: new Set<string>() });
 
 /**
- * `$stores/gallery` with spies for the triggers and writable selection stores.
+ * `$stores/gallery/gallery` with spies for the triggers and writable selection stores.
  * The real store imports `$app/environment`, which vitest cannot resolve, and
  * the double lets a test set the selection directly.
  */

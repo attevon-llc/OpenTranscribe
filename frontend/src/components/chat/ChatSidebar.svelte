@@ -11,7 +11,7 @@
   import { CHAT_GROUP_KEYS } from '$lib/i18n/keyMaps';
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import { isThisMonth, isThisWeek, isToday, isYesterday, parseISO } from 'date-fns';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import SearchBar from '$components/ui/SearchBar.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import ConversationListItem from './ConversationListItem.svelte';

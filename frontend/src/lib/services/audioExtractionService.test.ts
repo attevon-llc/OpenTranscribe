@@ -54,11 +54,11 @@ vi.mock('@ffmpeg/util', () => ({
 }));
 
 const mockAddNotification = vi.hoisted(() => vi.fn());
-vi.mock('../../stores/websocket', () => ({
+vi.mock('$stores/websocket/websocket', () => ({
   websocketStore: { addNotification: mockAddNotification },
 }));
 
-vi.mock('../../stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string) => string) => void) => {
       run((key: string) => key);

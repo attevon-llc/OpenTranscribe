@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { copyToClipboard } from '$lib/utils/clipboard';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   /** The prompt text to put on the clipboard. */
   export let text: string;

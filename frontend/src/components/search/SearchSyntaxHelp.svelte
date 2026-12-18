@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
 
   // The documented operators; the backend parser (services/search/query_syntax.py) is the

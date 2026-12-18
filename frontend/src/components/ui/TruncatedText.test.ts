@@ -14,12 +14,12 @@ import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import type { Writable } from 'svelte/store';
 
-vi.mock('$stores/locale', async () => {
+vi.mock('$stores/app/locale', async () => {
   const { writable } = await import('svelte/store');
   return { t: writable((key: string) => key) };
 });
 
-const { t: mockT } = (await import('$stores/locale')) as unknown as {
+const { t: mockT } = (await import('$stores/app/locale')) as unknown as {
   t: Writable<(key: string) => string>;
 };
 import TruncatedText from './TruncatedText.svelte';

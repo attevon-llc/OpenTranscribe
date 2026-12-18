@@ -22,7 +22,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { TraceState } from '$lib/chat/traceTree';
   import { flattenTrace } from '$lib/chat/traceTree';
   import { RevealPacer } from '$lib/chat/revealPacer';

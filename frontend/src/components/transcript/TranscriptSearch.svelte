@@ -4,7 +4,7 @@
   import { createEventDispatcher, onMount, onDestroy } from 'svelte';
   import type { TranscriptSegment } from '$lib/types/media';
   import { type SearchMatch } from '$lib/utils/searchHighlight';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import axiosInstance from '$lib/axios';
   import { isRequestCancelled } from '$lib/axios';

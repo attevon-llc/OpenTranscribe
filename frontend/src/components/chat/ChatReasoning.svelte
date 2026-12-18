@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import ExpandableSection from '$components/ui/ExpandableSection.svelte';
   import ChatMarkdown from './ChatMarkdown.svelte';
 

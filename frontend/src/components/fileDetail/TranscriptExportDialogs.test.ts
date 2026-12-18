@@ -26,9 +26,9 @@ const mockCopyToClipboard = vi.hoisted(() => vi.fn());
 vi.mock('$lib/utils/clipboard', () => ({ copyToClipboard: mockCopyToClipboard }));
 
 const mockToast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
-vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import TranscriptExportDialogsTestHost from './TranscriptExportDialogsTestHost.svelte';
 

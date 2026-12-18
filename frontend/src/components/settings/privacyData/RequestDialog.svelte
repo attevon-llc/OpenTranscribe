@@ -8,7 +8,7 @@
   import { PrivacyRightsApi, type AdminDsrCreate, type DsrKind, type DsrOut, type RightsScope } from '$lib/api/privacyRights';
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
   import { DSR_KINDS } from '$lib/settings/privacyRequestView';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let isOpen = false;
   export let scope: RightsScope = 'admin';

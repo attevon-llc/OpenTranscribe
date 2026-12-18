@@ -40,7 +40,7 @@
 </script>
 
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   /** Which surface this is rendered on — selects the copy, issue link, and dismissal key. */
   export let surface: RetrievalQualitySurface = 'chat';

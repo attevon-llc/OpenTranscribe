@@ -1,7 +1,7 @@
 import { get, writable } from 'svelte/store';
-import { acknowledgeBanner, logout, type AuthMethods } from '$stores/auth';
-import { toastStore } from '$stores/toast';
-import { t } from '$stores/locale';
+import { acknowledgeBanner, logout, type AuthMethods } from '$stores/auth/auth';
+import { toastStore } from '$stores/app/toast';
+import { t } from '$stores/app/locale';
 
 export type BannerClassification =
   | 'UNCLASSIFIED'

@@ -5,11 +5,11 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import Banner from '$components/ui/Banner.svelte';
   import Button from '$components/ui/Button.svelte';
   import { failureCopy, retryAfterSeconds } from '$lib/live/failureCopy';
-  import type { LiveFailure } from '$stores/liveSession';
+  import type { LiveFailure } from '$stores/live/liveSession';
 
   export let failure: LiveFailure;
 

@@ -3,9 +3,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (
       run: (value: (key: string, params?: Record<string, unknown>) => string) => void
@@ -14,7 +16,7 @@ vi.mock('$stores/locale', () => ({
 }));
 
 import axiosInstance from '$lib/axios';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 import EngineSettings from './EngineSettings.svelte';
 
 const get = vi.mocked(axiosInstance.get);

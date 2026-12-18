@@ -27,11 +27,11 @@ class StubIntersectionObserver {
 // Identity translator (same pattern as ChatReasoning.test.ts): returns the raw
 // dot-notation key so assertions can check which key was picked without
 // booting real i18next + locale JSON in the test environment.
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 const auth = vi.hoisted(() => ({ uuid: 'me-uuid' }));
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return {
     user: svelteStore.readable({

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
-vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/settings/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
 const listEngines = vi.fn();
 vi.mock('$lib/api/live', () => ({
   LiveApi: { listEngines: (...a: unknown[]) => listEngines(...a) },
@@ -12,7 +12,7 @@ vi.mock('$lib/live/micPreview', () => ({
   startMicPreview: (...a: unknown[]) => startMicPreview(...a),
 }));
 const privacy = vi.fn();
-vi.mock('$stores/privacyPolicy', () => ({ loadEffectivePrivacy: () => privacy() }));
+vi.mock('$stores/privacy/privacyPolicy', () => ({ loadEffectivePrivacy: () => privacy() }));
 
 import LiveSetupCard from '$components/live/LiveSetupCard.svelte';
 

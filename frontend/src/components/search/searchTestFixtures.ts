@@ -2,7 +2,7 @@
  * Shared fixtures for the search component tests: an en.json-backed `$t` (so assertions
  * read real copy and a missing key shows up as the raw key) and a `SearchHit` builder.
  */
-import type { SearchHit, SearchOccurrence } from '$stores/search';
+import type { SearchHit, SearchOccurrence } from '$stores/search/search';
 
 export const enLocaleMock = async () => (await import('$testMocks/localeMocks')).englishLocale();
 

@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   const dispatch = createEventDispatcher<{ choose: void; searchAll: void }>();
 </script>

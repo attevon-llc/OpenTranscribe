@@ -5,8 +5,8 @@
   import { portal } from '$lib/actions/portal';
   import { newSpeakerNameState } from '$lib/speakers/speakerMenu';
   import type { Speaker } from '$lib/types/speaker';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import BaseModal from '$components/ui/BaseModal.svelte';
 
   export let open: boolean = false;

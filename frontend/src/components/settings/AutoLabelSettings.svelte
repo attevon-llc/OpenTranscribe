@@ -3,11 +3,11 @@
   import { onMount, onDestroy } from 'svelte';
   import Toggle from '$components/ui/Toggle.svelte';
   import axiosInstance from '$lib/axios';
-  import { toastStore } from '$stores/toast';
-  import { settingsModalStore } from '$stores/settingsModalStore';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { settingsModalStore } from '$stores/settings/settingsModalStore';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { llmStatusStore } from '$stores/llmStatus';
+  import { llmStatusStore } from '$stores/app/llmStatus';
   import LiveProgressCard from '$components/ui/LiveProgressCard.svelte';
   import RangeSlider from '$components/ui/RangeSlider.svelte';
 

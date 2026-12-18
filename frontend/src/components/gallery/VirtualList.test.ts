@@ -14,9 +14,9 @@ const mockGalleryStore = vi.hoisted(() => ({
   handleMultiSelect: vi.fn(),
   toggleFileSelection: vi.fn(),
 }));
-vi.mock('$stores/gallery', () => ({ galleryStore: mockGalleryStore }));
+vi.mock('$stores/gallery/gallery', () => ({ galleryStore: mockGalleryStore }));
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'de' })
 );
 

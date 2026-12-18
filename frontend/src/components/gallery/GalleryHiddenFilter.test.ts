@@ -8,12 +8,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
 const state = vi.hoisted(() => ({ store: null as unknown }));
 const setHiddenMode = vi.hoisted(() => vi.fn());
-vi.mock('$stores/gallery', () => {
+vi.mock('$stores/gallery/gallery', () => {
   state.store = writable({ filterHiddenMode: 'exclude' });
   return { galleryState: state.store, galleryStore: { setHiddenMode } };
 });

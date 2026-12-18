@@ -7,7 +7,7 @@
    */
   import FormField from '$components/ui/FormField.svelte';
   import EyeIcon from '$components/ui/EyeIcon.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let value = '';
   /** The configuration being edited already stores a key. */

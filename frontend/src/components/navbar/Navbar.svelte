@@ -2,8 +2,8 @@
   import { resolve } from '$app/paths';
   import { formatDuration } from '$lib/utils/formatting';
   import { goto } from "$app/navigation";
-  import { pageStore } from '$stores/pageStore';
-  import { user, logout } from "$stores/auth";
+  import { pageStore } from '$stores/app/pageStore';
+  import { user, logout } from "$stores/auth/auth";
   import { onMount, onDestroy, tick } from "svelte";
   import ThemeToggle from "./ThemeToggle.svelte";
   import NavbarBrand from "$components/navbar/NavbarBrand.svelte";
@@ -13,27 +13,27 @@
   import { isCloudEdition } from "$lib/edition";
 
   // Import the centralized notification panel store
-  import { showNotificationsPanel, toggleNotificationsPanel } from '$stores/notificationsPanel';
-  import { unreadCount } from '$stores/websocket';
+  import { showNotificationsPanel, toggleNotificationsPanel } from '$stores/notifications/notificationsPanel';
+  import { unreadCount } from '$stores/websocket/websocket';
 
   // Import recording store
-  import { recordingStore, recordingManager } from '$stores/recording';
+  import { recordingStore, recordingManager } from '$stores/live/recording';
 
   // Import upload store for background uploads
-  import { uploadsStore } from '$stores/uploads';
-  import { supportSessionGate } from '$stores/supportSession';
-  import { toastStore } from '$stores/toast';
+  import { uploadsStore } from '$stores/upload/uploads';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
+  import { toastStore } from '$stores/app/toast';
 
   // Import settings modal store
-  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { settingsModalStore } from '$stores/settings/settingsModalStore';
 
   // Import i18n
-  import { t } from '$stores/locale';
-  import { liveAvailable, loadLiveAvailability } from '$stores/liveAvailability';
+  import { t } from '$stores/app/locale';
+  import { liveAvailable, loadLiveAvailability } from '$stores/live/liveAvailability';
   import { prefetchSpeakersData } from '$lib/prefetch';
 
   // Capability gating (chat surface)
-  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
 
   // Recording control popup state
   let showRecordingControls = false;

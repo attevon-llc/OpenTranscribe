@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { supportSessionGate } from '$stores/supportSession';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import { createEventDispatcher } from 'svelte';
   import type { SummaryData, SummaryResponse } from '$lib/types/summary';
   import axiosInstance from '$lib/axios';
-  import { isLLMAvailable } from '$stores/llmStatus';
+  import { isLLMAvailable } from '$stores/app/llmStatus';
   import { copyToClipboard } from '$lib/utils/clipboard';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
   import { resolveSummaryKeyPath } from '$lib/utils/summaryKeyPath';
   import { requestSummaryExport } from '$lib/export/requestSummaryExport';

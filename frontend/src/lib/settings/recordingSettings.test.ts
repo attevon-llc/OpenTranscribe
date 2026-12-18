@@ -14,7 +14,7 @@ vi.mock('$lib/api/userSettings', () => ({
   UserSettingsApi: h.api,
   RecordingSettingsHelper: { validateSettings: h.validate },
 }));
-vi.mock('$stores/toast', () => ({ toastStore: h.toast }));
+vi.mock('$stores/app/toast', () => ({ toastStore: h.toast }));
 vi.mock('$lib/utils/apiError', () => ({
   getErrorMessage: (e: unknown, fallback: string) => (e as Error).message || fallback,
   handleApiError: h.handleApiError,

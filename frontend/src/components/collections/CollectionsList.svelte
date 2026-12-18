@@ -8,7 +8,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import ShareBadge from '$components/sharing/ShareBadge.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import HoldBadge from '$components/ui/HoldBadge.svelte';

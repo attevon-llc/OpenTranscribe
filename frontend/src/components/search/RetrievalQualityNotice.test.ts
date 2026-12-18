@@ -14,7 +14,7 @@
  * Dismissal is keyed PER SURFACE on purpose: the two notices report different
  * facts, so reading and dismissing one is not consent to hide the other.
  *
- * `$t` returns the raw key when i18next is uninitialised (see `$stores/locale`),
+ * `$t` returns the raw key when i18next is uninitialised (see `$stores/app/locale`),
  * which is exactly what makes the key wiring assertable here.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

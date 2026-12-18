@@ -5,8 +5,8 @@
   import { onMount, onDestroy } from 'svelte';
   import axiosInstance from '$lib/axios';
   import { getErrorStatus } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/toast';
-  import { t, locale } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/app/locale';
   import { integrityIndexLabel } from '$lib/i18n/backendLabels';
   import StatusChip from './StatusChip.svelte';
   import Spinner from '$components/ui/Spinner.svelte';

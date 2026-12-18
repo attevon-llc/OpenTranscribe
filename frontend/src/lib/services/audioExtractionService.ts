@@ -17,14 +17,14 @@ import type {
 } from '$lib/types/audioExtraction';
 import { DEFAULT_EXTRACTION_CONFIG } from '$lib/types/audioExtraction';
 import { calculateCompressionRatio } from '$lib/utils/metadataMapper';
-import { websocketStore } from '$stores/websocket';
+import { websocketStore } from '$stores/websocket/websocket';
 import { get } from 'svelte/store';
 // Hashing runs in a Web Worker so the UI stays responsive. Audio extraction runs on
 // VIDEO files — the largest inputs the app accepts (15 GB limit) — and the previous
 // main-thread `file.arrayBuffer()` + `crypto.subtle.digest` buffered the whole file
 // into memory and blocked the event loop for its duration (issue #302).
 import { fingerprintFile } from '$lib/services/fileFingerprint';
-import { t } from '$stores/locale';
+import { t } from '$stores/app/locale';
 import { generateId } from '$lib/utils/ids';
 
 // A stream-copy of even a 2 GB video finishes in well under this; it only bounds a wedged run.

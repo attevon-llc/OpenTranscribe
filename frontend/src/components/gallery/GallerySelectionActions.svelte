@@ -1,12 +1,12 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { onMount, onDestroy } from 'svelte';
-  import { galleryStore, galleryState, selectedCount, allFilesSelected } from '$stores/gallery';
-  import { chatStore } from '$stores/chat';
+  import { galleryStore, galleryState, selectedCount, allFilesSelected } from '$stores/gallery/gallery';
+  import { chatStore } from '$stores/chat/chat';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
-  import { toastStore } from '$stores/toast';
-  import { user as userStore } from '$stores/auth';
-  import { capabilities } from '$stores/capabilities';
+  import { toastStore } from '$stores/app/toast';
+  import { user as userStore } from '$stores/auth/auth';
+  import { capabilities } from '$stores/app/capabilities';
   import { isCloudEdition } from '$lib/edition';
   import { holdAuthorityForCaller } from '$lib/legalHold/authority';
 
@@ -19,9 +19,9 @@
   /** Mirrors ChatScope.file_uuids max_length in backend/app/schemas/chat.py. */
   const CHAT_MAX_FILES = 100;
   import { goto } from '$app/navigation';
-  import { t } from '$stores/locale';
-  import { demoMode } from '$stores/demo';
-  import { supportSessionGate } from '$stores/supportSession';
+  import { t } from '$stores/app/locale';
+  import { demoMode } from '$stores/demo/demo';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { HiddenMediaApi, HIDDEN_LIMIT_ERROR } from '$lib/api/hiddenMedia';
   import { getErrorMessage } from '$lib/utils/apiError';

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
   import { copyToClipboard } from '$lib/utils/clipboard';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   /** Text that gets written to the clipboard. */
   export let text: string;

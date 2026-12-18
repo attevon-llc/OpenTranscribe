@@ -1,5 +1,5 @@
 import type { Translate } from '$lib/i18n';
-import type { Notification } from '$stores/websocket';
+import type { Notification } from '$stores/websocket/websocket';
 
 /** The slice of the page's file object that notifications read and write; the rest passes through. */
 interface NotificationFile {
@@ -260,7 +260,7 @@ function onCacheInvalidate(n: Notification, ctx: Ctx): void {
 }
 
 // `speaker_updated` and `speaker_processing_complete` are handled by window listeners in
-// the page, not here: `stores/websocket.ts` dispatches them as CustomEvents and returns
+// the page, not here: `stores/websocket/websocket.ts` dispatches them as CustomEvents and returns
 // before the notification reaches the store, so a branch for them here can never run.
 const NOTIFICATION_HANDLERS: Record<string, (n: Notification, ctx: Ctx) => void> = {
   transcript_ready: (_n, ctx) => onTranscriptReady(ctx),

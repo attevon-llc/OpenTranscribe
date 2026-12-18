@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const auth = vi.hoisted(() => ({ isAuthenticated: null as unknown }));
 const http = vi.hoisted(() => ({ get: vi.fn() }));
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   auth.isAuthenticated = writable(true);
   return { isAuthenticated: auth.isAuthenticated };

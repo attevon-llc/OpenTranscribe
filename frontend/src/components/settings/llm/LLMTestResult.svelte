@@ -9,7 +9,7 @@
    */
   import Spinner from '$components/ui/Spinner.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { ConnectionTestResponse } from '$lib/api/llmSettings';
   import { TEST_REASON_KEYS } from '$lib/i18n/llmConnectionKeys';
 

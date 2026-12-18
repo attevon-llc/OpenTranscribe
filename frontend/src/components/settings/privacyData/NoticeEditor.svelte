@@ -13,8 +13,8 @@
   import Badge from '$components/ui/Badge.svelte';
   import { PrivacyApi, type NoticeOut } from '$lib/api/privacy';
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
 
   let notices: NoticeOut[] = [];
   let loading = true;

@@ -5,8 +5,8 @@
   import { onMount } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import { getAudioExtractionSettings, updateAudioExtractionSettings } from '$lib/api/audioExtractionSettings';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
 
   // Settings state
   let autoExtractEnabled = true;

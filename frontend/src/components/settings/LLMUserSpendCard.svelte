@@ -9,8 +9,8 @@
   import { getLlmSpendPerUser, type LlmUserSpendReport } from '$lib/api/llmUsage';
   import { formatEstimatedCost, formatTokens } from '$lib/settings/llmUsageView';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/toast';
-  import { t, locale } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/app/locale';
 
   let report: LlmUserSpendReport | null = null;
   let loading = true;

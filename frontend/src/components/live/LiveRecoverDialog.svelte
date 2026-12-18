@@ -7,12 +7,12 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { resolve } from '$app/paths';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import Button from '$components/ui/Button.svelte';
   import type { RecoverOutcome } from '$lib/live/recoverBackup';
   import { failureCopy } from '$lib/live/failureCopy';
-  import type { LiveFailure } from '$stores/liveSession';
+  import type { LiveFailure } from '$stores/live/liveSession';
 
   export let backup: Blob | null;
   export let uploading = false;

@@ -47,9 +47,9 @@ vi.mock('$lib/axios', () => ({ default: mockAxiosInstance }));
 
 vi.mock('axios', () => ({ default: mockAxiosDefault }));
 
-vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 vi.mock('$lib/services/fileFingerprint', () => ({ fingerprintFile: mockFingerprintFile }));
 vi.mock('$lib/services/multipartUploader', () => ({ uploadInParts: mockUploadInParts }));
@@ -59,7 +59,7 @@ vi.mock('$lib/services/stallWatchdog', () => ({
 }));
 
 import { uploadService } from './uploadService';
-import { capabilities } from '$stores/capabilities';
+import { capabilities } from '$stores/app/capabilities';
 
 function prepared(overrides: Record<string, unknown> = {}) {
   return {

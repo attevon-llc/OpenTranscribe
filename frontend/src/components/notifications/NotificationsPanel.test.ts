@@ -17,7 +17,7 @@ import { tick } from 'svelte';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writable, get } from 'svelte/store';
-import type { Notification, NotificationType } from '$stores/websocket';
+import type { Notification, NotificationType } from '$stores/websocket/websocket';
 import { resetProgressFloor } from '$lib/notifications/progressFloor';
 import { resetReconcileThrottle } from '$lib/notifications/reconcile';
 
@@ -26,9 +26,9 @@ import { resetReconcileThrottle } from '$lib/notifications/reconcile';
 // the host is slow. That GET reached the real network and failed the test. A request that
 // never settles keeps the card on its pushed state, whatever the timing.
 vi.mock('$lib/axios', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }));
-vi.mock('$stores/auth', () => ({ token: writable(null) }));
+vi.mock('$stores/auth/auth', () => ({ token: writable(null) }));
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, vars?: Record<string, unknown>) => string) => void) => {
       run((key: string, vars?: Record<string, unknown>) =>
@@ -80,9 +80,9 @@ const llmAvailable = vi.hoisted(() => {
 });
 
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$stores/llmStatus', () => ({ isLLMAvailable: { subscribe: llmAvailable.subscribe } }));
+vi.mock('$stores/app/llmStatus', () => ({ isLLMAvailable: { subscribe: llmAvailable.subscribe } }));
 
-vi.mock('$stores/websocket', () => ({
+vi.mock('$stores/websocket/websocket', () => ({
   websocketStore: {
     subscribe: notificationsStore.subscribe,
     removeNotification,
@@ -92,8 +92,8 @@ vi.mock('$stores/websocket', () => ({
   },
 }));
 
-import { showNotificationsPanel } from '$stores/notificationsPanel';
-import { clearedNotice, notificationRetention } from '$stores/notificationRetention';
+import { showNotificationsPanel } from '$stores/notifications/notificationsPanel';
+import { clearedNotice, notificationRetention } from '$stores/notifications/notificationRetention';
 import NotificationsPanel from './NotificationsPanel.svelte';
 
 function baseNotification(overrides: Partial<Notification> = {}): Notification {
@@ -566,11 +566,16 @@ describe('bundle: the card model stays out of the root layout', () => {
   it('the shell loads its body with a dynamic import and imports no card code statically', () => {
     const shell = read('NotificationsPanel.svelte');
     expect(shell).toContain("import('./NotificationsPanelBody.svelte')");
-    expect(staticImports(shell).filter((s) => s.includes('notifications/'))).toEqual([]);
+    // The panel's open/closed store sits in stores/notifications/ and is no card code.
+    const cardCode = (s: string) => s.includes('notifications/') && !s.startsWith('$stores/');
+    expect(staticImports(shell).filter(cardCode)).toEqual([]);
   });
 
   it('the websocket store and retention import only the small grouping module', () => {
-    for (const rel of ['../../stores/websocket.ts', '../../lib/notifications/retention.ts']) {
+    for (const rel of [
+      '../../stores/websocket/websocket.ts',
+      '../../lib/notifications/retention.ts',
+    ]) {
       const imports = staticImports(read(rel));
       expect(imports.some((s) => s.endsWith('jobGrouping'))).toBe(true);
       expect(imports.filter((s) => s.endsWith('processingJob') || s.endsWith('display'))).toEqual(

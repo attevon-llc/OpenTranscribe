@@ -21,12 +21,12 @@
    *    self-contained fetch, not a second page-owned pager) and classifies them against the
    *    `occurrences` prop via `matchClassification`.
    */
-  import { supportSessionGate } from '$stores/supportSession';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import { createEventDispatcher, tick } from 'svelte';
   import type { Speaker } from '$lib/types/speaker';
   import type { GroupedTranscriptSegment } from '$lib/types/media';
   import type { TranscriptSegment, TranscriptSourceFile } from '$lib/types/media';
-  import type { SearchOccurrence } from '$stores/search';
+  import type { SearchOccurrence } from '$stores/search/search';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import TranscriptSegmentList from './TranscriptSegmentList.svelte';
@@ -36,8 +36,8 @@
   import { appendSegmentPage, type SegmentPage, type SegmentBearingFile } from '$lib/fileDetail/segmentSync';
   import axiosInstance from '$lib/axios';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
 
   export let isOpen = false;
   export let mode: 'file' | 'search' = 'file';

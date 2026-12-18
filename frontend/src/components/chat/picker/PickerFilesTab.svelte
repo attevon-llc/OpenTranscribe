@@ -8,8 +8,8 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
-  import { t } from '$stores/locale';
-  import { user } from '$stores/auth';
+  import { t } from '$stores/app/locale';
+  import { user } from '$stores/auth/auth';
   import SearchBar from '$components/ui/SearchBar.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
 

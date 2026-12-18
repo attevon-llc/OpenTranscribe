@@ -2,7 +2,7 @@
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { SessionConfig } from '$lib/api/authConfig';
 
   export let config: Partial<SessionConfig> = {};

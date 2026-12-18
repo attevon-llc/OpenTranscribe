@@ -4,9 +4,9 @@
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
-  import { register, login, getAuthMethods } from "$stores/auth";
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { register, login, getAuthMethods } from "$stores/auth/auth";
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import { loadPasswordPolicy, buildPasswordRequirements, FALLBACK_PASSWORD_POLICY, type PasswordPolicy } from '$lib/passwordPolicy';
   import Spinner from '$components/ui/Spinner.svelte';
 

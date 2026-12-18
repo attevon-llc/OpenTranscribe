@@ -9,7 +9,7 @@
    */
   import { createEventDispatcher, onDestroy } from 'svelte';
   import type { PlayerStatus } from '$lib/player/playerStatus';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import Spinner from '$components/ui/Spinner.svelte';
 
   export let status: PlayerStatus | null = null;

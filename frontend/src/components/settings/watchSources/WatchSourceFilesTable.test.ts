@@ -27,7 +27,7 @@ const TRANSLATED = new Set([
   'settings.watchSources.files.skipReason.too_old',
 ]);
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
   t: {
     subscribe: (run: (value: (key: string, vars?: Record<string, unknown>) => string) => void) => {

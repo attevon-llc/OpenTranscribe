@@ -2,9 +2,9 @@
   import { onMount, onDestroy } from 'svelte';
   import type { Group, GroupDetail } from '$lib/types/groups';
   import { GroupsApi } from '$lib/api/groups';
-  import { groupsStore, myGroups, memberGroups } from '$stores/groups';
-  import { toastStore } from '$stores/toast';
-  import { t, locale } from '$stores/locale';
+  import { groupsStore, myGroups, memberGroups } from '$stores/groups/groups';
+  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { formatDate } from '$lib/utils/formatting';
   import GroupRoleBadge from './GroupRoleBadge.svelte';

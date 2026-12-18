@@ -14,10 +14,10 @@
   import { highlightClassifiedText, type MatchClassificationType } from '$lib/transcript/matchClassification';
   import type { QueryMatchView } from '$lib/transcript/queryMatcher';
   import { formatClock } from '$lib/utils/formatting';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
-  import { demoMode } from '$stores/demo';
+  import { demoMode } from '$stores/demo/demo';
   import { createFollowScroll, type FollowScroll } from '$lib/transcriptCore/followScroll';
   import {
     createRangesHighlighter,

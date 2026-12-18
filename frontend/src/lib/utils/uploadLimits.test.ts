@@ -6,7 +6,7 @@ import {
   getMaxUploadBytes,
   warrantsLargeUploadWarning,
 } from './uploadLimits';
-import { capabilities } from '$stores/capabilities';
+import { capabilities } from '$stores/app/capabilities';
 
 const GB = 1024 * 1024 * 1024;
 
@@ -33,7 +33,8 @@ describe('uploadLimits', () => {
     expect(LARGE_UPLOAD_WARNING_BYTES).toBeLessThan(DEFAULT_MAX_UPLOAD_BYTES);
   });
 
-  describe('getMaxUploadBytes — live value from $stores/capabilities', () => {
+  // The title below stays as written: a move changes no test title.
+  describe(/* move-map: keep */ 'getMaxUploadBytes — live value from $stores/capabilities', () => {
     it('falls back to the coded default before the capabilities fetch resolves', () => {
       // capabilities.maxUploadBytes is `undefined` pre-fetch (see beforeEach) —
       // this is the exact case that used to silently allow an unbounded upload

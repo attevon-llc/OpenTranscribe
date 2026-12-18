@@ -1,7 +1,7 @@
 /**
  * Shared steps for the connection-stepper tests: the English copy by key, and the few moves
  * every flow makes (choose a provider, press Next, read the focused heading). The module mocks
- * (`$stores/locale`, `$stores/auth`, `$lib/api/llmSettings`) stay in each test file: `vi.mock`
+ * (`$stores/app/locale`, `$stores/auth/auth`, `$lib/api/llmSettings`) stay in each test file: `vi.mock`
  * is hoisted and must be written there.
  */
 import { expect, vi } from 'vitest';
@@ -80,8 +80,8 @@ export async function llmSettingsApiMock() {
 }
 
 /**
- * The toast spies and the signed-in user shared with the mocked `$stores/toast` and
- * `$stores/auth` modules (`vi.mock('$stores/toast', async () => (await import('$testMocks/llmStepper')).toastModule())`,
+ * The toast spies and the signed-in user shared with the mocked `$stores/app/toast` and
+ * `$stores/auth/auth` modules (`vi.mock('$stores/app/toast', async () => (await import('$testMocks/llmStepper')).toastModule())`,
  * likewise `authModule()`). Set the role
  * with `authUser.set({ role: 'admin' })`.
  */

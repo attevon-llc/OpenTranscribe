@@ -20,9 +20,9 @@
     type SpeakerReviewItem,
   } from '$lib/api/voiceprintUpgrade';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { audioPlaybackStore } from '$stores/audioPlaybackStore';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { audioPlaybackStore } from '$stores/speakers/audioPlaybackStore';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
 
   /** Open reviews loaded so far; the inbox reads it to decide whether it is really empty. */
   export let count = 0;

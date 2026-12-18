@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   // Identity translator: assertions match on the i18n key.
   t: {
     subscribe: (run: (value: (key: string, o?: Record<string, unknown>) => string) => void) => (

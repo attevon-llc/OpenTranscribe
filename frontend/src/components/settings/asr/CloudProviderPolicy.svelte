@@ -20,8 +20,8 @@
     type PolicyProvider,
     type ProviderPolicy,
   } from '$lib/api/asrProviderPolicy';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import '$components/settings/transcription/formControls.css';
 
   const dispatch = createEventDispatcher<{ addshared: { providerId: string } }>();

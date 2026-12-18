@@ -10,7 +10,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { beforeNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import Banner from '$components/ui/Banner.svelte';
   import Button from '$components/ui/Button.svelte';
@@ -41,9 +41,9 @@
   import { buildTurnBlocks, type TurnBlock } from '$lib/live/turnBlocks';
   import { createAnnouncer, type Announcer } from '$lib/transcriptCore/announcer';
   import type { FollowScroll } from '$lib/transcriptCore/followScroll';
-  import { dispatchLive, liveSession } from '$stores/liveSession';
-  import { toastStore } from '$stores/toast';
-  import { websocketStore } from '$stores/websocket';
+  import { dispatchLive, liveSession } from '$stores/live/liveSession';
+  import { toastStore } from '$stores/app/toast';
+  import { websocketStore } from '$stores/websocket/websocket';
 
   /** Tries to write the confirmed names while the draft is saved and the batch pass runs. */
   const MAX_IDENTITY_ATTEMPTS = 6;

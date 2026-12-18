@@ -16,10 +16,10 @@ const toast = vi.hoisted(() => ({
   warning: vi.fn(),
   info: vi.fn(),
 }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, o?: Record<string, unknown>) => string) => void) => {
       run((key: string, o?: Record<string, unknown>) =>
@@ -38,7 +38,7 @@ vi.mock('$stores/locale', () => ({
 }));
 
 const llm = vi.hoisted(() => ({ available: { current: false } }));
-vi.mock('$stores/llmStatus', async () => {
+vi.mock('$stores/app/llmStatus', async () => {
   const { writable } = await import('svelte/store');
   const isLLMAvailable = writable(false);
   llm.available = {

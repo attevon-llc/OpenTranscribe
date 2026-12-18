@@ -24,7 +24,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 // The picker reads the ASR catalog and status for its capability flags; a failed read is the
 // documented "options without flags" path, so these tests state it rather than reach the network.

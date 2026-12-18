@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import './../upload/upload-shared.css';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let checked = false;
 </script>

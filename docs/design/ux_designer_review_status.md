@@ -122,11 +122,11 @@ the `frontend-check` hook.
   handler `:593,:603`, reset `:672`, the persisted save `:1389` and the prop `:1533`. Fix the relative import at `:79`.
 - `frontend/src/routes/search/+page.svelte`: remove `filterFileSizeRange` `:52,:66,:173,:463,:598`, the
   store wiring `:231,:431-432,:455`, and the API params `:304-309`. **Keep** the `file_size` sort option `:30`.
-- `frontend/src/stores/gallery.ts`: drop `filterFileSizeRange` `:53,:118,:395,:411,:430`. The filter
+- `frontend/src/stores/gallery/gallery.ts`: drop `filterFileSizeRange` `:53,:118,:395,:411,:430`. The filter
   state is in-memory (it survives client navigation, not reloads; only view mode is in
   `localStorage`), so no persisted-state migration is needed. Any caller still passing
   `fileSizeRange` must be removed in the same commit so TypeScript catches stragglers.
-- `frontend/src/stores/search.ts`: drop `fileSizeRange` `:110,:148` and `setFileSizeRange` `:205-206`.
+- `frontend/src/stores/search/search.ts`: drop `fileSizeRange` `:110,:148` and `setFileSizeRange` `:205-206`.
 - Tests to update: `stores/gallery.test.ts:234,261`, `stores/search.test.ts:95-97`,
   `routes/search/sidebar-chips.test.ts:156`, and the `FilterSidebar.test.ts:4` header comment.
 - Locales (all 12): delete the keys listed in the collision map.

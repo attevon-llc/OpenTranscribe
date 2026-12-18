@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { UploadItem } from '$lib/services/uploadService';
-  import { uploadsStore } from '$stores/uploads';
-  import { t } from '$stores/locale';
+  import { uploadsStore } from '$stores/upload/uploads';
+  import { t } from '$stores/app/locale';
   import { UPLOAD_TYPE_KEYS, labelFor } from '$lib/i18n/keyMaps';
   import { formatFileSize } from '$lib/utils/formatting';
   import MenuIcon from '$components/ui/MenuIcon.svelte';

@@ -14,9 +14,9 @@
   import { fetchSummaryData, startSummary } from '$lib/fileDetail/summaryActions';
   import { restoreAfterFailedRegenerate, saveSummaryState } from '$lib/summary/regenerateFailure';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { isLLMAvailable } from '$stores/llmStatus';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { isLLMAvailable } from '$stores/app/llmStatus';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
 
   export let file: {
     uuid: string;

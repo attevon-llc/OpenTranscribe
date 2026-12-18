@@ -18,9 +18,9 @@
   import type { AuditLogEntry } from '$lib/api/admin';
   import { OrgAdminApi, type OrgAuditQuery } from '$lib/api/orgAdmin';
   import { ORG_AUDIT_EVENT_KEYS } from '$lib/i18n/auditEventKeys';
-  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
 
   /** Pre-fills the resource filter, e.g. from a file's "access history" link. */
   export let resourceUuid = '';

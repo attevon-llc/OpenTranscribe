@@ -10,7 +10,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
  * and degrades explicitly rather than silently pointing at whatever `master` is today.
  */
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 const axiosGet = vi.fn();
 vi.mock('$lib/axios', () => ({ default: { get: (...args: unknown[]) => axiosGet(...args) } }));

@@ -30,8 +30,8 @@
     speakerSourceOptions,
     transcriptionFacts
   } from '$lib/settings/speakerSources';
-  import type { SettingsSection } from '$stores/settingsModalStore';
-  import { t } from '$stores/locale';
+  import type { SettingsSection } from '$stores/settings/settingsModalStore';
+  import { t } from '$stores/app/locale';
   import Chip from '$components/ui/Chip.svelte';
   import CapabilityBadges from './CapabilityBadges.svelte';
   import SettingsCard from './transcription/SettingsCard.svelte';

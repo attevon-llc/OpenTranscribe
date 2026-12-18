@@ -13,12 +13,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ code: null })
 );
 
 import SummaryResultCard from './SummaryResultCard.svelte';
-import type { SummaryHit } from '$stores/search';
+import type { SummaryHit } from '$stores/search/search';
 
 const baseHit: SummaryHit = {
   file_uuid: 'uuid-1',

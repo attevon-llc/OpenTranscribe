@@ -7,7 +7,7 @@
   "Default" chip on every row was noise, and its absence says the same thing.
 -->
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import Spinner from '$components/ui/Spinner.svelte';
 
   export let label: string;

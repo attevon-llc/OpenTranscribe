@@ -10,8 +10,8 @@
   import BaseModal from '$components/ui/BaseModal.svelte';
   import { acceptModelLicence, type LicensedEntry } from '$lib/api/localModels';
   import { apiErrorCode, errorKeyFor } from '$lib/settings/localModelView';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
 
   export let entry: LicensedEntry | null = null;
 

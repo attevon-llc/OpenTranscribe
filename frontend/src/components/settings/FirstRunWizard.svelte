@@ -22,11 +22,11 @@
 <script>
   import { onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
-  import { user } from '$stores/auth';
-  import { settingsModalStore } from '$stores/settingsModalStore';
-  import { firstRunWizardStore } from '$stores/firstRunWizardStore';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { user } from '$stores/auth/auth';
+  import { settingsModalStore } from '$stores/settings/settingsModalStore';
+  import { firstRunWizardStore } from '$stores/settings/firstRunWizardStore';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import Stepper from '$components/ui/Stepper.svelte';

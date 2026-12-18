@@ -1,7 +1,7 @@
 <script lang="ts">
   import SanitizedHtml from '$components/ui/SanitizedHtml.svelte';
   import type { MajorTopic } from '$lib/types/summary';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import type { MenuIconName } from '$lib/ui/menuIcons';
 

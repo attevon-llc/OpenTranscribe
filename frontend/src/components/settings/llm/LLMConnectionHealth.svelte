@@ -5,7 +5,7 @@
    * colour alone. The error is a class (`last_error_code`), never provider text.
    */
   import Badge from '$components/ui/Badge.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { UserLLMSettings } from '$lib/api/llmSettings';
   import { HEALTH_ERROR_KEYS } from '$lib/i18n/llmConnectionKeys';
   import { healthView } from '$lib/settings/llmConnectionView';

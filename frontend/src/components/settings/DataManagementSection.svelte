@@ -12,8 +12,8 @@
   reports. Backups are super_admin: an admin sees the tab locked, not missing.
 -->
 <script lang="ts">
-  import { t } from '$stores/locale';
-  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { t } from '$stores/app/locale';
+  import { settingsModalStore } from '$stores/settings/settingsModalStore';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import LazySection from './LazySection.svelte';

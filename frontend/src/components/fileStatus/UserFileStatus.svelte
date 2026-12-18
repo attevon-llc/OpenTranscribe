@@ -15,14 +15,14 @@
     type CursorPages,
   } from '$lib/paging/cursorPages';
   import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
-  import { user } from '$stores/auth';
-  import { websocketStore } from '$stores/websocket';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { user } from '$stores/auth/auth';
+  import { websocketStore } from '$stores/websocket/websocket';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
   import { createPoller } from '$lib/utils/poller';
   import { getFlowerUrl as flowerDashboardUrl } from '$lib/utils/url';
-  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
   import SkeletonLoader from '$components/ui/SkeletonLoader.svelte';
   import TaskFilterPanel from '$components/fileStatus/TaskFilterPanel.svelte';
   import TasksGrid from '$components/fileStatus/TasksGrid.svelte';

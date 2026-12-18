@@ -4,9 +4,9 @@ const mockAxios = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
 const mockStore = vi.hoisted(() => ({ loadTranscriptData: vi.fn() }));
-vi.mock('$stores/transcriptStore', () => ({ transcriptStore: mockStore }));
+vi.mock('$stores/transcript/transcriptStore', () => ({ transcriptStore: mockStore }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import { createSpeakerLoader, type SpeakerFile } from './speakerLoader';
 import type { SpeakerItem, SpeakerNameBaseline } from './speakerNames';

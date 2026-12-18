@@ -11,8 +11,8 @@
    * docs/design/search_results_ux_audit.md and search_polish_round2_plan.md.
    */
   import { createEventDispatcher } from 'svelte';
-  import type { SearchHit, SearchOccurrence as SearchOccurrenceType } from '$stores/search';
-  import { t, locale } from '$stores/locale';
+  import type { SearchHit, SearchOccurrence as SearchOccurrenceType } from '$stores/search/search';
+  import { t, locale } from '$stores/app/locale';
   import { prefetchFileDetails, cancelPrefetch } from '$lib/prefetch';
   import { formatClock, formatDate } from '$lib/utils/formatting';
   import MenuIcon from '$components/ui/MenuIcon.svelte';

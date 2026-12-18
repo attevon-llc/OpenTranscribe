@@ -7,7 +7,7 @@
     perFileOptions,
     type PerFileFacts,
   } from '$lib/settings/perFileModel';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let activeTab: 'file' | 'url' | 'record' = 'file';
   export let fileName = '';

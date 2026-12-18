@@ -4,8 +4,8 @@
   import type { SpeakerCluster, SpeakerClusterMember } from '$lib/types/speakerCluster';
   import type { OutlierAnalysisResponse, MinorityAnalysisItem } from '$lib/types/speakerCluster';
   import { analyzeClusterOutliers } from '$lib/api/speakerClusters';
-  import { audioPlaybackStore } from '$stores/audioPlaybackStore';
-  import { t } from '$stores/locale';
+  import { audioPlaybackStore } from '$stores/speakers/audioPlaybackStore';
+  import { t } from '$stores/app/locale';
   import GenderBadge from './GenderBadge.svelte';
 
   export let members: SpeakerClusterMember[];

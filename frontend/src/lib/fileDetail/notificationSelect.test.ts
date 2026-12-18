@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { Notification } from '$stores/websocket';
+import type { Notification } from '$stores/websocket/websocket';
 import { isForFile, latestNotificationForFile, notificationSignature } from './notificationSelect';
 
 function n(

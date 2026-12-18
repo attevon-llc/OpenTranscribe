@@ -1,4 +1,4 @@
-import { loginWithExternalAuth } from '$stores/auth';
+import { loginWithExternalAuth } from '$stores/auth/auth';
 
 export interface ExternalSignInHooks {
   /** The node the hosted sign-in component mounts into (read when mounting). */

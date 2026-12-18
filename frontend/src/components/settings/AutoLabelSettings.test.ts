@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
-import type { LLMStatusState } from '$stores/llmStatus';
+import type { LLMStatusState } from '$stores/app/llmStatus';
 
 vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
 
@@ -15,7 +15,7 @@ const llmState = writable<LLMStatusState>({
   checking: false,
   lastChecked: new Date(),
 });
-vi.mock('$stores/llmStatus', () => ({
+vi.mock('$stores/app/llmStatus', () => ({
   llmStatusStore: {
     subscribe: (run: (value: LLMStatusState) => void) => llmState.subscribe(run),
     initialize: vi.fn().mockResolvedValue(undefined),
@@ -23,12 +23,14 @@ vi.mock('$stores/llmStatus', () => ({
 }));
 
 const { setDirty } = vi.hoisted(() => ({ setDirty: vi.fn() }));
-vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { setDirty } }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/settings/settingsModalStore', () => ({ settingsModalStore: { setDirty } }));
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import axiosInstance from '$lib/axios';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 import AutoLabelSettings from './AutoLabelSettings.svelte';
 
 const SERVER = {

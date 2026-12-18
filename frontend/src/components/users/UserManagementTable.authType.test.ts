@@ -16,19 +16,21 @@ const mockAxios = vi.hoisted(() => ({
 }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   return { user: writable<{ uuid: string; role: string } | null>(null) };
 });
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 
 import UserManagementTable from './UserManagementTable.svelte';
-import { user as mockUser } from '$stores/auth';
+import { user as mockUser } from '$stores/auth/auth';
 
 function row(overrides: Partial<Record<string, unknown>> = {}) {
   return {

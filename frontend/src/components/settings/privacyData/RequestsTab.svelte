@@ -24,7 +24,7 @@
   } from '$lib/api/privacyRights';
   import { DSR_KINDS, KIND_KEY, STATUS_KEY, STATUS_VARIANT } from '$lib/settings/privacyRequestView';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/locale';
+  import { locale, t } from '$stores/app/locale';
 
   export let scope: RightsScope = 'admin';
 

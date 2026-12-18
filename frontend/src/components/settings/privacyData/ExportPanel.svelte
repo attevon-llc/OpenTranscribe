@@ -14,8 +14,8 @@
   import { PrivacyRightsApi, isExportActive, type ExportOut, type ExportStatus } from '$lib/api/privacyRights';
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
   import { formatDateTime, formatFileSize } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { locale, t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
 
   export let pollMs = 3000;
 

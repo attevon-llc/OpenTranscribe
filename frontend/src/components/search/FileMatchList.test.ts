@@ -6,7 +6,7 @@ vi.mock('$lib/axios', () => ({
   default: { get: (...a: unknown[]) => get(...a) },
   isRequestCancelled: () => false,
 }));
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import FileMatchList from './FileMatchList.svelte';
 

@@ -6,7 +6,7 @@
    * server refuses a takedown with neither, so this choice is required rather than defaulted.
    */
   import { onMount } from 'svelte';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import { TakedownNoticesApi, type TakedownNotice } from '$lib/api/takedownNotices';
   import { BASIS_MAX_LENGTH, type TakedownBasis } from '$lib/takedownBasis';
   import TakedownNoticeFields from './TakedownNoticeFields.svelte';

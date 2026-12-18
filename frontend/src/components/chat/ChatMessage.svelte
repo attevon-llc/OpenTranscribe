@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, tick } from 'svelte';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import CopyButton from '$components/ui/CopyButton.svelte';
   import ChatMarkdown from './ChatMarkdown.svelte';
   import ChatMessageMeta from './ChatMessageMeta.svelte';

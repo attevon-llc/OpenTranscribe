@@ -19,8 +19,8 @@
   import { triggerAnchorDownload } from '$lib/export/anchorDownload';
   import type { ExportJobStream } from '$lib/export/exportJobStream';
   import { copyToClipboard } from '$lib/utils/clipboard';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import TxtExportOptionsModal from '$components/fileDetail/TxtExportOptionsModal.svelte';
 

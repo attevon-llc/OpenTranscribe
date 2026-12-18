@@ -1,16 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 
 vi.mock('$lib/api/tags');
 
 const auth = vi.hoisted(() => ({ role: 'admin' as string }));
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return {
     user: svelteStore.readable({
@@ -26,11 +26,11 @@ vi.mock('$stores/auth', async () => {
 import TagManagerModal from './TagManagerModal.svelte';
 import * as tagsModule from '$lib/api/tags';
 import { looseApiMock } from '$testMocks/apiModuleMocks';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 
 const api = looseApiMock(tagsModule);
 const toast = vi.mocked(toastStore);
-import { capabilities } from '$stores/capabilities';
+import { capabilities } from '$stores/app/capabilities';
 
 /** The deployment's tenancy, as `GET /system/capabilities` reported it. */
 function setTenancy(mode: 'single' | 'multi' | undefined) {

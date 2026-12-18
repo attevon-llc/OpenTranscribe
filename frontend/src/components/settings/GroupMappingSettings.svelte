@@ -2,8 +2,8 @@
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { GROUP_MAPPING_ROLE_KEYS, labelFor } from '$lib/i18n/keyMaps';
   import { onMount } from 'svelte';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { GroupsApi } from '$lib/api/groups';
   import type { Group } from '$lib/types/groups';

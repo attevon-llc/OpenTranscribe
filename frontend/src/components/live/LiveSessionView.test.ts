@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
-import { dispatchLive, idleLiveSession, liveSession } from '$stores/liveSession';
-import { websocketStore } from '$stores/websocket';
+import { dispatchLive, idleLiveSession, liveSession } from '$stores/live/liveSession';
+import { websocketStore } from '$stores/websocket/websocket';
 import { ready, toLive } from '$testMocks/liveSessionView';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
 );
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
@@ -19,7 +19,7 @@ const nameSpeaker = vi.fn(async () => undefined);
 const listSpeakers = vi.fn(async () => [] as { uuid: string; name: string }[]);
 const recoverSession = vi.fn();
 const addRecording = vi.fn();
-vi.mock('$stores/uploads', () => ({
+vi.mock('$stores/upload/uploads', () => ({
   uploadsStore: { addRecording: (...a: unknown[]) => addRecording(...a) },
 }));
 const toastSuccess = vi.fn();
@@ -59,13 +59,13 @@ vi.mock('$lib/api/liveSpeakers', () => ({
     nameSpeaker: (...a: unknown[]) => nameSpeaker(...(a as [])),
   },
 }));
-vi.mock('$stores/toast', () => ({
+vi.mock('$stores/app/toast', () => ({
   toastStore: {
     success: (...a: unknown[]) => toastSuccess(...a),
     error: (...a: unknown[]) => toastError(...a),
   },
 }));
-vi.mock('$stores/privacyPolicy', () => ({ loadEffectivePrivacy: vi.fn(async () => null) }));
+vi.mock('$stores/privacy/privacyPolicy', () => ({ loadEffectivePrivacy: vi.fn(async () => null) }));
 
 import LiveSessionView from '$components/live/LiveSessionView.svelte';
 

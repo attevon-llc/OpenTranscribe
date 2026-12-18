@@ -11,7 +11,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
  * for every user, including those holding a valid certificate. The first test
  * fails against that version.
  */
-vi.mock('$stores/locale', async () => {
+vi.mock('$stores/app/locale', async () => {
   const { readable } = await import('svelte/store');
   return {
     locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },

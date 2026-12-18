@@ -16,7 +16,7 @@
     type SpeakerTimelineData,
   } from '$lib/fileDetail/speakerTimeline';
   import { formatDuration } from '$lib/utils/formatting';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let timeline: SpeakerTimelineData;
   export let currentTime = 0;

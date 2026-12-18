@@ -3,8 +3,8 @@
   import { slide } from 'svelte/transition';
   import { createEventDispatcher } from 'svelte';
   import CollectionsEditor from './CollectionsEditor.svelte';
-  import { t } from '$stores/locale';
-  import { supportSessionGate } from '$stores/supportSession';
+  import { t } from '$stores/app/locale';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import FrozenNote from '$components/legalHold/FrozenNote.svelte';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
 

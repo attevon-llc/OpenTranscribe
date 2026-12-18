@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   /** A fixed id; point the disabled control's `aria-describedby` at it. */
   export let id: string;

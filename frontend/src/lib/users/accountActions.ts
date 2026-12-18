@@ -15,8 +15,8 @@ import axiosInstance from '$lib/axios';
 import { AdminApi } from '$lib/api/admin';
 import type { ConfirmDialog } from '$lib/confirmDialog';
 import { getErrorMessage } from '$lib/utils/apiError';
-import { t } from '$stores/locale';
-import { toastStore } from '$stores/toast';
+import { t } from '$stores/app/locale';
+import { toastStore } from '$stores/app/toast';
 import { ROLE_SUPER_ADMIN } from './rowPermissions';
 import { toEndOfDayTimestamp } from './accountExpiry';
 import {

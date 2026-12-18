@@ -14,7 +14,7 @@ import {
   trashConfirmMessage,
   trashSelection,
 } from './galleryTrash';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 
 const { englishLocale } = await import('$testMocks/galleryToolbarMocks');
 const t = get(englishLocale().t);

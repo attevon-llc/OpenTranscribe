@@ -12,7 +12,7 @@
  *     capability/edition-filtered by SettingsModal) with their resolved labels.
  * so the index never surfaces a section the user can't navigate to.
  */
-import type { SettingsSection } from '$stores/settingsModalStore';
+import type { SettingsSection } from '$stores/settings/settingsModalStore';
 import { createFuzzyIndex, type FuzzyIndex } from './fuzzyMatcher';
 
 export interface SettingsSearchItem {

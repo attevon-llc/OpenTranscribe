@@ -9,8 +9,8 @@
   import HeldFileBanner from '$components/legalHold/HeldFileBanner.svelte';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
   import { reportHoldRefusal } from '$lib/legalHold/refusal';
-  import { demoMode } from '$stores/demo';
-  import { t } from '$stores/locale';
+  import { demoMode } from '$stores/demo/demo';
+  import { t } from '$stores/app/locale';
   import { resolveMediaErrorI18nKey } from '$lib/i18n/mediaErrors';
 
   const dispatch = createEventDispatcher();

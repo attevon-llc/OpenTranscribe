@@ -12,7 +12,7 @@ import { tick } from 'svelte';
 import SpeakerClusterCard from './SpeakerClusterCard.svelte';
 import type { SpeakerCluster } from '$lib/types/speakerCluster';
 
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string) => string) => void) => {
       run((key: string) => key);

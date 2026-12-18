@@ -13,7 +13,7 @@
   } from '$lib/api/transcriptionSettings';
   import { ASRSettingsApi } from '$lib/api/asrSettings';
   import { getPipelineView, type PipelineView } from '$lib/api/pipeline';
-  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
   import {
     diarizerChoices,
     savedProviderRows,
@@ -21,8 +21,8 @@
     type SavedProviderRow
   } from '$lib/settings/asrCapabilities';
   import { speakerSaveErrorKey } from '$lib/settings/pipelineIssues';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
   import FormActions from './transcription/FormActions.svelte';
   import SpeakerDetectionProviderCard from './SpeakerDetectionProviderCard.svelte';
   import './transcription/formLayout.css';

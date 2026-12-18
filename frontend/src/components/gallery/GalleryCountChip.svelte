@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { galleryState } from '$stores/gallery';
-  import { t } from '$stores/locale';
+  import { galleryState } from '$stores/gallery/gallery';
+  import { t } from '$stores/app/locale';
   import { fade, scale } from 'svelte/transition';
 
   export let loading: boolean = false;

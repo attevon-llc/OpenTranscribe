@@ -10,8 +10,8 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';
-  import { t, locale } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t, locale } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import {
     acceptedExtensions,
     formatForFileName,

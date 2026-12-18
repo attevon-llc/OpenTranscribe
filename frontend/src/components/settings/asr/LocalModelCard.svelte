@@ -13,7 +13,7 @@
   import type { ModelCapability } from '$lib/settings/asrCapabilities';
   import type { AsrSettingsState } from '$lib/settings/asrSettingsState';
   import { localWhisperDescription } from '$lib/i18n/backendLabels';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let state: AsrSettingsState;
   export let capability: Pick<ModelCapability, 'returnsSpeakers' | 'timing'> | null = null;

@@ -5,8 +5,8 @@ const api = vi.hoisted(() => ({ dismissLocalModelReplacement: vi.fn() }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 
 vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: api }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import LocalModelReplacedNotice from './LocalModelReplacedNotice.svelte';
 

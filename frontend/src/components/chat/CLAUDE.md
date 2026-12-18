@@ -2,7 +2,7 @@
 
 The `/chat` route (`routes/chat/[[conversationId]]/`) is a coordinator only —
 layout, guards, and route↔store sync. Behaviour lives in these components and in
-`$stores/chat`.
+`$stores/chat/chat`.
 
 `[[conversationId]]` is optional so `/chat` (fresh, no server row yet) and
 `/chat/{uuid}` are the same page. **The conversation row is created lazily on

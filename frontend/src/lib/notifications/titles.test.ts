@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Translate } from '$lib/i18n';
 import en from '$lib/i18n/locales/en.json';
-import { locale as appLocale } from '$stores/locale';
+import { locale as appLocale } from '$stores/app/locale';
 import { TITLE_KEYS, composeClientMessage, notificationTitle } from './titles';
 
 const english = en as Record<string, string>;

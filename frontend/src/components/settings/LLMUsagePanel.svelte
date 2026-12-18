@@ -14,7 +14,7 @@
   import { LLM_FEATURE_KEYS, labelFor } from '$lib/i18n/keyMaps';
   import { formatEstimatedCost, formatTokens, percentUsed } from '$lib/settings/llmUsageView';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import './transcription/formLayout.css';
   import './transcription/formControls.css';
 

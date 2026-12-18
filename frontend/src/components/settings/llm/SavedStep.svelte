@@ -7,7 +7,7 @@
   import { createEventDispatcher } from 'svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let name: string;
   export let isDefault: boolean;

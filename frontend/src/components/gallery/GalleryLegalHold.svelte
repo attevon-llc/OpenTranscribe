@@ -13,9 +13,9 @@
   import { refreshHeldCount } from '$lib/legalHold/heldCount';
   import { isCloudEdition } from '$lib/edition';
   import type { MediaFile } from '$lib/types/media';
-  import { user as userStore } from '$stores/auth';
-  import { capabilities } from '$stores/capabilities';
-  import { galleryState, galleryStore } from '$stores/gallery';
+  import { user as userStore } from '$stores/auth/auth';
+  import { capabilities } from '$stores/app/capabilities';
+  import { galleryState, galleryStore } from '$stores/gallery/gallery';
 
   /** The rows the page has loaded; the selection is read from the gallery store. */
   export let files: MediaFile[] = [];

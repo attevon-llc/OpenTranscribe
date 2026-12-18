@@ -27,9 +27,9 @@ import en from '$lib/i18n/locales/en.json';
 vi.mock('$lib/api/llmSettings', async () =>
   (await import('$testMocks/llmStepper')).llmSettingsApiMock()
 );
-vi.mock('$stores/toast', async () => (await import('$testMocks/llmStepper')).toastModule());
-vi.mock('$stores/auth', async () => (await import('$testMocks/llmStepper')).authModule());
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/toast', async () => (await import('$testMocks/llmStepper')).toastModule());
+vi.mock('$stores/auth/auth', async () => (await import('$testMocks/llmStepper')).authModule());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import ConnectionStepper from './ConnectionStepper.svelte';
 

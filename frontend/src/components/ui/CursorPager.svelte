@@ -6,7 +6,7 @@
   CSS file name in the entry chunk's preload table (`scripts/check-bundle-budget.mjs`).
 -->
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let page: number;
   export let hasPrevious: boolean;

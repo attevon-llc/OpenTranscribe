@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { bulkTagFiles, createTag, listTags, listTagsOnFiles } from '$lib/api/tags';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { latestOnly } from '$lib/utils/latestOnly';

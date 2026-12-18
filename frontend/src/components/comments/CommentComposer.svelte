@@ -1,7 +1,7 @@
 <script lang="ts">
   import { domId } from '$lib/utils/domId';
-  import { t } from '$stores/locale';
-  import { demoMode } from '$stores/demo';
+  import { t } from '$stores/app/locale';
+  import { demoMode } from '$stores/demo/demo';
   import { formatClock } from '$lib/utils/formatting';
   import CommentKindHelp from './CommentKindHelp.svelte';
   import CommentTimeField from './CommentTimeField.svelte';

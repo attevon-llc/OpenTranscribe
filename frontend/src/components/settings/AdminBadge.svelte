@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 </script>
 
 <span class="admin-badge">{$t('settings.sharing.adminBadge')}</span>

@@ -9,7 +9,7 @@
   so the toggle is hidden there. Escape and the X close the reader; focus returns to the opener.
 -->
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import ModalFrame from '$components/ui/BaseModal.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import Spinner from '$components/ui/Spinner.svelte';

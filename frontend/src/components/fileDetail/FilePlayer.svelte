@@ -27,7 +27,7 @@
   import { playerStatus, type PlayerPlaybackMode } from '$lib/player/playerStatus';
   import { speakerVars } from '$lib/transcriptCore/speakerPalette';
   import type { MediaFileDetail } from '$lib/types/media';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let file: MediaFileDetail & { duration_seconds?: number | null };
   export let videoUrl = '';

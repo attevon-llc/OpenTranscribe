@@ -1,8 +1,8 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { t } from '$stores/locale';
-  import { supportSessionGate } from '$stores/supportSession';
+  import { t } from '$stores/app/locale';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import type { Tag } from '$lib/types/tag';
   import type { MediaFileDetail } from '$lib/types/media';
   import TagsEditor from './TagsEditor.svelte';

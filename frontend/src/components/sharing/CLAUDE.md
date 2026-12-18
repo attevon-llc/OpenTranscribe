@@ -29,7 +29,7 @@ show a collection is shared and by whom.
 ## How it connects
 
 - Opened from `$components/collections/CollectionsPanel.svelte`. API: `$lib/api/sharing` (plus
-  `$lib/api/groups` for target search). Types: `$lib/types/groups`. Store: `$stores/sharing`.
+  `$lib/api/groups` for target search). Types: `$lib/types/groups`. Store: `$stores/sharing/sharing`.
 
 ## Gotchas
 

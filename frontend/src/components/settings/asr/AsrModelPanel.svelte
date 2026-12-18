@@ -16,8 +16,8 @@
   import { PIPELINE_ISSUE_KEYS } from '$lib/settings/pipelineKeys';
   import type { AsrSettingsStore } from '$lib/settings/asrSettingsState';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/toast';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/app/locale';
 
   export let asr: AsrSettingsStore;
   export let isAdmin = false;

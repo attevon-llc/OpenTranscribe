@@ -2,7 +2,7 @@
   import './tag-panels.css';
   import { tick, untrack } from 'svelte';
   import { resolve } from '$app/paths';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { clampTagNameInput, normalizeTagName } from '$lib/utils/tagName';
   import type { TagImpact, TaggedFile } from '$lib/types/tag';
   import Badge from '$components/ui/Badge.svelte';

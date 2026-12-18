@@ -13,10 +13,10 @@ import { get } from 'svelte/store';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import GalleryGrid from './GalleryGrid.svelte';
-import { galleryStore, galleryViewMode } from '$stores/gallery';
+import { galleryStore, galleryViewMode } from '$stores/gallery/gallery';
 
 const baseProps = {
   files: [],

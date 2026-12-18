@@ -20,7 +20,7 @@
   } from '$lib/api/privacy';
   import type { RightsScope } from '$lib/api/privacyRights';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/locale';
+  import { locale, t } from '$stores/app/locale';
 
   export let scope: RightsScope = 'admin';
 

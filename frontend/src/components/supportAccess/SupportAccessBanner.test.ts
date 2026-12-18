@@ -9,10 +9,12 @@ const h = vi.hoisted(() => ({
   session: null as unknown as Writable<SessionState>,
 }));
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 vi.mock('$lib/api/supportAccess', () => ({
   SupportAccessApi: { revokeGrant: h.revokeGrant },
 }));
@@ -41,7 +43,7 @@ const INITIAL: SessionState = vi.hoisted(() => ({
   remainingSeconds: 1800,
 }));
 
-vi.mock('$stores/supportSession', async () => {
+vi.mock('$stores/supportAccess/supportSession', async () => {
   const svelteStore = await import('svelte/store');
   const store = svelteStore.writable<SessionState>({ ...INITIAL });
   h.session = store;

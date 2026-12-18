@@ -2,10 +2,10 @@
   import FormField from '$components/ui/FormField.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
   import { onMount, createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { audioQualityLabel, videoQualityLabel } from '$lib/i18n/backendLabels';
-  import { toastStore } from '$stores/toast';
-  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { toastStore } from '$stores/app/toast';
+  import { settingsModalStore } from '$stores/settings/settingsModalStore';
   import Spinner from '$components/ui/Spinner.svelte';
   import {
     getDownloadSettings,

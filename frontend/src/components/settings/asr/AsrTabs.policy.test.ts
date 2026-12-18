@@ -18,8 +18,12 @@ vi.mock('$lib/api/asrProviderPolicy', async (importOriginal) => ({
   getProviderPolicy: policyApi.getProviderPolicy,
   updateProviderPolicy: policyApi.updateProviderPolicy,
 }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
+vi.mock('$stores/app/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyWithVarsLocale()
+);
 
 import AsrTabsHost from './AsrTabsTestHost.svelte';
 

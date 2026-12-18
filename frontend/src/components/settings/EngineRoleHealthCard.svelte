@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import Badge from '$components/ui/Badge.svelte';
   import Banner from '$components/ui/Banner.svelte';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';

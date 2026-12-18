@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
-  import { logout } from '$stores/auth';
-  import { toastStore } from '$stores/toast';
-  import { t, locale } from '$stores/locale';
+  import { logout } from '$stores/auth/auth';
+  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { formatDateTime } from '$lib/utils/formatting';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';

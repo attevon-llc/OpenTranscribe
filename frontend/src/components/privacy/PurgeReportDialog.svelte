@@ -6,7 +6,7 @@
   import BaseModal from '$components/ui/BaseModal.svelte';
   import PurgeProgress from '$components/privacy/PurgeProgress.svelte';
   import type { PurgeStatus } from '$lib/api/privacy';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let isOpen = false;
   /** The purge task the server returned; the dialog follows it while open. */

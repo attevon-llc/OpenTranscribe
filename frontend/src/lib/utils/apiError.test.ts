@@ -4,13 +4,13 @@ import { getErrorMessage, withAsync } from './apiError';
 
 const toastWarning = vi.fn();
 const toastError = vi.fn();
-vi.mock('$stores/toast', () => ({
+vi.mock('$stores/app/toast', () => ({
   toastStore: {
     warning: (...args: unknown[]) => toastWarning(...args),
     error: (...args: unknown[]) => toastError(...args),
   },
 }));
-vi.mock('$stores/auth', () => ({
+vi.mock('$stores/auth/auth', () => ({
   readAccountLifecycle: () => null,
 }));
 

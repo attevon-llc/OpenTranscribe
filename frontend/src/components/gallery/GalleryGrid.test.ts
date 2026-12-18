@@ -1,16 +1,16 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLookupLocale()
 );
 
 /**
- * GalleryGrid reads `$stores/gallery` for the infinite-scroll/view-mode state,
+ * GalleryGrid reads `$stores/gallery/gallery` for the infinite-scroll/view-mode state,
  * which in the real store imports `$app/environment` — unresolvable under
- * vitest. Mocked the same way GallerySelectionActions.test.ts mocks $stores/gallery.
+ * vitest. Mocked the same way GallerySelectionActions.test.ts mocks $stores/gallery/gallery.
  */
-vi.mock('$stores/gallery', async () => {
+vi.mock('$stores/gallery/gallery', async () => {
   const svelteStore = await import('svelte/store');
   return {
     hasMoreFiles: svelteStore.readable(false),

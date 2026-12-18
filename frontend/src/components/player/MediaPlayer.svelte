@@ -10,7 +10,7 @@
    * it).
    */
   import { onDestroy } from 'svelte';
-  import { locale } from '$stores/locale';
+  import { locale } from '$stores/app/locale';
   import { bindPlayerLocale } from '$lib/player/i18n';
   import './elements';
   import './player.css';

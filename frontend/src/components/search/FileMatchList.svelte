@@ -8,7 +8,7 @@
    */
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import SanitizedHtml from '$components/ui/SanitizedHtml.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { formatClock } from '$lib/utils/formatting';
   import { translateSpeakerLabel } from '$lib/i18n';
   import { isRequestCancelled } from '$lib/axios';

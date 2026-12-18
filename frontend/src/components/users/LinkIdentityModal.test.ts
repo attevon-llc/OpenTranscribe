@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
 
 const linkExternalIdentity = vi.fn();
 const updateExternalEmail = vi.fn();
@@ -15,7 +17,7 @@ vi.mock('$lib/api/admin', () => ({
 }));
 
 import LinkIdentityModal from './LinkIdentityModal.svelte';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 
 const targetUser = { uuid: 'user-uuid', full_name: 'Jane Doe', email: 'jane@example.com' };
 

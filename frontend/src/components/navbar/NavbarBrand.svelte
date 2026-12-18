@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   // Import logo asset for proper Vite processing
   import logoBanner from '$assets/logo-banner.png';

@@ -14,8 +14,8 @@
    * surfaced here rather than left to a log line nobody reads.
    */
   import { createEventDispatcher, onMount } from 'svelte';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { AuthConfigApi, type AuthMailDesignation } from '$lib/api/authConfig';
   import { testEmailConfig, type EmailConfig } from '$lib/api/watchSourcesApi';

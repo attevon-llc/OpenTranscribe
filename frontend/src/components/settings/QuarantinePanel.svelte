@@ -32,16 +32,16 @@
    * the gallery, where only instance administrators see Quarantine.
    */
   import { onMount } from 'svelte';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { toastStore } from '$stores/toast';
+  import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import Spinner from '$components/ui/Spinner.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import { AdminApi } from '$lib/api/admin';
   import { mediaRevocationIncomplete } from '$lib/takedownRevocation';
   import { OrgAdminApi } from '$lib/api/orgAdmin';
-  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { settingsModalStore } from '$stores/settings/settingsModalStore';
   import TakedownStatusChip from '$components/takedown/TakedownStatusChip.svelte';
   import QuarantineModal from '$components/gallery/QuarantineModal.svelte';
   import { toRows, type QueueRow, type QueueScope } from './quarantineRows';

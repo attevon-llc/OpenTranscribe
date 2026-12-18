@@ -21,8 +21,10 @@ vi.mock('$lib/axios', () => ({
   default: { get: vi.fn().mockResolvedValue({ data: [] }), post: vi.fn() },
 }));
 vi.mock('$lib/api/tags', () => ({ listTags: vi.fn().mockResolvedValue([]) }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import WatchSourceModal from './WatchSourceModal.svelte';
 import type { Capabilities } from '$lib/api/watchSourcesApi';

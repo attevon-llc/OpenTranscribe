@@ -10,7 +10,7 @@
   import BaseModal from '$components/ui/BaseModal.svelte';
   import type { LocalModelEntry, PrecisionName, PrecisionOption } from '$lib/api/localModels';
   import { PRECISION_KEYS, formatMeasuredOn, signedNumber } from '$lib/settings/localModelView';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   export let entry: LocalModelEntry;
   export let locale = 'en';

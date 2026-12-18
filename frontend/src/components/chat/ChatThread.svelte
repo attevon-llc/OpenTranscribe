@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, afterUpdate, onMount } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import ChatMessage from './ChatMessage.svelte';
   import ChatStatusIndicator from './ChatStatusIndicator.svelte';
   import type { ChatMessage as ChatMessageType, StreamStatus } from '$lib/types/chat';

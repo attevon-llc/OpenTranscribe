@@ -8,8 +8,8 @@
 import { get } from 'svelte/store';
 import axiosInstance from '$lib/axios';
 import type { TranscriptSegment } from '$lib/types/media';
-import { t } from '$stores/locale';
-import { transcriptStore } from '$stores/transcriptStore';
+import { t } from '$stores/app/locale';
+import { transcriptStore } from '$stores/transcript/transcriptStore';
 import {
   baselineFrom,
   speakersFromSegments,

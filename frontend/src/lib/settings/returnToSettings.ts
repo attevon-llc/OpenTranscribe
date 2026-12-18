@@ -12,7 +12,7 @@
  *
  * Imported by the modal and two panels only, never by the root layout (its static size is budgeted).
  */
-import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';
+import { settingsModalStore, type SettingsSection } from '$stores/settings/settingsModalStore';
 
 const STATE_KEY = 'opentr:settingsReturn';
 const STORAGE_KEY = 'opentr:settingsReturnPath';

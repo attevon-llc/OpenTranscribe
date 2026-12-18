@@ -1,6 +1,6 @@
 import { resolve } from '$app/paths';
 import { goto } from '$app/navigation';
-import { galleryStore } from '$stores/gallery';
+import { galleryStore } from '$stores/gallery/gallery';
 import { formatDate } from '$lib/utils/formatting';
 import { prefetchFileDetails } from '$lib/prefetch';
 import type { MediaFile } from '$lib/types/media';

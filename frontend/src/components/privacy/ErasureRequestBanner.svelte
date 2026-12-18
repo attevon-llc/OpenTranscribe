@@ -7,9 +7,9 @@
    */
   import { onDestroy, onMount } from 'svelte';
   import { getSelfErasureStatus } from '$lib/api/selfErasure';
-  import { locale, t } from '$stores/locale';
-  import { lastErasureOutcome, openErasureRequest } from '$stores/selfErasure';
-  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { locale, t } from '$stores/app/locale';
+  import { lastErasureOutcome, openErasureRequest } from '$stores/privacy/selfErasure';
+  import { settingsModalStore } from '$stores/settings/settingsModalStore';
 
   let height = 0;
 

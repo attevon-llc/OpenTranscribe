@@ -4,7 +4,7 @@ import LiveRecordingAssembling from '$components/live/LiveRecordingAssembling.sv
 import LiveRecordingRecovery from '$components/live/LiveRecordingRecovery.svelte';
 import type { LiveRecordingState } from '$lib/api/live';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const pending: LiveRecordingState = {
   session_uuid: '0190c9a2-0000-7000-8000-0000000000aa',

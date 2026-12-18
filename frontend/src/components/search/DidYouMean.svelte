@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
   import axiosInstance from '$lib/axios';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { getErrorCode } from '$lib/utils/apiError';
 
   /** Searches finding fewer files than this offer a correction (backend SEARCH_DIDYOUMEAN_MAX_RESULTS). */

@@ -12,9 +12,13 @@ vi.mock('$lib/axios', async () =>
   (await import('$testMocks/settingsModalMocks')).settingsAxiosMock(mockAxios)
 );
 
-vi.mock('$stores/auth', async () => (await import('$testMocks/settingsModalMocks')).authUserMock());
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/auth/auth', async () =>
+  (await import('$testMocks/settingsModalMocks')).authUserMock()
+);
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 
@@ -44,8 +48,8 @@ vi.mock('$lib/settings/sectionLoaders', async (importOriginal) => {
 
 import SettingsModal from './SettingsModal.svelte';
 import Probe from './LazySectionProbe.svelte';
-import { user as mockUser } from '$stores/auth';
-import { settingsModalStore } from '$stores/settingsModalStore';
+import { user as mockUser } from '$stores/auth/auth';
+import { settingsModalStore } from '$stores/settings/settingsModalStore';
 import { RECORDING_SETTINGS } from '$testMocks/settingsModalMocks';
 import { resetSettingsModalState } from '$testMocks/settingsModalState';
 

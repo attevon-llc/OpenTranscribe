@@ -18,7 +18,7 @@ vi.mock('$lib/axios', () => ({
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import SearchAutocomplete from './SearchAutocomplete.svelte';
 

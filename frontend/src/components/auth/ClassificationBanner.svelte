@@ -18,7 +18,7 @@
    * showed both at once.
    */
 
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { colorsFor } from '$lib/utils/classificationColors';
 
   export let classification: 'UNCLASSIFIED' | 'CUI' | 'FOUO' | 'CONFIDENTIAL' | 'SECRET' | 'TOP SECRET' | 'TOP SECRET//SCI' = 'UNCLASSIFIED';

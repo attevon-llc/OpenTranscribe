@@ -4,7 +4,7 @@
  * The backend sends the latest progress, message and (for transcription) sub-stage per frame,
  * so the per-stage and per-task durations the processing card shows have to be observed as
  * frames arrive. This
- * module is the pure reducer `stores/websocket.ts` calls on every progressive frame; it takes
+ * module is the pure reducer `stores/websocket/websocket.ts` calls on every progressive frame; it takes
  * an injected `now` so it is testable without fake timers.
  */
 

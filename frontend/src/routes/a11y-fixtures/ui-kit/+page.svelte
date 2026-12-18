@@ -9,7 +9,7 @@
   import Toast from '$components/ui/Toast.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import PrivacySwitchCard from '$components/privacy/PrivacySwitchCard.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   // Every shared styling primitive in every state, on one deterministic page, so the styling
   // A/B tool (backend/tests/e2e/styling_ab.py) and the axe scan (test_a11y.py, surface

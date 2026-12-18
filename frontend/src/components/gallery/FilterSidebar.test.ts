@@ -27,7 +27,7 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 // message whose whole job is to report a number ("showing the first 200") is
 // only testable if the number survives the stub.
 const currentLocale = vi.hoisted(() => ({ code: 'en' }));
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   locale: {
     subscribe: (run: (value: string) => void) => {
       run(currentLocale.code);

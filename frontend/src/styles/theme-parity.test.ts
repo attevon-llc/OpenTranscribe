@@ -7,7 +7,7 @@
  * external stylesheet plus Svelte-scoped component CSS).
  *
  * 1. The theme is applied as `data-theme="dark"` on <html> plus `theme-dark` on
- *    <body> (see `src/stores/theme.js` and `static/theme.js`). No element in the
+ *    <body> (see `src/stores/app/theme.js` and `static/theme.js`). No element in the
  *    app is ever given the class `dark`, so every `:global(.dark) …` rule a
  *    component wrote as its dark-mode override was dead code: the light-mode
  *    value stayed applied in dark mode. This scan originally only looked at

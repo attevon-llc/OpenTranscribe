@@ -1,6 +1,6 @@
 import type { AudioExtractionSettings } from '$lib/api/audioExtractionSettings';
 import { get } from 'svelte/store';
-import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
+import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
 import { getAudioExtractionSettings } from '$lib/api/audioExtractionSettings';
 import { ASRSettingsApi } from '$lib/api/asrSettings';
 import { DEFAULT_RECORDING_SETTINGS as API_RECORDING_DEFAULTS } from '$lib/api/userSettings';

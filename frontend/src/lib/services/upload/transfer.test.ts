@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('$stores/capabilities', () => ({
+vi.mock('$stores/app/capabilities', () => ({
   capabilities: {
     subscribe: (run: (v: unknown) => void) => {
       run({ apiMediatedUploadEnabled: false });
@@ -8,7 +8,7 @@ vi.mock('$stores/capabilities', () => ({
     },
   },
 }));
-vi.mock('$stores/locale', () => ({
+vi.mock('$stores/app/locale', () => ({
   t: {
     subscribe: (run: (v: (k: string) => string) => void) => {
       run((k: string) => k);

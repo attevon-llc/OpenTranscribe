@@ -1,12 +1,12 @@
 /**
  * Factories and fixtures shared by the `SettingsModal.*` suites. `vi.mock` is hoisted and stays in
- * each test file; the factory bodies live here: `vi.mock('$stores/auth', async () =>
+ * each test file; the factory bodies live here: `vi.mock('$stores/auth/auth', async () =>
  * (await import('$testMocks/settingsModalMocks')).authUserMock())`.
  */
 import { vi } from 'vitest';
 import { writable } from 'svelte/store';
 
-/** `$stores/auth` as the modal reads it: a settable `user` store and no account-lifecycle state. */
+/** `$stores/auth/auth` as the modal reads it: a settable `user` store and no account-lifecycle state. */
 export const authUserMock = () => ({
   user: writable<{ role: string; org_role?: string } | null>(null),
   readAccountLifecycle: () => null,

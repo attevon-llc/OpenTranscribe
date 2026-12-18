@@ -13,7 +13,7 @@
    * before (`queued`/`downloading` had zero `.status-*` CSS in either view).
    */
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { MediaFileStatus } from '$lib/types/media';
 
   export let status: MediaFileStatus;

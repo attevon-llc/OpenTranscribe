@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => {
+vi.mock('$stores/app/locale', async () => {
   const svelteStore = await import('svelte/store');
   const catalogue = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
   const marked = (key: string) => `T:${catalogue[key] ?? key}`;

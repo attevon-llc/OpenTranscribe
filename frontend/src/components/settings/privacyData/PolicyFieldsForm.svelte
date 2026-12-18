@@ -11,9 +11,9 @@
   import { PrivacyApi, type PrivacyPolicyAdmin, type PrivacySettingsUpdate } from '$lib/api/privacy';
   import type { PrivacyField } from '$lib/settings/privacyPolicyFields';
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
-  import { resetEffectivePrivacy } from '$stores/privacyPolicy';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
 
   export let policy: PrivacyPolicyAdmin;
   export let fields: PrivacyField[];

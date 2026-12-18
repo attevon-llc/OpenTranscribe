@@ -10,9 +10,9 @@
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
-  import { liveSession } from '$stores/liveSession';
-  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/app/locale';
+  import { liveSession } from '$stores/live/liveSession';
+  import { toastStore } from '$stores/app/toast';
   import Banner from '$components/ui/Banner.svelte';
   import Button from '$components/ui/Button.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';

@@ -8,11 +8,11 @@
    * dispatched events.
    */
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import Spinner from '$components/ui/Spinner.svelte';
   import FrozenNote from '$components/legalHold/FrozenNote.svelte';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
-  import { demoMode } from '$stores/demo';
+  import { demoMode } from '$stores/demo/demo';
   import { hasPlayableMedia } from '$lib/media/hasPlayableMedia';
 
   export let file: MediaFileDetail | null = null;

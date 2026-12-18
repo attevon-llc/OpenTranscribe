@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
   import { addTagToFile, findSimilarTag, listTags, removeTagFromFile } from '$lib/api/tags';
   import { reportHoldRefusal } from '$lib/legalHold/refusal';
   import { getErrorCode, getErrorMessage, getErrorStatus } from '$lib/utils/apiError';

@@ -12,7 +12,7 @@
   import type { AuditLogEntry } from '$lib/api/admin';
   import { labelFor } from '$lib/i18n/keyMaps';
   import { ORG_AUDIT_EVENT_KEYS } from '$lib/i18n/auditEventKeys';
-  import { t, locale } from '$stores/locale';
+  import { t, locale } from '$stores/app/locale';
   import { formatAuditTimestamp } from '$lib/utils/formatting';
 
   export let logs: AuditLogEntry[];

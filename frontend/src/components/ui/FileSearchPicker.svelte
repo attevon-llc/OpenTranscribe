@@ -15,7 +15,7 @@
   import DebouncedSelect from '$components/ui/SearchableSelect.svelte';
   import { searchAdminFiles, type AdminFileHit, type AdminFileScope } from '$lib/api/fileSearch';
   import { formatDate } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/locale';
+  import { locale, t } from '$stores/app/locale';
 
   /** Whose files to search: the caller's organization, or every tenant. */
   export let scope: AdminFileScope;

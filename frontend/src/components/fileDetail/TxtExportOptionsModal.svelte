@@ -1,6 +1,6 @@
 <script lang="ts">
   import ExportOptionsModal from './ExportOptionsModal.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   // Visibility (two-way bound by the page; the page owns the scroll-lock sequencing)
   export let show = false;

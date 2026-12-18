@@ -1,6 +1,6 @@
 /**
  * The notification model the realtime store holds and the notification panel renders.
- * Re-exported by `$stores/websocket`, which is where every consumer imports it from.
+ * Re-exported by `$stores/websocket/websocket`, which is where every consumer imports it from.
  */
 import type { StepMark } from '$lib/notifications/runTiming';
 import type { PostProcessingRun } from '$lib/notifications/postProcessing';

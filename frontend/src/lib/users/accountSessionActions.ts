@@ -5,7 +5,7 @@
  */
 import { AdminApi } from '$lib/api/admin';
 import { getErrorMessage } from '$lib/utils/apiError';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 import { nameOf, type AccountActionContext, type AccountRow } from './accountActionContext';
 
 export interface AccountSessionActions {

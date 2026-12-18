@@ -2,12 +2,12 @@
  * Has the batch pass that refines a live session's transcript finished?
  *
  * The answer comes from the file-status notifications the page already receives over the
- * realtime socket (`$stores/websocket`), the same ones the file page folds into its own state,
+ * realtime socket (`$stores/websocket/websocket`), the same ones the file page folds into its own state,
  * so no request is polled.
  */
 import { COMPLETED_STATUSES, statusOf } from '$lib/fileDetail/notificationHandler';
 import { latestNotificationForFile } from '$lib/fileDetail/notificationSelect';
-import type { Notification } from '$stores/websocket';
+import type { Notification } from '$stores/websocket/websocket';
 
 /** True when the newest `transcription_status` notification of `fileUuid` says it completed. */
 export function isRefinementComplete(

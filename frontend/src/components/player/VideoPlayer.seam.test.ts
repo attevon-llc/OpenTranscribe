@@ -14,7 +14,7 @@ vi.mock('$lib/player/videojsPlayer', async () => {
   const { createFakePlayer } = await import('$lib/player/fakePlayer');
   return { createVideojsPlayer: createFakePlayer };
 });
-vi.mock('$stores/locale', async () => {
+vi.mock('$stores/app/locale', async () => {
   const { readable } = await import('svelte/store');
   return { t: readable((key: string) => key), locale: readable('en') };
 });

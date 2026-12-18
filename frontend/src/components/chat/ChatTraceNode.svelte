@@ -12,7 +12,7 @@
   of sequence should be visible, not tidied away.
 -->
 <script lang="ts">
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { TraceNode } from '$lib/chat/traceTree';
   import { isPending } from '$lib/chat/traceTree';
   import {

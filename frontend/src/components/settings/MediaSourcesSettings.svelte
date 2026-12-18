@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/toast';
+  import { toastStore } from '$stores/app/toast';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import {
     getMediaSources,
@@ -14,7 +14,7 @@
     type MediaSourceUpdate
   } from '$lib/api/mediaSourcesApi';
   import { isPlainHttpSource, isPrivateHostRefusal } from '$lib/utils/mediaHost';
-  import { user } from '$stores/auth';
+  import { user } from '$stores/auth/auth';
   import MediaPrivateHostsCard from './MediaPrivateHostsCard.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
 

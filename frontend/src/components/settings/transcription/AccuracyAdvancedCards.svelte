@@ -1,7 +1,7 @@
 <script lang="ts">
   import FormField from '$components/ui/FormField.svelte';
   import type { TranscriptionSystemDefaults } from '$lib/api/transcriptionSettings';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import SettingsCard from './SettingsCard.svelte';
   import InfoTip from './InfoTip.svelte';
   import RangeSlider from '$components/ui/RangeSlider.svelte';

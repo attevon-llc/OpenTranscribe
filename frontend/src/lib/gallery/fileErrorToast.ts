@@ -2,7 +2,7 @@
  * The toast shown when a file's processing failed, built from the backend's error categorisation.
  */
 import { resolveMediaErrorI18nKey } from '$lib/i18n/mediaErrors';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 import type { MediaFile } from '$lib/types/media';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;

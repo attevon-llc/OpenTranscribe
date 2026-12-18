@@ -16,10 +16,10 @@
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
 
-  import { toastStore } from '$stores/toast';
-  import { isAuthenticated } from '$stores/auth';
-  import { galleryStore, galleryState, hasMoreFiles, isLoadingMore } from '$stores/gallery';
-  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/app/toast';
+  import { isAuthenticated } from '$stores/auth/auth';
+  import { galleryStore, galleryState, hasMoreFiles, isLoadingMore } from '$stores/gallery/gallery';
+  import { t } from '$stores/app/locale';
   import { getErrorCode } from '$lib/utils/apiError';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
@@ -78,7 +78,7 @@
 
   // Import components
   import FileUploader from '$components/upload/FileUploader.svelte';
-  import { supportSessionGate } from '$stores/supportSession';
+  import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import CollectionsPanel from '$components/collections/CollectionsPanel.svelte';
   import TagManagerModal from '$components/tags/TagManagerModal.svelte';
 

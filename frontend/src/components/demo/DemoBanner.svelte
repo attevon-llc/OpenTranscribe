@@ -5,8 +5,8 @@
    * the measured height is published as `--demo-banner-height` so the layout offsets content.
    */
   import { onDestroy, onMount } from 'svelte';
-  import { locale, t } from '$stores/locale';
-  import { demoInfo, demoMode, loadDemoInfo } from '$stores/demo';
+  import { locale, t } from '$stores/app/locale';
+  import { demoInfo, demoMode, loadDemoInfo } from '$stores/demo/demo';
 
   let height = 0;
 

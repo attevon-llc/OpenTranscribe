@@ -3,7 +3,7 @@
  * this file, and only when its content changed since the last one handled. The dispatch
  * itself is `notificationHandler.handleFileNotification`.
  */
-import type { Notification } from '$stores/websocket';
+import type { Notification } from '$stores/websocket/websocket';
 
 /** The most recent notification (by timestamp) whose `data.file_id` is this file. */
 export function latestNotificationForFile(

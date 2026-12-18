@@ -314,7 +314,7 @@ Implement this as one derived store `supportSessionGate` in `stores/supportSessi
 ### 4.1 `src/lib/supportAccess/headers.ts` (no imports from stores or api, so no cycles)
 ```ts
 export const SUPPORT_GRANT_HEADER = 'X-Support-Access-Grant';
-let activeGrantUuid: string | null = null;              // set only by $stores/supportSession
+let activeGrantUuid: string | null = null;              // set only by $stores/supportAccess/supportSession
 export function setActiveSupportGrant(uuid: string | null): void;
 export function isSupportAccessExempt(url: string): boolean; // §1 prefixes; works for '/api/...' and relative
 export function getSupportAccessHeaders(url: string): Record<string, string>; // {} when none/exempt/absolute URL
@@ -357,7 +357,7 @@ level; mode; expiresAtMs; skewMs; remainingSeconds }`.
 - Request interceptor: after the auth headers, merge `getSupportAccessHeaders(config.url)`.
 - Response interceptor: before the 401 branch, if the failed request carried the header and
   `isSessionEndingCode(supportGrantErrorCode(error))` is true, lazily import
-  `$stores/supportSession` and call `end(code === 'support_grant_revoked' ? 'revoked' : code
+  `$stores/supportAccess/supportSession` and call `end(code === 'support_grant_revoked' ? 'revoked' : code
   === 'support_grant_expired' ? 'expired' : 'invalid')`, then reject.
 - `support_grant_write_required` → toast `supportAccess.error.readOnly`.
   `support_grant_action_not_permitted` → toast `supportAccess.error.notPermitted`.

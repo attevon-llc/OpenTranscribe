@@ -16,7 +16,7 @@ vi.mock('svelte-range-slider-pips', () => ({
   },
 }));
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocaleEn());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocaleEn());
 
 const mockGoto = vi.hoisted(() => vi.fn());
 const mockBeforeNavigate = vi.hoisted(() => vi.fn());
@@ -54,7 +54,7 @@ vi.mock('../../components/ui/CardGridSkeleton.svelte', () => ({ default: noopCom
 
 import Page from './+page.svelte';
 import GalleryFilterPanel from '$components/gallery/GalleryFilterPanel.svelte';
-import { searchStore } from '$stores/search';
+import { searchStore } from '$stores/search/search';
 
 beforeEach(() => {
   vi.clearAllMocks();

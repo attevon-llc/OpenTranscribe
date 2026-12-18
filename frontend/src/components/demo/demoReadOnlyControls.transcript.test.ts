@@ -6,14 +6,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/supportSession', async () => {
+vi.mock('$stores/supportAccess/supportSession', async () => {
   const { writable } = await import('svelte/store');
   return { supportSessionGate: writable({ active: false, readOnly: false }) };
 });
-vi.mock('$stores/gallery', async () => {
+vi.mock('$stores/gallery/gallery', async () => {
   const { writable, readable } = await import('svelte/store');
   return {
     galleryStore: new Proxy({}, { get: () => () => {} }),
@@ -27,7 +27,7 @@ import TranscriptActionsBar from '$components/transcript/TranscriptActionsBar.sv
 import TranscriptSegmentList from '$components/transcript/TranscriptSegmentList.svelte';
 import CommentComposer from '$components/comments/CommentComposer.svelte';
 import GallerySelectionActions from '$components/gallery/GallerySelectionActions.svelte';
-import { demoMode } from '$stores/demo';
+import { demoMode } from '$stores/demo/demo';
 
 const TOOLTIP = 'demo.readOnlyTooltip';
 const segment = {

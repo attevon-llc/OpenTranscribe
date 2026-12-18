@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 vi.mock('$lib/api/imports', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/api/imports')>()),
   getTranscriptFormats: vi.fn(),
@@ -15,12 +15,12 @@ vi.mock('$lib/api/transcriptionSettings', () => ({
 vi.mock('$lib/api/collections', () => ({
   CollectionsApi: { list: vi.fn().mockResolvedValue([{ uuid: 'c-1', name: 'Board meetings' }]) },
 }));
-vi.mock('$stores/toast', () => ({
+vi.mock('$stores/app/toast', () => ({
   toastStore: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
 
 import { getTranscriptFormats, importTranscript } from '$lib/api/imports';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 import ImportTranscriptDialog from './ImportTranscriptDialog.svelte';
 
 const FORMATS = {

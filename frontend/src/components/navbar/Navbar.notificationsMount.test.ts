@@ -14,17 +14,17 @@ import { tick } from 'svelte';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-vi.mock('$stores/supportSession', async () =>
+vi.mock('$stores/supportAccess/supportSession', async () =>
   (await import('$testMocks/navbarMocks')).supportSessionMock()
 );
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$stores/auth', async () => {
+vi.mock('$stores/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   return (await import('$testMocks/navbarMocks')).authMock({ token: writable('t') });
 });
-vi.mock('$stores/locale', async () => (await import('$testMocks/navbarMocks')).localeMock());
-vi.mock('$stores/websocket', async () => {
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/navbarMocks')).localeMock());
+vi.mock('$stores/websocket/websocket', async () => {
   const { readable } = await import('svelte/store');
   return {
     unreadCount: readable(0),
@@ -37,13 +37,17 @@ vi.mock('$stores/websocket', async () => {
     },
   };
 });
-vi.mock('$stores/liveAvailability', async () =>
+vi.mock('$stores/live/liveAvailability', async () =>
   (await import('$testMocks/navbarMocks')).liveAvailabilityMock()
 );
-vi.mock('$stores/recording', async () => (await import('$testMocks/navbarMocks')).recordingMock());
-vi.mock('$stores/uploads', () => ({ uploadsStore: {} }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
+vi.mock('$stores/live/recording', async () =>
+  (await import('$testMocks/navbarMocks')).recordingMock()
+);
+vi.mock('$stores/upload/uploads', () => ({ uploadsStore: {} }));
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
+vi.mock('$stores/settings/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
 vi.mock('$lib/prefetch', () => ({
   prefetchSpeakersData: vi.fn(),
 }));
@@ -55,7 +59,7 @@ vi.mock('$components/navbar/UserDropdown.svelte', async () => ({
 
 import Navbar from './Navbar.svelte';
 import NotificationsPanel from '$components/notifications/NotificationsPanel.svelte';
-import { showNotificationsPanel } from '$stores/notificationsPanel';
+import { showNotificationsPanel } from '$stores/notifications/notificationsPanel';
 
 beforeEach(() => {
   showNotificationsPanel.set(false);
@@ -63,7 +67,7 @@ beforeEach(() => {
 
 describe('the navbar does not re-fetch a user the session probe / login already loaded', () => {
   it('mounting issues no GET /auth/me', async () => {
-    const { fetchUserInfo } = await import('$stores/auth');
+    const { fetchUserInfo } = await import('$stores/auth/auth');
     vi.mocked(fetchUserInfo).mockClear();
 
     const { container } = render(Navbar);

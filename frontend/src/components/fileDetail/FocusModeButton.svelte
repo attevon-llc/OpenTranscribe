@@ -5,7 +5,7 @@
    * is always available). Leaving the page always leaves focus mode.
    */
   import { onDestroy, onMount } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { attachDocumentKey } from '$lib/player/hotkeys';
   import { singleKeyShortcuts } from '$lib/player/shortcutPrefs';

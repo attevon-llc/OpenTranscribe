@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const stub = vi.hoisted(() => async () => ({
   default: (await import('$testMocks/EmptyComponent.svelte')).default,
@@ -53,7 +53,7 @@ vi.mock('$lib/api/privacy', () => ({ PrivacyApi: privacyApi }));
 import Page from './+page.svelte';
 import { setPage } from '$testMocks/app-state.svelte';
 import { apiCache } from '$lib/apiCache';
-import { loadEffectivePrivacy, resetEffectivePrivacy } from '$stores/privacyPolicy';
+import { loadEffectivePrivacy, resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
 
 const catalogue = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;
 

@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { locale, t } from '$stores/locale';
+  import { locale, t } from '$stores/app/locale';
   import {
     describeTrack,
     languageName,

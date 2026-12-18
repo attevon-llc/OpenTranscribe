@@ -8,7 +8,7 @@
  * Imported by the modal chunk only, never by the root layout: see `settingsModalLoader.ts`.
  */
 import type { Component } from 'svelte';
-import type { SettingsSection } from '$stores/settingsModalStore';
+import type { SettingsSection } from '$stores/settings/settingsModalStore';
 import { runIdleQueue } from '$lib/settings/idleQueue';
 import { hasSectionPrefetch, prefetchSectionData } from '$lib/settings/sectionData';
 

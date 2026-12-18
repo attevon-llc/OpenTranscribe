@@ -20,7 +20,7 @@ export type ProfileDeleteAccepted = components['schemas']['ProfileDeleteAccepted
 /**
  * How long a UI shows "propagating" after a speaker rename before giving up on
  * ever seeing the `speaker_rename_propagation` WebSocket completion event
- * (`$stores/websocket`) — e.g. a stopped worker must not leave the indicator
+ * (`$stores/websocket/websocket`) — e.g. a stopped worker must not leave the indicator
  * stuck forever. Shared by `routes/speakers/+page.svelte` and
  * `components/transcript/SpeakerEditorPanel.svelte`, the two surfaces that
  * trigger a rename (cluster label edit, promote-to-profile, accept inbox

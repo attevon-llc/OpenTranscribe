@@ -78,7 +78,7 @@ viewing/editing/export UI and dispatch intent back up.
 
 ## Conventions / patterns
 
-- Import via `$components`, i18n via `$t` from `$stores/locale`; speaker labels through
+- Import via `$components`, i18n via `$t` from `$stores/app/locale`; speaker labels through
   `translateSpeakerLabel` (`$lib/i18n`).
 - Children take props + `createEventDispatcher` — no API calls, no stores-as-state.
 - **Coordinator keeps the heavy logic, but "the coordinator" is now the PAGE for anything
@@ -100,7 +100,7 @@ viewing/editing/export UI and dispatch intent back up.
 - Parents: `$components/transcript/TranscriptDisplay.svelte` (segment list + search, still coordinates
   those two) and `routes/files/[id]/+page.svelte` directly (`TranscriptActionsBar`,
   `SpeakerEditorPanel`, issue #748), both rendered on `/files/[id]`.
-- Stores: `$stores/downloads`, `$stores/toast`, `$stores/locale`. API: `$lib/api/transcripts`.
+- Stores: `$stores/export/downloads`, `$stores/app/toast`, `$stores/app/locale`. API: `$lib/api/transcripts`.
 
 ## Gotchas
 

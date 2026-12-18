@@ -15,8 +15,8 @@
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
   import { DSR_KINDS, KIND_KEY, OUTCOME_KEY, STATUS_KEY, STATUS_VARIANT } from '$lib/settings/privacyRequestView';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/locale';
-  import { toastStore } from '$stores/toast';
+  import { locale, t } from '$stores/app/locale';
+  import { toastStore } from '$stores/app/toast';
 
   let items: DsrOut[] = [];
   let nextCursor: string | null = null;

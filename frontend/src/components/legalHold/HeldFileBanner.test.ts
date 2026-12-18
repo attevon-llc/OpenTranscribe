@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { HoldAuthority } from '$lib/types/hold';
 import { render, screen } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
 

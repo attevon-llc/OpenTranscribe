@@ -32,8 +32,10 @@ vi.mock('$lib/api/transcriptionSettings', async () =>
 vi.mock('$components/settings/asr/CloudProviderPolicy.svelte', async () => ({
   default: (await import('$testMocks/EmptyComponent.svelte')).default,
 }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/locale', async () =>
+vi.mock('$stores/app/toast', async () =>
+  (await import('$testMocks/serviceMocks')).toastStoreMock()
+);
+vi.mock('$stores/app/locale', async () =>
   (await import('$testMocks/localeMocks')).keyColonVarsLocale()
 );
 

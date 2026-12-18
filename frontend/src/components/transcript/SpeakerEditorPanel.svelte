@@ -13,8 +13,8 @@
   import SpeakerPrivacyNotice from '$components/privacy/SpeakerPrivacyNotice.svelte';
   import SpeakerIdentityHistory from '$components/speakers/SpeakerIdentityHistory.svelte';
   import FileVoiceprintConsent from '$components/privacy/FileVoiceprintConsent.svelte';
-  import { user } from '$stores/auth';
-  import { t } from '$stores/locale';
+  import { user } from '$stores/auth/auth';
+  import { t } from '$stores/app/locale';
   import Spinner from '$components/ui/Spinner.svelte';
   import { translateSpeakerLabel } from '$lib/i18n';
   import { RENAME_PROPAGATION_TIMEOUT_MS } from '$lib/api/speakerClusters';
@@ -35,7 +35,7 @@
   // finishes on its own schedule with no request/response the coordinator can
   // hand down as a prop, only a WebSocket completion event
   // (`speaker_rename_propagation` -> `speaker-rename-propagation` window
-  // event, `$stores/websocket`). Listening for it here, scoped to "did I just
+  // event, `$stores/websocket/websocket`). Listening for it here, scoped to "did I just
   // save", is the narrow exception rather than threading a new prop through
   // TranscriptDisplay for a purely informational status line.
   let propagationPending = false;

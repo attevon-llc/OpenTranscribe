@@ -16,12 +16,12 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import {
     showAttributesOnCards,
     refreshSpeakerAttributePrefs,
-  } from '$stores/speakerAttributePrefs';
+  } from '$stores/speakers/speakerAttributePrefs';
 
   // "Show predictions on speaker cards" (Settings -> Speaker Identification -> Voice Attributes). Off hides the
   // badge on every card that renders it.

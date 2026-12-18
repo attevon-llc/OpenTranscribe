@@ -2,11 +2,11 @@
   import { createEventDispatcher } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { t } from '$stores/locale';
-  import { liveAvailable } from '$stores/liveAvailability';
+  import { t } from '$stores/app/locale';
+  import { liveAvailable } from '$stores/live/liveAvailability';
   import { RECORDING_QUALITY_KEYS, labelFor } from '$lib/i18n/keyMaps';
-  import { recordingStore, recordingManager, isRecording, recordingDuration, audioLevel } from '$stores/recording';
-  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { recordingStore, recordingManager, isRecording, recordingDuration, audioLevel } from '$stores/live/recording';
+  import { settingsModalStore } from '$stores/settings/settingsModalStore';
   import { formatClock } from '$lib/utils/formatting';
 
   export let recordingSupported = true;

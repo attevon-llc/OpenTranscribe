@@ -26,7 +26,7 @@ vi.mock('$lib/utils/clipboard', () => ({ copyToClipboard }));
 
 // Avoids pulling in the real store's WebSocket-backed monitoring (same reasoning as
 // TranscriptModal.test.ts mocking its store dependencies).
-vi.mock('$stores/llmStatus', async () => {
+vi.mock('$stores/app/llmStatus', async () => {
   const svelteStore = await import('svelte/store');
   return { isLLMAvailable: svelteStore.writable(true) };
 });

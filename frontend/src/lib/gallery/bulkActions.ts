@@ -11,7 +11,7 @@ import { bulkLlmFailureKey } from '$lib/utils/bulkLlmOutcome';
 import { getErrorMessage } from '$lib/utils/apiError';
 import { triggerAnchorDownload } from '$lib/export/anchorDownload';
 import { openExportJobStream, type ExportJobStream } from '$lib/export/exportJobStream';
-import { toastStore } from '$stores/toast';
+import { toastStore } from '$stores/app/toast';
 import type { MediaFile } from '$lib/types/media';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;

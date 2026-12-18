@@ -18,7 +18,7 @@
     type SearchFacets,
   } from '$lib/mediaSearch/facets';
   import FilterChipButton from '$components/ui/FilterChipButton.svelte';
-  import { locale, t } from '$stores/locale';
+  import { locale, t } from '$stores/app/locale';
 
   /** `GET /search/facets` parameters, `buildFacetParams` output. */
   export let params: Record<string, unknown>;

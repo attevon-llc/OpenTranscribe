@@ -3,7 +3,7 @@
   import VoiceprintConsentRow from '$components/privacy/VoiceprintConsentRow.svelte';
   import UploadConsentNotice from './UploadConsentNotice.svelte';
   import type { ConsentNoticeRef } from '$lib/services/upload/types';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 
   /** The uploader states the speakers agreed to voice identification (recorded, not verified). */
   export let voiceprintConsent = false;

@@ -4,8 +4,8 @@
   import type { SummaryData } from '$lib/types/summary';
   import type { SummaryPrompt } from '$lib/api/prompts';
   import { PromptsApi } from '$lib/api/prompts';
-  import { t } from '$stores/locale';
-  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { t } from '$stores/app/locale';
+  import { settingsModalStore } from '$stores/settings/settingsModalStore';
   import Spinner from '$components/ui/Spinner.svelte';
   import FrozenNote from '$components/legalHold/FrozenNote.svelte';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';

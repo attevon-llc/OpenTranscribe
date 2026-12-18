@@ -8,8 +8,8 @@
 -->
 <script lang="ts">
   import FilterChipButton from '$components/ui/FilterChipButton.svelte';
-  import { galleryState, galleryStore } from '$stores/gallery';
-  import { t } from '$stores/locale';
+  import { galleryState, galleryStore } from '$stores/gallery/gallery';
+  import { t } from '$stores/app/locale';
   import type { HiddenMode } from '$lib/api/hiddenMedia';
 
   const MODES: { mode: HiddenMode; key: string }[] = [

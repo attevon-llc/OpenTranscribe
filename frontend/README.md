@@ -127,13 +127,13 @@ relative `../../` paths. They are defined in `kit.config.js` and mirrored in
 ## Internationalization
 
 Twelve locales: `ar de en es fr it ja ko nl pt ru zh`, in `src/lib/i18n/locales/*.json`. `ar` is
-right-to-left; `stores/locale.ts` sets `<html lang>` and `<html dir>` from `lib/i18n/languages.ts`.
+right-to-left; `stores/app/locale.ts` sets `<html lang>` and `<html dir>` from `lib/i18n/languages.ts`.
 Locale files are flat dot-notation key maps, code-split one chunk per language, so never
 static-import a locale JSON.
 
 ```svelte
 <script>
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
 </script>
 
 <button>{$t('common.save')}</button>
@@ -152,7 +152,7 @@ To add a language, add the JSON file, add an entry (with `direction`) to `SUPPOR
 ## Theming
 
 Design tokens are in `src/styles/theme.css`: light values on `:root`, dark values on
-`[data-theme='dark']`. `stores/theme.js` (and `static/theme.js`, before first paint) set
+`[data-theme='dark']`. `stores/app/theme.js` (and `static/theme.js`, before first paint) set
 `data-theme` on `<html>`. Every UI change needs light and dark parity.
 
 - In a component, write dark overrides as `:global([data-theme='dark'])`, never `.dark`.
@@ -166,7 +166,7 @@ Details and the reasons behind each rule: "Theming" and "Type and weight rules" 
   Authentication is by httpOnly cookie (`withCredentials`) plus a `csrf_token` cookie header; there
   is no JavaScript-readable bearer token in the community edition.
 - Real-time updates (task progress, notifications) come over the WebSocket opened by
-  `stores/websocket.ts` at `/api/ws`.
+  `stores/websocket/websocket.ts` at `/api/ws`.
 - The frontend renders what the backend sends (pre-formatted durations, display status, resolved
   speaker names). Business logic belongs in the API.
 

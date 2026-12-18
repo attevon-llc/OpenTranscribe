@@ -6,7 +6,7 @@ Eleven files of TypeScript interfaces describing what the API actually returns. 
 `$lib/types/...`. **This is not the home for every type in the app** — put one here only when
 it is shared by several unrelated components.
 
-Where the rest live: search types → `$stores/search.ts` · upload queue types →
+Where the rest live: search types → `$stores/search/search.ts` · upload queue types →
 `$lib/services/uploadService.ts` · per-endpoint request/response types → colocated in the
 `$lib/api/*.ts` module that calls the endpoint · ambient globals → `src/global.d.ts`, `src/vite-env.d.ts`.
 

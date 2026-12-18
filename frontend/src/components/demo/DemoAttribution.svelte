@@ -4,8 +4,8 @@
    * work is shown). Renders nothing for a file with no recorded licence, so it is safe to place
    * on every file page.
    */
-  import { demoAttributions } from '$stores/demo';
-  import { t } from '$stores/locale';
+  import { demoAttributions } from '$stores/demo/demo';
+  import { t } from '$stores/app/locale';
   import { SLOT, splitAtSlot } from '$lib/i18n/slots';
 
   export let fileUuid: string | null | undefined = null;

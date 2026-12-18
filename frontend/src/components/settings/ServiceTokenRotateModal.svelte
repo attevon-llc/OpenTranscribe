@@ -1,7 +1,7 @@
 <script lang="ts">
   import BaseModal from '$components/ui/BaseModal.svelte';
   import FormField from '$components/ui/FormField.svelte';
-  import { t } from '$stores/locale';
+  import { t } from '$stores/app/locale';
   import type { ServiceToken, ServiceTokenRotateRequest } from '$lib/api/serviceTokens';
 
   export let token: ServiceToken | null = null;

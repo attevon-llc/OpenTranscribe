@@ -1,10 +1,10 @@
 /**
- * Window CustomEvents (dispatched by `stores/websocket.ts`, never stored) that keep an open
+ * Window CustomEvents (dispatched by `stores/websocket/websocket.ts`, never stored) that keep an open
  * file-detail page's speakers current.
  */
 import { get } from 'svelte/store';
-import { t } from '$stores/locale';
-import { toastStore } from '$stores/toast';
+import { t } from '$stores/app/locale';
+import { toastStore } from '$stores/app/toast';
 import type { SpeakerItem } from './speakerNames';
 
 export interface SpeakerEventContext {

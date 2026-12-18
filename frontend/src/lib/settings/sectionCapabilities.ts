@@ -2,7 +2,7 @@
  * The capability/role inputs each Settings section's tab gating reads, derived once from the
  * server-driven capability state. Each shape is the `*Access` type of the matching `*Tabs` module.
  */
-import type { CapabilitiesState } from '$stores/capabilities';
+import type { CapabilitiesState } from '$stores/app/capabilities';
 import type { TranscriptionAccess } from '$lib/settings/transcriptionTabs';
 import type { SpeakerIdAccess } from '$lib/settings/speakerIdentificationTabs';
 import type { DataAccess } from '$lib/settings/dataManagementTabs';

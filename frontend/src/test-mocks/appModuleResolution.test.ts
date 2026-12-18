@@ -8,7 +8,7 @@
  * 12 files untestable and invisible: the four unauthenticated routes
  * (login / reset-password / verify-email / accept-invite), the auth-bootstrap
  * `+layout.svelte` route guard, SettingsModal, Navbar, search, `+error`,
- * AppContent, SpeakerPreviewPlayer and `$stores/gallery`.
+ * AppContent, SpeakerPreviewPlayer and `$stores/gallery/gallery`.
  *
  * Each module below is imported for its side-effect-free module graph only. If
  * someone adds a new `$app/*` import without a matching stub in
@@ -36,7 +36,7 @@ const APP_MODULE_CONSUMERS: Array<[string, () => Promise<unknown>]> = [
     'components/speakers/SpeakerPreviewPlayer.svelte',
     () => import('$components/speakers/SpeakerPreviewPlayer.svelte'),
   ],
-  ['stores/gallery.ts', () => import('$stores/gallery')],
+  ['stores/gallery/gallery.ts', () => import('$stores/gallery/gallery')],
   // `$app/paths` (resolve)
   ['routes/trash/+page.svelte', () => import('../routes/trash/+page.svelte')],
   [

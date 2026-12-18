@@ -160,7 +160,6 @@ ignore_imports = [
   "app.core.broker_orphans -> app.services.transcription.transcription_retry",  # upward import, function level: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.redaction.detector_probe",  # upward import, function level: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.watch_sources.fs_events",  # upward import, function level: removal planned (layering)
-  "app.core.infra_requeue_reset -> app.models.media",  # upward import, function level: removal planned (layering)
   "app.core.process_auth_settings -> app.services.auth.auth_config_service",  # upward import, function level: removal planned (layering)
   "app.core.settings.settings_cache -> app.services.system.system_settings_service",  # upward import, function level: removal planned (layering)
   "app.models.media -> app.services.takedown.media_revocation",  # TYPE_CHECKING-only annotation import (v0.6.1 revocation report): no runtime edge

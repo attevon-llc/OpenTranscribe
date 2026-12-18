@@ -12,6 +12,8 @@ ot-diart::cluster::LocalMap	1	public-signature: named by the signature of `Onlin
 ot-diart::labels::Centroid	1	public-signature: named by the signature of `Labeller::centroids`; rustc private_interfaces rejects pub(crate)
 ot-engine-align::ctc::CtcError	1	public-signature: named by the signature of `ctc::Emissions::new` and `ctc::forced_align` (+2 more); rustc private_interfaces rejects pub(crate)
 ot-engine-align::ctc::TokenSpan	1	public-signature: named by the signature of `ctc::token_spans` and `token_spans`; rustc private_interfaces rejects pub(crate)
+ot-engine-assemble::assemble::Assigned	1	public-signature: named by the signature of `assemble::assemble` and `finish_transcript` (+1 more); rustc private_interfaces rejects pub(crate)
+ot-engine-assemble::error::AssembleError	1	public-signature: named by the signature of `assemble::assemble` and `assign_transcript` (+1 more); rustc private_interfaces rejects pub(crate)
 ot-engine-vad::endpoint::endpointer::Tick	1	public-signature: named by the signature of `Endpointer::push`; rustc private_interfaces rejects pub(crate)
 ot-engine-vad::frames::VadFrames::is_empty	1	lint-required: clippy::len_without_is_empty requires a pub is_empty beside the pub len other crates call
 ot-engine-vad::silero::device::SileroGpu	1	public-signature: named by the signature of `SileroCuda::model`; rustc private_interfaces rejects pub(crate)

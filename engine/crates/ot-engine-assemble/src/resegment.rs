@@ -9,7 +9,7 @@ use crate::types::{Segment, Word};
 
 /// Longest a merged segment may grow, in seconds, so a single-speaker transcript is not collapsed
 /// into one segment.
-pub const MAX_MERGED_DURATION_S: f64 = 30.0;
+pub(crate) const MAX_MERGED_DURATION_S: f64 = 30.0;
 
 /// Splits each segment at speaker changes among its words so every piece has one speaker.
 ///
@@ -84,7 +84,10 @@ fn piece_of(group: Vec<Word>) -> Option<Segment> {
 /// Merges adjacent segments of the same speaker while the merged one is shorter than
 /// `max_duration` seconds.
 #[must_use]
-pub fn merge_consecutive_segments(segments: Vec<Segment>, max_duration: f64) -> Vec<Segment> {
+pub(crate) fn merge_consecutive_segments(
+    segments: Vec<Segment>,
+    max_duration: f64,
+) -> Vec<Segment> {
     let mut result: Vec<Segment> = Vec::with_capacity(segments.len());
     for segment in segments {
         match result.last_mut() {

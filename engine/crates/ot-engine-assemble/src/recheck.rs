@@ -14,16 +14,16 @@
 use crate::types::Segment;
 
 /// A word counts as disputed when its overlap margin is at or below this (seconds).
-pub const DISPUTED_MARGIN_S: f64 = 0.05;
+pub(crate) const DISPUTED_MARGIN_S: f64 = 0.05;
 
 /// Context added on each side of a word's window, in seconds.
-pub const WINDOW_PAD_S: f64 = 0.10;
+pub(crate) const WINDOW_PAD_S: f64 = 0.10;
 
 /// Default for [`RecheckConfig::cosine_margin`].
-pub const DEFAULT_COSINE_MARGIN: f64 = 0.05;
+pub(crate) const DEFAULT_COSINE_MARGIN: f64 = 0.05;
 
 /// Default for [`RecheckConfig::max_word_dur`], in seconds.
-pub const DEFAULT_MAX_WORD_DUR_S: f64 = 1.0;
+pub(crate) const DEFAULT_MAX_WORD_DUR_S: f64 = 1.0;
 
 /// The re-check's settings (the `engine.boundary_acoustic_*` system settings).
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -11,7 +11,7 @@ use crate::smooth::SmoothingConfig;
 use crate::types::{Granularity, Segment, Turn};
 
 /// The speaker given to everything when there is no diarization.
-pub const SOLO_SPEAKER: &str = "SPEAKER_00";
+pub(crate) const SOLO_SPEAKER: &str = "SPEAKER_00";
 
 /// Settings of [`assemble`].
 #[derive(Debug, Clone, PartialEq)]

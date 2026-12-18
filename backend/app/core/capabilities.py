@@ -87,7 +87,7 @@ Tiers 2 and 3 are a to-do list, not a contract. A key becomes authoritative
 only when a router (or task/beat) reads it — attaching one is a behavior
 change and needs its own review.
 
-``tests/unit/test_capability_contract.py`` pins the frontend's ``cap:``
+``tests/unit/core/test_capability_contract.py`` pins the frontend's ``cap:``
 strings as a subset of ``COMMUNITY_CAPABILITIES``: the two maps previously
 drifted in opposite directions, and because unknown keys fail **closed**
 here but **open** in the frontend store, the drift was invisible until a key

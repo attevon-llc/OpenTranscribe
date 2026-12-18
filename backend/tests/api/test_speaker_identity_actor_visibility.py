@@ -27,7 +27,7 @@ from app.models.sharing import CollectionShare
 from app.models.support_access import SupportAccessUse
 from app.models.transcript_segment import TranscriptSegment
 from tests.fixtures.speaker_cleanup_seams import make_speaker
-from tests.state_resets import reset_tenancy_mode_cache
+from tests.fixtures.state_resets import reset_tenancy_mode_cache
 
 _AT = datetime(2026, 1, 2, tzinfo=UTC)
 

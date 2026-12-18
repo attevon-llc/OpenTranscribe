@@ -3,7 +3,7 @@
 Pure data: no ``celery_app`` here (``core/celery.py`` imports this, never the reverse).
 ``TASK_ROUTES`` is installed as ``task_routes``; ``INTENTIONALLY_UNROUTED_TASKS`` is the
 written-reason allowlist for tasks whose dispatch sites pick the queue at call time, read
-by ``celery.unrouted_task_names()`` and ``tests/unit/test_task_routes_complete.py``.
+by ``celery.unrouted_task_names()`` and ``tests/unit/core/test_task_routes_complete.py``.
 """
 
 from kombu import Queue
@@ -19,7 +19,7 @@ from app.core.queues import gpu_preferred_queue
 # voiceprint update never happens.
 #
 # Named as a set so the family and its routing rule live in ONE place;
-# `tests/unit/test_lite_mode_queue_consumers.py` reads it and asserts that in lite
+# `tests/unit/transcription/test_lite_mode_queue_consumers.py` reads it and asserts that in lite
 # every routed queue actually has a live consumer, which no per-line route could be
 # checked for. Local transcription is deliberately NOT here — see
 # gpu_preferred_queue()'s docstring for why work that REQUIRES a GPU must stay put.
@@ -255,7 +255,7 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
 
 #: Tasks deliberately absent from ``task_routes`` because every dispatch site picks the
 #: queue at call time. Each needs a written reason. Read by ``unrouted_task_names()``,
-#: which both the worker-startup warning and ``tests/unit/test_task_routes_complete.py``
+#: which both the worker-startup warning and ``tests/unit/core/test_task_routes_complete.py``
 #: use, so the runtime check and the test cannot drift apart (issue #1268).
 INTENTIONALLY_UNROUTED_TASKS: dict[str, str] = {
     "transcription.gpu_transcribe": "dispatch.py routes it to 'cloud-asr' (cloud ASR plans)",
@@ -264,7 +264,7 @@ INTENTIONALLY_UNROUTED_TASKS: dict[str, str] = {
 
 #: The queues each INTENTIONALLY_UNROUTED stage can be dispatched to. The orphan reaper reads
 #: exactly these (plus the statically routed stages' queues) to find a run waiting on a queue
-#: list. ``tests/unit/test_broker_orphans_queued_runs.py`` fails if a stage listed above is
+#: list. ``tests/unit/transcription/test_broker_orphans_queued_runs.py`` fails if a stage listed above is
 #: missing here.
 UNROUTED_STAGE_QUEUES: dict[str, tuple[str, ...]] = {
     "transcription.gpu_transcribe": (CeleryQueues.CLOUD_ASR,),

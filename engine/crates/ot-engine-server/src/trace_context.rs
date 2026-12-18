@@ -1,8 +1,8 @@
 //! The trace context of a request: the W3C `traceparent` header in gRPC metadata becomes the
 //! parent of the job's span, so the stage spans the core opens under it join the caller's trace.
 //!
-//! Nothing here exports anything (that is `logging`, and only when `OTEL_EXPORTER_OTLP_*` is
-//! set). With no OpenTelemetry layer installed `set_parent` does nothing, and a request without
+//! Nothing here exports anything (that is `logging`, and only when `TRACING_ENABLED=true`
+//! and `OTEL_EXPORTER_OTLP_*` is set). With no OpenTelemetry layer installed `set_parent` does nothing, and a request without
 //! a `traceparent` is never looked at beyond one metadata lookup.
 //!
 //! Docs: <https://docs.rs/opentelemetry_sdk/0.33.1/opentelemetry_sdk/propagation/struct.TraceContextPropagator.html>,

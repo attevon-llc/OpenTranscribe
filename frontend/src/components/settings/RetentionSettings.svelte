@@ -70,7 +70,7 @@
     'Pacific/Auckland',
   ];
 
-  // Kept as a literal: backend/tests/unit/test_route_has_a_caller.py finds a route's frontend
+  // Kept as a literal: backend/tests/unit/startup/test_route_has_a_caller.py finds a route's frontend
   // caller by scanning for its URL string, which an imported constant would hide.
   const BASE = '/admin/settings/retention-config';
 

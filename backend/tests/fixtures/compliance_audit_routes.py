@@ -2,7 +2,7 @@
 
 Read by two tests:
 
-* ``unit/test_compliance_audit_route_coverage.py`` (static, fast): every route in a compliance
+* ``unit/auth/test_compliance_audit_route_coverage.py`` (static, fast): every route in a compliance
   family, and every route that statically reaches a compliance event, is classified here; every
   classified route still exists; and each audited route still REACHES its declared event, so a
   deleted emitter fails without a stack.
@@ -20,7 +20,7 @@ import re
 from dataclasses import dataclass
 
 #: The events this register is about. Authentication and settings events are covered by their
-#: own suites (``unit/test_audit_actor_target.py``, ``unit/test_audit_event_emitters.py``).
+#: own suites (``unit/auth/test_audit_actor_target.py``, ``unit/auth/test_audit_event_emitters.py``).
 COMPLIANCE_EVENTS: frozenset[str] = frozenset(
     {
         "ADMIN_FILE_QUARANTINE",
@@ -265,7 +265,7 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
     ("POST", "/api/files/{file_uuid}/recover"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
     # A live session's recovery replaces the file's recording and transcript, so a hold refuses it.
     ("POST", "/api/live/sessions/{session_uuid}/recover"): A(
-        ("CONTENT_HOLD_REFUSED",), pinned_by="unit/test_live_session_api.py"
+        ("CONTENT_HOLD_REFUSED",), pinned_by="unit/live/test_live_session_api.py"
     ),
     ("POST", "/api/files/{file_uuid}/retry-summary"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE

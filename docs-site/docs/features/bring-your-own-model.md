@@ -70,11 +70,11 @@ servers it finds running on the host, with a **Use this** button.
 credentials (Application Default Credentials), so there is no key to enter, only the **Google Cloud
 project ID** and a **Region**. Only an administrator can create, edit or test one, and the provider
 does not appear in other users' picker. An administrator can share the finished connection so that
-others can use it. Server setup is in [Google Vertex AI](./llm-integration.md#google-vertex-ai).
+others can use it. Server setup is in [Google Vertex AI](./llm-provider-notes.md#google-vertex-ai).
 
 **Amazon Bedrock:** enter an AWS access key for this connection, or leave the key fields empty to
 use the server's AWS credentials (an IAM role, for example). See
-[Amazon Bedrock](./llm-integration.md#amazon-bedrock).
+[Amazon Bedrock](./llm-provider-notes.md#amazon-bedrock).
 
 An API key is **write-only**: once saved it can never be displayed again, by anyone, through the UI
 or the API.

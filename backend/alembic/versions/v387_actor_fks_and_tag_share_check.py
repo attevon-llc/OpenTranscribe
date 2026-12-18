@@ -38,7 +38,7 @@ one of them pins its author's account in place.
 
 **ON DELETE SET NULL, not a sixth entry in each deletion list.** There are two
 independent deletion paths today and nothing compares them (see
-``tests/unit/test_user_deletion_fk_coverage.py``, added with this revision); a
+``tests/unit/models/test_user_deletion_fk_coverage.py``, added with this revision); a
 third path, or a hand-run ``DELETE FROM "user"``, would need the same additions
 again. The database can enforce it once. This is also already the house style for
 exactly this shape — ``scim_token.created_by``, ``email_notification_config.created_by``,
@@ -181,7 +181,7 @@ ROLE_CHECK_SQL = """
     END $$;
 """
 
-#: Module-level so ``tests/unit/test_v387_migration_consistency.py`` replays the real
+#: Module-level so ``tests/unit/db/test_v387_migration_consistency.py`` replays the real
 #: statements instead of asserting on this file's source text — the failure mode that
 #: let v386 ship a non-re-runnable ``op.create_table``.
 UPGRADE_SQL = ACTOR_FK_SQL + TAG_SHARE_TYPE_SQL + ROLE_CHECK_SQL

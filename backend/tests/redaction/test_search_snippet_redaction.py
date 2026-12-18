@@ -41,7 +41,7 @@ from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchOccurrence
 from app.services.search.search_types import SearchResponse
 from app.services.search.snippet_redaction import WITHHELD_SNIPPET
-from tests.unit._request_session import bridge_own_session
+from tests.unit.support._request_session import bridge_own_session
 
 EMAIL = "john.smith@example.com"
 PROFANITY = "damn"

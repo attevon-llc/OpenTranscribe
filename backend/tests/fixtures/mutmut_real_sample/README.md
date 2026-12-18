@@ -1,4 +1,4 @@
-A REAL, trimmed sample of what mutmut 3.8.1 writes, used by `tests/unit/test_mutation_survivor_report.py`.
+A REAL, trimmed sample of what mutmut 3.8.1 writes, used by `tests/unit/auth/test_mutation_survivor_report.py`.
 
 - `generated.txt` (laid out as `mutants/app/auth/lockout_store.py`) is two functions copied verbatim from a real run's
   generated file (`x__get_redis_client__mutmut_orig` and `..._13`); `generated.spans.json` (the `.spans` file) is the `{"version": 1,

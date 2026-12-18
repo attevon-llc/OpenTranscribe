@@ -43,7 +43,7 @@ detached), **R** retained by design (with the reason the receipt states), **T** 
 ### 1.1 Postgres
 
 The authoritative set is the FK graph into `user`, `media_file`, `speaker` and `organization`.
-`tests/unit/test_user_deletion_fk_coverage.py` already derives the non-CASCADE part of it from
+`tests/unit/models/test_user_deletion_fk_coverage.py` already derives the non-CASCADE part of it from
 `pg_constraint`. The receipt inventory (§3.1) must account for **every** table reachable from
 those parents (CASCADE edges included), and a test enforces it (R1). Starting classification:
 
@@ -254,10 +254,10 @@ D4 = API-only: **no frontend change, no i18n keys.** If D4 changes, the viewer g
 
 | # | Test | Proves | Red against |
 |---|---|---|---|
-| R1 | `unit/test_erasure_inventory_coverage.py::test_every_table_reachable_from_a_subject_is_classified` | Derives the FK closure from `pg_constraint` (all rules, all depths, from `user`, `media_file`, `speaker`, `organization`). Each table is in `STORES` or the exemption table with a reason. Guard: the closure has at least 30 tables | HEAD: module missing |
+| R1 | `unit/erasure_receipt/test_erasure_inventory_coverage.py::test_every_table_reachable_from_a_subject_is_classified` | Derives the FK closure from `pg_constraint` (all rules, all depths, from `user`, `media_file`, `speaker`, `organization`). Each table is in `STORES` or the exemption table with a reason. Guard: the closure has at least 30 tables | HEAD: module missing |
 | R2 | `::test_every_non_system_index_pattern_is_classified` | Against live OpenSearch: every existing index maps to a logical key or `os.unclassified` | |
-| R3 | `unit/test_erasure_receipt_schema.py` | Insert as owner: a string value → CheckViolation; key `"alice@example.com"` → CheckViolation; key `pg.media_file` with value 3 → ok. No textual column other than the enums (introspect `information_schema.columns`, like `test_erasure_ledger.py`) | HEAD: table missing |
-| R4 | `unit/test_privacy_measure_move.py` | `Residual`, `GroupedCounts` and `merge_grouped` have exactly one definition (`rg`/AST); the purge still reports the same shape | |
+| R3 | `unit/models/test_erasure_receipt_schema.py` | Insert as owner: a string value → CheckViolation; key `"alice@example.com"` → CheckViolation; key `pg.media_file` with value 3 → ok. No textual column other than the enums (introspect `information_schema.columns`, like `test_erasure_ledger.py`) | HEAD: table missing |
+| R4 | `unit/privacy/test_privacy_measure_move.py` | `Residual`, `GroupedCounts` and `merge_grouped` have exactly one definition (`rg`/AST); the purge still reports the same shape | |
 | R5 | `integration/test_erasure_receipt_e2e.py::test_user_erasure_receipt_is_verified` (**the end-to-end test**; live Postgres, MinIO and OpenSearch, marker `integration`) | Seed a user with 2 files: real objects (original, thumbnail, derived cache object, avatar, a noncurrent version where versioning is enabled on a throwaway test bucket), transcript, chunks and summary docs, speaker/profile/cluster docs, chat, comment on another user's file, a `lockout:` key. Run `erase_user`. Assert: `deleted` counts equal the seeded counts per key; `residual` is all 0; `outcome == "verified"`; an **independent** probe (direct `list_objects(prefix=f"user_{uid}/", include_version=True)`, direct `count` per index, direct `SELECT count(*)` per table, `EXISTS lockout:`) finds nothing; the receipt row and its journal line contain no email, filename or file uuid (scan the serialized row) | HEAD: no receipt |
 | R6 | `::test_residual_makes_the_erasure_partial` | Make one store refuse (monkeypatch the transcript delete to no-op): `outcome = residual`, `complete = False`, ledger `failed`, the audit outcome PARTIAL | Mutant: compute residual from `before` |
 | R7 | `::test_unmeasurable_store_is_unverified_not_zero` | OpenSearch client unavailable during measure → `unverified` contains `os.*`, never a 0 | Mutant: `None → 0` |

@@ -33,7 +33,7 @@ OT_HELPER_IMAGE="redis:8.2.11-alpine3.22@sha256:da23c2478319ceb4903857d77a2fd7aa
 # (subdirectory list, and the ownership check looped over every subdirectory, not just the
 # parent) — it cannot fall back to a newer common.sh. A real install ran with these
 # diverged (missing diar-native, parent-only check); both are pinned by
-# backend/tests/unit/test_shipped_scripts_p0_regressions.py.
+# backend/tests/unit/tooling/test_shipped_scripts_p0_regressions.py.
 if [ -f ./scripts/lib/common.sh ]; then
     # shellcheck source=scripts/lib/common.sh
     . ./scripts/lib/common.sh
@@ -60,7 +60,7 @@ fi
 # `:=` is safe to run whether or not common.sh (above) already assigned it -- unlike a
 # function, a variable needs no `declare -F` guard to avoid clobbering the value common.sh
 # set. Kept in sync with docker-compose.yml's `${OT_STOP_GRACE_GPU:-30}s` default by
-# backend/tests/unit/test_stop_grace_period_wiring.py.
+# backend/tests/unit/tooling/test_stop_grace_period_wiring.py.
 : "${OT_STOP_GRACE_GPU:=30}"
 
 # Seconds `start`, `restart` and `update` wait for the stack to become healthy: the backend's 600s
@@ -148,7 +148,7 @@ fi
 
 # Fallback definitions: this script is standalone and scripts/lib/common.sh may be absent or
 # older. Identical bodies to common.sh's ot_is_valid_hostname() / ot_detect_lan_ip();
-# common.sh's win when present. Pinned by backend/tests/unit/test_lan_install_scripts.py.
+# common.sh's win when present. Pinned by backend/tests/unit/tooling/test_lan_install_scripts.py.
 if ! declare -F ot_is_valid_hostname >/dev/null 2>&1; then
     ot_is_valid_hostname() {
         local name="${1:-}"
@@ -333,7 +333,7 @@ fix_model_cache_permissions() {
     fi
 
     # Kept in lockstep with scripts/lib/common.sh's subdirectory list — pinned by
-    # backend/tests/unit/test_shipped_scripts_p0_regressions.py, do not let these two
+    # backend/tests/unit/tooling/test_shipped_scripts_p0_regressions.py, do not let these two
     # lists diverge again. Unconditional (not gated behind "parent dir didn't exist"):
     # an install whose MODEL_CACHE_DIR already existed before a directory was added to
     # this list never re-entered the old `if [ ! -d ... ]` branch, so it was never
@@ -391,7 +391,7 @@ detect_nvidia_runtime() {
     # still writing, `docker info` takes SIGPIPE, and under `pipefail` a MATCH reads as a
     # NON-MATCH, intermittently (about 1 in 250 here). This file sets no pipefail, but the
     # same probe inverted in opentr.sh and setup-opentranscribe.sh, which do; grep -c reads to
-    # EOF and is right either way. See backend/tests/unit/test_opentr_docker_probe_sigpipe.py.
+    # EOF and is right either way. See backend/tests/unit/tooling/test_opentr_docker_probe_sigpipe.py.
     #
     # Check if NVIDIA Container Runtime is available
     if [ "$(docker info 2>/dev/null | grep -c "Runtimes.*nvidia")" -gt 0 ]; then
@@ -404,7 +404,7 @@ detect_nvidia_runtime() {
 # Fallback definitions: the canonical host_architecture()/effective_deployment_mode() live in
 # scripts/lib/common.sh; this script is sometimes run
 # without common.sh (see the sourcing note at the top), so keep identical bodies here.
-# Parity is pinned by backend/tests/unit/test_opentranscribe_fallbacks_match_common.py.
+# Parity is pinned by backend/tests/unit/tooling/test_opentranscribe_fallbacks_match_common.py.
 if ! declare -F host_architecture >/dev/null 2>&1; then
     host_architecture() {
         local machine
@@ -535,7 +535,7 @@ force_cpu_mode_requested() {
 
 # The live-session token key pair (issue #69): a private PEM for the API container and the public half
 # for the engine, created once and never printed. Same algorithm as scripts/lib/live_keys.sh, which this
-# standalone script cannot source (backend/tests/unit/test_live_keys_script.py runs all copies). Missing
+# standalone script cannot source (backend/tests/unit/tooling/test_live_keys_script.py runs all copies). Missing
 # openssl only leaves live transcription unavailable; every other service starts.
 ensure_live_keys() {
     local key="${OT_LIVE_KEY_FILE:-./secrets/ot_live_token_key}" dir kid
@@ -920,7 +920,7 @@ compose_overlay_footprint() {
     args=$(footprint_overlay_args "$name") || return 2
     [ -n "$args" ] || return 0
     printf ' %s' "$args"
-    echo -e "${BLUE}🏠 Footprint $name: home layout ($FOOTPRINT_HOME_OVERLAY)${NC}" >&2
+    echo -e "${BLUE}🏠 Footprint $name: home layout (${FOOTPRINT_HOME_OVERLAY:?set by scripts/lib/footprint.sh})${NC}" >&2
 }
 
 get_compose_files() {
@@ -2347,7 +2347,7 @@ cmd_backup_restore() {
     # into containers that are already running, so no pin is read by it. This is the ONE case arm below `case "${1:-help}" in` that
     # resolves `compose_files=$(get_compose_files)` without a preceding
     # apply_deployment_pins call, and it is exempt for that reason, not an oversight —
-    # backend/tests/unit/test_opentranscribe_arm64_pin_ordering.py asserts this arm is
+    # backend/tests/unit/tooling/test_opentranscribe_arm64_pin_ordering.py asserts this arm is
     # the ONLY exemption in the structural "every get_compose_files() consumer applies
     # the pins first" check, by name, so a second silent exemption would fail loudly.
     compose_files=$(get_compose_files)

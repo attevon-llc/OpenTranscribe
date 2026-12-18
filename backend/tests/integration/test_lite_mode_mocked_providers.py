@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 import requests
 
-from tests.stack_preflight import stack_port
+from tests.fixtures.stack_preflight import stack_port
 
 # Mirrors tests/e2e/conftest.py's TERMINAL_FAILURE_STATUSES. Not imported from
 # there: tests/e2e is not an importable package (see that conftest's own
@@ -97,7 +97,7 @@ pytestmark = [
 # `ASR_ALLOW_PRIVATE_ENDPOINTS=true` (only `backend` and `celery-cloud-asr-worker`
 # do, per deploy/compose/dev/docker-compose.mock-asr.yml), so the #594 SSRF guard refused the private
 # `mock-asr` hostname and failed the file. Measured 2026-09-11: that took out all
-# **15** of `tests/test_selective_reprocess.py`'s tests in one `-m integration`
+# **15** of `tests/api/test_selective_reprocess.py`'s tests in one `-m integration`
 # run, as setup ERRORs reading `The file could not be retrieved` — a failure whose
 # every symptom pointed at a file this module never touches. Owning the account
 # makes the setting private and the blast radius zero.
@@ -887,6 +887,6 @@ class TestPostProcessingOnRealWorkers:
 # MOCK_ASR_SCENARIO — which would break this module's xdist-serialized "ok"
 # happy-path tests sharing that same container. The mock's own scenario
 # contract IS covered at the unit level, against GladiaProvider directly, in
-# backend/tests/unit/test_gladia_provider.py. Tracked as follow-on work rather
+# backend/tests/unit/asr/test_gladia_provider.py. Tracked as follow-on work rather
 # than faked here with an always-skipping test (the audit-tests.py
 # `no-assertion` detector correctly rejects that shape).

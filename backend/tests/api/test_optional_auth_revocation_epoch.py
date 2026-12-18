@@ -7,7 +7,7 @@ check; the optional-auth sibling did not, so a token the user had explicitly rev
 resolved to the user on every optional-auth path (``require_capability``'s platform bypass,
 the file routes that serve public and private media, and the capabilities endpoint).
 
-``tests/unit/test_access_token_revocation_epoch.py`` pins the strict dependency. This file
+``tests/unit/auth/test_access_token_revocation_epoch.py`` pins the strict dependency. This file
 pins the same contract on the optional one, against a real user row and a real in-memory
 revocation store, plus the control cases that stop a "never accept anything" fix passing.
 """
@@ -30,7 +30,7 @@ from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.config import settings
 from app.core.security import get_password_hash
 from app.models.user import User
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 
 
 @pytest.fixture

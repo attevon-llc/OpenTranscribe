@@ -54,7 +54,7 @@ def reachable_file_count(
     counts), but the caller's relation to the row is not: a row in another tenant, or one never
     shared with the caller, counts exactly like no row at all. Counting every row would make
     "destroyed" an existence oracle onto any uuid in the deployment (GH #514,
-    ``tests/unit/test_chat_trace_permissions.py``). A caller only acts on zero.
+    ``tests/unit/chat/test_chat_trace_permissions.py``). A caller only acts on zero.
     """
     if not file_uuids:
         return 0

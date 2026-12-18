@@ -18,7 +18,7 @@ Safety model, in the order it is applied to every name:
    candidate, and every shape here ends in the random uniquifier its fixture generates, so a
    human-made ``test_summary_api_notes`` index is not one. There is no "looks like a test"
    heuristic: an unregistered leftover is reported by nobody, and the fix is to register it
-   (``unit/test_test_artifact_sweep.py`` fails when a fixture mints an unregistered name).
+   (``unit/tooling/test_test_artifact_sweep.py`` fails when a fixture mints an unregistered name).
 3. **Not possibly live.** Anything created at or after the liveness cutoff (the start of the
    oldest live test run, see ``scripts/test/testrun-registry.sh``) minus a grace window is left
    alone; a database with any open connection is left alone.
@@ -84,7 +84,7 @@ TEST_INDEX_SPECS: list[ArtifactSpec] = [
         'transcripts-tenancy',
         rf'test_transcripts_(tenancy|pre_tenant|meta)_{_H10}',
         TIER_A,
-        'test_transcripts_index_tenancy.py, unit/test_speaker_metadata.py',
+        'test_transcripts_index_tenancy.py, unit/opensearch_service/test_speaker_metadata.py',
     ),
     _spec(
         'chunks-plane',
@@ -253,7 +253,7 @@ TEST_BUCKET_SPECS: list[ArtifactSpec] = [
         'erasure-journal',
         rf'test-erasure-journal-{_H10}',
         TIER_A,
-        'unit/test_erasure_journal_object_storage.py',
+        'unit/privacy/test_erasure_journal_object_storage.py',
     ),
     _spec('watch-e2e', rf'e2e-watch-{_H8}', TIER_A, 'backend/scripts/e2e_watch_sources.py'),
     _spec(
@@ -332,7 +332,7 @@ TEST_OBJECT_SPECS: list[ObjectSpec] = [
         'media/test/thumbs/',
         re.compile(rf'media/test/thumbs/{_UUID}\.webp'),
         TIER_A,
-        'test_media_security.py',
+        'api/test_media_security.py',
     ),
     # A real recording could be called "issue695.mp4", so its derived render is Tier B.
     ObjectSpec(
@@ -352,19 +352,19 @@ TEST_TMP_SPECS: list[ArtifactSpec] = [
         'backup-status',
         rf'ot-backup-status-test-{_MKDTEMP}',
         TIER_A,
-        'unit/test_admin_status_surfaces_are_opaque.py',
+        'unit/backup/test_admin_status_surfaces_are_opaque.py',
     ),
     _spec(
         'docker-stub',
         rf'ot-test-docker-stub-{_MKDTEMP}',
         TIER_A,
-        'unit/test_release_test_fresh_stack.py',
+        'unit/tooling/test_release_test_fresh_stack.py',
     ),
     _spec(
         'compose-project-stub',
         rf'ot-compose-project-stub-{_MKDTEMP}',
         TIER_A,
-        'unit/test_compose_project_container_lookup_sigpipe.py',
+        'unit/tooling/test_compose_project_container_lookup_sigpipe.py',
     ),
     # Playwright storage state: holds a session cookie, so a leftover is worth removing.
     _spec('e2e-storage-state', rf'ot-e2e-storage-{_MKDTEMP}\.json', TIER_A, 'tests/e2e/*.py'),
@@ -373,7 +373,7 @@ TEST_TMP_SPECS: list[ArtifactSpec] = [
         'context-managed',
         rf'(faithfulness_judge_|otredcheck_llm_json_repair_){_MKDTEMP}',
         TIER_A,
-        'tests/eval/harness/faithfulness_judge.py, unit/test_llm_summary_json_repair.py',
+        'tests/eval/harness/faithfulness_judge.py, unit/llm/test_llm_summary_json_repair.py',
     ),
     # Release-harness scratch: each is removed by its own script on a normal exit.
     _spec(
@@ -417,21 +417,21 @@ TEST_CONTAINER_SPECS: list[ArtifactSpec] = [
         rf'ot-(restore600-(gpgprobe|pgdump)|chown-idprobe)-{_H12}',
         TIER_B,
         'a one-shot run of the locally built backend image (no compose labels, '
-        'backend/tests/docker_ops.no_compose_identity): scheduled backup roundtrip, '
+        'backend/tests/fixtures/docker_ops.no_compose_identity): scheduled backup roundtrip, '
         'test_chown_scripts_real_tree.py',
     ),
     _spec(
         'throwaway-redis',
         rf'ot-test-redis-(mps|backup-tasks)-{_H10}',
         TIER_B,
-        'unit/test_migration_progress_service.py, unit/test_backup_tasks.py',
+        'unit/embeddings/test_migration_progress_service.py, unit/backup/test_backup_tasks.py',
     ),
 ]
 TEST_NETWORK_SPECS: list[ArtifactSpec] = [
     _spec('throwaway-network', rf'ot-(restore600|vp658)-net-{_H12}', TIER_B, 'roundtrip suites'),
 ]
 #: Compose projects a test brings up under its own ``*-pytest-<uuid4>`` namespace
-#: (unit/test_opentr_stop_container_scoping.py). Selected by the compose PROJECT LABEL, the
+#: (unit/tooling/test_opentr_stop_container_scoping.py). Selected by the compose PROJECT LABEL, the
 #: same scoping every stack script here uses, never by container name.
 TEST_COMPOSE_PROJECT_SHAPE = re.compile(r'(opentranscribe|transcribe-app)-pytest-[0-9a-f]{32}')
 

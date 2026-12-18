@@ -92,7 +92,7 @@ down_revision = "v397_add_platform_super_admin_link_authorized"
 branch_labels = None
 depends_on = None
 
-#: Module-level so ``tests/unit/test_v420_migration_consistency.py`` replays the
+#: Module-level so ``tests/unit/db/test_v420_migration_consistency.py`` replays the
 #: real statements (the v387/v388 shape) rather than asserting on source text.
 ADD_COLUMN_SQL = """
     ALTER TABLE tag ADD COLUMN IF NOT EXISTS organization_id INTEGER;

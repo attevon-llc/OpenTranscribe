@@ -6,7 +6,7 @@
 # API and every worker get it blanked, so code execution in any long-running process never
 # reaches owner (DDL) credentials. The API therefore does not migrate itself here, dev
 # included: after adding a revision, re-run `./opentr.sh start dev` (it runs `migrate`).
-# tests/unit/test_runtime_role_least_privilege.py enforces both.
+# tests/unit/auth/test_runtime_role_least_privilege.py enforces both.
 #
 # Declares no container_name, ports or volumes, so it needs no --fresh re-pinning.
 ---

@@ -23,11 +23,11 @@ that would assert support on a deployment still running English-only embeddings.
 | Embeddings | **The one that matters, and it is configurable.** Default `all-MiniLM-L6-v2` is `"languages": ["en"]`. Measured by `scripts/guards/verify-embedding-models.py`, cosine of a translation against its English original: **0.10 (es) / 0.01 (zh)** for the default vs **0.98 / 0.95** for `paraphrase-multilingual-MiniLM-L12-v2` — also 384d, so adopting it is a re-embed and **not** an index recreation. Selecting it is what makes a deployment multilingual |
 | BM25 | Still `english_stop` + `english_snowball` (`services/search/index_schema.py`). **Partly mitigated already**: `content.exact` (standard analyzer) is queried alongside the stemmed leg, so non-English keyword matching degrades rather than vanishing. Dropping the stemmed leg query-side for non-English is #453 step 6 and is measurement-gated |
 | Reranking | `ms-marco-MiniLM-L-6-v2` is English MS MARCO and is now **skipped when the candidate head is predominantly non-English** (`reranker._is_mostly_non_english`). Not an optimisation: `rerank` **overwrites** `hit.score`, so letting it run destroys a correct retrieval order using a model that cannot read the text. Distinct from the #363 question of whether it helps on *English* — that stays open, blocked on #463 |
-| ~~Prompting~~ | **FIXED (#453).** Both prompts are authored in English but now instruct in it: answer in the question's language, quote in the original and never translate a quotation (a translated quote is a paraphrase wearing quote marks), and never translate the rewritten query. `tests/unit/test_chat_answer_language.py` |
+| ~~Prompting~~ | **FIXED (#453).** Both prompts are authored in English but now instruct in it: answer in the question's language, quote in the original and never translate a quotation (a translated quote is a paraphrase wearing quote marks), and never translate the rewritten query. `tests/unit/chat/test_chat_answer_language.py` |
 
 ⚠️ **A multilingual embedding model does not make BM25 multilingual.** The warning is
 therefore not simply switched off — the point is to stop asserting things that are
-not true in *either* direction. `tests/unit/test_chat_multilingual_stack.py` pins
+not true in *either* direction. `tests/unit/chat/test_chat_multilingual_stack.py` pins
 both halves, each with its opposite-outcome control, and both fail **closed to
 English**: a warning that wrongly appears is a nuisance; one that wrongly vanishes
 hides the silent failure it exists to surface.
@@ -38,7 +38,7 @@ Chunking used to be listed here as "the exception — chunk boundaries are fine.
 the ENGLISH punkt model, which returned a whole Chinese transcript as one
 sentence — while `str.split()` reported it as one *word*, so no size check fired
 either. A 10,500-character Chinese recording became **one chunk**. Fixed in issue
-issue #448; `tests/unit/test_chunking_scripts.py` covers zh/ja/ko/ar/hi/th with Latin
+issue #448; `tests/unit/search/test_chunking_scripts.py` covers zh/ja/ko/ar/hi/th with Latin
 controls. Chunk boundaries are now correct for every script; what remains
 English-only is everything that RANKS or READS them.
 
@@ -88,7 +88,7 @@ Known gap: the *question's* language is not detected — asking in Spanish about
 English transcript is not flagged. That needs a language detector and is part of
 the multilingual-RAG backlog, not this notice.
 
-`tests/test_chat_language_scope.py` pins all of it, and every "it fires" test is
+`tests/api/test_chat_language_scope.py` pins all of it, and every "it fires" test is
 paired with an all-English **control** asserting silence.
 
 **The client renders it** (`ChatMessage.svelte`, testid `chat-unsupported-language`),

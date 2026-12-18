@@ -1,6 +1,6 @@
 """Pins the SSRF/egress gate of ``POST /api/files/process-url`` end to end.
 
-The unit tests in ``tests/unit/test_ssrf_url_validation.py`` pin ``is_safe_url`` itself;
+The unit tests in ``tests/unit/watch_sources/test_ssrf_url_validation.py`` pin ``is_safe_url`` itself;
 these pin that the endpoint actually routes every submission through it, BEFORE any
 metadata extraction, task dispatch or placeholder row, and that the URL it validated is
 the URL it later fetches. DNS is stubbed for test hostnames only (literal IPs and
@@ -22,8 +22,8 @@ import app.utils.url_validation as url_validation
 from app.models.media import MediaFile
 from app.services.media_sources.media_download_service import MediaDownloadService
 from app.services.media_sources.protected_media_types import MediaRequest
-from tests.helpers import media_file_count
-from tests.helpers import set_youtube_policy
+from tests.fixtures.helpers import media_file_count
+from tests.fixtures.helpers import set_youtube_policy
 
 INVALID = "Invalid URL. Please enter a valid HTTP or HTTPS URL."
 PUBLIC_IP = "93.184.216.34"

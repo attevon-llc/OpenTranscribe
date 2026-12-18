@@ -20,7 +20,7 @@ Each test names its site and asserts ONE exact status or value. The NULL is
 always written with an explicit ``UPDATE``: passing ``None`` to the constructor
 makes the ORM omit the column and the default fills it, so a constructor-written
 test cannot fail. ``_null_out``'s trailing assertion is the guard-the-guard,
-following ``tests/unit/test_task_detection_service.py``.
+following ``tests/unit/clustering/test_task_detection_service.py``.
 """
 
 from __future__ import annotations

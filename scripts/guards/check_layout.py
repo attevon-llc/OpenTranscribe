@@ -190,11 +190,16 @@ FRONTEND_TOP_PATTERNS = (re.compile(r'Dockerfile\..+'),)
 #: L4 rules 1 and 2.
 # shard_manifest.py stays at the top because pytest loads it as `-p tests.shard_manifest` (L4 rule 2);
 # backend/tests/.env.test.example sits beside the conftest that reads it (ROOT-3's move-map row).
+# app_plan, library_plan and plan_worlds are imported by bare name and refuse a second module object
+# (TST-8 ruling T1), so they stay beside the conftest that puts backend/tests on sys.path.
 TESTS_LOOSE_ALLOWED = frozenset(
     {
         'conftest.py',
         '__init__.py',
         'shard_manifest.py',
+        'app_plan.py',
+        'library_plan.py',
+        'plan_worlds.py',
         '.env.test.example',  # move-map: keep (a file name)
         *GUIDES,
     }

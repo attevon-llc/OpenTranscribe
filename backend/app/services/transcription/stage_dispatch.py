@@ -114,7 +114,7 @@ _StageDispatcher = Callable[[str, int | None, int | None, Session | None], None]
 
 #: The task each downstream stage runs on its own. Every ``ReprocessStage`` is here or in
 #: ``MEDIA_REQUIRING_STAGES`` (``transcription`` and ``rediarize`` start through
-#: ``dispatch_selected_stages``); ``tests/unit/test_reprocess_stage_registry.py`` fails otherwise.
+#: ``dispatch_selected_stages``); ``tests/unit/transcription/test_reprocess_stage_registry.py`` fails otherwise.
 STAGE_DISPATCHERS: dict[ReprocessStage, _StageDispatcher] = {
     ReprocessStage.SEARCH_INDEXING: _dispatch_search_indexing,
     ReprocessStage.ANALYTICS: _dispatch_analytics,

@@ -276,7 +276,7 @@ RESHAPE_SQL = """
 """
 
 #: Every existing row is legacy at upgrade time. Kept as ``A + B`` of named strings so
-#: the DDL-marker scanner (tests/unit/test_ddl_marker_discipline.py) can resolve it.
+#: the DDL-marker scanner (tests/unit/db/test_ddl_marker_discipline.py) can resolve it.
 _ALL_ROWS_STATEMENTS = _stamp_statements("CAST('infinity' AS timestamptz)")
 _STAMP_ALL_SQL = f"{';'.join(_ALL_ROWS_STATEMENTS)};\n"
 

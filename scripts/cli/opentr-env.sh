@@ -86,7 +86,7 @@ require_env_file_or_die() {
 # .env. These are all genuinely optional (storage paths, nginx server name, GPU
 # device id, ports).
 #
-# Keep this list in sync with what the two files actually expand: backend/tests/unit/test_shell_env_var_guards.py
+# Keep this list in sync with what the two files actually expand: backend/tests/unit/tooling/test_shell_env_var_guards.py
 # fails the build on any unguarded expansion that is missing here. GPU_DEVICE_ID was the one that got away:
 # common.sh tested it bare, so `./opentr.sh start dev` died "unbound variable" on a checkout without a .env.
 opentr_default_optional_env() {

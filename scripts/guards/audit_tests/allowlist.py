@@ -6,7 +6,7 @@ from pathlib import Path
 
 from audit_tests.findings import Finding
 
-ALLOWLIST_NAME = 'audit-allowlist.txt'
+ALLOWLIST_NAME = 'parity/audit-allowlist.txt'
 
 
 #: Reason prefix marking an entry as DEFERRED WORK rather than an accepted pattern. Counted
@@ -91,7 +91,7 @@ def parse_allowlist_text(text: str, *, source: object = '<text>') -> dict[str, l
 
 
 def load_allowlist(root: Path) -> dict[str, list[str]]:
-    """Load and parse ``<root>/audit-allowlist.txt``, or ``{}`` if it does not exist."""
+    """Load and parse ``<root>/parity/audit-allowlist.txt``, or ``{}`` if it does not exist."""
     path = root / ALLOWLIST_NAME
     if not path.exists():
         return {}

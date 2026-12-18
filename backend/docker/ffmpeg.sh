@@ -9,7 +9,7 @@
 #   - every decoder, demuxer, parser and bitstream filter stays enabled: users upload arbitrary
 #     media, and a muxer inserts whatever bitstream filter its input codec needs during a remux;
 #   - encoders, muxers, filters and protocols are the REQUIRED_* lists below and nothing else.
-#     backend/tests/unit/test_ffmpeg_required_components.py keeps each list in step with what
+#     backend/tests/unit/utils/test_ffmpeg_required_components.py keeps each list in step with what
 #     the code names, and `verify` fails the image build if the binary lacks an entry;
 #   - no device library, no ffplay, no docs. The engine profile has no network at all: the
 #     decoder child runs with network syscalls denied and reads a pipe or a local file.

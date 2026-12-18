@@ -83,7 +83,7 @@ def test_the_exception_list_only_shrinks() -> None:
 def test_a_task_classed_not_idempotent_in_the_inventory_is_durable_only_with_its_guard(
     name: str,
 ) -> None:
-    """Both were made safe to run twice on phase 0 (tests/unit/test_postprocess.py,
-    tests/unit/test_task_recovery_service.py); late acknowledgement is allowed, not assumed."""
+    """Both were made safe to run twice on phase 0 (tests/unit/transcription/test_postprocess.py,
+    tests/unit/jobs/test_task_recovery_service.py); late acknowledgement is allowed, not assumed."""
     celery_app.loader.import_default_modules()
     assert celery_app.tasks[name].policy == "durable"

@@ -40,7 +40,7 @@ down_revision = "v388_add_user_group_organization_id"
 branch_labels = None
 depends_on = None
 
-#: Module-level so ``tests/unit/test_v389_migration_consistency.py`` replays the real
+#: Module-level so ``tests/unit/db/test_v389_migration_consistency.py`` replays the real
 #: statements instead of asserting on this file's source text (the shape ``v387``
 #: established after ``v386`` shipped without one).
 CREATE_TABLE_SQL = """

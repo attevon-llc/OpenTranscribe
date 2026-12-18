@@ -6,7 +6,7 @@ the ``audit_prune`` SQL function). The audit TRAIL lives in one OpenSearch index
 its month ENDED more than the retention ago: a month's index is never touched while any of its
 events is younger than the retention.
 
-Rules, each pinned by ``tests/unit/test_audit_index_retention.py``:
+Rules, each pinned by ``tests/unit/audit/test_audit_index_retention.py``:
 
 * the floor (:data:`AUDIT_RETENTION_FLOOR_DAYS`) is enforced here again, so a wrong caller value
   can never delete a younger index; ``0`` (keep forever) deletes nothing;

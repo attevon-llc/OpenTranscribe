@@ -583,7 +583,7 @@ run_stage() {
 # R8: what to run BEFORE cutting a release. `release.sh run` already re-runs preflight/verify
 # (stage 1), the backend gate + e2e smoke (`test`), the rehearsal (leg 3) and the scan (leg 4),
 # so repeating those from the matrix runs the release twice. This is the remainder.
-# Union check: tests/unit/test_test_matrix_pre_release.py proves PRE_RELEASE_LEGS plus the release
+# Union check: tests/unit/tooling/test_test_matrix_pre_release.py proves PRE_RELEASE_LEGS plus the release
 # stages cover every LEGS id.
 PRE_RELEASE_LEGS=(1.1b 1.10 2a-overlays 2a-auth 2b 2c 2d 3-pki)
 run_pre_release() {

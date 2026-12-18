@@ -8,7 +8,7 @@ replicas and are used round-robin. Topology stays env-only (#566); which tenant 
 model is DB-backed (``search/space_queries.py``).
 
 Nothing here imports torch or sentence-transformers (owner ruling D21,
-``tests/unit/test_local_adapter_absent.py``): models are served by TEI or the engine.
+``tests/unit/core/test_local_adapter_absent.py``): models are served by TEI or the engine.
 
 The check (:func:`check_space`) compares the identity an index recorded in ``_meta.embedding``
 with what is served. A mismatch disables that space's semantic leg and sets

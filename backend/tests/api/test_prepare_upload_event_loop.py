@@ -62,9 +62,9 @@ from app.main import app
 from app.models.user import User
 from app.services.access.request_context import RequestContext
 from app.services.organizations import tenant_limits
-from tests import state_resets
 from tests.conftest import TestingSessionLocal
-from tests.user_owned_rows import make_user
+from tests.fixtures import state_resets
+from tests.fixtures.user_owned_rows import make_user
 
 BURST_PREPARES = 100
 BURST_THREADS = 100  # C + T = 120 > BURST_PREPARES

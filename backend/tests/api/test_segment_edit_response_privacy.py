@@ -16,10 +16,10 @@ import pytest
 from fastapi import status
 
 from app.services.privacy import policy
+from tests.fixtures.helpers import persist_speaker_status
 from tests.fixtures.privacy_switches import set_instance_switch
 from tests.fixtures.provenance_world import ALICE
 from tests.fixtures.provenance_world import build_world
-from tests.helpers import persist_speaker_status
 
 pytestmark = [
     pytest.mark.usefixtures("speaker_os_seams"),

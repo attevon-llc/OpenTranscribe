@@ -1,6 +1,6 @@
 """PENDING WAVE: the speaker-index bootstrap against a real OpenSearch (Wave E, LE-A).
 
-The same two scenarios as ``tests/unit/test_speaker_bootstrap_v5.py``, on the real alias API: a
+The same two scenarios as ``tests/unit/opensearch_service/test_speaker_bootstrap_v5.py``, on the real alias API: a
 fresh cluster ends with ``speakers_v5`` and the alias on it and no legacy index, and a cluster with
 a populated ``speakers_v4`` behind the alias ends with the alias moved in one request, v5 empty,
 ``_meta.migrated_from == "speakers_v4"`` and the legacy documents untouched. Throwaway names

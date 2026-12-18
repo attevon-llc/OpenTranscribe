@@ -52,7 +52,7 @@ def source() -> Iterator[Engine]:
     """A fresh database holding one table; yields a POOLED engine on it that has not connected yet."""
     name = f"snapt_{uuid.uuid4().hex[:8]}"
     admin = _admin()
-    # The suite's DDL-lock hook (tests/db_locks.py) opens a holder session on whichever database a
+    # The suite's DDL-lock hook (tests/fixtures/db_locks.py) opens a holder session on whichever database a
     # test first touches in a transaction, and keeps it to teardown. Touch `postgres` first so the
     # holder lands there and not on the database this test snapshots.
     primer = create_engine(admin.url, poolclass=NullPool)

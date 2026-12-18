@@ -13,6 +13,8 @@ bootstrap seed and fallback.
 
 ## How it works
 
+{/*shot: auth-saml*/}
+
 Assertion parsing and XML signature verification are handled entirely by `python3-saml` — never
 hand-rolled — so the class of XML-signature-wrapping bugs that has affected Shibboleth and
 commercial SPs in the past is out of scope here by construction.

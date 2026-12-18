@@ -114,7 +114,7 @@ Thumbs.db
 # mutated source, a SQLite test DB, celery beat state, the import-linter cache).
 # scripts/guards/check-image-hygiene.sh fails an image containing any name on its denylist AT ANY
 # DEPTH, so each one is excluded here with `**/` (which also matches at the context root).
-# One rule per name: backend/tests/unit/test_image_hygiene.py fails on a redundant rule, so
+# One rule per name: backend/tests/unit/tooling/test_image_hygiene.py fails on a redundant rule, so
 # deleting the only one that covers a name is caught.
 **/mutants
 **/mutmut-stats.json

@@ -158,7 +158,7 @@ def test_route_pages_by_cursor(client, super_admin_token_headers, fake):
 def test_sink_writes_event_id_into_the_source_and_the_mapping_types_it(monkeypatch):
     from app.auth.audit_sink import AUDIT_PROPERTIES
     from app.auth.audit_sink import AuditSink
-    from tests.unit.audit_bulk_fakes import FakeBulkOpenSearch
+    from tests.unit.support.audit_bulk_fakes import FakeBulkOpenSearch
 
     assert AUDIT_PROPERTIES["event_id"] == {"type": "keyword"}
     fake = FakeBulkOpenSearch()

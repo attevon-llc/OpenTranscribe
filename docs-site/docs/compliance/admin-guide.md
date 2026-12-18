@@ -18,6 +18,12 @@ recordings or chats automatically unless you switch retention on yourself.
 
 ## Policy
 
+{/*shot: privacy-policy-tab*/}
+{/*shot: privacy-presets-preview*/}
+{/*shot: privacy-consent-tab*/}
+{/*shot: privacy-retention-tab*/}
+{/*shot: privacy-requests-tab*/}
+
 ### Presets
 
 Three cards: self-hosted default, US biometric, EU strict ([values](./presets.md)).
@@ -114,11 +120,4 @@ It is downloadable through a ten-minute link until `privacy.export_retention_hou
 then deleted. Building, downloading and expiry are audited. At most one export of the same kind is
 active per person at a time.
 
-## Audit events
-
-`privacy.consent.grant`, `privacy.consent.withdraw`, `privacy.profile.restrict`,
-`privacy.notice.change`, `privacy.preset.apply`, `privacy.export.requested`,
-`privacy.export.completed`, `privacy.export.downloaded`, `privacy.dsr.received`,
-`privacy.dsr.status_change`, `speaker_profile.delete`. Optionally, viewing a profile is logged
-(`audit.content_access.enabled`, off by default; on in both compliance presets). Events carry
-identifiers and codes only, never names or message text.
+The Audit events reference is on [Audit event types](../configuration/audit-event-types.md#audit-events).

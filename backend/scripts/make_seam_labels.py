@@ -32,7 +32,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from tests.diarization_scoring import flatten_words
+from tests.fixtures.diarization_scoring import flatten_words
 
 logger = logging.getLogger("make_seam_labels")
 

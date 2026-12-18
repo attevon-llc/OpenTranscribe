@@ -10,7 +10,7 @@ The owner decision these tests pin: **tags are shared within an organization**.
   owner's personal vocabulary and never reusing a same-named personal row.
 
 Requests run as a specific user in a specific tenant by overriding the two auth
-dependencies — the same shape ``tests/test_tenant_isolation.py`` uses — so the
+dependencies — the same shape ``tests/api/test_tenant_isolation.py`` uses — so the
 org context is exactly the one the test names rather than whatever a token
 happens to carry.
 """

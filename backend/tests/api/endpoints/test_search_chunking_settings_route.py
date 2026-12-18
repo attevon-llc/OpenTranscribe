@@ -9,7 +9,7 @@ import pytest
 from fastapi import status
 
 from app.core.config import settings
-from tests.state_resets import reset_tenancy_mode_cache
+from tests.fixtures.state_resets import reset_tenancy_mode_cache
 
 URL = "/api/search/chunking"
 

@@ -1,6 +1,6 @@
 """The chat reranker against the REAL engine (``Text.Rerank``, RF-R2).
 
-``tests/unit/test_chat_reranker_engine.py`` drives ``reranker.rerank`` against a fake engine;
+``tests/unit/chat/test_chat_reranker_engine.py`` drives ``reranker.rerank`` against a fake engine;
 this is the one place the real cross-encoder is asked. It replaces the v0.7.0 check that the
 thread-capped in-process ``CrossEncoder`` scored like the uncapped one: the model no longer runs
 in this process, so what is left to prove is that the engine serves it, orders an answering

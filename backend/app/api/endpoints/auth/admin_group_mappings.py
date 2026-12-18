@@ -4,7 +4,7 @@ Mappings decide who is put into which sharing group and who is handed ``admin``
 from a directory claim, so they configure how the deployment authorizes, not who
 belongs to whose team. That puts them on the same tier as auth config itself
 (``api/endpoints/auth/dependencies.get_current_active_superuser``), and
-``tests/unit/test_route_privilege_tiers.py`` pins the prefix so a later route
+``tests/unit/auth/test_route_privilege_tiers.py`` pins the prefix so a later route
 cannot quietly land lower.
 
 Surface:

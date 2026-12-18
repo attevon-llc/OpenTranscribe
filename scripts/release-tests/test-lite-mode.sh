@@ -26,7 +26,7 @@
 # This block used to say `--lite` was not a user-reachable deployment shape, resting on
 # three facts. All three were changed by #680, in one place, and are now asserted in the
 # positive by `test_lite_mode_is_reachable_by_a_shipped_deployment`
-# (backend/tests/unit/test_compose_file_selection.py):
+# (backend/tests/unit/tooling/test_compose_file_selection.py):
 #
 #   * `deploy/compose/docker-compose.lite.yml` IS in release-manifest.txt, so a real
 #     `curl … setup-opentranscribe.sh | bash` install downloads it.

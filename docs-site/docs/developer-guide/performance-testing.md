@@ -9,7 +9,7 @@ touches the shared dev stack or real data.
 
 The tools live in
 `scripts/bench/perf/query-review/`, `scripts/bench/seed-query-review.sh`, `backend/app/scripts/scale_dataset/`
-and `backend/tests/query_budget.py`.
+and `backend/tests/fixtures/query_budget.py`.
 
 ## The method, in order
 
@@ -118,10 +118,10 @@ count grows with rows.
 
 ## 6. Regression checks
 
-Statement counts that must not grow with rows use `backend/tests/query_budget.py`:
+Statement counts that must not grow with rows use `backend/tests/fixtures/query_budget.py`:
 
 ```python
-from tests.query_budget import count_at_two_sizes
+from tests.fixtures.query_budget import count_at_two_sizes
 
 def call(size):
     seed_tasks(db_session, user, size)
@@ -185,7 +185,7 @@ an older key of the same recipe, is evicted.
 
 1. Add the suspect endpoint to `USER_CALLS` or `ADMIN_ONLY` in `drive.py`.
 2. Add its statement as `queries/<id>.sql` (and `<id>.after.sql` for the fix). The test
-   `backend/tests/unit/test_query_review_sql_files.py` plans every file against the current schema.
+   `backend/tests/unit/tooling/test_query_review_sql_files.py` plans every file against the current schema.
 3. Measure, fix, measure again as above.
 4. Add a `count_statements` or plan-shape test beside the endpoint's other tests, and prove it red on
    a `git archive HEAD` tree before relying on it.
@@ -206,39 +206,16 @@ locust-venv/bin/pip install -r scripts/bench/perf/load/requirements.txt
 export LOCUST=locust-venv/bin/locust
 ```
 
-Start the stack with the per-IP development limits raised and the mock LLM, seed it, restore the
-snapshot and `ANALYZE`, then run a profile on a quiet host:
-
-```bash
-export DEV_RATE_LIMIT_AUTH_PER_MINUTE=100000 DEV_RATE_LIMIT_DIRECTORY_PER_MINUTE=100000 \
-       DEV_RATE_LIMIT_AUTH_METHODS_PER_MINUTE=100000 DEV_RATE_LIMIT_SEARCH_PER_MINUTE=100000
-./opentr.sh start dev --fresh perf1337 --port-offset 300 --with-mock-llm
-./scripts/bench/seed-query-review.sh --fresh perf1337 --waveform-pm 1000
-scripts/bench/perf/load/run.sh --fresh perf1337 --profile ramp      # or smoke, steady, spike, soak, pipeline, ...
-```
+Prepare the stack as below, then run a profile on a quiet host:
+`scripts/bench/perf/load/run.sh --fresh perf1337 --profile ramp` (or `smoke`, `steady`, `spike`, `soak`, `pipeline`).
 
 ### Tiers T1 to T3: the fast-built dataset
 
-The query-review seed above is one shape. For the plan's data-scale tiers (S, T1, T2, T3: 10 to
-10,000 users, with comments, tags, collections and search documents with vectors) build the library
-from a seed bundle instead, with `./opentr.sh scale-data`:
-
-```bash
-./opentr.sh scale-data plan --dataset t1 --tier T1                       # exact counts first
-OTLOAD_BOT_PASSWORD=... ./opentr.sh scale-data build --fresh perf --dataset t1 --tier T1 --bundle synth
-OTLOAD_BOT_PASSWORD=... ./opentr.sh scale-data verify --fresh perf --dataset t1
-locust ... --roster loadtest-results/datasets/t1/roster.jsonl
-```
-
-`seed-synthetic` makes the public bundle (it injects the synthetic corpus through the production
-indexer, then exports it); `seed-export --from-stack` makes one from a private corpus, which stays
-local. `build` clones the bundle into N users with deterministic remapping, vector jitter, one canary
-per file and tenant stamps, writing Postgres with `COPY` and OpenSearch with bulk requests;
-`verify` checks counts, stamps, objects, index health, the cross-tenant canary and response shapes;
-`snapshot`, `restore`, `reset-run` and `clean` give every run identical starting data. A fast-built
-dataset counts only after `scripts/bench/perf/load/tools/fidelity_ab.py` shows it loads the stack like a
-realistic one. The flags, the layout of a bundle and what a clone changes are in the
-[fast-built dataset notes](#the-fast-built-dataset-opentrsh-scale-data) below.
+For the data-scale tiers (S, T1, T2, T3: 10 to 10,000 users) build the library from a seed bundle with
+`./opentr.sh scale-data plan|build|verify|snapshot|restore|reset-run|clean`; `./opentr.sh scale-data` lists
+the subcommands. A fast-built dataset counts only after `scripts/bench/perf/load/tools/fidelity_ab.py`
+shows it loads the stack like a realistic one. The flags, the bundle layout and what a clone changes are in
+[The fast-built dataset](#the-fast-built-dataset-opentrsh-scale-data) below.
 
 Each run directory holds per-endpoint percentiles, a 5-second resource sampler CSV and
 `summary.md`, a report with a pass/fail verdict against `scripts/bench/perf/load/thresholds.toml`.
@@ -267,13 +244,12 @@ the schema is at head, the services are healthy and the backend container has th
 
 `pg_stat_statements` needs no manual step: `build_snapshot.sh` and `run_profile.sh` run
 `python3 scripts/lib/stack_target.py prepare --fresh perf1337 --pg-stat-statements` for you on first
-use (the `ALTER SYSTEM` block lives there; see `docs-site/docs/developer-guide/performance-testing.md`
-section 1). It is a no-op once loaded. You can run that command yourself to do it earlier.
+use (the `ALTER SYSTEM` block lives there; see section 1). It is a no-op once loaded. You can run that command yourself to do it earlier.
 The setting lives in the data volume's `postgresql.auto.conf`, so a `pg_restore` of a snapshot keeps it.
 
 Seed it with the flags the personas need (cached waveforms are off in the query review's
 default shape), snapshot, and restore the snapshot before each run so every run starts from
-identical data (`docs-site/docs/developer-guide/performance-testing.md`, section 2), then
+identical data (section 2 above), then
 `ANALYZE`:
 
 ```bash
@@ -399,7 +375,7 @@ about 150%) and record `uptime` before each run. Fresh stacks only: never set th
 `routes.py` maps every OpenAPI tag group to the personas that call it (`GROUP_PERSONAS`) or
 gives the reason it is left out (`EXCLUDED_GROUPS`: health probes, SCIM provisioning, one-off
 migrations, watch sources, directory sync, storage audit, support-access grants).
-`backend/tests/unit/test_load_scenario_routes.py` derives the same map from a recorded run and
+`backend/tests/unit/startup/test_load_scenario_routes.py` derives the same map from a recorded run and
 fails when they differ, when a new group appears, or when a request is not in `openapi.json`.
 
 ### Who the people are (the realistic mix)
@@ -530,7 +506,7 @@ growth under 25% along the second half of the run (a fitted line, so warm-up is 
 - A climbing p95 with the backend container at 100% of one core is one API process saturated;
   `UVICORN_WORKERS` (default 2) adds processes. **Measure the process model that ships:** a plain
   `--fresh` dev stack runs one `--reload` process. Use `./opentr.sh start dev --fresh NAME
-  --no-bindmount`, which starts the backend through the image's `scripts/api-start.sh` with
+  --no-bindmount`, which starts the backend through the image's `backend/scripts/api-start.sh` with
   `UVICORN_WORKERS` processes (default 2; export `UVICORN_WORKERS=1` for the A side of an A/B), and
   confirm `ps` in the container shows the supervisor plus N workers. The API's connections are
   `application_name = 'opentranscribe-api'` in `pg_stat_activity`.
@@ -573,3 +549,59 @@ Two durations are derived by `build_row_payload` in the same service:
 An administrator reads the data through `GET /api/admin/timing/{task_id}` (one task, Redis and
 Postgres merged), `GET /api/admin/timing` and `GET /api/admin/timing-summary/recent`, or with SQL
 on `file_pipeline_timing`. An empty table means the flag was off while the files ran.
+
+## Pipeline timing: queries and recipes
+
+The marker set is the columns of `FilePipelineTiming` in `backend/app/models/pipeline_timing.py` (Redis
+key plus `_ms`), grouped by stage in the order the code sets them: client hash and put, API ingress
+(which markers appear depends on the `http_flow`: `legacy`, `presigned` or `url`; none on a reprocess),
+preprocess, GPU or engine, postprocess, `completion_notified`, then the fire-and-forget enrichment
+(`search_index_*`, `speaker_upsert_*`, `waveform_*`). The `VRAMProfiler` writes a separate
+`gpu:profile:{task_id}` blob with per-phase sub-timings and VRAM deltas.
+
+### Reading the data
+
+```bash
+redis-cli -h localhost -p 6379 HGETALL benchmark:<task_id>      # live hash, 24 h TTL
+curl -H "Authorization: Bearer <admin token>" http://localhost:5174/api/admin/timing/<task_id>
+curl -H "Authorization: Bearer <admin token>" "http://localhost:5174/api/admin/timing-summary/recent?limit=50"
+```
+
+```sql
+-- p50/p95 user-perceived wall-clock over the last 24 hours
+SELECT percentile_cont(0.5)  WITHIN GROUP (ORDER BY user_perceived_duration_ms) / 1000.0 AS p50_s,
+       percentile_cont(0.95) WITHIN GROUP (ORDER BY user_perceived_duration_ms) / 1000.0 AS p95_s,
+       count(*) AS n
+FROM file_pipeline_timing
+WHERE created_at > now() - interval '24 hours' AND user_perceived_duration_ms IS NOT NULL;
+
+-- Steady state only: drop first-on-worker outliers
+SELECT avg(user_perceived_duration_ms / 1000.0) AS avg_s, count(*) AS n
+FROM file_pipeline_timing
+WHERE gpu_worker_cold = 'false' AND created_at > now() - interval '24 hours';
+```
+
+### Benchmarking recipes
+
+- A single reprocess: `python scripts/bench/benchmark_e2e.py --file-uuid <uuid> --detailed`.
+- A fresh upload, ingress to indexed: `python scripts/bench/benchmark_e2e.py --mode upload --fixture-file <f> --iterations 3 --detailed`.
+  Each iteration creates a new file; the `file_pipeline_timing` rows are found by the `file_uuid` in the CSV.
+- Contention: `python scripts/bench/benchmark_concurrent_uploads.py --fixture-file <f> --n 8` uploads in parallel
+  and reads p50/p95 per stage; head-of-line blocking shows in the queue rows.
+- Regression guard: record a baseline with the pre-change code, rerun the same fixture after each change and
+  diff. The targeted stage should move and every other stage stay within 10%.
+
+### Interpretation notes
+
+- `user_perceived_duration_ms` is the headline number; `fully_indexed_duration_ms` is the secondary one
+  (search and enrichment can lag completion by 1-5 s, far more under load).
+- The first task after a worker restart carries a model-load penalty: filter with `cpu_worker_cold = 'false'
+  AND gpu_worker_cold = 'false'` for steady state. Containers share the host clock, so cross-process
+  timestamps subtract directly.
+- Reprocess runs have no HTTP markers; the headline falls back to `completion_notified - dispatch_timestamp`.
+
+### Debugging
+
+- No Redis hash: check `ENABLE_BENCHMARK_TIMING=true` in `.env` and that the container was restarted since.
+- Hash present but no `file_pipeline_timing` row: look for `Failed to persist pipeline timing row` in the logs.
+- Markers in Redis but not in the CSV: `calculate_stages` in `scripts/bench/benchmark_e2e.py` must be current.

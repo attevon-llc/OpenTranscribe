@@ -40,7 +40,7 @@ from app.core.role_names import ROLE_USER
 from app.core.security import get_password_hash
 from app.models.user import User
 from tests.conftest import engine
-from tests.db_locks import acquire_ddl_lock_shared
+from tests.fixtures.db_locks import acquire_ddl_lock_shared
 
 # One worker for every test that depends on how many active super_admins exist: the
 # concurrency test below COMMITS two, and a "sole super_admin" test elsewhere in the
@@ -380,7 +380,7 @@ class TestTheGuardItself:
         """Positive control: the guard must not refuse unconditionally."""
         from app.core.role_names import ROLE_USER
         from app.services.accounts.account_security_service import assert_not_last_super_admin
-        from tests.helpers import does_not_raise
+        from tests.fixtures.helpers import does_not_raise
 
         victim = _make_super_admin(db_session)
         _make_super_admin(db_session)
@@ -396,7 +396,7 @@ class TestTheGuardItself:
         idempotent role write would fail on a single-super_admin deployment.
         """
         from app.services.accounts.account_security_service import assert_not_last_super_admin
-        from tests.helpers import does_not_raise
+        from tests.fixtures.helpers import does_not_raise
 
         sole = _make_super_admin(db_session)
 

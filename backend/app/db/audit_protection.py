@@ -3,7 +3,7 @@
 One source of truth for three consumers: the immutability trigger migration (a frozen copy of
 ``trigger_arguments`` lives in the revision), the app-role grant reconcile in ``roles.py``, and
 the status endpoint. A table is either protected here or listed in ``EXEMPT_TABLES`` with the
-reason; ``tests/unit/test_audit_protection_registry.py`` fails on an audit-shaped table that
+reason; ``tests/unit/db/test_audit_protection_registry.py`` fails on an audit-shaped table that
 is neither.
 
 Never widen ``mutable_columns`` without a failing test that needs the column.

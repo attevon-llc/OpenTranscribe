@@ -27,7 +27,7 @@ from fixtures.tag_world import make_tag
 from app.models.speaker import Speaker
 from app.models.tag import Tag
 from app.models.transcript_segment import TranscriptSegment
-from tests.user_owned_rows import make_media_file
+from tests.fixtures.user_owned_rows import make_media_file
 
 FILES = "/api/files"
 SPEAKERS = "/api/speakers"

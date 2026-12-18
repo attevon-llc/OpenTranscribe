@@ -7,7 +7,7 @@ breaks out of the quoted string. RFC 6266 solves the first with an ASCII ``filen
 plus a percent-encoded ``filename*=UTF-8''...``; this module also removes everything that must
 never reach a header.
 
-``tests/unit/test_content_disposition_convention.py`` fails on any route that builds the value
+``tests/unit/tooling/test_content_disposition_convention.py`` fails on any route that builds the value
 by hand instead of calling :func:`attachment_header`.
 """
 

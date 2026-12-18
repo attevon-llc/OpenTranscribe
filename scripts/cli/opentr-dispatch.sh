@@ -38,7 +38,9 @@ opentr_dispatch() {
         logs)
             shift
             # On a home footprint an absorbed worker has no container: say which one runs its queues.
-            if [ $# -eq 1 ] && footprint_logs_hint ./opentr.sh "$1" "${COMPOSE_FILE%%:*}"; then
+            # COMPOSE_FILE is optional (.env may omit it) and set -u aborts on an unset read.
+            local compose_file_env="${COMPOSE_FILE:-}"
+            if [ $# -eq 1 ] && footprint_logs_hint ./opentr.sh "$1" "${compose_file_env%%:*}"; then
                 return 0
             fi
             service_cmd_run logs "$@"

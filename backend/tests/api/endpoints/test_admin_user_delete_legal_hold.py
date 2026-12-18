@@ -25,8 +25,8 @@ from fastapi import status
 
 from app.models.media import MediaFile
 from app.models.user import User
-from tests.user_owned_rows import make_media_file
-from tests.user_owned_rows import seed_owned_rows
+from tests.fixtures.user_owned_rows import make_media_file
+from tests.fixtures.user_owned_rows import seed_owned_rows
 
 
 @pytest.fixture(autouse=True)

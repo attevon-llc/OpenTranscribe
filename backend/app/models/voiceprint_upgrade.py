@@ -37,7 +37,7 @@ def _in(column: str, values: tuple[str, ...]) -> str:
 
 
 # The closed vocabularies. ``app.models`` may not import ``app.services`` (import-linter), so the
-# literals are written here and ``tests/unit/test_voiceprint_upgrade_vocab_matches_checks.py``
+# literals are written here and ``tests/unit/voiceprint_upgrade/test_voiceprint_upgrade_vocab_matches_checks.py``
 # pins them to ``services/voiceprint_upgrade/vocab.py`` and to revision v479's CHECK text.
 RUN_STATES = ("running", "paused", "stopped", "verifying", "complete", "failed")
 OPEN_STATES = ("running", "paused", "stopped", "verifying")

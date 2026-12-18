@@ -1,8 +1,9 @@
 //! Logs and traces: `tracing` to stderr, JSON or text per `observability.log_format`, filtered
 //! by `RUST_LOG` (default `info`), the v0.7.0 sidecar's logging policy.
 //!
-//! Traces are OFF unless an OTLP endpoint is configured with the standard OpenTelemetry
-//! variables (`OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`); then spans
+//! Traces are OFF unless `TRACING_ENABLED=true` (the one switch every service shares) AND an OTLP
+//! endpoint is configured with the standard OpenTelemetry variables
+//! (`OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`); then spans
 //! go out over HTTP protobuf through the SDK's batch processor (its own thread and a bounded
 //! queue; the engine opens no listener and adds no channel). `OTEL_SDK_DISABLED=true` or
 //! `OTEL_TRACES_EXPORTER=none` turns it off again; the exporter itself reads the rest of the
@@ -49,14 +50,22 @@ fn var(name: &str) -> Option<String> {
 
 /// Whether the environment asks for span export.
 fn traces_enabled() -> bool {
-    if var("OTEL_SDK_DISABLED").is_some_and(|v| v.eq_ignore_ascii_case("true")) {
+    traces_enabled_in(&var)
+}
+
+/// [`traces_enabled`] over any variable lookup, so a test needs no process environment.
+fn traces_enabled_in(get: &dyn Fn(&str) -> Option<String>) -> bool {
+    if get("OTEL_SDK_DISABLED").is_some_and(|v| v.eq_ignore_ascii_case("true")) {
         return false;
     }
-    if var("OTEL_TRACES_EXPORTER").is_some_and(|v| v.eq_ignore_ascii_case("none")) {
+    if get("OTEL_TRACES_EXPORTER").is_some_and(|v| v.eq_ignore_ascii_case("none")) {
         return false;
     }
-    var("OTEL_EXPORTER_OTLP_ENDPOINT").is_some()
-        || var("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT").is_some()
+    if !get("TRACING_ENABLED").is_some_and(|v| v.eq_ignore_ascii_case("true")) {
+        return false;
+    }
+    get("OTEL_EXPORTER_OTLP_ENDPOINT").is_some()
+        || get("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT").is_some()
 }
 
 /// The tracer provider the environment describes: OTLP over HTTP protobuf, batched.
@@ -104,4 +113,59 @@ pub fn init(format: LogFormat) -> TraceGuard {
         tracing::info!("trace export is on (OTLP over HTTP protobuf)");
     }
     TraceGuard(if installed { provider } else { None })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::traces_enabled_in;
+
+    fn env(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+        move |k| {
+            pairs
+                .iter()
+                .find(|(n, _)| *n == k)
+                .map(|(_, v)| (*v).to_string())
+        }
+    }
+
+    const ENDPOINT: (&str, &str) = ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel-collector:4318");
+
+    #[test]
+    fn an_endpoint_without_the_switch_builds_no_exporter() {
+        assert!(!traces_enabled_in(&env(&[ENDPOINT])));
+        assert!(!traces_enabled_in(&env(&[
+            ENDPOINT,
+            ("TRACING_ENABLED", "false")
+        ])));
+        assert!(!traces_enabled_in(&env(&[
+            ENDPOINT,
+            ("TRACING_ENABLED", "")
+        ])));
+    }
+
+    #[test]
+    fn the_switch_without_an_endpoint_builds_no_exporter() {
+        assert!(!traces_enabled_in(&env(&[("TRACING_ENABLED", "true")])));
+    }
+
+    #[test]
+    fn the_switch_and_an_endpoint_build_the_exporter() {
+        assert!(traces_enabled_in(&env(&[
+            ENDPOINT,
+            ("TRACING_ENABLED", "true")
+        ])));
+        assert!(traces_enabled_in(&env(&[
+            ENDPOINT,
+            ("TRACING_ENABLED", "TRUE")
+        ])));
+    }
+
+    #[test]
+    fn the_standard_off_switches_still_win() {
+        assert!(!traces_enabled_in(&env(&[
+            ENDPOINT,
+            ("TRACING_ENABLED", "true"),
+            ("OTEL_SDK_DISABLED", "true"),
+        ])));
+    }
 }

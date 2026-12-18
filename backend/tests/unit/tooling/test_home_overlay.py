@@ -26,10 +26,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
 import re
 import shlex
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -39,9 +37,8 @@ import yaml
 
 from app.core.queues import CeleryQueues
 from tests.fixtures.compose_tree import copy_compose_files
-from tests.unit.tooling.test_compose_config_golden import _REQUIRED_VARIABLE
 from tests.unit.tooling.test_compose_config_golden import CHAINS
-from tests.unit.tooling.test_compose_config_golden import compose_files
+from tests.unit.tooling.test_compose_config_golden import compose_config_json
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 OVERLAY = "deploy/compose/docker-compose.home.yml"
@@ -83,20 +80,7 @@ UNSTAFFED = {queue for layout, queue in _queue_map().UNSTAFFED if layout == "lit
 
 def config(root: Path, chain: tuple[str, ...]) -> dict[str, Any]:
     """The resolved ``docker compose config`` of ``chain`` in the tree at ``root``."""
-    files = compose_files(root)
-    command = ["docker", "compose", "-p", "golden", "--env-file", os.devnull]
-    for name in chain:
-        command += ["-f", files[name]]
-    command += ["config", "--no-env-resolution", "--format", "json"]
-    environment = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/")}
-    for relative in files.values():
-        for variable in _REQUIRED_VARIABLE.findall((root / relative).read_text(encoding="utf-8")):
-            environment[variable] = f"golden-{variable}"
-    done = subprocess.run(
-        command, cwd=root, env=environment, capture_output=True, text=True, timeout=120, check=False
-    )
-    assert done.returncode == 0, f"{' '.join(command)}\n{done.stderr}"
-    resolved: dict[str, Any] = json.loads(done.stdout)
+    resolved: dict[str, Any] = json.loads(compose_config_json(root, chain, all_profiles=False))
     return resolved
 
 

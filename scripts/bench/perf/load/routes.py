@@ -1,6 +1,6 @@
 """Every route the load test calls, which persona covers each API group, and what each needs.
 
-Locust-free, like ``scenario.py``. ``backend/tests/unit/test_load_scenario_routes.py`` checks:
+Locust-free, like ``scenario.py``. ``backend/tests/unit/startup/test_load_scenario_routes.py`` checks:
 
 - every ``ROUTES`` entry is a real ``(method, path)`` in ``backend/openapi.json`` and is called;
 - every OpenAPI tag group is either covered (``GROUP_PERSONAS``, exactly the personas whose

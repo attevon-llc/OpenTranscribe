@@ -11,6 +11,8 @@ customer does: where did it go?
 
 ## What is recorded
 
+{/*shot: settings-ai-usage*/}
+
 Every LLM-backed run records its token usage, not only chat. Chat writes one event per assistant
 message (`chat.tokens`); the background features write one event per task run:
 
@@ -95,7 +97,7 @@ sends the retrieved excerpts plus recent history, so a five-word question can st
 of input tokens. Scoping a chat tightly, starting a new chat when the topic changes and lowering
 **Excerpts per answer** in **Settings, Chat** all reduce it. See
 [Chatting with transcripts](../user-guide/chatting-with-transcripts.md) and
-[AI Chat](./rag-chat.md#administration).
+[AI Chat](./chat-settings.md#administration).
 
 ## Limits
 

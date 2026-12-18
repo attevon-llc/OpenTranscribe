@@ -82,7 +82,7 @@ tinfoil · custom (`claude` is a deprecated alias for `anthropic`).
   **Egress has ONE classifier**: `redaction.llm_guard.egress_of(config)` (anything with `provider`
   and `base_url`, so a stored row works) -> `"local"|"remote"`; the connection card, the task
   assignment rule and the masking floor all read it, and
-  `tests/unit/test_one_egress_classifier.py` fails on a second definition.
+  `tests/unit/tooling/test_one_egress_classifier.py` fails on a second definition.
 - **"Test connection" names the class of a failure**: `LLMService.diagnose_connection()` returns a
   `ConnectionCheck(success, message, reason)` and `validate_connection()` is its `(success, message)`
   view. `reason` is a member of the closed `LLMTestReason` set (`core/enums.py`), returned as
@@ -137,7 +137,7 @@ tinfoil · custom (`claude` is a deprecated alias for `anthropic`).
   already folded from `AWS_REGION` / `AWS_DEFAULT_REGION`); the environment-selected system
   fallback (`_get_provider_config`) uses `env_region()` and `resolve_default_model()`. Nothing
   in `bedrock_settings` touches the DB, so a Celery task resolves a config once, closes its
-  session and calls Bedrock with none open. `tests/unit/test_bedrock_connection.py` pins it
+  session and calls Bedrock with none open. `tests/unit/llm/test_bedrock_connection.py` pins it
   structurally: no `boto3.client("bedrock...")` outside `llm_bedrock._client`, no
   `settings.BEDROCK_*` read outside the resolver, no credential kwarg elsewhere. The credentials
   are write-only on every path: `GET /config/{uuid}/api-key` and the model-discovery key lookup
@@ -158,7 +158,7 @@ tinfoil · custom (`claude` is a deprecated alias for `anthropic`).
   failure log `utils/llm_log_safety.describe_llm_text(text)` (`len=N sha256=<12 hex>`) and, if
   an excerpt helps debugging, `log_llm_text_excerpt` (DEBUG only). Watch for indirect leaks:
   a pydantic `ValidationError`'s message embeds its `input_value`, so log `type(e).__name__`.
-  `tests/unit/test_llm_parse_failure_log_hygiene.py` drives each parse-failure path.
+  `tests/unit/llm/test_llm_parse_failure_log_hygiene.py` drives each parse-failure path.
 - **Speaker suggestions are never auto-applied.** `identify_speakers` returns confidence-scored
   predictions stored for manual verification (`tasks/speaker_identification_task.py`). Only
   tags/collections have an auto-apply path (`auto_label_service.auto_apply_suggestions`).
@@ -271,7 +271,7 @@ the whole chain-of-thought is rendered as the answer, closed by a literal `<chan
 `resolve_enable_thinking` returns `None` — i.e. *change nothing* — unless the verdict is `works`.
 So a stored "reasoning off" preference on a model whose off-switch was never measured is
 deliberately **not applied**; it applies again if the conversation is later pointed at a model
-that can honour it. `tests/unit/test_llm_reasoning_capability.py` pins that non-regression, with
+that can honour it. `tests/unit/llm/test_llm_reasoning_capability.py` pins that non-regression, with
 a `works` control beside it so "always return None" cannot pass.
 
 ### The context window is MEASURED too (`llm_context_window.py`, issues #533 / #833)

@@ -45,7 +45,7 @@ branch_labels = None
 depends_on = None
 
 #: Frozen copy of ``app.core.auth_types.DB_ADMITTED_AUTH_TYPES`` at this revision
-#: (``tests/unit/test_auth_type_allowlist_single_source.py`` pins the newest setter to it).
+#: (``tests/unit/auth/test_auth_type_allowlist_single_source.py`` pins the newest setter to it).
 #: ``UPGRADE_SQL`` spells the same list literally; the consistency test compares the two.
 VALID_AUTH_TYPES_SQL = "'local', 'ldap', 'oidc', 'pki', 'proxy', 'saml', 'service'"
 PREVIOUS_AUTH_TYPES_SQL = "'local', 'ldap', 'oidc', 'pki', 'proxy', 'saml'"

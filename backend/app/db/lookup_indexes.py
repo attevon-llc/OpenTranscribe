@@ -1,6 +1,6 @@
 """Indexes on ``user`` for the account lookups of ``services/user_queries``; built concurrently.
 
-The plan tests of ``tests/unit/test_user_query_plans.py`` proved both missing: each lookup read
+The plan tests of ``tests/unit/accounts/test_user_query_plans.py`` proved both missing: each lookup read
 the whole directory (20,052 accounts in the plan world) for one row. No revision, like
 ``list_indexes.py``: they add no column or constraint for a detection rung to key on, and
 ``migrations._retry_concurrent_indexes`` builds them on every start until they exist.

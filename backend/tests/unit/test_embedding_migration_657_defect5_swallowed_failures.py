@@ -22,8 +22,8 @@ def _make_query_db(speakers, segments):
     an order_by chain) — a flat ``.filter().all()`` side_effect list can't
     tell those two calls apart because order_by() returns a distinct mock.
     """
-    from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.models.transcript_segment import TranscriptSegment
 
     db = MagicMock()
 
@@ -70,7 +70,7 @@ class TestPrepareFileDistinguishesSkipFromFailure:
 
         fake_minio = MagicMock()
         fake_minio.stat_object.side_effect = Exception("NoSuchKey")
-        monkeypatch.setattr("app.services.storage.minio_service.minio_client", fake_minio)
+        monkeypatch.setattr("app.services.storage.client.minio_client", fake_minio)
 
         with pytest.raises(pipeline_mod.PermanentFileError):
             pipeline_mod.prepare_file("file-uuid-1")

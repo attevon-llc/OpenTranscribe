@@ -61,7 +61,7 @@ def test_the_pipeline_really_does_record_the_engine_that_ran(db_session, normal_
     """
     from unittest.mock import patch
 
-    from app.models.media import Task
+    from app.models.task import Task
     from app.services.diarization.types import DiarizeResult
     from app.services.diarization.types import DiarizeSegment
     from app.tasks.transcription.cloud_asr import _run_cloud_asr_pipeline

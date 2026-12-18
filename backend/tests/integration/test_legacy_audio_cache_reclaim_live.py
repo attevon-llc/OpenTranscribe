@@ -43,7 +43,7 @@ KEPT = [
 
 
 def _root():
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     return minio_client
 

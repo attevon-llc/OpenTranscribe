@@ -45,7 +45,7 @@ def versioned_media_bucket(monkeypatch) -> Iterator[str]:
     from minio.versioningconfig import VersioningConfig
 
     from app.core.config import settings
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     bucket = f"e2e-versioned-erasure-{uuid_pkg.uuid4().hex[:12]}"
     minio_client.make_bucket(bucket)
@@ -58,7 +58,7 @@ def versioned_media_bucket(monkeypatch) -> Iterator[str]:
 
 
 def _seeded(bucket: str, *, versions: int) -> tuple[SeededFile, str]:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     file_id = 990_000_000 + int(uuid_pkg.uuid4().int % 1_000_000)
     sf = SeededFile(
@@ -77,7 +77,7 @@ def _seeded(bucket: str, *, versions: int) -> tuple[SeededFile, str]:
 
 def test_the_scan_sees_a_noncurrent_version(versioned_media_bucket):
     """Negative control: a plain delete on a versioned bucket leaves bytes, and the scan says so."""
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     sf, key = _seeded(versioned_media_bucket, versions=1)
     minio_client.remove_object(versioned_media_bucket, key)
@@ -99,7 +99,7 @@ def test_deleting_a_files_media_removes_every_version(versioned_media_bucket):
 
 
 def _put_versions(bucket: str, key: str, versions: int = 2) -> None:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     for n in range(versions):
         body = f"take {n}".encode()
@@ -107,7 +107,7 @@ def _put_versions(bucket: str, key: str, versions: int = 2) -> None:
 
 
 def _all_versions(bucket: str, prefix: str = "") -> list[str]:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     return [
         f"{o.object_name}@{o.version_id}"
@@ -150,7 +150,7 @@ def test_a_files_derived_cache_is_removed_every_version(versioned_media_bucket):
 
 
 def test_the_orphan_sweep_removes_every_version(versioned_media_bucket):
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
     from app.tasks.storage.storage_orphan_sweep_task import _remove_group
 
     names = ["user_1/file_999999901/a.wav", "user_1/file_999999901/thumbnail.webp"]
@@ -165,7 +165,7 @@ def test_the_orphan_sweep_removes_every_version(versioned_media_bucket):
 def locked_media_bucket(monkeypatch) -> Iterator[str]:
     """A bucket with object lock (so versioned), as a legal-hold deployment configures it."""
     from app.core.config import settings
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     bucket = f"e2e-versioned-erasure-{uuid_pkg.uuid4().hex[:12]}"
     minio_client.make_bucket(bucket, object_lock=True)
@@ -187,8 +187,8 @@ def test_a_version_under_legal_hold_fails_the_delete_and_is_named(locked_media_b
     """
     from app.core.exceptions import StorageError
     from app.services.files.file_cleanup_service import delete_file_storage_artifacts
-    from app.services.storage.minio_service import delete_file
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
+    from app.services.storage.objects import delete_file
     from app.services.storage.storage_versions import StorageDeleteIncompleteError
 
     key = "user_1/file_999999902/held.wav"

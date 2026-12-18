@@ -35,10 +35,10 @@ import app.api.endpoints.jobs.tasks_file_repair as tasks_file_repair
 import app.api.endpoints.jobs.tasks_recovery as tasks_recovery
 import app.tasks.transcription.dispatch as dispatch_module
 from app.core.config import settings
+from app.core.enums import FileStatus
 from app.core.pipeline_constants import ISSUE_MESSAGES
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
+from app.models.task import Task as TaskModel
 from tests.unit._fake_liveness_redis import install_fake_redis
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")

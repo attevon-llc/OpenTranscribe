@@ -97,7 +97,7 @@ def _run_task(provider, source_language, saved_language="en") -> None:
         patch(f"{_CORE}.get_refreshed_object", return_value=None),
         patch(f"{_CORE}._superseded_or_none", return_value=None),
         patch(f"{_CORE}._cloud_asr_provider", return_value=provider),
-        patch("app.services.storage.minio_service.download_temp_audio", _download),
+        patch("app.services.storage.temp_audio.download_temp_audio", _download),
         pytest.raises(_StopError),  # the adapter stops the run once it has been handed its config
     ):
         core.transcribe_gpu_task.__wrapped__(context)

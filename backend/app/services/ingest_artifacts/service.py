@@ -27,7 +27,7 @@ from sqlalchemy.orm import joinedload
 
 from app.models.file_facts import FileFacts
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.transcripts.transcript_builders import compute_speaker_stats
 from app.services.transcripts.transcript_builders import get_speaker_name

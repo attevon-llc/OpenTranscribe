@@ -159,7 +159,7 @@ def _gather_sentence_segments(db: Session, sentence: dict) -> list[_SegmentSpans
     a bug, and guessing at it would send unmasked text. An empty list withholds
     the sentence.
     """
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.ingest_artifacts.provenance import KIND_SEGMENT_IDS
 
     provenance = sentence.get("provenance") or {}

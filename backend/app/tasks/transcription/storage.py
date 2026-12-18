@@ -6,8 +6,8 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.enums import DurationSource
+from app.core.enums import FileStatus
 from app.db.session_utils import get_refreshed_object
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.files.file_provenance import record_transcription_run
 from app.services.files.file_route_queries import delete_file_segments

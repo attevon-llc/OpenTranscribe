@@ -28,8 +28,8 @@ from app.db.session_utils import session_scope
 from app.services.playback import queries
 from app.services.playback.decision import build_profile
 from app.services.playback.probe import probe_original
-from app.services.storage.minio_service import delete_file
-from app.services.storage.minio_service import get_internal_presigned_url
+from app.services.storage.objects import delete_file
+from app.services.storage.presigned import get_internal_presigned_url
 from app.services.system import system_settings_service
 
 logger = logging.getLogger(__name__)

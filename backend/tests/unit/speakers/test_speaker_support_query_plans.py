@@ -6,12 +6,12 @@ import pytest
 from app_plan import capture
 from sqlalchemy import select
 
-from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCannotLink
 from app.models.speaker import SpeakerCorrectionCarryover
 from app.models.speaker import SpeakerProfileBlacklist
+from app.models.transcript_segment import TranscriptSegment
 from app.services.holds.hold_guard import unheld_file_ids
 from app.services.speakers import speaker_correction_queries as corr
 from app.services.speakers import speaker_identity_history_queries as hist

@@ -29,7 +29,7 @@ def storage(monkeypatch):
         cleared.append(file_id)
         return 0
 
-    monkeypatch.setattr("app.services.storage.minio_service.delete_file", _record_delete)
+    monkeypatch.setattr("app.services.storage.objects.delete_file", _record_delete)
     monkeypatch.setattr(
         "app.services.media.video_processing_service.VideoProcessingService.__init__",
         lambda self, *args, **kwargs: None,

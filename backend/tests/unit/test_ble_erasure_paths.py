@@ -51,9 +51,11 @@ def test_opensearch_speaker_delete_failure_is_recorded_and_traceback_logged(monk
 
 
 def test_gdpr_avatar_delete_failure_is_recorded_and_traceback_logged(monkeypatch, caplog):
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.objects as objects_minio_service
 
-    monkeypatch.setattr(minio_service, "delete_file", MagicMock(side_effect=OSError("gone")))
+    monkeypatch.setattr(
+        objects_minio_service, "delete_file", MagicMock(side_effect=OSError("gone"))
+    )
     errors: list[dict] = []
     with caplog.at_level(logging.ERROR, logger=gdpr_erasure_steps.logger.name):
         gdpr_erasure_steps._erase_avatar_objects(["a/b.png"], errors)
@@ -89,9 +91,11 @@ def test_index_check_outage_is_unverified_and_traceback_logged(monkeypatch, capl
 
 
 def test_account_purge_avatar_failure_is_residual_and_traceback_logged(monkeypatch, caplog):
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.objects as objects_minio_service
 
-    monkeypatch.setattr(minio_service, "delete_file", MagicMock(side_effect=OSError("gone")))
+    monkeypatch.setattr(
+        objects_minio_service, "delete_file", MagicMock(side_effect=OSError("gone"))
+    )
     plan = account_purge.AccountPurgePlan(
         files=[],
         speaker_uuids=[],

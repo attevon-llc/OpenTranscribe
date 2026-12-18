@@ -44,9 +44,9 @@ def _ready_exports(db, label: str, count: int) -> None:
 def test_expiring_exports_issues_the_same_statements_for_one_archive_as_for_four(
     db_session, monkeypatch
 ):
-    import app.services.storage.minio_service as minio
+    import app.services.storage.objects as objects_minio_service
 
-    monkeypatch.setattr(minio, "delete_file", lambda key: None)
+    monkeypatch.setattr(objects_minio_service, "delete_file", lambda key: None)
     # The steps close the session they are given; the fixture's must survive the second call.
     monkeypatch.setattr(db_session, "close", lambda: None)
 

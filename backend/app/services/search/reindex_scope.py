@@ -58,7 +58,7 @@ def owners_of_files(db: Session, file_uuids: list[str]) -> dict[int, list[str]]:
         Owner id → the subset of ``file_uuids`` that owner owns. Empty when none
         of them resolve.
     """
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
 
     if not file_uuids:
@@ -97,9 +97,9 @@ def pending_files_by_owner(db: Session) -> tuple[dict[int, list[str]], int]:
     from sqlalchemy import exists
     from sqlalchemy import select
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     has_segments = exists(
         select(TranscriptSegment.id).where(TranscriptSegment.media_file_id == MediaFile.id)

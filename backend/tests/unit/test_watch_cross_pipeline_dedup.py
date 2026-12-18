@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import uuid as uuid_pkg
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.services.files.file_hash import check_duplicate_by_imohash
 

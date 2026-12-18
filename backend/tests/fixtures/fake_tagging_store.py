@@ -151,12 +151,12 @@ def install(
     ``native_s3=True`` makes enforcement come from ``store.bucket_policy``; otherwise from
     whether the MinIO presign identity is (pretended to be) provisioned.
     """
+    import app.services.storage.client as client_minio_service
     from app.core.config import settings
-    from app.services.storage import minio_service
     from app.services.storage import storage_presign_identity
 
-    monkeypatch.setattr(minio_service, "minio_client", store)
-    monkeypatch.setattr(minio_service, "get_takedown_client", lambda: store)
+    monkeypatch.setattr(client_minio_service, "minio_client", store)
+    monkeypatch.setattr(client_minio_service, "get_takedown_client", lambda: store)
     # A removed export's cached result lives in Redis; record instead of reaching a live one.
     from app.services.takedown import media_revocation_cache
 

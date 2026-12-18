@@ -44,10 +44,8 @@ def complete_without_storage(monkeypatch):
     def _wav_header(*args, **kwargs):
         return b"RIFF" + (4096).to_bytes(4, "little") + b"WAVEfmt " + bytes(240)
 
-    monkeypatch.setattr(
-        "app.services.storage.minio_service.object_exists_and_size", lambda path: 4096
-    )
-    monkeypatch.setattr("app.services.storage.minio_service.range_read", _wav_header)
+    monkeypatch.setattr("app.services.storage.objects.object_exists_and_size", lambda path: 4096)
+    monkeypatch.setattr("app.services.storage.objects.range_read", _wav_header)
     monkeypatch.setattr(
         "app.api.endpoints.files.complete_upload._fingerprint_object", lambda *a, **k: None
     )
@@ -149,9 +147,9 @@ class TestModelChoice:
         media_file = _seed_prepared_file(db_session, normal_user, requested_whisper_model="base")
         dispatch = MagicMock()
         with (
-            patch("app.services.storage.minio_service.object_exists_and_size", return_value=4096),
+            patch("app.services.storage.objects.object_exists_and_size", return_value=4096),
             patch(
-                "app.services.storage.minio_service.range_read",
+                "app.services.storage.objects.range_read",
                 return_value=b"RIFF" + (4096).to_bytes(4, "little") + b"WAVEfmt " + bytes(240),
             ),
             patch("app.api.endpoints.files.complete_upload._fingerprint_object", return_value=None),

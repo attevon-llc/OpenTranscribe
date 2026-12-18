@@ -36,7 +36,7 @@ from app.engine_client.client import get_client
 from app.engine_client.errors import EngineError
 from app.engine_client.errors import EngineFeatureMissingError
 from app.engine_client.errors import EnginePreconditionError
-from app.services.storage.minio_service import get_internal_presigned_url
+from app.services.storage.presigned import get_internal_presigned_url
 
 #: How long the URL of an object source stays valid: a decode reads it for the whole job, and
 #: the longest recordings take minutes to decode, not hours.

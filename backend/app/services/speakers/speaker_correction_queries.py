@@ -8,11 +8,11 @@ from collections.abc import Collection
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCannotLink
 from app.models.speaker import SpeakerCorrectionCarryover
 from app.models.speaker import SpeakerProfileBlacklist
+from app.models.transcript_segment import TranscriptSegment
 
 
 def segment_spans(db: Session, media_file_id: int) -> list[tuple[int, float, float]]:

@@ -15,10 +15,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import aliased
 
+from app.core.enums import FileStatus
 from app.db.keyset import Keyset
 from app.db.keyset import after
 from app.db.keyset import split_page
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.user import User

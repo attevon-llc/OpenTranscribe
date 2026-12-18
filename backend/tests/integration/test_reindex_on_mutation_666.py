@@ -100,11 +100,11 @@ def real_db():
     try:
         yield db, created_media_file_ids, created_user_ids
     finally:
-        from app.models.media import Analytics
+        from app.models.analytics import Analytics
         from app.models.media import MediaFile
-        from app.models.media import Task
-        from app.models.media import TranscriptSegment
         from app.models.speaker import Speaker
+        from app.models.task import Task
+        from app.models.transcript_segment import TranscriptSegment
         from app.models.user import User
 
         db.rollback()
@@ -166,8 +166,8 @@ def _make_user(db, created_user_ids: list[int]):
 def _make_file_with_two_speakers(db, user, created_media_file_ids: list[int]):
     from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.models.transcript_segment import TranscriptSegment
 
     media_file = MediaFile(
         user_id=user.id,
@@ -457,7 +457,7 @@ def test_rediarize_always_dispatches_a_reindex_even_with_no_downstream_tasks_req
     assert kwargs["file_uuid"] == file_uuid
 
     with session_scope() as verify_db:
-        from app.models.media import TranscriptSegment
+        from app.models.transcript_segment import TranscriptSegment
 
         refreshed = (
             verify_db.query(TranscriptSegment)

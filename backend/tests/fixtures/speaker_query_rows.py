@@ -10,8 +10,8 @@ from __future__ import annotations
 import uuid
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 
 
 def file_row(db, owner, **kw) -> MediaFile:

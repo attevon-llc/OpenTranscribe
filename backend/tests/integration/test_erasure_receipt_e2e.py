@@ -149,7 +149,7 @@ def _count(sql: str, **params) -> int:
 
 
 def _object_versions(bucket: str, prefix: str) -> int:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     return sum(
         1

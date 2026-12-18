@@ -31,10 +31,10 @@ import uuid
 import pytest
 from fastapi import status
 
-from app.models.media import Analytics
+from app.models.analytics import Analytics
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.jobs.file_retry import reset_file_for_retry
 
 
@@ -106,7 +106,7 @@ def storage_probe(monkeypatch):
             return result
 
         monkeypatch.setattr(
-            "app.services.storage.minio_service.object_exists_and_size",
+            "app.services.storage.objects.object_exists_and_size",
             fake_object_exists_and_size,
         )
 

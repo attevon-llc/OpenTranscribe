@@ -130,7 +130,7 @@ def delete_expired_consent_records(session_factory: SessionFactory, now: datetim
 
 def expire_exports(session_factory: SessionFactory, now: datetime) -> StepResult:
     """Step 3: remove expired archives (verified) and fail jobs that lost their worker."""
-    from app.services.storage.minio_service import delete_file
+    from app.services.storage.objects import delete_file
 
     db = session_factory()
     try:

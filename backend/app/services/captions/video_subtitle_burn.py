@@ -33,7 +33,7 @@ from app.services.redaction.export_policy import ExportRedactionNotReadyError
 from app.services.redaction.export_policy import export_masking_is_pending
 from app.services.redaction.export_policy import export_policy_fingerprint
 from app.services.redaction.masked_media import burn_in_fingerprint
-from app.services.storage.minio_service import get_internal_presigned_url
+from app.services.storage.presigned import get_internal_presigned_url
 
 if TYPE_CHECKING:
     # masked_render imports VideoProcessingService, which mixes this module in.

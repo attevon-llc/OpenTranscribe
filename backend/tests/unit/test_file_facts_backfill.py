@@ -29,7 +29,7 @@ import pytest
 from app.core.enums import FileStatus
 from app.models.file_facts import FileFacts
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.chat.mapreduce import DigestScopeHits
 from app.services.chat.mapreduce import scope_digest_hits

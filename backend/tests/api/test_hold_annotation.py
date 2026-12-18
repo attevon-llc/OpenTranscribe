@@ -14,7 +14,7 @@ import pytest
 from fastapi import status
 from sqlalchemy import text
 
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
 
 

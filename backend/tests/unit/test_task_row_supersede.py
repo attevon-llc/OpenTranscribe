@@ -28,11 +28,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
+from app.core.enums import FileStatus
 from app.core.task_config import RECOVERED_AFTER_STUCK
 from app.core.task_config import RECOVERY_ATTEMPT_MARKER
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs import task_row_supersede_queries
 from app.services.jobs.task_recovery_service import TaskRecoveryService
 from app.services.jobs.task_row_supersede import resolve_superseded_task_rows

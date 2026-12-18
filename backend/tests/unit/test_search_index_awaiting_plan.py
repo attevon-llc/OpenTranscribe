@@ -27,10 +27,10 @@ from sqlalchemy import func
 from sqlalchemy import or_
 from sqlalchemy import select
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.services.search import index_retry
 
 pytestmark = pytest.mark.unit

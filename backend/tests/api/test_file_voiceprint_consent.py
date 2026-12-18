@@ -16,7 +16,7 @@ from fixtures.api_responses import ok_json
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.privacy import file_consent
 from app.services.privacy.policy import clear_write_backstop_cache
 from app.tasks.privacy.privacy_purge_task import privacy_purge_task

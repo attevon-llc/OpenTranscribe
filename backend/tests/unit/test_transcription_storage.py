@@ -41,7 +41,7 @@ import pytest
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.tasks.transcription.storage import generate_full_transcript
 from app.tasks.transcription.storage import get_unique_speaker_names
 from app.tasks.transcription.storage import save_transcript_segments

@@ -57,7 +57,7 @@ def local_file(monkeypatch, tmp_path):
 def test_the_row_is_committed_before_the_upload_starts(
     db_session, normal_user, local_file, monkeypatch
 ):
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.objects as objects_minio_service
     from app.services.watch_sources.processing import ingest_prepared_file
 
     source, row = _source_and_row(db_session, normal_user, "sample.mp4")
@@ -70,7 +70,7 @@ def test_the_row_is_committed_before_the_upload_starts(
 
     monkeypatch.setattr(db_session, "commit", commit)
     monkeypatch.setattr(
-        minio_service, "upload_file_tuned", lambda **kwargs: events.append("upload")
+        objects_minio_service, "upload_file_tuned", lambda **kwargs: events.append("upload")
     )
 
     result = ingest_prepared_file(db_session, source, local_file, filename="sample.mp4", row=row)
@@ -85,13 +85,13 @@ def test_the_row_is_committed_before_the_upload_starts(
 def test_a_failed_upload_leaves_no_half_imported_media_row(
     db_session, normal_user, local_file, monkeypatch
 ):
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.objects as objects_minio_service
     from app.services.watch_sources.processing import ingest_prepared_file
 
     def refuse(**kwargs):
         raise StorageError("bucket unavailable")
 
-    monkeypatch.setattr(minio_service, "upload_file_tuned", refuse)
+    monkeypatch.setattr(objects_minio_service, "upload_file_tuned", refuse)
     source, row = _source_and_row(db_session, normal_user, "failing.mp4")
     before = db_session.query(MediaFile).filter(MediaFile.user_id == normal_user.id).count()
 

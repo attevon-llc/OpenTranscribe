@@ -16,11 +16,11 @@ import pytest
 from fastapi import status
 
 from app.core.config import settings
+from app.core.enums import FileStatus
 from app.core.media_origin import IMPORTED_CONTENT_TYPE
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.transcript_import import staging
 from app.tasks.transcript_import import transcript_import_task
 

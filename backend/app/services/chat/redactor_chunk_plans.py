@@ -21,7 +21,7 @@ from app.core import redaction_defaults
 from app.services.search.chunk_retrieval import ChunkHit
 
 if TYPE_CHECKING:
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.redaction.config import EffectiveRedactionConfig
 
 logger = logging.getLogger(__name__)
@@ -181,7 +181,7 @@ def _gather_chunk_segments(
     handler instead.
     """
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.redaction.coverage import uncovered_detectors
 
     # Six columns rather than the ORM row: `uncovered_detectors` reads

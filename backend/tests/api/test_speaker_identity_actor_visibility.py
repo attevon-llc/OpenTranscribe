@@ -23,9 +23,9 @@ from app.core.config import settings
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.erasure import ErasureLedgerEntry
-from app.models.media import TranscriptSegment
 from app.models.sharing import CollectionShare
 from app.models.support_access import SupportAccessUse
+from app.models.transcript_segment import TranscriptSegment
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 from tests.state_resets import reset_tenancy_mode_cache
 

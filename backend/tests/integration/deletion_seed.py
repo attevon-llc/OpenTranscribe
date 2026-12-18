@@ -170,7 +170,7 @@ def redis_client(db: int) -> Any:
 
 
 def _put(bucket: str, key: str, payload: bytes, content_type: str) -> None:
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     if not minio_client.bucket_exists(bucket):
         raise RuntimeError(f"bucket {bucket!r} is missing on the target MinIO")
@@ -225,10 +225,10 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
         A :class:`SeededFile` naming everything written.
     """
     from app.core.config import settings
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
     from app.models.speaker import Speaker
+    from app.models.transcript_segment import TranscriptSegment
     from app.services.media.video_processing_service import VideoProcessingService
     from app.services.opensearch_service import add_speaker_embedding
     from app.services.opensearch_service import store_cluster_embedding

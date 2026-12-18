@@ -30,8 +30,9 @@ from typing import Any
 from typing import Final
 
 import app.core.constants.playback as playback_constants
+import app.services.storage.errors as errors_minio_service
+import app.services.storage.objects as objects_minio_service
 from app.services.playback.decision import PlaybackRoute
-from app.services.storage import minio_service
 
 if TYPE_CHECKING:
     from app.services.storage.storage_versions import RemovalResult
@@ -152,9 +153,9 @@ def open_part(storage_path: str, part: str, range_header: str | None) -> StoredP
     """
     key = f"{prefix_of(storage_path)}{part}"
     try:
-        size = minio_service.object_exists_and_size(key)
-    except minio_service.STORAGE_UNAVAILABLE_ERRORS as exc:
-        raise minio_service.storage_failure("reading a stored render", exc) from exc
+        size = objects_minio_service.object_exists_and_size(key)
+    except errors_minio_service.STORAGE_UNAVAILABLE_ERRORS as exc:
+        raise errors_minio_service.storage_failure("reading a stored render", exc) from exc
     if size is None:
         return None
     span = _byte_range(range_header, size)
@@ -167,7 +168,7 @@ def open_part(storage_path: str, part: str, range_header: str | None) -> StoredP
     if span is not None:
         headers["content-range"] = f"bytes {offset}-{offset + length - 1}/{size}"
     try:
-        chunks = minio_service.open_object_stream(key, offset=offset, length=length)
+        chunks = objects_minio_service.open_object_stream(key, offset=offset, length=length)
     except FileNotFoundError:
         return None
     return StoredPart(chunks, 206 if span is not None else 200, headers)
@@ -176,7 +177,7 @@ def open_part(storage_path: str, part: str, range_header: str | None) -> StoredP
 def delete_playback_artifact(playback_path: str) -> RemovalResult:
     """Delete what ``media_file.playback_path`` points at: a stored render's whole prefix, or one object."""
     if is_stored_render(playback_path):
-        return minio_service.delete_prefix(
+        return objects_minio_service.delete_prefix(
             playback_path[: -len(playback_constants.PLAYBACK_PRE_RENDER_PLAYLIST)]
         )
-    return minio_service.delete_file(playback_path)
+    return objects_minio_service.delete_file(playback_path)

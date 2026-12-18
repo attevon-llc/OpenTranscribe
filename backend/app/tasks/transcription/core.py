@@ -210,7 +210,7 @@ def _transcribe_with_cloud_provider(
     ctx: TranscriptionContext, preprocess_context: dict, plan: PipelinePlan
 ) -> dict:
     """Download the preprocessed audio, run the plan's cloud provider, save the result."""
-    from app.services.storage.minio_service import download_temp_audio
+    from app.services.storage.temp_audio import download_temp_audio
 
     diarization_off = plan.diarization.engine == "off"
     provider = _cloud_asr_provider(ctx.user_id, plan)

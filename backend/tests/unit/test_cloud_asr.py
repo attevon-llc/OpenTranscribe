@@ -21,7 +21,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.models.media import Task
+from app.models.task import Task
 from app.services.asr.types import ASRConfig
 from app.services.asr.types import ASRResult
 from app.services.asr.types import ASRSegment

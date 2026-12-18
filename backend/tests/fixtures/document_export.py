@@ -62,7 +62,7 @@ class DocumentExportHarness:
     """Post an export request, run the dispatched task, and expose what it produced."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, db_session: Any) -> None:
-        from app.services.storage import minio_service
+        import app.services.storage.presigned as presigned_minio_service
         from app.tasks.transcript_document import transcript_document as task_module
 
         self.redis = FakeRedis()
@@ -94,7 +94,7 @@ class DocumentExportHarness:
         )
         monkeypatch.setattr(task_module, "session_scope", _scope)
         monkeypatch.setattr(task_module, "VideoProcessingService", _FakeService)
-        monkeypatch.setattr(minio_service, "get_presigned_download_url", _presign)
+        monkeypatch.setattr(presigned_minio_service, "get_presigned_download_url", _presign)
         monkeypatch.setattr(
             task_module,
             "publish_bulk_event",

@@ -13,8 +13,8 @@ from pathlib import Path
 from app.engine_client import media as engine_media
 from app.engine_client.errors import EngineMediaError
 from app.services.media.video_processing_host import VideoProcessingHost
-from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
-from app.services.storage.minio_service import get_internal_presigned_url
+from app.services.storage.errors import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.presigned import get_internal_presigned_url
 from app.services.transcription.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
 
 logger = logging.getLogger(__name__)
@@ -111,7 +111,7 @@ class AudioExtractionMixin(VideoProcessingHost):
         self, cache_key: str, download_filename: str, content_type: str
     ) -> str:
         """Browser-reachable presigned GET URL for a cached object (forces download)."""
-        from app.services.storage.minio_service import get_presigned_download_url
+        from app.services.storage.presigned import get_presigned_download_url
 
         return get_presigned_download_url(
             cache_key,

@@ -19,8 +19,8 @@ from fastapi import status
 from fixtures.auth_read_commit import is_auth_read_commit
 
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
 from app.models.speaker import Speaker
+from app.models.task import Task as TaskModel
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
 
@@ -146,9 +146,7 @@ def test_purge_media_file_failure_never_leaks_exception_text(
     )
     # The bytes never landed: without this the answer depends on whether object storage is
     # reachable, and an unreachable one reads as a finished upload, which is trashed (204).
-    monkeypatch.setattr(
-        "app.services.storage.minio_service.object_exists_and_size", lambda *_a: None
-    )
+    monkeypatch.setattr("app.services.storage.objects.object_exists_and_size", lambda *_a: None)
     media_file = _make_file(db_session, normal_user, status="pending")
 
     def _raise(*_args, **_kwargs):

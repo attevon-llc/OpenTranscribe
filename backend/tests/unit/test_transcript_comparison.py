@@ -12,8 +12,8 @@ import uuid as uuid_pkg
 from fixtures.media_rows import add_media_file
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.transcription.transcript_comparison import export_word_reference
 
 

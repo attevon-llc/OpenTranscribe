@@ -33,8 +33,8 @@ import pytest
 from app.core.enums import FileStatus
 from app.core.queues import CeleryQueues
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.services.diarization.types import DiarizeResult
 from app.services.diarization.types import DiarizeSegment
 from app.services.transcription.pipeline_plan import PYANNOTE_AI

@@ -67,12 +67,12 @@ def test_superseded_sweep_programming_error_propagates(monkeypatch):
 
 
 def test_presign_failure_in_duration_probe_logs_traceback(monkeypatch, caplog):
-    from app.services.storage import minio_service
+    import app.services.storage.presigned as presigned_minio_service
 
     def _down(path, expires):
         raise OSError("minio unreachable")
 
-    monkeypatch.setattr(minio_service, "get_internal_presigned_url", _down)
+    monkeypatch.setattr(presigned_minio_service, "get_internal_presigned_url", _down)
     with caplog.at_level(logging.WARNING, logger=recovery_tasks.logger.name):
         assert recovery_tasks._tier_b_probe_duration("a/b.mp4") is None
     assert _traceback_logged(caplog, "could not mint presigned URL")

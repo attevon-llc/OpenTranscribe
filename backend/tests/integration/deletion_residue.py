@@ -337,7 +337,7 @@ def centroid_residue(cluster_uuid: str, remaining: list[list[float]]) -> list[st
 
 def minio_residue(sf: SeededFile, *, include_owner: bool) -> list[str]:
     """Objects in any bucket under the file's prefixes (or the owner's avatar prefix)."""
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
 
     needles = [f"file_{sf.file_id}/", f"derived/{sf.file_id}_", sf.file_uuid]
     if include_owner:
@@ -527,7 +527,7 @@ class _Teardown:
                 logger.warning("Transient OpenSearch sweep failure for %s; retrying", sf.file_uuid)
 
     def sweep_minio(self, sf: SeededFile, *, throwaway: bool) -> None:
-        from app.services.storage.minio_service import minio_client
+        from app.services.storage.client import minio_client
 
         for finding in minio_residue(sf, include_owner=throwaway):
             bucket, _, key = finding.removeprefix("minio: ").partition("/")

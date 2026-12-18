@@ -71,7 +71,7 @@ def delete_file_storage_artifacts(
         original was deleted" it used to. The per-artifact detail is logged.
     """
     from app.services.playback.pre_render_storage import delete_playback_artifact
-    from app.services.storage.minio_service import delete_file
+    from app.services.storage.objects import delete_file
 
     all_deleted = True
     for path_key in ("storage_path", "thumbnail_path", "playback_path"):

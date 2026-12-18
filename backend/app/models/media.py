@@ -1,3 +1,5 @@
+"""``MediaFile``: the uploaded or imported file, and the stuck-file recovery criterion over it."""
+
 import uuid as uuid_pkg
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -18,11 +20,6 @@ from sqlalchemy import Text
 from sqlalchemy import exists
 from sqlalchemy import not_
 from sqlalchemy import text
-
-# ``TranscriptSegment`` declares a column literally named ``text``, which shadows
-# ``sqlalchemy.text`` inside that class body. The alias is the only way to reach
-# the SQL construct from there.
-from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID
@@ -32,18 +29,22 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.orm import synonym
 from sqlalchemy.sql import func
 
-from app.core.enums import FileStatus  # re-exported for backward compat
+from app.core.enums import FileStatus
 from app.core.infra_requeue_reset import register as _register_infra_requeue_reset
 from app.db.base import Base
 from app.models.ownership import OwnerSinceMixin
 from app.utils.uuid7 import uuid7
 
 if TYPE_CHECKING:
+    from app.models.analytics import Analytics
     from app.models.collection import CollectionMember
+    from app.models.comment import Comment
     from app.models.file_facts import FileFacts
     from app.models.speaker import Speaker
     from app.models.tag import FileTag
+    from app.models.task import Task
     from app.models.topic import TopicSuggestion
+    from app.models.transcript_segment import TranscriptSegment
     from app.models.upload_batch import UploadBatch
     from app.models.user import User
     from app.services.takedown.media_revocation import MediaRevocationReport
@@ -60,6 +61,8 @@ TRASH_ORIGINS = ("user", "retention")
 
 
 class MediaFile(OwnerSinceMixin, Base):
+    """One file in a library: its media object, processing state, metadata and governance."""
+
     __tablename__ = "media_file"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -666,184 +669,6 @@ class MediaFile(OwnerSinceMixin, Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
-
-
-class TranscriptSegment(Base):
-    __tablename__ = "transcript_segment"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    uuid: Mapped[uuid_pkg.UUID] = mapped_column(
-        UUID(as_uuid=True), unique=True, nullable=False, default=uuid7, index=True
-    )
-    media_file_id: Mapped[int] = mapped_column(Integer, ForeignKey("media_file.id"), nullable=False)
-    speaker_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("speaker.id"), nullable=True)
-    start_time: Mapped[float] = mapped_column(Float, nullable=False)  # Start time in seconds
-    end_time: Mapped[float] = mapped_column(Float, nullable=False)  # End time in seconds
-    text: Mapped[str] = mapped_column(Text, nullable=False)
-    is_overlap: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False
-    )  # From overlapping speech separation
-    overlap_group_id: Mapped[uuid_pkg.UUID | None] = mapped_column(
-        UUID(as_uuid=True), nullable=True, index=True
-    )  # Groups overlapping segments together
-    overlap_confidence: Mapped[float | None] = mapped_column(
-        Float, nullable=True
-    )  # Confidence of overlap detection
-    words: Mapped[list | None] = mapped_column(
-        JSONB, nullable=True
-    )  # Word-level timestamps: [{"word": "...", "start": 0.1, "end": 0.25, "score": 0.95}]
-    confidence: Mapped[float | None] = mapped_column(
-        Float, nullable=True
-    )  # ASR confidence score (0.0–1.0)
-    # Content redaction: cached detection spans (original text is never modified).
-    # [{"char_start": int, "char_end": int, "word_start": int|None, "word_end": int|None,
-    #   "category": "pii|toxicity|profanity|custom", "entity_type": "NAME|EMAIL|...",
-    #   "detector": "presidio|gliner|toxicity|wordlist|llm", "confidence": float}]
-    redactions: Mapped[list | None] = mapped_column(JSONB, nullable=True)
-    # Segment-level toxicity scores (no char span): {"toxic": 0.91, "insult": 0.81, ...}
-    toxicity: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-
-    # UNIQUE (media_file_id, start_time, end_time, md5(text)) — one utterance per
-    # (file, span, content). ``v071`` created it as a real UNIQUE constraint;
-    # ``v353`` replaced it with this functional unique index because btree's
-    # 2704-byte key limit broke on seven-minute monologues. That history is why it
-    # is declarable ONLY as an ``Index`` over a ``text()`` expression, never as a
-    # ``UniqueConstraint``, and why ``app/db/schema_detect/legacy.py``'s v071/v073
-    # detection arms probe ``pg_constraint`` for it and correctly find nothing.
-    #
-    # ASR never collides on it — one segment per detected utterance, timings
-    # float-distinct. A turn-per-segment corpus collides immediately (two speakers
-    # both saying "Yeah ." over each other get the same span from the reference),
-    # and because it surfaces as ``IntegrityError`` the whole transaction aborts.
-    __table_args__ = (
-        Index(
-            "uq_transcript_segment_content",
-            "media_file_id",
-            "start_time",
-            "end_time",
-            sa_text("md5(text)"),  # sa_text: this class has a column named `text`
-            unique=True,
-        ),
-    )
-
-    # Relationships
-    media_file: Mapped["MediaFile"] = relationship(
-        "MediaFile", back_populates="transcript_segments"
-    )
-    speaker: Mapped["Speaker | None"] = relationship(
-        "Speaker", back_populates="transcript_segments"
-    )
-
-
-class Comment(Base):
-    __tablename__ = "comment"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    uuid: Mapped[uuid_pkg.UUID] = mapped_column(
-        UUID(as_uuid=True), unique=True, nullable=False, default=uuid7, index=True
-    )
-    media_file_id: Mapped[int] = mapped_column(Integer, ForeignKey("media_file.id"), nullable=False)
-    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("user.id"), nullable=False)
-    text: Mapped[str] = mapped_column(Text, nullable=False)
-    timestamp: Mapped[float | None] = mapped_column(
-        Float, nullable=True
-    )  # Timestamp in seconds, null for general comments
-    created_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-    # Relationships
-    media_file: Mapped["MediaFile"] = relationship("MediaFile", back_populates="comments")
-    user: Mapped["User"] = relationship("User", back_populates="comments")
-
-
-#: The partial UNIQUE index behind "one active task row per file and step" (``v448``, issue
-#: #1185). Named here so code that must tell its violation apart from any other integrity error
-#: (``services.jobs.task_row_supersede_queries.is_active_row_conflict``) matches on one definition.
-TASK_ACTIVE_INDEX = "uq_task_active_per_file_type"
-
-
-class Task(OwnerSinceMixin, Base):
-    __tablename__ = "task"
-
-    # A file has at most one pending/in_progress row per task_type (corpus-wide rows with no
-    # file are exempt: NULLs are distinct). Mirrors ``v448``; the migration resolves existing
-    # duplicates first and the writers (``create_task_record``, the reopen paths) take the
-    # conflict deliberately rather than swallowing it.
-    __table_args__ = (
-        Index(
-            TASK_ACTIVE_INDEX,
-            "media_file_id",
-            "task_type",
-            unique=True,
-            postgresql_where=text("status IN ('pending', 'in_progress')"),
-        ),
-    )
-
-    id: Mapped[str] = mapped_column(String, primary_key=True)  # Celery task ID
-    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("user.id"), nullable=False)
-    media_file_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("media_file.id"), nullable=True
-    )
-    task_type: Mapped[str] = mapped_column(
-        String, nullable=False
-    )  # E.g., "transcription", "summarization"
-    status: Mapped[str] = mapped_column(
-        String, nullable=False
-    )  # "pending", "in_progress", "completed", "failed"
-    progress: Mapped[float | None] = mapped_column(Float, default=0.0)  # Progress as percentage
-    created_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-    updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), onupdate=func.now()
-    )
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-    # Relationships
-    user: Mapped["User"] = relationship("User")
-    media_file: Mapped["MediaFile | None"] = relationship("MediaFile", back_populates="tasks")
-
-    # ⚠️ Do NOT add a non-mapped attribute here to carry a computed value out of a
-    # helper. A `duration_seconds` transient briefly lived on this class for issue
-    # #753's notification chip and was wrong twice over: as a bare `float | None` it
-    # raised `MappedAnnotationError` at class-definition time (SQLAlchemy 2.0
-    # Annotated Declarative scans every annotated class attribute and rejects anything
-    # that is neither `Mapped[...]` nor `ClassVar[...]`), so `import app.models.media`
-    # failed and the whole app refused to start; and as a `ClassVar[...]` it satisfied
-    # SQLAlchemy but made every write a mypy error, because assigning to a ClassVar
-    # through an instance is a type error even though Python permits it.
-    #
-    # The value is now simply RETURNED — `task_status.update_task_status_with_duration`
-    # hands back `(task, duration_seconds)`. Smuggling a computed value out on an ORM
-    # object was fighting both tools because it was the wrong shape.
-
-
-class Analytics(Base):
-    __tablename__ = "analytics"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    uuid: Mapped[uuid_pkg.UUID] = mapped_column(
-        UUID(as_uuid=True), unique=True, nullable=False, default=uuid7, index=True
-    )
-    media_file_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("media_file.id"), unique=True
-    )
-
-    # Overall analytics structure matching frontend expectations
-    overall_analytics: Mapped[dict[str, Any] | None] = mapped_column(
-        JSONB, nullable=True
-    )  # Complete analytics structure
-
-    # Computation metadata
-    computed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    version: Mapped[str | None] = mapped_column(
-        String, nullable=True
-    )  # Analytics computation version
-
-    # Relationships
-    media_file: Mapped["MediaFile"] = relationship("MediaFile", back_populates="analytics")
 
 
 def exclude_open_live_files() -> ColumnElement[bool]:

@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from app.models.media import Task as TaskModel
+from app.models.task import Task as TaskModel
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import make_transcribed_file
 

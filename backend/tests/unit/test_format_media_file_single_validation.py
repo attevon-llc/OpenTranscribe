@@ -16,7 +16,7 @@ import uuid as uuid_mod
 
 import pytest
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.user import User

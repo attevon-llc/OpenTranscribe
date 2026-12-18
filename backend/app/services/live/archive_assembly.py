@@ -46,10 +46,10 @@ from app.core.config import settings
 from app.core.pipeline_constants import SAMPLE_RATE
 from app.engine_client import media as engine_media
 from app.services.live import archive_keys as keys
-from app.services.storage.minio_service import delete_prefix
-from app.services.storage.minio_service import minio_client
-from app.services.storage.minio_service import object_exists_and_size
-from app.services.storage.minio_service import open_object_stream
+from app.services.storage.client import minio_client
+from app.services.storage.objects import delete_prefix
+from app.services.storage.objects import object_exists_and_size
+from app.services.storage.objects import open_object_stream
 
 logger = logging.getLogger(__name__)
 

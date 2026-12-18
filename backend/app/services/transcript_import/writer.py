@@ -43,8 +43,8 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.ingest_artifacts.date_sources import from_filename
 from app.services.ingest_artifacts.recorded_date import DateCandidate
 from app.services.ingest_artifacts.recorded_date import resolve as resolve_recorded_date

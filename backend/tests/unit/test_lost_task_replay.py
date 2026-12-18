@@ -24,11 +24,11 @@ import pytest
 
 from app.core import task_replay as tr
 from app.core.celery import celery_app
+from app.core.enums import FileStatus
 from app.core.queues import CeleryQueues
 from app.core.task_config import TaskRecoveryConfig
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs import lost_task_reclaim as reclaim
 from app.services.jobs.task_detection_service import TaskDetectionService
 from tests.unit._fake_liveness_redis import BrokenRedis

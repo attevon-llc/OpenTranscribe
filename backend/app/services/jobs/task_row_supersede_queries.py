@@ -21,9 +21,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import aliased
 
-from app.models.media import TASK_ACTIVE_INDEX
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import TASK_ACTIVE_INDEX
+from app.models.task import Task
 
 ACTIVE_STATUSES = ("pending", "in_progress")
 _STATUS_FAILED = "failed"

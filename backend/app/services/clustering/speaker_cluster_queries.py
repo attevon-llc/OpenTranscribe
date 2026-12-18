@@ -16,10 +16,10 @@ from sqlalchemy.orm import joinedload
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
+from app.models.transcript_segment import TranscriptSegment
 from app.services.access.permission_queries import org_scope_pred
 
 

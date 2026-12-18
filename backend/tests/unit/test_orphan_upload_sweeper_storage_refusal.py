@@ -12,10 +12,10 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 
+import app.services.storage.objects as objects_minio_service
 from app.core.enums import FileStatus
 from app.core.exceptions import StorageUnavailableError
 from app.models.media import MediaFile
-from app.services.storage import minio_service
 from app.tasks.files import cleanup
 
 
@@ -41,12 +41,12 @@ def test_sweeper_continues_past_a_refused_object_delete(db_session, normal_user,
         db_session.add(row)
         db_session.flush()
         ids.append(int(row.id))
-    monkeypatch.setattr(minio_service, "object_exists_and_size", lambda path: None)
+    monkeypatch.setattr(objects_minio_service, "object_exists_and_size", lambda path: None)
 
     def _refuse(path: str) -> None:
         raise StorageUnavailableError("Storage unavailable while deleting a file: ConnectionError")
 
-    monkeypatch.setattr(minio_service, "delete_file", _refuse)
+    monkeypatch.setattr(objects_minio_service, "delete_file", _refuse)
 
     result = cleanup.orphan_upload_sweeper.run(max_age_minutes=30)
 

@@ -5,11 +5,11 @@ from __future__ import annotations
 import uuid
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerMatch
 from app.models.speaker import SpeakerProfile
+from app.models.transcript_segment import TranscriptSegment
 from app.services.speakers import speaker_label_queries
 from app.services.speakers import speaker_lookup_queries
 

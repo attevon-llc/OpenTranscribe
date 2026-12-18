@@ -29,7 +29,7 @@ def main() -> int:
     from app.core.enums import FileStatus
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
     from app.scripts.verify_redaction_queries import find_media_file
     from app.scripts.verify_redaction_queries import first_user
     from app.scripts.verify_redaction_queries import ordered_segments

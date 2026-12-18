@@ -261,12 +261,21 @@ mod tests {
         echo '# patched' > Cargo.lock\n\
         exit STATUS\n";
 
+    /// Linux refuses to exec a file while any process holds it open for writing (`ETXTBSY`), and a
+    /// fork on another test thread inherits that descriptor for an instant. Worlds run one at a
+    /// time, so no fork overlaps another world's write of its fake cargo.
+    static ONE_WORLD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     struct World {
         dir: tempfile::TempDir,
+        _one: std::sync::MutexGuard<'static, ()>,
     }
 
     impl World {
         fn new(status: u8) -> Self {
+            let one = ONE_WORLD
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let dir = tempfile::tempdir().expect("tempdir");
             std::fs::create_dir(dir.path().join("engine")).expect("engine dir");
             std::fs::write(dir.path().join("engine/Cargo.lock"), "# lock\n").expect("lock");
@@ -275,7 +284,7 @@ mod tests {
                 .expect("fake cargo");
             std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755))
                 .expect("chmod");
-            Self { dir }
+            Self { dir, _one: one }
         }
 
         fn path(&self, relative: &str) -> PathBuf {

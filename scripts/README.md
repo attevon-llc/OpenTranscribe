@@ -60,18 +60,18 @@ Unified script that executes the complete build, security scan, and packaging wo
 
 Runs two main phases:
 1. **Docker Build & Security Scanning** (~30-45 min per the script's own estimate)
-   - Runs `docker-build-push.sh all` (backend, lite, frontend, docs; each on the platforms it declares, see `docker-build-push.sh list-platforms`)
+   - Runs `build/docker-build-push.sh all` (backend, lite, frontend, docs; each on the platforms it declares, see `build/docker-build-push.sh list-platforms`)
    - Pushes to Docker Hub
    - Runs security scans (Trivy, Grype, Syft, Hadolint, Dockle)
 
 2. **Offline Package Creation** (~1.5-2 hrs per the script's own estimate)
-   - Runs `build-offline-package.sh <version>`
+   - Runs `build/build-offline-package.sh <version>`
    - Pulls images from registry
    - Downloads AI models
    - Creates deployment package
 
-**The version argument drives both phases.** `build-all.sh` hands it to `docker-build-push.sh`
-(as `VERSION`) for the pushed image tags and to `build-offline-package.sh` for the package name
+**The version argument drives both phases.** `build/build-all.sh` hands it to `build/docker-build-push.sh`
+(as `VERSION`) for the pushed image tags and to `build/build-offline-package.sh` for the package name
 (`opentranscribe-offline-v<version>`); `2.1.0` and `v2.1.0` are equivalent. With no argument it
 uses the repo-root `VERSION` file, else `dev-<git-sha>` (see
 [Docker Build & Push Script](#docker-build--push-script)).
@@ -181,7 +181,7 @@ Create complete offline installation packages for air-gapped deployments.
 ./scripts/build/build-offline-package.sh 2.0.1 --local
 ```
 
-The package carries the engine's pinned model sets (`download-models.sh`), so there is no model
+The package carries the engine's pinned model sets (`ops/download-models.sh`), so there is no model
 to choose; the script asks only whether to continue on low disk space and whether to compress the
 package. Set `OT_IMAGE_TAG` to pin which
 application image tag is pulled (default `latest`); the packaged `deploy/compose/docker-compose.offline.yml` is
@@ -349,7 +349,7 @@ sudo ./opentr.sh clean              # DESTRUCTIVE: `down -v`, removes containers
 
 ### Uninstall
 
-`/opt/opentranscribe/uninstall.sh` (source: `uninstall-offline-package.sh`, run with sudo)
+`/opt/opentranscribe/uninstall.sh` (source: `ops/uninstall-offline-package.sh`, run with sudo)
 removes the installation. It asks for a typed `yes` first, then prompts separately for a backup,
 removing volumes, removing images and a Docker system cleanup. **Destructive:** the volume
 removal is `docker compose down -v`, and it ends with `rm -rf /opt/opentranscribe` (models
@@ -384,7 +384,7 @@ to download for WhisperX, PyAnnote, wav2vec2, sentence-transformers or the redac
 
 ### Purpose
 
-`download-models.sh [model_cache_dir]` (default `./models`) runs two steps:
+`ops/download-models.sh [model_cache_dir]` (default `./models`) runs two steps:
 
 - **The engine's pinned model sets** (`engine/models/manifest.toml`), in one-shot containers of
   the engine image: `ot-engine models list`, then `models pull` for each set, `models convert` for
@@ -393,13 +393,13 @@ to download for WhisperX, PyAnnote, wav2vec2, sentence-transformers or the redac
   `models verify`, which writes the marker the engine reads at start. Every set is ungated and
   pinned by sha256; no Hugging Face token is needed (`HF_ENDPOINT` and `HF_TOKEN` are optional and forwarded to `models pull` for a Hub mirror or a private repository).
 - **The NLTK corpora** the backend reads (`punkt_tab`, `stopwords`, ...), in a one-shot container
-  of the backend image running `download-models.py`.
+  of the backend image running `ops/download-models.py`.
 
 A re-run resumes: files already on disk with the pinned hash are kept.
 
 ### Usage
 
-**Typically run automatically by `build-offline-package.sh` and by the installer.**
+**Typically run automatically by `build/build-offline-package.sh` and by the installer.**
 
 ```bash
 ./scripts/ops/download-models.sh [model_cache_dir]          # default ./models
@@ -418,7 +418,7 @@ A re-run resumes: files already on disk with the pinned hash are kept.
 - `<model_cache_dir>/nltk_data/` with the corpora
 - `<model_cache_dir>/.download_complete` with a timestamp
 
-`download-password-blocklist.sh` is the separate installer for the breached-password list.
+`ops/download-password-blocklist.sh` is the separate installer for the breached-password list.
 
 ---
 
@@ -505,7 +505,7 @@ This script is **not needed** for fresh installations. The containers will autom
 ### Related Documentation
 
 - [scripts/CLAUDE.md](CLAUDE.md) - why the group is 999 and not 1000 (issue #580)
-- `fix-shared-volume-perms.sh` - the equivalent fix for the pipeline's shared named volumes
+- `ops/fix-shared-volume-perms.sh` - the equivalent fix for the pipeline's shared named volumes
 
 ---
 
@@ -609,7 +609,7 @@ ssh user@mac-studio.local "echo 'SSH key auth working'"
 
 ### Using the Remote Builder
 
-Once configured, use the remote builder with `docker-build-push.sh`:
+Once configured, use the remote builder with `build/docker-build-push.sh`:
 
 ```bash
 # Enable remote builder
@@ -876,6 +876,26 @@ docker pull davidamacey/opentranscribe-backend:vX.Y.Z
 
 ## All other scripts
 
+### Layout
+
+Every script sits in the folder of its job; only `README.md` and `CLAUDE.md` live at the top
+(`guard-scripts-layout` keeps it so). Paths in the tables below are under `scripts/`.
+
+| Folder | What lives there |
+|--------|------------------|
+| `build/` | image, package and docs builds, and the generators of checked-in files |
+| `release/`, `release-tests/` | the release pipeline (`release/release.sh`) and its rehearsals |
+| `test/` | test gates and runners, mock servers, smoke checks, their self-tests (`test/selftests/`) and e2e drivers (`test/e2e/`) |
+| `dev/` | developer tools: pre-commit wrapper, lane checks, cleanup, the move tool |
+| `ops/` | operator scripts a deployment runs: model downloads, offline install, backups, PKI, demo data |
+| `guards/` | the ratchet guards, audits and their baselines |
+| `security/` | scans, licences, SBOM and security reports |
+| `engine/` | engine image, kernels, smoke and fixture tools |
+| `bench/` | benchmarks, oracles and parity tooling |
+| `cli/` | helper libraries of `opentr.sh` |
+| `lib/` | shell and Python libraries the scripts above source |
+| `notes/` | long-form notes the CLAUDE.md files point to |
+
 One line each, taken from each script's own header. Read the header (or `--help` where the
 script has one) before running anything: many of these write to the live dev stack. Subsystem
 detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLAUDE.md).
@@ -884,75 +904,72 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 
 | Script | What it does |
 |--------|--------------|
-| `reset-retries.sh [file_uuid]` | `UPDATE media_file SET retry_count = 0` in the `opentranscribe-postgres` container. With no argument it hits every file; no confirmation or dry-run. |
-| `fix-database-issues.sql`, `fix-false-error-files.sql` | Manual status-repair SQL. The backend recovery tasks (`backend/app/tasks/jobs/recovery.py`) now do this automatically; run only for emergency repair, by hand through `psql`. |
-| `comprehensive-database-review.sql` | Read-only duplicate/stuck-task/index/integrity report. |
-| `cleanup-test-users.py` | Removes orphaned test users. Dry-run by default; `--execute-unambiguous` or `--execute` deletes. Prints its `Target:` first; check it. |
-| `cleanup-test-data.py` | Signature-scoped sweep of orphaned test media, collections, tags, watch sources, speaker profiles, conversations and test stores. Dry-run by default; `--execute-unambiguous` (Tier A) / `--execute` (Tier A + B), `--planes`, `--min-age-minutes`. |
-| `cleanup-test-leftovers.sh` | Unattended wrapper around the Tier A sweep; also `./opentr.sh test-cleanup`. Requires `--project` or `--fresh`. |
-| `test-all-auth.sh`, `test-fedramp.sh`, `test-ldap-auth.sh`, `run-auth-e2e.sh` | Auth test drivers against the live stack. `test-all-auth.sh` and `test-fedramp.sh` register users and never clean up (use `cleanup-test-users.py`); `run-auth-e2e.sh` changes admin auth config (restored on an exit trap) and stops the frontend container. |
-| `uninstall-offline-package.sh` | `down -v`, `docker rmi`, `rm -rf /opt/opentranscribe` (prompted). |
+| `dev/cleanup-test-users.py` | Removes orphaned test users. Dry-run by default; `--execute-unambiguous` or `--execute` deletes. Prints its `Target:` first; check it. |
+| `dev/cleanup-test-data.py` | Signature-scoped sweep of orphaned test media, collections, tags, watch sources, speaker profiles, conversations and test stores. Dry-run by default; `--execute-unambiguous` (Tier A) / `--execute` (Tier A + B), `--planes`, `--min-age-minutes`. |
+| `dev/cleanup-test-leftovers.sh` | Unattended wrapper around the Tier A sweep; also `./opentr.sh test-cleanup`. Requires `--project` or `--fresh`. |
+| `test/test-all-auth.sh`, `test/test-fedramp.sh`, `test/test-ldap-auth.sh`, `test/run-auth-e2e.sh` | Auth test drivers against the live stack. `test/test-all-auth.sh` and `test/test-fedramp.sh` register users and never clean up (use `dev/cleanup-test-users.py`); `test/run-auth-e2e.sh` changes admin auth config (restored on an exit trap) and stops the frontend container. |
+| `ops/uninstall-offline-package.sh` | `down -v`, `docker rmi`, `rm -rf /opt/opentranscribe` (prompted). |
 | `release-tests/*` | Release rehearsals; they delete Docker volumes and require the live stack stopped. Owned by `release-tests/README.md`. |
-| `frontend-check.sh` | On failure can invoke the `claude` CLI and `git add` modified frontend files; pass `--no-claude` to avoid that. |
-| `push-security-reports.sh` | Git-commits and pushes `security/reports/`. |
+| `dev/frontend-check.sh` | On failure can invoke the `claude` CLI and `git add` modified frontend files; pass `--no-claude` to avoid that. |
+| `scripts/security/push-security-reports.sh` | Git-commits and pushes `security/reports/`. |
 
 ### Tests, gates and quality tooling
 
 | Script | Purpose |
 |--------|---------|
-| `run-integration-tests.sh` | The pre-merge gate: unit/API suite, FIPS pass, integration and gpu markers, schema drift, dependency parity and more, against the live stack. |
-| `run-dev-tests.sh` | Chained dev-cycle runner (backend gate, e2e, frontend) with one report; manages test overlays. |
-| `run-backend-tests.sh` | Runs the backend suite once and keeps the artifacts; `--summary` only re-reports the last run (no tests run). |
-| `run-diarization-gpu-tests.sh` | Runs the engine's real-GPU diarization tests (`real_device`, `models_cuda`, `models_cpu`) on one idle card; `--smoke` and `--parity` add the running-stack checks. |
-| `run-mutation-tests.sh` | Opt-in mutation testing of the security-critical modules; `--check-baseline` reads results. |
-| `test-matrix.sh` | Dispatcher for the full local deployment-mode test matrix. |
-| `validate-deployments.sh` | Checks that every documented deployment permutation yields a valid compose config. |
-| `e2e/run-e2e.sh`, `e2e/run-e2e-smoke.sh`, `e2e/update-visual-baselines.sh` | Playwright e2e suite, a smoke subset, and the supported way to refresh visual baselines. See `backend/tests/e2e/README.md`. |
-| `frontend-check.sh` | Frontend gate (eslint, i18n parity, svelte-check, vitest, test auditors, vite build). Also the pre-commit hook. |
-| `safe-precommit.sh`, `safe-precommit-selftest.sh` | Concurrency guard around `pre-commit`, and its self-test. |
-| `mypy-hook-negative-control.sh`, `mypy_negative_control_fixture.py.txt` | Proves the mypy pre-commit hook catches deliberately mistyped code. |
-| `audit-tests.py`, `analyze-test-timing.py` | Test-quality auditor and JUnit timing analyser. |
-| `audit-route-coverage.py`, `audit-error-disclosure.py`, `audit-session-lifetime.py`, `session-lifetime-allowlist.txt` | Static audits: routes no test references, stored failure text on the wire, DB sessions held across slow work (and its allowlist). |
-| `triage-mutants.py`, `mutation-verify-apply.py`, `mutation-baselines.tsv` | Mutation-testing helpers and the ratchet baselines. |
-| `check-dependency-parity.sh` | Fails when the venv and container dependency versions diverge. |
-| `check-schema-drift.py` | Compares the live database schema with the SQLAlchemy models. |
+| `test/run-integration-tests.sh` | The pre-merge gate: unit/API suite, FIPS pass, integration and gpu markers, schema drift, dependency parity and more, against the live stack. |
+| `test/run-dev-tests.sh` | Chained dev-cycle runner (backend gate, e2e, frontend) with one report; manages test overlays. |
+| `test/run-backend-tests.sh` | Runs the backend suite once and keeps the artifacts; `--summary` only re-reports the last run (no tests run). |
+| `test/run-diarization-gpu-tests.sh` | Runs the engine's real-GPU diarization tests (`real_device`, `models_cuda`, `models_cpu`) on one idle card; `--smoke` and `--parity` add the running-stack checks. |
+| `test/run-mutation-tests.sh` | Opt-in mutation testing of the security-critical modules; `--check-baseline` reads results. |
+| `test/test-matrix.sh` | Dispatcher for the full local deployment-mode test matrix. |
+| `guards/validate-deployments.sh` | Checks that every documented deployment permutation yields a valid compose config. |
+| `test/e2e/run-e2e.sh`, `test/e2e/run-e2e-smoke.sh`, `test/e2e/update-visual-baselines.sh` | Playwright e2e suite, a smoke subset, and the supported way to refresh visual baselines. See `backend/tests/e2e/README.md`. |
+| `dev/frontend-check.sh` | Frontend gate (eslint, i18n parity, svelte-check, vitest, test auditors, vite build). Also the pre-commit hook. |
+| `dev/safe-precommit.sh`, `dev/safe-precommit-selftest.sh` | Concurrency guard around `pre-commit`, and its self-test. |
+| `guards/mypy-hook-negative-control.sh`, `guards/mypy_negative_control_fixture.py.txt` | Proves the mypy pre-commit hook catches deliberately mistyped code. |
+| `guards/audit-tests.py`, `test/analyze-test-timing.py` | Test-quality auditor and JUnit timing analyser. |
+| `guards/audit-route-coverage.py`, `guards/audit-error-disclosure.py`, `guards/audit-session-lifetime.py`, `guards/allowlists/session-lifetime-allowlist.txt` | Static audits: routes no test references, stored failure text on the wire, DB sessions held across slow work (and its allowlist). |
+| `test/triage-mutants.py`, `test/mutation-verify-apply.py`, `test/mutation-baselines.tsv` | Mutation-testing helpers and the ratchet baselines. |
+| `guards/check-dependency-parity.sh` | Fails when the venv and container dependency versions diverge. |
+| `guards/check-schema-drift.py` | Compares the live database schema with the SQLAlchemy models. |
 | `guards/check_naming_leaks.py` | Refuses private identifiers, `user@<private IP>` and vendor names in tracked files. |
-| `check-architecture-diagram-drift.py` | Fails when a rendered architecture diagram no longer matches its spec. |
-| `verify_vendored.py` | Verifies or generates `MANIFEST.json` for a vendored copy of repo documents. |
-| `update-a11y-baseline.py` | Prints paste-ready lines for `backend/tests/e2e/a11y-allowlist.txt`. |
-| `dev-test-auth-config.py` | Reads/writes one boolean `auth_config` row for `run-dev-tests.sh`. |
-| `testrun-registry.sh`, `lib/test-data-sweep.sh`, `lib/test_artifact_sweep.py`, `lib/dev-test-overlays.sh`, `lib/compose-project.sh` | Shared helpers sourced by the runners above (liveness registry, end-of-run sweep, overlay orchestration). |
-| `tests/test-publish-platforms.sh`, `tests/test-scan-not-a-pass.sh`, `tests/test-verify-apply-mutant.sh` | Offline tests for the publish-platform table, the scan exit codes and the mutant-apply helper (the first two are pre-commit hooks). |
-| `lite-smoke.sh`, `gpu-scale-smoke.sh` | Smoke checks for `--lite`/`--cpu` and `--gpu-scale` deployments. |
-| `test-watch-e2e.sh`, `setup-watch-source-test-data.sh` | Watch-source end-to-end test and its test-data seeder (needs `--with-watch`). |
-| `pki/setup-test-pki.sh`, `pki/generate-test-env.sh`, `pki/test-pki-auth.sh`, `pki/run-pki-e2e-leg.sh`, `pki/nginx-pki-dev.conf` | Test PKI generation, env/overlay generation, curl smoke test, the e2e matrix leg, and the dev nginx config. |
-| `mock-llm-server.py`, `mock-asr-server.py` | OpenAI-compatible and Gladia-style mock servers. Start them through `./opentr.sh start dev --with-mock-llm` / `--with-mock-asr`, never by hand. |
-| `seed-fresh-deployment.sh` | Uploads a few small media files into a fresh deployment; idempotent per file. |
+| `guards/check-architecture-diagram-drift.py` | Fails when a rendered architecture diagram no longer matches its spec. |
+| `guards/verify_vendored.py` | Verifies or generates `MANIFEST.json` for a vendored copy of repo documents. |
+| `dev/update-a11y-baseline.py` | Prints paste-ready lines for `backend/tests/e2e/a11y-allowlist.txt`. |
+| `test/dev-test-auth-config.py` | Reads/writes one boolean `auth_config` row for `test/run-dev-tests.sh`. |
+| `test/testrun-registry.sh`, `lib/test-data-sweep.sh`, `lib/test_artifact_sweep.py`, `lib/dev-test-overlays.sh`, `lib/compose-project.sh` | Shared helpers sourced by the runners above (liveness registry, end-of-run sweep, overlay orchestration). |
+| `test/selftests/test-publish-platforms.sh`, `test/selftests/test-scan-not-a-pass.sh`, `test/selftests/test-verify-apply-mutant.sh` | Offline tests for the publish-platform table, the scan exit codes and the mutant-apply helper (the first two are pre-commit hooks). |
+| `test/lite-smoke.sh`, `test/gpu-scale-smoke.sh` | Smoke checks for `--lite`/`--cpu` and `--gpu-scale` deployments. |
+| `test/test-watch-e2e.sh`, `test/setup-watch-source-test-data.sh` | Watch-source end-to-end test and its test-data seeder (needs `--with-watch`). |
+| `ops/pki/setup-test-pki.sh`, `ops/pki/generate-test-env.sh`, `ops/pki/test-pki-auth.sh`, `ops/pki/run-pki-e2e-leg.sh`, `ops/pki/nginx-pki-dev.conf` | Test PKI generation, env/overlay generation, curl smoke test, the e2e matrix leg, and the dev nginx config. |
+| `test/mock-llm-server.py`, `test/mock-asr-server.py` | OpenAI-compatible and Gladia-style mock servers. Start them through `./opentr.sh start dev --with-mock-llm` / `--with-mock-asr`, never by hand. |
+| `dev/seed-fresh-deployment.sh` | Uploads a few small media files into a fresh deployment; idempotent per file. |
 
 ### Release and publishing
 
 | Script | Purpose |
 |--------|---------|
-| `release.sh`, `release/NN-*.sh`, `release/*.yaml|py|sh` | The release pipeline and its stage scripts, criteria and helpers. The only supported way to cut a release. |
+| `release/release.sh`, `release/NN-*.sh`, `release/*.yaml|py|sh` | The release pipeline and its stage scripts, criteria and helpers. The only supported way to cut a release. |
 | `release-tests/` | Fresh-install, upgrade and lite-mode rehearsals; see `release-tests/README.md`. |
-| `verify-install-paths.sh` | Proves the checked-out installer can install and update every published release. |
-| `security-scan.sh`, `generate-sbom-report.py`, `push-security-reports.sh` | Image scanning (per leg), SBOM report, and publishing the reports. |
+| `guards/verify-install-paths.sh` | Proves the checked-out installer can install and update every published release. |
+| `scripts/security/security-scan.sh`, `scripts/security/generate-sbom-report.py`, `scripts/security/push-security-reports.sh` | Image scanning (per leg), SBOM report, and publishing the reports. |
 | `lib/manifest_platform_check.py`, `lib/sbom_license.py`, `lib/release_notes_body.py` | Helpers used by the publish/scan stages. |
-| `generate-openapi.py`, `generate-platform-access-matrix.py`, `generate-pipeline-docs.py`, `generate-roadmap.py`, `generate-architecture-diagrams.sh` | Generated artifacts: OpenAPI snapshot, platform access matrix and pipeline docs (each `--write`/`--check`), roadmap data (`--check`, needs an authenticated `gh`), and architecture diagrams. |
-| `build-windows-installer.sh`, `offline-common.sh` | Windows installer builder and the shared functions it shares with `build-offline-package.sh`. |
+| `build/generate-openapi.py`, `build/generate-platform-access-matrix.py`, `build/generate-pipeline-docs.py`, `build/generate-roadmap.py`, `build/generate-architecture-diagrams.sh` | Generated artifacts: OpenAPI snapshot, platform access matrix and pipeline docs (each `--write`/`--check`), roadmap data (`--check`, needs an authenticated `gh`), and architecture diagrams. |
+| `build/build-windows-installer.sh`, `lib/offline-common.sh` | Windows installer builder and the shared functions it shares with `build/build-offline-package.sh`. |
 
 ### Operations and data protection
 
 | Script | Purpose |
 |--------|---------|
-| `speaker-profiles-backup.sh` | `backup`, `restore`, `list` of speaker profiles (PostgreSQL + OpenSearch). |
-| `voiceprint-backup.py` | Export / import / verify the OpenSearch voiceprint indices (used by `./opentr.sh backup`/`restore`). |
-| `fix-shared-volume-perms.sh` | Repairs ownership of the pipeline's shared named volumes; idempotent. |
-| `generate-ssl-cert.sh` | Local CA and server certificate for HTTPS access (needed for browser microphone recording). |
-| `download-password-blocklist.sh` | Builds the breached-password list under `<model_cache_dir>/password-blocklist/`. |
-| `bulk-processing-cheatsheet.sh` | Cheatsheet of commands for monitoring large batch imports. |
-| `gpu-device-order-probe.py` | Prints the CUDA ordinal to physical card mapping without touching a GPU. |
-| `inject-eval-corpus.sh`, `fetch-rag-eval-data.sh`, `reindex_eval_corpus.py`, `verify-eval-corpus-settled.py`, `rag-eval-manifests/` | RAG evaluation corpus fetch, injection (no ASR), reindex and settle-wait, with corpus manifests. |
+| `ops/speaker-profiles-backup.sh` | `backup`, `restore`, `list` of speaker profiles (PostgreSQL + OpenSearch). |
+| `ops/voiceprint-backup.py` | Export / import / verify the OpenSearch voiceprint indices (used by `./opentr.sh backup`/`restore`). |
+| `ops/fix-shared-volume-perms.sh` | Repairs ownership of the pipeline's shared named volumes; idempotent. |
+| `ops/generate-ssl-cert.sh` | Local CA and server certificate for HTTPS access (needed for browser microphone recording). |
+| `ops/download-password-blocklist.sh` | Builds the breached-password list under `<model_cache_dir>/password-blocklist/`. |
+| `dev/bulk-processing-cheatsheet.sh` | Cheatsheet of commands for monitoring large batch imports. |
+| `scripts/engine/gpu-device-order-probe.py` | Prints the CUDA ordinal to physical card mapping without touching a GPU. |
+| `bench/inject-eval-corpus.sh`, `bench/fetch-rag-eval-data.sh`, `bench/reindex_eval_corpus.py`, `bench/verify-eval-corpus-settled.py`, `rag-eval-manifests/` | RAG evaluation corpus fetch, injection (no ASR), reindex and settle-wait, with corpus manifests. |
 | `lib/env_reader.py` | python-dotenv `.env` reader shared by the shell scripts. Dev/CI only; not shipped in the install manifest. |
 
 ### Public-deployment checks
@@ -964,20 +981,20 @@ link-local or this host's own addresses on the stack's ports (5173-5190, 80, 443
 
 | Script | Purpose |
 |--------|---------|
-| `check-public-headers.py <url>` | Stdlib check of status codes, HSTS, CSP, frame/referrer/permissions headers, cookie flags, TLS floor (a TLS 1.1 handshake must fail) and certificate expiry. Exit 0 pass, 1 findings, 2 unreachable or unusable. Cookie flags are only verified when a response sets a cookie; it says so (`UNVERIFIED`). |
-| `public-smoke.sh <url>` | Runs the header check, then the anonymous session/401 probes, a login rate-limit probe with a NONEXISTENT account (leaves failed-login audit events and exhausts the limiter for this client address), and the API-docs exposure check. |
-| `zap-baseline.sh <url> <out-dir>` | OWASP ZAP baseline (passive) in the official Docker image on the host network, with `security/zap/rules.tsv`. Reports go to a fresh `<out-dir>/zap.XXXXXX`. Needs the owner's yes for any run. |
+| `scripts/security/check-public-headers.py <url>` | Stdlib check of status codes, HSTS, CSP, frame/referrer/permissions headers, cookie flags, TLS floor (a TLS 1.1 handshake must fail) and certificate expiry. Exit 0 pass, 1 findings, 2 unreachable or unusable. Cookie flags are only verified when a response sets a cookie; it says so (`UNVERIFIED`). |
+| `scripts/security/public-smoke.sh <url>` | Runs the header check, then the anonymous session/401 probes, a login rate-limit probe with a NONEXISTENT account (leaves failed-login audit events and exhausts the limiter for this client address), and the API-docs exposure check. |
+| `scripts/security/zap-baseline.sh <url> <out-dir>` | OWASP ZAP baseline (passive) in the official Docker image on the host network, with `security/zap/rules.tsv`. Reports go to a fresh `<out-dir>/zap.XXXXXX`. Needs the owner's yes for any run. |
 | `lib/target_guard.py`, `lib/refuse_live_stack.sh` | The shared live-stack refusal used by the two shell scripts above. |
 
 ### Benchmarks, probes and experiments
 
-Mostly accreted one-off experiments; `run_benchmark.py` (via `./opentr.sh bench`) is the maintained
+Mostly accreted one-off experiments; `bench/run_benchmark.py` (via `./opentr.sh bench`) is the maintained
 orchestrator. They upload files to the live stack and generally do not delete them.
 
 | Script | Purpose |
 |--------|---------|
-| `run_benchmark.py`, `collate_benchmark.py`, `compare_baseline.py` | Engine-optimization benchmark orchestrator, master-table collation, and the upload-speed A/B comparison. `run_benchmark.py` runs `docker compose down -v` on project `otbench` only (its legacy `transcribe-app` cleanup was removed). |
-| `benchmark_e2e.py`, `benchmark_parallel.py`, `benchmark_concurrency_sweep.sh`, `benchmark_concurrent_uploads.py`, `benchmark_upload_baseline.py`, `benchmark_projection.py` | Pipeline, parallelism, concurrency and upload benchmarks. |
-| `benchmark_rag.py`, `benchmark_router.py`, `probe_chat_rag.py`, `judge_chat_answers.py`, `compare_probe_arms.py`, `rag_corpus_agreement.py`, `overview_content_oracle.py`, `build_probe_question_set.py`, `measure_embedding_window.py`, `verify-embedding-models.py` | RAG retrieval and chat-quality evaluation tooling. |
-| `bench-transcript-document.py` | Times DOCX/PDF transcript rendering on a synthetic recording (manual only). |
-| `soak_seed_audio.py` | Seeds `benchmark/test_audio/` with a tier-distributed subset of production audio. |
+| `bench/run_benchmark.py`, `bench/collate_benchmark.py`, `bench/compare_baseline.py` | Engine-optimization benchmark orchestrator, master-table collation, and the upload-speed A/B comparison. `bench/run_benchmark.py` runs `docker compose down -v` on project `otbench` only (its legacy `transcribe-app` cleanup was removed). |
+| `bench/benchmark_e2e.py`, `bench/benchmark_parallel.py`, `bench/benchmark_concurrency_sweep.sh`, `bench/benchmark_concurrent_uploads.py`, `bench/benchmark_upload_baseline.py`, `bench/benchmark_projection.py` | Pipeline, parallelism, concurrency and upload benchmarks. |
+| `bench/benchmark_rag.py`, `bench/benchmark_router.py`, `bench/probe_chat_rag.py`, `bench/judge_chat_answers.py`, `bench/compare_probe_arms.py`, `bench/rag_corpus_agreement.py`, `bench/overview_content_oracle.py`, `bench/build_probe_question_set.py`, `bench/measure_embedding_window.py`, `guards/verify-embedding-models.py` | RAG retrieval and chat-quality evaluation tooling. |
+| `bench/bench-transcript-document.py` | Times DOCX/PDF transcript rendering on a synthetic recording (manual only). |
+| `bench/soak_seed_audio.py` | Seeds `benchmark/test_audio/` with a tier-distributed subset of production audio. |

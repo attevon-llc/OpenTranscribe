@@ -17,3 +17,4 @@ type_ignore.txt
 vulture.txt
 broad_except.txt
 vulture_whitelist_stale.txt
+layout_scripts.txt

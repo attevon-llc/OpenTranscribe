@@ -84,6 +84,7 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.search.chunk_index_topology import all_alias
 
@@ -540,7 +541,9 @@ def run_tenant_backfill() -> dict[str, int]:
     return summary
 
 
-@celery_app.task(name="tenant_backfill_organization_id", priority=CPUPriority.MAINTENANCE)
+@celery_app.task(
+    name="tenant_backfill_organization_id", base=OneShotTask, priority=CPUPriority.MAINTENANCE
+)
 def backfill_organization_id_task() -> dict[str, int]:
     """Celery entrypoint for the one-off org_id backfill (see module runbook)."""
     return run_tenant_backfill()

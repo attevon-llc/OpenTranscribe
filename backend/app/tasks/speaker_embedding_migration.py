@@ -17,6 +17,7 @@ import numpy as np
 from app.core.celery import celery_app
 from app.core.embedding_models import get_speaker_index
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.opensearch_service import get_opensearch_client
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
@@ -259,7 +260,12 @@ def _normalize_index(
                 client.clear_scroll(scroll_id=scroll_id)
 
 
-@celery_app.task(name="migration.normalize_embeddings", bind=True, priority=CPUPriority.ADMIN_BATCH)
+@celery_app.task(
+    name="migration.normalize_embeddings",
+    base=OneShotTask,
+    bind=True,
+    priority=CPUPriority.ADMIN_BATCH,
+)
 def normalize_speaker_embeddings_task(
     self: Any, batch_size: int = SCROLL_BATCH_SIZE
 ) -> dict[str, Any]:

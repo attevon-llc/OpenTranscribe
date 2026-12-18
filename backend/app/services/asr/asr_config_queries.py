@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.user_asr_settings import UserASRSettings
 from app.services.access.tenant_sharing import owner_in_tenant
+from app.services.access.tenant_sharing import shared_usable_by
 from app.services.access.tenant_sharing import shared_visible_in_tenant
 
 
@@ -105,6 +106,34 @@ def find_asr_config_by_uuid(
     else:
         query = query.filter(UserASRSettings.user_id == user_id)
     return query.first()
+
+
+def find_usable_asr_config_by_id(
+    db: Session, config_id: int, user_id: int
+) -> UserASRSettings | None:
+    """The configuration with this id, if the user owns it or shares a tenant with its owner."""
+    return (
+        db.query(UserASRSettings)
+        .filter(
+            UserASRSettings.id == config_id,
+            shared_usable_by(UserASRSettings.user_id, UserASRSettings.is_shared, user_id),
+        )
+        .first()
+    )
+
+
+def find_usable_asr_config_by_uuid(
+    db: Session, config_uuid: UUID, user_id: int
+) -> UserASRSettings | None:
+    """As :func:`find_usable_asr_config_by_id`, addressed by public UUID."""
+    return (
+        db.query(UserASRSettings)
+        .filter(
+            UserASRSettings.uuid == config_uuid,
+            shared_usable_by(UserASRSettings.user_id, UserASRSettings.is_shared, user_id),
+        )
+        .first()
+    )
 
 
 def find_own_asr_config_by_name(

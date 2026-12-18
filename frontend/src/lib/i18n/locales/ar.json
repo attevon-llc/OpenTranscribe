@@ -1444,6 +1444,8 @@
   "filter.duration11to30": "من 11 إلى 30 دقيقة",
   "filter.duration31to60": "من 31 إلى 60 دقيقة",
   "filter.duration60plus": "أكثر من 60 دقيقة",
+  "filter.durationMin": "الحد الأدنى للمدة",
+  "filter.durationMax": "الحد الأقصى للمدة",
   "filter.processingStatus": "حالة المعالجة",
   "filter.ownership": "الملكية",
   "filter.allFiles": "جميع الملفات",

@@ -629,6 +629,8 @@
   "filter.duration11to30": "11–30 min",
   "filter.duration31to60": "31–60 min",
   "filter.duration60plus": "60+ min",
+  "filter.durationMin": "Duración mínima",
+  "filter.durationMax": "Duración máxima",
   "filter.fileType": "Tipo de Archivo",
   "filter.fileTypeTooltip": "Filtrar archivos por tipo: solo archivos {{type}}. Clic para alternar selección.",
   "filter.fromDateTooltip": "Filtrar archivos subidos en o después de esta fecha",

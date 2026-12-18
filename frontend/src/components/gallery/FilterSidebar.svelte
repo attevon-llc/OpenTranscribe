@@ -805,6 +805,7 @@
           range
           pushy
           reversed={getLanguageDirection($locale) === 'rtl'}
+          ariaLabels={[$t('filter.durationMin'), $t('filter.durationMax')]}
           on:change={handleDurationSliderChange}
         />
       </div>

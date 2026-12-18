@@ -629,6 +629,8 @@
   "filter.duration11to30": "11 à 30 min",
   "filter.duration31to60": "31 à 60 min",
   "filter.duration60plus": "60 min et plus",
+  "filter.durationMin": "Durée minimale",
+  "filter.durationMax": "Durée maximale",
   "filter.fileType": "Type de fichier",
   "filter.fileTypeTooltip": "Filtrer les fichiers par type: fichiers {{type}} uniquement. Cliquez pour basculer.",
   "filter.fromDateTooltip": "Filtrer les fichiers téléversés à partir de cette date",

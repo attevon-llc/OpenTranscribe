@@ -391,6 +391,16 @@ describe('FilterSidebar — roster truncation is signalled (#743b)', () => {
  * The `at-bound → null` collapse is correct and is left alone; what is fixed
  * is ever showing a control whose bounds are made up.
  */
+describe('FilterSidebar — duration slider handle names', () => {
+  // axe `aria-input-field-name`: each handle is a role="slider" and needs its own name
+  // (WCAG 2.2 SC 4.1.2; the APG multi-thumb slider pattern labels each thumb).
+  it('names the minimum and the maximum handle, in handle order', async () => {
+    render(FilterSidebarTestHost);
+    await waitFor(() => expect(sliderMounts.length).toBeGreaterThan(0));
+    expect(sliderProps(0).ariaLabels).toEqual(['filter.durationMin', 'filter.durationMax']);
+  });
+});
+
 describe('FilterSidebar — duration slider direction (UI-pass R5)', () => {
   it.each([
     ['en', false],

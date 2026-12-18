@@ -1392,6 +1392,8 @@
   "filter.duration11to30": "11〜30分",
   "filter.duration31to60": "31〜60分",
   "filter.duration60plus": "60分以上",
+  "filter.durationMin": "最短の再生時間",
+  "filter.durationMax": "最長の再生時間",
   "filter.processingStatus": "処理状態",
   "filter.ownership": "所有権",
   "filter.allFiles": "すべてのファイル",

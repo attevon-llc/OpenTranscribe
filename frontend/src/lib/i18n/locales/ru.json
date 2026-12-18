@@ -1438,6 +1438,8 @@
   "filter.duration11to30": "11–30 мин",
   "filter.duration31to60": "31–60 мин",
   "filter.duration60plus": "60+ мин",
+  "filter.durationMin": "Минимальная длительность",
+  "filter.durationMax": "Максимальная длительность",
   "filter.processingStatus": "Состояние обработки",
   "filter.ownership": "Владелец",
   "filter.allFiles": "Все файлы",

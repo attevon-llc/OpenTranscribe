@@ -1400,6 +1400,8 @@
   "filter.duration11to30": "11–30 分钟",
   "filter.duration31to60": "31–60 分钟",
   "filter.duration60plus": "60+ 分钟",
+  "filter.durationMin": "最短时长",
+  "filter.durationMax": "最长时长",
   "filter.processingStatus": "处理状态",
   "filter.ownership": "所有权",
   "filter.allFiles": "所有文件",

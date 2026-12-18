@@ -1406,6 +1406,8 @@
   "filter.duration11to30": "11–30 min",
   "filter.duration31to60": "31–60 min",
   "filter.duration60plus": "60+ min",
+  "filter.durationMin": "Duração mínima",
+  "filter.durationMax": "Duração máxima",
   "filter.processingStatus": "Status de Processamento",
   "filter.ownership": "Propriedade",
   "filter.allFiles": "Todos os Arquivos",

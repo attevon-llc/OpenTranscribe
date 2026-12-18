@@ -1,5 +1,4 @@
 <script lang="ts">
-  import FormField from '$components/ui/FormField.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { onMount, onDestroy, tick } from 'svelte';
   import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
@@ -13,11 +12,12 @@
   import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';
   import { toastStore } from '$stores/toast';
   import { listLegalDocuments } from '$lib/api/legal';
-  import type { RecordingSettings } from '$lib/api/userSettings';
 
   // Sections are lazy (LazySection + sectionLoaders): only the pieces the modal itself needs
   // are imported statically.
   import SettingsModalFrame from '$components/settings/SettingsModalFrame.svelte';
+  import SettingsSectionShell from '$components/settings/modal/SettingsSectionShell.svelte';
+  import RecordingSettingsPanel from '$components/settings/modal/RecordingSettingsPanel.svelte';
   import LazySection from '$components/settings/LazySection.svelte';
   import {
     sectionLoaders,
@@ -55,7 +55,7 @@
     flashSettingControl as flashControl,
   } from '$lib/settings/settingsSearch';
   import { buildSectionAccess } from '$lib/settings/sectionCapabilities';
-  import { loadRecording, saveRecording, resetRecording } from '$lib/settings/recordingSettings';
+  import { createRecordingForm } from '$lib/settings/recordingForm';
   import {
     countPendingApprovals,
     countSupportRequests,
@@ -125,11 +125,7 @@
   const lockReason = (section: SettingsSection): string => lockReasonFor(section, $t);
 
   // Recording settings section
-  let maxRecordingDuration = 120;
-  let recordingQuality: 'standard' | 'high' | 'maximum' = 'high';
-  let autoStopEnabled = true;
-  let recordingSettingsChanged = false;
-  let recordingSettingsLoading = false;
+  const recordingForm = createRecordingForm();
 
   // Admin Users section
   let users: AdminUserRow[] = [];
@@ -281,7 +277,7 @@
 
   // Reactive recording settings change detection
   $: {
-    settingsModalStore.setDirty('recording', recordingSettingsChanged);
+    settingsModalStore.setDirty('recording', $recordingForm.changed);
   }
 
   let legalAvailable = false;
@@ -298,7 +294,7 @@
       .catch(() => (hasTakedowns = false));
 
     // Load recording settings
-    void loadRecordingSettings();
+    void recordingForm.load();
 
     // Section data and the admin badge count are NOT loaded here: this component mounts already
     // open (the layout imports it on demand), so the "just opened" block below runs on init and
@@ -420,7 +416,7 @@
     // the modal closes and re-initializes from authStore on its next mount.
 
     // Reset recording settings
-    void loadRecordingSettings();
+    void recordingForm.load();
 
     // Clear all dirty states
     settingsModalStore.clearAllDirty();
@@ -446,47 +442,6 @@
       void loadAdminUsers();
     }
     // The Recovery tab of file-status self-loads on its panel's mount.
-  }
-
-  // Recording settings functions
-  async function loadRecordingSettings() {
-    recordingSettingsLoading = true;
-    const settings = await loadRecording($t);
-    if (settings) {
-      maxRecordingDuration = settings.max_recording_duration;
-      recordingQuality = settings.recording_quality;
-      autoStopEnabled = settings.auto_stop_enabled;
-      recordingSettingsChanged = false;
-    }
-    recordingSettingsLoading = false;
-  }
-
-  function handleRecordingSettingsChange() {
-    recordingSettingsChanged = true;
-    settingsModalStore.setDirty('recording', true);
-  }
-
-  async function saveRecordingSettings() {
-    recordingSettingsLoading = true;
-    const settings: RecordingSettings = {
-      max_recording_duration: maxRecordingDuration,
-      recording_quality: recordingQuality,
-      auto_stop_enabled: autoStopEnabled,
-    };
-    if (await saveRecording(settings, $t)) {
-      recordingSettingsChanged = false;
-      settingsModalStore.clearDirty('recording');
-    }
-    recordingSettingsLoading = false;
-  }
-
-  async function resetRecordingSettings() {
-    recordingSettingsLoading = true;
-    if (await resetRecording($t, loadRecordingSettings)) {
-      recordingSettingsChanged = false;
-      settingsModalStore.clearDirty('recording');
-    }
-    recordingSettingsLoading = false;
   }
 
   // Admin functions. The user table's search is answered by the server; the newest answer wins.
@@ -718,7 +673,7 @@
       <!-- A deep link (or a demotion mid-session) can land on a section this
            user may not open. Say so explicitly — the old behaviour was to
            render nothing, which looked like a broken blank pane. -->
-      <div class="content-section">
+      <SettingsSectionShell>
         <EmptyState
           icon="lock"
           title={activeSectionRequires === 'super_admin'
@@ -728,7 +683,7 @@
             ? $t('settings.permission.superAdminMessage')
             : $t('settings.permission.adminMessage')}
         />
-      </div>
+      </SettingsSectionShell>
     {:else}
       <!-- Every section's heading renders at once; its panel loads on first use (LazySection),
          so a section's chunk is only fetched when somebody opens it. -->
@@ -742,127 +697,62 @@
 
       <!-- Recording Settings Section -->
       {#if activeSection === 'recording'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.recording.title')}</h3>
-          <p class="section-description">{$t('settings.recording.description')}</p>
-
-          <form on:submit|preventDefault={saveRecordingSettings} class="settings-form">
-            <FormField
-              id="maxRecordingDuration"
-              label={$t('settings.recording.maxDuration')}
-              hint={$t('settings.recording.durationRange')}
-              let:describedby
-            >
-              <input
-                type="number"
-                id="maxRecordingDuration"
-                aria-describedby={describedby}
-                class="form-control"
-                bind:value={maxRecordingDuration}
-                on:input={handleRecordingSettingsChange}
-                min="15"
-                max="480"
-                required
-              />
-            </FormField>
-
-            <FormField
-              id="recordingQuality"
-              label={$t('settings.recording.quality')}
-              hint={$t('settings.recording.qualityHelp')}
-              let:describedby
-            >
-              <select
-                id="recordingQuality"
-                aria-describedby={describedby}
-                class="form-control"
-                bind:value={recordingQuality}
-                on:change={handleRecordingSettingsChange}
-              >
-                <option value="standard">{$t('settings.recording.qualityStandard')}</option>
-                <option value="high">{$t('settings.recording.qualityHigh')}</option>
-                <option value="maximum">{$t('settings.recording.qualityMaximum')}</option>
-              </select>
-            </FormField>
-
-            <div class="form-field">
-              <label class="checkbox-label">
-                <input
-                  type="checkbox"
-                  bind:checked={autoStopEnabled}
-                  on:change={handleRecordingSettingsChange}
-                />
-                <span>{$t('settings.recording.autoStop')}</span>
-              </label>
-              <small class="form-text">{$t('settings.recording.autoStopHelp')}</small>
-            </div>
-
-            <div class="form-actions">
-              <button
-                type="button"
-                class="btn btn-secondary"
-                on:click={resetRecordingSettings}
-                disabled={recordingSettingsLoading}
-              >
-                {$t('common.resetToDefaults')}
-              </button>
-
-              <button
-                type="submit"
-                class="btn btn-primary"
-                disabled={!recordingSettingsChanged || recordingSettingsLoading}
-              >
-                {recordingSettingsLoading ? $t('common.saving') : $t('common.saveSettings')}
-              </button>
-            </div>
-          </form>
-        </div>
+        <SettingsSectionShell
+          title={$t('settings.recording.title')}
+          description={$t('settings.recording.description')}
+        >
+          <RecordingSettingsPanel form={recordingForm} />
+        </SettingsSectionShell>
       {/if}
 
       <!-- Audio Extraction Settings Section -->
       {#if activeSection === 'audio-extraction'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.audioExtraction.title')}</h3>
-          <p class="section-description">{$t('settings.audioExtraction.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.audioExtraction.title')}
+          description={$t('settings.audioExtraction.description')}
+        >
           <LazySection load={sectionLoaders.audioExtraction} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Processing pipeline: read-only view of how the next recording is processed. Mounted
          only while open, so every visit reads the current plan. -->
       {#if activeSection === 'processing-pipeline'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.pipeline.title')}</h3>
-          <p class="section-description">{$t('settings.pipeline.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.pipeline.title')}
+          description={$t('settings.pipeline.description')}
+        >
           <LazySection load={sectionLoaders.pipeline} let:Component>
             <Component on:navigate={(e: CustomEvent<SettingsSection>) => switchSection(e.detail)} />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Transcription: language, provider and model, vocabulary, accuracy (tabs).
          asr-provider and custom-vocabulary are kept as ids and open their tab. -->
       {#if sidebarRowFor(activeSection) === 'transcription'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.transcription.title')}</h3>
-          <p class="section-description">{$t('settings.transcription.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.transcription.title')}
+          description={$t('settings.transcription.description')}
+        >
           <LazySection load={sectionLoaders.transcription} let:Component>
             <Component
               {...transcriptionAccess}
               initialTab={transcriptionTabFor(activeSection) ?? 'tx-language'}
             />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Speaker Identification: detection, voice attributes, engine, maintenance (tabs).
          speaker-attributes and engine-settings are kept as ids and open their tab. -->
       {#if sidebarRowFor(activeSection) === 'speaker-identification'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.speakerIdentification.title')}</h3>
-          <p class="section-description">{$t('settings.speakerIdentification.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.speakerIdentification.title')}
+          description={$t('settings.speakerIdentification.description')}
+        >
           <LazySection load={sectionLoaders.speakerIdentification} let:Component>
             <Component
               {...speakerIdAccess}
@@ -871,114 +761,119 @@
               on:navigate={(e: CustomEvent<SettingsSection>) => switchSection(e.detail)}
             />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Organization Context Section -->
       {#if activeSection === 'organization-context'}
-        <div class="content-section">
-          <div class="section-title-row">
-            <h3 class="section-title">{$t('settings.orgContext.title')}</h3>
-            <InfoTip label={$t('settings.orgContext.howItWorks')}>
-              <strong>{$t('settings.orgContext.howItWorks')}</strong>
-              <ul>
-                <li>{$t('settings.orgContext.howItWorks1')}</li>
-                <li>{$t('settings.orgContext.howItWorks2')}</li>
-                <li>{$t('settings.orgContext.howItWorks3')}</li>
-                <li>{$t('settings.orgContext.howItWorks4')}</li>
-              </ul>
-            </InfoTip>
-          </div>
-          <p class="section-description">{$t('settings.orgContext.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.orgContext.title')}
+          description={$t('settings.orgContext.description')}
+        >
+          <InfoTip slot="tip" label={$t('settings.orgContext.howItWorks')}>
+            <strong>{$t('settings.orgContext.howItWorks')}</strong>
+            <ul>
+              <li>{$t('settings.orgContext.howItWorks1')}</li>
+              <li>{$t('settings.orgContext.howItWorks2')}</li>
+              <li>{$t('settings.orgContext.howItWorks3')}</li>
+              <li>{$t('settings.orgContext.howItWorks4')}</li>
+            </ul>
+          </InfoTip>
           <LazySection load={sectionLoaders.organizationContext} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Download Settings Section -->
       {#if activeSection === 'download'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.download.title')}</h3>
-          <p class="section-description">{$t('settings.download.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.download.title')}
+          description={$t('settings.download.description')}
+        >
           <LazySection load={sectionLoaders.download} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Media Sources Settings Section -->
       {#if activeSection === 'media-sources'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.mediaSources.title')}</h3>
-          <p class="section-description">{$t('settings.mediaSources.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.mediaSources.title')}
+          description={$t('settings.mediaSources.description')}
+        >
           <LazySection load={sectionLoaders.mediaSources} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Watch Sources Settings Section -->
       {#if sidebarRowFor(activeSection) === 'watch-sources'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.watchSources.title')}</h3>
-          <p class="section-description">{$t('settings.watchSources.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.watchSources.title')}
+          description={$t('settings.watchSources.description')}
+        >
           <LazySection load={sectionLoaders.watchSources} let:Component>
             <Component initialTab={watchSourcesTabFor(activeSection) ?? 'sources'} />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- AI Prompts Section -->
       {#if activeSection === 'ai-prompts'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.aiPrompts.title')}</h3>
-          <p class="section-description">{$t('settings.aiPrompts.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.aiPrompts.title')}
+          description={$t('settings.aiPrompts.description')}
+        >
           <LazySection load={sectionLoaders.prompts} let:Component>
             <Component onSettingsChange={onAISettingsChange} />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- LLM Provider Section -->
       {#if activeSection === 'llm-provider'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.llmProvider.title')}</h3>
-          <p class="section-description">{$t('settings.llmProvider.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.llmProvider.title')}
+          description={$t('settings.llmProvider.description')}
+        >
           <LazySection load={sectionLoaders.llm} let:Component>
             <Component onSettingsChange={onAISettingsChange} {isAdmin} />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- AI usage: tokens against the limits (issue #790) -->
       {#if activeSection === 'llm-usage'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.llmUsage.title')}</h3>
-          <p class="section-description">{$t('settings.llmUsage.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.llmUsage.title')}
+          description={$t('settings.llmUsage.description')}
+        >
           <LazySection load={sectionLoaders.llmUsage} let:Component>
             <Component {isAdmin} />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Auto-Labeling Section -->
       {#if activeSection === 'auto-labeling'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('autoLabel.title')}</h3>
-          <p class="section-description">{$t('autoLabel.description')}</p>
+        <SettingsSectionShell
+          title={$t('autoLabel.title')}
+          description={$t('autoLabel.description')}
+        >
           <LazySection load={sectionLoaders.autoLabel} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Privacy & Redaction: per-user preference tab + admin policy tab.
          'redaction-policy' is kept as a section id (settings search, deep links)
          and opens the policy tab of this same panel. -->
       {#if activeSection === 'content-redaction' || activeSection === 'redaction-policy'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.privacyRedaction.title')}</h3>
+        <SettingsSectionShell title={$t('settings.privacyRedaction.title')}>
           <LazySection load={sectionLoaders.privacyRedaction} let:Component>
             <Component
               {isAdmin}
@@ -988,7 +883,7 @@
               initialTab={activeSection === 'redaction-policy' ? 'policy' : 'personal'}
             />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Chat: per-user defaults + (admin) platform tuning, as tabs.
@@ -996,8 +891,7 @@
          existing deep link still resolve — it just opens the Advanced tab
          of the same panel instead of a second sidebar entry. -->
       {#if activeSection === 'chat' || activeSection === 'chat-admin'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('chat.settings.title')}</h3>
+        <SettingsSectionShell title={$t('chat.settings.title')}>
           <LazySection load={sectionLoaders.chat} let:Component>
             <Component
               {isAdmin}
@@ -1006,24 +900,25 @@
                 : 'chat-general'}
             />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Search & Indexing Section -->
       <!-- Groups Section -->
       {#if activeSection === 'groups'}
-        <div class="content-section">
+        <SettingsSectionShell>
           <LazySection load={sectionLoaders.groups} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Admin Users Section -->
       {#if activeSection === 'admin-users'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.users.title')}</h3>
-          <p class="section-description">{$t('settings.users.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.users.title')}
+          description={$t('settings.users.description')}
+        >
           {#if isSuperAdmin}
             <LazySection load={sectionLoaders.accountStatus} lines={2} let:Component>
               <Component />
@@ -1054,73 +949,69 @@
           <LazySection load={sectionLoaders.lockedAccounts} lines={2} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Quarantine / Takedown Review Queue Section (issue #576) -->
       {#if activeSection === 'quarantine'}
-        <div class="content-section">
+        <SettingsSectionShell>
           <LazySection load={sectionLoaders.quarantine} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Operator legal holds, no takedown (legal-hold plan §8.4); release lives here only -->
       {#if activeSection === 'platform-holds'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('holds.platform.title')}</h3>
+        <SettingsSectionShell title={$t('holds.platform.title')}>
           <LazySection load={sectionLoaders.legalHolds} let:Component>
             <Component scope="platform" />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Takedown notice records (issue #1254) -->
       {#if activeSection === 'takedown-notices'}
-        <div class="content-section">
+        <SettingsSectionShell>
           <LazySection load={sectionLoaders.takedownNotices} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       {#if activeSection === 'my-takedowns' && hasTakedowns}
-        <div class="content-section">
+        <SettingsSectionShell>
           <LazySection load={sectionLoaders.myTakedowns} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Support access requests (issue #1122): every user decides for their own workspace -->
       {#if activeSection === 'support-access-requests' && tenancyMulti}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.supportAccessRequests.title')}</h3>
+        <SettingsSectionShell title={$t('settings.supportAccessRequests.title')}>
           <LazySection load={sectionLoaders.supportApprovals} let:Component>
             <Component orgTab={supportOrgTab} on:countchange={loadSupportRequestCount} />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Support access (issue #1122): multi-tenant deployments only -->
       {#if activeSection === 'support-access' && tenancyMulti}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.supportAccess.title')}</h3>
+        <SettingsSectionShell title={$t('settings.supportAccess.title')}>
           <LazySection load={sectionLoaders.supportStaff} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Legal documents -->
       {#if activeSection === 'legal' && legalAvailable}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.legal.title')}</h3>
+        <SettingsSectionShell title={$t('settings.legal.title')}>
           <LazySection load={sectionLoaders.legal} let:Component>
             <Component {isAdmin} {isSuperAdmin} isOrgAdmin={$userStore?.org_role === 'org:admin'} />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- System Statistics Section -->
@@ -1141,8 +1032,7 @@
       <!-- File Status (condensed; the full page is /file-status) -->
       <!-- Tabs: Status (everyone) and Recovery (admins; the old admin-task-health id opens it). -->
       {#if sidebarRowFor(activeSection) === 'file-status'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.fileStatus.title')}</h3>
+        <SettingsSectionShell title={$t('settings.fileStatus.title')}>
           <LazySection load={sectionLoaders.fileStatusSection} let:Component>
             <Component
               {...statusAccess}
@@ -1150,15 +1040,16 @@
               on:requestConfirm={handleTaskHealthConfirm}
             />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Privacy & data rights: my data for everyone; policy, consent, retention and requests for
          administrators (tabs; 'privacy-policy' and 'privacy-requests' open their tab). -->
       {#if sidebarRowFor(activeSection) === 'privacy-data'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('privacyData.title')}</h3>
-          <p class="section-description">{$t('privacyData.description')}</p>
+        <SettingsSectionShell
+          title={$t('privacyData.title')}
+          description={$t('privacyData.description')}
+        >
           <LazySection load={sectionLoaders.privacyData} let:Component>
             <Component
               {isAdmin}
@@ -1166,109 +1057,97 @@
               initialTab={privacyDataTabFor(activeSection) ?? 'pd-mine'}
             />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Cloud edition — Billing (org admins only) -->
       {#if activeSection === 'billing' && orgAdminCapOn(capState, 'billing')}
-        <div class="content-section">
-          <h3 class="section-title">{$t('billing.title')}</h3>
-          <p class="section-description">{$t('billing.description')}</p>
+        <SettingsSectionShell title={$t('billing.title')} description={$t('billing.description')}>
           <LazySection load={sectionLoaders.billing} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Cloud edition — Usage Dashboard (org admins only) -->
       {#if activeSection === 'usage' && orgAdminCapOn(capState, 'usage_dashboard')}
-        <div class="content-section">
-          <h3 class="section-title">{$t('usage.title')}</h3>
-          <p class="section-description">{$t('usage.description')}</p>
+        <SettingsSectionShell title={$t('usage.title')} description={$t('usage.description')}>
           <LazySection load={sectionLoaders.usage} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Cloud edition — Team Management (org admins only) -->
       {#if activeSection === 'team' && orgAdminCapOn(capState, 'organizations')}
-        <div class="content-section">
-          <h3 class="section-title">{$t('team.title')}</h3>
-          <p class="section-description">{$t('team.description')}</p>
+        <SettingsSectionShell title={$t('team.title')} description={$t('team.description')}>
           <LazySection load={sectionLoaders.team} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Cloud edition — organization takedown queue (org admins only, issue #1253) -->
       {#if activeSection === 'org-takedown' && orgAdminCapOn(capState, 'org.takedown')}
-        <div class="content-section">
+        <SettingsSectionShell>
           <LazySection load={sectionLoaders.orgTakedown} let:Component>
             <Component scope="organization" />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Cloud edition — organization audit log (org admins only, issue #1277) -->
       {#if activeSection === 'org-audit-logs' && orgAdminCapOn(capState, 'org.audit_logs')}
-        <div class="content-section">
-          <h3 class="section-title">{$t('orgAudit.title')}</h3>
+        <SettingsSectionShell title={$t('orgAudit.title')}>
           <LazySection load={sectionLoaders.orgAuditLog} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Cloud edition — scheduled organization/member erasures (org admins only, issue #1105) -->
       {#if activeSection === 'org-erasures' && orgAdminCapOn(capState, 'organizations')}
-        <div class="content-section">
-          <h3 class="section-title">{$t('orgErasures.title')}</h3>
+        <SettingsSectionShell title={$t('orgErasures.title')}>
           <LazySection load={sectionLoaders.orgErasures} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Cloud edition — organization legal holds (org admins only, issue #1276) -->
       {#if activeSection === 'org-holds' && orgAdminCapOn(capState, 'org.legal_hold')}
-        <div class="content-section">
-          <h3 class="section-title">{$t('holds.title')}</h3>
+        <SettingsSectionShell title={$t('holds.title')}>
           <LazySection load={sectionLoaders.legalHolds} let:Component>
             <Component scope="organization" />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Cloud edition — organization consent overview and data subject requests (issue #1132) -->
       {#if activeSection === 'org-privacy-rights' && orgPrivacyOn(capState, $userStore?.org_role)}
-        <div class="content-section">
-          <h3 class="section-title">{$t('privacyData.title')}</h3>
+        <SettingsSectionShell title={$t('privacyData.title')}>
           <LazySection load={sectionLoaders.orgPrivacyRights} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Cloud edition — organization privacy policy (org admins only, issue #1280) -->
       {#if activeSection === 'org-privacy' && orgPrivacyOn(capState, $userStore?.org_role)}
-        <div class="content-section">
-          <h3 class="section-title">{$t('privacy.org.title')}</h3>
+        <SettingsSectionShell title={$t('privacy.org.title')}>
           <LazySection load={sectionLoaders.orgPrivacy} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Cloud edition — the organization's embedding model (org admins only, #978) -->
       {#if activeSection === 'org-search-model' && orgSearchModelOn(capState, $userStore?.org_role)}
-        <div class="content-section">
-          <h3 class="section-title">{$t('orgSearchModel.title')}</h3>
+        <SettingsSectionShell title={$t('orgSearchModel.title')}>
           <LazySection load={sectionLoaders.orgSearchModel} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Admin System Settings: removed (retry config moved to task health) -->
@@ -1277,35 +1156,38 @@
          embeddings (tabs). retention / backup / data-integrity / search-indexing /
          embedding-migration are kept as ids and open their tab. -->
       {#if sidebarRowFor(activeSection) === 'data-management'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.dataManagement.title')}</h3>
-          <p class="section-description">{$t('settings.dataManagement.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.dataManagement.title')}
+          description={$t('settings.dataManagement.description')}
+        >
           <LazySection load={sectionLoaders.dataManagement} let:Component>
             <Component {...dataAccess} initialTab={dataTabFor(activeSection) ?? 'data-retention'} />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Authentication Settings Section (Super Admin only) -->
       {#if activeSection === 'authentication'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.authentication.title')}</h3>
-          <p class="section-description">{$t('settings.authentication.description')}</p>
+        <SettingsSectionShell
+          title={$t('settings.authentication.title')}
+          description={$t('settings.authentication.description')}
+        >
           <LazySection load={sectionLoaders.authentication} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
 
       <!-- Audit Log Viewer (Super Admin only) -->
       {#if activeSection === 'audit-logs'}
-        <div class="content-section">
-          <h3 class="section-title">{$t('settings.auditLog.sectionTitle')}</h3>
-          <p class="section-description">{$t('settings.auditLog.sectionDescription')}</p>
+        <SettingsSectionShell
+          title={$t('settings.auditLog.sectionTitle')}
+          description={$t('settings.auditLog.sectionDescription')}
+        >
           <LazySection load={sectionLoaders.auditLog} let:Component>
             <Component />
           </LazySection>
-        </div>
+        </SettingsSectionShell>
       {/if}
     {/if}
   </SettingsModalFrame>
@@ -1483,151 +1365,10 @@
     min-height: 44px;
   }
 
-  .content-section {
-    max-width: 100%;
-  }
-
-  .section-title {
-    font-size: var(--settings-section-title-size);
-    font-weight: var(--font-weight-semibold);
-    line-height: var(--line-height-tight);
-    margin: 0 0 var(--space-1) 0;
-    color: var(--text-color);
-  }
-
-  .section-title-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin: 0 0 var(--space-1) 0;
-  }
-
-  .section-title-row .section-title {
-    margin: 0;
-  }
-
-  .section-description {
-    font-size: var(--settings-help-size);
-    color: var(--text-secondary);
-    margin: 0 0 var(--space-5) 0;
-  }
-
-  .settings-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-
-  .form-control {
-    padding: var(--space-2) var(--space-2-5);
-    font-size: var(--font-size-sm);
-  }
-
-  .form-control:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .form-text {
-    font-size: var(--settings-help-size);
-    color: var(--text-secondary);
-    margin-top: var(--space-0-5);
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-weight: normal;
-    font-size: var(--font-size-sm);
-  }
-
-  .checkbox-label input[type='checkbox'] {
-    cursor: pointer;
-  }
-
-  .form-actions {
-    display: flex;
-    gap: var(--space-3);
-    margin-top: var(--space-3);
-    justify-content: flex-end;
-  }
-
-  .btn {
-    padding: var(--space-2-5) var(--space-5);
-    border-radius: var(--radius-xl);
-    border: none;
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
-    cursor: pointer;
-    transition: all var(--duration-base) ease;
-  }
-
-  .btn-primary {
-    background-color: var(--primary-color);
-    color: var(--text-on-solid);
-    box-shadow: var(--shadow-primary);
-  }
-
-  .btn-primary:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    background-color: var(--primary-color);
-    transform: scale(1.02);
-    box-shadow: var(--shadow-primary-hover);
-  }
-
-  .btn-primary:active:not(:disabled) {
-    transform: scale(1);
-  }
-
-  .btn-secondary {
-    background-color: var(--surface-color);
-    color: var(--text-color);
-    border: 1px solid var(--border-color);
-  }
-
-  .btn-secondary:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .form-actions .btn-secondary {
-    margin-inline-end: auto;
-  }
-
-  .btn-secondary:hover:not(:disabled) {
-    background-color: var(--button-hover);
-    transform: scale(1.02);
-    box-shadow: var(--shadow-hover);
-  }
-
-  .btn-secondary:active:not(:disabled) {
-    transform: scale(1);
-  }
-
   /* Responsive Design */
   @media (max-width: 768px) {
     .mobile-section-nav {
       display: block;
-    }
-
-    .form-actions {
-      flex-direction: column-reverse;
-    }
-
-    .form-actions .btn {
-      width: 100%;
-      min-height: 44px;
-      text-align: center;
-    }
-
-    .form-actions .btn-secondary {
-      margin-inline-end: 0;
     }
   }
 </style>

@@ -205,3 +205,23 @@ def test_an_allowlist_reason_without_its_class_exits_2(tmp_path, monkeypatch, ca
     _allow(root, "a::Thing\t1\tit is fine\n")
     assert run(root) == 2
     assert "public-signature" in capsys.readouterr().err
+
+
+def test_a_use_from_a_module_of_the_packages_binary_counts(tmp_path, monkeypatch, capsys):
+    """``src/main.rs`` is another crate: its ``mod cli;`` is not library code."""
+    root = plant(tmp_path, monkeypatch, build_index(shared_used_by="crates/a/src/cli.rs"))
+    src = root / "engine/crates/a/src"
+    (src / "main.rs").write_text("mod cli;\nfn main() {}\n", encoding="utf-8")
+    assert run(root) == 1
+    assert "a::shared" not in capsys.readouterr().err
+    # The same file declared by the library too is library code: the use no longer counts.
+    (src / "lib.rs").write_text("mod cli;\n" + SRC_A, encoding="utf-8")
+    index = build_index(shared_used_by="crates/a/src/cli.rs")
+    for doc in index.documents:
+        if doc.relative_path == LIB_A:
+            for occ in doc.occurrences:
+                if occ.symbol_roles == 1:
+                    occ.range[0] += 1
+    (tmp_path / "index.scip").write_bytes(index.SerializeToString())
+    assert run(root) == 1
+    assert "a::shared" in capsys.readouterr().err

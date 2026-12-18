@@ -6,15 +6,17 @@ used even when no other crate calls it. This guard asks rust-analyzer for a SCIP
 ``engine/`` workspace and reads it: a ``pub`` item (fn, struct, enum, trait, type, const, static,
 union, also an inherent method) of a library target is **used** when a reference to it sits in a
 file outside that library's own ``src/`` (another crate, or the same package's ``tests/``,
-``examples/``, ``benches/``, ``src/bin/`` and ``src/main.rs``: narrowing the item would break
-those). Every other ``pub`` item is a finding: narrow it to ``pub(crate)`` (then ``dead_code``
+``examples/``, ``benches/``, ``src/bin/``, ``src/main.rs`` and the modules only ``src/main.rs``
+declares: narrowing the item would break those). Every other ``pub`` item is a finding: narrow it to ``pub(crate)`` (then ``dead_code``
 names the dead ones) or delete it.
 
 One kind of item stays ``pub`` with no outside reference: a type or trait that the signature of a
 used ``pub`` item names (a field, a variant, a parameter, a return type, a bound). Callers hold it
 by inference and never write its name, and rustc's ``private_interfaces`` / ``private_bounds``
 lints reject narrowing it. Those live in ``allowlists/rust_unused_pub.txt``, class
-``public-signature``, each with the item whose signature names it.
+``public-signature``, each with the item whose signature names it. Class ``lint-required`` is a
+``pub`` item a lint demands beside a used one (``is_empty`` beside a ``pub len``,
+``clippy::len_without_is_empty``).
 
 Tool: ``rust-analyzer scip`` from the pinned engine toolchain (``engine/rust-toolchain.toml``);
 the guard accepts only ``rust-analyzer`` ``PIN`` and exits 2 when it is missing or another
@@ -28,7 +30,7 @@ macros to index, so this is a push-stage guard; its build output goes to ``$CARG
 every cargo feature on, so a consumer behind a feature counts.
 
 Key: ``<crate>::<module path>[::<impl type>]::<item>`` with value 1, in
-``baselines/rust_unused_pub.txt`` (empty, on the ``ZERO`` list) and
+``baselines/rust_unused_pub.txt`` (what is left needs a ``cfg`` gate first) and
 ``allowlists/rust_unused_pub.txt``.
 
 Usage::
@@ -59,7 +61,7 @@ TIMEOUT_SECONDS = 1800
 _DEFINITION = 1  # scip SymbolRole.Definition
 _PROTO_DIR = _HERE.parent / 'vendor' / 'scip'
 #: Allowlist reason classes (see ``_baseline.load_allowlist``).
-ALLOW_CLASSES = ('public-signature',)
+ALLOW_CLASSES = ('public-signature', 'lint-required')
 
 #: Text before the item's name on its line, for a bare ``pub`` item.
 _PUB_PREFIX = re.compile(
@@ -148,13 +150,37 @@ def item_key(symbol: str) -> tuple[str, str] | None:
     return crate, '::'.join([crate, *names])
 
 
-def _lib_src(path: str) -> str | None:
-    """``crates/<dir>/src/`` when ``path`` is library code (not ``src/bin`` or ``main.rs``)."""
+_MOD_DECL = re.compile(r'^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;', re.MULTILINE)
+
+
+def binary_modules(engine: Path) -> frozenset[str]:
+    """Paths of the modules that belong to a package's binary, not to its library.
+
+    ``src/main.rs`` is its own crate: a ``mod x;`` it declares (``src/x.rs``, ``src/x/``) is
+    binary code unless ``src/lib.rs`` declares the same module. A use from there is a use from
+    another crate.
+    """
+    found: set[str] = set()
+    for main in sorted(engine.glob('crates/*/src/main.rs')):
+        src = main.parent
+        lib = src / 'lib.rs'
+        shared = set(_MOD_DECL.findall(lib.read_text(encoding='utf-8'))) if lib.is_file() else set()
+        prefix = src.relative_to(engine).as_posix()
+        for name in _MOD_DECL.findall(main.read_text(encoding='utf-8')):
+            if name not in shared:
+                found.update((f'{prefix}/{name}.rs', f'{prefix}/{name}/'))
+    return frozenset(found)
+
+
+def _lib_src(path: str, binary: frozenset[str] = frozenset()) -> str | None:
+    """``crates/<dir>/src/`` when ``path`` is library code (not ``src/bin``, ``main.rs`` or a binary module)."""
     match = re.match(r'^(crates/[^/]+/src/)(.*)$', path)
     if match is None:
         return None
     rest = match.group(2)
     if rest.startswith('bin/') or rest == 'main.rs':
+        return None
+    if path in binary or any(path.startswith(p) for p in binary if p.endswith('/')):
         return None
     return match.group(1)
 
@@ -182,9 +208,10 @@ def parse(index: Any, engine: Path) -> dict[str, int]:
     definitions: dict[str, tuple[str, str]] = {}  # symbol -> (key, library src prefix)
     referenced_outside: set[str] = set()
     references: list[tuple[str, str]] = []  # (symbol, referencing path)
+    binary = binary_modules(engine)
     for document in index.documents:
         path = document.relative_path
-        lib = _lib_src(path)
+        lib = _lib_src(path, binary)
         source = None
         for occ in document.occurrences:
             if not occ.symbol or occ.symbol.startswith('local '):
@@ -210,7 +237,7 @@ def parse(index: Any, engine: Path) -> dict[str, int]:
                 definitions[occ.symbol] = (parsed[1], lib)
     for symbol, path in references:
         found = definitions.get(symbol)
-        if found is not None and (not path.startswith(found[1]) or _lib_src(path) is None):
+        if found is not None and (not path.startswith(found[1]) or _lib_src(path, binary) is None):
             referenced_outside.add(symbol)
     counts: dict[str, int] = {}
     for symbol, (key, _lib) in definitions.items():

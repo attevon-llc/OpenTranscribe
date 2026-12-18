@@ -47,6 +47,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BUILD_SH = REPO_ROOT / "scripts" / "release" / "40-build.sh"
 PUSH_SH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
+BUILD_ARGS_SH = REPO_ROOT / "scripts" / "lib" / "docker-build-push" / "build-args.sh"
 PLATFORMS_SH = REPO_ROOT / "scripts" / "lib" / "docker-build-push" / "platforms.sh"
 
 pytestmark = pytest.mark.skipif(
@@ -98,8 +99,8 @@ PUSH_LATEST=false
 PLATFORMS="{platforms}"
 declare -A COMPONENT_CAPABILITY=([frontend]=multiarch [docs]=multiarch)
 {_extract_function(PLATFORMS_SH, "build_platforms")}
-{_extract_function(PUSH_SH, "build_leg_tag")}
-{_extract_function(PUSH_SH, "build_tag_args")}
+{_extract_function(BUILD_ARGS_SH, "build_leg_tag")}
+{_extract_function(BUILD_ARGS_SH, "build_tag_args")}
 build_tag_args "test/ot-frontend" "frontend"
 """
     proc = subprocess.run(["bash", "-c", snippet], capture_output=True, text=True)

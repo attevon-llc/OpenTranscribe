@@ -18,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.endpoints.auth import oidc as oidc_module
+from app.auth.auth_config_service import AuthConfigService
 from app.auth.lockout import check_and_record_attempt
 from app.auth.lockout_admin import get_lockout_info
 from app.auth.lockout_admin import unlock_account
@@ -25,7 +26,6 @@ from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.main import app
 from app.models.user import User
-from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("unknown_identifier_lockout")
 

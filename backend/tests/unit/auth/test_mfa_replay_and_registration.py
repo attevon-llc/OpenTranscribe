@@ -154,7 +154,7 @@ def test_open_registration_can_be_disabled():
     which resolves DB > env > default.
     """
     from app.api.endpoints import auth as auth_module
-    from app.core.auth_settings import DynamicAuthSettings
+    from app.auth.auth_settings import DynamicAuthSettings
     from app.core.config import settings
 
     assert hasattr(settings, "ALLOW_OPEN_REGISTRATION")
@@ -174,8 +174,8 @@ def test_allow_registration_env_var_is_mapped_for_migration():
 
     Its absence is the reason the admin toggle could never take effect.
     """
-    from app.services.auth import auth_config_keys
-    from app.services.auth.auth_config_service import AuthConfigService
+    from app.auth import auth_config_keys
+    from app.auth.auth_config_service import AuthConfigService
 
     assert auth_config_keys.ENV_TO_CONFIG_MAPPING["ALLOW_OPEN_REGISTRATION"] == (
         "allow_registration"

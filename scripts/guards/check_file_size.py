@@ -12,7 +12,8 @@ Hard caps (a file over its cap must be in ``baselines/file_size.txt``):
 * ``.svelte``: the ``<script>`` logic is capped at 600 lines (key ``path::script``) and the
   whole file at 2000. Markup and CSS length is not a concern signal; long stylesheets are
   solved by shared styles and components, not by splitting a component.
-* every ``CLAUDE.md``: 400 lines (it is loaded into agent context).
+* every ``CLAUDE.md``: 200 lines (it is loaded into agent context), and all tracked
+  ``CLAUDE.md`` files together: 9000 lines (key ``CLAUDE.md::total``).
 
 Soft targets (about half the hard cap) are only reported, as a count and the largest few;
 they never fail.
@@ -57,13 +58,15 @@ TEST_CAP = 1500
 SVELTE_TOTAL_CAP = 2000
 SVELTE_SCRIPT_CAP = 600
 SCRIPT_KEY_SUFFIX = '::script'
-CLAUDE_MD_MAX = 400
+CLAUDE_MD_MAX = 200
+CLAUDE_MD_TOTAL_MAX = 9000
+CLAUDE_MD_TOTAL_KEY = 'CLAUDE.md::total'
 # Soft targets: reported, never failing.
 CODE_SOFT = 500
 TEST_SOFT = 1000
 SVELTE_SCRIPT_SOFT = 400
 SVELTE_TOTAL_SOFT = 1000
-CLAUDE_MD_SOFT = 300
+CLAUDE_MD_SOFT = 150
 ADVISORY_SHOWN = 12
 
 _SCRIPT_BLOCK = re.compile(r'<script\b[^>]*>(.*?)</script>', re.DOTALL)
@@ -153,6 +156,7 @@ def scan(repo_root: Path, files: list[str] | None = None) -> tuple[dict[str, int
     """Return ``(violations, advisories)``, each mapping a baseline key to its line count."""
     violations: dict[str, int] = {}
     advisories: dict[str, int] = {}
+    claude_md_total = 0
     for rel in files if files is not None else tracked_files(repo_root):
         probe = metrics_for(rel, 0, 0)
         if not probe:
@@ -160,11 +164,15 @@ def scan(repo_root: Path, files: list[str] | None = None) -> tuple[dict[str, int
         got = measure(repo_root / rel, want_script=rel.endswith('.svelte'))
         if got is None:
             continue
+        if rel.rsplit('/', 1)[-1] == 'CLAUDE.md':
+            claude_md_total += got[0]
         for key, value, cap, soft in metrics_for(rel, got[0], got[1]):
             if value > cap:
                 violations[key] = value
             elif value >= soft:
                 advisories[key] = value
+    if claude_md_total > CLAUDE_MD_TOTAL_MAX:
+        violations[CLAUDE_MD_TOTAL_KEY] = claude_md_total
     return violations, advisories
 
 
@@ -213,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(
             'ERROR: file size ratchet failed '
             f'(code {CODE_CAP}, tests {TEST_CAP}, .svelte script {SVELTE_SCRIPT_CAP} / total '
-            f'{SVELTE_TOTAL_CAP}, CLAUDE.md {CLAUDE_MD_MAX}).\n'
+            f'{SVELTE_TOTAL_CAP}, CLAUDE.md {CLAUDE_MD_MAX} each / {CLAUDE_MD_TOTAL_MAX} together).\n'
             'Split the file by concern; never collapse lines to fit.\n'
         )
         for e in errors:

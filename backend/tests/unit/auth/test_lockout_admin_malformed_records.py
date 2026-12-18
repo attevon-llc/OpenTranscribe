@@ -27,8 +27,8 @@ from app.auth import lockout_admin
 from app.auth.lockout import LOCKOUT_PREFIX
 from app.auth.lockout import LockoutRecord
 from app.auth.lockout_store import InMemoryLockoutStore
+from app.auth.process_auth_settings import publish_process_auth_setting
 from app.auth.utils import mask_identifier
-from app.core.process_auth_settings import publish_process_auth_setting
 
 #: Every malformed shape the store can hold: the observed ``{}``, a record missing its
 #: identifier among other fields, a key the dataclass does not know, a non-object JSON value,

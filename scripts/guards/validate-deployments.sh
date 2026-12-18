@@ -291,8 +291,9 @@ check_documented_coverage() {
         [[ -n "$flag" ]] || continue
         # --build affects how images are produced, not which overlays load, so it
         # cannot change the resolved chain. Same for the --fresh companion flags,
-        # which are exercised by the dev-fresh row.
-        case "$flag" in --build | --port-offset | --no-nas | --nas) continue ;; esac
+        # which are exercised by the dev-fresh row. --gpu-device only rewrites the GPU id
+        # variables after .env is read (scripts/lib/gpu-device.sh), so the chain is unchanged.
+        case "$flag" in --build | --port-offset | --no-nas | --nas | --gpu-device) continue ;; esac
         [[ "$matrix_args" == *"$flag"* ]] || uncovered+=("$flag")
     done <<<"$doc_flags"
 

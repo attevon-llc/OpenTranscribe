@@ -44,7 +44,8 @@ class _RecordingOpenSearch:
     def put_mapping(self, index: str, body: dict) -> None:
         return None
 
-    def index(self, index: str, body: dict) -> None:
+    def index(self, index: str, body: dict, **kwargs: str) -> None:
+        assert body["event_id"] == kwargs["id"], "the sink keys each event by its event_id"
         self.requests.append(("POST", index))
         if self._index_errors:
             error = self._index_errors.pop(0)

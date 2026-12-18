@@ -231,8 +231,8 @@ def mark_file_refused(db: Session, file_id: int, refusal: ProcessingRefusal) -> 
     so automatic retry and recovery never pick it up again (they would only be refused again).
     """
     from app.core.enums import FileStatus
+    from app.services.files.file_status import update_media_file_status
     from app.utils.error_classification import ErrorCategory
-    from app.utils.task_utils import update_media_file_status
 
     media_file = gate_queries.media_file(db, file_id)
     if media_file is None:

@@ -22,7 +22,7 @@ import pytest
 from starlette.testclient import TestClient
 
 import app.api.endpoints.auth.login as login_module
-import app.core.auth_settings as auth_settings_module
+from app.auth import auth_settings
 from app.core.security import get_password_hash
 from app.db.base import SessionLocal
 from app.main import app
@@ -63,11 +63,9 @@ class _CappedAtOne:
 
 @pytest.fixture
 def capped(monkeypatch):
-    real = auth_settings_module.get_auth_settings
+    real = auth_settings.get_auth_settings
     monkeypatch.setattr(login_module, "get_auth_settings", lambda db: _CappedAtOne(real(db)))
-    monkeypatch.setattr(
-        auth_settings_module, "get_auth_settings", lambda db: _CappedAtOne(real(db))
-    )
+    monkeypatch.setattr(auth_settings, "get_auth_settings", lambda db: _CappedAtOne(real(db)))
 
 
 @pytest.fixture

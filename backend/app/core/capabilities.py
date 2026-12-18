@@ -96,15 +96,31 @@ was finally declared.
 
 import logging
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from app.core.config import settings
 from app.core.request_scope import RequestScope
 
-if TYPE_CHECKING:
-    from app.models.user import User
-
 logger = logging.getLogger(__name__)
+
+
+class StaffCandidate(Protocol):
+    """The two account flags the staff predicate reads (``app.models.user.User`` has them).
+
+    A structural type, so this foundation module names no ORM model (core sits below
+    ``app.models`` in the layers contract).
+    """
+
+    @property
+    def is_active(self) -> bool:
+        """Whether the account may sign in."""
+        ...
+
+    @property
+    def is_superuser(self) -> bool:
+        """Whether the account is a ``super_admin`` (mirrored by a CHECK constraint)."""
+        ...
+
 
 # ---- Audience taxonomy -------------------------------------------------------
 # WHO a surface is for when it is enabled. Orthogonal to enabled-ness: the
@@ -350,7 +366,7 @@ PLATFORM_OVERLAY_KEYS: frozenset[str] = (
 )
 
 
-def is_platform_staff(user: "User | None") -> bool:
+def is_platform_staff(user: StaffCandidate | None) -> bool:
     """Whether *user* is platform staff: an active ``is_superuser`` account.
 
     The one predicate shared by ``require_capability``'s bypass and the viewer overlay, so
@@ -361,7 +377,7 @@ def is_platform_staff(user: "User | None") -> bool:
 
 
 def get_capabilities_for_viewer(
-    request: RequestScope | None, user: "User | None"
+    request: RequestScope | None, user: StaffCandidate | None
 ) -> dict[str, bool]:
     """Capability map as shown to *user*: ``get_capabilities`` plus the staff overlay.
 

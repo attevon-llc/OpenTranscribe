@@ -101,13 +101,14 @@ def _refuse(email: str, error_code: str, reason: str) -> None:
     raise AuthenticationError(REFUSAL_DETAIL)
 
 
-def sync_proxy_user_to_db(db: Session, assertion: ProxyAssertion, cfg: ProxyConfig) -> User:
-    """Create or update the account a proxy assertion names, then reconcile it.
+def provision_proxy_account(db: Session, assertion: ProxyAssertion, cfg: ProxyConfig) -> User:
+    """Create or update the account a proxy assertion names (reconciliation is the caller's).
 
-    Group membership and privilege go through
-    ``services/idp_group_mapping_service.reconcile_user`` — the same reconciler LDAP
-    and OIDC use, never a second one. Two flags on that call carry this method's
-    specific contract:
+    Group membership and privilege are reconciled afterwards by
+    ``services/auth/idp_login_sync.sync_proxy_user_to_db`` through
+    ``idp_group_mapping_service.reconcile_user`` — the same reconciler LDAP and OIDC
+    use, never a second one. Two flags on that call carry this method's specific
+    contract:
 
     * ``reconcile_memberships`` is False when the groups header was **absent**. A
       proxy that does not send the header is not managing groups; reconciling
@@ -133,8 +134,6 @@ def sync_proxy_user_to_db(db: Session, assertion: ProxyAssertion, cfg: ProxyConf
     """
     from app.auth.account_linking import assert_email_link_permitted
     from app.core.auth_types import AUTH_TYPE_LOCAL
-    from app.models.group import MAPPING_SOURCE_PROXY
-    from app.services.auth.idp_group_mapping_service import reconcile_user
 
     user = find_user_by_identity_email(db, assertion.email)
 
@@ -165,16 +164,4 @@ def sync_proxy_user_to_db(db: Session, assertion: ProxyAssertion, cfg: ProxyConf
         if assertion.full_name:
             user.full_name = assertion.full_name
         db.commit()
-
-    reconcile_user(
-        db,
-        user,
-        MAPPING_SOURCE_PROXY,
-        list(assertion.groups),
-        legacy_admin=assertion.is_admin,
-        reason="proxy_login",
-        reconcile_memberships=assertion.groups_asserted,
-        apply_role=bool(assertion.role) or assertion.groups_asserted,
-    )
-    db.refresh(user)
     return user

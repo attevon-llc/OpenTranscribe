@@ -20,6 +20,7 @@ from app.core.task_liveness import supersede_run
 from app.db.session_utils import get_refreshed_object
 from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.files.file_status import update_media_file_status
 from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_recovery_retry import TaskRecoveryRetryMixin
@@ -29,7 +30,6 @@ from app.services.transcripts.transcript_segment_queries import file_has_transcr
 from app.utils.error_classification import get_retry_delay
 from app.utils.error_classification import should_retry
 from app.utils.error_classification import stored_category
-from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
 

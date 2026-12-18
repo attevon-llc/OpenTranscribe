@@ -74,7 +74,7 @@ Endpoints and tasks stay thin and call in here. Long design text lives in the `n
   `privacy/ledger*.py`; rules in `erasure_receipt/CLAUDE.md`).
 - **Superseded task rows** — `jobs/task_row_supersede.py` (#1185) is the one definition of a superseded active row; see
   `app/tasks/CLAUDE.md`.
-- **Identity / account security** — `auth/` (`auth_config_service`, `idp_group_mapping_service`, `directory_sync_service`,
+- **Identity / account security** — `auth/` (`idp_login_sync`, `idp_group_mapping_service`, `directory_sync_service`,
   `auth_mail_config_service`, `email_service`), `accounts/account_security_service.py`, `scim/`. Each rule has ONE
   implementation: **a second one is the failure mode they exist to prevent**. Credential or privilege changes go through
   `account_security_service` (policy, session revocation, audit). `super_admin` is refused before persisting and never

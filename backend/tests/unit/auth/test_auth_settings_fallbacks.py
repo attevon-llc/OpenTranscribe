@@ -22,12 +22,12 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy.orm import Session
 
-from app.core.auth_settings import DynamicAuthSettings
+from app.auth.auth_config_service import AuthConfigService
+from app.auth.auth_settings import DynamicAuthSettings
+from app.auth.process_auth_settings import get_process_auth_settings
+from app.auth.process_auth_settings import prime_process_auth_settings
+from app.auth.process_auth_settings import publish_process_auth_setting
 from app.core.config import settings
-from app.core.process_auth_settings import get_process_auth_settings
-from app.core.process_auth_settings import prime_process_auth_settings
-from app.core.process_auth_settings import publish_process_auth_setting
-from app.services.auth.auth_config_service import AuthConfigService
 
 _FAKE_SESSION = cast(Session, object())
 

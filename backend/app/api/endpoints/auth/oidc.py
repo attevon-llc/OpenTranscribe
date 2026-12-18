@@ -38,13 +38,13 @@ from app.auth.oidc import OIDCTokens
 from app.auth.oidc import OIDCUserData
 from app.auth.oidc import exchange_code_for_tokens
 from app.auth.oidc import get_authorization_url
-from app.auth.oidc import sync_oidc_user_to_db
 from app.auth.oidc import validate_token as validate_oidc_token
 from app.auth.session import OIDCStateStore
 from app.auth.token_service import token_service
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.refresh_token import RefreshToken
+from app.services.auth.idp_login_sync import sync_oidc_user_to_db
 
 router = APIRouter()
 

@@ -52,6 +52,7 @@ from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.models.task import Task
 from app.services.files.file_route_queries import get_file_by_id
+from app.services.files.file_status import update_media_file_status
 from app.services.jobs.task_status import update_task_status
 from app.services.system import system_settings_service
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
@@ -64,7 +65,6 @@ from app.utils.error_classification import INFRASTRUCTURE_CATEGORIES
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import is_transient
 from app.utils.error_classification import transient_retry_delay
-from app.utils.task_utils import update_media_file_status
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -554,7 +554,7 @@ def recover_lost_run(db: Session, task: Task) -> RunOutcome | None:
 def recover_lost_runs(exclude: set[str]) -> int:
     """Re-dispatch (or fail) every in-flight transcription with no lease and nothing queued.
 
-    The reaper's second half (``core/broker_orphans.reclaim_orphaned_deliveries``): the run's
+    The reaper's second half (``services/transcription/orphan_reaper.reclaim_orphaned_deliveries``): the run's
     worker is gone and so is its message -- lost with a broker that dropped its data (a cold
     shutdown no longer qualifies: billiard >= 4.3.1 hands the stage back to its queue).
     ``exclude`` holds the runs that still have a message in the broker, unacked or waiting on

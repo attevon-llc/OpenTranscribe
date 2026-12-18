@@ -28,6 +28,7 @@ from pathlib import Path
 from pathlib import PurePosixPath
 from typing import Any
 
+from celery.signals import beat_init
 from redis.exceptions import RedisError
 
 from app.core.celery import celery_app
@@ -761,3 +762,21 @@ def _notify_scan_complete(user_id: int, source_uuid: str, status: str, summary: 
         )
     except RedisError as e:
         logger.warning("watch_source_scan WS notify failed: %s", e, exc_info=True)
+
+
+# The watch-source FS-event layer needs a long-lived process, and beat is the
+# one service that is single-instance by design — running two would double every
+# scheduled task, so nobody scales it. Starting it here (and NOT on the workers)
+# gives exactly one observer set per deployment. It never raises: any failure
+# logs and leaves the every-minute `watch_source.scan_all` poll as the sole
+# mechanism, which is the pre-#294 behaviour. Celery beat imports this module
+# (an ``include=`` entry) in ``init_loader`` before it sends ``beat_init``.
+@beat_init.connect
+def start_watch_source_fs_events(**kwargs: object) -> None:
+    """Start the watchdog-based watch-source observer inside celery-beat."""
+    try:
+        from app.services.watch_sources.fs_events import start_supervisor
+
+        start_supervisor()
+    except Exception as e:  # beat must start regardless (an import failure included)
+        logger.error(f"Watch-source FS-event supervisor could not be started: {e}", exc_info=True)

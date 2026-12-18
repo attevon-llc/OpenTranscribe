@@ -12,10 +12,10 @@ from app.core.task_cancellation import clear_cancel
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
+from app.services.files.file_status import update_media_file_status
 from app.services.notifications import transcription_notifications
 from app.services.transcription.cancelled_run_queries import mark_task_cancelled
 from app.services.transcription.transcription_retry import release_reservation
-from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
 

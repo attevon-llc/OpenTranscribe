@@ -21,6 +21,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import get_current_active_superuser
+from app.auth.auth_config_service import SENSITIVE_NO_CHANGE_VALUES
 from app.core.config import settings
 from app.core.env import is_truthy
 from app.core.exceptions import DomainError
@@ -29,7 +30,6 @@ from app.models.user import User
 from app.schemas.auth_config import LDAP_TIMEOUT_MAX_SECONDS
 from app.schemas.auth_config import LDAP_TIMEOUT_MIN_SECONDS
 from app.schemas.auth_config import AuthMethodTestResponse
-from app.services.auth.auth_config_service import SENSITIVE_NO_CHANGE_VALUES
 
 if TYPE_CHECKING:
     from app.auth.ldap_auth import LdapConfig

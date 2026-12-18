@@ -21,7 +21,7 @@ from app.auth import lockout_admin
 from app.auth.lockout import LOCKOUT_PREFIX
 from app.auth.lockout import LockoutRecord
 from app.auth.lockout_store import InMemoryLockoutStore
-from app.core.process_auth_settings import publish_process_auth_setting
+from app.auth.process_auth_settings import publish_process_auth_setting
 
 from .test_lockout_admin_listing import _FakeRedis
 

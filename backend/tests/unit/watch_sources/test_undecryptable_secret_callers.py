@@ -127,7 +127,7 @@ def test_task_secret_handoff_wrong_key_is_unavailable(stale_token, monkeypatch):
 
 
 def test_auth_config_undecryptable_secret_reads_unset_and_keeps_ciphertext(stale_token):
-    from app.services.auth.auth_config_service import AuthConfigService
+    from app.auth.auth_config_service import AuthConfigService
 
     row = AuthConfig(config_key="ldap.bind_password", config_value=stale_token, is_sensitive=True)
 

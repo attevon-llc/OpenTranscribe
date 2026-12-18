@@ -338,7 +338,7 @@ def _banner_requirement(db: Session | None) -> tuple[bool, datetime | None]:
     enforced, not just displayed.
 
     The answer is kept in the process-level auth settings cache
-    (``core/process_auth_settings.py``, key ``LOGIN_BANNER_STATE_KEY``): this runs on
+    (``auth/process_auth_settings.py``, key ``LOGIN_BANNER_STATE_KEY``): this runs on
     every authenticated request, and the two rows change only when an administrator
     edits the banner. ``AuthConfigService.set_config`` publishes the edited row, which
     drops the cached pair, so this process enforces the change on its next request;
@@ -371,24 +371,24 @@ def _banner_requirement(db: Session | None) -> tuple[bool, datetime | None]:
     if db is None or not hasattr(db, "query"):
         return settings.LOGIN_BANNER_ENABLED, None
 
-    from app.core.process_auth_settings import LOGIN_BANNER_STATE_KEY
-    from app.core.process_auth_settings import lookup_process_auth_setting
-    from app.core.process_auth_settings import publish_process_auth_setting
+    from app.auth.process_auth_settings import LOGIN_BANNER_STATE_KEY
+    from app.auth.process_auth_settings import lookup_process_auth_setting
+    from app.auth.process_auth_settings import publish_process_auth_setting
 
     cached = lookup_process_auth_setting(LOGIN_BANNER_STATE_KEY)
     if cached is not None:
         return cast(tuple[bool, datetime | None], cached)
 
     try:
-        from app.services.auth.auth_config_queries import get_configs_by_keys
+        from app.auth.auth_config_queries import get_configs_by_keys
 
         rows = get_configs_by_keys(db, ("login_banner_enabled", "login_banner_text"))
     except Exception as exc:
         from app.core.db_overload import reraise_db_overload
 
         reraise_db_overload(exc)
-        from app.core.auth_settings import CONFIG_FALLBACK_LOG
-        from app.core.auth_settings import count_config_fallback
+        from app.auth.auth_settings import CONFIG_FALLBACK_LOG
+        from app.auth.auth_settings import count_config_fallback
 
         logger.warning(
             CONFIG_FALLBACK_LOG,
@@ -405,7 +405,7 @@ def _banner_requirement(db: Session | None) -> tuple[bool, datetime | None]:
     if enabled_row is None or enabled_row.config_value is None:
         enabled = settings.LOGIN_BANNER_ENABLED
     else:
-        from app.services.auth.auth_config_service import BOOL_TRUE_VALUES
+        from app.auth.auth_config_service import BOOL_TRUE_VALUES
 
         enabled = str(enabled_row.config_value).strip().lower() in BOOL_TRUE_VALUES
 

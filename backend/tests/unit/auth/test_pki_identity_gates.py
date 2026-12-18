@@ -17,7 +17,7 @@ import pytest
 from app.auth import pki_auth
 from app.auth.pki_certificate import _parse_dn_components
 from app.auth.pki_certificate import parse_certificate
-from app.core.process_auth_settings import publish_process_auth_setting
+from app.auth.process_auth_settings import publish_process_auth_setting
 from tests.fixtures.pki_chain import issue
 from tests.fixtures.pki_chain import make_chain
 from tests.fixtures.pki_chain import pem

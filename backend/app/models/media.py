@@ -689,4 +689,4 @@ def exclude_open_live_files() -> ColumnElement[bool]:
 
 # Issue #1162: clear a file's infrastructure-requeue count on every terminal status write.
 # Registered here so every process that can write a MediaFile status has it.
-_register_infra_requeue_reset()
+_register_infra_requeue_reset(MediaFile)

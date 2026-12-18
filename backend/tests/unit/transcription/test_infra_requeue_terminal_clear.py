@@ -170,7 +170,7 @@ class TestFailedFilesAreCleared:
 
     def test_a_recovery_error_write_clears_the_counter(self, db_session, normal_user, fake_redis):
         """The recovery sweeps fail files with ``update_media_file_status(ERROR)``."""
-        from app.utils.task_utils import update_media_file_status
+        from app.services.files.file_status import update_media_file_status
 
         media_file, _ = _requeued_run(db_session, normal_user)
 
@@ -193,7 +193,7 @@ class TestFailedFilesAreCleared:
         assert _requeues(fake_redis, media_file) is None
 
     def test_completion_clears_the_counter(self, db_session, normal_user, fake_redis):
-        from app.utils.task_utils import update_media_file_status
+        from app.services.files.file_status import update_media_file_status
 
         media_file, _ = _requeued_run(db_session, normal_user)
 
@@ -210,7 +210,7 @@ class TestTheBudgetSurvivesEverythingElse:
         self, db_session, normal_user, fake_redis, status
     ):
         """A retry puts the file back to PENDING: the poison budget must keep accumulating."""
-        from app.utils.task_utils import update_media_file_status
+        from app.services.files.file_status import update_media_file_status
 
         media_file, _ = _requeued_run(db_session, normal_user)
 
@@ -242,7 +242,7 @@ class TestTheBudgetSurvivesEverythingElse:
     def test_an_unreachable_redis_never_fails_the_status_write(
         self, db_session, normal_user, fake_redis
     ):
-        from app.utils.task_utils import update_media_file_status
+        from app.services.files.file_status import update_media_file_status
         from tests.unit.support._fake_liveness_redis import BrokenRedis
 
         media_file, _ = _requeued_run(db_session, normal_user)

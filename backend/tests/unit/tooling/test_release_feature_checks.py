@@ -7,7 +7,7 @@ pins the three things that rot silently:
 1. each scenario driver sources the lib, calls ``fc_run_all`` from its own phase with the intended
    mode, in the intended order relative to the summary and the rollback tail;
 2. every ``fc_check_*`` function is defined, listed in exactly one plan array (a check nobody runs
-   is a check that cannot fail) and described in the README;
+   is a check that cannot fail) and described in scripts/release-tests/CLAUDE.md;
 3. every decision predicate returns FAIL on a deliberately bad input and PASS on a good one, and the
    shell self-test (an in-memory backend model with one defect injected at a time) reports that every
    check fires.
@@ -36,6 +36,7 @@ FRESH = RT / "test-fresh-install.sh"
 UPGRADE = RT / "test-upgrade.sh"
 LITE = RT / "test-lite-mode.sh"
 README = RT / "README.md"
+CHECKS_DOC = RT / "CLAUDE.md"
 MATRIX = REPO / "docs-site" / "docs" / "developer-guide" / "full-test-matrix.md"
 
 pytestmark = [
@@ -160,9 +161,9 @@ def test_every_check_function_is_defined_planned_once_and_documented() -> None:
         f"defined-but-never-run or planned-but-undefined: {set(plan) ^ defined}"
     )
     assert len(plan) == len(set(plan)), "a check is planned twice"
-    readme = README.read_text(encoding="utf-8")
-    missing = [name for name in plan if name not in readme]
-    assert not missing, f"README.md does not describe: {missing}"
+    doc = CHECKS_DOC.read_text(encoding="utf-8")
+    missing = [name for name in plan if name not in doc]
+    assert not missing, f"scripts/release-tests/CLAUDE.md does not describe: {missing}"
 
 
 def test_lib_never_pipes_into_an_early_exiting_reader() -> None:

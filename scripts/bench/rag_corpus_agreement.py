@@ -54,6 +54,7 @@ import argparse
 import json
 import math
 import sys
+import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -67,7 +68,7 @@ _DELTA_PLACES = 6
 #: Stage 5's 24 arms, grouped by the control they were measured against. `axis` is the
 #: knob the arm moves — the unit the "which axes disagree" summary aggregates over.
 DEFAULT_MANIFEST: dict[str, Any] = {
-    'runs_root': '/tmp/sweep403',
+    'runs_root': str(Path(tempfile.gettempdir()) / 'sweep403'),
     'measure': 'nDCG@10',
     'families': [
         {

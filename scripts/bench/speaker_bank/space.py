@@ -193,7 +193,7 @@ def decisions(
                     'held_out': held, 'participant': person, 'outcomes': sorted(map(list, outcomes)),
                     'own_cosine_spread': round(spread, 6),
                 }
-            )  # fmt: skip
+            )  # fmt: skip # hand-wrapped call kept readable
     return {
         'n_queries': metric(queries, queries),
         'decision_mismatches': metric(mismatches, queries),
@@ -262,7 +262,7 @@ def _per_recording(
             k: v
             for k, v in compare(sub_a, sub_b, min_speech_s=args.min_speech_s, min_purity=args.min_purity, pair=args.pair).items()
             if k in ('pair_min_cosine', 'pair_all_min_cosine')
-        }  # fmt: skip
+        }  # fmt: skip # hand-aligned literal layout
     return out
 
 
@@ -294,7 +294,7 @@ def _cmd_compare(args: argparse.Namespace, layout: store.Layout, recs: list[Reco
              'cosine': round(_cos(x, y), 6)}
             for x, y in pairs
         ],
-    }  # fmt: skip
+    }  # fmt: skip # hand-aligned literal layout
     _write(
         args.out,
         name,
@@ -343,7 +343,7 @@ def _cmd_cluster(args: argparse.Namespace, layout: store.Layout, recs: list[Reco
     detail = {
         'path': path.name, 'producer': path.producer, 'pooling': path.pooling, 'rule': args.rule,
         'set': args.set, 'recordings': len(path.recordings), 'thresholds': thresholds,
-    }  # fmt: skip
+    }  # fmt: skip # hand-aligned literal layout
     _write(args.out, name, score_document('cluster', name, agg, {}, {}), detail)
     return 0
 

@@ -192,8 +192,7 @@ def option_grid() -> list[dict[str, Any]]:
         variations, [1, 5, 8], ['timestamps', 'hotwords']
     ):
         grid.append({'prompt': prompt, 'beam_size': beam, **variation})
-    for beam in [2, 5]:
-        grid.append({'prompt': 'plain', 'beam_size': beam, 'num_hypotheses': beam})
+    grid.extend({'prompt': 'plain', 'beam_size': beam, 'num_hypotheses': beam} for beam in [2, 5])
     return grid
 
 

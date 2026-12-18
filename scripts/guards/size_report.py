@@ -280,7 +280,11 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(format_table(groups, stats) + '\n')
 
     if args.write_snapshot:
-        changed = write_snapshot(args.snapshot, stats, datetime.date.today().isoformat())
+        changed = write_snapshot(
+            args.snapshot,
+            stats,
+            datetime.datetime.now(datetime.UTC).astimezone().date().isoformat(),
+        )
         sys.stderr.write(f'snapshot {"written" if changed else "unchanged"}: {args.snapshot}\n')
         return 0
     if old is None:

@@ -13,6 +13,11 @@ from __future__ import annotations
 
 import random
 
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
+
 URL_HOSTS = (
     'example.com',
     'www.example.org',
@@ -340,7 +345,7 @@ def _sentences(rng: random.Random, count: int) -> list[str]:
 
 def build_e21_windows(texts: list[str], *, seed: int, count: int) -> list[tuple[str, str]]:
     """Seeded windows of 1-12 words of Earnings-21 text: an uncommitted set (CC BY-SA 4.0)."""
-    rng = random.Random(seed)
+    rng = SeededRandom(seed)
     tokenized = [t.split(' ') for t in texts if t]
     seen: set[str] = set()
     out: list[tuple[str, str]] = []
@@ -447,7 +452,7 @@ def _fuzz(rng: random.Random, count: int) -> list[str]:
 
 def build_tok_adv(rules: list[str], *, seed: int, total: int) -> list[tuple[str, str]]:
     """Return ``total`` unique ``(id, text)`` pairs, the categories in a fixed order."""
-    rng = random.Random(seed)
+    rng = SeededRandom(seed)
     groups: list[tuple[str, list[str]]] = [
         ('sent', _sentences(rng, 2500)),
         ('url', _urls(rng, 600)),

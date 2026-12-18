@@ -56,6 +56,7 @@ import json
 import logging
 import os
 import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -129,7 +130,7 @@ def _bootstrap_env() -> int:
     os.environ.setdefault('POSTGRES_HOST', 'localhost')
     os.environ.setdefault('SKIP_S3', 'True')
     os.environ.setdefault('SKIP_OPENSEARCH', 'True')
-    scratch = Path(os.environ.get('TMPDIR', '/tmp')) / 'ot-schema-drift'
+    scratch = Path(os.environ.get('TMPDIR') or tempfile.gettempdir()) / 'ot-schema-drift'
     scratch.mkdir(parents=True, exist_ok=True)
     for key in ('DATA_DIR', 'MODELS_DIR', 'TEMP_DIR'):
         os.environ.setdefault(key, str(scratch))

@@ -157,8 +157,7 @@ def _run(
         return cast(dict[str, Any], result_to_record(result))
 
     if args.concurrency <= 1:
-        for item in enumerate(questions):
-            records.append(run_one(item, session))
+        records.extend(run_one(item, session) for item in enumerate(questions))
     else:
         # One Session per worker THREAD, not one shared: requests.Session is not
         # thread-safe, and each carries its own auth + CSRF cookie pair (see the

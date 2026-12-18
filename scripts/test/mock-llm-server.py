@@ -59,7 +59,7 @@ MODEL_ID = 'mock-gpt'
 #                   same [1]/[2] answer as mock-gpt — exercises the collapsible
 #                   reasoning display end to end with no GPU or real model.
 #                   Reasoning only SEPARATES when the request asked for thinking;
-#                   see THINKING_END_TOKEN below for why that condition is real
+#                   see THINKING_END_MARKER below for why that condition is real
 #   mock-summary-json   a constant, schema-valid BLUF summary (the default summary prompt's
 #   mock-topics-json    output format), a constant tag/collection suggestion, and a constant
 #   mock-speakers-json  speaker-identification answer. Each is the exact JSON shape the
@@ -192,7 +192,7 @@ JSON_SCENARIO_BODIES: dict[str, dict[str, Any]] = {
 # embedded in it. Its non-streaming parser recovers from a lone closer, so only
 # the streaming shape below is conditional; that asymmetry is the real server's,
 # not an invention of this mock.
-THINKING_END_TOKEN = '<channel|>'
+THINKING_END_MARKER = '<channel|>'
 
 # Long enough to trip DEFAULT_CHAT_FIRST_TOKEN_TIMEOUT_S without hanging a suite.
 SLOW_FIRST_TOKEN_DELAY_S = 45
@@ -404,7 +404,7 @@ class Handler(BaseHTTPRequestHandler):
             # chain-of-thought inlined ahead of the answer and the boundary token
             # left in the content as literal text. An app that does not activate
             # thinking renders all of this as the answer.
-            text = f'{reasoning}{THINKING_END_TOKEN}{text}'
+            text = f'{reasoning}{THINKING_END_MARKER}{text}'
             reasoning = None
 
         self.send_response(200)

@@ -174,19 +174,18 @@ def _commands(text: str) -> list[tuple[str, str]]:
 
 def find_stale(text: str) -> list[str]:
     """Return the path and module references in ``text`` that no longer exist."""
-    stale = []
-    for m in PATH_RE.finditer(text):
-        if not resolves(m.group(1)):
-            stale.append(m.group(1))
-    for m in MODULE_RE.finditer(text):
-        if not module_resolves(m.group(1)) and not module_resolves(m.group(1).rsplit('.', 1)[0]):
-            stale.append(m.group(1))
-    for m in ROOT_FILE_RE.finditer(text):
-        if not _root_file_exists(m.group(1)):
-            stale.append(m.group(1))
-    for script, sub in _commands(text):
-        if not _command_known(script, sub):
-            stale.append(f'./{script}.sh {sub}')
+    stale = [m.group(1) for m in PATH_RE.finditer(text) if not resolves(m.group(1))]
+    stale.extend(
+        m.group(1)
+        for m in MODULE_RE.finditer(text)
+        if not module_resolves(m.group(1)) and not module_resolves(m.group(1).rsplit('.', 1)[0])
+    )
+    stale.extend(
+        m.group(1) for m in ROOT_FILE_RE.finditer(text) if not _root_file_exists(m.group(1))
+    )
+    stale.extend(
+        f'./{script}.sh {sub}' for script, sub in _commands(text) if not _command_known(script, sub)
+    )
     return stale
 
 

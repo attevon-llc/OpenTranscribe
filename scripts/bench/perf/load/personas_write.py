@@ -15,7 +15,6 @@ recording through the transcription pipeline (``run.sh --mix`` chooses which run
 
 from __future__ import annotations
 
-import random
 import time
 import uuid
 from typing import Any
@@ -23,7 +22,7 @@ from typing import Any
 import routes
 import scenario
 from locust import between, constant, tag, task
-from personas_base import SeededUser, _items
+from personas_base import RNG, SeededUser, _items
 
 TERMINAL = frozenset({'completed', 'error', 'failed', 'cancelled', 'orphaned'})
 _AUDIO: bytes | None = None
@@ -61,7 +60,7 @@ class SpeakerWork(SeededUser):
         ]
         if not segments:
             return
-        segment = random.choice(segments)
+        segment = RNG.choice(segments)
         original = segment['speaker']['uuid']
         created = self._call(
             'speakers.create',
@@ -207,7 +206,7 @@ class Editor(_Uploads):
         segments = [s for s in _items(page, 'transcript_segments') if s.get('uuid')]
         if not segments:
             return
-        segment = random.choice(segments)
+        segment = RNG.choice(segments)
         fill = {'file_uuid': file_uuid, 'segment_uuid': segment['uuid']}
         original = segment.get('text') or ''
         self._call('segments.update', fill=fill, json={'text': original + ' (edited)'})
@@ -250,7 +249,7 @@ class Editor(_Uploads):
         resp = self._call(
             'files.prepare',
             json={
-                'filename': f'load-{random.getrandbits(48):012x}.mp3',
+                'filename': f'load-{RNG.getrandbits(48):012x}.mp3',
                 'file_size': 1_048_576,
                 'content_type': 'audio/mpeg',
             },
@@ -346,7 +345,7 @@ class ChatUser(SeededUser):
             return
         listing = _items(self._call('chat.list', params={'limit': 30}), 'conversations')
         if listing:
-            fill = {'conversation_uuid': random.choice(listing)['uuid']}
+            fill = {'conversation_uuid': RNG.choice(listing)['uuid']}
             self._call('chat.get', fill=fill)
             self._call('chat.messages', fill=fill, params={'limit': 100})
 
@@ -384,7 +383,7 @@ class ChatUser(SeededUser):
 
     def _scope(self) -> dict[str, list[str]]:
         """What a chat is about: up to three of the person's own files."""
-        return {'file_uuids': random.sample(self.file_uuids, min(3, len(self.file_uuids)))}
+        return {'file_uuids': RNG.sample(self.file_uuids, min(3, len(self.file_uuids)))}
 
     def _question(self) -> str:
         return 'What did they decide about the budget?'

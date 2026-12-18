@@ -252,7 +252,7 @@ def span_model(config, backbone):
     cfg = UniEncoderSpanConfig(
         model_name='tiny-deberta-v2', encoder_config=config.to_dict(), fine_tune=True,
         **SPAN_CONFIG,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     model = UniEncoderSpanModel(cfg, from_pretrained=False).eval()
     model.token_rep_layer.bert_layer.model.load_state_dict(backbone.state_dict())
     g = torch.Generator().manual_seed(SEED + 12)
@@ -427,7 +427,7 @@ def real(args) -> None:
         ('mpnet-w384', lambda: mpnet_real(384, long_chunks)),
         ('gliner-backbone', lambda: gliner_real(gliner_texts())),
         ('gliner-long', lambda: gliner_real(gliner_long_texts())),
-    ]  # fmt: skip
+    ]  # fmt: skip # hand-aligned literal layout
     lines = []
     for name, run in jobs:
         doc, tensors = run()

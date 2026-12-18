@@ -37,13 +37,14 @@ import json
 import os
 import re
 import signal
+import string
 import subprocess
 import sys
 import time
-import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
+import requests
 import scenario
 
 #: ``CeleryQueues.ALL`` (backend/app/core/queues.py); a unit test keeps the two equal.
@@ -64,16 +65,16 @@ METRIC_PREFIXES = ('db_pool_', 'http_requests_in_flight')
 COMMAND_TIMEOUT_S = 4.0
 
 DEADLOCK_ROW = '__deadlocks'
-PG_SQL = (
+PG_SQL = string.Template(
     "(SELECT coalesce(state, 'none'), count(*), "
     "count(*) FILTER (WHERE state LIKE 'idle in transaction%' "
     "AND now() - xact_start > interval '1 second'), "
     'coalesce(max(extract(epoch FROM now() - xact_start)), 0)::float8 '
     'FROM pg_stat_activity WHERE datname = current_database() GROUP BY 1) '
     # The cumulative deadlock counter rides along as one more row; the summary takes last - first.
-    f"UNION ALL SELECT '{DEADLOCK_ROW}', deadlocks, 0, 0::float8 "
+    "UNION ALL SELECT '${row}', deadlocks, 0, 0::float8 "
     'FROM pg_stat_database WHERE datname = current_database()'
-)
+).substitute(row=DEADLOCK_ROW)
 API_APP_NAME = 'opentranscribe-api'
 API_CONN_SQL = (
     'SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() '
@@ -446,9 +447,9 @@ class Sampler:
         )
 
     def _metrics(self) -> str:
-        with urllib.request.urlopen(f'{self.base_url}/metrics', timeout=COMMAND_TIMEOUT_S) as resp:
-            body: bytes = resp.read()
-        return body.decode()
+        resp = requests.get(f'{self.base_url}/metrics', timeout=COMMAND_TIMEOUT_S)
+        resp.raise_for_status()
+        return resp.text
 
     def sweep(self) -> list[Row]:
         """Run every source once, recording a failing source as an ``error`` row."""

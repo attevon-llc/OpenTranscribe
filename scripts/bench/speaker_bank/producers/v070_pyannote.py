@@ -32,7 +32,7 @@ _TOOL = 'speaker_bank.v070_pyannote/1'
 CHUNK_STAGES = (
     'segmentation_u8', 'embeddings', 'chunk_start_s', 'train_chunk_idx', 'train_speaker_idx',
     'ahc_clusters', 'plda_features', 'plda_phi', 'vbx_gamma', 'vbx_pi', 'hard_clusters', 'centroids',
-)  # fmt: skip
+)  # fmt: skip # hand-wrapped call kept readable
 
 
 def unit_rows(centroids: np.ndarray) -> np.ndarray:
@@ -137,7 +137,7 @@ class V070PyannoteProducer:
             'rttm': outputs.rttm_text(recording.recording_id, excl_turns),
             'full.rttm': outputs.rttm_text(recording.recording_id, full_turns),
             'hyp.json': outputs.hyp_document(recording, self.name, excl_turns, {'engine': 'pyannote-fork', 'num_speakers': len(speakers)}),
-        }  # fmt: skip
+        }  # fmt: skip # hand-aligned literal layout
         products: dict[str, Product] = {}
         if 'chunk' in kinds:
             tensors = {

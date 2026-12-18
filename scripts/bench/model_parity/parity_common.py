@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +22,11 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'wn_oracle'))
 from wn_common import dump_json, refuse_forbidden_gpu, sha256_file, write_manifest
+
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -97,10 +103,8 @@ def seeded_sample(items: list[Any], count: int, salt: str) -> list[Any]:
     ``salt`` separates the sets that sample the same pool, so changing one set's size never moves
     another's choice. Raises when the pool is smaller than ``count``: a short set must be loud.
     """
-    import random
-
     if count > len(items):
         raise ValueError(f'{salt}: asked for {count} of {len(items)} items')
-    rng = random.Random(f'{SEED}:{salt}')
+    rng = SeededRandom(f'{SEED}:{salt}')
     picked = sorted(rng.sample(range(len(items)), count))
     return [items[i] for i in picked]

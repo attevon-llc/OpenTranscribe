@@ -202,7 +202,7 @@ def speaker_index_names(client: _Client, index_base: str) -> list:
 
 def scroll_documents(client: _Client, index: str) -> list:
     """Read every document in ``index`` as ``(doc_id, source)`` pairs via the scroll API."""
-    documents = []
+    documents: list[tuple[str, dict[str, Any]]] = []
     body = {'size': _SCROLL_PAGE, 'query': {'match_all': {}}, 'sort': ['_doc']}
     response = client.request('POST', f'/{index}/_search?scroll={_SCROLL_KEEPALIVE}', body)
     scroll_id = response.get('_scroll_id')
@@ -211,8 +211,7 @@ def scroll_documents(client: _Client, index: str) -> list:
             hits = response.get('hits', {}).get('hits', [])
             if not hits:
                 break
-            for hit in hits:
-                documents.append((hit['_id'], hit.get('_source') or {}))
+            documents.extend((hit['_id'], hit.get('_source') or {}) for hit in hits)
             if not scroll_id:
                 break
             response = client.request(

@@ -356,21 +356,19 @@ def phones() -> list[dict[str, Any]]:
     import phonenumbers
 
     regions = ('US', 'GB', 'DE', 'FR', 'IL', 'IN', 'CA', 'BR')
-    out = []
-    for text in adversarial.phone_inputs():
-        out.append(
-            {
-                'text': text,
-                'matches': {
-                    region: [
-                        [m.start, m.end]
-                        for m in phonenumbers.PhoneNumberMatcher(text, region, leniency=1)
-                    ]
-                    for region in regions
-                },
-            }
-        )
-    return out
+    return [
+        {
+            'text': text,
+            'matches': {
+                region: [
+                    [m.start, m.end]
+                    for m in phonenumbers.PhoneNumberMatcher(text, region, leniency=1)
+                ]
+                for region in regions
+            },
+        }
+        for text in adversarial.phone_inputs()
+    ]
 
 
 def _write(path: Path, data: Any) -> str:

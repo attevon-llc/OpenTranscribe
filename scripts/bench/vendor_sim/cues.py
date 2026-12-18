@@ -66,16 +66,16 @@ def words_to_cues(
     cues: list[dict[str, Any]] = []
     for speaker, stream in sorted(by_speaker.items()):
         who, _ = participant(dataset, recording_id, speaker)
-        for cue in _stream_cues(stream, max_gap_s, max_len_s):
-            cues.append(
-                {
-                    'participant_id': who,
-                    'start': rnd(cue['start']),
-                    'end': rnd(cue['end']),
-                    'text': ' '.join(cue['text']),
-                    'n_words': cue['n_words'],
-                }
-            )
+        cues.extend(
+            {
+                'participant_id': who,
+                'start': rnd(cue['start']),
+                'end': rnd(cue['end']),
+                'text': ' '.join(cue['text']),
+                'n_words': cue['n_words'],
+            }
+            for cue in _stream_cues(stream, max_gap_s, max_len_s)
+        )
     cues.sort(key=lambda c: (c['start'], c['participant_id']))
     return {
         'schema': VENDOR_CUES_SCHEMA,

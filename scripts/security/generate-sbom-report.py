@@ -22,12 +22,21 @@ Outputs, under security/reports/license-compliance/:
 import csv
 import importlib.util
 import json
+import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 OUT_DIR = REPO_ROOT / 'security/reports' / 'license-compliance'
 # The scanned image tag is the release in VERSION; hardcoding it left the report naming v0.5.1.
 IMAGE_TAG = (REPO_ROOT / 'VERSION').read_text().strip()
+
+# Inputs produced by the scan commands in security/reports/license-compliance/README.md.
+_SCAN_DIR = Path(tempfile.gettempdir())
+TRIVY_BACKEND = _SCAN_DIR / 'trivy-backend.json'
+TRIVY_FRONTEND = _SCAN_DIR / 'trivy-frontend.json'
+PIP_LICENSES = _SCAN_DIR / 'pip-licenses-all.json'
+LICENSE_CHECKER_PROD = _SCAN_DIR / 'license-checker-frontend-prod.json'
+LICENSE_CHECKER_ALL = _SCAN_DIR / 'license-checker-frontend-all.json'
 
 # The classification policy lives in scripts/lib/license_policy.py (loaded by path: scripts/ is not a package).
 _spec = importlib.util.spec_from_file_location(
@@ -60,17 +69,17 @@ def write_md_table(rows: list[dict], path: Path, fields: list[str], title: str) 
     lines = [f'# {title}', '']
     lines.append('| ' + ' | '.join(fields) + ' |')
     lines.append('|' + '|'.join(['---'] * len(fields)) + '|')
-    for r in rows:
-        lines.append(
-            '| ' + ' | '.join(str(r.get(f, '')).replace('|', '\\|') for f in fields) + ' |'
-        )
+    lines.extend(
+        '| ' + ' | '.join(str(r.get(f, '')).replace('|', '\\|') for f in fields) + ' |'
+        for r in rows
+    )
     path.write_text('\n'.join(lines) + '\n')
 
 
 # --- Backend: Python packages (from trivy image scan of the shipped image) --
 def load_backend_python() -> list[dict]:
     """Read backend Python package licences from the Trivy report."""
-    data = json.loads(Path('/tmp/trivy-backend.json').read_text())
+    data = json.loads(TRIVY_BACKEND.read_text())
     rows_by_pkg: dict[str, set[str]] = {}
     for r in data.get('Results', []):
         if r.get('Class') == 'license' and r.get('Target') == 'Python':
@@ -80,7 +89,7 @@ def load_backend_python() -> list[dict]:
 
     # Cross-reference authors/homepage from local pip-licenses run where available.
     authors: dict[str, dict] = {}
-    pl_path = Path('/tmp/pip-licenses-all.json')
+    pl_path = PIP_LICENSES
     if pl_path.exists():
         for entry in json.loads(pl_path.read_text()):
             authors[entry['Name'].lower()] = entry
@@ -106,7 +115,7 @@ def load_backend_python() -> list[dict]:
 
 
 # --- OS packages (Debian for backend image, Alpine for frontend image) ------
-def load_os_packages(trivy_json_path: str) -> list[dict]:
+def load_os_packages(trivy_json_path: Path) -> list[dict]:
     """Read OS package licences from a Trivy JSON report."""
     data = json.loads(Path(trivy_json_path).read_text())
     rows_by_pkg: dict[str, set[str]] = {}
@@ -134,7 +143,7 @@ def load_os_packages(trivy_json_path: str) -> list[dict]:
 
 
 # --- Frontend: npm packages (from license-checker) ---------------------------
-def load_npm(license_checker_json_path: str) -> list[dict]:
+def load_npm(license_checker_json_path: Path) -> list[dict]:
     """Read npm package licences from a ``license-checker`` JSON report."""
     data = json.loads(Path(license_checker_json_path).read_text())
     out = []
@@ -173,14 +182,14 @@ def summarize(rows: list[dict]) -> dict:
     return counts
 
 
-def main() -> None:
-    """Build the combined SBOM licence report files."""
-    backend_py = load_backend_python()
-    backend_os = load_os_packages('/tmp/trivy-backend.json')
-    frontend_os = load_os_packages('/tmp/trivy-frontend.json')
-    frontend_npm_prod = load_npm('/tmp/license-checker-frontend-prod.json')
-    frontend_npm_all = load_npm('/tmp/license-checker-frontend-all.json')
-
+def _write_reports(
+    backend_py: list[dict],
+    backend_os: list[dict],
+    frontend_os: list[dict],
+    frontend_npm_prod: list[dict],
+    frontend_npm_all: list[dict],
+) -> None:
+    """Write the per-area CSV and Markdown tables."""
     write_csv(
         backend_py,
         OUT_DIR / 'backend-python-licenses.csv',
@@ -233,26 +242,19 @@ def main() -> None:
         'Frontend — Alpine OS package licenses (nginx:1.31.10-alpine3.24 base image)',
     )
 
-    datasets = {
-        'Backend Python packages (production image)': backend_py,
-        'Backend OS packages (Debian, base image)': backend_os,
-        'Frontend npm packages (production, bundled into SPA)': frontend_npm_prod,
-        'Frontend OS packages (Alpine, base image)': frontend_os,
-    }
 
-    flagged = []
-    for label, rows in datasets.items():
-        for r in rows:
-            if r['Status'] in ('BLOCKER', 'UNKNOWN'):
-                flagged.append({'Area': label, **r})
+def _with_status(datasets: dict[str, list[dict]], *statuses: str) -> list[dict]:
+    """Every row of every dataset whose status is one of ``statuses``, tagged with its area."""
+    return [
+        {'Area': label, **r}
+        for label, rows in datasets.items()
+        for r in rows
+        if r['Status'] in statuses
+    ]
 
-    proprietary = []
-    for label, rows in datasets.items():
-        for r in rows:
-            if r['Status'] == 'PROPRIETARY-REVIEW':
-                proprietary.append({'Area': label, **r})
 
-    summary_lines = [
+def _intro_lines() -> list[str]:
+    return [
         '# Software Bill of Materials — Commercial License Review',
         '',
         f'Generated: {__import__("datetime").date.today().isoformat()}',
@@ -299,14 +301,18 @@ def main() -> None:
         '| Area | OK | REVIEW | PROPRIETARY-REVIEW | BLOCKER | UNKNOWN | Total |',
         '|---|---|---|---|---|---|---|',
     ]
-    for label, rows in datasets.items():
-        c = summarize(rows)
-        total = len(rows)
-        summary_lines.append(
-            f'| {label} | {c["OK"]} | {c["REVIEW"]} | {c["PROPRIETARY-REVIEW"]} | {c["BLOCKER"]} | {c["UNKNOWN"]} | {total} |'
-        )
 
-    summary_lines += [
+
+def _area_row(label: str, rows: list[dict]) -> str:
+    c = summarize(rows)
+    return (
+        f'| {label} | {c["OK"]} | {c["REVIEW"]} | {c["PROPRIETARY-REVIEW"]} | {c["BLOCKER"]} '
+        f'| {c["UNKNOWN"]} | {len(rows)} |'
+    )
+
+
+def _app_blocker_lines(datasets: dict[str, list[dict]]) -> list[str]:
+    lines = [
         '',
         '## Application-level dependencies flagged BLOCKER (GPL/AGPL library imported directly into app code)',
         '',
@@ -321,60 +327,73 @@ def main() -> None:
         if r['Status'] == 'BLOCKER' and 'OS package' not in label
     ]
     if not app_blockers:
-        summary_lines.append('None found.')
+        lines.append('None found.')
     else:
-        summary_lines.append('| Area | Package | License | Reason |')
-        summary_lines.append('|---|---|---|---|')
-        for r in app_blockers:
-            summary_lines.append(
-                f'| {r["Area"]} | {r["Package"]} | {r["License"]} | {r.get("Reason", "")} |'
-            )
-        summary_lines.append('')
-        summary_lines.append(
+        lines.append('| Area | Package | License | Reason |')
+        lines.append('|---|---|---|---|')
+        lines.extend(
+            f'| {r["Area"]} | {r["Package"]} | {r["License"]} | {r.get("Reason", "")} |'
+            for r in app_blockers
+        )
+        lines.append('')
+        lines.append(
             '`mutagen` provenance: not a direct dependency — pulled in transitively as the '
             '`mutagen (metadata)` extra of `yt-dlp[default]` (`backend/requirements.txt:238`), used '
             'for reading audio tag metadata during video/audio ingestion. Confirm whether `yt-dlp` '
             'can be installed with that extra disabled, or whether GPL-2.0-or-later is acceptable '
             'for this specific usage (metadata *reading*, not modification/redistribution of `mutagen` itself).'
         )
+    return lines
 
-    summary_lines += ['', '## Vendor EULA dependencies (PROPRIETARY-REVIEW)', '']
+
+def _proprietary_lines(proprietary: list[dict]) -> list[str]:
+    lines = ['', '## Vendor EULA dependencies (PROPRIETARY-REVIEW)', '']
     if not proprietary:
-        summary_lines.append('None found.')
+        lines.append('None found.')
     else:
-        summary_lines.append('| Area | Package | License |')
-        summary_lines.append('|---|---|---|')
-        for r in proprietary:
-            summary_lines.append(f'| {r["Area"]} | {r["Package"]} | {r["License"]} |')
+        lines.append('| Area | Package | License |')
+        lines.append('|---|---|---|')
+        lines.extend(f'| {r["Area"]} | {r["Package"]} | {r["License"]} |' for r in proprietary)
+    return lines
 
-    summary_lines += [
+
+def _flagged_lines(flagged: list[dict]) -> list[str]:
+    lines = [
         '',
         '## Full flagged list, including OS-layer GPL utilities (BLOCKER + UNKNOWN)',
         '',
     ]
     if not flagged:
-        summary_lines.append('None found.')
+        lines.append('None found.')
     else:
-        summary_lines.append('| Area | Package | License | Status | Reason |')
-        summary_lines.append('|---|---|---|---|---|')
-        for r in flagged:
-            summary_lines.append(
-                f'| {r["Area"]} | {r["Package"]} | {r["License"]} | {r["Status"]} | {r.get("Reason", "")} |'
-            )
+        lines.append('| Area | Package | License | Status | Reason |')
+        lines.append('|---|---|---|---|---|')
+        lines.extend(
+            f'| {r["Area"]} | {r["Package"]} | {r["License"]} | {r["Status"]} | {r.get("Reason", "")} |'
+            for r in flagged
+        )
+    return lines
 
-    summary_lines += [
+
+def _review_lines(datasets: dict[str, list[dict]]) -> list[str]:
+    lines = [
         '',
         '## REVIEW items (weak copyleft — confirm usage pattern)',
         '',
         '| Area | Package | License |',
         '|---|---|---|',
     ]
-    for label, rows in datasets.items():
-        for r in rows:
-            if r['Status'] == 'REVIEW':
-                summary_lines.append(f'| {label} | {r["Package"]} | {r["License"]} |')
+    lines.extend(
+        f'| {label} | {r["Package"]} | {r["License"]} |'
+        for label, rows in datasets.items()
+        for r in rows
+        if r['Status'] == 'REVIEW'
+    )
+    return lines
 
-    summary_lines += [
+
+def _footer_lines() -> list[str]:
+    return [
         '',
         '## Full detail',
         '',
@@ -389,6 +408,37 @@ def main() -> None:
         '',
         'See `security/reports/license-compliance/README.md` for the exact commands. This report reflects a point-in-time',
         'scan of the images tagged above — re-run it whenever dependencies change or before each release.',
+    ]
+
+
+def main() -> None:
+    """Build the combined SBOM licence report files."""
+    backend_py = load_backend_python()
+    backend_os = load_os_packages(TRIVY_BACKEND)
+    frontend_os = load_os_packages(TRIVY_FRONTEND)
+    frontend_npm_prod = load_npm(LICENSE_CHECKER_PROD)
+    frontend_npm_all = load_npm(LICENSE_CHECKER_ALL)
+
+    _write_reports(backend_py, backend_os, frontend_os, frontend_npm_prod, frontend_npm_all)
+
+    datasets = {
+        'Backend Python packages (production image)': backend_py,
+        'Backend OS packages (Debian, base image)': backend_os,
+        'Frontend npm packages (production, bundled into SPA)': frontend_npm_prod,
+        'Frontend OS packages (Alpine, base image)': frontend_os,
+    }
+
+    flagged = _with_status(datasets, 'BLOCKER', 'UNKNOWN')
+    proprietary = _with_status(datasets, 'PROPRIETARY-REVIEW')
+
+    summary_lines = [
+        *_intro_lines(),
+        *(_area_row(label, rows) for label, rows in datasets.items()),
+        *_app_blocker_lines(datasets),
+        *_proprietary_lines(proprietary),
+        *_flagged_lines(flagged),
+        *_review_lines(datasets),
+        *_footer_lines(),
     ]
 
     (OUT_DIR / 'SBOM-SUMMARY.md').write_text('\n'.join(summary_lines) + '\n')

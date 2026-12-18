@@ -15,12 +15,11 @@ transcripts, speaker names and tags the person's own pages returned, never rando
 from __future__ import annotations
 
 import itertools
-import random
 from typing import Any
 
 import scenario
 from locust import between, tag, task
-from personas_base import FILES_BY_OWNER, SeededUser, _items
+from personas_base import FILES_BY_OWNER, RNG, SeededUser, _items
 from personas_write import ChatUser, SpeakerWork
 from phrasebook import Phrasebook
 from ws_listener import WebSocketListener
@@ -85,7 +84,7 @@ class CanaryMixin(SeededUser):
         if foreign:
             self._call(
                 'files.detail',
-                fill={'file_uuid': random.choice(foreign)},
+                fill={'file_uuid': RNG.choice(foreign)},
                 expect=(403, 404),
                 label='cross-tenant canary',
             )
@@ -139,10 +138,10 @@ class Researcher(CanaryMixin, ChatUser):
         """Type a term (suggestions), search it, count the hits, then refine once."""
         term = self.book.term()
         self._call('search.suggestions', params={'q': self.book.prefix()})
-        mode = random.choice(('keyword', 'keyword', 'hybrid'))
+        mode = RNG.choice(('keyword', 'keyword', 'hybrid'))
         self._call('search', params={'q': term, 'search_mode': mode}, label=mode)
         self._call('search.count', params={'q': term})
-        if random.random() < 0.4:
+        if RNG.random() < 0.4:
             other = 'hybrid' if mode == 'keyword' else 'keyword'
             self._call('search', params={'q': self.book.term(), 'search_mode': other}, label=other)
 
@@ -173,13 +172,13 @@ class Researcher(CanaryMixin, ChatUser):
     def browse_collection(self) -> None:
         """Open a page of a random collection."""
         if self.collection_uuids:
-            fill = {'collection_uuid': random.choice(self.collection_uuids)}
+            fill = {'collection_uuid': RNG.choice(self.collection_uuids)}
             self._call('collections.media', fill=fill, params={'page': 1, 'page_size': 20})
 
     def _scope(self) -> dict[str, list[str]]:
         """Mostly a whole collection (how a researcher asks across recordings), else a few files."""
-        if self.collection_uuids and random.random() < 0.7:
-            return {'collection_uuids': [random.choice(self.collection_uuids)]}
+        if self.collection_uuids and RNG.random() < 0.7:
+            return {'collection_uuids': [RNG.choice(self.collection_uuids)]}
         scope: dict[str, list[str]] = super()._scope()
         return scope
 
@@ -212,7 +211,7 @@ class SpeakerCurator(CanaryMixin, SpeakerWork):
         )
         if not speakers:
             return
-        fill = {'speaker_uuid': random.choice(speakers)['uuid']}
+        fill = {'speaker_uuid': RNG.choice(speakers)['uuid']}
         # 404: a speaker with no voiceprint yet has nothing to suggest or compare.
         self._call('speakers.history', fill=fill, expect=(200, 404))
         self._call('speakers.cross_media', fill=fill, expect=(200, 404))
@@ -253,7 +252,7 @@ class TeamLead(CanaryMixin, SeededUser):
     def review_collection(self) -> None:
         """Review one collection's media and shares."""
         if self.collection_uuids:
-            fill = {'collection_uuid': random.choice(self.collection_uuids)}
+            fill = {'collection_uuid': RNG.choice(self.collection_uuids)}
             self._call('collections.media', fill=fill, params={'page': 1, 'page_size': 20})
             self._call('collections.shares', fill=fill, params={'limit': 50})
 
@@ -276,7 +275,7 @@ class TeamLead(CanaryMixin, SeededUser):
         if file_uuid is None:
             return
         fill = {'file_uuid': file_uuid}
-        fmt = random.choice(SUMMARY_FORMATS)
+        fmt = RNG.choice(SUMMARY_FORMATS)
         self._call(
             'summary.export', fill=fill, params={'format': fmt}, expect=(200, 404), label=fmt
         )
@@ -295,7 +294,7 @@ class TeamLead(CanaryMixin, SeededUser):
         file_uuid = self._a_file()
         if file_uuid is None:
             return
-        fmt = random.choice(DOCUMENT_FORMATS)
+        fmt = RNG.choice(DOCUMENT_FORMATS)
         body = {
             'format': fmt,
             'include_comments': False,

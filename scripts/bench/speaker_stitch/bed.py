@@ -19,6 +19,11 @@ from .clips import QuietRegion
 from .finalize import gain_for
 from .loudness import LoudnessFn
 
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
+
 XFADE_S = 0.1
 SEGMENT_S = (2.0, 4.0)
 _FRAME = SAMPLE_RATE // 40
@@ -49,7 +54,7 @@ def build_bed(
     """
     if not quiet:
         raise ValueError('no quiet (speech-free) region available for the room-tone bed')
-    rng = random.Random(f'{seed}:bed')
+    rng = SeededRandom(f'{seed}:bed')
     xfade = int(XFADE_S * SAMPLE_RATE)
     out: list[dict[str, Any]] = []
     offset = 0

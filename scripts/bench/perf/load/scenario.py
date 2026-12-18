@@ -24,7 +24,8 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[4]
 LIVE_DEV_PORTS = frozenset({5174, 5175, 5176, 5177, 5178, 5179, 5180})
 
-PASSWORD = 'loadtest-password'
+# The seed's shared password for its throwaway users; override with the env var the seed was run with.
+PASSWORD = os.environ.get('OTLOAD_SEED_PASSWORD') or 'loadtest-password'
 EMAIL_DOMAIN = 'loadtest.invalid'
 ADMIN_INDEX = 1  # perf-1: the seed's one (super) admin
 HEAVY_INDEX = 2  # perf-2: owns 20,000 files in the default shape

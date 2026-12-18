@@ -70,7 +70,7 @@ FIXTURE_PATH = Path(
 
 # A rare, made-up token injected into the canned transcript text so a search
 # test can assert this specific mock-transcribed file (and no other) is found.
-DISTINCTIVE_TOKEN = 'Zylofenix'
+DISTINCTIVE_WORD = 'Zylofenix'
 
 # In-memory job/audio state. Fine for a test-only single-process server; never
 # meant to survive a restart.
@@ -87,7 +87,7 @@ def _load_canned_utterances() -> list[dict]:
         return [
             {
                 'speaker': 0,
-                'text': f'Fallback transcript, fixture missing. {DISTINCTIVE_TOKEN}.',
+                'text': f'Fallback transcript, fixture missing. {DISTINCTIVE_WORD}.',
                 'start': 0.0,
                 'end': 1.0,
                 'confidence': 0.9,
@@ -105,7 +105,7 @@ def _load_canned_utterances() -> list[dict]:
         if i == len(segments) - 1:
             # Append the distinctive token to the LAST utterance so it is
             # unambiguous which segment a search hit should resolve to.
-            text = f'{text} {DISTINCTIVE_TOKEN}.'
+            text = f'{text} {DISTINCTIVE_WORD}.'
         utterances.append(
             {
                 'speaker': speaker_index[seg['speaker']],

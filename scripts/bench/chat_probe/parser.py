@@ -58,6 +58,8 @@ For a single ad hoc question, pass ``--question``/``--scope`` instead of
 from __future__ import annotations
 
 import argparse
+import tempfile
+from pathlib import Path
 
 from chat_probe.config import DEFAULT_EMAIL, DEFAULT_PASSWORD
 
@@ -136,7 +138,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
-        '--out', default='/tmp/ot-probe', help='Full-fidelity output dir (contains prose)'
+        '--out',
+        default=str(Path(tempfile.gettempdir()) / 'ot-probe'),
+        help='Full-fidelity output dir (contains prose)',
     )
     parser.add_argument(
         '--metrics-out',

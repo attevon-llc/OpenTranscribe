@@ -170,7 +170,7 @@ def _describe(run: list[Case]) -> dict:
 
 def load(path: Path) -> Report:
     """Parse a JUnit XML into a Report."""
-    root = ET.parse(path).getroot()
+    root = ET.XML(path.read_bytes())
     suite = root if root.tag == 'testsuite' else root[0]
     report = Report(
         path=path,

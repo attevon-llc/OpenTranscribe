@@ -45,6 +45,11 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
+
 # Attributes the tok2vec layers and Presidio read (plan §4.2 item 3), in dump order.
 DIGEST_ATTRS = (
     'ORTH',
@@ -119,7 +124,7 @@ def cmd_hash_vectors(args: argparse.Namespace) -> int:
 
     # ``hash_string`` is exported at runtime but missing from spaCy's type stubs.
     hash_string: Callable[[str], int] = importlib.import_module('spacy.strings').hash_string
-    rng = random.Random(20261205)
+    rng = SeededRandom(20261205)
     pool = "abcXYZ019 .,'’-_é漢字😀́\n\tß"
     strings: list[str] = ['', 'a', 'apple', 'NOUN', 'nsubj', 'case', 'PERSON', 'ORTH']
     strings += list(NAMES[1:40])

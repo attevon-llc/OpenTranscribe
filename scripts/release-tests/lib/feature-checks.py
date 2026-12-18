@@ -682,11 +682,32 @@ PREDICATES: dict[str, Callable[..., Verdict]] = {
 }
 #: Predicates whose first argument is the stdin document rather than a positional argument.
 STDIN_FIRST = {
-    "columns", "backfill-record", "privacy-policy", "effective", "speaker-name", "purge-status",
-    "purge-terminal", "audit-search", "sse-ready", "post-processing", "pp-settled", "policy-still-enabled", "aws-bucket",
-    "os-labels", "thumbnail", "embeddings", "drift-scan", "os-seed", "os-docs", "purge-residual-complete", "backfill-consistent",
-    "v448-tasks", "v448-guard", "pipeline-evidence", "worker-log-clean",
-}  # fmt: skip
+    'columns',
+    'backfill-record',
+    'privacy-policy',
+    'effective',
+    'speaker-name',
+    'purge-status',
+    'purge-terminal',
+    'audit-search',
+    'sse-ready',
+    'post-processing',
+    'pp-settled',
+    'policy-still-enabled',
+    'aws-bucket',
+    'os-labels',
+    'thumbnail',
+    'embeddings',
+    'drift-scan',
+    'os-seed',
+    'os-docs',
+    'purge-residual-complete',
+    'backfill-consistent',
+    'v448-tasks',
+    'v448-guard',
+    'pipeline-evidence',
+    'worker-log-clean',
+}  # fmt: skip -- hand-aligned table
 
 
 def main(argv: list[str]) -> int:

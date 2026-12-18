@@ -39,10 +39,10 @@ half the ~256 the addendum assumed.
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import math
-import urllib.request
+
+import requests
 
 #: Appended probe. Rare enough that its presence must move any vector that can see it.
 TAIL = 'zebra kaleidoscope quantum marmalade'
@@ -92,11 +92,11 @@ logger = logging.getLogger(__name__)
 
 
 def _post(url: str, payload: dict) -> dict:
-    request = urllib.request.Request(
-        url, data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json'}
-    )
-    with urllib.request.urlopen(request, timeout=120) as response:  # operator-supplied host
-        result: dict = json.load(response)
+    if not url.startswith(('http://', 'https://')):
+        raise ValueError(f'url must be http(s), got {url!r}')
+    response = requests.post(url, json=payload, timeout=120)  # operator-supplied host
+    response.raise_for_status()
+    result: dict = response.json()
     return result
 
 

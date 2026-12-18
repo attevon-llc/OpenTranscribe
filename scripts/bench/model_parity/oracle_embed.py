@@ -24,7 +24,7 @@ import oracle_common as oc
 MODELS = [
     'embed-minilm-l6', 'embed-minilm-l12', 'embed-multiqa-minilm', 'embed-paraphrase-multi',
     'embed-mpnet', 'embed-distilroberta', 'embed-distiluse',
-]  # fmt: skip
+]  # fmt: skip # hand-aligned literal layout
 WINDOW_TOKENS = 128
 
 
@@ -64,7 +64,7 @@ def main() -> int:
     oc.run_cached(
         oracle='embed', model_id=args.model, inputs=paths, script=__file__, args=args,
         compute=compute,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     return 0
 
 

@@ -29,37 +29,21 @@ def print_summary(all_results: list[dict]) -> None:
     print('=' * 70)
 
 
-def print_detailed_report(
-    all_results: list[dict],
-    all_vram: list[dict],
-    file_meta: dict,
-    file_uuid: str,
-) -> None:
-    """Print comprehensive detailed benchmark report."""
-    if not all_results:
-        print('No results to summarize.')
-        return
+def _stage_stats(all_results: list[dict], key: str) -> tuple[float, float, float]:
+    """Mean, min and max of one stage across the iterations that recorded it."""
+    vals = [r['stages'][key] for r in all_results if key in r.get('stages', {})]
+    if not vals:
+        return 0, 0, 0
+    return sum(vals) / len(vals), min(vals), max(vals)
 
-    n = len(all_results)
-    filename = file_meta.get('filename', 'unknown')
-    audio_duration = file_meta.get('duration', 0)
-    file_size = file_meta.get('file_size', 0)
-    segment_count = file_meta.get('segment_count', 0)
-    speaker_count = file_meta.get('speaker_count', 0)
-    whisper_model = file_meta.get('whisper_model', 'unknown')
 
-    # Calculate mean/min/max for each stage
-    def _stats(key: str) -> tuple[float, float, float]:
-        vals = [r['stages'][key] for r in all_results if key in r.get('stages', {})]
-        if not vals:
-            return 0, 0, 0
-        return sum(vals) / len(vals), min(vals), max(vals)
-
-    pre_mean, pre_min, pre_max = _stats('preprocess_duration')
-    gap1_mean, _, _ = _stats('preprocess_to_gpu_gap')
-    gpu_mean, gpu_min, gpu_max = _stats('gpu_duration')
-    gap2_mean, _, _ = _stats('gpu_to_postprocess_gap')
-    total_mean, total_min, total_max = _stats('total_dispatch_to_postprocess')
+def _print_stage_breakdown(all_results: list[dict]) -> tuple[float, float]:
+    """Print the pipeline stage table; returns the mean GPU and mean total durations."""
+    pre_mean, pre_min, pre_max = _stage_stats(all_results, 'preprocess_duration')
+    gap1_mean, _, _ = _stage_stats(all_results, 'preprocess_to_gpu_gap')
+    gpu_mean, gpu_min, gpu_max = _stage_stats(all_results, 'gpu_duration')
+    gap2_mean, _, _ = _stage_stats(all_results, 'gpu_to_postprocess_gap')
+    total_mean, total_min, total_max = _stage_stats(all_results, 'total_dispatch_to_postprocess')
 
     # If total not available, estimate from components
     if total_mean == 0:
@@ -67,27 +51,8 @@ def print_detailed_report(
         total_min = pre_min + gpu_min
         total_max = pre_max + gpu_max
 
-    # Percentages
     def _pct(val: float) -> str:
         return f'{(val / total_mean * 100):.1f}%' if total_mean > 0 else 'N/A'
-
-    # Realtime factor
-    rt_factor = audio_duration / gpu_mean if gpu_mean > 0 else 0
-    rt_total = audio_duration / total_mean if total_mean > 0 else 0
-
-    # WAV size estimate (16kHz mono PCM_S16LE)
-    wav_size_mb = (audio_duration * 16000 * 2) / (1024**2) if audio_duration > 0 else 0
-
-    print('\n' + '=' * 76)
-    print('SINGLE FILE BENCHMARK REPORT')
-    print('=' * 76)
-    print(f'File:            {filename}')
-    print(f'UUID:            {file_uuid}')
-    print(f'Audio Duration:  {fmt_duration(audio_duration)} ({audio_duration:.0f}s)')
-    print(f'File Size:       {fmt_size(file_size)}')
-    print(f'WAV Size (est):  {wav_size_mb:.0f} MB (16kHz mono PCM_S16LE)')
-    print(f'Whisper Model:   {whisper_model}')
-    print(f'Iterations:      {n}')
 
     print(f'\n{"PIPELINE STAGE BREAKDOWN":}')
     print('-' * 76)
@@ -107,113 +72,159 @@ def print_detailed_report(
     print(
         f'{"TOTAL (dispatch to postprocess)":<40} {total_mean:>7.1f}s {total_min:>7.1f}s {total_max:>7.1f}s {"100.0%":>8}'
     )
+    return gpu_mean, total_mean
+
+
+_GPU_SUBSTAGE_NAMES = (
+    'model_load_transcriber',
+    'transcription',
+    'diarization',
+    'speaker_assignment',
+)
+
+
+def _print_gpu_substages(timed: list[dict], gpu_mean: float, audio_duration: float) -> None:
+    """Print the GPU sub-stage table (load, transcription, diarization, speaker assignment)."""
+    by_name = {
+        name: next((s for s in timed if s['name'] == name), None) for name in _GPU_SUBSTAGE_NAMES
+    }
+    print(f'\n{"GPU SUB-STAGE BREAKDOWN":}')
+    print('-' * 76)
+    print(f'{"Sub-stage":<30} {"Duration":>10} {"% of GPU":>10} {"Realtime":>10}')
+    print('-' * 76)
+
+    # (step, label, whether a realtime factor is shown)
+    for name, label, show_rt in (
+        ('model_load_transcriber', '  Model load/warmup', False),
+        ('transcription', '  Whisper transcription', True),
+        ('diarization', '  PyAnnote diarization', True),
+        ('speaker_assignment', '  Speaker assignment', False),
+    ):
+        step = by_name[name]
+        if not step:
+            continue
+        dur = step['duration_s']
+        pct = (dur / gpu_mean * 100) if gpu_mean > 0 else 0
+        if show_rt:
+            rt = audio_duration / dur if dur > 0 else 0
+            print(f'{label:<30} {fmt_duration(dur):>10} {pct:>9.1f}% {rt:>9.1f}x')
+        else:
+            print(f'{label:<30} {fmt_duration(dur):>10} {pct:>9.1f}% {"":>10}')
+
+    # Accounted vs unaccounted GPU time
+    accounted = sum(s['duration_s'] for s in timed if s['name'] in _GPU_SUBSTAGE_NAMES)
+    unaccounted = gpu_mean - accounted
+    if unaccounted > 1:
+        pct = (unaccounted / gpu_mean * 100) if gpu_mean > 0 else 0
+        print(
+            f'{"  Other (DB save, cleanup)":<30} {fmt_duration(unaccounted):>10} {pct:>9.1f}% {"":>10}'
+        )
+
+
+def _print_vram_profile(last: dict, gpu_mean: float, audio_duration: float) -> None:
+    """Print the VRAM profile of the last run, then its GPU sub-stage breakdown."""
+    steps = last.get('steps', [])
+    if not steps:
+        return
+    print(f'\n{"VRAM PROFILE (last run)":}')
+    print('-' * 76)
+    print(f'{"Step":<30} {"Duration":>10} {"Before MB":>10} {"After MB":>10} {"Delta MB":>10}')
+    print('-' * 76)
+
+    # Group steps: snapshots (duration=0) and timed steps
+    timed = [s for s in steps if not s.get('name', '').startswith('snapshot:')]
+
+    for step in timed:
+        name = step.get('name', 'unknown')
+        dur = step.get('duration_s', 0)
+        before = step.get('device_used_before_mb', 0)
+        after = step.get('device_used_after_mb', 0)
+        delta = step.get('device_delta_mb', 0)
+        sign = '+' if delta >= 0 else ''
+        print(
+            f'{name:<30} {fmt_duration(dur):>10} {before:>9.0f} {after:>9.0f} {sign}{delta:>9.0f}'
+        )
+
+    # Summary metrics from report
+    peak_device = last.get('peak_device_used_mb', 0)
+    peak_pytorch = last.get('peak_pytorch_mb', 0)
+    total_prof_dur = last.get('total_duration_s', 0)
+    num_spk = last.get('num_speakers', 0)
+
+    print(f'\n  Peak device VRAM:     {peak_device:.0f} MB')
+    print(f'  Peak PyTorch alloc:   {peak_pytorch:.0f} MB')
+    if total_prof_dur > 0:
+        print(f'  Profiled duration:    {fmt_duration(total_prof_dur)}')
+    if num_spk > 0:
+        print(f'  Speakers detected:    {num_spk}')
+
+    if any(s['name'] in ('transcription', 'diarization') for s in timed):
+        _print_gpu_substages(timed, gpu_mean, audio_duration)
+
+
+def _print_quick_projections(audio_duration: float, rt_factor: float, total_mean: float) -> None:
+    """Project the time to process 1400 files of this length at several worker counts."""
+    if rt_factor <= 0:
+        return
+    print(f'\n{"QUICK PROJECTIONS (based on this file)":}')
+    print('-' * 76)
+    print(f'  If avg file = {fmt_duration(audio_duration)} at {rt_factor:.1f}x realtime:')
+    for workers in [1, 2, 4, 5, 9]:
+        # Sub-linear scaling: ~15% overhead per additional concurrent task
+        eff = 1.0 if workers == 1 else workers * (1 / (1 + 0.15 * (workers - 1)))
+        time_per_file = total_mean / eff
+        total_1400 = 1400 * time_per_file
+        print(
+            f'    {workers} worker(s):  ~{fmt_duration(total_1400)} for 1400 files '
+            f'({total_1400 / 3600:.1f} hours)'
+        )
+
+
+def print_detailed_report(
+    all_results: list[dict],
+    all_vram: list[dict],
+    file_meta: dict,
+    file_uuid: str,
+) -> None:
+    """Print comprehensive detailed benchmark report."""
+    if not all_results:
+        print('No results to summarize.')
+        return
+
+    n = len(all_results)
+    filename = file_meta.get('filename', 'unknown')
+    audio_duration = file_meta.get('duration', 0)
+    file_size = file_meta.get('file_size', 0)
+    segment_count = file_meta.get('segment_count', 0)
+    speaker_count = file_meta.get('speaker_count', 0)
+    whisper_model = file_meta.get('whisper_model', 'unknown')
+
+    # WAV size estimate (16kHz mono PCM_S16LE)
+    wav_size_mb = (audio_duration * 16000 * 2) / (1024**2) if audio_duration > 0 else 0
+
+    print('\n' + '=' * 76)
+    print('SINGLE FILE BENCHMARK REPORT')
+    print('=' * 76)
+    print(f'File:            {filename}')
+    print(f'UUID:            {file_uuid}')
+    print(f'Audio Duration:  {fmt_duration(audio_duration)} ({audio_duration:.0f}s)')
+    print(f'File Size:       {fmt_size(file_size)}')
+    print(f'WAV Size (est):  {wav_size_mb:.0f} MB (16kHz mono PCM_S16LE)')
+    print(f'Whisper Model:   {whisper_model}')
+    print(f'Iterations:      {n}')
+
+    gpu_mean, total_mean = _print_stage_breakdown(all_results)
 
     # VRAM profile from the last successful run
     valid_vram = [v for v in all_vram if v is not None]
     if valid_vram:
-        last = valid_vram[-1]
-        steps = last.get('steps', [])
-
-        if steps:
-            print(f'\n{"VRAM PROFILE (last run)":}')
-            print('-' * 76)
-            print(
-                f'{"Step":<30} {"Duration":>10} {"Before MB":>10} {"After MB":>10} {"Delta MB":>10}'
-            )
-            print('-' * 76)
-
-            # Group steps: snapshots (duration=0) and timed steps
-            timed = [s for s in steps if not s.get('name', '').startswith('snapshot:')]
-
-            for step in timed:
-                name = step.get('name', 'unknown')
-                dur = step.get('duration_s', 0)
-                before = step.get('device_used_before_mb', 0)
-                after = step.get('device_used_after_mb', 0)
-                delta = step.get('device_delta_mb', 0)
-                sign = '+' if delta >= 0 else ''
-                print(
-                    f'{name:<30} {fmt_duration(dur):>10} {before:>9.0f} {after:>9.0f} {sign}{delta:>9.0f}'
-                )
-
-            # Summary metrics from report
-            peak_device = last.get('peak_device_used_mb', 0)
-            peak_pytorch = last.get('peak_pytorch_mb', 0)
-            total_prof_dur = last.get('total_duration_s', 0)
-            num_spk = last.get('num_speakers', 0)
-
-            print(f'\n  Peak device VRAM:     {peak_device:.0f} MB')
-            print(f'  Peak PyTorch alloc:   {peak_pytorch:.0f} MB')
-            if total_prof_dur > 0:
-                print(f'  Profiled duration:    {fmt_duration(total_prof_dur)}')
-            if num_spk > 0:
-                print(f'  Speakers detected:    {num_spk}')
-
-            # Extract sub-stage timings from VRAM profile
-            transcription_step = next((s for s in timed if s['name'] == 'transcription'), None)
-            diarization_step = next((s for s in timed if s['name'] == 'diarization'), None)
-            model_load_step = next(
-                (s for s in timed if s['name'] == 'model_load_transcriber'), None
-            )
-            speaker_step = next((s for s in timed if s['name'] == 'speaker_assignment'), None)
-
-            if transcription_step or diarization_step:
-                print(f'\n{"GPU SUB-STAGE BREAKDOWN":}')
-                print('-' * 76)
-                print(f'{"Sub-stage":<30} {"Duration":>10} {"% of GPU":>10} {"Realtime":>10}')
-                print('-' * 76)
-
-                if model_load_step:
-                    dur = model_load_step['duration_s']
-                    pct = (dur / gpu_mean * 100) if gpu_mean > 0 else 0
-                    print(
-                        f'{"  Model load/warmup":<30} {fmt_duration(dur):>10} {pct:>9.1f}% {"":>10}'
-                    )
-
-                if transcription_step:
-                    dur = transcription_step['duration_s']
-                    pct = (dur / gpu_mean * 100) if gpu_mean > 0 else 0
-                    rt = audio_duration / dur if dur > 0 else 0
-                    print(
-                        f'{"  Whisper transcription":<30} {fmt_duration(dur):>10} {pct:>9.1f}% {rt:>9.1f}x'
-                    )
-
-                if diarization_step:
-                    dur = diarization_step['duration_s']
-                    pct = (dur / gpu_mean * 100) if gpu_mean > 0 else 0
-                    rt = audio_duration / dur if dur > 0 else 0
-                    print(
-                        f'{"  PyAnnote diarization":<30} {fmt_duration(dur):>10} {pct:>9.1f}% {rt:>9.1f}x'
-                    )
-
-                if speaker_step:
-                    dur = speaker_step['duration_s']
-                    pct = (dur / gpu_mean * 100) if gpu_mean > 0 else 0
-                    print(
-                        f'{"  Speaker assignment":<30} {fmt_duration(dur):>10} {pct:>9.1f}% {"":>10}'
-                    )
-
-                # Accounted vs unaccounted GPU time
-                accounted = sum(
-                    s['duration_s']
-                    for s in timed
-                    if s['name']
-                    in (
-                        'model_load_transcriber',
-                        'transcription',
-                        'diarization',
-                        'speaker_assignment',
-                    )
-                )
-                unaccounted = gpu_mean - accounted
-                if unaccounted > 1:
-                    pct = (unaccounted / gpu_mean * 100) if gpu_mean > 0 else 0
-                    print(
-                        f'{"  Other (DB save, cleanup)":<30} {fmt_duration(unaccounted):>10} {pct:>9.1f}% {"":>10}'
-                    )
-
+        _print_vram_profile(valid_vram[-1], gpu_mean, audio_duration)
     else:
         print('\n  (No VRAM profile data — set ENABLE_VRAM_PROFILING=true in .env)')
+
+    # Realtime factor
+    rt_factor = audio_duration / gpu_mean if gpu_mean > 0 else 0
+    rt_total = audio_duration / total_mean if total_mean > 0 else 0
 
     # Performance metrics
     print(f'\n{"PERFORMANCE METRICS":}')
@@ -231,21 +242,7 @@ def print_detailed_report(
     print(f'  Segments:                    {segment_count}')
     print(f'  Speakers:                    {speaker_count}')
 
-    # Projection for 1400 files
-    if rt_factor > 0:
-        print(f'\n{"QUICK PROJECTIONS (based on this file)":}')
-        print('-' * 76)
-        print(f'  If avg file = {fmt_duration(audio_duration)} at {rt_factor:.1f}x realtime:')
-        for workers in [1, 2, 4, 5, 9]:
-            # Sub-linear scaling: ~15% overhead per additional concurrent task
-            eff = 1.0 if workers == 1 else workers * (1 / (1 + 0.15 * (workers - 1)))
-            time_per_file = total_mean / eff
-            total_1400 = 1400 * time_per_file
-            print(
-                f'    {workers} worker(s):  ~{fmt_duration(total_1400)} for 1400 files '
-                f'({total_1400 / 3600:.1f} hours)'
-            )
-
+    _print_quick_projections(audio_duration, rt_factor, total_mean)
     print('=' * 76)
 
 

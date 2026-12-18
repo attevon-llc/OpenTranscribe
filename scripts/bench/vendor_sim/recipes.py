@@ -25,6 +25,11 @@ from vendor_sim import spans as sp
 from vendor_sim.model import Participant, Timeline
 from vendor_sim.spans import Span
 
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
+
 NAMES = ('clean', 'shift', 'late_off', 'coarse', 'active_only', 'join_late', 'room')
 COARSE_MIN_TURN_S = 0.5  # cue-level sources do not report anything shorter
 
@@ -108,7 +113,7 @@ def _join_late(t: Timeline, seconds: float, target: str, seed: int, spec: str) -
         eligible = sorted(p.id for p in t.participants if any(a < seconds for a, _ in p.turns))
         if not eligible:
             raise ValueError(f'{t.recording_id}: nobody speaks before {seconds} s')
-        chosen = random.Random(f'{seed}:{t.recording_id}').choice(eligible)
+        chosen = SeededRandom(f'{seed}:{t.recording_id}').choice(eligible)
     out = [
         _turns(p, sp.subtract(p.turns, [(0.0, seconds)])) if p.id == chosen else p
         for p in t.participants

@@ -79,7 +79,7 @@ class IsolationError(Exception):
         self.code = code
 
 
-# --------------------------------------------------------------------------- plan (pure)
+# ------------------------------------------------------------------------ pure planning helpers
 
 
 def db_name(key: str) -> str:

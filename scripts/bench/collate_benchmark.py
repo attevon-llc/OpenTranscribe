@@ -107,7 +107,7 @@ def load_per_file(results_dir: Path) -> dict[str, dict[int, list[dict]]]:
         csvs = sorted(d.glob('benchmark_files_*.csv'))
         if not csvs:
             continue
-        with open(csvs[-1], newline='') as fh:
+        with Path(csvs[-1]).open(newline='') as fh:
             rows = [r for r in csv.DictReader(fh) if r.get('status') == 'completed']
         if rows:
             out.setdefault(phase, {})[conc] = rows
@@ -207,7 +207,7 @@ def _add_speedup(rows: list[dict]) -> None:
 
 def write_master_csv(rows: list[dict], out: Path) -> None:
     """Write all rows to the master CSV file."""
-    with open(out, 'w', newline='') as f:
+    with Path(out).open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=MASTER_FIELDS, extrasaction='ignore')
         w.writeheader()
         for r in rows:

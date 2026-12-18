@@ -310,7 +310,7 @@ def check_ext(stack: Stack, name: str, preload_only: bool = False) -> None:
             'compute_query_id is off, so pg_stat_statements records nothing',
             '',
         )
-    if not psql(stack, f"SELECT 1 FROM pg_extension WHERE extname='{name}'")[1].strip():
+    if name not in psql(stack, 'SELECT extname FROM pg_extension')[1].split():
         raise _fail(
             stack,
             MISSING_SETTING,

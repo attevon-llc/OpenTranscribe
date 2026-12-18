@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import re
 import statistics
 import sys
@@ -30,7 +31,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from urllib.parse import urlparse
 
-PASSWORD = 'loadtest-password'
+PASSWORD = os.environ.get('OTLOAD_SEED_PASSWORD') or 'loadtest-password'
 IDENTITIES = {  # seeded by app.scripts.scale_dataset: 1 admin, 2 heavy owner, 3 ordinary user
     'admin': 'perf-1@loadtest.invalid',
     'heavy': 'perf-2@loadtest.invalid',
@@ -220,7 +221,7 @@ def attribute_dbq(
 def summarise(args: argparse.Namespace) -> int:
     """Pair the calls with the access log and print per-endpoint query counts as CSV."""
     log = parse_access_log(Path(args.access_log).read_text(errors='replace').splitlines())
-    with open(args.calls, newline='') as fh:
+    with Path(args.calls).open(newline='') as fh:
         paired = attribute_dbq(list(csv.DictReader(fh)), log)
     groups: dict[tuple[str, str], list[dict[str, object]]] = defaultdict(list)
     for row in paired:

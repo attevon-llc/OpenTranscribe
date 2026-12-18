@@ -1,6 +1,6 @@
 """Seeded pass orders and the window plan (plan sections 5.3 and 11.0.4).
 
-An order is a permutation of the recording ids drawn from ``random.Random(seed)``; the seed of a pass
+An order is a permutation of the recording ids drawn from ``SeededRandom(seed)``; the seed of a pass
 is derived from the schedule seed, the window, the system and the pass index by a hash, so one
 schedule seed reproduces every order and two passes never share a draw by accident.
 """
@@ -11,6 +11,11 @@ import hashlib
 import random
 from collections.abc import Sequence
 from dataclasses import dataclass
+
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
 
 #: 8192 MiB minus the 380 MiB the driver reserves on GPU 1 (plan 5.6; a real 8 GB card differs).
 EMULATED_8G_MB = 7812
@@ -175,7 +180,7 @@ def pass_seed(schedule_seed: int, window: str, system: str, index: int) -> int:
 def pass_order(recordings: Sequence[str], seed: int) -> list[str]:
     """A reproducible permutation of ``recordings`` for ``seed``."""
     order = sorted(recordings)
-    random.Random(seed).shuffle(order)
+    SeededRandom(seed).shuffle(order)
     return order
 
 

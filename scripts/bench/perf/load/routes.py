@@ -10,6 +10,8 @@ Locust-free, like ``scenario.py``. ``backend/tests/unit/test_load_scenario_route
 
 from __future__ import annotations
 
+import string
+
 # (method, OpenAPI path template). Every HTTP request the scenario makes goes through one of these.
 ROUTES: dict[str, tuple[str, str]] = {
     # sign-in and page boot
@@ -408,7 +410,15 @@ _POOL = (
     'SELECT id FROM "user" WHERE email LIKE \'perf-%@loadtest.invalid\' '
     "AND substring(email from 'perf-([0-9]+)@')::int BETWEEN :lo AND :hi"
 )
-_OWN_FILES = f'SELECT id FROM media_file WHERE user_id IN ({_POOL}) AND deleted_at IS NULL'
+_OWN_FILES = string.Template(
+    'SELECT id FROM media_file WHERE user_id IN (${pool}) AND deleted_at IS NULL'
+).substitute(pool=_POOL)
+
+
+def _sql(template: str) -> str:
+    """Fill ``${pool}`` and ``${own}`` in a complete statement with the fixed fragments above."""
+    return string.Template(template).substitute(pool=_POOL, own=_OWN_FILES)
+
 
 # persona -> (identity block, [(what the tasks need, SQL counting it; must be > 0)]).
 SEED_NEEDS: dict[str, tuple[str, list[tuple[str, str]]]] = {
@@ -417,35 +427,45 @@ SEED_NEEDS: dict[str, tuple[str, list[tuple[str, str]]]] = {
         [
             (
                 'own files with transcript segments',
-                f'SELECT count(DISTINCT media_file_id) FROM transcript_segment WHERE media_file_id IN ({_OWN_FILES})',
+                _sql(
+                    'SELECT count(DISTINCT media_file_id) FROM transcript_segment WHERE media_file_id IN (${own})'
+                ),
             ),
             (
                 'speakers on own files',
-                f'SELECT count(*) FROM speaker WHERE media_file_id IN ({_OWN_FILES})',
+                _sql('SELECT count(*) FROM speaker WHERE media_file_id IN (${own})'),
             ),
             (
                 'comments on own files',
-                f'SELECT count(*) FROM comment WHERE media_file_id IN ({_OWN_FILES})',
+                _sql('SELECT count(*) FROM comment WHERE media_file_id IN (${own})'),
             ),
             (
                 'personal tags on own files',
-                f'SELECT count(*) FROM file_tag ft JOIN tag t ON t.id = ft.tag_id WHERE t.user_id IN ({_POOL}) AND ft.media_file_id IN ({_OWN_FILES})',
+                _sql(
+                    'SELECT count(*) FROM file_tag ft JOIN tag t ON t.id = ft.tag_id WHERE t.user_id IN (${pool}) AND ft.media_file_id IN (${own})'
+                ),
             ),
             (
                 'own collections with files',
-                f'SELECT count(*) FROM collection_member WHERE collection_id IN (SELECT id FROM collection WHERE user_id IN ({_POOL}))',
+                _sql(
+                    'SELECT count(*) FROM collection_member WHERE collection_id IN (SELECT id FROM collection WHERE user_id IN (${pool}))'
+                ),
             ),
             (
                 'own speaker profiles',
-                f'SELECT count(*) FROM speaker_profile WHERE user_id IN ({_POOL})',
+                _sql('SELECT count(*) FROM speaker_profile WHERE user_id IN (${pool})'),
             ),
             (
                 'cached waveforms on own files',
-                f'SELECT count(*) FROM media_file WHERE id IN ({_OWN_FILES}) AND waveform_data IS NOT NULL',
+                _sql(
+                    'SELECT count(*) FROM media_file WHERE id IN (${own}) AND waveform_data IS NOT NULL'
+                ),
             ),
             (
                 'own files in the trash',
-                f'SELECT count(*) FROM media_file WHERE user_id IN ({_POOL}) AND deleted_at IS NOT NULL',
+                _sql(
+                    'SELECT count(*) FROM media_file WHERE user_id IN (${pool}) AND deleted_at IS NOT NULL'
+                ),
             ),
         ],
     ),
@@ -454,11 +474,13 @@ SEED_NEEDS: dict[str, tuple[str, list[tuple[str, str]]]] = {
         [
             (
                 'own unheld files with segments',
-                f'SELECT count(DISTINCT media_file_id) FROM transcript_segment WHERE media_file_id IN ({_OWN_FILES} AND NOT legal_hold AND NOT is_quarantined)',
+                _sql(
+                    'SELECT count(DISTINCT media_file_id) FROM transcript_segment WHERE media_file_id IN (${own} AND NOT legal_hold AND NOT is_quarantined)'
+                ),
             ),
             (
                 'speakers to merge into',
-                f'SELECT count(*) FROM speaker WHERE media_file_id IN ({_OWN_FILES})',
+                _sql('SELECT count(*) FROM speaker WHERE media_file_id IN (${own})'),
             ),
         ],
     ),
@@ -467,27 +489,33 @@ SEED_NEEDS: dict[str, tuple[str, list[tuple[str, str]]]] = {
         [
             (
                 'own files to scope a chat to',
-                f'SELECT count(*) FROM media_file WHERE id IN ({_OWN_FILES})',
+                _sql('SELECT count(*) FROM media_file WHERE id IN (${own})'),
             ),
             (
                 'chat history with messages',
-                f'SELECT count(*) FROM chat_message WHERE conversation_id IN (SELECT id FROM chat_conversation WHERE user_id IN ({_POOL}))',
+                _sql(
+                    'SELECT count(*) FROM chat_message WHERE conversation_id IN (SELECT id FROM chat_conversation WHERE user_id IN (${pool}))'
+                ),
             ),
         ],
     ),
-    'WebSocketListener': ('ws', [('identities', f'SELECT count(*) FROM ({_POOL}) p')]),
-    'WatcherBot': ('ws', [('identities', f'SELECT count(*) FROM ({_POOL}) p')]),
-    'StatusPoller': ('ws', [('identities', f'SELECT count(*) FROM ({_POOL}) p')]),
+    'WebSocketListener': ('ws', [('identities', _sql('SELECT count(*) FROM (${pool}) p'))]),
+    'WatcherBot': ('ws', [('identities', _sql('SELECT count(*) FROM (${pool}) p'))]),
+    'StatusPoller': ('ws', [('identities', _sql('SELECT count(*) FROM (${pool}) p'))]),
     'Researcher': (
         'viewer',
         [
             (
                 'own files with transcript segments (the phrasebook is learned from them)',
-                f'SELECT count(DISTINCT media_file_id) FROM transcript_segment WHERE media_file_id IN ({_OWN_FILES})',
+                _sql(
+                    'SELECT count(DISTINCT media_file_id) FROM transcript_segment WHERE media_file_id IN (${own})'
+                ),
             ),
             (
                 'own collections with files (chat scope)',
-                f'SELECT count(*) FROM collection_member WHERE collection_id IN (SELECT id FROM collection WHERE user_id IN ({_POOL}))',
+                _sql(
+                    'SELECT count(*) FROM collection_member WHERE collection_id IN (SELECT id FROM collection WHERE user_id IN (${pool}))'
+                ),
             ),
         ],
     ),
@@ -496,11 +524,13 @@ SEED_NEEDS: dict[str, tuple[str, list[tuple[str, str]]]] = {
         [
             (
                 'own unheld files with segments',
-                f'SELECT count(DISTINCT media_file_id) FROM transcript_segment WHERE media_file_id IN ({_OWN_FILES} AND NOT legal_hold AND NOT is_quarantined)',
+                _sql(
+                    'SELECT count(DISTINCT media_file_id) FROM transcript_segment WHERE media_file_id IN (${own} AND NOT legal_hold AND NOT is_quarantined)'
+                ),
             ),
             (
                 'speakers to merge into',
-                f'SELECT count(*) FROM speaker WHERE media_file_id IN ({_OWN_FILES})',
+                _sql('SELECT count(*) FROM speaker WHERE media_file_id IN (${own})'),
             ),
         ],
     ),
@@ -509,11 +539,13 @@ SEED_NEEDS: dict[str, tuple[str, list[tuple[str, str]]]] = {
         [
             (
                 'own unheld files',
-                f'SELECT count(*) FROM media_file WHERE id IN ({_OWN_FILES} AND NOT legal_hold AND NOT is_quarantined)',
+                _sql(
+                    'SELECT count(*) FROM media_file WHERE id IN (${own} AND NOT legal_hold AND NOT is_quarantined)'
+                ),
             ),
         ],
     ),
-    'LoginHerd': ('viewer', [('identities', f'SELECT count(*) FROM ({_POOL}) p')]),
+    'LoginHerd': ('viewer', [('identities', _sql('SELECT count(*) FROM (${pool}) p'))]),
     'HotFileReader': (
         'heavy',
         [
@@ -523,7 +555,7 @@ SEED_NEEDS: dict[str, tuple[str, list[tuple[str, str]]]] = {
             ),
         ],
     ),
-    'PipelineUploader': ('pipeline', [('identities', f'SELECT count(*) FROM ({_POOL}) p')]),
+    'PipelineUploader': ('pipeline', [('identities', _sql('SELECT count(*) FROM (${pool}) p'))]),
     'Administrator': (
         'admin',
         [

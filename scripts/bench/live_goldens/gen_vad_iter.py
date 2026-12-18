@@ -22,6 +22,11 @@ from typing import Any, cast
 import golden_io
 import refs
 
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
+
 HERE = Path(__file__).resolve().parent
 OUT = refs.REPO / 'engine' / 'crates' / 'ot-engine-vad' / 'tests' / 'fixtures' / 'live'
 REF_FILE = 'src/silero_vad/utils_vad.py'
@@ -99,7 +104,7 @@ def scripted_cases() -> list[dict[str, Any]]:
 
 def seeded_case(index: int, params: dict[str, Any]) -> dict[str, Any]:
     """Returns a long random sequence of speech and silence runs with jittered probabilities."""
-    rng = random.Random(SEED + index)
+    rng = SeededRandom(SEED + index)
     probs: list[float] = []
     speaking = rng.random() < 0.5
     while len(probs) < 1500:

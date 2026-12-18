@@ -68,12 +68,20 @@ class InputError(Exception):
     """Bad input: exit code 2."""
 
 
+# build_opener's defaults include file: and ftp: handlers; only http(s) is wanted here.
+_HTTP_OPENER = urllib.request.OpenerDirector()
+_HTTP_OPENER.add_handler(urllib.request.HTTPHandler())
+_HTTP_OPENER.add_handler(urllib.request.HTTPSHandler())
+_HTTP_OPENER.add_handler(urllib.request.HTTPDefaultErrorHandler())
+_HTTP_OPENER.add_handler(urllib.request.HTTPErrorProcessor())
+
+
 def scrape(url: str, timeout: float = _SCRAPE_TIMEOUT_S) -> str:
     """The text of ``url`` (a Prometheus text exposition)."""
     if not url.startswith(('http://', 'https://')):
         raise InputError(f'--url must be http(s), got {url!r}')
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:
+        with _HTTP_OPENER.open(url, timeout=timeout) as resp:
             return cast(str, resp.read().decode('utf-8'))
     except (OSError, urllib.error.URLError) as exc:
         raise InputError(f'cannot scrape {url}: {exc}') from exc

@@ -77,6 +77,112 @@ def collect_vram_profile(r: redis.Redis, task_id: str) -> dict | None:
 # ---------------------------------------------------------------------------
 # Core benchmark logic
 # ---------------------------------------------------------------------------
+def _dispatch_files(
+    result: BatchResult, token: str, upload_mode: bool, audio_dir: str, asr_model: str
+) -> None:
+    """Upload or reprocess every file in the batch, staggering the requests."""
+    for fr in result.file_results:
+        fr.wall_start = time.time()
+        if upload_mode:
+            new_uuid = upload_file(token, str(Path(audio_dir) / fr.filename), asr_model)
+            if new_uuid:
+                fr.uuid = new_uuid  # fresh uuid drives polling + task-id lookup
+                fr.status = 'dispatched'
+            else:
+                fr.status = 'dispatch_failed'
+        else:
+            success = trigger_reprocess(token, fr.uuid)
+            fr.status = 'dispatched' if success else 'dispatch_failed'
+        # Small stagger to avoid overwhelming the API
+        time.sleep(0.3)
+
+
+def _collect_task_ids(result: BatchResult) -> None:
+    """Read each dispatched file's task id from the DB (after a moment for it to be written)."""
+    time.sleep(3)
+    for fr in result.file_results:
+        if fr.status == 'dispatched':
+            fr.task_id = get_active_task_id(fr.uuid)
+            if fr.task_id:
+                print(f'    {fr.filename[:50]}: task_id={fr.task_id[:12]}...')
+            else:
+                print(f'    {fr.filename[:50]}: WARNING - no task_id found')
+
+
+def _finish_file(result: BatchResult, uuid: str, status: str, done_count: int, batch_size: int):
+    """Record the end time and final status of the file with ``uuid`` and announce it."""
+    for fr in result.file_results:
+        if fr.uuid != uuid:
+            continue
+        fr.wall_end = time.time()
+        fr.wall_elapsed = fr.wall_end - fr.wall_start
+        fr.status = status
+        if status == 'completed':
+            print(
+                f'    [{now_ts()}] DONE: {fr.filename[:45]} '
+                f'({fmt_duration(fr.wall_elapsed)}) '
+                f'[{done_count}/{batch_size}]'
+            )
+        else:
+            print(f'    [{now_ts()}] ERROR: {fr.filename[:45]} ({fmt_duration(fr.wall_elapsed)})')
+
+
+def _poll_until_done(result: BatchResult, batch_size: int) -> None:
+    """Poll every dispatched file until each completes, errors or the timeout passes."""
+    print(f'\n  [{now_ts()}] Polling for completion (timeout: {POLL_TIMEOUT / 60:.0f}min)...')
+    pending = {fr.uuid for fr in result.file_results if fr.status == 'dispatched'}
+    completed: set[str] = set()
+    last_status_print = time.time()
+
+    deadline = time.time() + POLL_TIMEOUT
+    while pending and time.time() < deadline:
+        token = get_valid_token()
+        for uuid in list(pending):
+            status = get_file_status(token, uuid)
+            if status in ('completed', 'error'):
+                pending.discard(uuid)
+                if status == 'completed':
+                    completed.add(uuid)
+                _finish_file(result, uuid, status, len(completed), batch_size)
+            # Small delay between per-file status checks
+            time.sleep(0.1)
+
+        if pending:
+            # Print status every 60 seconds
+            if time.time() - last_status_print > 60:
+                elapsed = time.time() - result.wall_start
+                print(
+                    f'    [{now_ts()}] {len(completed)} done, {len(pending)} pending '
+                    f'({fmt_duration(elapsed)} elapsed)'
+                )
+                last_status_print = time.time()
+            time.sleep(POLL_INTERVAL)
+
+
+def _mark_timeouts(result: BatchResult) -> None:
+    """Files still dispatched when polling stopped have timed out."""
+    for fr in result.file_results:
+        if fr.status == 'dispatched':
+            fr.status = 'timeout'
+            fr.wall_end = time.time()
+            fr.wall_elapsed = fr.wall_end - fr.wall_start
+
+
+def _collect_redis_data(result: BatchResult, r: redis.Redis) -> None:
+    """Attach the per-stage benchmark data and VRAM profile Redis holds for each task."""
+    print(f'\n  [{now_ts()}] Collecting benchmark data from Redis...')
+    time.sleep(2)  # Allow final writes to propagate
+    for fr in result.file_results:
+        if fr.task_id:
+            fr.stages = collect_benchmark_stages(r, fr.task_id)
+            fr.vram_profile = collect_vram_profile(r, fr.task_id)
+            if not fr.stages:
+                print(
+                    f'    WARNING: No benchmark data for {fr.filename[:40]} '
+                    f'(task_id={fr.task_id[:12]})'
+                )
+
+
 def run_batch(
     token: str,
     r: redis.Redis,
@@ -118,82 +224,10 @@ def run_batch(
     token = get_valid_token()
     action = 'upload' if upload_mode else 'reprocess'
     print(f'\n  [{now_ts()}] Triggering {batch_size} {action} requests...')
-    for fr in result.file_results:
-        fr.wall_start = time.time()
-        if upload_mode:
-            new_uuid = upload_file(token, str(Path(audio_dir) / fr.filename), asr_model)
-            if new_uuid:
-                fr.uuid = new_uuid  # fresh uuid drives polling + task-id lookup
-                fr.status = 'dispatched'
-            else:
-                fr.status = 'dispatch_failed'
-        else:
-            success = trigger_reprocess(token, fr.uuid)
-            fr.status = 'dispatched' if success else 'dispatch_failed'
-        # Small stagger to avoid overwhelming the API
-        time.sleep(0.3)
+    _dispatch_files(result, token, upload_mode, audio_dir, asr_model)
+    _collect_task_ids(result)
 
-    # Collect task IDs from DB (wait a moment for DB to be updated)
-    time.sleep(3)
-    for fr in result.file_results:
-        if fr.status == 'dispatched':
-            fr.task_id = get_active_task_id(fr.uuid)
-            if fr.task_id:
-                print(f'    {fr.filename[:50]}: task_id={fr.task_id[:12]}...')
-            else:
-                print(f'    {fr.filename[:50]}: WARNING - no task_id found')
-
-    # Poll until all files complete
-    print(f'\n  [{now_ts()}] Polling for completion (timeout: {POLL_TIMEOUT / 60:.0f}min)...')
-    pending = {fr.uuid for fr in result.file_results if fr.status == 'dispatched'}
-    completed = set()
-    failed = set()
-    last_status_print = time.time()
-
-    deadline = time.time() + POLL_TIMEOUT
-    while pending and time.time() < deadline:
-        token = get_valid_token()
-        for uuid in list(pending):
-            status = get_file_status(token, uuid)
-            if status == 'completed':
-                pending.discard(uuid)
-                completed.add(uuid)
-                # Record wall_end for this file
-                for fr in result.file_results:
-                    if fr.uuid == uuid:
-                        fr.wall_end = time.time()
-                        fr.wall_elapsed = fr.wall_end - fr.wall_start
-                        fr.status = 'completed'
-                        print(
-                            f'    [{now_ts()}] DONE: {fr.filename[:45]} '
-                            f'({fmt_duration(fr.wall_elapsed)}) '
-                            f'[{len(completed)}/{batch_size}]'
-                        )
-            elif status == 'error':
-                pending.discard(uuid)
-                failed.add(uuid)
-                for fr in result.file_results:
-                    if fr.uuid == uuid:
-                        fr.wall_end = time.time()
-                        fr.wall_elapsed = fr.wall_end - fr.wall_start
-                        fr.status = 'error'
-                        print(
-                            f'    [{now_ts()}] ERROR: {fr.filename[:45]} '
-                            f'({fmt_duration(fr.wall_elapsed)})'
-                        )
-            # Small delay between per-file status checks
-            time.sleep(0.1)
-
-        if pending:
-            # Print status every 60 seconds
-            if time.time() - last_status_print > 60:
-                elapsed = time.time() - result.wall_start
-                print(
-                    f'    [{now_ts()}] {len(completed)} done, {len(pending)} pending '
-                    f'({fmt_duration(elapsed)} elapsed)'
-                )
-                last_status_print = time.time()
-            time.sleep(POLL_INTERVAL)
+    _poll_until_done(result, batch_size)
 
     result.wall_end = time.time()
     result.wall_elapsed = result.wall_end - result.wall_start
@@ -210,25 +244,9 @@ def run_batch(
         result.ram_mb_avg,
     ) = stats_monitor.get_results()
 
-    # Mark timed-out files
-    for fr in result.file_results:
-        if fr.status == 'dispatched':
-            fr.status = 'timeout'
-            fr.wall_end = time.time()
-            fr.wall_elapsed = fr.wall_end - fr.wall_start
+    _mark_timeouts(result)
 
-    # Collect Redis benchmark data for each file
-    print(f'\n  [{now_ts()}] Collecting benchmark data from Redis...')
-    time.sleep(2)  # Allow final writes to propagate
-    for fr in result.file_results:
-        if fr.task_id:
-            fr.stages = collect_benchmark_stages(r, fr.task_id)
-            fr.vram_profile = collect_vram_profile(r, fr.task_id)
-            if not fr.stages:
-                print(
-                    f'    WARNING: No benchmark data for {fr.filename[:40]} '
-                    f'(task_id={fr.task_id[:12]})'
-                )
+    _collect_redis_data(result, r)
 
     # Print batch summary
     print_batch_summary(result)

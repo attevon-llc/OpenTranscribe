@@ -120,7 +120,7 @@ def build_options(beam: int, hotwords: str | None):
         word_timestamps=False, prepend_punctuations='"\'“¿([{-', append_punctuations='"\'.。,，!！?？:：”)]}、',
         multilingual=False, max_new_tokens=None, clip_timestamps='0', hallucination_silence_threshold=None,
         hotwords=hotwords,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
 
 
 def cmd_windows(a: argparse.Namespace) -> None:
@@ -239,7 +239,7 @@ def dump_file_windows(
         suppress_tokens=get_suppressed_tokens(tokenizer, [-1]), vad=windowed['options'],
         meta=windowed['meta'], ranges=windowed['ranges'], model=Path(a.model).name,
         language=a.language,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     dump_json(target / 'windows.json', doc)
     return cast(list, doc['windows'])
 
@@ -298,7 +298,7 @@ def cmd_hyp(a: argparse.Namespace) -> None:
                     segments, info = pipe.transcribe(
                         str(path), language=a.language, batch_size=BATCH, beam_size=beam, word_timestamps=True,
                         without_timestamps=True, hotwords=hot, **({'vad_parameters': dict(vad)} if vad else {}),
-                    )  # fmt: skip
+                    )  # fmt: skip # hand-wrapped call kept readable
                     segments = list(segments)
                 words = words_from_segments(segments)
                 wall = time.perf_counter() - t0
@@ -312,7 +312,7 @@ def cmd_hyp(a: argparse.Namespace) -> None:
                     {'schema': HYP_SCHEMA, 'recording_id': recording, 'system': system,
                      'system_meta': {'engine': 'faster-whisper', 'version': faster_whisper.__version__, 'model': Path(a.model).name, 'beam': beam, 'hotwords': hot, 'compute_type': a.compute_type},
                      'audio_sha256': entry.get('sha256'), 'duration_s': float(info.duration), 'words': words, 'turns': []},
-                )  # fmt: skip
+                )  # fmt: skip # hand-wrapped call kept readable
                 timings.append(
                     {
                         'recording_id': recording,

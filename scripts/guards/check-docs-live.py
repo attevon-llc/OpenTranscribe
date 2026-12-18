@@ -53,6 +53,18 @@ KEY_PAGE_IDS = (
 )
 PASS, FAIL, PENDING = 'PASS', 'FAIL', 'PENDING'
 
+# build_opener's defaults include file: and ftp: handlers; only http(s) is wanted here.
+_HTTP_OPENER = urllib.request.OpenerDirector()
+for _handler in (
+    urllib.request.HTTPHandler,
+    urllib.request.HTTPSHandler,
+    urllib.request.HTTPRedirectHandler,
+    urllib.request.HTTPDefaultErrorHandler,
+    urllib.request.HTTPErrorProcessor,
+):
+    _HTTP_OPENER.add_handler(_handler())
+_HTTP_OPENER.addheaders = [('User-Agent', 'opentranscribe-docs-live-check')]
+
 
 class UnreachableError(Exception):
     """The host could not be contacted (DNS/connect/timeout), as opposed to an HTTP error."""
@@ -69,9 +81,8 @@ class Result:
 
 def fetch(url: str, timeout: float = 20.0) -> tuple[int, str, dict[str, str]]:
     """GET ``url`` following redirects. Returns (status, body, headers); raises UnreachableError."""
-    req = urllib.request.Request(url, headers={'User-Agent': 'opentranscribe-docs-live-check'})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _HTTP_OPENER.open(url, timeout=timeout) as resp:
             body = resp.read().decode('utf-8', errors='replace')
             return resp.status, body, {k.lower(): v for k, v in resp.headers.items()}
     except urllib.error.HTTPError as exc:
@@ -243,7 +254,7 @@ def run_content_checks(a: argparse.Namespace, repo: Path | None) -> list[Result]
         try:
             locs = [
                 urlparse(e.text.strip()).path.rstrip('/')
-                for e in ET.fromstring(xml).iter()
+                for e in ET.XML(xml).iter()
                 if e.tag.endswith('loc') and e.text
             ]
         except ET.ParseError as exc:

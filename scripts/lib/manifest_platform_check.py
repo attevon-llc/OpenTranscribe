@@ -56,6 +56,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 EXIT_OK = 0
 EXIT_MISMATCH = 1
@@ -308,11 +309,7 @@ def _load(path: str) -> dict:
     log, from a genuine platform mismatch.
     """
     try:
-        if path in ('-', '/dev/stdin'):
-            raw = sys.stdin.read()
-        else:
-            with open(path) as handle:
-                raw = handle.read()
+        raw = sys.stdin.read() if path in ('-', '/dev/stdin') else Path(path).read_text()
     except OSError as exc:
         raise CannotCheckError(f'cannot read {path}: {exc}') from exc
     if not raw.strip():

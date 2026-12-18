@@ -6,14 +6,13 @@ and collection lists, the hold list), never from the seed's arithmetic.
 
 from __future__ import annotations
 
-import random
 from typing import Any
 
 import routes
 import scenario
 from locust import task
 from locust.exception import StopUser
-from personas_base import SeededUser, _items
+from personas_base import RNG, SeededUser, _items
 
 SORT_FIELDS = ('upload_time', 'duration', 'file_size', 'completed_at', 'filename')
 EXPORT_FORMATS = ('txt', 'json', 'csv', 'srt', 'vtt', 'md')
@@ -64,13 +63,13 @@ class Viewer(SeededUser):
     @task(8)
     def gallery_filtered(self) -> None:
         """Load the gallery with a random search, sort or filter applied."""
-        choice, extra = random.choice(self._filters())
+        choice, extra = RNG.choice(self._filters())
         self._call('files.list', params={**GALLERY, **extra}, label=f'filter={choice}')
 
     def _filters(self) -> list[tuple[str, dict[str, Any]]]:
         filters: list[tuple[str, dict[str, Any]]] = [
-            ('search', {'search': f'loadtest-{random.randint(1, 1000)}'}),
-            ('sort', {'sort_by': random.choice(SORT_FIELDS)}),
+            ('search', {'search': f'loadtest-{RNG.randint(1, 1000)}'}),
+            ('sort', {'sort_by': RNG.choice(SORT_FIELDS)}),
             ('held', {'held': 'true'}),
             ('not held', {'held': 'false'}),
             ('hidden only', {'hidden': 'only'}),
@@ -78,9 +77,9 @@ class Viewer(SeededUser):
             ('shared', {'ownership': 'all'}),
         ]
         if self.tag_names:
-            filters.append(('tag', {'tag': random.choice(self.tag_names)}))
+            filters.append(('tag', {'tag': RNG.choice(self.tag_names)}))
         if self.speaker_names:
-            filters.append(('speaker', {'speaker': random.choice(self.speaker_names)}))
+            filters.append(('speaker', {'speaker': RNG.choice(self.speaker_names)}))
         return filters
 
     @task(2)
@@ -96,7 +95,7 @@ class Viewer(SeededUser):
     def collection_page(self) -> None:
         """Open the media page of a random collection."""
         if self.collection_uuids:
-            fill = {'collection_uuid': random.choice(self.collection_uuids)}
+            fill = {'collection_uuid': RNG.choice(self.collection_uuids)}
             self._call('collections.media', fill=fill, params=GALLERY)
 
     @task(1)
@@ -127,7 +126,7 @@ class Viewer(SeededUser):
         self._call('summary.get', fill=fill, expect=(200, 404))
         self._call('files.stream_url', fill=fill, params={'media_type': 'audio'})
         self._call('files.waveform', fill=fill, params={'samples': 500})
-        for offset in (100, 200)[: random.randint(0, 2)]:  # scrolls the transcript
+        for offset in (100, 200)[: RNG.randint(0, 2)]:  # scrolls the transcript
             self._call(
                 'files.segments', fill=fill, params={'segment_limit': 100, 'segment_offset': offset}
             )
@@ -139,7 +138,7 @@ class Viewer(SeededUser):
         if file_uuid is None:
             return
         fill = {'file_uuid': file_uuid}
-        fmt = random.choice(EXPORT_FORMATS)
+        fmt = RNG.choice(EXPORT_FORMATS)
         self._call('files.export', fill=fill, params={'format': fmt}, label=fmt)
         self._call('files.captions', fill=fill)
 
@@ -148,7 +147,7 @@ class Viewer(SeededUser):
     @task(3)
     def search(self) -> None:
         """Run a search with suggestions and a result count."""
-        word = f'loadtest {random.randint(1, 1000)}'
+        word = f'loadtest {RNG.randint(1, 1000)}'
         self._call('search.suggestions', params={'q': word[:6]})
         self._call('search', params={'q': word})
         self._call('search.count', params={'q': word})
@@ -241,7 +240,7 @@ class Administrator(Viewer):
         self._call('admin.quarantined', params={'limit': 50})
         self._call('admin.holds', params={'limit': 50})
         if self.hold_uuids:
-            self._call('admin.hold', fill={'hold_uuid': random.choice(self.hold_uuids)})
+            self._call('admin.hold', fill={'hold_uuid': RNG.choice(self.hold_uuids)})
         self._call('admin.takedowns')
         self._call('files.stuck')
         self._call('search.index_health')
@@ -300,6 +299,6 @@ class OrgAdmin(SeededUser):
         for route in self.routes:
             if route == 'org.hold':
                 if self.hold_uuids:
-                    self._call(route, fill={'hold_uuid': random.choice(self.hold_uuids)})
+                    self._call(route, fill={'hold_uuid': RNG.choice(self.hold_uuids)})
             else:
                 self._call(route)

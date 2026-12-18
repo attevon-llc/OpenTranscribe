@@ -192,7 +192,7 @@ def backend_stats(run: Path) -> dict:
                 out['redis_timeouts'] += 1
             m = LOG_LINE.match(line)
             if m and m.group(2) != '/metrics':
-                end = datetime.strptime(m.group(1), '%Y-%m-%d %H:%M:%S,%f').timestamp()
+                end = datetime.strptime(m.group(1), '%Y-%m-%d %H:%M:%S,%f').astimezone().timestamp()
                 intervals.append((end - float(m.group(4)) / 1000, end))
                 out['status'][m.group(3)] += 1
     if intervals:

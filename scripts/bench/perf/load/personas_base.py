@@ -19,6 +19,8 @@ import routes
 import scenario
 from locust import FastHttpUser, between
 
+#: Load-shape randomness (which file, which filter); not security-sensitive and not seeded.
+RNG = random.SystemRandom()
 _COUNTERS: defaultdict[str, itertools.count[int]] = defaultdict(itertools.count)
 #: Files each signed-in identity has listed, shared by every simulated user in this process; the
 #: cross-tenant canary asks for a file that belongs to somebody else.
@@ -125,7 +127,7 @@ class SeededUser(FastHttpUser):
             FILES_BY_OWNER[self.email] = uuids
 
     def _a_file(self) -> str | None:
-        return random.choice(self.file_uuids) if self.file_uuids else None
+        return RNG.choice(self.file_uuids) if self.file_uuids else None
 
     def _collection_roundtrip(self) -> None:
         """Create a collection, fill it with two files, read it, empty it and delete it."""
@@ -138,7 +140,7 @@ class SeededUser(FastHttpUser):
         if resp.status_code != 200:
             return
         fill = {'collection_uuid': resp.json()['uuid']}
-        members = {'media_file_ids': random.sample(self.file_uuids, 2)}
+        members = {'media_file_ids': RNG.sample(self.file_uuids, 2)}
         # 409 is the app's correct answer for a file under a legal hold (content hold).
         self._call('collections.add_media', fill=fill, json=members, expect=(200, 409))
         self._call('collections.media', fill=fill, params={'limit': 20})

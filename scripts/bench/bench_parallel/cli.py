@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import cast
 
 import redis
-from bench_common import load_redis_url
+from bench_common import load_redis_url, sql_fill
 from bench_identity import IdentityError, run_identity
 
 from bench_parallel.backend_api import (
@@ -89,8 +89,150 @@ def _exit_on_fallback(verdict: str, selection) -> None:
         sys.exit(EXIT_FALLBACK)
 
 
-def main():
-    """Parse arguments and run the progressive parallel transcription benchmark."""
+def _files_from_corpus(args) -> list[dict]:
+    """Load the fixed file list from a corpus JSON, in profile order (optionally shuffled)."""
+    corpus_path = Path(args.corpus_file)
+    if not corpus_path.exists():
+        print(f'ERROR: corpus file not found: {corpus_path}', file=sys.stderr)
+        sys.exit(1)
+    with Path(corpus_path).open() as fh:
+        corpus = json.load(fh)
+    corpus_files = list(corpus['files'])
+
+    # Apply profile ordering
+    profiles = corpus.get('profiles', {})
+    profile_name = args.profile
+    if profile_name in profiles:
+        profile = profiles[profile_name]
+        indices = profile['indices']
+        corpus_files = [corpus['files'][i] for i in indices]
+        profile_desc = profile.get('description', '')
+        print(f'  Profile: {profile_name} — {profile_desc[:80]}')
+    elif profile_name != 'by_duration':
+        print(
+            f'  WARNING: profile "{profile_name}" not found in corpus, '
+            'falling back to by_duration order',
+            file=sys.stderr,
+        )
+
+    total_h = sum(f['duration_s'] for f in corpus_files) / 3600
+    print(f'\nCorpus: {corpus_path.name}  —  {len(corpus_files)} files, {total_h:.2f}h total audio')
+    tier_counts: dict[int, int] = {}
+    for f in corpus_files:
+        tier_counts[f['tier']] = tier_counts.get(f['tier'], 0) + 1
+    tier_info = corpus.get('tiers', {})
+    for t, cnt in sorted(tier_counts.items()):
+        label = tier_info.get(str(t), {}).get('label', f'tier {t}')
+        rng = tier_info.get(str(t), {}).get('range', '')
+        print(f'  Tier {t} ({label:10s} {rng}): {cnt} files')
+
+    # Map corpus fields to the internal format in profile order
+    files = [
+        {
+            'uuid': f['uuid'],
+            'filename': f['filename'],
+            'duration': float(f['duration_s']),
+            'file_size': int(f.get('size_mb', 0)) * 1024 * 1024,
+            'tier': f.get('tier'),
+        }
+        for f in corpus_files
+    ]
+
+    if args.shuffle:
+        random.shuffle(files)
+        print('  Order: shuffled (random)')
+    return files
+
+
+def _files_from_uuids(args) -> list[dict]:
+    """Read the explicitly named files from the database, longest first."""
+    uuids = [u.strip() for u in args.file_uuids.split(',') if u.strip()]
+    print(f'\nUsing {len(uuids)} specified files...')
+    sql: str = sql_fill(
+        'SELECT uuid, filename, duration, file_size FROM media_file '
+        'WHERE uuid IN (${uuids}) AND file_size > 0 ORDER BY duration DESC',
+        uuids=uuids,
+    )
+    rows = db_query(sql)
+    files: list[dict] = [
+        {
+            'uuid': row[0].strip(),
+            'filename': row[1].strip(),
+            'duration': float(row[2].strip()),
+            'file_size': int(row[3].strip()),
+        }
+        for row in rows
+    ]
+    return files
+
+
+def _select_files(args, max_files: int) -> list[dict]:
+    """Files to run — corpus file (preferred) > explicit UUIDs > auto-select from the DB."""
+    if args.corpus_file:
+        return _files_from_corpus(args)
+    if args.file_uuids:
+        return _files_from_uuids(args)
+    dur_desc = f'>= {args.min_duration}s'
+    if args.max_duration > 0:
+        dur_desc += f', <= {args.max_duration}s'
+    print(f'\nFetching {max_files} longest completed files ({dur_desc})...')
+    selected: list[dict] = get_benchmark_files(
+        max_files,
+        min_duration=args.min_duration,
+        max_duration=args.max_duration,
+    )
+    return selected
+
+
+def _run_batches(args, token, r, files, batch_sizes, stats_containers, selection) -> list:
+    """Run every batch (one file at a time in sequential mode), cooling down between them."""
+    all_batches: list[BatchResult] = []
+    file_offset = 0
+    for i, batch_size in enumerate(batch_sizes):
+        if i > 0:
+            print(f'\n  Cooling down {args.cooldown}s before next batch...')
+            time.sleep(args.cooldown)
+
+        # In sequential mode, advance through the file list one at a time
+        if args.sequential:
+            batch_files = files[file_offset : file_offset + 1]
+            file_offset += 1
+            if not batch_files:
+                break
+        else:
+            batch_files = files
+
+        all_batches.append(
+            run_batch(
+                token,
+                r,
+                batch_files,
+                batch_size,
+                args.gpu_id,
+                upload_mode=args.upload,
+                audio_dir=args.audio_dir,
+                stats_containers=stats_containers,
+                asr_model=selection.asr_model,
+            )
+        )
+    return all_batches
+
+
+def _delete_uploads(args) -> None:
+    """Delete the benchmark uploads unless ``--keep-uploads``; they exist even after a failed run."""
+    if args.upload and UPLOADED_UUIDS and not args.keep_uploads:
+        print(f'\nDeleting {len(UPLOADED_UUIDS)} uploaded benchmark file(s)...')
+        left = delete_uploaded_files(get_valid_token(), UPLOADED_UUIDS)
+        if left:
+            print(
+                f'  {left} upload(s) NOT deleted; scripts/dev/cleanup-test-data.py sweeps '
+                f'the {BENCH_UPLOAD_PREFIX}* shape.',
+                file=sys.stderr,
+            )
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    """The command-line parser for the progressive parallel transcription benchmark."""
     parser = argparse.ArgumentParser(
         description='Progressive parallel transcription benchmark',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -206,6 +348,12 @@ def main():
         '(e.g. phase1_a6000_solo_conc8). Used by the collator.',
     )
     add_arguments(parser)
+    return parser
+
+
+def main():
+    """Parse arguments and run the progressive parallel transcription benchmark."""
+    parser = _build_parser()
     args = parser.parse_args()
     selection, identity = _selection_and_identity(parser, args)
 
@@ -213,7 +361,6 @@ def main():
     max_files = max(batch_sizes)
     output_dir = Path(args.output)
     stats_containers = [c.strip() for c in args.stats_containers.split(',') if c.strip()]
-    corpus: dict = {}
 
     print('=' * 80)
     print('PARALLEL TRANSCRIPTION BENCHMARK')
@@ -223,89 +370,7 @@ def main():
     print(f'Output dir:     {output_dir}')
     print(f'Backend:        {BACKEND_URL}')
 
-    # Get files — corpus file (preferred) > explicit UUIDs > auto-select from DB
-    if args.corpus_file:
-        corpus_path = Path(args.corpus_file)
-        if not corpus_path.exists():
-            print(f'ERROR: corpus file not found: {corpus_path}', file=sys.stderr)
-            sys.exit(1)
-        with open(corpus_path) as fh:
-            corpus = json.load(fh)
-        corpus_files = list(corpus['files'])
-
-        # Apply profile ordering
-        profiles = corpus.get('profiles', {})
-        profile_name = args.profile
-        if profile_name in profiles:
-            profile = profiles[profile_name]
-            indices = profile['indices']
-            corpus_files = [corpus['files'][i] for i in indices]
-            profile_desc = profile.get('description', '')
-            print(f'  Profile: {profile_name} — {profile_desc[:80]}')
-        elif profile_name != 'by_duration':
-            print(
-                f'  WARNING: profile "{profile_name}" not found in corpus, '
-                'falling back to by_duration order',
-                file=sys.stderr,
-            )
-
-        total_h = sum(f['duration_s'] for f in corpus_files) / 3600
-        print(
-            f'\nCorpus: {corpus_path.name}  —  {len(corpus_files)} files, {total_h:.2f}h total audio'
-        )
-        tier_counts: dict[int, int] = {}
-        for f in corpus_files:
-            tier_counts[f['tier']] = tier_counts.get(f['tier'], 0) + 1
-        tier_info = corpus.get('tiers', {})
-        for t, cnt in sorted(tier_counts.items()):
-            label = tier_info.get(str(t), {}).get('label', f'tier {t}')
-            rng = tier_info.get(str(t), {}).get('range', '')
-            print(f'  Tier {t} ({label:10s} {rng}): {cnt} files')
-
-        # Map corpus fields to the internal format in profile order
-        files = [
-            {
-                'uuid': f['uuid'],
-                'filename': f['filename'],
-                'duration': float(f['duration_s']),
-                'file_size': int(f.get('size_mb', 0)) * 1024 * 1024,
-                'tier': f.get('tier'),
-            }
-            for f in corpus_files
-        ]
-
-        if args.shuffle:
-            random.shuffle(files)
-            print('  Order: shuffled (random)')
-    elif args.file_uuids:
-        uuids = [u.strip() for u in args.file_uuids.split(',') if u.strip()]
-        print(f'\nUsing {len(uuids)} specified files...')
-        uuid_list = "','".join(uuids)
-        rows = db_query(
-            f'SELECT uuid, filename, duration, file_size '
-            f"FROM media_file WHERE uuid IN ('{uuid_list}') AND file_size > 0 "
-            f'ORDER BY duration DESC'
-        )
-        files = []
-        for row in rows:
-            files.append(
-                {
-                    'uuid': row[0].strip(),
-                    'filename': row[1].strip(),
-                    'duration': float(row[2].strip()),
-                    'file_size': int(row[3].strip()),
-                }
-            )
-    else:
-        dur_desc = f'>= {args.min_duration}s'
-        if args.max_duration > 0:
-            dur_desc += f', <= {args.max_duration}s'
-        print(f'\nFetching {max_files} longest completed files ({dur_desc})...')
-        files = get_benchmark_files(
-            max_files,
-            min_duration=args.min_duration,
-            max_duration=args.max_duration,
-        )
+    files = _select_files(args, max_files)
     if len(files) < max_files:
         print(f'WARNING: Only {len(files)} files available (need {max_files})')
         # Trim batch sizes to what we have
@@ -340,49 +405,12 @@ def main():
         batch_sizes = [1] * len(files)
 
     try:
-        # Run batches
-        all_batches: list[BatchResult] = []
-        file_offset = 0
-        for i, batch_size in enumerate(batch_sizes):
-            if i > 0:
-                print(f'\n  Cooling down {args.cooldown}s before next batch...')
-                time.sleep(args.cooldown)
-
-            # In sequential mode, advance through the file list one at a time
-            if args.sequential:
-                batch_files = files[file_offset : file_offset + 1]
-                file_offset += 1
-                if not batch_files:
-                    break
-            else:
-                batch_files = files
-
-            batch_result = run_batch(
-                token,
-                r,
-                batch_files,
-                batch_size,
-                args.gpu_id,
-                upload_mode=args.upload,
-                audio_dir=args.audio_dir,
-                stats_containers=stats_containers,
-                asr_model=selection.asr_model,
-            )
-            all_batches.append(batch_result)
-
+        all_batches = _run_batches(args, token, r, files, batch_sizes, stats_containers, selection)
         verdict = _write_run_reports(args, all_batches, files, selection, identity)
     finally:
         # Uploads exist whether or not the run finished: Ctrl-C and a failed batch leave
         # them just as a clean run does. --keep-uploads opts out.
-        if args.upload and UPLOADED_UUIDS and not args.keep_uploads:
-            print(f'\nDeleting {len(UPLOADED_UUIDS)} uploaded benchmark file(s)...')
-            left = delete_uploaded_files(get_valid_token(), UPLOADED_UUIDS)
-            if left:
-                print(
-                    f'  {left} upload(s) NOT deleted; scripts/dev/cleanup-test-data.py sweeps '
-                    f'the {BENCH_UPLOAD_PREFIX}* shape.',
-                    file=sys.stderr,
-                )
+        _delete_uploads(args)
 
     print(f'\nBenchmark complete at {now_ts()}')
     _exit_on_fallback(verdict, selection)

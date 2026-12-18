@@ -82,7 +82,7 @@ EXCLUDED_PREFIXES = (
 def tracked_files(repo_root: Path) -> list[str]:
     """List the files git tracks under ``repo_root``."""
     try:
-        out = subprocess.run(  # fixed argv, git from PATH  # nosec B603 B607
+        out = subprocess.run(  # nosec B603 B607 -- fixed argv, git from PATH
             ['git', 'ls-files', '-z'],
             cwd=repo_root,
             capture_output=True,

@@ -63,7 +63,7 @@ import _baseline as bl
 _HERE = Path(__file__).resolve().parent
 _PREFIX = 'frontend/src/'
 _THEME_CSS = 'frontend/src/styles/theme.css'
-_TOKEN_SOURCE_DIR = 'frontend/src/styles/'
+_STYLES_DIR = 'frontend/src/styles/'
 _TOKEN_BLOCK_SELECTORS = frozenset({':root', "[data-theme='dark']", '[data-theme="dark"]'})
 
 
@@ -549,7 +549,7 @@ def count_decl(decl: Decl, rel: str) -> dict[str, int]:
     value = raw.strip()
     low = value.lower()
     is_custom = prop.startswith('--')
-    if is_custom and rel.startswith(_TOKEN_SOURCE_DIR) and decl.selector in _TOKEN_BLOCK_SELECTORS:
+    if is_custom and rel.startswith(_STYLES_DIR) and decl.selector in _TOKEN_BLOCK_SELECTORS:
         return {}  # a component token source: its literals ARE the definition
 
     counts: dict[str, int] = {

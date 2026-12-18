@@ -255,8 +255,10 @@ def render(rows: dict[str, Any]) -> str:
         for key, _ in METRICS:
             cells.append(f'{_cell(row[key]["fw"])} | {_cell(row[key]["native"])}')
         cells.append(f'{_cell(row["rtf"]["fw"])} | {_cell(row["rtf"]["native"])}')
-        for key in ('token_diff_windows', 'word_diffs'):
-            cells.append('-' if row[key] is None else str(row[key]))
+        cells.extend(
+            '-' if row[key] is None else str(row[key])
+            for key in ('token_diff_windows', 'word_diffs')
+        )
         agree = row['start_vs_fw']
         cells.append(
             '-'

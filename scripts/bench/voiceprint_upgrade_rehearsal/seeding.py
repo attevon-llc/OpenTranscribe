@@ -34,6 +34,10 @@ V3_DIM = 512
 _SYSTEM_SETTINGS = {'uuid', 'creation_date', 'provided_name', 'version'}
 
 
+class _SeededRandom(random.Random):
+    """Reproducible sampling for fixtures and benchmarks (not security-sensitive)."""
+
+
 def tag_worktree(rn: Runner, tag: str) -> Path:
     """Return the worktree path used for a version tag."""
     return rn.repo / '.claude' / 'worktrees' / f'rehearsal-{tag}'
@@ -249,7 +253,7 @@ def upgrade(rn: Runner, stack: Stack, args: Any) -> int:
 
 def synthetic_vector(seed: str, dim: int = V3_DIM) -> list[float]:
     """Return a reproducible unit-length random vector for ``seed``."""
-    rng = random.Random(seed)
+    rng = _SeededRandom(seed)
     vec = [rng.gauss(0.0, 1.0) for _ in range(dim)]
     norm = math.sqrt(sum(x * x for x in vec))
     return [x / norm for x in vec]

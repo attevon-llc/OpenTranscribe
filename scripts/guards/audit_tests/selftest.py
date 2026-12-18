@@ -63,62 +63,72 @@ ALLOWLIST_SELFTEST_CASES: tuple[tuple[str, Callable[[], bool]], ...] = (
 )
 
 
-def run_selftest(verbose: bool = True) -> list[str]:
-    """Return a list of failure descriptions — empty means every detector is alive."""
-    failures: list[str] = []
+class _SelftestRun:
+    """Collects failures and prints the per-case marks for one self-test pass."""
 
-    def check_fires(category: str, source: str, rel: str, label: str) -> None:
+    def __init__(self, verbose: bool) -> None:
+        self.verbose = verbose
+        self.failures: list[str] = []
+
+    def _mark(self, bad: bool, text: str) -> None:
+        if self.verbose:
+            mark = '\033[31m✗' if bad else '\033[32m✓'
+            print(f'  {mark}\033[0m {text}')
+
+    def fires(self, category: str, source: str, rel: str, label: str) -> None:
         got = {f.category for f in scan_source(source, rel)}
         if category not in got:
-            failures.append(f'{label} did not fire (got {sorted(got) or "nothing"})')
-        if verbose:
-            mark = '\033[31m✗' if category not in got else '\033[32m✓'
-            print(f'  {mark}\033[0m fires {label}')
+            self.failures.append(f'{label} did not fire (got {sorted(got) or "nothing"})')
+        self._mark(category not in got, f'fires {label}')
 
-    def check_clean(source: str, rel: str, label: str) -> None:
+    def clean(self, source: str, rel: str, label: str) -> None:
         found = scan_source(source, rel)
         if found:
             detail = ', '.join(f'{f.category}: {f.detail}' for f in found)
-            failures.append(f'{label} produced {detail}')
-        if verbose:
-            mark = '\033[31m✗' if found else '\033[32m✓'
-            print(f'  {mark}\033[0m {label} produces no finding')
+            self.failures.append(f'{label} produced {detail}')
+        self._mark(bool(found), f'{label} produces no finding')
 
-    for category, source in SELFTEST_CASES:
-        check_fires(category, source, 'fixture.py', category)
-    # Path-dependent cases: `external-service-mock`'s weakest claim tier is POSITIONAL
-    # (`tests/integration/`, `tests/e2e/`), which a fixture scanned as `fixture.py` cannot
-    # express. Without these the tier is unreachable from the self-test and could rot silently.
-    for category, rel, source in SELFTEST_PATH_CASES:
-        check_fires(category, source, rel, f'{category} @ {rel}')
-    for category, rel, source in SELFTEST_ONCE:
+    def once(self, category: str, rel: str, source: str) -> None:
         hits = [f for f in scan_source(source, rel) if f.category == category]
         label = f'{category} @ {rel} fires exactly once'
         if len(hits) != 1:
             where = ', '.join(f'{f.test}:{f.line}' for f in hits) or 'nothing'
-            failures.append(f'{label}: got {len(hits)} ({where})')
-        if verbose:
-            mark = '\033[31m✗' if len(hits) != 1 else '\033[32m✓'
-            print(f'  {mark}\033[0m {label}')
-    for i, source in enumerate(SELFTEST_CLEAN, start=1):
-        check_clean(source, 'fixture.py', f'clean case {i}')
-    for rel, source in SELFTEST_PATH_CLEAN:
-        check_clean(source, rel, f'clean case @ {rel}')
-    for label, check in ALLOWLIST_SELFTEST_CASES:
+            self.failures.append(f'{label}: got {len(hits)} ({where})')
+        self._mark(len(hits) != 1, label)
+
+    def allowlist(self, label: str, check: Callable[[], bool]) -> None:
         try:
             ok = check()
         except AllowlistReasonError as exc:
             # An "ACCEPTED" case whose reason the rail wrongly rejects raises here rather
             # than returning False — report it the same way as a failed check.
             ok = False
-            failures.append(f'allowlist: {label}: raised {exc!r}')
+            self.failures.append(f'allowlist: {label}: raised {exc!r}')
         else:
             if not ok:
-                failures.append(f'allowlist: {label}')
-        if verbose:
-            mark = '\033[31m✗' if not ok else '\033[32m✓'
-            print(f'  {mark}\033[0m allowlist: {label}')
-    return failures
+                self.failures.append(f'allowlist: {label}')
+        self._mark(not ok, f'allowlist: {label}')
+
+
+def run_selftest(verbose: bool = True) -> list[str]:
+    """Return a list of failure descriptions — empty means every detector is alive."""
+    run = _SelftestRun(verbose)
+    for category, source in SELFTEST_CASES:
+        run.fires(category, source, 'fixture.py', category)
+    # Path-dependent cases: `external-service-mock`'s weakest claim tier is POSITIONAL
+    # (`tests/integration/`, `tests/e2e/`), which a fixture scanned as `fixture.py` cannot
+    # express. Without these the tier is unreachable from the self-test and could rot silently.
+    for category, rel, source in SELFTEST_PATH_CASES:
+        run.fires(category, source, rel, f'{category} @ {rel}')
+    for category, rel, source in SELFTEST_ONCE:
+        run.once(category, rel, source)
+    for i, source in enumerate(SELFTEST_CLEAN, start=1):
+        run.clean(source, 'fixture.py', f'clean case {i}')
+    for rel, source in SELFTEST_PATH_CLEAN:
+        run.clean(source, rel, f'clean case @ {rel}')
+    for label, check in ALLOWLIST_SELFTEST_CASES:
+        run.allowlist(label, check)
+    return run.failures
 
 
 def selftest_main() -> int:

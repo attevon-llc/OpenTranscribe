@@ -43,6 +43,7 @@ import argparse
 import json
 import logging
 import statistics
+import string
 import subprocess
 import sys
 from collections import defaultdict
@@ -128,6 +129,11 @@ def _load_app_functions():
     }
 
 
+def _sql_literal(value: str) -> str:
+    """``value`` as a single-quoted SQL string literal."""
+    return "'" + value.replace("'", "''") + "'"
+
+
 def fetch_files(container: str, file_uuids: list[str]) -> dict[str, dict[str, Any]]:
     """One batched read of every file this question set actually needs.
 
@@ -138,13 +144,12 @@ def fetch_files(container: str, file_uuids: list[str]) -> dict[str, dict[str, An
     """
     if not file_uuids:
         return {}
-    uuids_sql = ','.join(f"'{u}'" for u in sorted(set(file_uuids)))
-    sql = (
+    sql = string.Template(
         'SELECT mf.uuid, mf.title, mf.summary_status, mf.summary_data::text, '
         'ff.digest::text, ff.source_fingerprint '
         'FROM media_file mf JOIN file_facts ff ON ff.media_file_id = mf.id '
-        f'WHERE mf.uuid IN ({uuids_sql});'
-    )  # uuids are our own generated values, not user input
+        'WHERE mf.uuid IN (${uuids});'
+    ).substitute(uuids=','.join(_sql_literal(u) for u in sorted(set(file_uuids))))
     proc = subprocess.run(
         [
             'docker',
@@ -383,22 +388,23 @@ def apply_rules(summary: dict[str, Any]) -> dict[str, Any]:
 
 def corpus_preconditions(container: str, title_like: str = 'QMSum Product%') -> dict[str, Any]:
     """The two SQL checks Phase 0 step 2 asks for — read-only, reported verbatim."""
-    fresh_sql = (
+    pattern = _sql_literal(title_like)
+    fresh_sql = string.Template(
         "SELECT count(*) FILTER (WHERE mf.summary_status='completed' "
         "AND mf.summary_data->'metadata'->>'source_fingerprint' = ff.source_fingerprint) AS fresh, "
         'count(*) AS total FROM media_file mf JOIN file_facts ff ON ff.media_file_id = mf.id '
-        f"WHERE mf.title LIKE '{title_like}';"
-    )
-    sections_sql = (
+        'WHERE mf.title LIKE ${pattern};'
+    ).substitute(pattern=pattern)
+    sections_sql = string.Template(
         "SELECT jsonb_array_length(ff.digest->'sections') AS n, count(*) FROM file_facts ff "
         'JOIN media_file mf ON mf.id = ff.media_file_id '
-        f"WHERE mf.title LIKE '{title_like}' GROUP BY 1 ORDER BY 1;"
-    )
-    items_sql = (
+        'WHERE mf.title LIKE ${pattern} GROUP BY 1 ORDER BY 1;'
+    ).substitute(pattern=pattern)
+    items_sql = string.Template(
         "SELECT jsonb_array_length(mf.summary_data->'key_decisions') AS n_dec, "
         "jsonb_array_length(mf.summary_data->'action_items') AS n_act "
-        f"FROM media_file mf WHERE mf.title LIKE '{title_like}';"
-    )
+        'FROM media_file mf WHERE mf.title LIKE ${pattern};'
+    ).substitute(pattern=pattern)
 
     def _run(sql: str) -> list[str]:
         proc = subprocess.run(

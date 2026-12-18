@@ -93,7 +93,7 @@ PIPELINE_ARGS: list[str] = []
 
 def log(msg: str) -> None:
     """Print a timestamped progress line."""
-    print(f'[{datetime.now():%H:%M:%S}] {msg}', flush=True)
+    print(f'[{datetime.now().astimezone():%H:%M:%S}] {msg}', flush=True)
 
 
 # ---------------------------------------------------------------------------
@@ -318,9 +318,7 @@ def build_subset(tier: str, dest: Path) -> tuple[Path, int, float]:
     mixed: list[int] = []
     order = sorted(tiers)
     while any(tiers[t] for t in order):
-        for t in order:
-            if tiers[t]:
-                mixed.append(tiers[t].pop(0))
+        mixed.extend(tiers[t].pop(0) for t in order if tiers[t])
 
     subset = {
         'version': corpus.get('version'),
@@ -517,7 +515,7 @@ class AllGpuSampler:
             self._t.join(timeout=5)
 
     def _run(self) -> None:
-        with open(self.out_csv, 'w') as f:
+        with Path(self.out_csv).open('w') as f:
             f.write('elapsed_s,gpu,mem_used_mb,util_pct,temp_c,power_w\n')
             t0 = time.time()
             while not self._stop.is_set():
@@ -806,7 +804,7 @@ def record_result(phase: str, label: str, conc: int, gpu: int, batch: dict, stab
     """Append one result row to the results TSV."""
     OUTROOT.mkdir(parents=True, exist_ok=True)
     new = not RESULTS_TSV.exists()
-    with open(RESULTS_TSV, 'a') as f:
+    with Path(RESULTS_TSV).open('a') as f:
         if new:
             f.write(
                 'phase\tlabel\tconc\tgpu\trtf\tvram_peak_mb\tcpu_pct_avg\tram_mb_avg\t'

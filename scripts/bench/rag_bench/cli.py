@@ -94,6 +94,171 @@ def _with_embedding_provenance(index_state: dict[str, Any], settings) -> dict[st
     return index_state
 
 
+def _score_corpora(loaded, args, client, settings, policy):
+    """Judge every corpus query: retrieval queries get qrels, answer queries go to their own list.
+
+    Returns ``(retrieval_queries, answer_queries, corpus_records, qrels, unjudged_ids)``.
+    """
+    # After bootstrap(), like main()'s own harness imports.
+    from tests.eval.harness import index_reader
+    from tests.eval.harness.qrels import QrelsBuilder
+
+    all_queries = []
+    answer_queries = []
+    corpus_records = []
+    qrels: dict[str, dict[str, int]] = {}
+    unjudged: list[str] = []
+
+    for _key, corpus, turns, queries in loaded:
+        queries.sort(key=lambda query: query.query_id)
+        if args.limit_queries:
+            queries = queries[: args.limit_queries]
+        chunks = index_reader.fetch_chunks(
+            client, settings.OPENSEARCH_CHUNKS_INDEX, corpus.file_uuids
+        )
+        builder = QrelsBuilder(turns, chunks, policy)
+        scored = 0
+        answer_scored = 0
+        for query in queries:
+            # Two engines, two query sets. An aggregation query's ground truth is
+            # an integer or a file set; no ranking metric can express it, and
+            # scoring it as though one could is what left the class unmeasured.
+            if query.scored_on == 'answer':
+                answer_queries.append(query)
+                answer_scored += 1
+                continue
+            judged = builder.judgements(list(query.spans))
+            if not judged:
+                # A query whose gold span maps to no chunk cannot discriminate
+                # anything; keeping it would score every system 0 and drag every
+                # mean by the same amount. Counted and reported instead.
+                unjudged.append(query.query_id)
+                continue
+            qrels[query.query_id] = judged
+            all_queries.append(query)
+            scored += 1
+        corpus_records.append(
+            {
+                'key': corpus.key,
+                'name': corpus.name,
+                'version': corpus.version,
+                'license_tier': corpus.license_tier,
+                'files_indexed': len(chunks),
+                'files_in_manifest': len(corpus.file_uuid_by_meeting),
+                'chunks_indexed': sum(len(v) for v in chunks.values()),
+                'queries_scored': scored,
+                'queries_dropped_unjudgeable': len(queries) - scored - answer_scored,
+                'answer_queries_scored': answer_scored,
+            }
+        )
+        logger.info(
+            '%s: %d files, %d chunks, %d retrieval queries, %d answer queries',
+            corpus.key,
+            len(chunks),
+            sum(len(v) for v in chunks.values()),
+            scored,
+            answer_scored,
+        )
+    return all_queries, answer_queries, corpus_records, qrels, unjudged
+
+
+def _run_retrieval(all_queries, qrels, user_id, config):
+    """Execute and score the retrieval queries.
+
+    Returns ``(rows, retrieval_per_query, result, digest_leg, retrieval_ms)``.
+    """
+    # After bootstrap(), like main()'s own harness imports.
+    from tests.eval.harness import metrics as metrics_mod
+    from tests.eval.harness import report as report_mod
+    from tests.eval.harness import runner as runner_mod
+
+    rows: list[dict] = []
+    # Initialised beside `rows` for the same reason: both are only assigned
+    # inside the branch below, and build_results consumes both unconditionally.
+    retrieval_per_query: list[dict] = []
+    result = None
+    route_records: dict[str, runner_mod.RouteRecord] = {}
+    digest_leg = None
+    retrieval_ms: list[float] = []
+    if all_queries:
+        run = runner_mod.execute(
+            all_queries,
+            user_id=user_id,
+            config=config,
+            records=route_records if config.stage == 'route' else None,
+            retrieval_ms=retrieval_ms,
+        )
+        result = metrics_mod.evaluate(qrels, run)
+        rows = report_mod.build_rows(all_queries, result)
+        # #461 phase 0: the per-query scores were already computed and thrown away
+        # for retrieval queries, so every published number was a point estimate
+        # nobody could put an interval around.
+        retrieval_per_query = report_mod.build_retrieval_per_query(all_queries, result)
+        if config.stage == 'route':
+            from tests.eval.harness.routing import build_digest_leg_report
+
+            digest_leg = build_digest_leg_report(all_queries, route_records)
+            logger.info(
+                'Digest leg: %d/%d queries routed to it, %d rescued a gold file '
+                'the chunk leg missed',
+                digest_leg['routed_to_digest_tier'],
+                digest_leg['queries_scored'],
+                digest_leg['rescued']['queries'],
+            )
+    return rows, retrieval_per_query, result, digest_leg, retrieval_ms
+
+
+def _write_outputs(
+    args,
+    results,
+    rows,
+    answer_rows,
+    client,
+    settings,
+    manifest_root,
+    keys,
+    retrieval_ms,
+    config,
+    settled,
+    target,
+    started,
+) -> tuple[Path, float]:
+    """Write metrics.json, metrics.md, answers.md and runinfo.json; print the tables."""
+    from tests.eval.harness import report as report_mod
+
+    out_dir = Path(args.out) if args.out else DEFAULT_BASELINE_ROOT / args.control_name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    table = report_mod.render_table(rows)
+    (out_dir / 'metrics.json').write_text(report_mod.dumps(results), encoding='utf-8')
+    (out_dir / 'metrics.md').write_text(table, encoding='utf-8')
+    if answer_rows:
+        answer_table = report_mod.render_answer_table(answer_rows)
+        (out_dir / 'answers.md').write_text(answer_table, encoding='utf-8')
+    elapsed = time.monotonic() - started
+    injection_identity = scan_injection_identity(
+        client, settings.OPENSEARCH_CHUNKS_INDEX, manifest_root, scored_keys=set(keys)
+    )
+    (out_dir / 'runinfo.json').write_text(
+        json.dumps(
+            {
+                'elapsed_seconds': round(elapsed, 1),
+                'target': target,
+                'settle': settled,
+                'retrieval_latency_ms': latency_summary(retrieval_ms, config.workers),
+                'injection_identity': injection_identity,
+            },
+            indent=2,
+        )
+        + '\n',
+        encoding='utf-8',
+    )
+
+    print(table)
+    if answer_rows:
+        print(report_mod.render_answer_table(answer_rows))
+    return out_dir, elapsed
+
+
 def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
     """Run the RAG benchmark end to end and return the process exit code."""
     args = build_parser().parse_args(argv)
@@ -133,10 +298,9 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
     # Imports below must follow bootstrap(): app.core.config reads os.environ at
     # import time, and tests.eval.harness pulls app.services in through runner.
     from tests.eval.harness import index_reader
-    from tests.eval.harness import metrics as metrics_mod
     from tests.eval.harness import report as report_mod
     from tests.eval.harness import runner as runner_mod
-    from tests.eval.harness.qrels import QrelsBuilder, RelevancePolicy
+    from tests.eval.harness.qrels import RelevancePolicy
 
     from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
@@ -212,99 +376,16 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
             int, run_search_surface(args, loaded, user_id, client, settings, index_state, target)
         )
 
-    all_queries = []
-    answer_queries = []
-    corpus_records = []
-    qrels: dict[str, dict[str, int]] = {}
-    unjudged: list[str] = []
-
-    for _key, corpus, turns, queries in loaded:
-        queries.sort(key=lambda query: query.query_id)
-        if args.limit_queries:
-            queries = queries[: args.limit_queries]
-        chunks = index_reader.fetch_chunks(
-            client, settings.OPENSEARCH_CHUNKS_INDEX, corpus.file_uuids
-        )
-        builder = QrelsBuilder(turns, chunks, policy)
-        scored = 0
-        answer_scored = 0
-        for query in queries:
-            # Two engines, two query sets. An aggregation query's ground truth is
-            # an integer or a file set; no ranking metric can express it, and
-            # scoring it as though one could is what left the class unmeasured.
-            if query.scored_on == 'answer':
-                answer_queries.append(query)
-                answer_scored += 1
-                continue
-            judged = builder.judgements(list(query.spans))
-            if not judged:
-                # A query whose gold span maps to no chunk cannot discriminate
-                # anything; keeping it would score every system 0 and drag every
-                # mean by the same amount. Counted and reported instead.
-                unjudged.append(query.query_id)
-                continue
-            qrels[query.query_id] = judged
-            all_queries.append(query)
-            scored += 1
-        corpus_records.append(
-            {
-                'key': corpus.key,
-                'name': corpus.name,
-                'version': corpus.version,
-                'license_tier': corpus.license_tier,
-                'files_indexed': len(chunks),
-                'files_in_manifest': len(corpus.file_uuid_by_meeting),
-                'chunks_indexed': sum(len(v) for v in chunks.values()),
-                'queries_scored': scored,
-                'queries_dropped_unjudgeable': len(queries) - scored - answer_scored,
-                'answer_queries_scored': answer_scored,
-            }
-        )
-        logger.info(
-            '%s: %d files, %d chunks, %d retrieval queries, %d answer queries',
-            corpus.key,
-            len(chunks),
-            sum(len(v) for v in chunks.values()),
-            scored,
-            answer_scored,
-        )
+    all_queries, answer_queries, corpus_records, qrels, unjudged = _score_corpora(
+        loaded, args, client, settings, policy
+    )
 
     if not all_queries and not answer_queries:
         raise SystemExit('No scoreable queries — nothing to measure.')
 
-    rows: list[dict] = []
-    # Initialised beside `rows` for the same reason: both are only assigned
-    # inside the branch below, and build_results consumes both unconditionally.
-    retrieval_per_query: list[dict] = []
-    result = None
-    route_records: dict[str, runner_mod.RouteRecord] = {}
-    digest_leg = None
-    retrieval_ms: list[float] = []
-    if all_queries:
-        run = runner_mod.execute(
-            all_queries,
-            user_id=user_id,
-            config=config,
-            records=route_records if config.stage == 'route' else None,
-            retrieval_ms=retrieval_ms,
-        )
-        result = metrics_mod.evaluate(qrels, run)
-        rows = report_mod.build_rows(all_queries, result)
-        # #461 phase 0: the per-query scores were already computed and thrown away
-        # for retrieval queries, so every published number was a point estimate
-        # nobody could put an interval around.
-        retrieval_per_query = report_mod.build_retrieval_per_query(all_queries, result)
-        if config.stage == 'route':
-            from tests.eval.harness.routing import build_digest_leg_report
-
-            digest_leg = build_digest_leg_report(all_queries, route_records)
-            logger.info(
-                'Digest leg: %d/%d queries routed to it, %d rescued a gold file '
-                'the chunk leg missed',
-                digest_leg['routed_to_digest_tier'],
-                digest_leg['queries_scored'],
-                digest_leg['rescued']['queries'],
-            )
+    rows, retrieval_per_query, result, digest_leg, retrieval_ms = _run_retrieval(
+        all_queries, qrels, user_id, config
+    )
 
     answers_block, answer_rows = score_answers(args, answer_queries, user_id, client, settings)
 
@@ -330,36 +411,21 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
     if digest_leg is not None:
         results['digest_leg'] = digest_leg
 
-    out_dir = Path(args.out) if args.out else DEFAULT_BASELINE_ROOT / args.control_name
-    out_dir.mkdir(parents=True, exist_ok=True)
-    table = report_mod.render_table(rows)
-    (out_dir / 'metrics.json').write_text(report_mod.dumps(results), encoding='utf-8')
-    (out_dir / 'metrics.md').write_text(table, encoding='utf-8')
-    if answer_rows:
-        answer_table = report_mod.render_answer_table(answer_rows)
-        (out_dir / 'answers.md').write_text(answer_table, encoding='utf-8')
-    elapsed = time.monotonic() - started
-    injection_identity = scan_injection_identity(
-        client, settings.OPENSEARCH_CHUNKS_INDEX, manifest_root, scored_keys=set(keys)
+    out_dir, elapsed = _write_outputs(
+        args,
+        results,
+        rows,
+        answer_rows,
+        client,
+        settings,
+        manifest_root,
+        keys,
+        retrieval_ms,
+        config,
+        settled,
+        target,
+        started,
     )
-    (out_dir / 'runinfo.json').write_text(
-        json.dumps(
-            {
-                'elapsed_seconds': round(elapsed, 1),
-                'target': target,
-                'settle': settled,
-                'retrieval_latency_ms': latency_summary(retrieval_ms, config.workers),
-                'injection_identity': injection_identity,
-            },
-            indent=2,
-        )
-        + '\n',
-        encoding='utf-8',
-    )
-
-    print(table)
-    if answer_rows:
-        print(report_mod.render_answer_table(answer_rows))
     if args.compare:
         baseline = json.loads(Path(args.compare).read_text(encoding='utf-8'))
         print(f"\nΔ vs control '{baseline.get('control_name')}':")

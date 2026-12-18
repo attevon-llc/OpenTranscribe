@@ -478,12 +478,12 @@ def evaluate(
                 f'({reason}); replace it or add a reasoned allowlist line'
             )
     scanned_set = set(scanned)
-    for key in allowlist:
-        if key[0] in scanned_set and key not in matched:
-            errors.append(
-                f'STALE allowlist line {key[0]}:{key[1]} {key[2]!r}: no scanned package declares '
-                'that licence and fails on it any more (removed, relicensed or now allowed)'
-            )
+    errors.extend(
+        f'STALE allowlist line {key[0]}:{key[1]} {key[2]!r}: no scanned package declares '
+        'that licence and fails on it any more (removed, relicensed or now allowed)'
+        for key in allowlist
+        if key[0] in scanned_set and key not in matched
+    )
     return Result(rows, errors)
 
 
@@ -506,12 +506,12 @@ def check_license_doc(rows: Iterable[Row], doc: Path) -> list[str]:
     tokens = set(_DOC_TOKEN.findall(text))
     prefixes = tuple(t[:-1] for t in tokens if t.endswith('*'))
     errors: list[str] = []
-    for name in sorted({r.package.name for r in rows if r.category != 'allow'}):
-        if name not in tokens and not name.startswith(prefixes):
-            errors.append(
-                f'UNDOCUMENTED: {name} is not permissive but {doc.name} does not name it '
-                '(add what / why / where / licence / compatibility)'
-            )
+    errors.extend(
+        f'UNDOCUMENTED: {name} is not permissive but {doc.name} does not name it '
+        '(add what / why / where / licence / compatibility)'
+        for name in sorted({r.package.name for r in rows if r.category != 'allow'})
+        if name not in tokens and not name.startswith(prefixes)
+    )
     return errors
 
 

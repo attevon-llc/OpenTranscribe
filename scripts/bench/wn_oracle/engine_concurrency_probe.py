@@ -27,9 +27,10 @@ import os
 import re
 import threading
 import time
-import urllib.request
+from http.client import HTTPConnection, HTTPSConnection
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
+from urllib.parse import urlsplit
 
 from engine_baseline3 import VramPeak, _app, _request
 
@@ -49,9 +50,21 @@ _GAUGE = re.compile(
 
 def scrape(base: str, secret: str) -> str:
     """Return the engine's Prometheus text."""
-    req = urllib.request.Request(f'{base}/metrics', headers={'authorization': f'Bearer {secret}'})
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        return cast(str, resp.read().decode())
+    url = urlsplit(base)
+    if url.scheme not in ('http', 'https'):
+        raise ValueError(f'engine base URL must be http or https, got {base!r}')
+    connect = HTTPSConnection if url.scheme == 'https' else HTTPConnection
+    conn = connect(url.netloc, timeout=15)
+    try:
+        conn.request(
+            'GET', f'{url.path.rstrip("/")}/metrics', headers={'authorization': f'Bearer {secret}'}
+        )
+        resp = conn.getresponse()
+        if resp.status >= 400:
+            raise RuntimeError(f'engine /metrics returned HTTP {resp.status}')
+        return resp.read().decode()
+    finally:
+        conn.close()
 
 
 def parse(text: str, pattern: re.Pattern[str]) -> dict[str, float]:

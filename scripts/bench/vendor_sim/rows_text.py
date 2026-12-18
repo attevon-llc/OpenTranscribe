@@ -96,7 +96,7 @@ def _inventory_counts(
 def row_e6(
     pairs: Mapping[str, tuple[Reference, Hypothesis]], mode: str, cues_dir: Path | None,
     pipeline: Mapping[str, Hypothesis] | None,
-) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:  # fmt: skip
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:  # fmt: skip # hand-wrapped signature
     """E-6: WSER and cpWER of the vendor transcript assigned to our turns (WER is 0 by construction).
 
     With ``pipeline`` (our own pipeline's hypotheses of the same recordings) also the like-for-like
@@ -140,7 +140,7 @@ def row_e6(
 
 def row_e5(
     timelines: Mapping[str, Timeline], pairs: Mapping[str, tuple[Reference, Hypothesis]], rttm_root: Path
-) -> dict[str, Any]:  # fmt: skip
+) -> dict[str, Any]:  # fmt: skip # hand-wrapped signature
     """E-5: hybrid DER minus full-diarization DER inside the flagged participants' region."""
     hybrid_sum: dict[str, float] = {}
     full_sum: dict[str, float] = {}

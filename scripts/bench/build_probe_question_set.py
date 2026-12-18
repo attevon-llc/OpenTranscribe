@@ -66,8 +66,10 @@ import json
 import logging
 import random
 import re
+import string
 import subprocess
 import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -158,6 +160,19 @@ CORPUS_SCALE_BROAD_PROMPTS = (
 )
 
 
+class _SeededRandom(random.Random):
+    """Reproducible sampling for fixtures and benchmarks (not security-sensitive)."""
+
+
+def _expand_glob(pattern: str) -> list[Path]:
+    """Sorted matches of a (possibly absolute) glob pattern, as ``Path`` objects."""
+    parts = Path(pattern).parts
+    first = next((i for i, part in enumerate(parts) if any(c in part for c in '*?[')), len(parts))
+    if first == len(parts):
+        return [Path(pattern)] if Path(pattern).exists() else []
+    return sorted(Path(*parts[:first]).glob(str(Path(*parts[first:]))))
+
+
 def indexed_meetings(container: str, prefix: str = TITLE_PREFIX) -> dict[str, str]:
     """Map QMSum meeting id -> indexed ``file_uuid``, read from Postgres.
 
@@ -172,7 +187,10 @@ def indexed_meetings(container: str, prefix: str = TITLE_PREFIX) -> dict[str, st
         SystemExit: The query failed — better to stop than to build a question set
             against meetings that may not exist.
     """
-    sql = f"SELECT uuid, title FROM media_file WHERE title LIKE '{prefix}%';"
+    pattern = "'" + (prefix + '%').replace("'", "''") + "'"
+    sql = string.Template(
+        'SELECT uuid, title FROM media_file WHERE title LIKE ${pattern};'
+    ).substitute(pattern=pattern)
     proc = subprocess.run(
         [
             'docker',
@@ -214,10 +232,8 @@ def load_ami_abstractive(
     ``nite:child`` href pointers we do not want, the files are ISO-8859-1, and we need
     exactly four flat sentence lists. A parser buys nothing here and adds a dependency.
     """
-    import glob as _glob
-
     out: dict[str, dict[str, list[str]]] = {}
-    for path in sorted(_glob.glob(glob_pattern)):
+    for path in _expand_glob(glob_pattern):
         mid = Path(path).name.split('.')[0]
         try:
             raw = Path(path).read_text(encoding=AMI_ENCODING)
@@ -253,10 +269,11 @@ def series_reference(
         layer — in which case the question is emitted WITHOUT a reference rather than
         with a fabricated one.
     """
-    lines: list[str] = []
-    for mid in meeting_ids:
-        for sentence in (ami.get(mid) or {}).get(layer, []):
-            lines.append(f'[{mid}] {sentence}')
+    lines = [
+        f'[{mid}] {sentence}'
+        for mid in meeting_ids
+        for sentence in (ami.get(mid) or {}).get(layer, [])
+    ]
     return '\n'.join(lines) if lines else None
 
 
@@ -276,10 +293,8 @@ def find_series(meeting_ids: list[str], min_size: int = 3) -> dict[str, list[str
 
 def load_qmsum(glob_pattern: str) -> dict[str, dict[str, Any]]:
     """Load every QMSum Product file, keyed by meeting id (deduped across splits)."""
-    import glob as _glob
-
     by_id: dict[str, dict[str, Any]] = {}
-    for path in sorted(_glob.glob(glob_pattern)):
+    for path in _expand_glob(glob_pattern):
         mid = Path(path).stem
         if mid in by_id:  # the same meeting appears under all/ and its split dir
             continue
@@ -299,7 +314,7 @@ def build(
     Only meetings that are BOTH in QMSum and indexed are used — a question about a
     meeting that was never injected measures the injector, not retrieval.
     """
-    rng = random.Random(seed)
+    rng = _SeededRandom(seed)
     usable = sorted(set(qmsum) & set(indexed))
     logger.info('qmsum=%d indexed=%d usable=%d', len(qmsum), len(indexed), len(usable))
 
@@ -308,10 +323,8 @@ def build(
     specific: list[tuple[str, dict[str, Any]]] = []
     general: list[tuple[str, dict[str, Any]]] = []
     for mid in usable:
-        for q in qmsum[mid].get('specific_query_list') or []:
-            specific.append((mid, q))
-        for q in qmsum[mid].get('general_query_list') or []:
-            general.append((mid, q))
+        specific.extend((mid, item) for item in qmsum[mid].get('specific_query_list') or [])
+        general.extend((mid, item) for item in qmsum[mid].get('general_query_list') or [])
 
     for i, (mid, q) in enumerate(rng.sample(specific, min(per_stratum, len(specific)))):
         out.append(
@@ -374,16 +387,18 @@ def build(
         mids = sorted(series[s])
         uuids = [indexed[m] for m in mids]
         if i % 2 == 0:
-            q = f'what was decided about {ABSENT_TOPICS[i % len(ABSENT_TOPICS)]}?'
+            neg_question = f'what was decided about {ABSENT_TOPICS[i % len(ABSENT_TOPICS)]}?'
             label = f'neg-{i:03d}-absent-topic'
         else:
-            q = f'what did {ABSENT_SPEAKERS[i % len(ABSENT_SPEAKERS)]} say in these meetings?'
+            neg_question = (
+                f'what did {ABSENT_SPEAKERS[i % len(ABSENT_SPEAKERS)]} say in these meetings?'
+            )
             label = f'neg-{i:03d}-absent-speaker'
         out.append(
             {
                 'label': label,
                 'category': 'negative_control',
-                'question': q,
+                'question': neg_question,
                 'file_uuids': uuids,
                 'scope_desc': f'{s} series',
                 'reference': None,
@@ -529,7 +544,7 @@ def build_corpus_scale(
         )
         return []
 
-    rng = random.Random(seed)
+    rng = _SeededRandom(seed)
     usable = sorted(set(qmsum) & set(indexed))
     full_scope = sorted({indexed[m] for m in usable} | set(distractor_indexed.values()))
     logger.info(
@@ -570,10 +585,8 @@ def build_corpus_scale(
     specific: list[tuple[str, dict[str, Any]]] = []
     general: list[tuple[str, dict[str, Any]]] = []
     for mid in needle_pool:
-        for q in qmsum[mid].get('specific_query_list') or []:
-            specific.append((mid, q))
-        for q in qmsum[mid].get('general_query_list') or []:
-            general.append((mid, q))
+        specific.extend((mid, item) for item in qmsum[mid].get('specific_query_list') or [])
+        general.extend((mid, item) for item in qmsum[mid].get('general_query_list') or [])
 
     for i, (mid, q) in enumerate(rng.sample(specific, min(n_needle, len(specific)))):
         out.append(
@@ -682,7 +695,7 @@ def main() -> int:
     )
     args = ap.parse_args()
 
-    if '.rag-403' not in str(args.out) and '/tmp' not in str(args.out):
+    if '.rag-403' not in str(args.out) and tempfile.gettempdir() not in str(args.out):
         logger.warning(
             '⚠️  %s is not under .rag-403/ or /tmp — the output embeds QMSum question and '
             'reference text verbatim and MUST NOT be committed to this public repo.',

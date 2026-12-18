@@ -100,8 +100,11 @@ def engine_pid(container: str, run: Callable[[list[str]], str] | None = None) ->
     """
     cmd = ['docker', 'inspect', '-f', '{{.State.Pid}}', container]
     try:
-        out = run(cmd) if run else subprocess.run(cmd, capture_output=True, text=True, check=True,
-                                                  timeout=15).stdout  # fmt: skip
+        out = (
+            run(cmd)
+            if run
+            else subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=15).stdout
+        )  # fmt: skip -- hand-aligned layout kept for readability
     except (OSError, subprocess.SubprocessError) as exc:
         raise RssProbeError(f'docker inspect {container} failed: {exc}') from exc
     pid = int(out.strip() or 0)

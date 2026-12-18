@@ -52,7 +52,7 @@ def _app_embed(bucket: str, key: str, items: Sequence[Any]) -> tuple[Sequence[An
     return embed_items(
         bucket=bucket, key=key, audio_stream_index=None, items=request,
         priority=Priority.BACKFILL, job_id=f'speaker-bank:{key}', deadline_s=900.0,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
 
 
 def _app_select(
@@ -156,11 +156,11 @@ class RustEmbedProducer:
             ),
             'segmentation': self._segmentation_identity(),
             'policy': make_policy('speaker_embed', normalisation='l2', math='fp32', execution='engine'),
-        }  # fmt: skip
+        }  # fmt: skip # hand-aligned literal layout
         return dict(key_document(
             identity, stages_available=['vectors', 'quality', 'windows_used'],
             provenance=provenance(_TOOL),
-        ))  # fmt: skip
+        ))  # fmt: skip # hand-wrapped call kept readable
 
     def _segments(
         self, recording: Recording, labels: list[dict[str, Any]]
@@ -174,7 +174,7 @@ class RustEmbedProducer:
                 p: {'participant_id': p, 'ref_speaker': names[p], 'speech_s': round(speech[p], 3),
                     'purity': 1.0, 'overlap_s': round(speech[p], 3)}
                 for p in names
-            }  # fmt: skip
+            }  # fmt: skip # hand-aligned literal layout
             return segs, info
         chunk_key = self.segmentation.removeprefix('system:')
         rttm = self.layout.recording_file(
@@ -217,6 +217,6 @@ class RustEmbedProducer:
                 'participant_id': facts.get('participant_id'), 'ref_speaker': facts.get('ref_speaker'),
                 'speech_s': facts.get('speech_s'), 'map_overlap_s': facts.get('overlap_s'),
                 'map_purity': facts.get('purity'), 'flags': [],
-            }  # fmt: skip
+            }  # fmt: skip # hand-aligned literal layout
 
         return {'speaker': pack_speaker_product(results, row)}

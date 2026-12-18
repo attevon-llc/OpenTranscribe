@@ -32,6 +32,11 @@ import golden_io
 import numpy as np
 import refs
 
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
+
 OUT = refs.REPO / 'engine' / 'crates' / 'ot-engine-live' / 'tests' / 'fixtures' / 'la2'
 REF_FILE = 'whisper_online.py'
 RATE = 16000
@@ -174,7 +179,7 @@ def drive(wo: Any, case: dict[str, Any]) -> dict[str, Any]:
     without it the case is a seeded world and the decoder's answer is derived from the
     processor's own buffer offset before every update.
     """
-    rng = random.Random(case['seed'])
+    rng = SeededRandom(case['seed'])
     sep = case['sep']
     world = None if 'hypotheses' in case else make_world(rng, case['seconds'], sep)
     chunk_s = case['chunk_s']
@@ -344,20 +349,18 @@ def seeded_cases() -> list[dict[str, Any]]:
     """Twenty seeded worlds: chunk sizes, trimming thresholds and separators varied."""
     chunks = [1.0, 1.0, 0.5, 2.0]
     trims = [15, 5, 8, 10]
-    cases = []
-    for i in range(20):
-        cases.append(
-            {
-                'name': f'seeded_{i:02d}',
-                'seed': SEED + i,
-                'sep': ' ' if i % 2 == 0 else '',
-                'chunk_s': chunks[i % 4],
-                'trimming': ['segment', trims[(i // 2) % 4]],
-                'noise': True,
-                'seconds': 30.0,
-            }
-        )
-    return cases
+    return [
+        {
+            'name': f'seeded_{i:02d}',
+            'seed': SEED + i,
+            'sep': ' ' if i % 2 == 0 else '',
+            'chunk_s': chunks[i % 4],
+            'trimming': ['segment', trims[(i // 2) % 4]],
+            'noise': True,
+            'seconds': 30.0,
+        }
+        for i in range(20)
+    ]
 
 
 def build(refs_dir: Path) -> dict[str, dict[str, Any]]:

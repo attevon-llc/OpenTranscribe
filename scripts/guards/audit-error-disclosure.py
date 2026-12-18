@@ -167,22 +167,22 @@ def scan_source(source: str, relpath: str) -> list[Finding]:
         for node in ast.walk(func):
             if hasattr(node, 'lineno'):
                 scope_by_line.setdefault(node.lineno, func.name)
-    for node in ast.walk(tree):
+    findings.extend(
+        Finding(
+            relpath,
+            node.lineno,
+            scope_by_line.get(node.lineno, '<module>'),
+            'prose-retry-rederivation',
+            f'retry category re-derived from stored .{STORED_COLUMN}; '
+            'use stored_category(media_file.error_category)',
+        )
+        for node in ast.walk(tree)
         if (
             isinstance(node, ast.Call)
             and _receiver_name(node.func) == 'categorize_error'
             and any(_mentions_stored_column(arg) for arg in node.args)
-        ):
-            findings.append(
-                Finding(
-                    relpath,
-                    node.lineno,
-                    scope_by_line.get(node.lineno, '<module>'),
-                    'prose-retry-rederivation',
-                    f'retry category re-derived from stored .{STORED_COLUMN}; '
-                    'use stored_category(media_file.error_category)',
-                )
-            )
+        )
+    )
     return findings
 
 

@@ -108,28 +108,32 @@ def read_inputs(*patterns: str) -> list[Path]:
 
 def turn_texts(doc_ids: Iterable[str] | None = None) -> list[dict[str, str]]:
     """Every speaker turn of E21-5 and B3 as ``{id, text}`` (the text-model inputs)."""
-    out = []
+    out: list[dict[str, str]] = []
     e21_5 = load_json(inputs_dir() / 'e21_5.json')['ids']
     for file_id in doc_ids or e21_5:
-        for turn in load_json(inputs_dir() / 'e21' / f'{file_id}.json')['turns']:
-            out.append({'id': f'e21-{file_id}#{turn["idx"]}', 'text': turn['text']})
+        out.extend(
+            {'id': f'e21-{file_id}#{turn["idx"]}', 'text': turn['text']}
+            for turn in load_json(inputs_dir() / 'e21' / f'{file_id}.json')['turns']
+        )
     for name in ('karpathy', 'ES2004a', 'IS1009a'):
-        for turn in load_json(inputs_dir() / 'b3' / f'{name}.json')['turns']:
-            out.append({'id': f'b3-{name}#{turn["idx"]}', 'text': turn['text']})
+        out.extend(
+            {'id': f'b3-{name}#{turn["idx"]}', 'text': turn['text']}
+            for turn in load_json(inputs_dir() / 'b3' / f'{name}.json')['turns']
+        )
     return out
 
 
 def chunked(units: list[dict[str, str]], size: int) -> list[dict[str, Any]]:
     """Split each unit's text every ``size`` characters, as the detectors' analyse loops do."""
-    out = []
+    out: list[dict[str, Any]] = []
     for unit in units:
         text = unit['text']
         if not text or not text.strip():
             continue
-        for base in range(0, len(text), size):
-            out.append(
-                {'id': f'{unit["id"]}@{base}', 'base': base, 'text': text[base : base + size]}
-            )
+        out.extend(
+            {'id': f'{unit["id"]}@{base}', 'base': base, 'text': text[base : base + size]}
+            for base in range(0, len(text), size)
+        )
     return out
 
 

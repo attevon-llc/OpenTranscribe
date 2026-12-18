@@ -45,7 +45,7 @@ COPY_NAMES = {
     'preprocessor_config.json', 'modules.json', 'sentence_bert_config.json',
     'config_sentence_transformers.json', 'gliner_config.json', 'vocab.txt', 'vocab.json',
     'merges.txt', 'added_tokens.json', 'sentencepiece.bpe.model', 'spm.model', 'unigram.json',
-}  # fmt: skip
+}  # fmt: skip # hand-aligned literal layout
 COPY_DIRS = ('1_Pooling', '2_Dense')
 
 

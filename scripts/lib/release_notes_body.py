@@ -40,6 +40,7 @@ import argparse
 import re
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 #: GitHub's documented cap on a release body. The default here sits below it so that a body
 #: at exactly the boundary is still accepted rather than 422'd on a rounding difference.
@@ -217,15 +218,13 @@ def main() -> int:
         )
         return 2
 
-    with open(args.section_file, encoding='utf-8') as fh:
-        section = fh.read()
+    section = Path(args.section_file).read_text(encoding='utf-8')
     if not section.strip():
         print('empty CHANGELOG section — nothing to publish', file=sys.stderr)
         return 2
 
     body, notes = build_body(section, args.changelog_url, args.cap)
-    with open(args.out, 'w', encoding='utf-8') as fh:
-        fh.write(body)
+    Path(args.out).write_text(body, encoding='utf-8')
 
     # stdout is reserved for nothing; every message goes to stderr so a caller that captures
     # this command's output never picks up a banner as data (the generate_sbom lesson).

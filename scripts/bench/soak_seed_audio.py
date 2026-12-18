@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import requests
-from bench_common import backend_url, postgres_container
+from bench_common import backend_url, postgres_container, sql_fill
 
 logger = logging.getLogger(__name__)
 
@@ -100,27 +100,28 @@ def db_query(sql: str, container: str | None = None) -> list[list[str]]:
 def pick_files_for_tier(tier: int, count: int, exclude_uuids: set[str]) -> list[dict[str, Any]]:
     """Pick `count` random completed files in the duration range for this tier."""
     lo, hi = TIER_BOUNDS[tier]
-    excl = " AND uuid NOT IN ('" + "','".join(exclude_uuids) + "')" if exclude_uuids else ''
-    sql = (
-        f'SELECT uuid, filename, duration, file_size, content_type '
-        f'FROM media_file '
-        f"WHERE status='completed' AND duration BETWEEN {lo} AND {hi} "
-        f'AND file_size > 0{excl} '
-        f'ORDER BY RANDOM() LIMIT {count};'
+    sql = sql_fill(
+        'SELECT uuid, filename, duration, file_size, content_type FROM media_file '
+        "WHERE status='completed' AND duration BETWEEN ${lo} AND ${hi} "
+        'AND file_size > 0 AND (${n_excl} = 0 OR uuid NOT IN (${excl})) '
+        'ORDER BY RANDOM() LIMIT ${count};',
+        lo=lo,
+        hi=hi,
+        n_excl=len(exclude_uuids),
+        excl=sorted(exclude_uuids) or [''],
+        count=count,
     )
     rows = db_query(sql)
-    out = []
-    for r in rows:
-        out.append(
-            {
-                'uuid': r[0].strip(),
-                'filename': r[1].strip(),
-                'duration': float(r[2].strip()),
-                'size': int(r[3].strip()),
-                'content_type': r[4].strip() if len(r) > 4 else '',
-            }
-        )
-    return out
+    return [
+        {
+            'uuid': r[0].strip(),
+            'filename': r[1].strip(),
+            'duration': float(r[2].strip()),
+            'size': int(r[3].strip()),
+            'content_type': r[4].strip() if len(r) > 4 else '',
+        }
+        for r in rows
+    ]
 
 
 def sanitize(name: str) -> str:
@@ -187,7 +188,7 @@ def download_one(
     r.raise_for_status()
     # String-append the .part suffix (Path.with_suffix mangles names with dots).
     tmp = dest.parent / (dest.name + '.part')
-    with open(tmp, 'wb') as fh:
+    with Path(tmp).open('wb') as fh:
         for chunk in r.iter_content(chunk_size=4 * 1024 * 1024):
             if chunk:
                 fh.write(chunk)

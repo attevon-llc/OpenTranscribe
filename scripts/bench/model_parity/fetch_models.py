@@ -28,7 +28,7 @@ from parity_common import SETS_MANIFEST, load_json, work_dir
 IGNORE = [
     'onnx/*', 'openvino/*', 'checkpoint-*/*', 'assets/*', '*.png', '*.h5', '*.msgpack', '*.ot',
     '*.tflite', '*.pt', '*.pth', 'training_args.bin', 'train_script.py', '*.md',
-]  # fmt: skip
+]  # fmt: skip # hand-aligned literal layout
 NOT_ON_HUB = {'spacy-en-core-web-sm'}
 
 

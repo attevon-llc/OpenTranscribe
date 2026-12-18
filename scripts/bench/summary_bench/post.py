@@ -269,16 +269,16 @@ def cmd_export_calibration(args: Namespace) -> int:
                 }
             )
         hits, sample = truncation_candidates(summary, seed=record['seed'])
-        for sentence in [*hits, *sample]:
-            pool.append(
-                {
-                    'kind': 'b',
-                    'cell_id': record['cell_id'],
-                    'item_id': sentence_id(sentence),
-                    'text': sentence,
-                    'summary': summary,
-                }
-            )
+        pool.extend(
+            {
+                'kind': 'b',
+                'cell_id': record['cell_id'],
+                'item_id': sentence_id(sentence),
+                'text': sentence,
+                'summary': summary,
+            }
+            for sentence in [*hits, *sample]
+        )
         if record['input'] == 'I4':
             pool.append(
                 {

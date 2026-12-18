@@ -101,7 +101,7 @@ def main() -> int:
     oc.run_cached(
         oracle='presidio', model_id='spacy-en-core-web-sm', inputs=paths, script=__file__,
         args=args, compute=compute,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     return 0
 
 

@@ -7,7 +7,7 @@ from datetime import datetime
 
 def now_ts() -> str:
     """Return the current local time as ``HH:MM:SS``."""
-    return datetime.now().strftime('%H:%M:%S')
+    return datetime.now().astimezone().strftime('%H:%M:%S')
 
 
 def fmt_duration(seconds: float) -> str:

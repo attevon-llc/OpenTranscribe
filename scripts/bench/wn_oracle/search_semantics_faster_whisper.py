@@ -33,6 +33,7 @@ Exit 0 on success, 2 on bad arguments.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import inspect
 import json
 import logging
@@ -42,6 +43,11 @@ import struct
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
 
 WORDS = [
     'the',
@@ -433,14 +439,14 @@ def hallucination_case(rng: random.Random) -> dict[str, Any]:
         condition_on_previous_text=True,
         prompt_reset_on_temperature=0.5,
     )
-    yielded = []
-    try:
-        for segment in model.generate_segments(
-            np.zeros((1, content_frames + 1), np.float32), tokenizer, options, False
-        ):
-            yielded.append([segment.start, segment.end])
-    except NextWindowError:
-        pass
+    yielded: list[list[float]] = []
+    with contextlib.suppress(NextWindowError):
+        yielded.extend(
+            [segment.start, segment.end]
+            for segment in model.generate_segments(
+                np.zeros((1, content_frames + 1), np.float32), tokenizer, options, False
+            )
+        )
     return {
         'window_seek': window_seek,
         'split_seek': split_seek,
@@ -474,7 +480,7 @@ def main() -> int:
     args = parser.parse_args()
     import faster_whisper
 
-    rng = random.Random(20261205)
+    rng = SeededRandom(20261205)
     fixture = {
         'generator': 'scripts/bench/wn_oracle/search_semantics_faster_whisper.py',
         'faster_whisper': faster_whisper.__version__,

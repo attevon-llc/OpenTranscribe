@@ -127,8 +127,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f'fairness: {exc}', file=sys.stderr)
         return 2
     args.out.write_text(score_text(result, args.system, args.concurrency))
-    print(f'{result["filename"]}: solo {result["solo_rtf"]:.1f}x, mix {result["mix_rtf"]:.1f}x, '
-          f'ratio {result["ratio"]:.3f}')  # fmt: skip
+    print(
+        f'{result["filename"]}: solo {result["solo_rtf"]:.1f}x, mix {result["mix_rtf"]:.1f}x, '
+        f'ratio {result["ratio"]:.3f}'
+    )
     return 0
 
 

@@ -78,8 +78,6 @@ class V070NativeProducer:
         self, recording: Recording, labels: list[dict[str, Any]], kinds: list[str]
     ) -> dict[str, Product]:
         """Diarize one recording with the native sidecar and return the requested kinds."""
-        import os as _os
-
         from app.services.transcription.config import TranscriptionConfig
         from app.transcription import diarizer_native
 
@@ -89,7 +87,7 @@ class V070NativeProducer:
         )
         client.load_model()
         out, wav = client._post_own_copy(samples, diarizer_native._diarize_budget_s(samples), False)
-        _os.unlink(wav)
+        Path(wav).unlink()
         excl = [
             (float(s['start']), float(s['end']), str(s['speaker']))
             for s in out.get('exclusive_segments', [])
@@ -111,7 +109,7 @@ class V070NativeProducer:
             'rttm': outputs.rttm_text(recording.recording_id, excl),
             'full.rttm': outputs.rttm_text(recording.recording_id, full),
             'hyp.json': outputs.hyp_document(recording, self.name, excl, {'engine': 'diar-native', 'num_speakers': out.get('num_speakers', len(present))}),
-        }  # fmt: skip
+        }  # fmt: skip # hand-aligned literal layout
         products: dict[str, Product] = {}
         if 'chunk' in kinds:
             products['chunk'] = Product({'centroids': centroids}, rows, files)

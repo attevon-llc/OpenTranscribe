@@ -52,19 +52,17 @@ class ExportError(RuntimeError):
 
 
 def _words(segments: list[dict]) -> list[dict]:
-    out = []
-    for seg in segments:
-        for w in seg.get('words') or []:
-            out.append(
-                {
-                    'w': w.get('word', ''),
-                    'start': w.get('start'),
-                    'end': w.get('end'),
-                    'speaker': w.get('speaker') or seg.get('speaker'),
-                    'p': w.get('score'),
-                }
-            )
-    return out
+    return [
+        {
+            'w': w.get('word', ''),
+            'start': w.get('start'),
+            'end': w.get('end'),
+            'speaker': w.get('speaker') or seg.get('speaker'),
+            'p': w.get('score'),
+        }
+        for seg in segments
+        for w in seg.get('words') or []
+    ]
 
 
 def _turns(segments: list[dict]) -> list[dict]:

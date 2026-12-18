@@ -132,8 +132,14 @@ def _wait_running(call: Any) -> None:
     raise ProbeError('the stream closed before the job reported progress')
 
 
-def probe_cancel(jobs: Any, pb: Any, request: Any, metadata: list, deadline_s: float,
-                 clock: Callable[[], float] = time.monotonic) -> dict[str, float]:  # fmt: skip
+def probe_cancel(
+    jobs: Any,
+    pb: Any,
+    request: Any,
+    metadata: list,
+    deadline_s: float,
+    clock: Callable[[], float] = time.monotonic,
+) -> dict[str, float]:  # fmt: skip -- hand-aligned layout kept for readability
     """Seconds from ``Cancel`` to the ``cancelled`` event of a running job."""
     call = jobs.Submit(request, metadata=metadata, timeout=deadline_s)
     _wait_running(call)
@@ -150,8 +156,15 @@ def probe_cancel(jobs: Any, pb: Any, request: Any, metadata: list, deadline_s: f
     raise ProbeError('the stream closed without a cancelled event')
 
 
-def probe_reattach(jobs: Any, pb: Any, request: Any, metadata: list, deadline_s: float,
-                   hold_s: float, run_to_end: bool) -> dict[str, float]:  # fmt: skip
+def probe_reattach(
+    jobs: Any,
+    pb: Any,
+    request: Any,
+    metadata: list,
+    deadline_s: float,
+    hold_s: float,
+    run_to_end: bool,
+) -> dict[str, float]:  # fmt: skip -- hand-aligned layout kept for readability
     """Drop a running job's stream, submit the same ``job_id`` again, and read ``reattached``."""
     first = jobs.Submit(request, metadata=metadata, timeout=deadline_s)
     _wait_running(first)
@@ -250,8 +263,11 @@ def build_request(pb: Any, args: argparse.Namespace, assigned: bool) -> Any:
         source = pb.Source(s3=pb.S3Object(bucket=bucket, key=key))
     else:
         source = pb.Source(presigned_url=args.url)
-    family = {'auto': pb.ASR_FAMILY_AUTO, 'parakeet': pb.ASR_FAMILY_PARAKEET,
-              'whisper': pb.ASR_FAMILY_WHISPER}[args.family]  # fmt: skip
+    family = {
+        'auto': pb.ASR_FAMILY_AUTO,
+        'parakeet': pb.ASR_FAMILY_PARAKEET,
+        'whisper': pb.ASR_FAMILY_WHISPER,
+    }[args.family]  # fmt: skip -- hand-aligned layout kept for readability
     mode = pb.ASSEMBLY_MODE_ASSIGNED if assigned else pb.ASSEMBLY_MODE_RAW
     return pb.SubmitRequest(
         job_id=args.job_id or str(uuid.uuid4()),
@@ -259,7 +275,7 @@ def build_request(pb: Any, args: argparse.Namespace, assigned: bool) -> Any:
         source=source,
         asr=pb.AsrOptions(
             family=family, model=args.model, word_timestamps=True, vad=pb.Vad(enabled=True)
-        ),  # fmt: skip
+        ),  # fmt: skip -- hand-aligned layout kept for readability
         diarization=pb.DiarizationOptions(enabled=True),
         assembly=pb.AssemblyOptions(mode=mode),
         priority=pb.PRIORITY_BULK,
@@ -287,8 +303,9 @@ def _grpc_session(args: argparse.Namespace, assigned: bool):
     target = args.target or grpc_target(os.environ.get('OT_ENGINE_URL', 'http://ot-engine:8710'))
     metadata = [(k.lower(), v) for k, v in engine_auth_headers().items()]
     channel = grpc.insecure_channel(target)
-    capacity = pb_grpc.AdminServiceStub(channel).Capacity(pb.CapacityRequest(), timeout=10,
-                                                   metadata=metadata)  # fmt: skip
+    capacity = pb_grpc.AdminServiceStub(channel).Capacity(
+        pb.CapacityRequest(), timeout=10, metadata=metadata
+    )  # fmt: skip -- hand-aligned layout kept for readability
     features = contract.check_capacity(capacity)
     request = build_request(pb, args, assigned)
     contract.stamp_required_features(request, features)
@@ -299,19 +316,25 @@ def run_grpc_probe(args: argparse.Namespace) -> str:
     """Run one gRPC probe against the engine and return its rendered score text."""
     identity = parse_identity(args.identity_json, args.cpu_only)
     pb, jobs, request, metadata, assembler = _grpc_session(args, args.probe == 'shadow-assembly')
-    extra = {'job_id': request.job_id, 'source': args.s3 or '(presigned url)',
-             'family': args.family, 'model': args.model}  # fmt: skip
+    extra = {
+        'job_id': request.job_id,
+        'source': args.s3 or '(presigned url)',
+        'family': args.family,
+        'model': args.model,
+    }  # fmt: skip -- hand-aligned layout kept for readability
     if args.probe == 'cancel':
         got = probe_cancel(jobs, pb, request, metadata, args.deadline_s)
         aggregate = {'latency_s': _metric(got['latency_s'])}
     elif args.probe == 'reattach':
-        got = probe_reattach(jobs, pb, request, metadata, args.deadline_s, args.hold_s,
-                             args.run_to_end)  # fmt: skip
+        got = probe_reattach(
+            jobs, pb, request, metadata, args.deadline_s, args.hold_s, args.run_to_end
+        )  # fmt: skip -- hand-aligned layout kept for readability
         aggregate = {'ok': _metric(got['ok'])}
     else:
         stored = json.loads(Path(args.stored).read_text())
-        result = collect_result(jobs.Submit(request, metadata=metadata, timeout=args.deadline_s),
-                                assembler)  # fmt: skip
+        result = collect_result(
+            jobs.Submit(request, metadata=metadata, timeout=args.deadline_s), assembler
+        )  # fmt: skip -- hand-aligned layout kept for readability
         aggregate = shadow_diff(engine_words(result), stored['words'])
         extra['stored'] = Path(args.stored).name
     return score_text(args.probe, args.system, aggregate, identity, extra)
@@ -321,8 +344,9 @@ def run_grpc_probe(args: argparse.Namespace) -> str:
 # Command line
 # ---------------------------------------------------------------------------------------------
 def _common(sub: argparse.ArgumentParser) -> None:
-    sub.add_argument('--identity-json', required=True,
-                     help='output of scripts/bench/bench_identity.py --gpu N')  # fmt: skip
+    sub.add_argument(
+        '--identity-json', required=True, help='output of scripts/bench/bench_identity.py --gpu N'
+    )  # fmt: skip -- hand-aligned layout kept for readability
     sub.add_argument('--cpu-only', action='store_true', help='the run used no GPU')
     sub.add_argument('--system', required=True)
     sub.add_argument('--out', type=Path, help='default: stdout')
@@ -376,8 +400,13 @@ def _run_rss(args: argparse.Namespace) -> str:
     except engine_probe_rss.RssProbeError as exc:
         raise ProbeError(str(exc)) from exc
     aggregate = {k: _metric(v, n) for k, v in got.items()}
-    return score_text('rss', args.system, aggregate, identity,
-                      {'container': args.container, 'inflight': args.inflight})  # fmt: skip
+    return score_text(
+        'rss',
+        args.system,
+        aggregate,
+        identity,
+        {'container': args.container, 'inflight': args.inflight},
+    )  # fmt: skip -- hand-aligned layout kept for readability
 
 
 def main(argv: list[str] | None = None) -> int:

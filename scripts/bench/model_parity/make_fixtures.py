@@ -25,6 +25,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from parity_common import FIXTURES, SEED, dump_json
 
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
+
 TARGET = FIXTURES / 'pii_synthetic.json'
 PER_KIND = 40
 NEGATIVES = 20
@@ -229,7 +234,7 @@ NEGATIVE_TEMPLATES = [
 
 def build() -> dict[str, Any]:
     """Build the seeded synthetic PII fixture document."""
-    rng = random.Random(f'{SEED}:pii-synthetic')
+    rng = SeededRandom(f'{SEED}:pii-synthetic')
     sentences: list[dict[str, Any]] = []
     for kind, make, templates in KINDS:
         for i in range(PER_KIND):

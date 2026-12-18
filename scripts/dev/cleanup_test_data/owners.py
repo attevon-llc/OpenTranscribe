@@ -37,17 +37,16 @@ def find_deletable_test_owners(conn: Any, cutoff: int, patterns: list[str]) -> d
     if not patterns:
         return {}
     users_module = _load_cleanup_users_module()
-    where = ' OR '.join(f"u.email LIKE '{p}' ESCAPE '\\'" for p in patterns)
     rows = conn.execute(
         text(
-            f"""
+            """
             SELECT u.uuid, u.email
             FROM "user" u
-            WHERE ({where})
+            WHERE u.email LIKE ANY(:patterns)
               AND u.created_at < to_timestamp(:cutoff)
             """
         ),
-        {'cutoff': cutoff},
+        {'patterns': patterns, 'cutoff': cutoff},
     ).fetchall()
     return {
         row.email: str(row.uuid)

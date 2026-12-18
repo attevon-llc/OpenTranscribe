@@ -112,13 +112,10 @@ def _build_store_planes(sweep: ModuleType, planes: tuple[str, ...]) -> dict[str,
     return built
 
 
-def _sweep_store_planes(args: argparse.Namespace, cutoff: int, report: dict[str, Any]) -> int:
-    """Indexes, databases, buckets and /tmp trees left by killed test runs (issue #1195)."""
-    sweep = _load_artifact_sweep()
-    effective_execute = args.execute or args.execute_unambiguous
-    include_tier_b = bool(args.execute)
-    exit_code = 0
-
+def _store_port_mismatch(
+    sweep: Any, args: argparse.Namespace, report: dict[str, Any]
+) -> str | None:
+    """Print the store ports this run will open; return the mismatch message that refuses it."""
     # Only the stores this run will actually open are compared: a databases-only pass
     # touches Postgres alone and has nothing to disagree with.
     port_vars = {'POSTGRES_PORT'}
@@ -126,19 +123,109 @@ def _sweep_store_planes(args: argparse.Namespace, cutoff: int, report: dict[str,
         port_vars.add('OPENSEARCH_PORT')
     if 'buckets' in args.planes:
         port_vars.add('MINIO_PORT')
-    store_planes = [p for p in args.planes if p in STORE_PLANES]
-    if store_planes:
-        ports = [
-            _resolve_port(sweep, v)
-            for v in ('POSTGRES_PORT', 'OPENSEARCH_PORT', 'MINIO_PORT')
-            if v in port_vars
-        ]
-        mismatch = sweep.port_scope_mismatch(ports)
-        print('\nStores: ' + ', '.join(f'{p.var}={p.port} ({p.source})' for p in ports))
-        if mismatch:
-            print(f'  REFUSED  {mismatch}')
-            report['store_planes_refused'] = mismatch
-            return 2
+    if not any(p in STORE_PLANES for p in args.planes):
+        return None
+    ports = [
+        _resolve_port(sweep, v)
+        for v in ('POSTGRES_PORT', 'OPENSEARCH_PORT', 'MINIO_PORT')
+        if v in port_vars
+    ]
+    mismatch: str | None = sweep.port_scope_mismatch(ports)
+    print('\nStores: ' + ', '.join(f'{p.var}={p.port} ({p.source})' for p in ports))
+    if mismatch:
+        print(f'  REFUSED  {mismatch}')
+        report['store_planes_refused'] = mismatch
+    return mismatch
+
+
+def _print_plane_findings(
+    sweep: Any,
+    name: str,
+    findings: list[Any],
+    tier_a: list[Any],
+    tier_b: list[Any],
+    *,
+    effective_execute: bool,
+    include_tier_b: bool,
+) -> None:
+    """Print one plane's candidates (capped), the held-back names and the protected count."""
+    # Registered shape, but held back (may be live, has connections, no test label).
+    held = [
+        f
+        for f in findings
+        if f.tier is None and 'registered' not in f.reason and 'protected' not in f.reason
+    ]
+    protected = [f for f in findings if 'protected' in f.reason]
+    print(f'\n{name}: {len(tier_a)} Tier A, {len(tier_b)} Tier B candidate(s)')
+    for i, f in enumerate(tier_a + tier_b):
+        if i == _MAX_LINES_PER_PLANE:
+            print(f'  ... and {len(tier_a) + len(tier_b) - i} more (--json lists all)')
+            break
+        chosen = sweep.selected(f, include_tier_b=include_tier_b)
+        verb = 'DELETE' if (effective_execute and chosen) else 'WOULD DELETE'
+        if not chosen:
+            verb = 'REVIEW (--execute)'
+        print(f'  {verb}  [{f.tier}] {f.name}  ({f.reason})')
+    for f in held[:_MAX_LINES_PER_PLANE]:
+        print(f'  KEEP  {f.name}  ({f.reason})')
+    if protected:
+        print(f'  KEEP  {len(protected)} protected name(s), never swept')
+
+
+def _sweep_one_plane(
+    sweep: Any,
+    name: str,
+    plane: Any,
+    cutoff: int,
+    report: dict[str, Any],
+    *,
+    effective_execute: bool,
+    include_tier_b: bool,
+) -> int:
+    """List, print and (behind the execute guard) delete one plane's artifacts; 1 on failure."""
+    try:
+        findings = plane.list_findings(cutoff)
+    except _STORE_ERRORS as exc:  # an unreachable store degrades, never crashes
+        logger.exception('plane %s: could not list findings', name)
+        print(f'\n{name}: UNAVAILABLE ({exc})')
+        report['resources'][name] = {'error': str(exc)}
+        return 1
+    tier_a = [f for f in findings if f.tier == sweep.TIER_A]
+    tier_b = [f for f in findings if f.tier == sweep.TIER_B]
+    _print_plane_findings(
+        sweep,
+        name,
+        findings,
+        tier_a,
+        tier_b,
+        effective_execute=effective_execute,
+        include_tier_b=include_tier_b,
+    )
+    report['resources'][name] = {
+        'tier_a': [f.name for f in tier_a],
+        'tier_b': [f.name for f in tier_b],
+        'deleted': 0,
+    }
+    targets = [f for f in tier_a + tier_b if sweep.selected(f, include_tier_b=include_tier_b)]
+    # Every store delete is behind THIS guard — test_cleanup_test_data_safety.py's AST
+    # scan fails the build on a `_delete_artifacts(...)` call it cannot see inside one.
+    if effective_execute and targets:
+        deleted, failed = _delete_artifacts(plane, targets, cutoff, include_tier_b=include_tier_b)
+        report['resources'][name]['deleted'] = deleted
+        print(f'  Deleted {deleted}/{len(targets)}')
+        return 1 if failed else 0
+    return 0
+
+
+def _sweep_store_planes(args: argparse.Namespace, cutoff: int, report: dict[str, Any]) -> int:
+    """Indexes, databases, buckets and /tmp trees left by killed test runs (issue #1195)."""
+    sweep = _load_artifact_sweep()
+    effective_execute = args.execute or args.execute_unambiguous
+    include_tier_b = bool(args.execute)
+    exit_code = 0
+
+    if _store_port_mismatch(sweep, args, report):
+        return 2
 
     try:
         planes = _build_store_planes(sweep, args.planes)
@@ -148,53 +235,18 @@ def _sweep_store_planes(args: argparse.Namespace, cutoff: int, report: dict[str,
         return 1
 
     for name, plane in planes.items():
-        try:
-            findings = plane.list_findings(cutoff)
-        except _STORE_ERRORS as exc:  # an unreachable store degrades, never crashes
-            logger.exception('plane %s: could not list findings', name)
-            print(f'\n{name}: UNAVAILABLE ({exc})')
-            report['resources'][name] = {'error': str(exc)}
-            exit_code = 1
-            continue
-        tier_a = [f for f in findings if f.tier == sweep.TIER_A]
-        tier_b = [f for f in findings if f.tier == sweep.TIER_B]
-        # Registered shape, but held back (may be live, has connections, no test label).
-        held = [
-            f
-            for f in findings
-            if f.tier is None and 'registered' not in f.reason and 'protected' not in f.reason
-        ]
-        protected = [f for f in findings if 'protected' in f.reason]
-        print(f'\n{name}: {len(tier_a)} Tier A, {len(tier_b)} Tier B candidate(s)')
-        for i, f in enumerate(tier_a + tier_b):
-            if i == _MAX_LINES_PER_PLANE:
-                print(f'  ... and {len(tier_a) + len(tier_b) - i} more (--json lists all)')
-                break
-            chosen = sweep.selected(f, include_tier_b=include_tier_b)
-            verb = 'DELETE' if (effective_execute and chosen) else 'WOULD DELETE'
-            if not chosen:
-                verb = 'REVIEW (--execute)'
-            print(f'  {verb}  [{f.tier}] {f.name}  ({f.reason})')
-        for f in held[:_MAX_LINES_PER_PLANE]:
-            print(f'  KEEP  {f.name}  ({f.reason})')
-        if protected:
-            print(f'  KEEP  {len(protected)} protected name(s), never swept')
-        report['resources'][name] = {
-            'tier_a': [f.name for f in tier_a],
-            'tier_b': [f.name for f in tier_b],
-            'deleted': 0,
-        }
-        targets = [f for f in tier_a + tier_b if sweep.selected(f, include_tier_b=include_tier_b)]
-        # Every store delete is behind THIS guard — test_cleanup_test_data_safety.py's AST
-        # scan fails the build on a `_delete_artifacts(...)` call it cannot see inside one.
-        if effective_execute and targets:
-            deleted, failed = _delete_artifacts(
-                plane, targets, cutoff, include_tier_b=include_tier_b
-            )
-            report['resources'][name]['deleted'] = deleted
-            print(f'  Deleted {deleted}/{len(targets)}')
-            if failed:
-                exit_code = 1
+        exit_code = max(
+            exit_code,
+            _sweep_one_plane(
+                sweep,
+                name,
+                plane,
+                cutoff,
+                report,
+                effective_execute=effective_execute,
+                include_tier_b=include_tier_b,
+            ),
+        )
 
     if 'indexes' in planes:
         _report_orphan_profile_docs(planes['indexes'], report)

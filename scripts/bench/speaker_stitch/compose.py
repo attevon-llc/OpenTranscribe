@@ -13,6 +13,11 @@ from typing import Any
 from .audio import SAMPLE_RATE
 from .clips import Clip
 
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
+
 PATTERNS = (
     'round_robin',
     'random_turns',
@@ -328,7 +333,7 @@ def compose(
             f'{p.n_speakers} speakers requested but only {len(pool)} are eligible; widen '
             '--source (e.g. ami:test icsi) or lower --min-clips/--turn-min-s'
         )
-    rng = random.Random(p.seed)
+    rng = SeededRandom(p.seed)
     keys = rng.sample(pool, p.n_speakers)
     labels = speaker_labels(p.n_speakers)
     b = _Builder(p, model, rng, labels, keys, {k: catalogue[k] for k in keys})

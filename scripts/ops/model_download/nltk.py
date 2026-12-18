@@ -28,13 +28,24 @@ PUNKT_TAB_SHA256 = 'e57f64187974277726a3417ca6f181ec5403676c717672eef6a748a7b20e
 PUNKT_TAB_MARKER = Path('tokenizers/punkt_tab/english/ortho_context.tab')
 FETCH_TIMEOUT_S = 120
 
+# build_opener's defaults also include ftp: and data: handlers; only https and file are wanted.
+_FETCH_OPENER = urllib.request.OpenerDirector()
+for _handler in (
+    urllib.request.HTTPSHandler,
+    urllib.request.FileHandler,
+    urllib.request.HTTPRedirectHandler,
+    urllib.request.HTTPDefaultErrorHandler,
+    urllib.request.HTTPErrorProcessor,
+):
+    _FETCH_OPENER.add_handler(_handler())
+
 
 def _fetch(url, dest):
     """Download ``url`` to ``dest`` and return its sha256 (the stream is hashed as written)."""
     if urllib.parse.urlparse(url).scheme not in ('https', 'file'):
         raise ValueError(f'refusing to fetch {url!r}: only https and file URLs are allowed')
     digest = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=FETCH_TIMEOUT_S) as reply, open(dest, 'wb') as out:
+    with _FETCH_OPENER.open(url, timeout=FETCH_TIMEOUT_S) as reply, Path(dest).open('wb') as out:
         for block in iter(lambda: reply.read(1 << 20), b''):
             digest.update(block)
             out.write(block)
@@ -46,7 +57,7 @@ def _unpack(archive, root):
     base = os.path.realpath(root)
     with zipfile.ZipFile(archive) as zf:
         for member in zf.namelist():
-            target = os.path.realpath(os.path.join(base, member))
+            target = os.path.realpath(Path(base) / member)
             if os.path.commonpath([base, target]) != base:
                 raise ValueError(f'{member!r} is outside {base}')
         zf.extractall(base)
@@ -70,7 +81,7 @@ def download_nltk_data(url=PUNKT_TAB_URL, sha256=PUNKT_TAB_SHA256):
             print_info(f'punkt_tab already present in {root}')
             return {'nltk': {'packages': ['punkt_tab'], 'path': str(root), 'status': 'present'}}
         with tempfile.TemporaryDirectory(dir=root) as scratch:
-            archive = os.path.join(scratch, 'punkt_tab.zip')
+            archive = Path(scratch) / 'punkt_tab.zip'
             print_info(f'Fetching {url}')
             got = _fetch(url, archive)
             if got != sha256:

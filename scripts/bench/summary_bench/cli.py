@@ -192,8 +192,7 @@ def cmd_run(args: Namespace) -> int:
             flush=True,
         )
 
-    for record in run_cells(ctx, todo, records_path, progress, concurrency=args.concurrency):
-        done.append(record)
+    done.extend(run_cells(ctx, todo, records_path, progress, concurrency=args.concurrency))
     _write_runinfo(run_dir, done, time.monotonic() - started, args.concurrency)
     return int(ExitCode.OK)
 

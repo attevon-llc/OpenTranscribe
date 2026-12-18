@@ -51,6 +51,7 @@ import json
 import os
 import sys
 import tempfile
+from pathlib import Path
 from typing import Any
 
 #: The OCI annotation that declares an image's licence, and the syft property name that
@@ -174,8 +175,8 @@ def promote_file(path: str) -> str:
         ValueError: If the image declared no licence label, or the identity check failed.
         OSError, json.JSONDecodeError: On unreadable or malformed input.
     """
-    with open(path, encoding='utf-8') as handle:
-        original = json.load(handle)
+    sbom_path = Path(path)
+    original = json.loads(sbom_path.read_text(encoding='utf-8'))
 
     amended = json.loads(json.dumps(original))
     license_id = promote_license(amended)
@@ -183,18 +184,18 @@ def promote_file(path: str) -> str:
         raise LicenseLabelMissingError(f'no {OCI_LICENSE_LABEL} label recorded in {path}')
     _assert_identity_preserved(original, amended)
 
-    directory = os.path.dirname(os.path.abspath(path))
-    fd, tmp_path = tempfile.mkstemp(dir=directory, prefix='.sbom-license-', suffix='.json')
+    fd, tmp_name = tempfile.mkstemp(
+        dir=sbom_path.resolve().parent, prefix='.sbom-license-', suffix='.json'
+    )
+    tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as handle:
             json.dump(amended, handle, indent=2)
             handle.write('\n')
-        with open(tmp_path, encoding='utf-8') as handle:
-            json.load(handle)
-        os.replace(tmp_path, path)
+        json.loads(tmp_path.read_text(encoding='utf-8'))
+        tmp_path.replace(sbom_path)
     except BaseException:
-        if os.path.exists(tmp_path):
-            os.unlink(tmp_path)
+        tmp_path.unlink(missing_ok=True)
         raise
     return license_id
 

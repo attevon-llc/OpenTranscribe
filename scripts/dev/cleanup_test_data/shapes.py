@@ -84,7 +84,7 @@ INJECTED_TEST_SEED_SHAPE = re.compile(r'(pytest(-synth|-searchqual)?|e2e-owned)-
 
 #: name/title-prefix + <8hex> shape, one entry per non-media resource type.
 NAME_PREFIX_SPECS: dict[str, tuple[str, str]] = {
-    # label: (table, column)
+    # keyed by label; each value names the table and the column
     'collection': ('collection', 'name'),
     'tag': ('tag', 'name'),
     'watch_source': ('watch_source', 'name'),

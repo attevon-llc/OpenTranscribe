@@ -104,7 +104,7 @@ def run(model, labels: list[str], texts: list[str]) -> tuple[dict, dict]:
     def hook(_module, _args, kwargs, output):
         seen.append({k: kwargs[k].clone() for k in ('input_ids', 'attention_mask', 'words_mask')}
                     | {'text_lengths': kwargs['text_lengths'].clone(),
-                       'logits': output.logits.clone()})  # fmt: skip
+                       'logits': output.logits.clone()})  # fmt: skip # hand-wrapped call kept readable
 
     handle = model.model.register_forward_hook(hook, with_kwargs=True)
     rows, logits = [], []
@@ -126,7 +126,7 @@ def run(model, labels: list[str], texts: list[str]) -> tuple[dict, dict]:
                 'input_ids': s['input_ids'][0, :n].tolist(),
                 'words_mask': s['words_mask'][0, :n].tolist(),
                 'entities': [[p['start'], p['end'], p['label'], p['score']] for p in got],
-            })  # fmt: skip
+            })  # fmt: skip # hand-wrapped call kept readable
     handle.remove()
     doc = {
         'labels': labels,

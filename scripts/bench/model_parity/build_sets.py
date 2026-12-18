@@ -25,14 +25,14 @@ from __future__ import annotations
 
 import argparse
 import ast
-import glob
 import hashlib
 import re
 import sys
-import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 from typing import Any, cast
+
+from defusedxml.ElementTree import parse as parse_xml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -131,7 +131,7 @@ def read_rttm(path: Path) -> list[dict[str, Any]]:
 
 def ami_sex() -> dict[str, str]:
     """AMI participant id -> ``male``/``female`` (participants.xml ``sex``), ISO-8859-1 NXT XML."""
-    root = ET.parse(Path(NAS_AMI_ANNOTATIONS, 'corpusResources', 'participants.xml')).getroot()
+    root = parse_xml(Path(NAS_AMI_ANNOTATIONS, 'corpusResources', 'participants.xml')).getroot()
     return {
         p.attrib['{http://nite.sourceforge.net/}id']: {'M': 'male', 'F': 'female'}[p.attrib['sex']]
         for p in root.iter('participant')
@@ -369,6 +369,12 @@ def manifest_digest(directory: Path, patterns: list[str]) -> dict[str, Any]:
     return {'files': len(files), 'sha256': digest.hexdigest()}
 
 
+def _glob_path(pattern: str) -> list[Path]:
+    """Expand a glob that may be absolute (``Path.glob`` refuses those, so split the anchor)."""
+    anchor = Path(pattern).anchor
+    return list(Path(anchor or '.').glob(pattern[len(anchor) :]))
+
+
 def source_entries(entry: dict[str, Any]) -> list[dict[str, str]]:
     """Sources of a set: main-checkout files and repo files as relative paths, others absolute."""
     root = main_checkout()
@@ -377,7 +383,9 @@ def source_entries(entry: dict[str, Any]) -> list[dict[str, str]]:
         for pattern in entry.get('checkout_globs', [])
         for p in sorted(root.glob(pattern))
     ]
-    absolute = [p for pattern in entry.get('source_globs', []) for p in sorted(glob.glob(pattern))]
+    absolute = [
+        str(p) for pattern in entry.get('source_globs', []) for p in sorted(_glob_path(pattern))
+    ]
     relative = [
         str(p.relative_to(REPO))
         for pattern in entry.get('repo_globs', [])

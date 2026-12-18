@@ -62,6 +62,10 @@ _EXTINF = re.compile(r'#EXTINF:([0-9.]+)')
 # --- pure helpers (unit-tested: backend/tests/unit/test_playback_load_test.py) ---------------
 
 
+class _SeededRandom(random.Random):
+    """Reproducible sampling for fixtures and benchmarks (not security-sensitive)."""
+
+
 def percentile(values: list[float], q: float) -> float:
     """The ``q`` quantile (0-1) by linear interpolation, 0.0 for no data."""
     if not values:
@@ -217,7 +221,7 @@ def run_viewer(
 ) -> ViewerResult:
     """Play one session at 1x pace until ``stop`` is set, recording every segment wait."""
     result = ViewerResult()
-    rng = random.Random(seed)
+    rng = _SeededRandom(seed)
     http = requests.Session()
     try:
         opened = http.post(

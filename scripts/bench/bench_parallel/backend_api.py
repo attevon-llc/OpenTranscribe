@@ -11,6 +11,7 @@ from typing import cast
 from uuid import uuid4
 
 import requests
+from bench_common import sql_fill
 
 from bench_parallel.config import BACKEND_URL, DB_CONTAINER, DB_NAME, DB_USER
 
@@ -109,32 +110,33 @@ def get_benchmark_files(
     max_duration: int = 0,
 ) -> list[dict]:
     """Get the N longest completed files with actual data in storage."""
-    duration_filter = f'duration >= {min_duration}'
-    if max_duration > 0:
-        duration_filter += f' AND duration <= {max_duration}'
     rows = db_query(
-        f'SELECT uuid, filename, duration, file_size '
-        f'FROM media_file '
-        f"WHERE {duration_filter} AND file_size > 0 AND status = 'completed' "
-        f'ORDER BY duration DESC '
-        f'LIMIT {count}'
-    )
-    files = []
-    for row in rows:
-        files.append(
-            {
-                'uuid': row[0].strip(),
-                'filename': row[1].strip(),
-                'duration': float(row[2].strip()),
-                'file_size': int(row[3].strip()),
-            }
+        sql_fill(
+            'SELECT uuid, filename, duration, file_size FROM media_file '
+            'WHERE duration >= ${lo} AND (${hi} = 0 OR duration <= ${hi}) '
+            "AND file_size > 0 AND status = 'completed' "
+            'ORDER BY duration DESC LIMIT ${count}',
+            lo=min_duration,
+            hi=max(max_duration, 0),
+            count=count,
         )
-    return files
+    )
+    return [
+        {
+            'uuid': row[0].strip(),
+            'filename': row[1].strip(),
+            'duration': float(row[2].strip()),
+            'file_size': int(row[3].strip()),
+        }
+        for row in rows
+    ]
 
 
 def get_active_task_id(file_uuid: str) -> str:
     """Get the active_task_id for a file from the database."""
-    rows = db_query(f"SELECT active_task_id FROM media_file WHERE uuid = '{file_uuid}'")
+    rows = db_query(
+        sql_fill('SELECT active_task_id FROM media_file WHERE uuid = ${uuid}', uuid=file_uuid)
+    )
     if rows and rows[0][0].strip():
         return rows[0][0].strip()
     return ''
@@ -234,12 +236,12 @@ def upload_file(token: str, path: str, model: str = '') -> str:
         print(f'  UPLOAD FAILED: file not found {path}', file=sys.stderr)
         return ''
     h = hashlib.sha256()
-    with open(p, 'rb') as fh:
+    with Path(p).open('rb') as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b''):
             h.update(chunk)
     content_type = mimetypes.guess_type(p.name)[0] or 'application/octet-stream'
     try:
-        with open(p, 'rb') as fh:
+        with Path(p).open('rb') as fh:
             resp = requests.post(
                 f'{BACKEND_URL}/api/files',
                 headers={'Authorization': f'Bearer {token}', 'X-File-Hash': h.hexdigest()},

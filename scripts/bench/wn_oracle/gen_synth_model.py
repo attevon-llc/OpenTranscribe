@@ -33,6 +33,11 @@ from pathlib import Path
 
 from wn_common import SYNTH_LANGUAGES, SYNTH_N_MELS, SYNTH_VOCAB, synth_layout, write_manifest
 
+
+class SeededRandom(random.Random):
+    """Seeded generator for reproducible fixtures; never used for secrets."""
+
+
 D_MODEL = 128
 HEADS = 2
 LAYERS = 2
@@ -44,7 +49,7 @@ ALIGNMENT_HEADS = [[1, 0], [1, 1]]  # (decoder layer, head): the last layer, lik
 
 def corpus(seed: int, lines: int = 4000) -> list[str]:
     """A seeded corpus of invented words, so the BPE trainer sees stable statistics."""
-    rng = random.Random(seed)
+    rng = SeededRandom(seed)
     syllables = [a + b for a in 'bdfgklmnprstvz' for b in 'aeiou'] + ['th', 'sh', 'ing', 'er', 'on']
     words = [''.join(rng.choice(syllables) for _ in range(rng.randint(1, 4))) for _ in range(900)]
     return [
@@ -85,7 +90,7 @@ def build_tokenizer(layout: dict, seed: int, path: Path) -> None:
 
 def suppress_lists(layout: dict, seed: int) -> tuple[list[int], list[int]]:
     """Ten seeded text ids to suppress everywhere; a space-like id and end of text at the start."""
-    rng = random.Random(seed + 1)
+    rng = SeededRandom(seed + 1)
     suppress = sorted(rng.sample(range(layout['text_vocab']), 10))
     begin = sorted({rng.randrange(layout['text_vocab']), layout['eot']})
     return suppress, begin

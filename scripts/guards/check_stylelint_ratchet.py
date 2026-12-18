@@ -125,10 +125,14 @@ def parse(raw: str, root: Path) -> tuple[dict[str, int], list[str]]:
         if not isinstance(result, dict) or not isinstance(result.get('warnings'), list):
             raise bl.ScanError('stylelint JSON entry lacks warnings')
         rel = _rel(str(result.get('source', '<input>')), root)
-        for opt in result.get('invalidOptionWarnings') or []:
-            errors.append(f'{rel}: invalid stylelint option: {opt.get("text", opt)}')
-        for perr in result.get('parseErrors') or []:
-            errors.append(f'{rel}:{perr.get("line")}: parse error: {perr.get("text", perr)}')
+        errors.extend(
+            f'{rel}: invalid stylelint option: {opt.get("text", opt)}'
+            for opt in result.get('invalidOptionWarnings') or []
+        )
+        errors.extend(
+            f'{rel}:{perr.get("line")}: parse error: {perr.get("text", perr)}'
+            for perr in result.get('parseErrors') or []
+        )
         for msg in result['warnings']:
             rule = msg.get('rule')
             if not isinstance(rule, str):

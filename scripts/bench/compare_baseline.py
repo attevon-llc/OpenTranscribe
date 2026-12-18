@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import csv
 import sys
+from pathlib import Path
 
 
 def load(path: str) -> dict[str, dict]:
     """Read a benchmark CSV into a mapping keyed by fixture name."""
-    with open(path) as f:
+    with Path(path).open() as f:
         return {r['fixture']: r for r in csv.DictReader(f)}
 
 

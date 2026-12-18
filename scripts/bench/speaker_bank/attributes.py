@@ -24,9 +24,10 @@ from __future__ import annotations
 
 import argparse
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
+
+from defusedxml.ElementTree import fromstring as xml_from_string
 
 if __package__ in (None, ''):  # run as a script: put ``scripts/`` on the path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -51,7 +52,7 @@ _ICSI_GENDER = {'male': 'M', 'female': 'F'}
 def read_ami_sex(xml: bytes) -> dict[str, str]:
     """``{participant id: 'M'|'F'}`` from AMI ``participants.xml``; any other value is an error."""
     out: dict[str, str] = {}
-    for element in ET.fromstring(xml).iter('participant'):
+    for element in xml_from_string(xml).iter('participant'):
         pid, sex = element.get(_NITE_ID), element.get('sex')
         if pid is None:
             continue
@@ -64,7 +65,7 @@ def read_ami_sex(xml: bytes) -> dict[str, str]:
 def read_icsi_sex(xml: bytes) -> dict[str, str | None]:
     """``{tag: 'M'|'F'|None}`` from ICSI ``speakers.xml``; no gender stays ``None``."""
     out: dict[str, str | None] = {}
-    for element in ET.fromstring(xml).iter('speaker'):
+    for element in xml_from_string(xml).iter('speaker'):
         tag, gender = element.get('tag'), element.get('gender')
         if tag is None:
             continue

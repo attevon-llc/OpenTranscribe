@@ -147,7 +147,9 @@ def _request(
         model=model,
         allow_reroute=reroute,
     )
-    return build_job_request(inputs, secret='baseline3', engine_features=features)
+    return build_job_request(
+        inputs, secret=os.environ.get('OT_BASELINE3_SECRET', 'baseline3'), engine_features=features
+    )
 
 
 def admitted[T](
@@ -157,7 +159,7 @@ def admitted[T](
     give_up_s: float = BUSY_GIVE_UP_S,
     sleep: Callable[[float], None] = time.sleep,
     now: Callable[[], float] = time.monotonic,
-    jitter: Callable[[float], float] = lambda wait: random.uniform(0.0, 0.2 * wait),
+    jitter: Callable[[float], float] = lambda wait: random.SystemRandom().uniform(0.0, 0.2 * wait),
 ) -> T:
     """Call ``attempt`` until the engine admits it.
 

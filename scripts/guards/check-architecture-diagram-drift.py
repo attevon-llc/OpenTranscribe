@@ -66,9 +66,11 @@ def find_drift(spec_dir: Path = SPEC_DIR, html_dir: Path = HTML_DIR) -> list[str
             problems.append(
                 f'{name}: {spec.name} changed since {html.name} was rendered; {REGENERATE}'
             )
-    for html in sorted(html_dir.glob('*.html')):
-        if html.stem not in specs:
-            problems.append(f'{html.stem}: {html.name} has no spec in {spec_dir} (orphan render)')
+    problems.extend(
+        f'{html.stem}: {html.name} has no spec in {spec_dir} (orphan render)'
+        for html in sorted(html_dir.glob('*.html'))
+        if html.stem not in specs
+    )
     return problems
 
 

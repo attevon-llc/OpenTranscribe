@@ -33,6 +33,17 @@ CODE_NAMES = {
     DOCKER: 'DOCKER',
 }
 
+# build_opener's defaults include file: and ftp: handlers; only http(s) is wanted here.
+_HTTP_OPENER = urllib.request.OpenerDirector()
+for _handler in (
+    urllib.request.HTTPHandler,
+    urllib.request.HTTPSHandler,
+    urllib.request.HTTPRedirectHandler,
+    urllib.request.HTTPDefaultErrorHandler,
+    urllib.request.HTTPErrorProcessor,
+):
+    _HTTP_OPENER.add_handler(_handler())
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ALEMBIC_HEAD = REPO_ROOT / 'scripts' / 'release-tests' / 'lib' / 'alembic-head.py'
 
@@ -178,7 +189,7 @@ class Stack:
 def run(argv: list[str], timeout: int = DOCKER_TIMEOUT, cwd: Path | None = None) -> tuple[int, str]:
     """Run a fixed argv, returning (rc, stdout). A missing binary is rc 127."""
     try:
-        done = subprocess.run(  # fixed argv, no shell  # nosec B603
+        done = subprocess.run(  # nosec B603 -- fixed argv, no shell
             argv, capture_output=True, text=True, timeout=timeout, check=False, cwd=cwd
         )
     except FileNotFoundError:
@@ -270,7 +281,7 @@ def psql(stack: Stack, sql: str) -> tuple[int, str]:
 def http_status(url: str) -> int:
     """Return the HTTP status of a GET, or 0 when the server cannot be reached."""
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:  # nosec B310
+        with _HTTP_OPENER.open(url, timeout=5) as resp:
             return int(resp.status)
     except urllib.error.HTTPError as exc:
         return int(exc.code)
@@ -281,7 +292,7 @@ def http_status(url: str) -> int:
 def http_json(url: str) -> dict:
     """GET a URL and return its JSON object, or an empty dict on any failure."""
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:  # nosec B310
+        with _HTTP_OPENER.open(url, timeout=5) as resp:
             parsed = json.loads(resp.read().decode())
             return parsed if isinstance(parsed, dict) else {}
     except (OSError, ValueError):

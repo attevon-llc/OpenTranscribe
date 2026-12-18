@@ -55,7 +55,7 @@ def main() -> int:
     oc.run_cached(
         oracle='rerank', model_id=args.model, inputs=paths, script=__file__, args=args,
         compute=compute,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     return 0
 
 

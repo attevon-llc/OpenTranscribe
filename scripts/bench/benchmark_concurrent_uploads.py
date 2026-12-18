@@ -25,11 +25,14 @@ import csv
 import logging
 import os
 import statistics
+import string
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 
 import requests
+from bench_common import sql_fill
 
 # Reuse the e2e_bench helpers (the package behind benchmark_e2e.py): same upload path.
 from e2e_bench.backend_api import (
@@ -117,7 +120,9 @@ def fetch_timing_rows(task_ids: list[str]) -> list[dict]:
         'cpu_worker_cold',
         'gpu_worker_cold',
     ]
-    sql = f'SELECT {",".join(columns)} FROM file_pipeline_timing WHERE task_id IN ({safe})'
+    sql = string.Template(
+        'SELECT ${columns} FROM file_pipeline_timing WHERE task_id IN (${ids})'
+    ).substitute(columns=','.join(columns), ids=safe)
     rows: list[dict] = []
     for row in _db_query(sql):
         if len(row) < len(columns):
@@ -243,7 +248,9 @@ def main() -> None:
     # Use DB shortcut: task_id == active_task_id on the media_file row.
     task_map: dict[str, str] = {}
     for uuid in uuids:
-        rows = _db_query(f"SELECT active_task_id FROM media_file WHERE uuid = '{uuid}'")
+        rows = _db_query(
+            sql_fill('SELECT active_task_id FROM media_file WHERE uuid = ${uuid}', uuid=uuid)
+        )
         if rows and rows[0][0].strip():
             task_map[uuid] = rows[0][0].strip()
 
@@ -253,7 +260,7 @@ def main() -> None:
 
     # Write raw CSV
     if timing_rows:
-        with open(args.output, 'w', newline='') as fp:
+        with Path(args.output).open('w', newline='') as fp:
             writer = csv.DictWriter(fp, fieldnames=sorted(timing_rows[0].keys()))
             writer.writeheader()
             for row in timing_rows:

@@ -55,3 +55,27 @@ def test_every_registry_name_is_in_the_admin_list() -> None:
     }
     assert listed == set(REGISTRY)
     assert set(REGISTRY) <= _page_names()
+
+
+#: The short template (README R5): the basic set only. Lower these when names leave it.
+MAX_ENV_NAMES = 30
+MAX_ENV_LINES = 80
+
+
+def _env_count(text: str) -> tuple[int, int]:
+    names = {m.group(1) for m in map(gen._ENV_LINE.match, text.splitlines()) if m}
+    return len(names), len(text.splitlines())
+
+
+def test_env_example_is_the_short_basic_set() -> None:
+    names, lines = _env_count(gen.ENV_EXAMPLE.read_text(encoding="utf-8"))
+    assert names <= MAX_ENV_NAMES, f".env.example names {names} > {MAX_ENV_NAMES}"
+    assert lines <= MAX_ENV_LINES, f".env.example lines {lines} > {MAX_ENV_LINES}"
+
+
+def test_deleted_names_stay_deleted() -> None:
+    """Names nothing reads (plan 04 ENV-3 step 6) appear in neither file."""
+    dead = {"ENABLE_VRAM_PROFILING", "USE_GPU", "USE_NVIDIA_RUNTIME"}
+    template = gen.ENV_EXAMPLE.read_text(encoding="utf-8")
+    assert not {n for n in dead if re.search(rf"\b{n}=", template)}
+    assert not dead & _page_names()

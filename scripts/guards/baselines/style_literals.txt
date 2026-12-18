@@ -7,7 +7,6 @@ colour::frontend/src/components/ui/skeleton-shimmer.css	6	waits on #125 (UX audi
 colour::frontend/src/components/upload/MediaUrlPanel.svelte	1	waits on #125 (UX audit): no colour token of equal value in both themes
 duration::frontend/src/styles/animations.css	1	waits on #125 (UX audit): the reduced-motion override 0.001ms is deliberate; it needs a reasoned exemption in the guard, not a token
 fallback::frontend/src/components/settings/PromptSettings.svelte	2	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands
-fallback::frontend/src/components/ui/Tabs.svelte	1	waits on #125 (UX audit): --tabs-sticky-inset is published only by a host; dropping the fallback needs a new :root declaration (a new token)
 font-size::frontend/src/components/collections/CollectionsPanel.svelte	3	waits on #125 (UX audit): no --font-size-* token of equal value
 font-size::frontend/src/components/fileDetail/FileHeader.svelte	3	waits on #125 (UX audit): no --font-size-* token of equal value
 font-size::frontend/src/components/navbar/Navbar.svelte	3	waits on #125 (UX audit): held file, burned by FE-3 to FE-5 when the audit lands

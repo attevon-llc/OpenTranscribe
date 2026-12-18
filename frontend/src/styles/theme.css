@@ -2,6 +2,9 @@
 
 :root {
   /* Layout metrics */
+  /* The scroll padding above a sticky `<Tabs>` strip (ui/Tabs.svelte). No inset by default; a
+     scrolling host that has padding publishes it. A length, because it is used in calc(). */
+  --tabs-sticky-inset: 0px;
   --navbar-height: 60px;
   --content-top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px));
 

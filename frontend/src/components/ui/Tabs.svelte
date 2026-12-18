@@ -177,7 +177,7 @@
      the small top padding, offset by an equal negative margin, keeps the resting layout unchanged. */
   .tabs.sticky {
     position: sticky;
-    top: calc(-1 * var(--tabs-sticky-inset, 0px));
+    top: calc(-1 * var(--tabs-sticky-inset));
     z-index: var(--z-sticky);
     margin: calc(-1 * var(--space-2)) 0 var(--space-5);
     padding-top: var(--space-2);

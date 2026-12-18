@@ -7,14 +7,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 
-vi.mock('$lib/axios', async () => (await import('$testMocks/authMocks')).authAxiosMock());
+const mocks = await vi.hoisted(() => import('$testMocks/authMocks'));
+vi.mock('$lib/axios', () => mocks.authAxiosMock());
 
 vi.mock('$stores/locale');
 
-vi.mock('$lib/session/clearUserState', async () =>
-  (await import('$testMocks/authMocks')).clearUserStateMock()
-);
-vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
+vi.mock('$lib/session/clearUserState', () => mocks.clearUserStateMock());
 
 import axiosInstance from '$lib/axios';
 import {

@@ -26,13 +26,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
-const mockAxios = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-  delete: vi.fn(),
-}));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
+vi.mock('$lib/axios');
 
 vi.mock('$stores/locale');
 
@@ -96,6 +90,7 @@ import Page from './+page.svelte';
 import FileActionButtons from '$components/fileDetail/FileActionButtons.svelte';
 import type { MediaFileDetail } from '$lib/types/media';
 import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
+import { mockAxios } from '$testMocks/serviceMocks';
 
 function completeFileResponse(overrides: Record<string, unknown> = {}) {
   return {
@@ -297,59 +292,40 @@ describe('files/[id]/+page — deferred DOM work is cancelled on destroy', () =>
 });
 
 describe('files/[id]/+page — edit-permission gating', () => {
-  it('owner (my_permission: null) sees the reprocess and generate-summary buttons', async () => {
+  /**
+   * Renders the page for `file-1` answered by `response` and waits for the title, which proves
+   * the page loaded (so a missing button is a decision, not an empty render).
+   */
+  async function renderLoadedFile(response: ReturnType<typeof completeFileResponse>) {
     mockAxios.get.mockImplementation((url: string) => {
-      if (url === '/files/file-1') {
-        return Promise.resolve(completeFileResponse({ my_permission: null }));
-      }
+      if (url === '/files/file-1') return Promise.resolve(response);
       if (url === '/speakers') return Promise.resolve({ data: [] });
       return Promise.resolve({ data: {} });
     });
 
     const { container } = render(Page, { props: { data: { id: 'file-1' } } });
-
     await waitFor(() => {
       expect(document.title).toBe('meeting-notes.mp4');
     });
+    return container;
+  }
+
+  it('owner (my_permission: null) sees the reprocess and generate-summary buttons', async () => {
+    const container = await renderLoadedFile(completeFileResponse({ my_permission: null }));
 
     expect(container.querySelector('.reprocess-button-header')).not.toBeNull();
     expect(container.querySelector('.generate-summary-btn')).not.toBeNull();
   });
 
   it('editor (my_permission: "editor") sees the reprocess and generate-summary buttons', async () => {
-    mockAxios.get.mockImplementation((url: string) => {
-      if (url === '/files/file-1') {
-        return Promise.resolve(completeFileResponse({ my_permission: 'editor' }));
-      }
-      if (url === '/speakers') return Promise.resolve({ data: [] });
-      return Promise.resolve({ data: {} });
-    });
-
-    const { container } = render(Page, { props: { data: { id: 'file-1' } } });
-
-    await waitFor(() => {
-      expect(document.title).toBe('meeting-notes.mp4');
-    });
+    const container = await renderLoadedFile(completeFileResponse({ my_permission: 'editor' }));
 
     expect(container.querySelector('.reprocess-button-header')).not.toBeNull();
     expect(container.querySelector('.generate-summary-btn')).not.toBeNull();
   });
 
   it('viewer (my_permission: "viewer") never sees the reprocess or generate-summary buttons', async () => {
-    mockAxios.get.mockImplementation((url: string) => {
-      if (url === '/files/file-1') {
-        return Promise.resolve(completeFileResponse({ my_permission: 'viewer' }));
-      }
-      if (url === '/speakers') return Promise.resolve({ data: [] });
-      return Promise.resolve({ data: {} });
-    });
-
-    const { container } = render(Page, { props: { data: { id: 'file-1' } } });
-
-    // Confirm the page actually loaded (not just that nothing rendered).
-    await waitFor(() => {
-      expect(document.title).toBe('meeting-notes.mp4');
-    });
+    const container = await renderLoadedFile(completeFileResponse({ my_permission: 'viewer' }));
 
     expect(container.querySelector('.reprocess-button-header')).toBeNull();
     expect(container.querySelector('.generate-summary-btn')).toBeNull();
@@ -362,17 +338,7 @@ describe('files/[id]/+page — edit-permission gating', () => {
     const response = completeFileResponse();
     delete (response.data as { my_permission?: string | null }).my_permission;
 
-    mockAxios.get.mockImplementation((url: string) => {
-      if (url === '/files/file-1') return Promise.resolve(response);
-      if (url === '/speakers') return Promise.resolve({ data: [] });
-      return Promise.resolve({ data: {} });
-    });
-
-    const { container } = render(Page, { props: { data: { id: 'file-1' } } });
-
-    await waitFor(() => {
-      expect(document.title).toBe('meeting-notes.mp4');
-    });
+    const container = await renderLoadedFile(response);
 
     expect(container.querySelector('.reprocess-button-header')).not.toBeNull();
     expect(container.querySelector('.generate-summary-btn')).not.toBeNull();

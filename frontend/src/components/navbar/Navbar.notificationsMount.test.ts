@@ -14,19 +14,12 @@ import { tick } from 'svelte';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-vi.mock('$stores/supportAccess/supportSession', async () =>
-  (await import('$testMocks/navbarMocks')).supportSessionMock()
-);
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$stores/auth/auth', async () => {
-  const { writable } = await import('svelte/store');
-  return (await import('$testMocks/navbarMocks')).authMock({ token: writable('t') });
-});
-vi.mock('$stores/locale', async () => (await import('$testMocks/navbarMocks')).localeMock());
-vi.mock('$stores/websocket/websocket', async () => {
-  const { readable } = await import('svelte/store');
-  return {
+import { writable, readable } from 'svelte/store';
+import { authMock, emptyUserDropdown, importNavbar } from '$testMocks/navbarMocks';
+
+const Navbar = await importNavbar({
+  '$stores/auth/auth': () => authMock({ token: writable('t') }),
+  '$stores/websocket/websocket': () => ({
     unreadCount: readable(0),
     websocketStore: {
       ...readable({ notifications: [] }),
@@ -35,29 +28,16 @@ vi.mock('$stores/websocket/websocket', async () => {
       markAllAsRead: vi.fn(),
       clearAll: vi.fn(),
     },
-  };
+  }),
+  // The real panel store: these tests open the real panel beside the navbar.
+  '$stores/notifications/notificationsPanel': null,
+  '$lib/cloud': () => ({ refreshUsage: vi.fn(), refreshBilling: vi.fn() }),
+  '$components/navbar/UserDropdown.svelte': emptyUserDropdown,
 });
-vi.mock('$stores/live/liveAvailability', async () =>
-  (await import('$testMocks/navbarMocks')).liveAvailabilityMock()
+const { default: NotificationsPanel } = await import(
+  '$components/notifications/NotificationsPanel.svelte'
 );
-vi.mock('$stores/live/recording', async () =>
-  (await import('$testMocks/navbarMocks')).recordingMock()
-);
-vi.mock('$stores/upload/uploads', () => ({ uploadsStore: {} }));
-vi.mock('$stores/toast');
-vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
-vi.mock('$lib/gallery/prefetch', () => ({
-  prefetchSpeakersData: vi.fn(),
-}));
-vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
-vi.mock('$lib/cloud', () => ({ refreshUsage: vi.fn(), refreshBilling: vi.fn() }));
-vi.mock('$components/navbar/UserDropdown.svelte', async () => ({
-  default: (await import('$testMocks/EmptyComponent.svelte')).default,
-}));
-
-import Navbar from './Navbar.svelte';
-import NotificationsPanel from '$components/notifications/NotificationsPanel.svelte';
-import { showNotificationsPanel } from '$stores/notifications/notificationsPanel';
+const { showNotificationsPanel } = await import('$stores/notifications/notificationsPanel');
 
 beforeEach(() => {
   showNotificationsPanel.set(false);

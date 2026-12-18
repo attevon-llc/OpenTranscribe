@@ -10,23 +10,17 @@ import { render, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import type { MediaFile } from '$lib/types/media';
 
-const mockGalleryStore = vi.hoisted(() => ({
-  handleMultiSelect: vi.fn(),
-  toggleFileSelection: vi.fn(),
-}));
-vi.mock('$stores/gallery/gallery', () => ({ galleryStore: mockGalleryStore }));
+const mocks = await vi.hoisted(() => import('$testMocks/galleryRowMocks'));
+vi.mock('$stores/gallery/gallery', () => mocks.galleryStoreModule());
 
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'de' })
 );
 
-const mockPrefetch = vi.hoisted(() => ({
-  prefetchFileDetails: vi.fn(),
-  cancelPrefetch: vi.fn(),
-}));
-vi.mock('$lib/gallery/prefetch', () => mockPrefetch);
+vi.mock('$lib/gallery/prefetch', () => mocks.mockPrefetch);
 
 import VirtualList from './VirtualList.svelte';
+import { mockGalleryStore } from '$testMocks/galleryRowMocks';
 import { gotoCalls } from '$testMocks/app-navigation';
 
 function file(uuid: string, overrides: Partial<MediaFile> = {}): MediaFile {

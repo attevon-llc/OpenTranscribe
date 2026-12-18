@@ -14,8 +14,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
+vi.mock('$lib/axios');
 
 vi.mock('$stores/toast');
 
@@ -61,6 +60,7 @@ import FileUploader from './FileUploader.svelte';
 import { selectFile, sizedFile } from '$testMocks/fileUploaderMocks';
 import { recordingStore } from '$stores/live/recording';
 import { DEFAULT_TRANSCRIPTION_SETTINGS } from '$lib/api/transcriptionSettings';
+import { mockAxios } from '$testMocks/serviceMocks';
 
 const PREVIOUS_VALUES_KEY = 'opentr:uploadPreviousValues';
 

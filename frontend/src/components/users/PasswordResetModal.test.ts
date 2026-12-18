@@ -7,13 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-const mockAxios = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-  delete: vi.fn(),
-}));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
+vi.mock('$lib/axios');
 
 vi.mock('$stores/toast');
 
@@ -21,6 +15,7 @@ vi.mock('$stores/locale');
 
 import PasswordResetModal from './PasswordResetModal.svelte';
 import { toastStore } from '$stores/toast';
+import { mockAxios } from '$testMocks/serviceMocks';
 
 const target = { uuid: 'u-1', email: 'alice@example.com', full_name: 'Alice Example' };
 

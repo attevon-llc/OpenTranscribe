@@ -109,3 +109,21 @@
   max-width: 200px;
   height: auto;
 }
+
+/* The show/hide control inside a password field. Rooted at .auth-container so the hover outranks
+   the bare button:hover fill of form-elements.css. */
+.auth-container .toggle-password {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: var(--space-1);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--duration-base);
+}
+
+.auth-container .toggle-password:hover {
+  background-color: var(--surface-hover);
+}

@@ -1,14 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', () => ({
-  t: {
-    subscribe: (run: (value: (key: string, o?: Record<string, unknown>) => string) => void) => (
-      run((k, o) => (o ? `${k} ${JSON.stringify(o)}` : k)), () => {}
-    ),
-  },
-  locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
-}));
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyWithOptionsLocale({ code: 'en' })
+);
 
 import ApproveGrantModal from './ApproveGrantModal.svelte';
 import type { SupportGrant } from '$lib/api/supportAccess';

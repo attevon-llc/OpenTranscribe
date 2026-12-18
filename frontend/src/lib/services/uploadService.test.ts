@@ -247,7 +247,8 @@ describe('presigned PUT flow', () => {
     expect(legacyCall).toBeDefined();
   });
 
-  it('does NOT fall back to legacy on a stall — re-sending through the API container would stall too', async () => {
+  /** Starts a direct upload whose PUT times out under a stalled watchdog; resolves once it has failed. */
+  async function uploadThatStalls() {
     mockCreateStallWatchdog.mockReturnValue({
       signal: undefined,
       stalled: true,
@@ -259,6 +260,11 @@ describe('presigned PUT flow', () => {
 
     const id = uploadService.addUpload('file', new File(['a'], 'a.mp3'));
     await vi.waitFor(() => expect(uploadService.getUpload(id)?.status).toBe('failed'));
+    return id;
+  }
+
+  it('does NOT fall back to legacy on a stall — re-sending through the API container would stall too', async () => {
+    await uploadThatStalls();
 
     const legacyCall = mockAxiosInstance.post.mock.calls.find((c) => c[0] === '/files');
     expect(legacyCall).toBeUndefined();
@@ -266,17 +272,7 @@ describe('presigned PUT flow', () => {
 
   it('drops the dead attempt’s phase text when an upload fails, leaving only the error', async () => {
     // The tray showed "Uploading..." (or "Calculating file hash...") under a failed row.
-    mockCreateStallWatchdog.mockReturnValue({
-      signal: undefined,
-      stalled: true,
-      notifyProgress: vi.fn(),
-      dispose: vi.fn(),
-    });
-    mockAxiosInstance.post.mockResolvedValueOnce(prepared());
-    mockAxiosDefault.put.mockRejectedValueOnce(new Error('timed out'));
-
-    const id = uploadService.addUpload('file', new File(['a'], 'a.mp3'));
-    await vi.waitFor(() => expect(uploadService.getUpload(id)?.status).toBe('failed'));
+    const id = await uploadThatStalls();
 
     const failed = uploadService.getUpload(id);
     expect(failed?.error).toBeTruthy();

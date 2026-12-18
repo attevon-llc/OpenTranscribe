@@ -15,52 +15,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
-const mockAxios = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-  delete: vi.fn(),
-}));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
+vi.mock('$lib/axios');
 
 vi.mock('$stores/locale');
 
-const mockGoto = vi.hoisted(() => vi.fn());
-const mockBeforeNavigate = vi.hoisted(() => vi.fn());
-vi.mock('$app/navigation', () => ({ goto: mockGoto, beforeNavigate: mockBeforeNavigate }));
+import { mockSearchPageModules } from '$testMocks/searchPageMocks';
 
-const mockPageState = vi.hoisted(() => ({ url: new URL('http://localhost/search?q=roadmap') }));
-vi.mock('$app/state', () => ({ page: mockPageState }));
-
-vi.mock('$lib/api/mediaUrl', () => ({
-  getMediaStreamUrl: vi.fn(),
-  getCachedUrlInfo: () => null,
-  createUrlRefresher: () => ({ stop: vi.fn() }),
-  clearMediaUrlCache: vi.fn(),
-}));
-
-// Every child panel this route composes is stubbed to a no-op — this suite
-// scopes to the page's own request behavior (see file header comment), not
-// to whether each child panel renders, matching files/[id]/page.test.ts's
-// established rationale for this route family.
-function noopComponent() {
-  return () => {};
-}
-vi.mock('$components/search/SearchResultCard.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/transcript/TranscriptViewModal.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/search/SearchPagination.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/search/SummaryResultCard.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/summary/SummaryModal.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/gallery/FilterSidebar.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/search/SearchAutocomplete.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/ui/SortDropdown.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/player/FloatingPreviewPlayer.svelte', () => ({ default: noopComponent() }));
-vi.mock('$components/search/RetrievalQualityNotice.svelte', () => ({ default: noopComponent() }));
-// Imported by relative path in the component, not the $components alias —
-// vi.mock keys on the specifier as written in the import statement.
-vi.mock('../../components/ui/CardGridSkeleton.svelte', () => ({ default: noopComponent() }));
-
-import Page from './+page.svelte';
+mockSearchPageModules({
+  stubs: [
+    '$components/search/SearchResultCard.svelte',
+    '$components/search/SummaryResultCard.svelte',
+    '$components/gallery/FilterSidebar.svelte',
+    '$components/search/RetrievalQualityNotice.svelte',
+  ],
+});
+const { default: Page } = await import('./+page.svelte');
+import { mockAxios } from '$testMocks/serviceMocks';
 
 beforeEach(() => {
   vi.clearAllMocks();

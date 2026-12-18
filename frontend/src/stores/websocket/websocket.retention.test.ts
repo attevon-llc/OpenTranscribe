@@ -10,18 +10,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { get } from 'svelte/store';
 
-vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
-vi.mock('$lib/axios', () => ({
-  default: {
-    get: vi.fn().mockResolvedValue({ data: [] }),
-    post: vi.fn().mockResolvedValue({ status: 200, data: {} }),
-  },
-  abortAllRequests: vi.fn(),
-}));
-vi.mock('$stores/locale', async () => {
-  const { readable } = await import('svelte/store');
-  return { t: readable((key: string) => key) };
-});
+vi.mock('$lib/axios', async () =>
+  (await import('$testMocks/serviceMocks')).backgroundAxiosModule()
+);
+vi.mock('$stores/locale');
 
 import { websocketStore } from './websocket';
 import { showNotificationsPanel } from '$stores/notifications/notificationsPanel';

@@ -21,13 +21,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { get } from 'svelte/store';
 
-vi.mock('$lib/axios', async () =>
-  (await import('$testMocks/authMocks')).authAxiosMock({ answering: true })
-);
+const mocks = await vi.hoisted(() => import('$testMocks/authMocks'));
+vi.mock('$lib/axios', () => mocks.authAxiosMock({ answering: true }));
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-
-vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
 
 import { FakeWebSocket, installFakeWebSocket, restoreWebSocket } from '$testMocks/fakeWebSocket';
 import { websocketStore } from '$stores/websocket/websocket';

@@ -14,43 +14,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-const mockAxios = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-  delete: vi.fn(),
-}));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
+const mocks = await vi.hoisted(() => import('$testMocks/userTableFixtures'));
+vi.mock('$lib/axios');
 
-vi.mock('$stores/auth/auth', async () => {
-  const { writable } = await import('svelte/store');
-  return { user: writable<{ uuid: string; role: string } | null>(null) };
-});
+vi.mock('$stores/auth/auth', () => mocks.authModule());
 
 vi.mock('$stores/toast');
 
 vi.mock('$stores/locale');
 
 import UserManagementTable from './UserManagementTable.svelte';
-import { user as mockUser } from '$stores/auth/auth';
+import { makeUser, setCurrentUser } from '$testMocks/userTableFixtures';
 import { toastStore } from '$stores/toast';
-
-function setCurrentUser(uuid: string, role: 'admin' | 'super_admin') {
-  (mockUser as unknown as { set: (v: { uuid: string; role: string }) => void }).set({ uuid, role });
-}
-
-function makeUser(overrides: Partial<Record<string, unknown>> = {}) {
-  return {
-    uuid: 'u-1',
-    email: 'alice@example.com',
-    full_name: 'Alice Example',
-    role: 'user',
-    created_at: '2026-01-01T00:00:00Z',
-    is_active: true,
-    auth_type: 'local',
-    ...overrides,
-  };
-}
+import { mockAxios } from '$testMocks/serviceMocks';
 
 beforeEach(() => {
   vi.clearAllMocks();

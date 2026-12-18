@@ -486,13 +486,21 @@ describe('FilterSidebar — duration quick chips (#750)', () => {
     expect(chips[0].textContent).toContain('filter.duration1to10');
   });
 
-  it('clicking a chip dispatches the same null-at-bounds range the slider would', async () => {
+  /**
+   * Renders the sidebar over a library whose longest file is `durationMax` seconds, waits for
+   * `chipCount` duration chips, clicks the second one ("11-30 min", 660-1800 s) and returns the
+   * duration range the filter event carried.
+   */
+  async function rangeFromSecondChip(durationMax: number, chipCount: number) {
     mockAxios.get.mockImplementation((url: string) => {
       if (url === '/speakers') return Promise.resolve({ data: [] });
-      // Wide bounds so every chip renders and none of them sit at a bound.
       if (url === '/files/metadata-filters') {
         return Promise.resolve({
-          data: { duration: { min: 0, max: 4000 }, file_size: { min: 0, max: 100 }, languages: [] },
+          data: {
+            duration: { min: 0, max: durationMax },
+            file_size: { min: 0, max: 100 },
+            languages: [],
+          },
         });
       }
       return Promise.resolve({ data: {} });
@@ -506,50 +514,25 @@ describe('FilterSidebar — duration quick chips (#750)', () => {
       },
     });
     await waitFor(() =>
-      expect(container.querySelectorAll('.duration-chip-list button').length).toBe(4)
+      expect(container.querySelectorAll('.duration-chip-list button').length).toBe(chipCount)
     );
 
     const chips = Array.from(
       container.querySelectorAll('.duration-chip-list button')
     ) as HTMLElement[];
-    // "11-30 min" -> [660, 1800] seconds, neither end at the 0-4000 bounds.
-    await fireEvent.click(chips[1]);
+    await fireEvent.click(chips[1] as HTMLElement);
+    return events.at(-1)?.durationRange;
+  }
 
-    const last = events[events.length - 1];
-    expect(last.durationRange).toEqual({ min: 660, max: 1800 });
+  it('clicking a chip dispatches the same null-at-bounds range the slider would', async () => {
+    // Wide bounds so every chip renders and neither end of the clicked one sits at a bound.
+    expect(await rangeFromSecondChip(4000, 4)).toEqual({ min: 660, max: 1800 });
   });
 
   it('a chip touching the library max collapses that end to null, like the slider', async () => {
-    mockAxios.get.mockImplementation((url: string) => {
-      if (url === '/speakers') return Promise.resolve({ data: [] });
-      // Library maxes out at 1800s — the "11-30 min" chip's upper end (1800)
-      // sits exactly on the bound, so the effective max must be null.
-      if (url === '/files/metadata-filters') {
-        return Promise.resolve({
-          data: { duration: { min: 0, max: 1800 }, file_size: { min: 0, max: 100 }, languages: [] },
-        });
-      }
-      return Promise.resolve({ data: {} });
-    });
-
-    const events: Array<{ durationRange: { min: number | null; max: number | null } }> = [];
-    const { container } = render(FilterSidebarTestHost, {
-      props: {
-        onFilter: (detail: unknown) =>
-          events.push(detail as { durationRange: { min: number | null; max: number | null } }),
-      },
-    });
-    await waitFor(() =>
-      expect(container.querySelectorAll('.duration-chip-list button').length).toBe(2)
-    );
-
-    const chips = Array.from(
-      container.querySelectorAll('.duration-chip-list button')
-    ) as HTMLElement[];
-    await fireEvent.click(chips[1]); // "11-30 min"
-
-    const last = events[events.length - 1];
-    expect(last.durationRange).toEqual({ min: 660, max: null });
+    // The library maxes out at 1800 s: the chip's upper end sits exactly on the bound, so the
+    // effective max must be null.
+    expect(await rangeFromSecondChip(1800, 2)).toEqual({ min: 660, max: null });
   });
 });
 

@@ -11,23 +11,7 @@ import { render } from '@testing-library/svelte';
 
 import ChatMessageMeta from './ChatMessageMeta.svelte';
 import ChatMessageMetaDisambiguateTestHost from './ChatMessageMetaDisambiguateTestHost.svelte';
-import type { ChatMessage as ChatMessageType } from '$lib/types/chat';
-
-function assistantMessage(overrides: Partial<ChatMessageType> = {}): ChatMessageType {
-  return {
-    uuid: 'assistant-1',
-    role: 'assistant',
-    content: 'The team shipped on Tuesday.',
-    status: 'complete',
-    ...overrides,
-  };
-}
-
-async function expandPanel(getByTestId: (id: string) => HTMLElement) {
-  const toggle = getByTestId('chat-meta-toggle');
-  toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 0));
-}
+import { assistantMessage, expandPanel } from '$testMocks/chatMessageFixtures';
 
 describe('ChatMessageMeta — metadata keys', () => {
   it('renders map_source when present', async () => {

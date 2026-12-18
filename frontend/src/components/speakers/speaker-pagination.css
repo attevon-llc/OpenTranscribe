@@ -1,0 +1,45 @@
+/* The previous/next row under the clusters and inbox lists (unscoped; import it from the component). */
+
+.speaker-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  font-size: var(--font-size-md);
+  color: var(--text-secondary);
+}
+
+.speaker-pagination button {
+  padding: var(--space-1-5) var(--space-3-5);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--card-background);
+  color: var(--text-color);
+  cursor: pointer;
+  box-shadow: none;
+  font-size: var(--font-size-md);
+}
+
+.speaker-pagination button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.speaker-pagination button:hover:not(:disabled) {
+  background: var(--hover-color);
+  transform: none;
+  box-shadow: none;
+}
+
+@media (max-width: 768px) {
+  .speaker-pagination {
+    gap: var(--space-2);
+    font-size: var(--font-size-sm);
+  }
+
+  .speaker-pagination button {
+    padding: var(--space-1-5) var(--space-2-5);
+    font-size: var(--font-size-sm);
+  }
+}

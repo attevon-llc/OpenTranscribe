@@ -207,7 +207,7 @@
     {:else}
       <!-- Search -->
       {#if $groupsStore.groups.length > 0}
-        <div class="search-wrapper">
+        <div class="search-wrapper inline-search">
           <svg
             class="search-icon"
             xmlns="http://www.w3.org/2000/svg"
@@ -329,51 +329,6 @@
     margin: 0 0 var(--space-3);
   }
 
-  .search-wrapper {
-    position: relative;
-  }
-
-  .search-icon {
-    position: absolute;
-    inset-inline-start: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--text-secondary);
-    pointer-events: none;
-  }
-
-  .search-input {
-    width: 100%;
-    padding: var(--space-2) var(--space-8) var(--space-2) 2.25rem;
-    box-sizing: border-box;
-  }
-
-  .search-input::placeholder {
-    color: var(--text-secondary);
-    opacity: 0.7;
-  }
-
-  .search-clear {
-    position: absolute;
-    inset-inline-end: 6px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: var(--space-1);
-    color: var(--text-secondary);
-    border-radius: var(--radius-sm);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: color var(--duration-fast);
-  }
-
-  .search-clear:hover {
-    color: var(--text-color);
-  }
-
   .no-results {
     text-align: center;
     padding: var(--space-4) 0;
@@ -477,5 +432,13 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .search-icon {
+    inset-inline-start: 10px;
+  }
+
+  .search-input {
+    padding: var(--space-2) var(--space-8) var(--space-2) 2.25rem;
   }
 </style>

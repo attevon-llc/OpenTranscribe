@@ -480,7 +480,7 @@
 
   <!-- Search -->
   {#if !loading && (collections.length > 0 || sharedCollections.length > 0)}
-    <div class="search-wrapper">
+    <div class="search-wrapper inline-search">
       <svg
         class="search-icon"
         xmlns="http://www.w3.org/2000/svg"
@@ -742,53 +742,12 @@
   }
 
   .search-wrapper {
-    position: relative;
     margin-bottom: var(--space-3);
   }
 
-  .search-icon {
-    position: absolute;
-    inset-inline-start: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--text-secondary);
-    pointer-events: none;
-  }
-
   .search-input {
-    width: 100%;
     padding: var(--space-2) var(--space-8) var(--space-2) 2.25rem;
-    /* The app's input tokens, not --surface-color/--border-color: matches
-       form-elements.css and TagManagerModal, which this panel's search bar
-       is converging on (issue #757). */
     font-size: var(--font-size-md);
-    box-sizing: border-box;
-  }
-
-  .search-input::placeholder {
-    color: var(--text-secondary);
-    opacity: 0.7;
-  }
-
-  .search-clear {
-    position: absolute;
-    inset-inline-end: 6px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: var(--space-1);
-    color: var(--text-secondary);
-    border-radius: var(--radius-sm);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: color var(--duration-fast);
-  }
-
-  .search-clear:hover {
-    color: var(--text-color);
   }
 
   .no-results {
@@ -845,5 +804,9 @@
 
   .collections-list::-webkit-scrollbar-thumb:hover {
     background: var(--text-secondary);
+  }
+
+  .search-icon {
+    inset-inline-start: 12px;
   }
 </style>

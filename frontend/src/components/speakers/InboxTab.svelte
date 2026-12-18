@@ -1,4 +1,5 @@
 <script lang="ts">
+  import './speaker-pagination.css';
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
   import SpeakerInboxItem from '$components/speakers/SpeakerInboxItem.svelte';
@@ -64,7 +65,7 @@
     </div>
 
     {#if inboxHasPrevious || inboxHasNext}
-      <div class="pagination">
+      <div class="speaker-pagination">
         <button disabled={!inboxHasPrevious} on:click={() => dispatch('prevPage')}>
           {$t('speakers.pagination.prev')}
         </button>
@@ -94,52 +95,10 @@
     max-width: 100%;
   }
 
-  .pagination {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-4);
-    margin-top: var(--space-4);
-    font-size: var(--font-size-md);
-    color: var(--text-secondary);
-  }
-
-  .pagination button {
-    padding: var(--space-1-5) var(--space-3-5);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--card-background);
-    color: var(--text-color);
-    cursor: pointer;
-    box-shadow: none;
-    font-size: var(--font-size-md);
-  }
-
-  .pagination button:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  .pagination button:hover:not(:disabled) {
-    background: var(--hover-color);
-    transform: none;
-    box-shadow: none;
-  }
-
   @media (max-width: 768px) {
     .inbox-hint {
       padding: var(--space-1-5) var(--space-3);
       font-size: var(--font-size-xs);
-    }
-
-    .pagination {
-      gap: var(--space-2);
-      font-size: var(--font-size-sm);
-    }
-
-    .pagination button {
-      padding: var(--space-1-5) var(--space-2-5);
-      font-size: var(--font-size-sm);
     }
   }
 </style>

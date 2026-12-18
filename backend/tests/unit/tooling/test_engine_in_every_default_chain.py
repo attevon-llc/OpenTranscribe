@@ -100,13 +100,22 @@ def _chain(tmp_path: Path, name: str) -> tuple[Path, list[str], str]:
     return root, files, out.stdout
 
 
-def _resolve(root: Path, files: list[str]) -> dict[str, Any]:
+def _launcher_card(stdout: str) -> str | None:
+    """The engine card the launcher itself resolved (its `--dry-run` reservations line)."""
+    found = re.search(r"\bENGINE_GPU_DEVICE_ID=(\d+)\b", stdout)
+    return found.group(1) if found else None
+
+
+def _resolve(root: Path, files: list[str], card: str | None = None) -> dict[str, Any]:
     assert DOCKER is not None
     args = [DOCKER, "compose", "--env-file", os.devnull]
     for f in files:
         args += ["-f", f]
     args += ["--profile", "*", "config"]
     env = {k: v for k, v in os.environ.items() if k != "COMPOSE_PROJECT_NAME"}
+    if card is not None:
+        # The launcher exports its card before compose runs; the shipped compose default is 0.
+        env["ENGINE_GPU_DEVICE_ID"] = card
     env["FLOWER_PASSWORD"] = "rendered-test-value"  # the prod overlay refuses to render without it
     result = subprocess.run(
         args, cwd=root, env=env, capture_output=True, text=True, timeout=120, check=False
@@ -159,7 +168,7 @@ def test_every_default_chain_runs_the_engine_and_no_sidecar(tmp_path: Path, name
     assert "deploy/compose/dev/docker-compose.engine-operator.yml" not in files, (
         "the sweep file is never automatic"
     )
-    services = _resolve(root, files)
+    services = _resolve(root, files, _launcher_card(stdout))
     assert len(_workers(services)) >= 6, sorted(services)
     assert _engine_gaps(services) == []
     engine = services["ot-engine"]
@@ -169,6 +178,7 @@ def test_every_default_chain_runs_the_engine_and_no_sidecar(tmp_path: Path, name
     assert profile == ("auto" if gpu else "cpu"), (name, profile)
     if gpu:
         devices = engine["deploy"]["resources"]["reservations"]["devices"][0]["device_ids"]
+        assert _launcher_card(stdout) == "1", stdout
         assert devices == ["1"], devices
         assert "ENGINE_GPU_DEVICE_ID" not in stdout or "ENGINE_GPU_DEVICE_ID=0" not in stdout
 

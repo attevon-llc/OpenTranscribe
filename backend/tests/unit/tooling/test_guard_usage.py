@@ -241,6 +241,15 @@ def test_g1_a_one_segment_tail_credits_only_a_route_that_ends_in_that_literal(
     assert "DELETE /api/items/{item_id}" in missing
 
 
+def test_g1b_a_label_template_that_starts_with_a_placeholder_is_not_a_call(
+    tmp_path: Path,
+) -> None:
+    ts = "const l = `${labelFor($t, KEYS, k)} (${\n  phase.done\n}/${phase.total})`;\n"
+    missing = _no_caller(tmp_path, **{"frontend/src/lib/api/t.ts": ts})
+    assert "GET /api/things/{thing_id}" in missing, "a label with spaces and parentheses is no URL"
+    assert "DELETE /api/items/{item_id}" in missing
+
+
 def test_g2_a_literal_does_not_credit_a_parameter_route_when_a_literal_route_spells_it(
     tmp_path: Path,
 ) -> None:

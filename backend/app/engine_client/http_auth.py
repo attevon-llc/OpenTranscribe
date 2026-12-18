@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import functools
 import logging
+from pathlib import Path
 
 from app.core.env import env_str
 
@@ -27,8 +28,7 @@ class EngineSecretError(RuntimeError):
 def _read(path: str) -> str:
     """Read and cache the secret at ``path``; a failure is not cached, so a late file works."""
     try:
-        with open(path, encoding="utf-8") as handle:
-            secret = handle.read().strip()
+        secret = Path(path).read_text(encoding="utf-8").strip()
     except OSError as exc:
         raise EngineSecretError(
             f"{AUTH_FILE_ENV}={path} cannot be read ({exc.strerror or type(exc).__name__})"

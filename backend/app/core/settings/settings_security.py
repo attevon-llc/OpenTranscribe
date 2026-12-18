@@ -1,5 +1,7 @@
-"""Security-control settings: FIPS, password policy, rate limits, tokens, lockout,
-audit, banner, account expiry, session limits, SMTP and abuse intake.
+"""Security-control settings.
+
+FIPS, password policy, rate limits, tokens, lockout, audit, banner, account expiry, session
+limits, SMTP and abuse intake.
 
 See ``settings_proxy_auth`` for why these are mixins of ``Settings``.
 """
@@ -12,6 +14,8 @@ from app.core.env import env_bool
 
 
 class SecuritySettings(BaseSettings):
+    """Security-control settings: FIPS, password policy, rate limits, tokens and lockout."""
+
     # ===== FIPS 140-2 Password Hashing =====
     # Enable FIPS mode to use only FIPS-approved algorithms (PBKDF2-SHA256)
     FIPS_MODE: bool = env_bool("FIPS_MODE", False)
@@ -112,7 +116,7 @@ class SecuritySettings(BaseSettings):
     RATE_LIMIT_ENABLED: bool = env_bool("RATE_LIMIT_ENABLED", True)
     # Trusted proxy IPs for rate limiting (comma-separated)
     # Only trust X-Forwarded-For headers from these IPs
-    # Example: "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    # Comma-separated addresses and CIDR ranges, such as loopback plus the RFC 1918 blocks.
     RATE_LIMIT_TRUSTED_PROXIES: str = os.getenv("RATE_LIMIT_TRUSTED_PROXIES", "")
 
     # ===== Token Management (FedRAMP AC-12) =====

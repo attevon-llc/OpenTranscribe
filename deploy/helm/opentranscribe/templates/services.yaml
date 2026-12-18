@@ -1,0 +1,33 @@
+{{- /* One Service per row. Services keep the compose names: the web server's config and the live-session token name them. */ -}}
+{{- $services := list
+  (dict "name" "postgres" "component" "postgres" "enabled" .Values.postgres.enabled "ports" (list (dict "name" "postgres" "port" 5432)))
+  (dict "name" "redis" "component" "redis" "enabled" .Values.redis.enabled "ports" (list (dict "name" "redis" "port" 6379)))
+  (dict "name" "minio" "component" "minio" "enabled" .Values.minio.enabled "ports" (list (dict "name" "s3" "port" 9000) (dict "name" "console" "port" 9001)))
+  (dict "name" "opensearch" "component" "opensearch" "enabled" .Values.opensearch.enabled "ports" (list (dict "name" "http" "port" 9200) (dict "name" "metrics" "port" 9600)))
+  (dict "name" "backend" "component" "api" "enabled" true "ports" (list (dict "name" "http" "port" 8080)))
+  (dict "name" "internal-rpc" "component" "internal-rpc" "enabled" true "ports" (list (dict "name" "grpc" "port" 8720)))
+  (dict "name" "ot-engine" "component" "engine" "enabled" true "ports" (list (dict "name" "http" "port" 8710) (dict "name" "grpc" "port" 8711)))
+  (dict "name" "frontend" "component" "frontend" "enabled" true "ports" (list (dict "name" "http" "port" 8080)))
+  (dict "name" "flower" "component" "flower" "enabled" .Values.flower.enabled "ports" (list (dict "name" "http" "port" 5555)))
+  (dict "name" "docs" "component" "docs" "enabled" .Values.docs.enabled "ports" (list (dict "name" "http" "port" 8080))) -}}
+{{- range $services }}
+{{- if .enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" $ "component" .component) | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "opentranscribe.selectorLabels" (dict "root" $ "component" .component) | nindent 4 }}
+  ports:
+    {{- range .ports }}
+    - name: {{ .name }}
+      port: {{ .port }}
+      targetPort: {{ .port }}
+    {{- end }}
+{{- end }}
+{{- end }}

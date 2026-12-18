@@ -34,10 +34,16 @@ class ApiSession:
     """
 
     def __init__(self, backend_url: str) -> None:
+        """Remember the backend URL; login happens later in ``login``."""
         self.backend_url = backend_url
         self.session: requests.Session | None = None
 
     def login(self) -> bool:
+        """Authenticate as the admin and keep the session for later deletes.
+
+        Returns:
+            True when a session was established.
+        """
         session = requests.Session()
         try:
             resp = session.post(
@@ -58,16 +64,21 @@ class ApiSession:
         return True
 
     def logout(self) -> None:
-        """Courtesy fix (Decision 6): this tool must not itself contribute to the
-        refresh_token leak it is adjacent to."""
+        """Log out the admin session so this tool leaves no live refresh token behind.
+
+        Courtesy fix (Decision 6): this tool must not itself contribute to the
+        refresh_token leak it is adjacent to.
+        """
         if self.session is None:
             return
         with contextlib.suppress(requests.RequestException):
             self.session.post(f'{self.backend_url}/api/auth/logout', timeout=15)
 
     def delete_user(self, user_uuid: str, email: str) -> bool:
-        """``DELETE /api/admin/users/{uuid}``: the account and everything it owns (cascade +
-        storage purge). The only way to remove a row the admin is not authorised on."""
+        """Delete a user through ``DELETE /api/admin/users/{uuid}``.
+
+        Removes the account and everything it owns (cascade + storage purge). The only way to remove a row the admin is not authorised on.
+        """
         assert self.session is not None
         url = f'{self.backend_url}/api/admin/users/{user_uuid}'
         try:
@@ -81,8 +92,10 @@ class ApiSession:
         return False
 
     def delete_media_file(self, file_uuid: str) -> bool:
-        """Mirrors ``e2e/conftest.py``'s ``delete_media_file``: wait out an
-        ``active_task_id``, DELETE, fall back to ``/force`` on persistent 409."""
+        """Delete a media file the way ``e2e/conftest.py`` does.
+
+        Waits out an ``active_task_id``, DELETE, fall back to ``/force`` on persistent 409.
+        """
         assert self.session is not None
         last = 'no response'
         deadline = time.time() + 90
@@ -132,6 +145,15 @@ class ApiSession:
         return resp.status_code in (202, 404)
 
     def delete_simple(self, resource: str, resource_uuid: str) -> bool:
+        """Delete one resource through its plain ``DELETE`` endpoint.
+
+        Args:
+            resource: Resource kind, a key of the delete-path table.
+            resource_uuid: Public UUID of the resource.
+
+        Returns:
+            True when the backend accepted the delete.
+        """
         assert self.session is not None
         path_template = _DELETE_PATH_BY_RESOURCE[resource]
         assert path_template is not None, f'{resource} has no simple delete path'
@@ -147,6 +169,11 @@ class ApiSession:
         return False
 
     def delete_tags(self, tag_uuids: list[str]) -> bool:
+        """Delete several tags in one request.
+
+        Returns:
+            True when the backend accepted the delete.
+        """
         assert self.session is not None
         try:
             resp = self.session.delete(

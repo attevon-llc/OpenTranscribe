@@ -169,6 +169,14 @@ def cache_key(
             the cache TTL, silently voiding the comparison. Defaults to
             ``"default"`` so every caller that has not been taught about
             presets yet keeps hitting the same bucket it always has.
+        corpus_rev: Corpus version; None reads the current one.
+        organization_id: Active tenant scope, or None for personal scope.
+        query: The normalized question.
+        scope_digest: Digest of the resolved file scope.
+        search_mode: ``hybrid`` | ``semantic`` | ``keyword``.
+        settings_rev: Revision of the admin settings.
+        space: The tenant's vector space.
+        user_id: The requesting user's id.
     """
     corpus = corpus_rev if corpus_rev is not None else corpus_version()
     material = (
@@ -393,6 +401,15 @@ def remember_semantic(
             note on :data:`_SEMANTIC_KEY`. Must match whatever
             :func:`find_semantic_match` for this leg is called with, or the
             two operate on different keys and nothing is ever found.
+        cache_key_value: The tier-1 cache key of this retrieval.
+        embedding: The question embedding.
+        organization_id: Active tenant scope, or None for personal scope.
+        query: The normalized question.
+        scope_digest: Digest of the resolved file scope.
+        settings_rev: Revision of the admin settings.
+        space: The tenant's vector space.
+        ttl_seconds: How long the entry lives.
+        user_id: The requesting user's id.
     """
     if ttl_seconds <= 0:
         return

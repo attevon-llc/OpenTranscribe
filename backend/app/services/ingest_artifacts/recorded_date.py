@@ -76,13 +76,17 @@ class Resolution:
 
     @property
     def is_resolved(self) -> bool:
+        """Return whether a recorded date was found."""
         return self.date is not None
 
     def candidates_json(self) -> list[dict[str, Any]] | None:
-        """``None`` rather than ``[]`` when nothing was found — an empty list in JSONB
-        reads as "we looked and stored the empty result", which is true here, but the
-        column is also NULL on unresolved rows and two spellings of the same state is one
-        more thing for a reader to get wrong."""
+        """Return None rather than an empty list when nothing was found.
+
+        ``None`` rather than ``[]`` when nothing was found — an empty list in JSONB reads
+        as "we looked and stored the empty result", which is true here, but the column is
+        also NULL on unresolved rows and two spellings of the same state is one more thing
+        for a reader to get wrong.
+        """
         return [c.as_dict() for c in self.candidates] or None
 
 

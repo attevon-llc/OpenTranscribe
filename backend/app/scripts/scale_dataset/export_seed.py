@@ -33,9 +33,18 @@ logger = logging.getLogger(__name__)
 PAGE = 100
 #: Fields a clone sets itself; exporting them would only be overwritten.
 PER_CLONE_FIELDS = (
-    "file_id", "file_uuid", "user_id", "organization_id", "tags", "collection_ids",
-    "accessible_user_ids", "upload_time", "indexed_at", "embedding_space", "loadtest_dataset",
-)  # fmt: skip
+    "file_id",
+    "file_uuid",
+    "user_id",
+    "organization_id",
+    "tags",
+    "collection_ids",
+    "accessible_user_ids",
+    "upload_time",
+    "indexed_at",
+    "embedding_space",
+    "loadtest_dataset",
+)
 
 
 def _speakers(conn: Connection, ids: list[int]) -> dict[int, list[tuple[int, SeedSpeaker]]]:
@@ -89,7 +98,7 @@ def _docs(
 
 def iter_seed_files(
     engine: Engine, client: Any, index: str, owner_id: int | None, limit: int
-) -> Iterator[SeedFile]:  # fmt: skip
+) -> Iterator[SeedFile]:
     """Completed files with their speakers, segments and search documents, by keyset pages."""
     last, seen = 0, 0
     while limit == 0 or seen < limit:
@@ -117,10 +126,18 @@ def iter_seed_files(
 
 
 def export_from_stack(
-    engine: Engine, client: Any, index: str, out: Path, name: str, *, owner_id: int | None = None,
-    limit: int = 0, source: str = "stack", phrasebook: Path | None = None,
+    engine: Engine,
+    client: Any,
+    index: str,
+    out: Path,
+    name: str,
+    *,
+    owner_id: int | None = None,
+    limit: int = 0,
+    source: str = "stack",
+    phrasebook: Path | None = None,
     shapes: dict[str, Any] | None = None,
-) -> Path:  # fmt: skip
+) -> Path:
     """Write the bundle ``name`` under ``out`` from the stack's completed files."""
     files = list(iter_seed_files(engine, client, index, owner_id, limit))
     if not files:
@@ -129,9 +146,11 @@ def export_from_stack(
         (d["source"] for f in files for d in f["docs"] if d["source"].get("embedding")), None
     )
     meta = {
-        "name": name, "source": source, "core_sha": core_sha(),
+        "name": name,
+        "source": source,
+        "core_sha": core_sha(),
         "created_at": datetime.now(UTC).isoformat(),
         "embedding_model": first.get("embedding_model") if first else None,
         "embedding_dimension": len(first["embedding"]) if first else None,
-    }  # fmt: skip
+    }
     return write_bundle(out / name, meta, files, phrasebook, shapes)

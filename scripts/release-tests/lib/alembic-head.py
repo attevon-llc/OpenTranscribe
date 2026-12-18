@@ -86,6 +86,7 @@ def find_heads(graph: dict[str, str | None]) -> list[str]:
 
 
 def find_bases(graph: dict[str, str | None]) -> list[str]:
+    """Return the revisions that have no parent."""
     return sorted(rev for rev, down in graph.items() if down is None)
 
 
@@ -168,6 +169,7 @@ def _report_head(
 
 
 def main(argv: list[str]) -> int:
+    """Print the single Alembic head of a backend, or fail when the chain is not linear."""
     rest = argv[1:]
     wanted: str | None = None
     if '--has-revision' in rest:

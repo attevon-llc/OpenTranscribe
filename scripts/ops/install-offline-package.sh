@@ -672,7 +672,7 @@ post_install_info() {
     echo -e "  sudo ./opentr.sh restart   ${BLUE}# Restart services${NC}\n"
 
     echo -e "${CYAN}Documentation:${NC}"
-    echo -e "  $SCRIPT_DIR/README-OFFLINE.md\n"
+    echo -e "  $SCRIPT_DIR/README.md\n"
 
     if [ "${use_gpu:-false}" = "false" ]; then
         echo -e "${YELLOW}⚠️  WARNING: Running in CPU mode${NC}"

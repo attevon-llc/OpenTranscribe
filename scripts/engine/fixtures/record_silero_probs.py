@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record faster-whisper's Silero v6 probabilities and speech regions for an engine VAD fixture.
+r"""Record faster-whisper's Silero v6 probabilities and speech regions for an engine VAD fixture.
 
 The engine's VAD (``engine/crates/ot-engine-vad``) must give the probabilities faster-whisper
 1.2.1 gives on the same audio, and its ``regions()`` must equal faster-whisper's
@@ -11,9 +11,9 @@ CPU only and offline, so recording a fixture never touches a GPU or the network:
 backend venv with ``CUDA_VISIBLE_DEVICES=`` and ``HF_HUB_OFFLINE=1``; the model is the one inside
 the faster-whisper wheel, so nothing is downloaded::
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python \\
-        scripts/engine/fixtures/record_silero_probs.py \\
-        backend/tests/fixtures/media/sample_short.wav \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python \
+        scripts/engine/fixtures/record_silero_probs.py \
+        backend/tests/fixtures/media/sample_short.wav \
         engine/crates/ot-engine-vad/tests/fixtures/silero_v6_sample_short.json
 """
 
@@ -25,6 +25,7 @@ import json
 import sys
 import wave
 from pathlib import Path
+from typing import Any
 
 import faster_whisper
 import numpy as np
@@ -37,7 +38,7 @@ MAX_SECONDS = 30.0
 
 # Each case is a RegionParams of the engine (min_* and pad in ms). `neg_threshold` None means
 # faster-whisper's default, max(threshold - 0.15, 0.01).
-CASES = [
+CASES: list[dict[str, Any]] = [
     {
         'threshold': 0.5,
         'neg_threshold': None,
@@ -74,6 +75,7 @@ def read_wav(path: Path) -> np.ndarray:
 
 
 def main() -> int:
+    """Record Silero VAD speech probabilities for the reference audio as a golden fixture."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('wav', type=Path, help='16 kHz mono 16-bit WAV, at most 30 s')
     parser.add_argument('out', type=Path, help='fixture JSON to write')
@@ -85,7 +87,7 @@ def main() -> int:
     probs = get_vad_model()(padded)
     model_path = Path(get_assets_path()) / 'silero_vad_v6.onnx'
 
-    cases = []
+    cases: list[dict[str, Any]] = []
     for params in CASES:
         options = VadOptions(
             threshold=params['threshold'],
@@ -97,7 +99,7 @@ def main() -> int:
         regions = get_speech_timestamps(audio, options)
         cases.append({'params': params, 'regions': [[r['start'], r['end']] for r in regions]})
 
-    doc = {
+    doc: dict[str, Any] = {
         'schema': SCHEMA,
         'source': {
             'wav': args.wav.as_posix(),

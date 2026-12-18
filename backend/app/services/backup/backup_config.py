@@ -33,7 +33,7 @@ KEY_RETENTION_DAILY = "backup.retention_daily"
 KEY_RETENTION_WEEKLY = "backup.retention_weekly"
 KEY_RETENTION_MONTHLY = "backup.retention_monthly"
 KEY_ENCRYPT = "backup.encrypt"
-KEY_PASSPHRASE_FILE = "backup.passphrase_file"  # noqa: S105 - settings key name, not a secret  # nosec B105
+KEY_PASSPHRASE_FILE = "backup.passphrase_file"  # noqa: S105 - settings key name, not a secret  # nosec B105 - settings key name, not a secret
 KEY_INCLUDE_OPENSEARCH = "backup.include_opensearch"
 KEY_LAST_RUN_AT = "backup.last_run_at"
 KEY_LAST_RESULT = "backup.last_result"
@@ -51,7 +51,7 @@ KEY_S3_REGION = "backup.s3_region"
 KEY_S3_BUCKET = "backup.s3_bucket"
 KEY_S3_PREFIX = "backup.s3_prefix"
 KEY_S3_ACCESS_KEY_ID = "backup.s3_access_key_id"
-KEY_S3_SECRET_KEY = "backup.s3_secret_key"  # noqa: S105 - settings key name, not a secret  # nosec B105
+KEY_S3_SECRET_KEY = "backup.s3_secret_key"  # noqa: S105 - settings key name, not a secret  # nosec B105 - settings key name, not a secret
 
 DEST_LOCAL = "local"
 DEST_S3 = "s3"

@@ -45,7 +45,6 @@ def _process_speaker_embeddings_native(
         processed_segments: Processed transcript segments.
         speaker_mapping: Mapping of speaker labels to database IDs.
     """
-
     import numpy as np
 
     if not voiceprints_allowed(ctx.file_id):

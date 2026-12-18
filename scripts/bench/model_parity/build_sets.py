@@ -25,14 +25,14 @@ from __future__ import annotations
 
 import argparse
 import ast
-import glob
 import hashlib
 import re
 import sys
-import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+from defusedxml.ElementTree import parse as parse_xml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -77,10 +77,12 @@ def select_e21_5(token_counts: dict[str, int]) -> list[str]:
 
 
 def e21_ids() -> list[str]:
+    """Return the sorted Earnings-21 file ids that have an NLP reference."""
     return sorted(p.stem for p in Path(NAS_E21, 'transcripts', 'nlp_references').glob('*.nlp'))
 
 
 def build_e21(out: Path) -> None:
+    """Write the per-file Earnings-21 turn sets under ``out``."""
     counts: dict[str, int] = {}
     for file_id in e21_ids():
         turns = e21.load_turns(
@@ -116,6 +118,7 @@ def _speaker_runs(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def read_rttm(path: Path) -> list[dict[str, Any]]:
+    """Parse the ``SPEAKER`` lines of an RTTM file into speaker/start/end segments."""
     segments = []
     for line in path.read_text(encoding='utf-8').splitlines():
         f = line.split()
@@ -128,7 +131,7 @@ def read_rttm(path: Path) -> list[dict[str, Any]]:
 
 def ami_sex() -> dict[str, str]:
     """AMI participant id -> ``male``/``female`` (participants.xml ``sex``), ISO-8859-1 NXT XML."""
-    root = ET.parse(Path(NAS_AMI_ANNOTATIONS, 'corpusResources', 'participants.xml')).getroot()
+    root = parse_xml(Path(NAS_AMI_ANNOTATIONS, 'corpusResources', 'participants.xml')).getroot()
     return {
         p.attrib['{http://nite.sourceforge.net/}id']: {'M': 'male', 'F': 'female'}[p.attrib['sex']]
         for p in root.iter('participant')
@@ -137,6 +140,7 @@ def ami_sex() -> dict[str, str]:
 
 
 def build_b3(out: Path) -> None:
+    """Write the Baseline-3 sets (Karpathy, AMI meetings) with turns and reference RTTM."""
     words = load_json(Path(KARPATHY, 'reference.words.json'))
     dump_json(
         out / 'b3' / 'karpathy.json',
@@ -153,7 +157,7 @@ def build_b3(out: Path) -> None:
         lines = (
             Path(NAS_AMI, 'references', f'{meeting}.txt').read_text(encoding='utf-8').splitlines()
         )
-        turns = []
+        turns: list[dict[str, Any]] = []
         for line in lines:
             speaker, _, text = line.partition(': ')
             turns.append({'idx': len(turns), 'speaker': speaker, 'text': text})
@@ -171,8 +175,11 @@ def build_b3(out: Path) -> None:
 
 
 def chunk_turns(doc: str, turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Chunks of 100 to 199 words: turns longer than 100 words are cut at word boundaries first,
-    then pieces are joined (newline) until a chunk holds at least ``CHUNK_WORDS`` words."""
+    """Cut turns into chunks of 100 to 199 words.
+
+    Turns longer than 100 words are cut at word boundaries first, then pieces are joined
+    (newline) until a chunk holds at least ``CHUNK_WORDS`` words.
+    """
     pieces: list[str] = []
     for turn in turns:
         words = turn['text'].split()
@@ -190,6 +197,7 @@ def chunk_turns(doc: str, turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def build_chunks(out: Path) -> None:
+    """Write ``chunks.json``, the word chunks cut from the Earnings-21 and Baseline-3 turns."""
     chunks = []
     for file_id in load_json(out / 'e21_5.json')['ids']:
         turns = load_json(out / 'e21' / f'{file_id}.json')['turns']
@@ -207,6 +215,7 @@ def _bag(text: str) -> Counter[str]:
 
 
 def build_rerank(out: Path) -> None:
+    """Write the rerank candidate pools: each query with its lexically scored chunk candidates."""
     chunks = load_json(out / 'chunks.json')['chunks']
     bags = [_bag(c['text']) for c in chunks]
     document_frequency: Counter[str] = Counter(w for b in bags for w in b)
@@ -229,6 +238,7 @@ def build_rerank(out: Path) -> None:
 
 
 def build_embed(out: Path) -> None:
+    """Write ``embed_inputs.json`` from the embedding parity probe texts."""
     probe = load_json(
         Path(__file__).resolve().parents[3] / 'backend/app/services/embeddings/parity_probe.json'
     )['texts']
@@ -250,10 +260,11 @@ def _table(path: Path, columns: list[str]) -> list[dict[str, Any]]:
             'pyarrow is needed to read the parquet datasets: '
             'uv venv + uv pip install -r scripts/bench/model_parity/requirements-datasets.txt'
         ) from exc
-    return pq.read_table(path, columns=columns).to_pylist()
+    return cast(list[dict[str, Any]], pq.read_table(path, columns=columns).to_pylist())
 
 
 def build_tox1k(out: Path) -> None:
+    """Write the seeded 1,000-comment English toxicity sample."""
     rows = _table(
         Path(NAS_PARITY_DATA, 'civil-comments/data/test-00000-of-00001.parquet'),
         ['text', 'toxicity'],
@@ -266,6 +277,7 @@ def build_tox1k(out: Path) -> None:
 
 
 def build_tox_ml(out: Path) -> None:
+    """Write the seeded multilingual toxicity samples, one per language."""
     data: dict[str, Any] = {}
     for lang in TOX_ML_LANGUAGES:
         rows = _table(
@@ -283,6 +295,7 @@ def build_tox_ml(out: Path) -> None:
 
 
 def build_nemo(out: Path) -> None:
+    """Write the seeded Nemotron-PII documents with their parsed span lists."""
     rows = _table(
         Path(NAS_PARITY_DATA, 'nemotron-pii/data/test-00000-of-00001.parquet'),
         ['uid', 'text', 'spans'],
@@ -356,6 +369,12 @@ def manifest_digest(directory: Path, patterns: list[str]) -> dict[str, Any]:
     return {'files': len(files), 'sha256': digest.hexdigest()}
 
 
+def _glob_path(pattern: str) -> list[Path]:
+    """Expand a glob that may be absolute (``Path.glob`` refuses those, so split the anchor)."""
+    anchor = Path(pattern).anchor
+    return list(Path(anchor or '.').glob(pattern[len(anchor) :]))
+
+
 def source_entries(entry: dict[str, Any]) -> list[dict[str, str]]:
     """Sources of a set: main-checkout files and repo files as relative paths, others absolute."""
     root = main_checkout()
@@ -364,7 +383,9 @@ def source_entries(entry: dict[str, Any]) -> list[dict[str, str]]:
         for pattern in entry.get('checkout_globs', [])
         for p in sorted(root.glob(pattern))
     ]
-    absolute = [p for pattern in entry.get('source_globs', []) for p in sorted(glob.glob(pattern))]
+    absolute = [
+        str(p) for pattern in entry.get('source_globs', []) for p in sorted(_glob_path(pattern))
+    ]
     relative = [
         str(p.relative_to(REPO))
         for pattern in entry.get('repo_globs', [])
@@ -373,13 +394,14 @@ def source_entries(entry: dict[str, Any]) -> list[dict[str, str]]:
 
     def where(p: str) -> Path:
         if p in checkout:
-            return root / p
+            return cast(Path, root / p)
         return REPO / p if p in relative else Path(p)
 
     return [{'path': p, 'sha256': sha256_file(where(p))} for p in [*checkout, *absolute, *relative]]
 
 
 def compute(sets: list[dict[str, Any]], out: Path) -> dict[str, dict[str, Any]]:
+    """Compute the sources and derived-output digests of each set entry, keyed by set id."""
     result: dict[str, dict[str, Any]] = {}
     for entry in sets:
         found: dict[str, Any] = {'sources': source_entries(entry)}
@@ -391,6 +413,7 @@ def compute(sets: list[dict[str, Any]], out: Path) -> dict[str, dict[str, Any]]:
 
 
 def main() -> int:
+    """Build the parity input sets, or check or update their manifest; return the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument(
         '--set', action='append', choices=ORDER, help='build only these (default all)'

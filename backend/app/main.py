@@ -1,3 +1,5 @@
+"""The FastAPI application: middleware, routers, exception handlers and startup."""
+
 # Telemetry opt-outs must be in os.environ before anything can import pyannote or
 # huggingface_hub (both read them at import). Keep this the first import.
 from app.core import privacy_env  # noqa: F401  # isort: skip
@@ -49,6 +51,7 @@ from app.core.exceptions import SearchIndexError
 from app.core.exceptions import StorageError
 from app.core.logging_config import configure_logging
 from app.core.startup_validation import _validate_production_secrets
+from app.core.tracing import setup_tracing
 from app.core.version import APP_VERSION
 from app.db.keyset import InvalidCursorError
 from app.middleware.audit import AuditMiddleware
@@ -57,6 +60,7 @@ from app.middleware.demo_readonly import DemoReadOnlyMiddleware
 from app.middleware.observability import ObservabilityMiddleware
 from app.middleware.request_deadline import RequestDeadlineMiddleware
 from app.middleware.robots import RobotsHeaderMiddleware
+from app.middleware.tracing import instrument_app
 from app.middleware.upload_limit import UploadBodyLimitMiddleware
 from app.services.holds.hold_guard import HoldRefusedError
 from app.startup.maintenance import _apply_derived_cache_policy
@@ -386,6 +390,10 @@ if settings.DEMO_MODE:
 # order by reordering these calls.
 app.add_middleware(ObservabilityMiddleware)
 
+# Tracing (off unless TRACING_ENABLED): the server span wraps the whole stack, so it goes last.
+if setup_tracing("opentranscribe-backend"):
+    instrument_app(app)
+
 
 # Global handler for the application exception hierarchy.
 # Maps domain-specific exceptions to appropriate HTTP status codes so that
@@ -399,6 +407,7 @@ app.add_middleware(ObservabilityMiddleware)
 # would buy a thread hop on every error response and free nothing.
 @app.exception_handler(OpenTranscribeError)
 async def handle_app_error(request: Request, exc: OpenTranscribeError) -> JSONResponse:
+    """Answer an application error with its mapped status and body."""
     status_map = {
         StorageError: 503,
         SearchIndexError: 503,
@@ -420,6 +429,7 @@ async def handle_app_error(request: Request, exc: OpenTranscribeError) -> JSONRe
 # so this beats handle_app_error above for every DomainError subclass.
 @app.exception_handler(DomainError)
 async def handle_domain_error(request: Request, exc: DomainError) -> Response:
+    """Answer a domain error through the standard HTTP exception handler."""
     return await http_exception_handler(
         request, HTTPException(status_code=exc.status_code, detail=exc.detail, headers=exc.headers)
     )
@@ -439,6 +449,7 @@ app.add_exception_handler(StarletteHTTPException, handle_http_exception)
 async def handle_secret_decryption_error(
     request: Request, exc: SecretDecryptionError
 ) -> JSONResponse:
+    """Answer a secret that cannot be decrypted with a server error body."""
     return JSONResponse(
         status_code=409,
         content={
@@ -500,4 +511,4 @@ if __name__ == "__main__":
     import uvicorn
 
     # Binding to 0.0.0.0 is required for Docker containers
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)  # noqa: S104 - dev-only __main__ runner inside the container  # nosec B104
+    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)  # noqa: S104 - dev-only __main__ runner inside the container  # nosec B104 - dev-only __main__ runner inside the container

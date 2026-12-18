@@ -34,6 +34,8 @@ REINDEX_BATCH_SIZE = 500
 
 
 class CopyState(StrEnum):
+    """State of the copy that fills a new chunk index."""
+
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"

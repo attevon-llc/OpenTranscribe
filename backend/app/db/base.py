@@ -1,3 +1,5 @@
+"""The SQLAlchemy engine, session factory and declarative base."""
+
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine
@@ -8,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
 from app.core.db_metrics import register_listeners
 from app.core.db_metrics import register_pool_metrics
+from app.core.tracing import register_engine
 from app.db.migration_connection import install_idle_in_transaction_timeout
 from app.db.migration_connection import install_statement_timeout
 from app.db.request_deadline import install_request_deadline
@@ -40,6 +43,7 @@ engine = create_engine(
 # (see app.core.db_metrics). Registered here, on the shared engine, so the same
 # instrumentation applies to API requests, Celery tasks, and scripts.
 register_listeners(engine)
+register_engine(engine)
 register_pool_metrics(engine, settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW)
 
 # Server-side backstop for sessions stuck idle in a transaction. A pool connect-event SET, not a
@@ -63,11 +67,12 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 # Create base class for models (SQLAlchemy 2.0 typed declarative).
 # NO naming_convention: adding one would rename existing constraints = schema change.
 class Base(DeclarativeBase):
-    pass
+    """The declarative base every ORM model derives from."""
 
 
 # Dependency for database session
 def get_db() -> Iterator[Session]:
+    """Yield a database session and close it when the request ends."""
     db = SessionLocal()
     try:
         yield db

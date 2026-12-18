@@ -1,5 +1,4 @@
-"""
-Summary retry utilities for OpenTranscribe
+"""Summary retry utilities for OpenTranscribe.
 
 This module provides functionality to retry failed AI summaries,
 similar to the transcription retry mechanism in utils/file_retry.py
@@ -24,8 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 def reset_summary_for_retry(db: Session, file_uuid: str) -> bool:
-    """
-    Reset a file's summary for retry processing, similar to reset_file_for_retry for transcription.
+    """Reset a file's summary for retry processing, similar to reset_file_for_retry for transcription.
 
     Args:
         db: Database session
@@ -81,8 +79,7 @@ def reset_summary_for_retry(db: Session, file_uuid: str) -> bool:
 
 
 async def check_llm_availability(user_id: int | None = None) -> bool:
-    """
-    Check if the given user's LLM service is available for summary generation
+    """Check if the given user's LLM service is available for summary generation.
 
     Args:
         user_id: The file owner. Providers are per user, so a check without one can never
@@ -167,8 +164,7 @@ def _reset_and_queue(db: Session, file_uuid: str, file_id: int) -> bool:
 
 
 async def retry_summary_if_available(db: Session, file_uuid: str) -> bool:
-    """
-    Retry summary generation for a specific file if LLM is available
+    """Retry summary generation for a specific file if LLM is available.
 
     Called from the async ``retry_summary`` endpoint, so every database step runs
     through the AnyIO threadpool (``to_thread.run_sync``, the primitive Starlette's

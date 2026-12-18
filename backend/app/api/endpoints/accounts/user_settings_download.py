@@ -100,7 +100,7 @@ def update_download_settings(
     unknown = [key for key in update_data if key not in setting_mappings]
     if unknown:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Unknown download setting field: '{unknown[0]}'",
         )
     upsert_user_settings(

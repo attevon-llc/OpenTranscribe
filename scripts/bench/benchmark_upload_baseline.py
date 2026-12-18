@@ -14,6 +14,7 @@ import logging
 import mimetypes
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 def login() -> str:
+    """Log in to the backend and return a bearer access token."""
     r = requests.post(
         f'{BACKEND}/api/auth/login',
         data={'username': EMAIL, 'password': PASSWORD},
@@ -41,6 +43,7 @@ def login() -> str:
 
 
 def sha256_client(path: Path) -> tuple[str, float]:
+    """Hash a file with SHA-256 and return the hex digest and the seconds taken."""
     t = time.time()
     h = hashlib.sha256()
     with path.open('rb') as fp:
@@ -50,6 +53,7 @@ def sha256_client(path: Path) -> tuple[str, float]:
 
 
 def upload(token: str, path: Path, file_hash: str) -> tuple[str, float]:
+    """Upload a file and return its file UUID and the seconds the upload took."""
     mime, _ = mimetypes.guess_type(path.name)
     mime = mime or 'application/octet-stream'
     headers = {'Authorization': f'Bearer {token}', 'X-File-Hash': file_hash}
@@ -69,6 +73,11 @@ def upload(token: str, path: Path, file_hash: str) -> tuple[str, float]:
 
 
 def poll(token: str, file_uuid: str) -> tuple[bool, str]:
+    """Poll until the file finishes processing or the timeout passes.
+
+    Returns:
+        Whether processing succeeded, and the last status seen.
+    """
     deadline = time.time() + POLL_TIMEOUT
     last_print = time.time()
     while time.time() < deadline:
@@ -93,8 +102,15 @@ def poll(token: str, file_uuid: str) -> tuple[bool, str]:
 
 
 def main() -> None:
-    fixtures_dir = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/bench_fixtures')
-    output_csv = sys.argv[2] if len(sys.argv) > 2 else '/tmp/baseline_upload.csv'
+    """Upload every fixture in a directory, time each stage and write a CSV."""
+    fixtures_dir = Path(
+        sys.argv[1] if len(sys.argv) > 1 else str(Path(tempfile.gettempdir()) / 'bench_fixtures')
+    )
+    output_csv = (
+        sys.argv[2]
+        if len(sys.argv) > 2
+        else str(Path(tempfile.gettempdir()) / 'baseline_upload.csv')
+    )
 
     if not fixtures_dir.is_dir():
         print(f'Dir not found: {fixtures_dir}', file=sys.stderr)
@@ -142,7 +158,7 @@ def main() -> None:
             }
         )
 
-    with open(output_csv, 'w', newline='') as f:
+    with Path(output_csv).open('w', newline='') as f:
         w = csv.DictWriter(
             f,
             fieldnames=[

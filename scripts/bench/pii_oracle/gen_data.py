@@ -146,7 +146,11 @@ def case_folds() -> dict[str, dict[str, list[int]]]:
     letters = string.ascii_letters
     for name, engine, flag in (('re', re, re.I), ('mrab', regex, regex.I)):
         anyone = engine.compile('|'.join(letters + ''.join(f'[{c}]' for c in letters)), flag)
-        candidates = _non_ascii(lambda ch, a=anyone: a.fullmatch(ch) is not None)
+
+        def fits(ch: str, match: Callable[[str], object] = anyone.fullmatch) -> bool:
+            return match(ch) is not None
+
+        candidates = _non_ascii(fits)
         literal: dict[str, list[int]] = {}
         klass: dict[str, list[int]] = {}
         for letter in letters:
@@ -315,7 +319,7 @@ def spacy_ner(analyzer: Any) -> dict[str, Any]:
     (rec,) = [r for r in analyzer.registry.recognizers if isinstance(r, SpacyRecognizer)]
     conf = analyzer.nlp_engine.ner_model_configuration
     return {
-        'name': rec.name,
+        'name': str(vars(rec)['name']),
         'supported_entities': sorted(rec.supported_entities),
         'context': list(rec.context or []),
         'score_thresholds': dict(rec.score_thresholds),

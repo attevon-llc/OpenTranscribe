@@ -3,12 +3,33 @@
 from __future__ import annotations
 
 import os
+import string
 import sys
 from pathlib import Path
 from types import ModuleType
 from urllib.parse import quote, urlsplit, urlunsplit
 
 REPO_ENV_FILE = Path(__file__).resolve().parent.parent.parent / '.env'
+
+
+def sql_literal(value: object) -> str:
+    """One SQL literal: an int as-is, a string single-quoted, a list/tuple comma-joined."""
+    if isinstance(value, bool):
+        raise TypeError('booleans are not SQL literals here')
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, (list, tuple)):
+        return ','.join(sql_literal(v) for v in value)
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def sql_fill(template: str, **values: object) -> str:
+    """Fill ``${name}`` in a complete SQL statement, quoting every value as a literal.
+
+    The statement text stays a fixed literal in the caller; values only ever arrive as quoted
+    literals or integers, never as raw SQL.
+    """
+    return string.Template(template).substitute({k: sql_literal(v) for k, v in values.items()})
 
 
 def _stack_target() -> ModuleType:

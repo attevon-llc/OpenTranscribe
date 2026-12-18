@@ -95,6 +95,13 @@ def _run_plan_fanout(
         exclude_file_uuids: The caller's hidden files of an unscoped turn, left out of every
             chunk and digest query and of the counted leg's counts. The recurrence leg takes
             none: it declines an unbounded scope, and an exclusion exists only for one.
+        file_uuids: Resolved file scope; None means all accessible.
+        organization_id: Active tenant scope, or None for personal scope.
+        recorder: Trace recorder for the turn, or None.
+        search_mode: ``hybrid`` | ``semantic`` | ``keyword``.
+        settings: Admin-tuned RAG knobs.
+        speakers: Speaker names that narrow the leg, or None for anyone.
+        user_id: The requesting user's id.
 
     Returns:
         ``(result, counted, recurrence_result)``.

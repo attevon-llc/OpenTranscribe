@@ -93,8 +93,7 @@ def _update_opensearch_speaker_name(speaker_uuid: str, display_name: str) -> Non
 def auto_create_or_assign_profile(
     speaker: Speaker, display_name: str, db: Session, user_id: int | None = None
 ) -> bool:
-    """
-    Automatically create or assign speaker to a profile when labeled.
+    """Automatically create or assign speaker to a profile when labeled.
 
     This function implements the core auto-profiling logic:
     1. Searches for existing profiles with the same name (case-insensitive)
@@ -263,8 +262,7 @@ def _update_profile_embedding(
 def _handle_speaker_labeling_workflow(
     db: Session, speaker_id: int, display_name: str, user_id: int | None = None
 ) -> dict[str, int]:
-    """
-    Handle auto-creation of profiles and retroactive matching when speaker is labeled.
+    """Handle auto-creation of profiles and retroactive matching when speaker is labeled.
 
     Takes ``speaker_id`` rather than a ``Speaker``: the caller's read phase has
     already closed, so the row is re-read here against the session that will write

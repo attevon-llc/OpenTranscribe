@@ -69,6 +69,7 @@ INPUT_SETS: dict[str, tuple[InputSpec, ...]] = {
 
 
 def sha256(text: str) -> str:
+    """Return the hex SHA-256 of ``text`` encoded as UTF-8."""
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
 
@@ -87,6 +88,7 @@ class CorpusPaths:
 
     @classmethod
     def under(cls, data_dir: Path) -> CorpusPaths:
+        """Locate the corpora under ``data_dir``, raising when any is missing."""
         ami, icsi = data_dir / 'ami', data_dir / 'icsi'
         manual = _nested(ami, 'abstractive')
         plus = _nested(icsi, 'ICSIplus')

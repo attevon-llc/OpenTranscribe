@@ -104,6 +104,7 @@ def update_cluster_centroid(
             caller had pending, so only a caller whose pending changes are already final
             may ask for it. The cluster's score columns are then written by the caller's
             own next commit, through a fresh short transaction.
+        self: The service instance.
     """
     members: Sequence[Any] = cluster_member_rows_with_speakers(self.db, cluster.id)
     cluster_uuid = str(cluster.uuid)

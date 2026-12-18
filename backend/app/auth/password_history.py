@@ -1,5 +1,4 @@
-"""
-Password history service for FedRAMP IA-5 compliance.
+"""Password history service for FedRAMP IA-5 compliance.
 
 Provides functions to:
 - Store new passwords in history
@@ -22,8 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 def add_password_to_history(db: Session, user_id: int, password_hash: str) -> PasswordHistory:
-    """
-    Add a password hash to the user's password history.
+    """Add a password hash to the user's password history.
 
     This should be called after a successful password change or user registration.
     Old entries beyond the history count limit are automatically cleaned up.
@@ -56,8 +54,7 @@ def check_password_against_history(
     user_id: int,
     plain_password: str,
 ) -> bool:
-    """
-    Check if a password has been used recently by the user.
+    """Check if a password has been used recently by the user.
 
     Retrieves the user's password history and checks if the new password
     matches any of the stored hashes (up to ``password_history_count``), **and**
@@ -141,8 +138,7 @@ def _matches_current_password(db: Session, user_id: int, plain_password: str) ->
 
 
 def _cleanup_old_history(db: Session, user_id: int) -> int:
-    """
-    Remove password history entries beyond the configured limit.
+    """Remove password history entries beyond the configured limit.
 
     Args:
         db: Database session

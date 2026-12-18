@@ -75,11 +75,13 @@ class Recorder:
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def add(self, record: CallRecord) -> None:
+        """Append a call record; safe to call from several threads."""
         with self._lock:
             self.calls.append(record)
 
     @property
     def applied_failures(self) -> int:
+        """Number of recorded calls whose rule was not applied."""
         return sum(1 for c in self.calls if c.applied is False)
 
 

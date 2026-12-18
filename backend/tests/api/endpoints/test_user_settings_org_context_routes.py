@@ -200,7 +200,9 @@ def test_shared_listing_carries_owner_attribution(
 
     listing = client.get(f"{_BASE}/shared", headers=other_user_auth_headers)
     assert listing.status_code == status.HTTP_200_OK
-    entries = [c for c in listing.json()["shared_contexts"] if c["user_id"] == str(normal_user.id)]
+    entries = [
+        c for c in listing.json()["shared_contexts"] if c["user_uuid"] == str(normal_user.uuid)
+    ]
     assert len(entries) == 1
     assert entries[0]["context_text"] == "Corp-wide background"
     assert entries[0]["owner_name"] == normal_user.full_name
@@ -213,8 +215,8 @@ def test_shared_listing_excludes_the_callers_own_context(client, user_token_head
 
     listing = client.get(f"{_BASE}/shared", headers=user_token_headers)
     assert listing.status_code == status.HTTP_200_OK
-    owners = [c["user_id"] for c in listing.json()["shared_contexts"]]
-    assert str(normal_user.id) not in owners
+    owners = [c["user_uuid"] for c in listing.json()["shared_contexts"]]
+    assert str(normal_user.uuid) not in owners
 
 
 def test_shared_listing_skips_a_sharer_with_no_context_text(
@@ -228,8 +230,8 @@ def test_shared_listing_skips_a_sharer_with_no_context_text(
 
     listing = client.get(f"{_BASE}/shared", headers=other_user_auth_headers)
     assert listing.status_code == status.HTTP_200_OK
-    owners = [c["user_id"] for c in listing.json()["shared_contexts"]]
-    assert str(normal_user.id) not in owners
+    owners = [c["user_uuid"] for c in listing.json()["shared_contexts"]]
+    assert str(normal_user.uuid) not in owners
 
 
 def test_adopting_a_shared_context_marks_it_active_without_overwriting_own_text(
@@ -241,32 +243,36 @@ def test_adopting_a_shared_context_marks_it_active_without_overwriting_own_text(
 
     adopt = client.post(
         f"{_BASE}/use-shared",
-        json={"user_id": normal_user.id},
+        json={"user_uuid": str(normal_user.uuid)},
         headers=other_user_auth_headers,
     )
     assert adopt.status_code == status.HTTP_200_OK
-    assert adopt.json()["using_shared_from"] == str(normal_user.id)
+    assert adopt.json()["using_shared_from"] == str(normal_user.uuid)
     assert adopt.json()["context_text"] == "adopter own"
 
     listing = client.get(f"{_BASE}/shared", headers=other_user_auth_headers)
     assert listing.status_code == status.HTTP_200_OK
-    entries = [c for c in listing.json()["shared_contexts"] if c["user_id"] == str(normal_user.id)]
+    entries = [
+        c for c in listing.json()["shared_contexts"] if c["user_uuid"] == str(normal_user.uuid)
+    ]
     assert len(entries) == 1
     assert entries[0]["is_active"] is True
 
 
-def test_use_shared_with_null_user_id_stops_using_shared(
+def test_use_shared_with_null_user_uuid_stops_using_shared(
     client, user_token_headers, other_user_auth_headers, normal_user
 ):
     _share(client, user_token_headers, "Sharer text")
     adopt = client.post(
-        f"{_BASE}/use-shared", json={"user_id": normal_user.id}, headers=other_user_auth_headers
+        f"{_BASE}/use-shared",
+        json={"user_uuid": str(normal_user.uuid)},
+        headers=other_user_auth_headers,
     )
     assert adopt.status_code == status.HTTP_200_OK
-    assert adopt.json()["using_shared_from"] == str(normal_user.id)
+    assert adopt.json()["using_shared_from"] == str(normal_user.uuid)
 
     stop = client.post(
-        f"{_BASE}/use-shared", json={"user_id": None}, headers=other_user_auth_headers
+        f"{_BASE}/use-shared", json={"user_uuid": None}, headers=other_user_auth_headers
     )
     assert stop.status_code == status.HTTP_200_OK
     assert stop.json()["using_shared_from"] is None
@@ -280,10 +286,21 @@ def test_use_shared_for_a_user_who_never_shared_is_404(
     client, other_user_auth_headers, normal_user
 ):
     resp = client.post(
-        f"{_BASE}/use-shared", json={"user_id": normal_user.id}, headers=other_user_auth_headers
+        f"{_BASE}/use-shared",
+        json={"user_uuid": str(normal_user.uuid)},
+        headers=other_user_auth_headers,
     )
     assert resp.status_code == status.HTTP_404_NOT_FOUND
     assert resp.json()["detail"] == "Shared organization context not found"
+
+
+@pytest.mark.parametrize("bad", [5, "5", "not-a-uuid"])
+def test_use_shared_refuses_anything_but_a_user_uuid(client, other_user_auth_headers, bad):
+    """The wire carries the public uuid; an integer key is a 422, never a lookup."""
+    resp = client.post(
+        f"{_BASE}/use-shared", json={"user_uuid": bad}, headers=other_user_auth_headers
+    )
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
 def test_unsharing_revokes_the_adopters_pointer(
@@ -292,10 +309,12 @@ def test_unsharing_revokes_the_adopters_pointer(
     """The un-share cleanup reaches the OTHER account's row, not just the owner's."""
     _share(client, user_token_headers, "Temporarily public")
     adopt = client.post(
-        f"{_BASE}/use-shared", json={"user_id": normal_user.id}, headers=other_user_auth_headers
+        f"{_BASE}/use-shared",
+        json={"user_uuid": str(normal_user.uuid)},
+        headers=other_user_auth_headers,
     )
     assert adopt.status_code == status.HTTP_200_OK
-    assert adopt.json()["using_shared_from"] == str(normal_user.id)
+    assert adopt.json()["using_shared_from"] == str(normal_user.uuid)
 
     unshare = client.put(_BASE, json={"is_shared": False}, headers=user_token_headers)
     assert unshare.status_code == status.HTTP_200_OK

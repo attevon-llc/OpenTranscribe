@@ -222,6 +222,6 @@ def run_tool_session(
         run.leftover_step(opts),
     ]
     if not session.shared:
-        return run.execute(runner, body, teardown, out)
+        return int(run.execute(runner, body, teardown, out))
     with run.shared_overlap(opts, f'paper {leg}: shared leg on GPU {opts.gpu}'):
-        return run.execute(runner, body, teardown, out)
+        return int(run.execute(runner, body, teardown, out))

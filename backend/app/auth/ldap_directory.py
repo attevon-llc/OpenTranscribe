@@ -53,7 +53,7 @@ _CA_FILE_UNUSABLE = (
 
 
 def _escape_ldap_filter(value: str) -> str:
-    """Escape ``value`` as an RFC 4515 assertion value (``\\``, ``*``, ``(``, ``)``, NUL)."""
+    r"""Escape ``value`` as an RFC 4515 assertion value (``\\``, ``*``, ``(``, ``)``, NUL)."""
     return str(escape_filter_chars(value))
 
 

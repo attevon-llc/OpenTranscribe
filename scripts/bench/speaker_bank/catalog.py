@@ -26,6 +26,8 @@ KARPATHY_MANIFEST = CORPUS_DIR / 'parity_karpathy.json'
 
 @dataclass(frozen=True, slots=True)
 class Recording:
+    """One benchmark recording with its audio, duration and reference RTTM."""
+
     dataset: str
     recording_id: str
     split: str
@@ -37,6 +39,7 @@ class Recording:
 
     @property
     def key(self) -> str:
+        """Return the unique ``dataset:recording_id`` key."""
         return f'{self.dataset}:{self.recording_id}'
 
 
@@ -89,6 +92,7 @@ def load_catalog(
 
 
 def load_sets(path: Path = DEFAULT_SETS) -> dict[str, list[dict[str, Any]]]:
+    """Load the named recording sets, checking the schema version."""
     doc = json.loads(path.read_text(encoding='utf-8'))
     if doc.get('schema') != SETS_SCHEMA:
         raise BankError(f'{path}: schema must be {SETS_SCHEMA!r}')

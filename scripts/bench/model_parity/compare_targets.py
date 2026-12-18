@@ -30,7 +30,7 @@ from parity_common import load_json
 EMBED_MODELS = [
     'embed-minilm-l6', 'embed-minilm-l12', 'embed-multiqa-minilm', 'embed-paraphrase-multi',
     'embed-mpnet', 'embed-distilroberta', 'embed-distiluse',
-]  # fmt: skip
+]  # fmt: skip # hand-aligned literal layout
 GLINER_THRESHOLD = 0.4  # DEFAULT_REDACTION_PII_CONFIDENCE (core/redaction_defaults.py)
 NEIGHBOURS = ('queries', 'chunks', 10)
 
@@ -177,7 +177,7 @@ TARGETS: dict[str, dict[str, Any]] = {
         'rust_tool': 'OT_VAD_PARITY',
         'comparisons': [('scores', view_vad_probs, _VAD), ('exact', view_vad_regions, {})],
     },
-}  # fmt: skip
+}  # fmt: skip # hand-aligned literal layout
 
 _KINDS: dict[str, Callable[..., dict]] = {
     'scores': cmp.compare_scores,

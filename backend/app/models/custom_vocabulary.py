@@ -98,6 +98,7 @@ class CustomVocabulary(OwnerSinceMixin, Base):
         return self.user_id is None
 
     def __repr__(self) -> str:
+        """Render the term without its content, for logs."""
         return (
             f"<CustomVocabulary(term={self.term!r}, domain={self.domain}, user_id={self.user_id})>"
         )

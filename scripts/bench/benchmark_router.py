@@ -39,6 +39,7 @@ DEFAULT_DATA_DIR = Path('/mnt/nas/opentranscribe-benchmarks')
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser for the router benchmark."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--corpus', action='append', default=None, help='qmsum | synthetic')
     parser.add_argument('--manifest-root', default=str(DEFAULT_MANIFEST_ROOT))
@@ -160,6 +161,7 @@ def _synthetic_cases(manifest_root: Path, data_dir: Path):
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the router benchmark and return the process exit code."""
     args = build_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO, format='%(levelname)s %(message)s'

@@ -1,3 +1,5 @@
+"""Progress notifications published while a file is transcribed."""
+
 import logging
 
 from redis.exceptions import RedisError
@@ -8,9 +10,9 @@ from app.core.enums import FileStatus
 from app.core.enums import TranscriptionStage
 from app.db.session_utils import session_or_own
 from app.db.session_utils import session_scope
-from app.models.media import MediaFile
 from app.services.files.file_progress import clear_frame
 from app.services.files.file_progress import store_frame
+from app.services.notifications.file_notification_queries import get_media_file
 from app.services.notifications.file_ws_event import send_ws_event_for_file
 
 logger = logging.getLogger(__name__)
@@ -40,7 +42,7 @@ def get_file_metadata(file_id: int, db: Session | None = None) -> dict:
     """Get basic file metadata for notifications (on ``db`` when the caller is a request)."""
     try:
         with session_or_own(db) as session:
-            media_file = session.query(MediaFile).filter(MediaFile.id == file_id).first()
+            media_file = get_media_file(session, file_id)
             if media_file:
                 return {
                     "file_uuid": str(media_file.uuid),  # Include UUID
@@ -71,8 +73,7 @@ def send_notification_via_redis(
     duration_seconds: float | None = None,
     stage: TranscriptionStage | None = None,
 ) -> bool:
-    """
-    Send notification via Redis pub/sub from synchronous context (like Celery worker).
+    """Send notification via Redis pub/sub from synchronous context (like Celery worker).
 
     Args:
         user_id: User ID
@@ -147,8 +148,7 @@ def send_notification_with_retry(
     duration_seconds: float | None = None,
     stage: TranscriptionStage | None = None,
 ) -> bool:
-    """
-    Send notification with retry logic.
+    """Send notification with retry logic.
 
     Args:
         user_id: User ID
@@ -255,7 +255,7 @@ def send_transcript_ready_notification(user_id: int, file_id: int) -> None:
 
         if benchmark_timing.benchmark_enabled():
             with session_scope() as db:
-                mf = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+                mf = get_media_file(db, file_id)
                 active_task_id = str(mf.active_task_id) if mf and mf.active_task_id else None
             benchmark_timing.mark(active_task_id, "transcript_ready")
     except _NOTIFY_ERRORS:
@@ -308,7 +308,7 @@ def send_completion_notification(
 
         if benchmark_timing.benchmark_enabled():
             with session_scope() as db:
-                mf = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+                mf = get_media_file(db, file_id)
                 active_task_id = str(mf.active_task_id) if mf and mf.active_task_id else None
             benchmark_timing.mark(active_task_id, "completion_notified")
     except _NOTIFY_ERRORS:
@@ -336,7 +336,7 @@ def send_completion_notification(
 
         # Get updated file data for gallery
         with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+            media_file = get_media_file(db, file_id)
             if media_file:
                 # Import formatting service to include display_status
                 from app.services.files.formatting_service import FormattingService

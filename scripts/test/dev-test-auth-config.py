@@ -97,6 +97,7 @@ def _validate_key(key: str) -> str:
 
 
 def cmd_get(engine, key: str) -> int:
+    """Print a stored auth-config value, or ``UNSET`` when no row exists."""
     with engine.connect() as conn:
         row = conn.execute(
             text('SELECT config_value FROM auth_config WHERE config_key = :key'),
@@ -107,6 +108,13 @@ def cmd_get(engine, key: str) -> int:
 
 
 def cmd_set(engine, key: str, value: str) -> int:
+    """Upsert a boolean auth-config value.
+
+    Args:
+        engine: Database engine.
+        key: Setting key.
+        value: Truthy strings (true, 1, yes, on) store true; anything else false.
+    """
     category = _KEY_CATEGORY[key]
     str_value = 'true' if value.strip().lower() in ('true', '1', 'yes', 'on') else 'false'
     with engine.begin() as conn:
@@ -136,6 +144,7 @@ def cmd_set(engine, key: str, value: str) -> int:
 
 
 def cmd_restore(engine, key: str, prior_value: str) -> int:
+    """Put a setting back to its earlier value, deleting the row when it was unset."""
     if prior_value == UNSET:
         with engine.begin() as conn:
             conn.execute(text('DELETE FROM auth_config WHERE config_key = :key'), {'key': key})
@@ -145,6 +154,7 @@ def cmd_restore(engine, key: str, prior_value: str) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the parser with get, set and restore subcommands."""
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='cmd', required=True)
 
@@ -163,6 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    """Run the selected subcommand against the dev database."""
     args = build_parser().parse_args()
     key = _validate_key(args.key)
     engine = _engine()

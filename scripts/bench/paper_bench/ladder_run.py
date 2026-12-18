@@ -33,7 +33,9 @@ def datasets_of(sets: Sequence[str]) -> dict[str, list[str]]:
 
 def audio_seconds(sets: Sequence[str]) -> float:
     """Seconds of audio one leg decodes: every recording of ``sets``."""
-    return sum(e['duration_s'] for name in sets for g in plan.groups_of(name) for e in g.entries)
+    return sum(
+        float(e['duration_s']) for name in sets for g in plan.groups_of(name) for e in g.entries
+    )
 
 
 def is_done(leg: LadderLeg, docs_root: Path, sets: Mapping[str, Sequence[str]]) -> bool:
@@ -155,7 +157,7 @@ def setup_steps(leg: LadderLeg, worktree: Path) -> list[Step]:
 def run_leg(leg: LadderLeg, opts: run.Options, out: Callable[[str], None] = print) -> int:
     """Run one leg, or print its steps with ``opts.dry_run``."""
     accuracy = AccuracyLeg(leg.id, opts.sets or ACCURACY_SETS)
-    return run.run_accuracy(
+    code: int = run.run_accuracy(
         leg.id,
         accuracy,
         leg.spec,
@@ -163,3 +165,4 @@ def run_leg(leg: LadderLeg, opts: run.Options, out: Callable[[str], None] = prin
         out,
         lambda worktree: setup_steps(leg, worktree),
     )
+    return code

@@ -44,6 +44,8 @@ def _world(tmp_path: Path, hygiene: dict[str, int]) -> tuple[Path, dict[str, str
     s = repo / "scripts"
     (s / "security").mkdir()
     (s / "guards").mkdir()
+    # The licence-report criterion is proven in tooling/test_scan_stage_license_report.py.
+    (s / "security" / "check-licenses.py").write_text("raise SystemExit(0)\n")
     _exe(
         s / "security" / "security-scan.sh",
         'if [[ "$1" == list-repos ]]; then\n'

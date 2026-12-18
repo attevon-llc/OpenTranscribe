@@ -63,8 +63,7 @@ class FormattingService:
 
     @staticmethod
     def format_duration(seconds: float | None) -> str | None:
-        """
-        Format duration in seconds to MM:SS (or H:MM:SS past one hour).
+        """Format duration in seconds to MM:SS (or H:MM:SS past one hour).
 
         Args:
             seconds: Duration in seconds
@@ -79,9 +78,10 @@ class FormattingService:
 
     @staticmethod
     def format_duration_with_millis(seconds: float | None) -> str | None:
-        """
-        Format duration with milliseconds for timestamps (MM:SS.f, or H:MM:SS.f
-        past one hour — matching ``format_duration``'s hour-carrying).
+        """Format a duration with milliseconds for timestamps.
+
+        Format duration with milliseconds for timestamps (MM:SS.f, or H:MM:SS.f past one
+        hour — matching ``format_duration``'s hour-carrying).
 
         Args:
             seconds: Duration in seconds
@@ -96,8 +96,7 @@ class FormattingService:
 
     @staticmethod
     def format_upload_date(upload_time: datetime | None) -> str | None:
-        """
-        Format upload date for display.
+        """Format upload date for display.
 
         Args:
             upload_time: Upload datetime
@@ -112,8 +111,7 @@ class FormattingService:
 
     @staticmethod
     def format_status(status: FileStatus) -> str:
-        """
-        Format file status for display.
+        """Format file status for display.
 
         Args:
             status: File status enum
@@ -144,8 +142,7 @@ class FormattingService:
     def create_speaker_summary(
         speakers: list[Speaker], privacy: PrivacyView | None = None
     ) -> dict[str, Any]:
-        """
-        Create a summary of speakers for file listing.
+        """Create a summary of speakers for file listing.
 
         Args:
             speakers: List of Speaker objects
@@ -173,8 +170,7 @@ class FormattingService:
         speakers: list[Speaker] | None = None,
         privacy: PrivacyView | None = None,
     ) -> MediaFileSchema:
-        """
-        Add formatted fields to a MediaFile object.
+        """Add formatted fields to a MediaFile object.
 
         Args:
             media_file: MediaFile object
@@ -241,8 +237,7 @@ class FormattingService:
         redaction_cfg: Any = None,
         reveal_categories: set | None = None,
     ) -> TranscriptSegment:
-        """
-        Add formatted fields to a TranscriptSegment.
+        """Add formatted fields to a TranscriptSegment.
 
         Args:
             segment: TranscriptSegment object
@@ -379,8 +374,7 @@ class FormattingService:
 
     @staticmethod
     def format_speaker_name(speaker: Speaker, privacy: PrivacyView | None = None) -> str:
-        """
-        Get the best display name for a speaker.
+        """Get the best display name for a speaker.
 
         Delegates to `canonical_speaker_label` (the single home for this
         resolution) rather than the ``display_name or name or "Unknown"``
@@ -399,8 +393,7 @@ class FormattingService:
 
     @staticmethod
     def get_speaker_number(speaker_name: str) -> int:
-        """
-        Extract speaker number from SPEAKER_XX format for sorting.
+        """Extract speaker number from SPEAKER_XX format for sorting.
 
         Args:
             speaker_name: Speaker name (e.g., "SPEAKER_01")
@@ -417,8 +410,7 @@ class FormattingService:
 
     @staticmethod
     def format_file_age(upload_time: datetime | None) -> str | None:
-        """
-        Format file age for display (e.g., "2 hours ago", "3 days ago").
+        """Format file age for display (e.g., "2 hours ago", "3 days ago").
 
         Args:
             upload_time: Upload datetime
@@ -461,8 +453,7 @@ class FormattingService:
 
     @staticmethod
     def format_detailed_duration(seconds: float | None) -> str | None:
-        """
-        Format duration with hours, minutes, and seconds for detailed display.
+        """Format duration with hours, minutes, and seconds for detailed display.
 
         Args:
             seconds: Duration in seconds
@@ -489,8 +480,7 @@ class FormattingService:
 
     @staticmethod
     def format_bytes_detailed(file_size: int | None) -> str | None:
-        """
-        Enhanced file size formatting with more precision for larger files.
+        """Enhanced file size formatting with more precision for larger files.
 
         Args:
             file_size: File size in bytes
@@ -515,8 +505,7 @@ class FormattingService:
 
     @staticmethod
     def get_status_badge_class(status: str) -> str:
-        """
-        Get CSS class for status badge styling.
+        """Get CSS class for status badge styling.
 
         Args:
             status: File status string
@@ -542,8 +531,7 @@ class FormattingService:
     def format_processing_time(
         created_at: datetime | None, completed_at: datetime | None
     ) -> str | None:
-        """
-        Format the time taken to process a task.
+        """Format the time taken to process a task.
 
         Args:
             created_at: Task creation time

@@ -179,8 +179,7 @@ MAINTENANCE_LOCK_KEY = "search_index_maintenance"
 )
 @with_task_lock(MAINTENANCE_LOCK_KEY, timeout=3600)
 def search_index_maintenance_task() -> dict[str, Any]:
-    """
-    Check for completed files missing from the search index and trigger re-indexing.
+    """Check for completed files missing from the search index and trigger re-indexing.
 
     This task runs periodically via Celery Beat and on startup to ensure
     all completed transcripts are searchable. This handles:

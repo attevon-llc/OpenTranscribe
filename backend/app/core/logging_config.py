@@ -12,7 +12,8 @@ idempotent — safe to call more than once.
   structured keys.
 - In both modes a :class:`RequestIdFilter` injects ``request_id`` onto EVERY
   record (read from the audit ContextVar) so all lines — not just access
-  logs — are correlatable across the HTTP→Celery boundary.
+  logs — are correlatable across the HTTP→Celery boundary. With ``TRACING_ENABLED`` a
+  :class:`TraceIdFilter` adds ``trace_id`` beside it (``-`` outside a span).
 - :class:`PlaybackTokenPathFilter` sits on the ``uvicorn.access`` LOGGER, not the root
   handler: uvicorn logs requests through its own handler with ``propagate=False``, and a
   logger's filters run for every record logged to it whatever handler emits it (Python
@@ -24,6 +25,7 @@ import re
 
 from app.core.config import settings
 from app.core.request_context import get_request_id
+from app.core.tracing import current_trace_id
 
 #: Name of the root handler this module installs (``Handler.set_name``), so a test or a
 #: later caller can tell it from a default handler another module added.
@@ -47,7 +49,17 @@ class RequestIdFilter(logging.Filter):
     """Attach the current request id (or ``"-"``) to every log record."""
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Stamp the record with the current request id (``-`` outside a request)."""
         record.request_id = get_request_id() or "-"
+        return True
+
+
+class TraceIdFilter(logging.Filter):
+    """Attach the current trace id (or ``"-"``) so logs and traces join."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Stamp the record with the active trace id (``-`` when tracing is off)."""
+        record.trace_id = current_trace_id()
         return True
 
 
@@ -61,6 +73,7 @@ class ServiceTokenRedactionFilter(logging.Filter):
     _TOKEN = re.compile(r"otst_([0-9a-f]{32})_[A-Za-z0-9_-]+")
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Rewrite the record's message through the redaction filter."""
         message = record.getMessage()
         if "otst_" in message:
             masked = self._TOKEN.sub(r"otst_\1_[redacted]", message)
@@ -108,20 +121,25 @@ def _install_access_log_filter() -> None:
 def _build_handler() -> logging.Handler:
     """Create the root stream handler with the format selected by settings."""
     handler = logging.StreamHandler()
+    json_fmt, text_fmt = _JSON_FMT, _TEXT_FMT
+    if settings.TRACING_ENABLED:
+        json_fmt += " %(trace_id)s"
+        text_fmt = text_fmt.replace("[%(request_id)s]", "[%(request_id)s %(trace_id)s]")
     if settings.LOG_FORMAT.lower() == "json":
         from pythonjsonlogger.json import JsonFormatter
 
         handler.setFormatter(
             JsonFormatter(
-                _JSON_FMT,
+                json_fmt,
                 rename_fields={"asctime": "timestamp", "levelname": "level"},
             )
         )
     else:
-        handler.setFormatter(logging.Formatter(_TEXT_FMT))
+        handler.setFormatter(logging.Formatter(text_fmt))
     # Both branches: the text format references %(request_id)s, and the default
     # LOG_FORMAT is text, so a JSON-only filter left most deployments uncorrelated.
     handler.addFilter(RequestIdFilter())
+    handler.addFilter(TraceIdFilter())
     handler.addFilter(ServiceTokenRedactionFilter())
     return handler
 

@@ -7,6 +7,7 @@ duration matches their last segment end), and a file a legal hold freezes is nev
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 from sqlalchemy import ColumnElement
@@ -19,6 +20,16 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.transcript_segment import TranscriptSegment
 from app.services.files.file_availability import available_pred
+
+
+def stored_paths(db: Session) -> list[str | None]:
+    """The ``storage_path`` of every media file that has one."""
+    return [row[0] for row in db.query(MediaFile.storage_path).filter(MediaFile.storage_path != "")]
+
+
+def files_by_ids(db: Session, file_ids: Collection[int]) -> list[MediaFile]:
+    """The media files with these primary keys (absent ids are skipped)."""
+    return db.query(MediaFile).filter(MediaFile.id.in_(file_ids)).all()
 
 
 def user_files_with_duration(

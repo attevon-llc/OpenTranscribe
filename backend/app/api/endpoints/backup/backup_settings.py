@@ -63,6 +63,8 @@ class RecoveryCompanionResult(BaseModel):
 
 
 class BackupResultModel(BaseModel):
+    """Outcome of one backup run."""
+
     ok: bool
     status: str
     error: str | None = None
@@ -90,6 +92,8 @@ class OpenSearchSnapshotStatus(BaseModel):
 
 
 class DestinationStatus(BaseModel):
+    """Status of one backup destination."""
+
     destination: str
     exists: bool
     writable: bool
@@ -97,6 +101,8 @@ class DestinationStatus(BaseModel):
 
 
 class S3Status(BaseModel):
+    """Status of the S3 backup destination."""
+
     bucket: str
     prefix: str
     endpoint_url: str
@@ -105,6 +111,8 @@ class S3Status(BaseModel):
 
 
 class BackupSettings(BaseModel):
+    """Backup settings as stored."""
+
     enabled: bool
     schedule: str
     destination: str
@@ -129,6 +137,8 @@ class BackupSettings(BaseModel):
 
 
 class BackupSettingsUpdate(BaseModel):
+    """Partial update of the backup settings."""
+
     enabled: bool | None = None
     schedule: str | None = None
     destination: str | None = None
@@ -149,6 +159,8 @@ class BackupSettingsUpdate(BaseModel):
 
 
 class BackupStatus(BaseModel):
+    """Backup settings and the state of their last run."""
+
     enabled: bool
     schedule: str
     destination_type: str
@@ -164,18 +176,24 @@ class BackupStatus(BaseModel):
 
 
 class S3ConnectionTestResponse(BaseModel):
+    """Result of testing the S3 backup connection."""
+
     ok: bool
     error: str | None = None
     bucket: str | None = None
 
 
 class BackupRunResponse(BaseModel):
+    """Acknowledgement of a manually triggered backup run."""
+
     task_id: str
     status: str
     message: str
 
 
 class BackupFile(BaseModel):
+    """One stored backup file."""
+
     filename: str
     size_bytes: int
     created_at: str
@@ -183,6 +201,8 @@ class BackupFile(BaseModel):
 
 
 class BackupListResponse(BaseModel):
+    """The stored backup files."""
+
     backups: list[BackupFile]
     destination_status: DestinationStatus
     s3_status: S3Status | None = None
@@ -204,7 +224,7 @@ def _s3_status(cfg: dict, db: Session) -> S3Status | None:
 
 
 def _live_snapshot_status() -> OpenSearchSnapshotStatus:
-    """Live OpenSearch snapshot probe. **No DB session is held.**
+    """Live OpenSearch snapshot probe, holding no DB session.
 
     Up to three round trips against a cluster that may be unreachable, so it takes
     no ``db`` and the caller closes the request transaction before calling it: this

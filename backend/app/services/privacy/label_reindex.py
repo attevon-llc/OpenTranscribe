@@ -88,6 +88,7 @@ class ResyncScope:
     user_id: int | None = None
 
     def __post_init__(self) -> None:
+        """Reject a scope whose kind and ids do not agree."""
         if self.kind not in _KINDS:
             raise ValueError(f"unknown resync scope {self.kind!r}")
         if self.kind == "organization" and self.organization_id is None:

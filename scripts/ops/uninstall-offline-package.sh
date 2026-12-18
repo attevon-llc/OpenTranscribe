@@ -218,16 +218,24 @@ remove_volumes() {
     print_success "Docker volumes removed"
 }
 
+# The images this install runs, read from its own compose files by Compose itself, so the list
+# follows every pin and overlay instead of a hand-typed copy that drifts.
+install_images() {
+    docker compose $COMPOSE_FILES config --images 2>/dev/null | sort -u
+}
+
 remove_images() {
     print_header "Docker Images"
 
+    local images=()
+    mapfile -t images < <(install_images)
+    if [ "${#images[@]}" -eq 0 ]; then
+        print_warning "Could not read the image list from the compose files; images left in place"
+        return
+    fi
+
     echo "Would you like to remove OpenTranscribe Docker images?"
-    echo "  - davidamacey/opentranscribe-backend:latest (~4GB)"
-    echo "  - davidamacey/opentranscribe-frontend:latest (~100MB)"
-    echo "  - postgres:17.12-alpine"
-    echo "  - redis:8.2.11-alpine3.22"
-    echo "  - docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7"
-    echo "  - opensearchproject/opensearch:3.10.1"
+    printf '  - %s\n' "${images[@]}"
     echo ""
     echo "Note: Removing images will require re-loading them if you reinstall"
     echo ""
@@ -241,23 +249,19 @@ remove_images() {
 
     print_info "Removing Docker images..."
 
-    # Define images to remove (matching deploy/compose/docker-compose.offline.yml)
-    local images=(
-        "davidamacey/opentranscribe-backend:latest"
-        "davidamacey/opentranscribe-frontend:latest"
-        "davidamacey/opentranscribe-docs:latest"
-        "postgres:17.12-alpine"
-        "redis:8.2.11-alpine3.22"
-        "docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6b89efe1cb1303c10fc21d579447434ed06649ac9ec05a5e2dbf30ad7"
-        "opensearchproject/opensearch:3.10.1"
-    )
-
+    local image ref
     for image in "${images[@]}"; do
-        if docker images --format "{{.Repository}}:{{.Tag}}" | grep -q "^${image}$"; then
-            print_info "  Removing: $image"
-            docker rmi "$image" 2>/dev/null || print_warning "  Could not remove: $image"
+        # A loaded (docker load) image has no repo digest, so `name:tag@sha256:...` is looked up
+        # by its tag; a digest-only reference stays as written.
+        ref="$image"
+        case "${image##*/}" in
+            *:*@sha256:*) ref="${image%@sha256:*}" ;;
+        esac
+        if docker image inspect "$ref" >/dev/null 2>&1; then
+            print_info "  Removing: $ref"
+            docker rmi "$ref" 2>/dev/null || print_warning "  Could not remove: $ref"
         else
-            print_info "  Not found: $image (already removed)"
+            print_info "  Not found: $ref (already removed)"
         fi
     done
 

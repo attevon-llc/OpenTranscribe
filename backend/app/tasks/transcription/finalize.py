@@ -47,8 +47,7 @@ GARBAGE_PLACEHOLDER = "[background noise]"
 
 
 def clean_garbage_words(segments: list, max_word_length: int = 50) -> tuple[list, int]:
-    """
-    Clean garbage words from transcript segments.
+    """Clean garbage words from transcript segments.
 
     Garbage words are very long continuous strings (no spaces) that typically result from
     WhisperX misinterpreting background noise (fans, static, rumbling) as speech.

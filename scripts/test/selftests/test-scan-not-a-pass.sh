@@ -633,7 +633,7 @@ scan_run() {
         set +u
         rm -rf "$SCAN_OUT" && mkdir -p "$SCAN_OUT"
         cd "$REPO_ROOT" || exit 99
-        export OUTPUT_DIR="$SCAN_OUT" FAIL_ON_CRITICAL=true
+        export OUTPUT_DIR="$SCAN_OUT" FAIL_ON_FIXABLE_HIGH=true
         "$fn" >"$TMP_ROOT/scan-case.out" 2>&1
     )
 }
@@ -644,10 +644,10 @@ expect_rc() {
 
 trivy_report() { # severity count -> a minimal trivy report with N vulnerabilities of that severity
     jq -n --arg sev "$1" --argjson n "$2" \
-        '{SchemaVersion: 2, ArtifactName: "img", Results: [{Vulnerabilities: [range($n) | {Severity: $sev}]}]}'
+        '{SchemaVersion: 2, ArtifactName: "img", Results: [{Vulnerabilities: [range($n) | {Severity: $sev, FixedVersion: "1.2.3"}]}]}'
 }
 grype_report() {
-    jq -n --arg sev "$1" --argjson n "$2" '{matches: [range($n) | {vulnerability: {severity: $sev}}]}'
+    jq -n --arg sev "$1" --argjson n "$2" '{matches: [range($n) | {vulnerability: {severity: $sev, fix: {state: "fixed"}}}]}'
 }
 
 # MUST-FIRE: trivy fails and a stale CLEAN report from an earlier run is on disk.

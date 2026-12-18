@@ -49,7 +49,7 @@ Environment Variables:
                               start without them (DRY_RUN, BUILD_MODE=local and dev-<sha> tags need
                               none); see docs-site/docs/developer-guide/releasing.md
     FAIL_ON_SECURITY_ISSUES   Fail build if security issues found (default: false)
-    FAIL_ON_CRITICAL          Fail scan if CRITICAL vulnerabilities found (default: false)
+    FAIL_ON_FIXABLE_HIGH          Fail scan if HIGH or CRITICAL vulnerabilities with a published fix are found (default: false)
 
 Examples:
     $0              # Build and push both images with security scanning
@@ -77,7 +77,7 @@ Examples:
     SKIP_SECURITY_SCAN=true $0 all
 
     # Fail build if security issues found (recommended for CI)
-    FAIL_ON_SECURITY_ISSUES=true FAIL_ON_CRITICAL=true $0 all
+    FAIL_ON_SECURITY_ISSUES=true FAIL_ON_FIXABLE_HIGH=true $0 all
 
 Versioning:
     The script supports semantic versioning via VERSION file or environment variable:

@@ -2,22 +2,22 @@
 
 
 def print_header(text):
-    """Print formatted header"""
+    """Print formatted header."""
     print(f'\n{"=" * 60}')
     print(f'  {text}')
     print(f'{"=" * 60}\n')
 
 
 def print_info(text):
-    """Print info message"""
+    """Print info message."""
     print(f'ℹ️  {text}')
 
 
 def print_success(text):
-    """Print success message"""
+    """Print success message."""
     print(f'✅ {text}')
 
 
 def print_error(text):
-    """Print error message"""
+    """Print error message."""
     print(f'❌ {text}')

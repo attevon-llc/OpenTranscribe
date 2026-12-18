@@ -44,7 +44,7 @@ import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 #: Wait before a refused job is offered again when the engine named no delay (the app's
 #: ``DEFAULT_RETRY_AFTER_S``, backend/app/engine_client/errors.py).
@@ -147,7 +147,9 @@ def _request(
         model=model,
         allow_reroute=reroute,
     )
-    return build_job_request(inputs, secret='baseline3', engine_features=features)
+    return build_job_request(
+        inputs, secret=os.environ.get('OT_BASELINE3_SECRET', 'baseline3'), engine_features=features
+    )
 
 
 def admitted[T](
@@ -157,7 +159,7 @@ def admitted[T](
     give_up_s: float = BUSY_GIVE_UP_S,
     sleep: Callable[[float], None] = time.sleep,
     now: Callable[[], float] = time.monotonic,
-    jitter: Callable[[float], float] = lambda wait: random.uniform(0.0, 0.2 * wait),
+    jitter: Callable[[float], float] = lambda wait: random.SystemRandom().uniform(0.0, 0.2 * wait),
 ) -> T:
     """Call ``attempt`` until the engine admits it.
 
@@ -447,7 +449,7 @@ def _score(path: Path, rid: str | None, key: str) -> float | None:
         return None
     doc = json.loads(path.read_text())
     block = doc['aggregate'] if rid is None else doc['recordings'].get(rid, {})
-    return block.get(key, {}).get('value')
+    return cast(float | None, block.get(key, {}).get('value'))
 
 
 def cmd_table(a: argparse.Namespace) -> int:
@@ -506,7 +508,9 @@ def cmd_table(a: argparse.Namespace) -> int:
 
 
 def _load_timing(out: Path, rid: str) -> dict[str, float]:
-    return json.loads((out / 'identity.json').read_text()).get(f'{rid}:stage_s', {})
+    return cast(
+        dict[str, float], json.loads((out / 'identity.json').read_text()).get(f'{rid}:stage_s', {})
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

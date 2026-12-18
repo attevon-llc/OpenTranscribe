@@ -143,6 +143,7 @@ def read_receipts(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_superuser),
 ) -> list[ErasureReceiptResponse]:
+    """Return the caller's erasure receipts."""
     entry = read_queries.get_ledger_entry(db, ledger_uuid)
     if entry is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_NOT_FOUND)
@@ -163,6 +164,7 @@ def read_org_receipts(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> list[ErasureReceiptResponse]:
+    """Return the organization's erasure receipts (org admin)."""
     org_id = org_id_of(ctx)
     entry = read_queries.get_org_ledger_entry(db, ledger_uuid, org_id)
     if entry is None:
@@ -247,8 +249,11 @@ def write_ignored_indices(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_superuser),
 ) -> IgnoredIndices:
-    """Replace the allow-list. Names only; without an entry an unclassified index keeps every
-    erasure receipt ``unverified``. Audited with the count, not the names."""
+    """Replace the allow-list.
+
+    Names only; without an entry an unclassified index keeps every erasure receipt
+    ``unverified``. Audited with the count, not the names.
+    """
     from app.services.system.system_settings_service import set_setting
 
     names = sorted({n.strip() for n in body.names if n.strip()})

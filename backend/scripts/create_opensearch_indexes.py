@@ -17,6 +17,7 @@ from app.services.search.index_admin import ensure_chunks_index_exists
 
 
 def main() -> int:
+    """Create the OpenSearch indices; return the exit code."""
     # ensure_indices_exist() logs and swallows its own failures (it must never take startup
     # down), so the chunk index's boolean result is the only status this script can report.
     ensure_indices_exist()

@@ -21,6 +21,7 @@ import statistics
 import sys
 import time
 from pathlib import Path
+from typing import cast
 
 REPO = Path(__file__).resolve().parents[3]
 SAMPLE_RATE = 16000
@@ -228,7 +229,7 @@ def main() -> int:
     p.add_argument('--leg', action='append', required=True, help='NAME=SEGMENTS.json')
     p.set_defaults(fn=cmd_score)
     a = ap.parse_args()
-    return a.fn(a)
+    return cast(int, a.fn(a))
 
 
 if __name__ == '__main__':

@@ -13,6 +13,7 @@ import re
 import shutil
 import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
 import urllib3.exceptions
@@ -105,11 +106,10 @@ def stage_engine_shared_volume_wav(file_uuid: str, task_id: str, temp_audio_path
         # transcription-temp volume would be recreated container-local here, silently
         # degrading every job to the MinIO path (issue #661 E2 upgrade case).
         shared_vol = resolve_engine_shared_volume_path()
-        os.makedirs(shared_vol, exist_ok=True)
+        Path(shared_vol).mkdir(parents=True, exist_ok=True)
         safe_task_id = re.sub(r"[^a-zA-Z0-9\-]", "_", task_id)
-        wav_dest = os.path.join(shared_vol, f"{safe_task_id}.wav")
-        if os.path.exists(wav_dest):
-            os.unlink(wav_dest)
+        wav_dest = str(Path(shared_vol) / f"{safe_task_id}.wav")
+        Path(wav_dest).unlink(missing_ok=True)
 
         scratch_src = scratch_volume.scratch_audio_path(file_uuid)
         if scratch_volume.is_scratch_available() and scratch_src.exists():
@@ -124,7 +124,9 @@ def stage_engine_shared_volume_wav(file_uuid: str, task_id: str, temp_audio_path
             # container-local temp WAV.
             shutil.copy2(temp_audio_path, wav_dest)
 
-        logger.info("Engine shared-volume WAV: %s (%d bytes)", wav_dest, os.path.getsize(wav_dest))
+        logger.info(
+            "Engine shared-volume WAV: %s (%d bytes)", wav_dest, Path(wav_dest).stat().st_size
+        )
         return wav_dest
     except OSError:  # includes shutil.Error
         logger.warning("Shared-volume WAV write failed, GPU task will use MinIO", exc_info=True)
@@ -228,7 +230,7 @@ def _run_preprocess(
         # never runs for the engine, which returns the peaks with the result.
         decode_here = engine_route is None or not engine_decodes_media()
         with tempfile.TemporaryDirectory() as temp_dir:
-            temp_audio_path = os.path.join(temp_dir, "audio.wav")
+            temp_audio_path = str(Path(temp_dir) / "audio.wav")
 
             probed = _preprocess_media(
                 storage_path,
@@ -256,7 +258,7 @@ def _run_preprocess(
                     "Staging audio for transcription",
                     stage=TranscriptionStage.PREPARE,
                 )
-                audio_size_mb = os.path.getsize(temp_audio_path) / (1024 * 1024)
+                audio_size_mb = Path(temp_audio_path).stat().st_size / (1024 * 1024)
                 with benchmark_timing.stage(task_id, "temp_upload"):
                     audio_temp_path = upload_temp_audio(file_uuid, temp_audio_path)
 

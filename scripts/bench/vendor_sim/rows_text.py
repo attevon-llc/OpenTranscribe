@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from parity import asr_metrics, report
 from parity.diar_metrics import resolve_rttm
@@ -60,8 +60,11 @@ def _inventory_counts(
     box = region.effective_region(ref.scored_region, mine.duration_s)
 
     def tokens(words: Any) -> list[Any]:
-        return region.crop_tokens(
-            normalize.tokenize((w.w, w.start, w.end, w.speaker) for w in words), box
+        return cast(
+            list[Any],
+            region.crop_tokens(
+                normalize.tokenize((w.w, w.start, w.end, w.speaker) for w in words), box
+            ),
         )
 
     ref_t, mine_t, pipe_t = tokens(ref.words), tokens(mine.words), tokens(pipeline.words)
@@ -93,7 +96,7 @@ def _inventory_counts(
 def row_e6(
     pairs: Mapping[str, tuple[Reference, Hypothesis]], mode: str, cues_dir: Path | None,
     pipeline: Mapping[str, Hypothesis] | None,
-) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:  # fmt: skip
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:  # fmt: skip # hand-wrapped signature
     """E-6: WSER and cpWER of the vendor transcript assigned to our turns (WER is 0 by construction).
 
     With ``pipeline`` (our own pipeline's hypotheses of the same recordings) also the like-for-like
@@ -137,7 +140,7 @@ def row_e6(
 
 def row_e5(
     timelines: Mapping[str, Timeline], pairs: Mapping[str, tuple[Reference, Hypothesis]], rttm_root: Path
-) -> dict[str, Any]:  # fmt: skip
+) -> dict[str, Any]:  # fmt: skip # hand-wrapped signature
     """E-5: hybrid DER minus full-diarization DER inside the flagged participants' region."""
     hybrid_sum: dict[str, float] = {}
     full_sum: dict[str, float] = {}

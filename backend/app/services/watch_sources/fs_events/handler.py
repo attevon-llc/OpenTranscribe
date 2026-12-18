@@ -13,10 +13,10 @@ hand everything else to the debouncing dispatcher.
 from __future__ import annotations
 
 import logging
-import os
 import threading
 from collections.abc import Callable
 from collections.abc import Sequence
+from pathlib import Path
 
 from app.services.watch_sources.fs_events.detection import PROBE_PREFIX
 
@@ -49,6 +49,7 @@ class WatchEventHandler:
         extensions: Sequence[str] | None,
         on_event: Callable[[int], None],
     ) -> None:
+        """Watch ``source_id`` for files with one of ``extensions`` (all when None) and call ``on_event``."""
         self.source_id = int(source_id)
         self._extensions = tuple(extensions) if extensions else None
         self._on_event = on_event
@@ -63,6 +64,7 @@ class WatchEventHandler:
         return self._probe_event
 
     def disarm_probe(self) -> None:
+        """Stop expecting the probe file."""
         self._probe_name = None
 
     # ----- watchdog entry point ------------------------------------------ #
@@ -82,7 +84,7 @@ class WatchEventHandler:
         # The probe check comes first: probe files are dot-prefixed and would
         # otherwise be filtered out before they could confirm delivery.
         probe = self._probe_name
-        if probe and any(os.path.basename(p) == probe for p in paths if p):
+        if probe and any(Path(p).name == probe for p in paths if p):
             self._probe_event.set()
             return
 
@@ -92,7 +94,7 @@ class WatchEventHandler:
             return
         # For a rename, only the destination name matters.
         candidate = next((p for p in reversed(paths) if p), "")
-        if not candidate or not self.is_interesting(os.path.basename(candidate)):
+        if not candidate or not self.is_interesting(Path(candidate).name):
             return
         self._on_event(self.source_id)
 

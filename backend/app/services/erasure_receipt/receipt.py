@@ -53,6 +53,8 @@ RETAINED_REASONS: dict[str, str] = {
 
 @dataclass
 class ReceiptData:
+    """The facts an erasure receipt attests to."""
+
     outcome: str
     deleted: dict[str, int] = field(default_factory=dict)
     de_attributed: dict[str, int] = field(default_factory=dict)
@@ -63,6 +65,7 @@ class ReceiptData:
     inventory_version: int = INVENTORY_VERSION
 
     def maps(self) -> dict[str, dict[str, int]]:
+        """Return the per-store counts as a mapping."""
         return {
             "deleted": self.deleted,
             "de_attributed": self.de_attributed,
@@ -74,6 +77,7 @@ class ReceiptData:
 
     @property
     def residual_total(self) -> int:
+        """Return the total of residual items across all stores."""
         return sum(self.residual.values())
 
     def digest(self) -> str:
@@ -129,8 +133,11 @@ def build_receipt(
 def persist_receipt(
     db: Session, entry: ErasureLedgerEntry, data: ReceiptData, phase: str
 ) -> ErasureReceipt | None:
-    """Insert one receipt row and append a numeric line to the journal. Never raises: the
-    erasure already happened, and a receipt that cannot be stored must not undo that."""
+    """Insert one receipt row and append a numeric line to the journal.
+
+    Never raises: the erasure already happened, and a receipt that cannot be stored must not
+    undo that.
+    """
     from app.models.erasure import ErasureReceipt
     from app.services.privacy import ledger_journal
 

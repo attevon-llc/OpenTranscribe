@@ -54,6 +54,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.db.session_utils import session_or_own
 from app.models.media import MediaFile
+from app.services.files import file_availability_queries as q
 from app.services.search.availability_field import AVAILABLE
 from app.services.search.availability_field import QUARANTINED
 from app.services.search.availability_field import TRASHED
@@ -192,11 +193,7 @@ def unavailable_among(
     ids = {file_uuid for file_uuid in file_uuids if file_uuid}
     if not ids:
         return set()
-    rows = (
-        db.query(MediaFile.uuid)
-        .filter(MediaFile.uuid.in_(ids), unavailable_pred(include_quarantined=include_quarantined))
-        .all()
-    )
+    rows = q.unavailable_uuids(db, ids, unavailable_pred(include_quarantined=include_quarantined))
     return {str(row[0]) for row in rows}
 
 
@@ -210,8 +207,11 @@ def _index_value(deleted_at: Any, quarantined: bool) -> str:
 
 
 def index_availability(file: MediaFile) -> str:
-    """The ``availability`` value a document of ``file`` must carry: trashed, quarantined or
-    available, in that precedence."""
+    """Return the ``availability`` value a document of ``file`` must carry.
+
+    The ``availability`` value a document of ``file`` must carry: trashed, quarantined or
+    available, in that precedence.
+    """
     return _index_value(
         getattr(file, "deleted_at", None), bool(getattr(file, "is_quarantined", False))
     )
@@ -226,11 +226,7 @@ def index_availability_by_id(db: Session, file_ids: Iterable[int]) -> dict[int, 
     ids = sorted({int(i) for i in file_ids if i is not None})
     if not ids:
         return {}
-    rows = (
-        db.query(MediaFile.id, MediaFile.deleted_at, MediaFile.is_quarantined)
-        .filter(MediaFile.id.in_(ids))
-        .all()
-    )
+    rows = q.states_by_ids(db, ids)
     return {int(row[0]): _index_value(row[1], bool(row[2])) for row in rows}
 
 
@@ -240,12 +236,7 @@ def unavailable_file_states(db: Session) -> dict[int, str]:
     The set the reconcile stamps. One indexed query; quarantine is rare and the trash is
     bounded by its retention window.
     """
-    rows = (
-        db.query(MediaFile.id, MediaFile.deleted_at, MediaFile.is_quarantined)
-        .filter(unavailable_pred())
-        .order_by(MediaFile.id)
-        .all()
-    )
+    rows = q.unavailable_states(db, unavailable_pred())
     return {int(row[0]): _index_value(row[1], bool(row[2])) for row in rows}
 
 
@@ -286,11 +277,7 @@ def is_notification_suppressed(
     """
     try:
         with session_or_own(db) as session:
-            row = (
-                session.query(MediaFile.deleted_at, MediaFile.is_quarantined)
-                .filter(MediaFile.id == file_id)
-                .first()
-            )
+            row = q.state_by_id(session, file_id)
             if row is None:
                 return False
             if row[0] is None and not row[1]:
@@ -323,11 +310,7 @@ def is_notification_suppressed_for_uuid(
             return True
 
         with session_or_own(db) as session:
-            row = (
-                session.query(MediaFile.deleted_at, MediaFile.is_quarantined)
-                .filter(MediaFile.uuid == normalized)
-                .first()
-            )
+            row = q.state_by_uuid(session, normalized)
             if row is None:
                 return True
             if row[0] is None and not row[1]:
@@ -372,11 +355,7 @@ def filter_suppressed_file_uuids(
             return []
 
         with session_or_own(db) as session:
-            rows = (
-                session.query(MediaFile.uuid, MediaFile.deleted_at, MediaFile.is_quarantined)
-                .filter(MediaFile.uuid.in_(parsed.values()))
-                .all()
-            )
+            rows = q.states_by_uuids(session, list(parsed.values()))
             state_by_key = {str(row[0]): (row[1], bool(row[2])) for row in rows}
             recipient_is_admin = is_review_admin(session, recipient_user_id)
 

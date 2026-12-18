@@ -70,6 +70,7 @@ class MoveRefusedError(ValueError):
     """A request was refused (HTTP 409). ``reason`` is a ``MoveRefusalReason``."""
 
     def __init__(self, reason: str) -> None:
+        """Carry the refusal ``reason`` (a key of ``REFUSAL_TEXT``)."""
         super().__init__(REFUSAL_TEXT[reason])
         self.reason = reason
 
@@ -90,8 +91,10 @@ def _personal_catalog_model(db: Session) -> str:
 
 
 def allowed_models(db: Session, organization_id: int | None) -> list[str]:
-    """The catalog models this tenant's admin may pick (everything served for the personal scope,
-    which only a platform admin changes)."""
+    """Return the catalog models this tenant's admin may pick.
+
+    Everything served, for the personal scope, which only a platform admin changes.
+    """
     if organization_id is None:
         return list(OPENSEARCH_EMBEDDING_MODELS)
     return space_registry.effective_allow_list(
@@ -253,6 +256,7 @@ def claim_rollback(
 
 
 def space_ref(space: Any) -> SpaceRef:
+    """Describe a space row as the plain ``SpaceRef`` the API returns."""
     return SpaceRef(
         uuid=space.uuid,
         space_key=space.space_key,

@@ -6,7 +6,6 @@ import uuid
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import Response
-from fastapi import status
 from kombu.exceptions import KombuError
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
@@ -16,10 +15,8 @@ from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.speakers import speakers_history
 from app.api.endpoints.speakers import speakers_merge
 from app.api.endpoints.speakers import speakers_occurrences
-from app.api.endpoints.speakers import speakers_suggestions
 from app.api.endpoints.speakers.speakers_list import list_speakers
 from app.api.hold_refusal import refuse_if_frozen
-from app.api.hold_refusal import refuse_reprocess_if_held
 from app.db.base import get_db
 from app.models.speaker import Speaker
 from app.models.user import User
@@ -27,12 +24,8 @@ from app.schemas.speaker import Speaker as SpeakerSchema
 from app.schemas.speaker import SpeakerUpdate
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import require_speaker_access
-from app.services.holds.hold_guard import DESTROY_DERIVED_REFUSAL
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.privacy.redact_view import redact_speaker_rows
-from app.services.speakers.speaker_cleanup import capture_speaker_impact
-from app.services.speakers.speaker_cleanup import raise_if_incomplete
-from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
 from app.services.speakers.speaker_status_service import SpeakerStatusService
 from app.services.speakers.speakers_profile_workflow import _get_media_file_uuid
@@ -70,9 +63,7 @@ def create_speaker(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Speaker:
-    """
-    Create a new speaker for a specific media file
-    """
+    """Create a new speaker for a specific media file."""
     from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 
     # Get media file by UUID and verify permission (tenant-gated via ctx.org_id)
@@ -158,7 +149,6 @@ router.get(
 # in definition order: static routes first, then nested parameterized routes, then the
 # single-param catch-alls (get/update/delete below). Do not reorder.
 router.include_router(speakers_occurrences.router)
-router.include_router(speakers_suggestions.router)
 router.include_router(speakers_merge.router)
 router.include_router(speakers_history.router)
 
@@ -173,9 +163,7 @@ def get_speaker(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Speaker:
-    """
-    Get details of a specific speaker with computed status
-    """
+    """Get details of a specific speaker with computed status."""
     # Tenant, quarantine and file-level access (own or shared via collection).
     speaker = require_speaker_access(
         db, speaker_uuid, current_user, organization_id=ctx.org_id, bypass=ctx.bypass
@@ -311,8 +299,7 @@ def update_speaker(
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Speaker:
-    """
-    Update a speaker's information including display name and verification status.
+    """Update a speaker's information including display name and verification status.
 
     This endpoint returns immediately after saving to PostgreSQL. Heavy processing
     (profile embeddings, OpenSearch updates, cross-media matching) happens in a
@@ -437,56 +424,3 @@ def update_speaker(
     _set_no_cache_headers(response)
 
     return speaker
-
-
-@router.delete("/{speaker_uuid}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_speaker(
-    speaker_uuid: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-) -> None:
-    """Delete one speaker row from a media file's diarization result.
-
-    Consumed by the file-detail speaker panel. Authorization is broader than
-    ownership: the owner or an admin always passes, and a non-owner needs
-    ``editor`` on the underlying media file via ``PermissionService`` — a ``viewer``
-    on a shared file gets 403, since deleting a speaker rewrites the transcript's
-    attribution for everyone the file is shared with.
-
-    This removes the per-file speaker, not the cross-media ``SpeakerProfile`` it may
-    be assigned to; the profile and its other occurrences survive. After the row
-    delete commits, ``speaker_cleanup`` removes every copy of the voice (issue #1214):
-    the speaker's voiceprint from every speaker index (verified), its clusters'
-    centroids rebuilt from the remaining members (an emptied cluster is deleted with
-    its centroid), its profile's embedding rebuilt from the remaining members, and the
-    file re-indexed so no index plane still names the speaker. An aggregate that can be
-    neither rebuilt nor erased answers 503 with a fixed message — the delete itself has
-    committed — and is logged at ERROR for repair.
-    """
-    speaker = require_speaker_access(
-        db,
-        speaker_uuid,
-        current_user,
-        organization_id=ctx.org_id,
-        min_permission="editor",
-        forbidden_detail="Requires editor permission",
-        bypass=ctx.bypass,
-    )
-
-    # Deleting the speaker removes every copy of its voice; a hold exists to keep exactly that.
-    refuse_reprocess_if_held(
-        db,
-        int(speaker.media_file_id),
-        actor=current_user,
-        action="speaker_delete",
-        message=DESTROY_DERIVED_REFUSAL,
-    )
-
-    # Read before the delete: the CASCADE forgets which clusters averaged this voice.
-    impact = capture_speaker_impact(db, [int(speaker.id)], removed=True, reindex=True)
-
-    db.delete(speaker)
-    db.commit()
-
-    raise_if_incomplete(reconcile_speaker_impact(db, impact))

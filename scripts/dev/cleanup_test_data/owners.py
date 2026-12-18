@@ -17,8 +17,10 @@ from cleanup_test_data.settings import _load_cleanup_users_module
 
 
 def owner_patterns(users_module: ModuleType, *, include_tier_b: bool) -> list[str]:
-    """Registered test-user email patterns whose accounts may be deleted: Tier A always,
-    the review tier only under the full ``--execute``."""
+    """Return the registered test-user email patterns whose accounts may be deleted.
+
+    Tier A always; the review tier only under the full ``--execute``.
+    """
     return list(
         users_module.ORPHAN_PATTERNS if include_tier_b else users_module.ORPHAN_PATTERNS_UNAMBIGUOUS
     )
@@ -35,17 +37,16 @@ def find_deletable_test_owners(conn: Any, cutoff: int, patterns: list[str]) -> d
     if not patterns:
         return {}
     users_module = _load_cleanup_users_module()
-    where = ' OR '.join(f"u.email LIKE '{p}' ESCAPE '\\'" for p in patterns)
     rows = conn.execute(
         text(
-            f"""
+            """
             SELECT u.uuid, u.email
             FROM "user" u
-            WHERE ({where})
+            WHERE u.email LIKE ANY(:patterns)
               AND u.created_at < to_timestamp(:cutoff)
             """
         ),
-        {'cutoff': cutoff},
+        {'patterns': patterns, 'cutoff': cutoff},
     ).fetchall()
     return {
         row.email: str(row.uuid)

@@ -51,8 +51,7 @@ def _display_name(pki_data: PKIUserData, email: str) -> str:
 
 
 def _create_pki_user(db: Session, pki_data: PKIUserData) -> User:
-    """
-    Create a new user from PKI certificate data.
+    """Create a new user from PKI certificate data.
 
     Args:
         db: Database session
@@ -179,8 +178,7 @@ def _apply_certificate_metadata(user: User, pki_data: PKIUserData) -> None:
 
 
 def _update_pki_user(db: Session, user: User, pki_data: PKIUserData) -> User:
-    """
-    Update an existing user's PKI data and certificate metadata.
+    """Update an existing user's PKI data and certificate metadata.
 
     Args:
         db: Session the account lives in.
@@ -227,8 +225,7 @@ def _update_pki_user(db: Session, user: User, pki_data: PKIUserData) -> User:
 
 
 def _convert_local_user_to_pki(db: Session, user: User, pki_data: PKIUserData) -> User:
-    """
-    Convert an existing local user to PKI authentication.
+    """Convert an existing local user to PKI authentication.
 
     This is called when a user with auth_type='local' authenticates
     via PKI certificate. The user is converted to PKI auth, which means:
@@ -275,8 +272,7 @@ def _convert_local_user_to_pki(db: Session, user: User, pki_data: PKIUserData) -
 
 
 def sync_pki_user_to_db(db: Session, pki_data: PKIUserData) -> User:
-    """
-    Create or update a user in the database from PKI certificate data.
+    """Create or update a user in the database from PKI certificate data.
 
     Handles:
     - Creating new users on first PKI login

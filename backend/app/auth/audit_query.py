@@ -101,9 +101,11 @@ def query_audit_logs(
     endpoints so the query logic lives in exactly one place.
 
     Args:
-        start_date / end_date: timestamp range filters.
-        event_type / user_id / outcome: equality filters. ``user_id`` filters on
-            the ACTOR.
+        start_date: Lower bound of the timestamp range filter.
+        end_date: Upper bound of the timestamp range filter.
+        event_type: Equality filter on the event type.
+        user_id: Equality filter on the ACTOR.
+        outcome: Equality filter on the event outcome.
         target_user_id: equality filter on the ERASED/AFFECTED SUBJECT (issue
             #443/#828) — a distinct field from ``user_id``, added once every
             administrative emitter agreed on which field means what. "Everything
@@ -111,9 +113,10 @@ def query_audit_logs(
             did" is ``user_id``. Applied the same way as ``user_id`` — an
             additional ``must`` clause — so it can only NARROW whatever
             ``scope_user_ids``/``scope_org_id`` already admit, never widen it.
-        resource_type / resource_uuid: equality filters on the typed resource fields (issue
-            #1277): "everything that happened to this file". Like ``target_user_id`` they only
-            NARROW the scope, never widen it.
+        resource_type: Equality filter on the typed resource kind (issue #1277). Like
+            ``target_user_id`` it only NARROWS the scope, never widens it.
+        resource_uuid: Equality filter on the typed resource id (issue #1277): "everything that
+            happened to this file". It only NARROWS the scope, never widens it.
         scope_user_ids: when provided (without ``scope_org_id``), restrict
             results to events whose ``user_id`` is in this set. An **empty**
             list returns no results (a removed/empty org sees nothing) rather
@@ -125,7 +128,8 @@ def query_audit_logs(
             ``scope_user_ids`` — see :func:`build_org_scope_clause` for the
             legacy-window semantics. Events stamped with another org are never
             returned.
-        limit / offset: pagination.
+        limit: Maximum number of log entries returned.
+        offset: Number of matching entries skipped before the page starts.
         index_pattern: the indices to read. Only an integration test changes it, to read a
             throwaway index instead of the deployment's own audit history.
 

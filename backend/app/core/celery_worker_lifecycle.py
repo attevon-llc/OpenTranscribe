@@ -12,6 +12,10 @@ import logging
 import os
 
 from app.core.env import env_bool
+from app.core.tracing import setup_tracing
+from app.core.tracing import shutdown_tracing
+
+TRACING_SERVICE_NAME = "opentranscribe-worker"
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +27,9 @@ def connect_signals() -> None:
     signals.beat_init.connect(start_watch_source_fs_events)
     signals.worker_process_init.connect(init_worker_process)
     signals.worker_init.connect(verify_database_role)
+    signals.worker_init.connect(init_pool_tracing)
+    signals.worker_process_shutdown.connect(flush_tracing)
+    signals.worker_shutdown.connect(flush_tracing)
     signals.worker_ready.connect(preload_models)
 
 
@@ -32,7 +39,7 @@ def connect_signals() -> None:
 # gives exactly one observer set per deployment. It never raises: any failure
 # logs and leaves the every-minute `watch_source.scan_all` poll as the sole
 # mechanism, which is the pre-#294 behaviour.
-def start_watch_source_fs_events(**kwargs):
+def start_watch_source_fs_events(**kwargs: object) -> None:
     """Start the watchdog-based watch-source observer inside celery-beat."""
     try:
         from app.services.watch_sources.fs_events import start_supervisor
@@ -43,7 +50,7 @@ def start_watch_source_fs_events(**kwargs):
 
 
 # Signal handlers for proper database connection management
-def init_worker_process(**kwargs):
+def init_worker_process(**kwargs: object) -> None:
     """Initialize a forked prefork child: publish the HF token, drop inherited DB sockets.
 
     ⚠️ **Everything in this function runs against a hard kill timer** (issue #631).
@@ -75,12 +82,33 @@ def init_worker_process(**kwargs):
     # SQLAlchemy docs, "Using Connection Pools with Multiprocessing or os.fork()".
     engine.dispose(close=False)
 
+    # The batch processor's thread must start after the fork (OpenTelemetry Celery docs).
+    setup_tracing(TRACING_SERVICE_NAME)
+
     logger.info(
         "Celery fork init finished (pid=%s, elapsed=%.3fs)", pid, time.monotonic() - started
     )
 
 
-def verify_database_role(**kwargs):
+def init_pool_tracing(sender: object = None, **kwargs: object) -> None:
+    """Set tracing up in a worker whose pool never forks (``threads``, ``solo``).
+
+    ``worker_process_init`` fires only in prefork children, so the gpu, redaction and
+    gpu-scale workers (``--pool=threads``) would never trace. A prefork main process must
+    not do it here: its exporter thread would not survive the fork. At ``worker_init`` the
+    sender's ``pool_cls`` is still the name the operator passed.
+    """
+    pool = str(getattr(sender, "pool_cls", ""))
+    if "thread" in pool or "solo" in pool:
+        setup_tracing(TRACING_SERVICE_NAME)
+
+
+def flush_tracing(**kwargs: object) -> None:
+    """Flush the batch processor before a worker (or a prefork child) exits."""
+    shutdown_tracing()
+
+
+def verify_database_role(**kwargs: object) -> None:
     """Refuse to start a worker whose database role defeats the requested role split.
 
     Runs once in the main process (``worker_init``), not in the forked children, so it is
@@ -99,7 +127,7 @@ def verify_database_role(**kwargs):
         engine.dispose()
 
 
-def preload_models(**kwargs):
+def preload_models(**kwargs: object) -> None:
     """Preload AI models at worker startup.
 
     ⚠️ This runs on ``worker_ready``, in the **MainProcess main thread** — the thread that

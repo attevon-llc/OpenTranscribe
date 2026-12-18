@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import statistics
-from typing import Any
+from typing import Any, cast
 
 from parity.schema import SCORE_SCHEMA
 
@@ -47,6 +47,7 @@ def percentile(values: list[float], pct: int) -> float | None:
 
 
 def median(values: list[float]) -> float | None:
+    """Return the median of ``values``, or ``None`` when empty."""
     return statistics.median(values) if values else None
 
 
@@ -69,19 +70,23 @@ def score_document(
     options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """``options`` records a non-default scorer choice (``ref_turns``, ``normalizer``); omitted otherwise."""
-    return _rounded(
-        {
-            **({'options': options} if options else {}),
-            'schema': SCORE_SCHEMA,
-            'kind': kind,
-            'system': system,
-            'n_recordings': len(recordings),
-            'aggregate': aggregate,
-            'recordings': recordings,
-            'regions': regions,
-        }
+    return cast(
+        dict[str, Any],
+        _rounded(
+            {
+                **({'options': options} if options else {}),
+                'schema': SCORE_SCHEMA,
+                'kind': kind,
+                'system': system,
+                'n_recordings': len(recordings),
+                'aggregate': aggregate,
+                'recordings': recordings,
+                'regions': regions,
+            }
+        ),
     )
 
 
 def dumps(doc: dict[str, Any]) -> str:
+    """Serialise a report document as stable, sorted, indented JSON with a trailing newline."""
     return json.dumps(doc, sort_keys=True, indent=2, ensure_ascii=False) + '\n'

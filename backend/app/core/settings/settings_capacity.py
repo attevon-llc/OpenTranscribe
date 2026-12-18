@@ -13,6 +13,8 @@ from pydantic_settings import BaseSettings
 
 
 class CapacitySettings(BaseSettings):
+    """Database pool sizes and related capacity limits."""
+
     # SQLAlchemy connection pool for the FastAPI backend. Celery workers build
     # their own engines, so these sizes mainly control API concurrency.
     DB_POOL_SIZE: int = 20

@@ -125,10 +125,14 @@ def parse(raw: str, root: Path) -> tuple[dict[str, int], list[str]]:
         if not isinstance(result, dict) or not isinstance(result.get('warnings'), list):
             raise bl.ScanError('stylelint JSON entry lacks warnings')
         rel = _rel(str(result.get('source', '<input>')), root)
-        for opt in result.get('invalidOptionWarnings') or []:
-            errors.append(f'{rel}: invalid stylelint option: {opt.get("text", opt)}')
-        for perr in result.get('parseErrors') or []:
-            errors.append(f'{rel}:{perr.get("line")}: parse error: {perr.get("text", perr)}')
+        errors.extend(
+            f'{rel}: invalid stylelint option: {opt.get("text", opt)}'
+            for opt in result.get('invalidOptionWarnings') or []
+        )
+        errors.extend(
+            f'{rel}:{perr.get("line")}: parse error: {perr.get("text", perr)}'
+            for perr in result.get('parseErrors') or []
+        )
         for msg in result['warnings']:
             rule = msg.get('rule')
             if not isinstance(rule, str):
@@ -156,6 +160,7 @@ def _targets(files: list[str], root: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check stylelint findings against the baseline; return non-zero on regression."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('files', nargs='*', help='lint only these repo-relative paths')
     parser.add_argument('--root', type=Path, default=None, help='repo root (default: auto-detect)')

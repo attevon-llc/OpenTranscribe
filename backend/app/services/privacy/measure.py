@@ -19,8 +19,11 @@ GroupedCounts = dict[str, dict[str, int]]
 
 @dataclass
 class Residual:
-    """What a pass left behind. ``counts`` are measured; ``unverified`` names the measures that
-    could not be taken (and so are NOT in ``counts``)."""
+    """What a pass left behind.
+
+    ``counts`` are measured; ``unverified`` names the measures that could not be taken (and so are
+    NOT in ``counts``).
+    """
 
     counts: dict[str, int] = field(default_factory=dict)
     unverified: list[str] = field(default_factory=list)
@@ -31,6 +34,7 @@ class Residual:
         return not self.unverified and all(v == 0 for v in self.counts.values())
 
     def merge(self, other: Residual) -> None:
+        """Fold ``other``'s counts and unverified measures into this one."""
         self.counts.update(other.counts)
         self.unverified.extend(other.unverified)
 

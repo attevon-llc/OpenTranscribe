@@ -22,6 +22,8 @@ VALID_DEPLOYMENT_MODES = frozenset({"full", "lite"})
 
 
 class DeploymentSettings(BaseSettings):
+    """Deployment mode, environment and host-level settings."""
+
     DEPLOYMENT_MODE: str = "full"
 
     # Public read-only demo (#628). Off on every self-hosted deployment.

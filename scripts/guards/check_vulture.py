@@ -67,7 +67,7 @@ _FINDING = re.compile(r"^(?P<path>.+?):(?P<line>\d+): unused (?P<kind>[\w ]+?) '
 
 
 def _vulture(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # fixed argv, our own interpreter  # nosec B603
+    return subprocess.run(  # nosec B603 -- fixed argv, our own interpreter
         [sys.executable, '-m', 'vulture', *args],
         cwd=root,
         capture_output=True,
@@ -202,6 +202,7 @@ def _check(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check dead-code findings against the baseline; return non-zero on new ones."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline', type=Path, default=BASELINE_PATH)
     parser.add_argument('--stale-baseline', type=Path, default=STALE_BASELINE_PATH)

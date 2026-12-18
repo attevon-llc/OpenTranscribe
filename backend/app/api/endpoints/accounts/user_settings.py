@@ -35,9 +35,7 @@ def get_all_user_settings(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> Any:
-    """
-    Get all user settings (for debugging/admin purposes)
-    """
+    """Get all user settings (for debugging/admin purposes)."""
     user_settings = list_user_settings(db, current_user.id)
 
     return {setting.setting_key: setting.setting_value for setting in user_settings}

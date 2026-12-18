@@ -116,17 +116,21 @@ class EmailNotificationConfig(Base):
 
     @property
     def has_smtp_password(self) -> bool:
+        """Whether an SMTP password is stored."""
         return bool(self.encrypted_smtp_password)
 
     @property
     def has_m365_secret(self) -> bool:
+        """Whether a Microsoft 365 client secret is stored."""
         return bool(self.encrypted_m365_client_secret)
 
     @property
     def has_exchange_password(self) -> bool:
+        """Whether an Exchange password is stored."""
         return bool(self.encrypted_exchange_password)
 
     def __repr__(self) -> str:
+        """Render the configuration without its secrets, for logs."""
         return (
             f"<EmailNotificationConfig(id={self.id}, name={self.name!r}, provider={self.provider})>"
         )
@@ -165,4 +169,5 @@ class WatchSourceEmail(Base):
     )
 
     def __repr__(self) -> str:
+        """Render the link between a watch source and an email configuration."""
         return f"<WatchSourceEmail(source={self.watch_source_id}, config={self.email_config_id})>"

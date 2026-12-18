@@ -21,8 +21,7 @@ class LLMJsonExtractMixin(LLMHost):
         transcript_length: int,
         extra_metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """
-        Parse LLM response into flexible structured summary.
+        """Parse LLM response into flexible structured summary.
 
         IMPORTANT: This method accepts ANY valid JSON structure from custom AI prompts.
         No field validation is performed - we trust the LLM to follow the prompt format.
@@ -194,8 +193,7 @@ class LLMJsonExtractMixin(LLMHost):
         return repair
 
     def _repair_truncated_json(self, content: str) -> dict[str, Any] | None:
-        """
-        Attempt to repair truncated JSON by closing open strings, arrays, and objects.
+        """Attempt to repair truncated JSON by closing open strings, arrays, and objects.
 
         Returns parsed dict on success, None on failure.
         """

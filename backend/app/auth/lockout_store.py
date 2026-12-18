@@ -23,8 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 def _get_redis_client() -> redis.Redis | None:
-    """
-    Get a Redis client connection for lockout storage.
+    """Get a Redis client connection for lockout storage.
 
     Returns:
         Optional[redis.Redis]: Redis client or None if unavailable.
@@ -53,8 +52,7 @@ _PRUNE_EVERY_WRITES = 256
 
 
 class InMemoryLockoutStore:
-    """
-    Thread-safe, bounded in-memory storage for lockout records.
+    """Thread-safe, bounded in-memory storage for lockout records.
 
     Mirrors the Redis semantics the callers rely on: ``set(..., ex=ttl)`` makes the key
     vanish after ``ttl`` seconds (checked on read, swept on write), and the store never holds
@@ -72,6 +70,7 @@ class InMemoryLockoutStore:
         max_records: int = IN_MEMORY_MAX_RECORDS,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """Create an empty in-memory store holding at most ``max_records`` records."""
         self._data: dict[str, str] = {}  # key -> JSON string, in write order
         self._expires: dict[str, float] = {}  # key -> clock() deadline, only for keys set with ex
         self._lock = threading.Lock()

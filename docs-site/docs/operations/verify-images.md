@@ -99,3 +99,58 @@ Verification needs network access to fetch Sigstore's trusted root (cosign does 
   [the project's security advisories page](https://github.com/attevon-llc/OpenTranscribe/security/advisories/new).
 - Operators: how a release is signed and how the key is handled is in
   [Releasing](../developer-guide/releasing.md#signing-the-published-images).
+
+## Published scan reports and how they are made
+
+Each release's scan results are published in `security/reports/` so you can judge the security
+posture before deploying. The scanners write them (`scripts/security/security-scan.sh`) and the
+release pipeline's `scan` stage gates on the result. Every report is named
+`<component>-<arch>-<tool>.<ext>`; the two architecture legs of one release can carry different
+findings because they ship different base-image packages.
+
+### Security scanning tools
+
+#### Trivy
+- **Purpose**: Comprehensive vulnerability scanner
+- **Scope**: OS packages, application dependencies, container configurations
+- **Database**: Multiple vulnerability databases (NVD, vendor advisories, etc.)
+
+#### Grype
+- **Purpose**: Vulnerability scanner with EPSS risk scoring
+- **Scope**: OS packages, language-specific packages
+- **Database**: Anchore vulnerability database
+- **Unique Feature**: EPSS (Exploit Prediction Scoring System) scores
+
+#### Hadolint
+- **Purpose**: Dockerfile linter
+- **Scope**: The component's Dockerfile (`Dockerfile.prod`, `Dockerfile.lite`, `docs-site/Dockerfile.prod`)
+
+#### Dockle
+- **Purpose**: Docker best practices and security linter
+- **Scope**: Dockerfile and container image configuration
+- **Standards**: CIS Docker Benchmark compliance
+
+#### Syft
+- **Purpose**: Software Bill of Materials (SBOM) generation
+- **Scope**: Complete inventory of all packages and dependencies
+- **Format**: CycloneDX JSON (gitignored) plus a human-readable table (`*-sbom.txt`)
+
+## Reading the scan reports
+
+### Severity levels
+
+- **CRITICAL**: Requires immediate attention for direct dependencies
+- **HIGH**: Should be addressed in near-term updates
+- **MEDIUM**: Monitored and addressed in regular updates
+- **LOW**: Informational, addressed when convenient
+
+### Risk assessment
+
+Not all reported vulnerabilities pose actual risk to OpenTranscribe. We assess:
+
+1. **Is it a direct dependency?** - If not, limited control until base image updates
+2. **Does the app use the vulnerable code?** - Many vulnerabilities are in unused library functions
+3. **Is there an attack vector?** - Can an attacker actually trigger the vulnerability?
+4. **What's the EPSS score?** - Exploit Prediction Scoring System probability
+
+See `security/reports/SECURITY-ADVISORY.md` for detailed risk assessments of current vulnerabilities.

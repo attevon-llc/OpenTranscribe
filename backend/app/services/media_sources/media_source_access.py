@@ -6,6 +6,9 @@ per-origin uniqueness check the settings endpoints use.
 
 from typing import Any
 
+from app.services.media_sources.user_media_source_queries import list_own_media_sources
+from app.services.media_sources.user_media_source_queries import usable_mediacms_sources
+
 
 def query_user_media_sources(db: Any, user_id: int | None) -> list[Any]:
     """Per-user MediaCMS source rows ``user_id`` may use: own + shared in its tenant.
@@ -15,12 +18,6 @@ def query_user_media_sources(db: Any, user_id: int | None) -> list[Any]:
     stored credentials are the owner's. With no user there is no tenant to share
     within, so no per-user source is returned.
     """
-    from sqlalchemy import and_
-    from sqlalchemy import or_
-
-    from app.models.user_media_source import UserMediaSource
-    from app.services.access.tenant_sharing import owner_shares_tenant_with
-
     if user_id is None:
         return []
     from app.core.capabilities import capability_enabled
@@ -29,22 +26,7 @@ def query_user_media_sources(db: Any, user_id: int | None) -> list[Any]:
         # Per-user sources are a surface this deployment has turned off (issue #1109);
         # operator-configured sources still apply.
         return []
-    rows: list[Any] = (
-        db.query(UserMediaSource)
-        .filter(
-            UserMediaSource.provider_type == "mediacms",
-            UserMediaSource.is_active.is_(True),
-            or_(
-                UserMediaSource.user_id == user_id,
-                and_(
-                    UserMediaSource.is_shared.is_(True),
-                    owner_shares_tenant_with(UserMediaSource.user_id, user_id),
-                ),
-            ),
-        )
-        .order_by((UserMediaSource.user_id == user_id).desc())
-        .all()
-    )
+    rows: list[Any] = usable_mediacms_sources(db, user_id)
     return rows
 
 
@@ -56,11 +38,9 @@ def own_source_with_origin(
     Stored values differ in spelling (legacy rows carry no scheme), so the unique constraint
     on the raw string alone would let one origin be added twice.
     """
-    from app.models.user_media_source import UserMediaSource
     from app.utils.media_origin import same_source_origin
 
-    own = db.query(UserMediaSource).filter(UserMediaSource.user_id == user_id).all()
-    for other in own:
+    for other in list_own_media_sources(db, user_id):
         if other.id != exclude_id and same_source_origin(str(other.hostname), hostname):
             return other
     return None

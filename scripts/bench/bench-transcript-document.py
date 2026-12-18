@@ -63,6 +63,7 @@ LANGUAGE_CODE = {'en': 'en', 'ar': 'ar', 'th': 'th', 'ja': 'ja', 'zh': 'zh'}
 
 
 def build_blocks(language: str, hours: float):
+    """Build synthetic transcript turns of about ``hours`` of speech in ``language``."""
     from app.services.transcript_document.model import TurnBlock
     from app.services.transcript_document.scripts import base_direction
 
@@ -80,6 +81,7 @@ def build_blocks(language: str, hours: float):
 
 
 def main() -> int:
+    """Render the synthetic transcript in each requested format and report timing."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--hours', type=float, default=4.0)
     parser.add_argument('--languages', default='en,ar', help='comma list of: ' + ','.join(WORDS))

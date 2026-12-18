@@ -407,8 +407,10 @@ def hides_link(identity_source: str | None, voiceprints_enabled: bool) -> bool:
 def visible_profile_id(
     profile_id: int | None, identity_source: str | None, voiceprint_names: bool
 ) -> int | None:
-    """The profile link a reader may show or index: ``None`` when a voiceprint made it and
-    the file's voiceprints are off."""
+    """The profile link a reader may show or index.
+
+    ``None`` when a voiceprint made it and the file's voiceprints are off.
+    """
     if profile_id is None or hides_link(identity_source, voiceprint_names):
         return None
     return profile_id

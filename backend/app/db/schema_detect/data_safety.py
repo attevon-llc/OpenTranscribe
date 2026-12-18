@@ -179,66 +179,82 @@ def probe(cat: Catalog, tables: list[str]) -> DataSafetyFacts:
 
 
 def matches_v463(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v463."""
     return matches_v462(f) and f.data_safety.has_media_file_trash
 
 
 def matches_v464(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v464."""
     return matches_v463(f) and f.data_safety.has_erasure_grace_subject_index
 
 
 def matches_v465(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v465."""
     return matches_v464(f) and f.data_safety.has_user_hidden_media
 
 
 def matches_v467(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v467."""
     return matches_v465(f) and f.data_safety.has_content_hold_authority
 
 
 def matches_v468(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v468."""
     return matches_v467(f) and f.data_safety.has_organization_owner
 
 
 def matches_v469(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v469."""
     return matches_v468(f) and f.data_safety.has_media_file_audio_streams
 
 
 def matches_v470(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v470."""
     return matches_v469(f) and f.data_safety.has_requested_source_language
 
 
 def matches_v471(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v471."""
     return matches_v470(f) and f.data_safety.has_owner_since
 
 
 def matches_v472(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v472."""
     return matches_v471(f) and f.data_safety.has_audit_outbox_line_written
 
 
 def matches_v473(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v473."""
     return matches_v472(f) and f.data_safety.has_service_token
 
 
 def matches_v474(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v474."""
     return matches_v473(f) and f.data_safety.has_chat_message_source
 
 
 def matches_v475(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v475."""
     return matches_v474(f) and f.data_safety.has_search_index_run
 
 
 def matches_v476(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v476."""
     return matches_v475(f) and f.data_safety.has_search_embedding_spaces
 
 
 def matches_v477(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v477."""
     return matches_v476(f) and f.data_safety.has_search_tenant_move_runs
 
 
 def matches_v478(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v478."""
     return matches_v477(f) and f.data_safety.has_pipeline_stage_record
 
 
 def matches_v479(f: SchemaFacts) -> bool:
+    """Whether the facts match the schema of revision v479."""
     return (
         matches_v478(f)
         and f.data_safety.has_voiceprint_upgrade_tables

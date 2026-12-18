@@ -1,5 +1,4 @@
-"""
-Utility module for file duplicate detection
+"""Utility module for file duplicate detection.
 
 This module provides functions for checking whether a file with the same content
 fingerprint already exists in the database.
@@ -33,13 +32,12 @@ import logging
 from typing import TYPE_CHECKING
 from typing import Any
 
-from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
-from app.utils.db_helpers import org_stamp_is
+from app.services.files import file_hash_queries as q
 
 if TYPE_CHECKING:
     from app.models.media import MediaFile
@@ -64,53 +62,13 @@ def import_tenant_predicate(
     """
     from sqlalchemy import and_
 
-    from app.models.organization import OrganizationMembership
     from app.services.access.tenant_sharing import owner_in_tenant
 
     if organization_id is not None:
         return org_col == organization_id
-    has_membership = (
-        db_session.query(OrganizationMembership.id)
-        .filter(OrganizationMembership.user_id == owner_id)
-        .first()
-        is not None
-    )
-    if has_membership:
+    if q.user_has_organization_membership(db_session, owner_id):
         return and_(org_col.is_(None), owner_col == owner_id)
     return and_(org_col.is_(None), owner_in_tenant(owner_col, None))
-
-
-def _only_live_files(query: Query[MediaFile]) -> Query[MediaFile]:
-    """Restrict a ``MediaFile`` query to rows a duplicate may legitimately point at.
-
-    Excludes failed/cancelled/orphaned rows, PENDING rows with no
-    ``storage_path`` (uploads that never completed) and trashed rows (issue #1101:
-    a re-upload of a file in the trash creates a new file), so neither a previous
-    failure nor a delete can block a re-upload of the same content. A quarantined
-    row still counts, as before. Shared by every helper here so "a file that
-    already exists" has exactly one definition.
-    """
-    from sqlalchemy import and_
-    from sqlalchemy import or_
-
-    from app.core.enums import FileStatus
-    from app.models.media import MediaFile
-    from app.services.files.file_availability import available_pred
-
-    query = query.filter(
-        MediaFile.status.notin_([FileStatus.ERROR, FileStatus.CANCELLED, FileStatus.ORPHANED]),
-        available_pred(include_quarantined=True),
-    )
-    return query.filter(
-        or_(
-            MediaFile.status != FileStatus.PENDING,
-            and_(
-                MediaFile.status == FileStatus.PENDING,
-                MediaFile.storage_path.isnot(None),
-                MediaFile.storage_path != "",
-            ),
-        )
-    )
 
 
 def check_duplicate_by_fingerprint(
@@ -120,8 +78,7 @@ def check_duplicate_by_fingerprint(
     *,
     organization_id: OrgScope = UNSCOPED,
 ) -> str | None:
-    """
-    Check whether a file with this content fingerprint already exists.
+    """Check whether a file with this content fingerprint already exists.
 
     Matches ``file_hash`` (client-declared) **or** ``imohash`` (server-computed);
     see the module docstring for why both are needed. Callers pass the value the
@@ -147,26 +104,13 @@ def check_duplicate_by_fingerprint(
     Returns:
         The UUID of the duplicate file if found, None otherwise
     """
-    from sqlalchemy import or_
-
-    from app.models.media import MediaFile
-
     # Strip 0x prefix if present to maintain compatibility with database
     if fingerprint and fingerprint.startswith("0x"):
         fingerprint = fingerprint[2:]
     if not fingerprint:
         return None
 
-    query = db_session.query(MediaFile).filter(
-        or_(MediaFile.file_hash == fingerprint, MediaFile.imohash == fingerprint)
-    )
-
-    if user_id is not None:
-        query = query.filter(MediaFile.user_id == user_id)
-    if not isinstance(organization_id, _Unscoped):
-        query = query.filter(org_stamp_is(MediaFile.organization_id, organization_id))
-
-    duplicate = _only_live_files(query).first()
+    duplicate = q.live_file_by_fingerprint(db_session, fingerprint, user_id, organization_id)
 
     if duplicate:
         return str(duplicate.uuid)  # Return UUID string for frontend
@@ -214,32 +158,27 @@ def check_duplicate_by_imohash(
     if not imohash:
         return None
 
-    query = db_session.query(MediaFile).filter(MediaFile.imohash == imohash)
-
-    if exclude_file_id is not None:
-        query = query.filter(MediaFile.id != exclude_file_id)
+    tenant = None
     if not isinstance(organization_id, _Unscoped):
         if organization_id is None and owner_id is None:
             raise ValueError("owner_id is required for a personal-scope imohash lookup")
-        query = query.filter(
-            import_tenant_predicate(
-                db_session,
-                MediaFile.organization_id,
-                MediaFile.user_id,
-                organization_id,
-                int(owner_id or 0),
-            )
+        tenant = import_tenant_predicate(
+            db_session,
+            MediaFile.organization_id,
+            MediaFile.user_id,
+            organization_id,
+            int(owner_id or 0),
         )
-
-    return _only_live_files(query).first()
+    return q.live_file_by_imohash(db_session, imohash, exclude_file_id, tenant)
 
 
 def cleanup_failed_duplicates(
     db_session: Session, fingerprint: str, user_id: int, *, organization_id: OrgScope = UNSCOPED
 ) -> int:
-    """
-    Clean up any failed or incomplete files with the same content fingerprint.
+    """Clean up any failed or incomplete files with the same content fingerprint.
+
     This includes:
+
     - ERROR, CANCELLED, ORPHANED status files
     - PENDING files that have no storage_path (incomplete uploads)
 
@@ -262,11 +201,6 @@ def cleanup_failed_duplicates(
     Returns:
         Number of files cleaned up
     """
-    from sqlalchemy import and_
-    from sqlalchemy import or_
-
-    from app.core.enums import FileStatus
-    from app.models.media import MediaFile
     from app.services.files.file_cleanup_service import purge_media_file
 
     # Strip 0x prefix if present
@@ -275,26 +209,7 @@ def cleanup_failed_duplicates(
     if not fingerprint:
         return 0
 
-    # Find failed files OR incomplete pending files with the same fingerprint for this user
-    query = db_session.query(MediaFile)
-    if not isinstance(organization_id, _Unscoped):
-        query = query.filter(org_stamp_is(MediaFile.organization_id, organization_id))
-    failed_files = query.filter(
-        or_(MediaFile.file_hash == fingerprint, MediaFile.imohash == fingerprint),
-        MediaFile.user_id == user_id,
-        or_(
-            # Failed status files
-            MediaFile.status.in_([FileStatus.ERROR, FileStatus.CANCELLED, FileStatus.ORPHANED]),
-            # Incomplete PENDING files (no storage_path means upload never completed)
-            and_(
-                MediaFile.status == FileStatus.PENDING,
-                or_(
-                    MediaFile.storage_path.is_(None),
-                    MediaFile.storage_path == "",
-                ),
-            ),
-        ),
-    ).all()
+    failed_files = q.failed_duplicates(db_session, fingerprint, user_id, organization_id)
 
     cleanup_count = 0
     for file in failed_files:

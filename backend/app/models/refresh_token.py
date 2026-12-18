@@ -1,5 +1,4 @@
-"""
-RefreshToken model for JWT refresh token management.
+"""RefreshToken model for JWT refresh token management.
 
 Stores refresh token metadata for token revocation and session tracking.
 Part of FedRAMP AC-12 compliance for token management.
@@ -26,8 +25,7 @@ if TYPE_CHECKING:
 
 
 class RefreshToken(Base):
-    """
-    Model for storing refresh token metadata.
+    """Model for storing refresh token metadata.
 
     **This row is the session.** There is no second session record: concurrent-
     session limits, rotation, revocation, the fail-closed revocation fallback and

@@ -38,9 +38,11 @@ class SessionSet:
     """``PoolEvents.connect`` listener running one session-level ``SET`` statement."""
 
     def __init__(self, statement: str) -> None:
+        """Keep the ``statement`` to run on each new connection."""
         self.statement = statement
 
     def __call__(self, dbapi_connection: Any, _connection_record: Any) -> None:
+        """Run the statement on ``dbapi_connection`` with autocommit on, then restore the mode."""
         previous = dbapi_connection.autocommit
         dbapi_connection.autocommit = True
         try:
@@ -105,7 +107,6 @@ def install_audit_maintenance_switch(engine: Engine) -> Engine:
     for the ``SET`` so it is not rolled back with the driver's implicit transaction (psycopg2
     opens one on first execute) and so it persists for the whole session.
     """
-
     event.listen(engine, "connect", set_audit_maintenance_on_connect)
     return engine
 

@@ -113,24 +113,6 @@ def test_the_single_speaker_read_withholds_inferred_gender_while_off(
     assert client.get(url, headers=user_token_headers).json()["predicted_gender"] is None
 
 
-def test_confirming_a_gender_still_works_while_inference_is_off(
-    client, user_token_headers, pair, db_session
-):
-    """Typing in a gender is the person's own assertion, not an inference."""
-    set_instance_switch(db_session, "gender", False)
-
-    resp = client.post(
-        f"{SPEAKERS}/{pair['inferred'].uuid}/confirm-gender",
-        headers=user_token_headers,
-        params={"gender": "female"},
-    )
-
-    assert resp.status_code == 200
-    assert resp.json()["predicted_gender"] == "female"
-    shown = client.get(f"{SPEAKERS}/{pair['inferred'].uuid}", headers=user_token_headers).json()
-    assert shown["predicted_gender"] == "female"
-
-
 def _profile_with_inferred_members(db, user) -> SpeakerProfile:
     profile = SpeakerProfile(uuid=uuid_pkg.uuid4(), user_id=user.id, name="Pat")
     db.add(profile)
@@ -147,6 +129,25 @@ def _profile_with_inferred_members(db, user) -> SpeakerProfile:
         )
     db.commit()
     return profile
+
+
+def test_confirming_a_gender_still_works_while_inference_is_off(
+    client, user_token_headers, normal_user, db_session
+):
+    """Typing in a gender is the person's own assertion, not an inference."""
+    profile = _profile_with_inferred_members(db_session, normal_user)
+    set_instance_switch(db_session, "gender", False)
+
+    resp = client.post(
+        f"{PROFILES}/profiles/{profile.uuid}/confirm-gender",
+        headers=user_token_headers,
+        params={"gender": "female"},
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["predicted_gender"] == "female"
+    page = client.get(f"{PROFILES}/profiles", headers=user_token_headers).json()
+    assert _by_uuid(page["items"])[str(profile.uuid)]["predicted_gender"] == "female"
 
 
 def test_the_profile_list_derives_a_gender_only_while_inference_is_on(

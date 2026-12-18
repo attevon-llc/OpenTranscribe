@@ -78,6 +78,9 @@ def trigger_reindex(
             accounts own them. ``None`` = every owner's whole corpus.
         pending_only: If True, only reindex files that have no chunks in
             OpenSearch — surveyed across every owner, not just the caller's.
+        ctx: Request context (user, tenant and role).
+        current_user: The authenticated user.
+        db: Database session.
 
     Returns:
         Dict with the caller's ``task_id`` (the run the settings panel's progress
@@ -417,15 +420,13 @@ def reindex_status(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
-    """
-    Check re-indexing status and index health.
+    """Check re-indexing status and index health.
 
     File counts cover the caller's own files in the ACTIVE tenant.
 
     Returns:
         Dict with total_files, indexed_files, pending info, current model.
     """
-
     from app.services.search.settings_service import get_search_embedding_settings
 
     current_user = ctx.user

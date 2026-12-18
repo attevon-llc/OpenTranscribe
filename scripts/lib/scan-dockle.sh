@@ -2,6 +2,10 @@
 # Sourced by scripts/security/security-scan.sh: the dockle (CIS Docker Benchmark) leg of a scan. Needs
 # print_header/print_info/print_success/print_warning, command_exists and OUTPUT_DIR from the caller.
 
+# The dockle image: version and multi-arch index digest, from scripts/lib/scan-tools.pin.
+# a moving tag moved under a scan before; a digest cannot.
+DOCKLE_IMAGE="$(sed -n 's/^dockle_image=//p' "${SCRIPT_DIR}/lib/scan-tools.pin" | head -n 1)"
+
 # Function to check and install Dockle
 check_dockle() {
     if ! command_exists docker; then
@@ -53,7 +57,7 @@ run_dockle() {
     if docker run --rm \
         -v /var/run/docker.sock:/var/run/docker.sock \
         -v "${abs_output_dir}:/output" \
-        goodwithtech/dockle:latest \
+        "${DOCKLE_IMAGE}" \
         "${dockle_args[@]}" \
         "${image}"; then
         print_success "Dockle scan completed (see ${output_file})"

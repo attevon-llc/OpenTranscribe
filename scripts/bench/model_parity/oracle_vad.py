@@ -25,7 +25,7 @@ import oracle_common as oc
 
 NAMES = ('karpathy', 'ES2004a', 'IS1009a')
 FRAME = 512
-# DEFAULT_VAD_THRESHOLD, _MIN_SPEECH_MS, _MIN_SILENCE_MS, _SPEECH_PAD_MS (backend/app/core/constants.py)
+# Mirrors the VAD defaults in backend/app/core/constants.py (threshold, min speech/silence, pad).
 OPTIONS = {
     'threshold': 0.5,
     'min_speech_duration_ms': 250,
@@ -81,7 +81,7 @@ def main() -> int:
     oc.run_cached(
         oracle='silero-vad', model_id=None, inputs=inputs, script=__file__, args=args,
         compute=compute,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     return 0
 
 

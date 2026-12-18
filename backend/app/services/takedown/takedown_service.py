@@ -135,8 +135,10 @@ def stamp_completion_time(file: MediaFile, when: datetime) -> None:
 
 
 def _quarantined_reader(db: Session, file_id: int) -> Callable[[], bool]:
-    """Read the file's committed ``is_quarantined`` afresh (READ COMMITTED: each call sees
-    the latest commit), for ``media_revocation.settle_file`` to converge on.
+    """Read the file's committed ``is_quarantined`` afresh.
+
+    READ COMMITTED: each call sees the latest commit. ``media_revocation.settle_file`` converges
+    on it.
 
     Each read ends its transaction before returning: ``settle_file`` makes storage calls
     between reads, and the request's connection must not sit idle in a transaction across
@@ -275,6 +277,8 @@ def quarantine_file(
         operator_action_reason: Why the operator acted with no notice (XOR ``notice``).
         legal_hold: Also place a legal-hold on the row + S3 object (default True).
         source_ip / user_agent: Request metadata for the audit event.
+        source_ip: Client IP address, recorded on the audit event.
+        user_agent: Client user agent, recorded on the audit event.
 
     Returns:
         The updated (committed) media file. Carries two non-persisted attributes (not DB
@@ -455,6 +459,8 @@ def release_file(
         reason: Optional free-text release reason, recorded in the audit event and as the
             outcome note on every notice link the release closes.
         source_ip / user_agent: Request metadata for the audit event.
+        source_ip: Client IP address, recorded on the audit event.
+        user_agent: Client user agent, recorded on the audit event.
 
     Returns:
         The updated (committed) media file. Carries two non-persisted attributes (not DB

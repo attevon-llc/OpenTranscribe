@@ -16,6 +16,7 @@ from pathlib import Path
 
 
 def num(v: str | None) -> float | None:
+    """Parse a CSV cell to a float, or ``None`` for an empty or ``N/A`` value."""
     try:
         return float(v) if v not in (None, '', 'N/A') else None
     except ValueError:
@@ -23,6 +24,7 @@ def num(v: str | None) -> float | None:
 
 
 def main() -> int:
+    """Print the held stages of a ramp run, with their latency and failure rates."""
     run = Path(sys.argv[1])
     rows = [
         r
@@ -53,8 +55,8 @@ def main() -> int:
         u = int(num(rs[0]['User Count']) or 0)
         rps = statistics.fmean(num(r['Requests/s']) or 0 for r in rs)
         fps = statistics.fmean(num(r['Failures/s']) or 0 for r in rs)
-        p50 = [num(r['50%']) for r in rs if num(r['50%']) is not None]
-        p95 = [num(r['95%']) for r in rs if num(r['95%']) is not None]
+        p50 = [v for r in rs if (v := num(r['50%'])) is not None]
+        p95 = [v for r in rs if (v := num(r['95%'])) is not None]
         print(
             f'| {u} | {max(ts) - min(ts):.0f} | {rps:.1f} | {fps:.1f} | {fps / rps * 100 if rps else 0:.0f}% | '
             f'{statistics.median(p50) if p50 else "-"} | {statistics.median(p95) if p95 else "-"} |'

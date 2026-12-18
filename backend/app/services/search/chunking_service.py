@@ -88,8 +88,7 @@ def chunk_transcript_by_speaker_turns(
     overlap_words: int | None = None,
     organization_id: int | None = None,
 ) -> list[dict[str, Any]]:
-    """
-    Chunk transcript segments into search-optimized documents.
+    """Chunk transcript segments into search-optimized documents.
 
     Strategy:
     1. Group consecutive segments by same speaker into speaker turns
@@ -109,6 +108,11 @@ def chunk_transcript_by_speaker_turns(
         language: Language code
         target_words: Target words per chunk (default: the admin setting)
         overlap_words: Overlap words between chunks (default: the admin setting)
+        collection_ids: Ids of the collections the file belongs to, or ``None``.
+        content_type: MIME type of the file.
+        duration: Duration of the file in seconds, or ``None``.
+        file_size: Size of the file in bytes, or ``None``.
+        organization_id: Tenant scope of the file (``None`` for personal scope).
 
     Returns:
         List of chunk dicts ready for indexing.

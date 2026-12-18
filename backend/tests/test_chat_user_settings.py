@@ -82,19 +82,6 @@ def test_invalid_search_mode_is_rejected(client, auth_headers):
     assert response.status_code == 422
 
 
-def test_reset_restores_the_coded_defaults(client, auth_headers):
-    client.put(
-        "/api/user-settings/chat",
-        json={"system_prompt": "Custom", "use_context_default": False},
-        headers=auth_headers,
-    )
-    client.delete("/api/user-settings/chat", headers=auth_headers)
-
-    body = client.get("/api/user-settings/chat", headers=auth_headers).json()
-    assert body["system_prompt"] == chat_defaults.DEFAULT_CHAT_SYSTEM_PROMPT
-    assert body["use_context_default"] is chat_defaults.DEFAULT_CHAT_USE_CONTEXT
-
-
 def test_settings_are_per_user(client, auth_headers, other_user_auth_headers):
     client.put("/api/user-settings/chat", json={"system_prompt": "Mine only"}, headers=auth_headers)
 

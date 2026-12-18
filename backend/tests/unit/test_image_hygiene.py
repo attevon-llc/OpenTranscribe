@@ -181,6 +181,63 @@ def test_node_contexts_exclude_dev_artifacts(ctx: str, path: str):
     assert is_excluded(ignore, path), f"{ctx}/.dockerignore does not exclude {path!r}"
 
 
+def _tracked_dockerfiles() -> list[str]:
+    out = subprocess.run(
+        ["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+    ).stdout.splitlines()
+    return [
+        p
+        for p in out
+        if not p.endswith(".dockerignore")
+        and (p.rsplit("/", 1)[-1] == "Dockerfile" or p.rsplit("/", 1)[-1].startswith("Dockerfile."))
+    ]
+
+
+def ignore_file_for(dockerfile: str) -> Path:
+    """The ignore file BuildKit applies: ``<Dockerfile>.dockerignore`` beside it wins over the
+    context's ``.dockerignore`` (https://docs.docker.com/build/concepts/context/#filename-and-location).
+    Every context here is the Dockerfile's own folder, except where a named ignore file sits beside it."""
+    named = REPO_ROOT / f"{dockerfile}.dockerignore"
+    return named if named.is_file() else (REPO_ROOT / dockerfile).parent / ".dockerignore"
+
+
+def context_leaks(ignore: Path) -> list[str]:
+    """Secrets, VCS data and dependency folders the ignore file lets into the context, at the root,
+    nested, and under each folder an allowlist (``!dir/``) re-includes."""
+    reincluded = [
+        line[1:].strip().rstrip("/")
+        for line in ignore.read_text(encoding="utf-8").splitlines()
+        if line.startswith("!") and line.rstrip().endswith("/")
+    ]
+    probes = [
+        ".git/HEAD",
+        ".env",
+        ".env.local",
+        "node_modules/x/index.js",
+        "sub/.env",
+        "sub/.env.prod",
+    ]
+    probes += [f"{d}/{name}" for d in reincluded for name in (".env", ".env.local", ".git/HEAD")]
+    return [p for p in probes if not is_excluded(ignore, p)]
+
+
+@pytest.mark.parametrize("dockerfile", _tracked_dockerfiles())
+def test_every_build_context_has_an_ignore_file_that_keeps_secrets_out(dockerfile: str):
+    ignore = ignore_file_for(dockerfile)
+    assert ignore.is_file(), f"{dockerfile}: its build context has no ignore file ({ignore})"
+    leaks = context_leaks(ignore)
+    assert not leaks, f"{ignore.relative_to(REPO_ROOT)} lets these into the context: {leaks}"
+
+
+def test_the_context_leak_check_can_fire(tmp_path: Path):
+    """Control: an allowlist that re-includes a folder must also re-exclude its .env files."""
+    ignore = tmp_path / ".dockerignore"
+    ignore.write_text("*\n!engine/\n", encoding="utf-8")
+    assert context_leaks(ignore) == ["engine/.env", "engine/.env.local", "engine/.git/HEAD"]
+    ignore.write_text(".env\n.git/\n", encoding="utf-8")
+    assert "sub/.env" in context_leaks(ignore)
+
+
 # ── the script, with a fake docker ────────────────────────────────────────────────────────
 
 BACKEND_IMG = "davidamacey/opentranscribe-backend:v9.9.9-cuda-amd64"

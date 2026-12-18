@@ -93,7 +93,9 @@ def _close(db: Session, review: ReviewRow, resolution: ReviewResolution, user_id
         raise ConflictError(ALREADY_ANSWERED)
 
 
-def _keep(db: Session, review: ReviewRow, speaker: Speaker, has_identity: bool, user_id: int):
+def _keep(
+    db: Session, review: ReviewRow, speaker: Speaker, has_identity: bool, user_id: int
+) -> None:
     _close(db, review, ReviewResolution.KEPT, user_id)
     if has_identity:
         record_human_identity(speaker, user_id=user_id, origin=ORIGIN_VOICEPRINT_UPGRADE_REVIEW)

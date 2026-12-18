@@ -1,0 +1,65 @@
+{{- /* One Deployment per row of the worker table (_helpers.tpl). */ -}}
+{{- $image := include "opentranscribe.image" (dict "root" . "repo" .Values.image.backend) -}}
+{{- range include "opentranscribe.workers" . | fromJsonArray }}
+{{- $name := printf "%s-%s" (include "opentranscribe.fullname" $) .name }}
+{{- $conc := .concurrency | default (index $.Values.concurrency .key) }}
+{{- $command := list "celery" "-A" "app.core.celery" "worker" "--loglevel=info" "-Q" .queues }}
+{{- if .pool }}{{ $command = concat $command (list (printf "--pool=%s" .pool)) }}{{ end }}
+{{- $command = concat $command (list (printf "--concurrency=%s" ($conc | toString)) (printf "--max-tasks-per-child=%s" .maxTasks) "--hostname" (printf "%s@%%h" .hostname) "-E") }}
+{{- if .nice }}{{ $command = concat (list "nice" "-n" .nice) $command }}{{ end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" $ "component" .name) | nindent 4 }}
+spec:
+  replicas: {{ index $.Values.replicas .key | int }}
+  selector:
+    matchLabels:
+      {{- include "opentranscribe.selectorLabels" (dict "root" $ "component" .name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentranscribe.labels" (dict "root" $ "component" .name) | nindent 8 }}
+      {{- include "opentranscribe.podAnnotations" $ | nindent 6 }}
+    spec:
+      {{- include "opentranscribe.podCommon" (dict "root" $ "placement" true) | nindent 6 }}
+      terminationGracePeriodSeconds: {{ $.Values.env.OT_STOP_GRACE_GPU | default "30" | int }}
+      securityContext:
+        {{- include "opentranscribe.podSecurity" (dict "user" 1000 "group" 999 "fsGroup" 999) | nindent 8 }}
+      initContainers:
+        {{- include "opentranscribe.waitSchema" $ | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ $image }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command:
+            {{- toYaml $command | nindent 12 }}
+          envFrom:
+            {{- include "opentranscribe.backendEnvFrom" $ | nindent 12 }}
+          env:
+            - name: DB_POOL_SIZE
+              value: {{ $.Values.env.WORKER_DB_POOL_SIZE | default "2" | quote }}
+            - name: DB_MAX_OVERFLOW
+              value: {{ .overflow | quote }}
+            {{- range $k, $v := .extraEnv }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+            {{- include "opentranscribe.extraSecretEnv" $ | nindent 12 }}
+          {{- include "opentranscribe.probes" (dict "start" .startSeconds "period" 30 "timeout" 10 "retries" 3 "handler" (dict "exec" (dict "command" (list "sh" "-c" (printf "python3 scripts/celery_pool_healthcheck.py %s@$HOSTNAME" .hostname))))) | nindent 10 }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          {{- with index $.Values.resources .name }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            {{- include "opentranscribe.mountsFor" .mounts | nindent 12 }}
+            {{- include "opentranscribe.secretFilesMount" $ | nindent 12 }}
+      volumes:
+        {{- include "opentranscribe.volumesFor" (dict "root" $ "keys" .mounts) | nindent 8 }}
+        {{- include "opentranscribe.secretFilesVolume" (dict "root" $ "live" false) | nindent 8 }}
+{{- end }}

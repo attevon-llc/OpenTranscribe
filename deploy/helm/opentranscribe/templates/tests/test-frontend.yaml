@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-test-frontend
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "test") | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  {{- include "opentranscribe.podCommon" (dict "root" . "placement" false) | nindent 2 }}
+  securityContext:
+    {{- include "opentranscribe.podSecurity" (dict "user" 1000 "group" 999 "fsGroup" 999) | nindent 4 }}
+  containers:
+    - name: probe
+      image: {{ include "opentranscribe.image" (dict "root" . "repo" .Values.image.backend) }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      command: ["python3", "-I", "/app/scripts/http_probe.py", "--max-time", "10", "http://frontend:8080/"]
+      securityContext:
+        {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 8 }}

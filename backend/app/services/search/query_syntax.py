@@ -60,6 +60,7 @@ class QuerySyntaxError(InvalidInputError):
     """
 
     def __init__(self, key: str, operator: str) -> None:
+        """Name the offending ``key`` and ``operator``."""
         super().__init__({"code": key, "operator": operator})
         self.key = key
         self.operator = operator
@@ -141,6 +142,7 @@ class SyntaxQuery(str):
     parsed: ParsedQuery
 
     def __new__(cls, parsed: ParsedQuery) -> SyntaxQuery:
+        """Build the string from the parsed query's text and keep the parse on it."""
         obj = super().__new__(cls, parsed.text)
         obj.parsed = parsed
         return obj
@@ -242,8 +244,9 @@ def _classify(
         if phrase:
             stream.append(("neg" if negative else "pos", Item(phrase, phrase=True)))
         return
-    for word in body.replace('"', " ").split():
-        stream.append(("neg" if negative else "pos", Item(word)))
+    stream.extend(
+        ("neg" if negative else "pos", Item(word)) for word in body.replace('"', " ").split()
+    )
 
 
 def _resolve_or_markers(

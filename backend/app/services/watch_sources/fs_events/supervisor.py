@@ -111,6 +111,7 @@ class FsEventSupervisor:
         dispatcher: ScanDispatcher | None = None,
         status_ttl: int = status.DEFAULT_TTL_SECONDS,
     ) -> None:
+        """Set the reconcile and tick intervals, the probe timeout, the ``dispatcher`` and the status TTL."""
         self._reconcile_interval = reconcile_interval
         self._tick_interval = tick_interval
         self._probe_timeout = probe_timeout
@@ -146,6 +147,7 @@ class FsEventSupervisor:
 
     @property
     def watched_source_ids(self) -> set[int]:
+        """Ids of the sources currently watched."""
         return set(self._watches)
 
     def _run(self) -> None:

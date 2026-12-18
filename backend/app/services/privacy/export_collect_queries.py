@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import Select
 from sqlalchemy import select
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
@@ -46,12 +47,25 @@ _P = SpeakerProfile
 _R = VoiceprintConsentRecord
 
 
-def _owned(stmt: Select, model, user_id: int, organization_id: int | None, after_id: int | None):
-    stmt = stmt.where(model.user_id == user_id)
+def _owned(
+    stmt: Select,
+    owner_cols: tuple[
+        InstrumentedAttribute[int], InstrumentedAttribute[int | None], InstrumentedAttribute[int]
+    ],
+    user_id: int,
+    organization_id: int | None,
+    after_id: int | None,
+) -> Select:
+    """Keep only the caller's rows, after the keyset cursor.
+
+    ``owner_cols`` is the model's ``(user_id, organization_id, id)`` columns.
+    """
+    user_col, org_col, id_col = owner_cols
+    stmt = stmt.where(user_col == user_id)
     if organization_id is not None:
-        stmt = stmt.where(model.organization_id == organization_id)
+        stmt = stmt.where(org_col == organization_id)
     if after_id is not None:
-        stmt = stmt.where(model.id > after_id)
+        stmt = stmt.where(id_col > after_id)
     return stmt
 
 
@@ -59,7 +73,13 @@ def file_page(
     db: Session, user_id: int, organization_id: int | None, after_id: int | None, limit: int
 ) -> list[MediaFile]:
     """A page of the person's available files, oldest id first (``ix_media_file_user_*``/pkey)."""
-    stmt = _owned(select(_F).where(available_pred()), _F, user_id, organization_id, after_id)
+    stmt = _owned(
+        select(_F).where(available_pred()),
+        (_F.user_id, _F.organization_id, _F.id),
+        user_id,
+        organization_id,
+        after_id,
+    )
     return list(db.execute(stmt.order_by(_F.id).limit(limit)).scalars())
 
 
@@ -68,7 +88,11 @@ def unavailable_file_page(
 ) -> list[tuple[int, str]]:
     """``(id, uuid)`` of the person's trashed or quarantined files, for the exclusion list."""
     stmt = _owned(
-        select(_F.id, _F.uuid).where(unavailable_pred()), _F, user_id, organization_id, after_id
+        select(_F.id, _F.uuid).where(unavailable_pred()),
+        (_F.user_id, _F.organization_id, _F.id),
+        user_id,
+        organization_id,
+        after_id,
     )
     return [(int(i), str(u)) for i, u in db.execute(stmt.order_by(_F.id).limit(limit)).all()]
 
@@ -111,7 +135,9 @@ def profile_page(
     db: Session, user_id: int, organization_id: int | None, after_id: int | None, limit: int
 ) -> list[SpeakerProfile]:
     """A page of the person's speaker profiles, oldest id first."""
-    stmt = _owned(select(_P), _P, user_id, organization_id, after_id)
+    stmt = _owned(
+        select(_P), (_P.user_id, _P.organization_id, _P.id), user_id, organization_id, after_id
+    )
     return list(db.execute(stmt.order_by(_P.id).limit(limit)).scalars())
 
 
@@ -163,7 +189,9 @@ def conversation_page(
 ) -> list[ChatConversation]:
     """A page of the person's chat conversations, oldest id first."""
     c = ChatConversation
-    stmt = _owned(select(c), c, user_id, organization_id, after_id)
+    stmt = _owned(
+        select(c), (c.user_id, c.organization_id, c.id), user_id, organization_id, after_id
+    )
     return list(db.execute(stmt.order_by(c.id).limit(limit)).scalars())
 
 

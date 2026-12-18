@@ -105,6 +105,7 @@ class ReingestSummary:
     registered_uuids: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
+        """The counters as JSON-safe data."""
         return {
             "discovered": self.discovered,
             "registered": self.registered,

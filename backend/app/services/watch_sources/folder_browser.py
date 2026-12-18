@@ -50,8 +50,8 @@ def list_directories(relative_path: str = "") -> DirectoryListResponse:
 
     parent_path: str | None = None
     if rel_current:
-        parent = os.path.dirname(rel_current)
-        parent_path = parent  # "" means the root
+        parent = str(Path(rel_current).parent)
+        parent_path = "" if parent == "." else parent  # "" means the root
 
     entries: list[DirectoryEntry] = []
     try:

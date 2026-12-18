@@ -43,6 +43,7 @@ class ModelSelectionRefusedError(ValueError):
     """A tenant's model choice was refused. ``reason`` is one of the ``REASON_*`` codes."""
 
     def __init__(self, reason: str) -> None:
+        """Carry the refusal ``reason`` (a key of ``REFUSAL_TEXT``)."""
         super().__init__(REFUSAL_TEXT[reason])
         self.reason = reason
 

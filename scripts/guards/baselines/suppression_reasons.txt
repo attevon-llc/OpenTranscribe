@@ -98,11 +98,9 @@ nosec::backend/app/scripts/corpus_injection/adapters/ami.py	4	suppression-reason
 nosec::backend/app/scripts/corpus_injection/nxt.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/scripts/scale_dataset/dataset_files.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/scripts/scale_dataset/population.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-nosec::backend/app/services/scim/scim_token_service.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/tasks/speakers/speaker_attribute_task.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/tasks/media_sources/youtube_processing.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/utils/error_classification.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-nosec::backend/app/services/system/gpu_stats.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/scripts/e2e_watch_sources.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/api/test_admin_approvals.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/compose_project.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

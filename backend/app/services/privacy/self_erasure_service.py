@@ -40,6 +40,7 @@ class SelfErasureError(Exception):
     """A refusal with a stable ``code`` the API maps to a 409 (or 404)."""
 
     def __init__(self, code: str, message: str, *, entry: ErasureLedgerEntry | None = None):
+        """Carry the stable ``code``, the message and the ledger ``entry`` the refusal concerns, if any."""
         super().__init__(message)
         self.code = code
         self.message = message
@@ -47,6 +48,7 @@ class SelfErasureError(Exception):
 
 
 def is_enabled(db: Session) -> bool:
+    """Whether self-service erasure is switched on (the stored setting, else the default)."""
     raw = get_setting(db, GDPR_SELF_ERASURE_ENABLED_KEY, None)
     if raw is None:
         return DEFAULT_GDPR_SELF_ERASURE_ENABLED
@@ -79,6 +81,7 @@ def get_last_blocked_request(db: Session, user_id: int) -> ErasureLedgerEntry | 
 
 
 def get_open_request(db: Session, user_id: int) -> ErasureLedgerEntry | None:
+    """The user's open self-erasure request, or None when there is none."""
     return scheduled.open_request(db, "user", user_id, None)
 
 

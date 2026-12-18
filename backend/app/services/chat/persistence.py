@@ -73,12 +73,16 @@ async def _finalize_turn(
     # OpenAI-clones, which can't be sent stream_options.include_usage).
     if turn.prompt_tokens is None and turn.completion_tokens is None:
         try:
-            turn.prompt_tokens = llm.estimate_tokens("".join(m["content"] for m in messages))
+            turn.prompt_tokens = await run_in_chat_thread(
+                llm.estimate_tokens, "".join(m["content"] for m in messages)
+            )
             # Reasoning counts, even though it is not the answer (issue #439). The
             # model generated and was billed for those tokens; separating them out
             # of `answer` so they stop rendering must not also delete them from the
             # meter. Providers that report usage already include them.
-            turn.completion_tokens = llm.estimate_tokens(turn.answer + turn.reasoning)
+            turn.completion_tokens = await run_in_chat_thread(
+                llm.estimate_tokens, turn.answer + turn.reasoning
+            )
             turn.tokens_estimated = True
         except Exception:
             logger.exception("Token estimation failed")
@@ -102,14 +106,15 @@ async def _finalize_turn(
     except Exception:
         logger.exception("Failed to persist chat reply %s", assistant_message_uuid)
 
-    limits.clear_cancel(assistant_message_uuid)
+    await run_in_chat_thread(limits.clear_cancel, assistant_message_uuid)
 
     # Off the loop: classifying a saved `custom`/`vllm`/`ollama` endpoint may resolve its
     # hostname, and a slow DNS zone would otherwise stall every stream in the process.
     local = await is_local_provider_async(getattr(llm, "config", None))
 
     try:
-        fire_message_complete(
+        await run_in_chat_thread(
+            fire_message_complete,
             ChatCompletionContext(
                 conversation_uuid=conversation_uuid,
                 message_uuid=assistant_message_uuid,
@@ -128,12 +133,13 @@ async def _finalize_turn(
                 use_context=use_context,
                 local=local,
                 llm_config_id=getattr(llm.config, "config_id", None),
-            )
+            ),
         )
     except Exception:  # hooks are contained by contract
         logger.exception("Chat completion hook raised past its guard")
 
-    _audit_message(
+    await run_in_chat_thread(
+        _audit_message,
         user_id=user_id,
         organization_id=organization_id,
         conversation_uuid=conversation_uuid,

@@ -61,6 +61,7 @@ class ScheduledErasureError(Exception):
     """A refusal with a stable ``code`` the API maps to a 409 (or 503 for ``ledger_unavailable``)."""
 
     def __init__(self, code: str, message: str, *, entry: ErasureLedgerEntry | None = None):
+        """Carry the stable ``code``, the message and the ledger ``entry`` the refusal concerns, if any."""
         super().__init__(message)
         self.code = code
         self.message = message
@@ -188,8 +189,10 @@ def _stage(
     client: dict[str, Any] | None,
     details: dict[str, Any],
 ) -> None:
-    """Stage the governance event in ``db``'s transaction (the outbox, v459): it commits or rolls
-    back with the ledger change it describes. Ids, codes and times only.
+    """Stage the governance event in ``db``'s transaction.
+
+    This is the outbox (v459): the event commits or rolls back with the ledger change it
+    describes. Ids, codes and times only.
 
     ``client`` is the API layer's ``middleware.audit.get_request_context`` (address and agent of
     the request), or None for the executor.
@@ -223,8 +226,10 @@ def schedule(
     now: datetime | None = None,
     client: dict[str, Any] | None = None,
 ) -> ErasureLedgerEntry:
-    """Record a scheduled erasure: a ``deferred`` / ``grace_period`` ledger entry and its
-    ``gdpr.erasure.scheduled`` event, committed together. Nothing is destroyed now.
+    """Record a scheduled erasure.
+
+    A ``deferred`` / ``grace_period`` ledger entry and its ``gdpr.erasure.scheduled`` event,
+    committed together. Nothing is destroyed now.
 
     Raises:
         ScheduledErasureError: ``request_exists`` (carries the open entry) or
@@ -294,8 +299,10 @@ def cancel(
     now: datetime | None = None,
     client: dict[str, Any] | None = None,
 ) -> ErasureLedgerEntry:
-    """Withdraw a scheduled erasure before ``scheduled_for``, with its ``gdpr.erasure.cancelled``
-    event in the same commit. The caller has already decided ``actor`` may.
+    """Withdraw a scheduled erasure before ``scheduled_for``.
+
+    Its ``gdpr.erasure.cancelled`` event is in the same commit. The caller has already decided
+    ``actor`` may.
 
     Raises:
         ScheduledErasureError: ``already_executing`` once the time has come or the erasure has

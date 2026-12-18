@@ -56,6 +56,8 @@ class OrphanProbeMixin(IndexTargetMixin):
             document_id: Builds the document id for an index — ``{uuid}_{n}`` for a
                 chunk, ``{uuid}_digest_{n}`` for a digest section.
             first_orphan: First index that the new generation did not write.
+            counter_field: Field holding the plane's monotonic counter.
+            plane_query: The caller's own plane predicate, as an OpenSearch query.
 
         Returns:
             The ids that exist, in probe order. Empty means nothing to prune.

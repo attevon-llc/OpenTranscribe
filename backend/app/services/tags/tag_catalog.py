@@ -47,6 +47,7 @@ class TagCatalog:
     """The vocabulary as one caller sees it."""
 
     def __init__(self, db: Session, rights: TagWriteRights) -> None:
+        """Bind the catalog to ``db`` and the caller's write ``rights`` (which carry the scope)."""
         self.db = db
         self.rights = rights
         self.scope = rights.scope

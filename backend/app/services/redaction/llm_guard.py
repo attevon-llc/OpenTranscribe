@@ -104,6 +104,7 @@ class RedactionNotReadyError(Exception):
         file_id: int | None = None,
         never_started: bool = False,
     ) -> None:
+        """Say whether the refusal is ``retryable``, which file it concerns, and whether the file never started."""
         super().__init__(message)
         self.retryable = retryable
         self.file_id = file_id
@@ -501,10 +502,10 @@ def _custom_endpoint_is_local(base_url: str | None) -> bool:
 
 
 def _is_local_address(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    """Loopback / RFC1918 / link-local / IPv6 ULA — the ranges this deployment's
-    own network uses. ``is_private`` already covers loopback and link-local for
-    both address families; the explicit checks document the ranges by name
-    rather than relying on that alone.
+    """Loopback / RFC1918 / link-local / IPv6 ULA — the ranges this deployment's own network uses.
+
+    ``is_private`` already covers loopback and link-local for both address families; the explicit
+    checks document the ranges by name rather than relying on that alone.
     """
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
         ip = ip.ipv4_mapped

@@ -13,6 +13,7 @@ import logging
 import re
 from dataclasses import dataclass
 from dataclasses import field
+from pathlib import Path
 
 from app.engine_client import media as engine_media
 from app.services.watch_sources.base import RemoteFileInfo
@@ -33,19 +34,21 @@ class MultipartGroup:
 
     @property
     def ordered_files(self) -> list[RemoteFileInfo]:
+        """The parts in part-number order."""
         return [fi for _, fi in sorted(self.parts, key=lambda p: p[0])]
 
     @property
     def max_part(self) -> int:
+        """The highest part number."""
         return max((n for n, _ in self.parts), default=0)
 
 
 def parse_part(regex: str, filename: str) -> tuple[str, int, str] | None:
-    """Return ``(base_name, part_number, extension)`` or None if no match.
+    r"""Return ``(base_name, part_number, extension)`` or None if no match.
 
     The regex must expose three groups: base name, zero-padded part number,
     and extension (including the dot) — the default
-    ``^(.+?)_P(\\d{3})(\\.[^.]+)$`` does.
+    ``^(.+?)_P(\d{3})(\.[^.]+)$`` does.
     """
     try:
         m = re.match(regex, filename)
@@ -135,7 +138,7 @@ def stitch_files(scratch_parts: list[str], output_path: str, *, extension: str) 
     if not scratch_parts:
         raise ValueError("no parts to stitch")
     container = extension.lstrip(".").lower()
-    with open(output_path, "wb") as out:
+    with Path(output_path).open("wb") as out:
         written = engine_media.stitch(
             scratch_parts, out, extension=container, timeout_s=_STITCH_TIMEOUT_S
         )

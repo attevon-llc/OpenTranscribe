@@ -21,6 +21,7 @@ from .embedding_provenance import active_embedding_model
 from .index_admin import ensure_chunks_index_exists
 from .indexing.bulk import _suspended_refresh_for_large_index
 from .indexing.chunk_plane import ChunkPlaneMixin
+from .indexing.chunk_plane import serialised_per_file
 from .indexing.digest_plane import DigestPlaneMixin
 from .indexing.summary_plane import SummaryPlaneMixin
 from .indexing.vectors import app_index_embedding
@@ -90,6 +91,7 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
         use_neural = is_neural_pipeline_available()
         return use_neural, active_embedding_model() if use_neural else None
 
+    @serialised_per_file
     def index_transcript_chunks(
         self,
         file_id: int,

@@ -83,9 +83,7 @@ __pycache__/
 *$py.class
 *.so
 .Python
-build/
 develop-eggs/
-dist/
 downloads/
 eggs/
 .eggs/
@@ -164,9 +162,14 @@ frontend/.bundle-stats/
 .yarn-integrity
 .parcel-cache
 
-# Build outputs
-build/
-dist/
+# Build outputs (anchored: scripts/build/ is source)
+/build/
+/dist/
+/frontend/build/
+/frontend/dist/
+/backend/build/
+/backend/dist/
+/docs-site/build/
 .next
 out
 .nuxt

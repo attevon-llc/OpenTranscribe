@@ -55,8 +55,8 @@ if ! declare -F ensure_env_permissions >/dev/null 2>&1; then
     ensure_env_permissions() {
         local env_file="${1:-.env}"
         [ -f "$env_file" ] || return 0
-        chmod 600 "$env_file" 2>/dev/null \
-            || echo "⚠️  Could not chmod 600 ${env_file} — it may be world-readable."
+        chmod 600 "$env_file" 2>/dev/null ||
+            echo "⚠️  Could not chmod 600 ${env_file} — it may be world-readable."
     }
 fi
 
@@ -203,7 +203,7 @@ detect_platform() {
             DETECTED_PLATFORM="macos"
             echo "✓ Detected: macOS ($ARCH)"
             ;;
-        "mingw"*|"msys"*|"cygwin"*)
+        "mingw"* | "msys"* | "cygwin"*)
             DETECTED_PLATFORM="windows"
             echo "✓ Detected: Windows ($ARCH)"
             ;;
@@ -218,9 +218,9 @@ detect_platform() {
 
 # Count the CPU cores for optimisation (Linux nproc, then macOS sysctl, then a safe default).
 detect_cpu_cores() {
-    if command -v nproc &> /dev/null; then
+    if command -v nproc &>/dev/null; then
         CPU_CORES=$(nproc)
-    elif command -v sysctl &> /dev/null; then
+    elif command -v sysctl &>/dev/null; then
         CPU_CORES=$(sysctl -n hw.ncpu)
     else
         CPU_CORES=4
@@ -237,8 +237,8 @@ use_cpu_defaults() {
 # one answers. Called as a plain statement, never in an `if` condition, so `set -e` stays
 # active inside it exactly as it was when this was inline.
 detect_nvidia_gpu() {
-    command -v nvidia-smi &> /dev/null || return 0
-    nvidia-smi &> /dev/null || return 0
+    command -v nvidia-smi &>/dev/null || return 0
+    nvidia-smi &>/dev/null || return 0
 
     echo "✓ NVIDIA GPU detected"
     nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader
@@ -290,7 +290,7 @@ detect_apple_silicon() {
 }
 
 detect_hardware_acceleration() {
-    DETECTED_DEVICE="cpu"  # Default fallback
+    DETECTED_DEVICE="cpu" # Default fallback
 
     # CPU-only on request: probe nothing GPU-related, because on the hosts this exists
     # for even asking Docker or nvidia-smi gives a misleading "GPU available" answer.
@@ -369,7 +369,7 @@ docker_runtime_has_nvidia() {
 
     case "$info" in
         *nvidia*) return 0 ;;
-        *)        return 1 ;;
+        *) return 1 ;;
     esac
 }
 
@@ -378,7 +378,7 @@ docker_runtime_has_nvidia() {
 # answer — see configure_docker_runtime().
 check_gpu_support() {
     # Check for NVIDIA GPUs
-    if command -v nvidia-smi &> /dev/null; then
+    if command -v nvidia-smi &>/dev/null; then
         echo "✅ NVIDIA GPU detected:"
         nvidia-smi --query-gpu=name --format=csv,noheader
     else
@@ -503,7 +503,7 @@ check_network_connectivity() {
     echo -e "${BLUE}🌐 Checking network connectivity...${NC}"
 
     # Test GitHub connectivity
-    if ! curl -s --connect-timeout 5 --max-time 10 "${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}" > /dev/null 2>&1; then
+    if ! curl -s --connect-timeout 5 --max-time 10 "${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}" >/dev/null 2>&1; then
         echo -e "${YELLOW}⚠️  GitHub may not be accessible for downloading files${NC}"
         echo "This could affect the setup process. Please check your internet connection."
         echo ""
@@ -547,7 +547,7 @@ check_dependencies() {
     echo -e "${BLUE}📋 Checking dependencies...${NC}"
 
     # Check for curl
-    if ! command -v curl &> /dev/null; then
+    if ! command -v curl &>/dev/null; then
         echo -e "${RED}❌ curl is not installed${NC}"
         echo "curl is required to download configuration files."
         echo "Please install curl and try again."
@@ -557,7 +557,7 @@ check_dependencies() {
     fi
 
     # Check for openssl (verifies the release signature)
-    if ! command -v openssl &> /dev/null; then
+    if ! command -v openssl &>/dev/null; then
         echo -e "${RED}❌ openssl is not installed${NC}"
         echo "openssl is required to verify the signature of the downloaded files."
         echo "Please install openssl and try again."
@@ -567,7 +567,7 @@ check_dependencies() {
     fi
 
     # Check for Docker
-    if ! command -v docker &> /dev/null; then
+    if ! command -v docker &>/dev/null; then
         echo -e "${RED}❌ Docker is not installed${NC}"
         echo "Visit https://docs.docker.com/get-docker/ for installation instructions."
         exit 1
@@ -577,7 +577,7 @@ check_dependencies() {
     fi
 
     # Check for Docker Compose
-    if ! docker compose version &> /dev/null; then
+    if ! docker compose version &>/dev/null; then
         echo -e "${RED}❌ Docker Compose is not installed or not in PATH${NC}"
         echo "Visit https://docs.docker.com/compose/install/ for installation instructions."
         exit 1
@@ -684,7 +684,7 @@ create_configuration_files() {
 resolve_install_ref() {
     if [ -n "${OPENTRANSCRIBE_VERSION:-}" ]; then
         OT_IMAGE_TAG="${OPENTRANSCRIBE_VERSION}"
-        case "$OT_IMAGE_TAG" in [0-9]*) OT_IMAGE_TAG="v${OT_IMAGE_TAG}" ;; esac  # only a bare number gains its v
+        case "$OT_IMAGE_TAG" in [0-9]*) OT_IMAGE_TAG="v${OT_IMAGE_TAG}" ;; esac # only a bare number gains its v
         OPENTRANSCRIBE_BRANCH="$OT_IMAGE_TAG"
         print_info "Installing pinned release: $OT_IMAGE_TAG"
         return 0
@@ -707,8 +707,8 @@ resolve_install_ref() {
     local resolved="" _attempt
     for _attempt in 1 2 3; do
         resolved=$(curl -fsSL --connect-timeout 10 --max-time 20 \
-            "https://api.github.com/repos/attevon-llc/OpenTranscribe/releases/latest" 2>/dev/null \
-            | grep '"tag_name"' | sed -E '1!d; s/.*"(v?[0-9]+\.[0-9]+\.[0-9]+)".*/\1/' || true)
+            "https://api.github.com/repos/attevon-llc/OpenTranscribe/releases/latest" 2>/dev/null |
+            grep '"tag_name"' | sed -E '1!d; s/.*"(v?[0-9]+\.[0-9]+\.[0-9]+)".*/\1/' || true)
         [ -n "$resolved" ] && break
         [ "$_attempt" -lt 3 ] && sleep $((_attempt * 3))
     done
@@ -1172,7 +1172,7 @@ download_release_manifest_artifacts() {
     fi
     release_stage_commit
     # The baseline update-full compares against to refuse a rollback to an older signed release.
-    if [ "${RELEASE_SIGNING_MODE:-}" = verified ]; then printf '%s\n' "$branch" > .opentranscribe-release; fi
+    if [ "${RELEASE_SIGNING_MODE:-}" = verified ]; then printf '%s\n' "$branch" >.opentranscribe-release; fi
 
     echo "✓ All deployment files downloaded"
 }
@@ -1235,9 +1235,9 @@ _replace_env_value() {
 # new key is glued onto the previous value).
 _append_env_line() {
     if [ -s .env ] && [ -n "$(tail -c1 .env)" ]; then
-        printf '\n' >> .env
+        printf '\n' >>.env
     fi
-    printf '%s\n' "$1" >> .env
+    printf '%s\n' "$1" >>.env
 }
 
 # Update an existing KEY= line in .env, or append KEY=VALUE if missing.
@@ -1263,7 +1263,10 @@ _set_frontend_bind_host() {
 _create_engine_secret() {
     [ -s secrets/ot_engine_internal_secret ] && return 0
     mkdir -p secrets
-    ( umask 077; head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > secrets/ot_engine_internal_secret )
+    (
+        umask 077
+        head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >secrets/ot_engine_internal_secret
+    )
 }
 
 # The live-session token key pair (issue #69): a private PEM for the API container and the public half
@@ -1280,7 +1283,10 @@ _create_live_keys() {
     }
     mkdir -p "$dir/live-keys"
     if [ ! -s "$key" ]; then
-        ( umask 077; openssl genpkey -algorithm ed25519 -out "$key" ) || return 0
+        (
+            umask 077
+            openssl genpkey -algorithm ed25519 -out "$key"
+        ) || return 0
         chmod 600 "$key"
     fi
     kid="$(openssl pkey -in "$key" -pubout -outform DER | openssl dgst -sha256 -r)"
@@ -1322,7 +1328,7 @@ _create_initial_env() {
 
     # A local VERSION file so `./opentranscribe.sh version` can answer even when
     # the stack is down and the images carry no labels.
-    echo "${OT_IMAGE_TAG:-latest}" > VERSION
+    echo "${OT_IMAGE_TAG:-latest}" >VERSION
 
     print_success ".env created with secure credentials (pinned to ${OT_IMAGE_TAG:-latest})"
 }
@@ -1360,7 +1366,7 @@ _FRESH_INSTALL="false"
 
 # Generate every secret (openssl, then python3, then /dev/urandom) into the globals _create_initial_env writes to .env.
 generate_credentials() {
-    if command -v openssl &> /dev/null; then
+    if command -v openssl &>/dev/null; then
         POSTGRES_PASSWORD=$(openssl rand -hex 32)
         MINIO_ROOT_PASSWORD=$(openssl rand -hex 32)
         JWT_SECRET=$(openssl rand -hex 64)
@@ -1374,7 +1380,7 @@ generate_credentials() {
         OPENSEARCH_ADMIN_PASSWORD="$(openssl rand -base64 24)Aa1!"
         FLOWER_PASSWORD=$(openssl rand -hex 16)
         MINIO_KMS_KEY="opentranscribe-key:$(openssl rand -base64 32)"
-    elif command -v python3 &> /dev/null; then
+    elif command -v python3 &>/dev/null; then
         POSTGRES_PASSWORD=$(python3 -c "import secrets; print(secrets.token_hex(32))")
         MINIO_ROOT_PASSWORD=$(python3 -c "import secrets; print(secrets.token_hex(32))")
         JWT_SECRET=$(python3 -c "import secrets; print(secrets.token_hex(64))")
@@ -1494,7 +1500,7 @@ write_nginx_server_name_to_env() {
         _append_env_line "# HTTPS/SSL Configuration"
         _append_env_line "NGINX_SERVER_NAME=$name"
     fi
-    _set_frontend_bind_host 127.0.0.1  # nginx is the front door; plain HTTP stays local
+    _set_frontend_bind_host 127.0.0.1 # nginx is the front door; plain HTTP stays local
     # Unconditional, not just on the fresh-install path (issue #857): a re-run
     # against a pre-existing .env that predates this fix, or one created by a
     # different path, is not guaranteed to already be owner-only.
@@ -1510,7 +1516,7 @@ recommend_whisper_model() {
     case "$DETECTED_DEVICE" in
         "cuda")
             # Try to detect GPU memory for better model selection
-            if command -v nvidia-smi &> /dev/null; then
+            if command -v nvidia-smi &>/dev/null; then
                 GPU_MEMORY=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits -i "${GPU_DEVICE_ID:-0}")
                 if [[ $GPU_MEMORY -gt 16000 ]]; then
                     RECOMMENDED_MODEL="large-v3-turbo"
@@ -1598,7 +1604,7 @@ choose_whisper_model() {
 
         # Validate input
         case "$user_model" in
-            tiny|base|small|medium|large-v1|large-v2|large-v3|large-v3-turbo)
+            tiny | base | small | medium | large-v1 | large-v2 | large-v3 | large-v3-turbo)
                 WHISPER_MODEL="$user_model"
                 break
                 ;;
@@ -1664,7 +1670,7 @@ select_whisper_model() {
 prompt_gpu_index() {
     # Prompt user for GPU selection
     while true; do
-        read -r -p "Enter GPU index to use [0-$((GPU_COUNT-1))] (default: ${GPU_DEVICE_ID}): " selected_gpu </dev/tty
+        read -r -p "Enter GPU index to use [0-$((GPU_COUNT - 1))] (default: ${GPU_DEVICE_ID}): " selected_gpu </dev/tty
 
         # Use default if empty
         if [[ -z "$selected_gpu" ]]; then
@@ -1682,7 +1688,7 @@ prompt_gpu_index() {
         if [[ $selected_gpu -ge 0 && $selected_gpu -lt $GPU_COUNT ]]; then
             break
         else
-            echo -e "${RED}❌ Invalid GPU index. Please enter a number between 0 and $((GPU_COUNT-1)).${NC}"
+            echo -e "${RED}❌ Invalid GPU index. Please enter a number between 0 and $((GPU_COUNT - 1)).${NC}"
         fi
     done
 }
@@ -1737,7 +1743,8 @@ llm_setup_vllm() {
     LLM_PROVIDER="vllm"
     read -r -p "Enter your vLLM server URL [http://localhost:8000/v1]: " vllm_url </dev/tty
     VLLM_BASE_URL=${vllm_url:-"http://localhost:8000/v1"}
-    read -r -s -p "Enter your vLLM API key (optional): " vllm_key </dev/tty; echo
+    read -r -s -p "Enter your vLLM API key (optional): " vllm_key </dev/tty
+    echo
     VLLM_API_KEY=${vllm_key:-""}
     read -r -p "Enter your model name [gpt-oss]: " vllm_model </dev/tty
     VLLM_MODEL_NAME=${vllm_model:-"gpt-oss"}
@@ -1754,7 +1761,8 @@ llm_setup_vllm() {
 llm_setup_openai() {
     echo "✓ Configuring OpenAI"
     LLM_PROVIDER="openai"
-    read -r -s -p "Enter your OpenAI API key: " openai_key </dev/tty; echo
+    read -r -s -p "Enter your OpenAI API key: " openai_key </dev/tty
+    echo
     OPENAI_API_KEY=$openai_key
     read -r -p "Enter OpenAI model [gpt-4o-mini]: " openai_model </dev/tty
     OPENAI_MODEL_NAME=${openai_model:-"gpt-4o-mini"}
@@ -1786,7 +1794,8 @@ llm_setup_ollama() {
 llm_setup_anthropic() {
     echo "✓ Configuring Anthropic Claude"
     LLM_PROVIDER="anthropic"
-    read -r -s -p "Enter your Anthropic API key: " anthropic_key </dev/tty; echo
+    read -r -s -p "Enter your Anthropic API key: " anthropic_key </dev/tty
+    echo
     ANTHROPIC_API_KEY=$anthropic_key
     read -r -p "Enter Claude model [claude-haiku-4-5-20251001]: " anthropic_model </dev/tty
     ANTHROPIC_MODEL_NAME=${anthropic_model:-"claude-haiku-4-5-20251001"}
@@ -1802,7 +1811,8 @@ llm_setup_anthropic() {
 llm_setup_openrouter() {
     echo "✓ Configuring OpenRouter"
     LLM_PROVIDER="openrouter"
-    read -r -s -p "Enter your OpenRouter API key: " openrouter_key </dev/tty; echo
+    read -r -s -p "Enter your OpenRouter API key: " openrouter_key </dev/tty
+    echo
     OPENROUTER_API_KEY=$openrouter_key
     read -r -p "Enter OpenRouter model [anthropic/claude-3-haiku]: " openrouter_model </dev/tty
     OPENROUTER_MODEL_NAME=${openrouter_model:-"anthropic/claude-3-haiku"}
@@ -1867,15 +1877,15 @@ choose_llm_provider() {
             5)
                 llm_setup_openrouter
                 ;;
-            6|*)
+            6 | *)
                 echo "⏭️  Skipping LLM configuration - you can configure manually in .env file"
-                LLM_PROVIDER="vllm"  # Default
+                LLM_PROVIDER="vllm" # Default
                 ;;
         esac
     else
         echo "⏭️  Skipping LLM configuration - you can configure manually in .env file"
         echo "💡 Edit the LLM_* variables in .env file to enable AI features"
-        LLM_PROVIDER="vllm"  # Default
+        LLM_PROVIDER="vllm" # Default
     fi
 }
 
@@ -2178,7 +2188,7 @@ model_download_failed_prompt() {
 
     print_warning "⚠️  Continuing WITHOUT models - transcription will not work until they are provisioned"
     echo ""
-    return 0  # Return success to allow setup to continue
+    return 0 # Return success to allow setup to continue
 }
 
 # Offers the INT8 copy of the default Whisper model, with its measured trade, default no. FP16 stays
@@ -2253,10 +2263,10 @@ download_ai_models() {
 
     # Run the download script and capture exit status
     # Important: Use || true to prevent script exit on download failure
-    set +e  # Temporarily disable exit on error
+    set +e # Temporarily disable exit on error
     bash scripts/ops/download-models.sh "$_model_cache"
     local download_exit_code=$?
-    set -e  # Re-enable exit on error
+    set -e # Re-enable exit on error
 
     echo ""
 
@@ -2373,16 +2383,17 @@ summary_load_values() {
     # as "one-liner failed", because the abort happened before this function
     # printed anything at all.
 
-    [[ -z "${WHISPER_MODEL:-}" ]]     && WHISPER_MODEL=$(summary_env_val WHISPER_MODEL)
-    [[ -z "${LLM_PROVIDER:-}" ]]      && LLM_PROVIDER=$(summary_env_val LLM_PROVIDER)
+    [[ -z "${WHISPER_MODEL:-}" ]] && WHISPER_MODEL=$(summary_env_val WHISPER_MODEL)
+    [[ -z "${LLM_PROVIDER:-}" ]] && LLM_PROVIDER=$(summary_env_val LLM_PROVIDER)
     [[ -z "${NGINX_SERVER_NAME:-}" ]] && NGINX_SERVER_NAME=$(summary_env_val NGINX_SERVER_NAME | tr -d '"')
-    [[ -z "${DETECTED_DEVICE:-}" ]]   && DETECTED_DEVICE=$(summary_env_val DETECTED_DEVICE)
-    [[ -z "${VLLM_BASE_URL:-}" ]]     && VLLM_BASE_URL=$(summary_env_val VLLM_BASE_URL)
+    [[ -z "${DETECTED_DEVICE:-}" ]] && DETECTED_DEVICE=$(summary_env_val DETECTED_DEVICE)
+    [[ -z "${VLLM_BASE_URL:-}" ]] && VLLM_BASE_URL=$(summary_env_val VLLM_BASE_URL)
 
     # Guarantee every one is DEFINED from here on, so the echo blocks below
     # cannot re-trigger the unbound-variable half of the same abort.
     WHISPER_MODEL="${WHISPER_MODEL:-}"
-    LLM_PROVIDER="${LLM_PROVIDER:-}"; NGINX_SERVER_NAME="${NGINX_SERVER_NAME:-}"
+    LLM_PROVIDER="${LLM_PROVIDER:-}"
+    NGINX_SERVER_NAME="${NGINX_SERVER_NAME:-}"
     DETECTED_DEVICE="${DETECTED_DEVICE:-}"
     VLLM_BASE_URL="${VLLM_BASE_URL:-}"
 }
@@ -2398,7 +2409,7 @@ print_configuration_summary() {
     fi
     echo "│  • Device: $device_line"
     if [[ "$DETECTED_DEVICE" == "cuda" ]]; then
-        if command -v nvidia-smi &> /dev/null; then
+        if command -v nvidia-smi &>/dev/null; then
             GPU_NAME=$(nvidia-smi --query-gpu=name --format=csv,noheader,nounits -i "${GPU_DEVICE_ID:-0}" 2>/dev/null || echo "Unknown")
             GPU_MEMORY=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits -i "${GPU_DEVICE_ID:-0}" 2>/dev/null || echo "Unknown")
             echo "│  • GPU: $GPU_NAME (${GPU_MEMORY}MB) [Device ID: ${GPU_DEVICE_ID:-0}]"
@@ -2692,7 +2703,9 @@ EOF
 
 # Exits 2 when a value-taking flag was given without a value: flag, example, value.
 require_flag_value() {
-    [[ -n "${3:-}" ]] || { echo "$1 needs a value, e.g. $1 $2"; exit 2; }
+    [[ -n "${3:-}" ]] || {
+        echo "$1 needs a value, e.g. $1 $2"; exit 2
+    }
 }
 
 # Consume every command-line flag; each sets the same variable as its OPENTRANSCRIBE_* env var,
@@ -2746,7 +2759,7 @@ parse_installer_args() {
                 OPENTRANSCRIBE_BRANCH="$1"
                 shift
                 ;;
-            -h|--help)
+            -h | --help)
                 print_installer_help
                 exit 0
                 ;;

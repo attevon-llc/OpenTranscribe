@@ -76,7 +76,7 @@ STACK_HEALTH_TIMEOUT=900
 if ! declare -F ot_drain_gpu_workers >/dev/null 2>&1; then
     ot_drain_gpu_workers() {
         local -a chain
-        read -r -a chain <<< "$1"
+        read -r -a chain <<<"$1"
         COMPOSE_PROFILES="*" docker compose "${chain[@]}" stop -t "$OT_STOP_GRACE_GPU" \
             celery-worker \
             celery-worker-gpu-scaled celery-redaction celery-cpu-worker \
@@ -90,9 +90,11 @@ fi
 # grammar); common.sh's wins when present. Pinned by test_env_value_reader.py.
 if ! declare -F read_env_value >/dev/null 2>&1; then
     read_env_value() {
-      local key="$1" env_file="${2:-.env}"
-      [ -f "$env_file" ] || { echo ""; return 0; }
-      awk -v key="$key" '
+        local key="$1" env_file="${2:-.env}"
+        [ -f "$env_file" ] || {
+            echo ""; return 0
+        }
+        awk -v key="$key" '
         function value_of(v,    q, i, c, n, out) {
           sub(/^[ \t]+/, "", v)
           q = substr(v, 1, 1)
@@ -188,10 +190,10 @@ fi
 if ! declare -F resolve_default_branch >/dev/null 2>&1; then
     resolve_default_branch() {
         curl -fsSL --connect-timeout 10 --max-time 20 \
-            "https://api.github.com/repos/attevon-llc/OpenTranscribe" 2>/dev/null \
-            | grep '"default_branch"' \
-            | sed -E '1!d; s/.*"default_branch"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' \
-            || true
+            "https://api.github.com/repos/attevon-llc/OpenTranscribe" 2>/dev/null |
+            grep '"default_branch"' |
+            sed -E '1!d; s/.*"default_branch"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' ||
+            true
     }
 fi
 
@@ -204,10 +206,10 @@ fi
 resolve_latest_release() {
     local tag
     tag=$(curl -fsSL --connect-timeout 10 --max-time 20 \
-        "${OPENTRANSCRIBE_API_BASE:-https://api.github.com/repos/attevon-llc/OpenTranscribe}/releases/latest" 2>/dev/null \
-        | grep '"tag_name"' \
-        | sed -E '1!d; s/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' \
-        || true)
+        "${OPENTRANSCRIBE_API_BASE:-https://api.github.com/repos/attevon-llc/OpenTranscribe}/releases/latest" 2>/dev/null |
+        grep '"tag_name"' |
+        sed -E '1!d; s/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' ||
+        true)
     [[ $tag =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
     printf 'v%s\n' "${tag#v}"
 }
@@ -362,15 +364,15 @@ fix_model_cache_permissions() {
         echo -e "${YELLOW}🔧 Fixing model cache permissions for non-root container (UID 1000)...${NC}"
 
         # Try using Docker to fix permissions (works without sudo)
-        if command -v docker &> /dev/null; then
-            if docker run --rm --entrypoint sh --user 0:0 -v "$MODEL_CACHE_DIR:/models" "$OT_HELPER_IMAGE" -c "chown -R $CONTAINER_UID_GID /models && chmod -R 755 /models" > /dev/null 2>&1; then
+        if command -v docker &>/dev/null; then
+            if docker run --rm --entrypoint sh --user 0:0 -v "$MODEL_CACHE_DIR:/models" "$OT_HELPER_IMAGE" -c "chown -R $CONTAINER_UID_GID /models && chmod -R 755 /models" >/dev/null 2>&1; then
                 echo -e "${GREEN}✅ Model cache permissions fixed using Docker${NC}"
                 return 0
             fi
         fi
 
         # Fallback: try direct chown if user has permissions
-        if chown -R "$CONTAINER_UID_GID" "$MODEL_CACHE_DIR" > /dev/null 2>&1 && chmod -R 755 "$MODEL_CACHE_DIR" > /dev/null 2>&1; then
+        if chown -R "$CONTAINER_UID_GID" "$MODEL_CACHE_DIR" >/dev/null 2>&1 && chmod -R 755 "$MODEL_CACHE_DIR" >/dev/null 2>&1; then
             echo -e "${GREEN}✅ Model cache permissions fixed${NC}"
             return 0
         fi
@@ -410,9 +412,9 @@ if ! declare -F host_architecture >/dev/null 2>&1; then
         local machine
         machine=$(uname -m 2>/dev/null || echo unknown)
         case "$machine" in
-            x86_64|amd64)   echo "amd64" ;;
-            aarch64|arm64)  echo "arm64" ;;
-            *)              echo "$machine" ;;
+            x86_64 | amd64) echo "amd64" ;;
+            aarch64 | arm64) echo "arm64" ;;
+            *) echo "$machine" ;;
         esac
     }
 fi
@@ -547,7 +549,10 @@ ensure_live_keys() {
     }
     mkdir -p "$dir/live-keys"
     if [ ! -s "$key" ]; then
-        ( umask 077; openssl genpkey -algorithm ed25519 -out "$key" ) || return 0
+        (
+            umask 077
+            openssl genpkey -algorithm ed25519 -out "$key"
+        ) || return 0
         chmod 600 "$key"
     fi
     kid="$(openssl pkey -in "$key" -pubout -outform DER | openssl dgst -sha256 -r)"
@@ -566,7 +571,10 @@ ensure_engine_secret() {
     ensure_live_keys
     [ -s "$file" ] && return 0
     mkdir -p "$(dirname "$file")"
-    ( umask 077; head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' > "$file" )
+    (
+        umask 077
+        head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >"$file"
+    )
     chmod 600 "$file"
 }
 
@@ -593,11 +601,11 @@ warn_engine_models_missing() {
 # v0.6.0 and v0.6.1, and the offline installer of those tags. Fixed here rather than read from the
 # installed manifest, which a 0.6.x update-full may already have replaced with the new one.
 OT_LAYOUT_LEGACY_OVERLAYS=(
-    docker-compose.backup.yml docker-compose.blackwell.yml docker-compose.db-roles.yml  # move-map: keep
-    docker-compose.diar-native-gpu.yml docker-compose.diar-native.yml docker-compose.gpu-scale.yml  # move-map: keep
-    docker-compose.gpu-split.yml docker-compose.gpu.yml docker-compose.lite.yml  # move-map: keep
-    docker-compose.nginx.yml docker-compose.offline.yml docker-compose.prod.yml  # move-map: keep
-    docker-compose.scratch-tmpfs.yml  # move-map: keep
+    docker-compose.backup.yml docker-compose.blackwell.yml docker-compose.db-roles.yml             # move-map: keep
+    docker-compose.diar-native-gpu.yml docker-compose.diar-native.yml docker-compose.gpu-scale.yml # move-map: keep
+    docker-compose.gpu-split.yml docker-compose.gpu.yml docker-compose.lite.yml                    # move-map: keep
+    docker-compose.nginx.yml docker-compose.offline.yml docker-compose.prod.yml                    # move-map: keep
+    docker-compose.scratch-tmpfs.yml                                                               # move-map: keep
 )
 
 # The base file uses `env_file` with `required`, which Compose reads from 2.24.0 on (contract C17).
@@ -725,8 +733,8 @@ layout_stop_stack() {
 # Whether get_compose_files() loads the HTTPS overlay: server name in .env, overlay and both
 # certificates present. Shared with show_access_info() and pin_frontend_bind_host().
 nginx_overlay_ready() {
-    [ -n "$(read_env_value NGINX_SERVER_NAME)" ] && [ -f deploy/compose/docker-compose.nginx.yml ] \
-        && [ -f "${NGINX_CERT_FILE:-./nginx/ssl/server.crt}" ] && [ -f "${NGINX_CERT_KEY:-./nginx/ssl/server.key}" ]
+    [ -n "$(read_env_value NGINX_SERVER_NAME)" ] && [ -f deploy/compose/docker-compose.nginx.yml ] &&
+        [ -f "${NGINX_CERT_FILE:-./nginx/ssl/server.crt}" ] && [ -f "${NGINX_CERT_KEY:-./nginx/ssl/server.key}" ]
 }
 
 # Behind the HTTPS overlay the frontend's plain-HTTP port is not the front door, so it binds
@@ -775,15 +783,15 @@ apply_footprint_env() {
     footprint_export "$name" .env || exit 2
 }
 
-    # Lite (CPU-only) overlay. Before issue #680 this branch did not exist at all:
-    # DEPLOYMENT_MODE=lite was read by four other places in this script but could
-    # never actually select deploy/compose/docker-compose.lite.yml, so a production install had no
-    # shipped way to run the lite images — scripts/release-tests/test-lite-mode.sh
-    # says so in its own header and hand-assembles the chain instead. That gap is
-    # what made "default arm64 to lite" impossible to honour, since there was
-    # nowhere for the default to point.
+# Lite (CPU-only) overlay. Before issue #680 this branch did not exist at all:
+# DEPLOYMENT_MODE=lite was read by four other places in this script but could
+# never actually select deploy/compose/docker-compose.lite.yml, so a production install had no
+# shipped way to run the lite images — scripts/release-tests/test-lite-mode.sh
+# says so in its own header and hand-assembles the chain instead. That gap is
+# what made "default arm64 to lite" impossible to honour, since there was
+# nowhere for the default to point.
 compose_overlay_lite() {
-    set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
+    set -e # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local deployment_mode="$1"
     if [ "$deployment_mode" = "lite" ]; then
         if [ -f deploy/compose/docker-compose.lite.yml ]; then
@@ -798,16 +806,16 @@ compose_overlay_lite() {
     return 0
 }
 
-    # Add the GPU overlay when the NVIDIA Container Toolkit runtime is present,
-    # unless the user explicitly chose CPU-only mode at install time, or this is
-    # a lite deployment (the lite image carries no CUDA runtime at all, so a GPU
-    # reservation on it reserves a device nothing in the container can use).
-    #
-    # The engine's GPU reservation (deploy/compose/docker-compose.engine-gpu.yml) loads with the GPU
-    # overlay and nowhere else, so the engine can never claim a device the rest of the
-    # stack decided not to use (#660); lite and --cpu installs run the engine CPU-only.
+# Add the GPU overlay when the NVIDIA Container Toolkit runtime is present,
+# unless the user explicitly chose CPU-only mode at install time, or this is
+# a lite deployment (the lite image carries no CUDA runtime at all, so a GPU
+# reservation on it reserves a device nothing in the container can use).
+#
+# The engine's GPU reservation (deploy/compose/docker-compose.engine-gpu.yml) loads with the GPU
+# overlay and nowhere else, so the engine can never claim a device the rest of the
+# stack decided not to use (#660); lite and --cpu installs run the engine CPU-only.
 compose_overlay_gpu() {
-    set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
+    set -e # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local deployment_mode="$1"
     local docker_runtime
     docker_runtime=$(detect_nvidia_runtime)
@@ -834,10 +842,10 @@ compose_overlay_gpu() {
     return 0
 }
 
-    # Optional database role split: auto-load when POSTGRES_APP_USER is set in .env or the
-    # shell, so workers run without the owner password (docs: Audit record integrity).
+# Optional database role split: auto-load when POSTGRES_APP_USER is set in .env or the
+# shell, so workers run without the owner password (docs: Audit record integrity).
 compose_overlay_db_roles() {
-    set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
+    set -e # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local db_app_user="${POSTGRES_APP_USER:-}"
     [ -n "$db_app_user" ] || db_app_user=$(read_env_value POSTGRES_APP_USER)
     if [ -n "$db_app_user" ] && [ -f deploy/compose/docker-compose.db-roles.yml ]; then
@@ -847,9 +855,9 @@ compose_overlay_db_roles() {
     return 0
 }
 
-    # Add NGINX overlay if NGINX_SERVER_NAME is configured
+# Add NGINX overlay if NGINX_SERVER_NAME is configured
 compose_overlay_nginx() {
-    set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
+    set -e # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local nginx_server_name=""
     nginx_server_name=$(read_env_value NGINX_SERVER_NAME)
 
@@ -866,15 +874,15 @@ compose_overlay_nginx() {
     return 0
 }
 
-    # Add the scheduled-backup overlay when explicitly opted into. Deliberately keyed on a
-    # DEDICATED toggle, not on BACKUP_HOST_PATH being non-empty: .env.example ships
-    # BACKUP_HOST_PATH=./backups SET, so a non-empty test would enable this for every
-    # install by default — and this overlay also sets `path.repo` on the opensearch
-    # service, so that would force-recreate OpenSearch on every existing deployment's
-    # next `update`. Same trap .env.example already documents for MEDIA_NAS_PATH (#597).
-    # BACKUP_HOST_PATH stays what it has always been: WHERE the mount points, not WHETHER.
+# Add the scheduled-backup overlay when explicitly opted into. Deliberately keyed on a
+# DEDICATED toggle, not on BACKUP_HOST_PATH being non-empty: .env.example ships
+# BACKUP_HOST_PATH=./backups SET, so a non-empty test would enable this for every
+# install by default — and this overlay also sets `path.repo` on the opensearch
+# service, so that would force-recreate OpenSearch on every existing deployment's
+# next `update`. Same trap .env.example already documents for MEDIA_NAS_PATH (#597).
+# BACKUP_HOST_PATH stays what it has always been: WHERE the mount points, not WHETHER.
 compose_overlay_backup() {
-    set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
+    set -e # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local backup_overlay_enabled=""
     backup_overlay_enabled=$(read_env_value BACKUP_OVERLAY_ENABLED)
     if [ "$backup_overlay_enabled" = "true" ] && [ -f deploy/compose/docker-compose.backup.yml ]; then
@@ -887,7 +895,7 @@ compose_overlay_backup() {
 }
 
 compose_overlay_demo() {
-    set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
+    set -e # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local compose_files="$1"
     # #628, last so its refusals win over every overlay above
     [ "$(read_env_value DEMO_MODE)" = "true" ] || return 0
@@ -902,8 +910,8 @@ compose_overlay_demo() {
     return 0
 }
 
-    # The footprint's overlay, after every other overlay (plan 05, FP-4). A combination the home
-    # layout cannot run with exits 2 here, before anything starts.
+# The footprint's overlay, after every other overlay (plan 05, FP-4). A combination the home
+# layout cannot run with exits 2 here, before anything starts.
 compose_overlay_footprint() {
     local compose_files="$1" name args word
     local files=()
@@ -997,13 +1005,13 @@ preflight_check_secrets() {
     local jwt
     jwt=$(grep -E '^JWT_SECRET_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     case "$jwt" in
-        ""|*change_me*|*CHANGE_ME*) PREFLIGHT_PROBLEMS+=("JWT_SECRET_KEY is unset or still a placeholder") ;;
+        "" | *change_me* | *CHANGE_ME*) PREFLIGHT_PROBLEMS+=("JWT_SECRET_KEY is unset or still a placeholder") ;;
     esac
 
     local enc
     enc=$(grep -E '^ENCRYPTION_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     case "$enc" in
-        ""|*change_me*|*CHANGE_ME*) PREFLIGHT_PROBLEMS+=("ENCRYPTION_KEY is unset or still a placeholder") ;;
+        "" | *change_me* | *CHANGE_ME*) PREFLIGHT_PROBLEMS+=("ENCRYPTION_KEY is unset or still a placeholder") ;;
     esac
 }
 
@@ -1016,9 +1024,9 @@ preflight_fix_scratch_permissions() {
     # this script already uses for MODEL_CACHE_DIR above. Best-effort and non-blocking (never
     # added to `problems`): a stale volume here degrades to the MinIO fallback, it doesn't
     # break the upgrade.
-    if command -v fix_pipeline_scratch_permissions > /dev/null 2>&1; then
+    if command -v fix_pipeline_scratch_permissions >/dev/null 2>&1; then
         fix_pipeline_scratch_permissions
-    elif command -v docker > /dev/null 2>&1; then
+    elif command -v docker >/dev/null 2>&1; then
         # Same compose-label scoping as common.sh's fix_pipeline_scratch_permissions (a
         # test pins both): this project's volume only, never the first match of any project.
         # Normalised like compose-go: lowercase, [a-z0-9_-] only, no leading separators.
@@ -1031,9 +1039,9 @@ preflight_fix_scratch_permissions() {
         if [ -n "$scratch_vol" ]; then
             docker run --rm --entrypoint sh --user 0:0 -v "$scratch_vol:/scratch" "$OT_HELPER_IMAGE" \
                 -c "mkdir -p /scratch/engine && chown -R $CONTAINER_UID_GID /scratch && chmod 775 /scratch/engine" \
-                > /dev/null 2>&1 \
-                && echo -e "${BLUE}🔧 pipeline_scratch permissions checked/fixed${NC}" \
-                || echo -e "${YELLOW}⚠️  Could not fix pipeline_scratch permissions — scratch handoff may fall back to MinIO${NC}"
+                >/dev/null 2>&1 &&
+                echo -e "${BLUE}🔧 pipeline_scratch permissions checked/fixed${NC}" ||
+                echo -e "${YELLOW}⚠️  Could not fix pipeline_scratch permissions — scratch handoff may fall back to MinIO${NC}"
         fi
     fi
 }
@@ -1045,9 +1053,9 @@ preflight_fix_state_volume_permissions() {
     # non-root backend gets EACCES. Standalone twin of scripts/lib/common.sh's
     # fix_state_volume_permissions, with the same compose-label scoping; best-effort, never
     # added to `problems`.
-    if command -v fix_state_volume_permissions > /dev/null 2>&1; then
+    if command -v fix_state_volume_permissions >/dev/null 2>&1; then
         fix_state_volume_permissions
-    elif command -v docker > /dev/null 2>&1; then
+    elif command -v docker >/dev/null 2>&1; then
         local state_project state_name state_vol state_owner
         state_project=$(printf '%s' "${COMPOSE_PROJECT_NAME:-${PWD##*/}}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
         [ -n "$state_project" ] || return 0
@@ -1059,9 +1067,9 @@ preflight_fix_state_volume_permissions() {
             state_owner=$(docker run --rm --entrypoint sh --user 0:0 -v "$state_vol:/state" "$OT_HELPER_IMAGE" -c "stat -c %u /state" 2>/dev/null || echo unknown)
             [ "$state_owner" = "1000" ] && continue
             docker run --rm --entrypoint sh --user 0:0 -v "$state_vol:/state" "$OT_HELPER_IMAGE" -c "chown -R $CONTAINER_UID_GID /state" \
-                > /dev/null 2>&1 \
-                && echo -e "${BLUE}🔧 ${state_name} permissions fixed${NC}" \
-                || echo -e "${YELLOW}⚠️  Could not fix ${state_name} permissions; the backend may fail to write it${NC}"
+                >/dev/null 2>&1 &&
+                echo -e "${BLUE}🔧 ${state_name} permissions fixed${NC}" ||
+                echo -e "${YELLOW}⚠️  Could not fix ${state_name} permissions; the backend may fail to write it${NC}"
         done
     fi
 }
@@ -1105,7 +1113,7 @@ preflight_upgrade_env() {
     local env_name
     env_name=$(read_env_value ENVIRONMENT | tr '[:upper:]' '[:lower:]')
     case "$env_name" in
-        development|dev|testing|test|local) return 0 ;;
+        development | dev | testing | test | local) return 0 ;;
     esac
     preflight_check_secrets
 
@@ -1168,7 +1176,7 @@ recommend_pre_upgrade_backup() {
 compose_pull_for_upgrade() {
     local compose_files="$1"
     local -a compose_chain
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
 
     # A successful pull does not prove every image is here: compose reports "Skipped" and exits 0
     # for a service with a `build:` section whose image the registry lacks. That is how
@@ -1189,7 +1197,7 @@ compose_pull_for_upgrade() {
     while IFS= read -r img; do
         [ -n "$img" ] || continue
         docker image inspect "$img" >/dev/null 2>&1 || missing+=("$img")
-    done <<< "$images"
+    done <<<"$images"
 
     if [ ${#missing[@]} -gt 0 ]; then
         echo -e "${RED}❌ These images could not be pulled and are not available locally:${NC}"
@@ -1206,7 +1214,7 @@ compose_pull_for_upgrade() {
     while IFS= read -r img; do
         [ -n "$img" ] || continue
         echo -e "${YELLOW}     $img${NC}"
-    done <<< "$images"
+    done <<<"$images"
     echo -e "${YELLOW}   If you expected a newer build, check your network and re-run.${NC}"
     return 0
 }
@@ -1220,7 +1228,7 @@ compose_pull_for_upgrade() {
 # is reported, not guessed. $1 is the compose file list.
 refuse_data_service_downgrade() {
     local -a compose_chain
-    read -r -a compose_chain <<< "$1"
+    read -r -a compose_chain <<<"$1"
     local svc cid running target have want refused=0
     for svc in opensearch postgres; do
         cid=$(docker compose "${compose_chain[@]}" ps -a -q "$svc" 2>/dev/null) || cid=""
@@ -1279,7 +1287,7 @@ image_release_number() {
 compose_down_for_upgrade() {
     local compose_files="$1"
     local -a compose_chain
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
 
     # Both upgrade arms reach this only after preflight_upgrade_env passed and before
     # anything is torn down: the last point where the advice can still be acted on.
@@ -1340,7 +1348,7 @@ compose_down_for_upgrade() {
 perform_phased_restart() {
     local compose_files="$1"
     local -a compose_chain
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
     local backend_port waited max_wait state failure body checks
 
     ensure_engine_secret
@@ -1374,7 +1382,7 @@ perform_phased_restart() {
         # chain (this project's backend), never by container name: a --fresh overlay renames it.
         state=$(docker compose "${compose_chain[@]}" ps -a --format '{{.State}}:{{.ExitCode}}' backend 2>/dev/null || true)
         case "$state" in
-            exited:0|restarting:*)
+            exited:0 | restarting:*)
                 # Clean exit or restart-policy cycling; keep polling.
                 ;;
             exited:*)
@@ -1419,8 +1427,8 @@ perform_phased_restart() {
     # image is visible at the point of upgrade rather than weeks later.
     local running_version
     running_version=$(curl -fsS --connect-timeout 3 \
-        "http://localhost:${backend_port}/api/version" 2>/dev/null \
-        | grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | cut -d'"' -f4 || echo "")
+        "http://localhost:${backend_port}/api/version" 2>/dev/null |
+        grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | cut -d'"' -f4 || echo "")
     if [ -n "$running_version" ]; then
         echo -e "${GREEN}✓ Running version: ${running_version}${NC}"
     fi
@@ -1436,7 +1444,7 @@ perform_phased_restart() {
 up_wait_and_tidy() {
     local compose_files="$1"
     local -a compose_chain
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
     ensure_engine_secret
     if ! docker compose "${compose_chain[@]}" up -d --wait --wait-timeout "$STACK_HEALTH_TIMEOUT"; then
         echo -e "${RED}❌ The stack did not become healthy within ${STACK_HEALTH_TIMEOUT}s.${NC}"
@@ -1586,7 +1594,7 @@ cmd_start() {
     # ${DEPLOYMENT_MODE} itself, so the export has to exist in THIS shell as well.
     apply_deployment_pins
     compose_files=$(get_compose_files)
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
     warn_engine_models_missing
     up_wait_and_tidy "$compose_files" || exit 1
     echo -e "${GREEN}✅ OpenTranscribe started!${NC}"
@@ -1598,7 +1606,7 @@ cmd_stop() {
     echo -e "${YELLOW}🛑 Stopping OpenTranscribe...${NC}"
     apply_deployment_pins
     compose_files=$(get_compose_files)
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
     ot_drain_gpu_workers "$compose_files"
     docker compose "${compose_chain[@]}" down
     echo -e "${GREEN}✅ OpenTranscribe stopped${NC}"
@@ -1614,7 +1622,7 @@ cmd_restart() {
     echo -e "${YELLOW}🔄 Restarting OpenTranscribe...${NC}"
     apply_deployment_pins
     compose_files=$(get_compose_files)
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
     ot_drain_gpu_workers "$compose_files"
     docker compose "${compose_chain[@]}" down
     up_wait_and_tidy "$compose_files" || exit 1
@@ -1627,7 +1635,7 @@ cmd_status() {
     echo -e "${BLUE}📊 Container Status:${NC}"
     apply_deployment_pins
     compose_files=$(get_compose_files)
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
     docker compose "${compose_chain[@]}" ps
 }
 
@@ -1680,7 +1688,7 @@ cmd_download_models() {
     check_environment
     model_group="${2:-}"
     case "$model_group" in
-        ""|all)
+        "" | all)
             if [ ! -f scripts/ops/download-models.sh ]; then
                 echo -e "${RED}❌ scripts/ops/download-models.sh not found.${NC}"
                 echo -e "${YELLOW}   Fix with: ./opentranscribe.sh update-full${NC}"
@@ -1712,7 +1720,7 @@ cmd_logs() {
     service=${2:-}
     apply_deployment_pins
     compose_files=$(get_compose_files)
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
 
     if declare -F footprint_logs_hint >/dev/null && footprint_logs_hint ./opentranscribe.sh "$service" "${compose_chain[1]}"; then
         return 0
@@ -1741,9 +1749,15 @@ update_parse_args() {
                 UPDATE_TARGET_VERSION="$2"
                 shift 2
                 ;;
-            --rollback) UPDATE_ROLLBACK=true; shift ;;
-            --force-downgrade) UPDATE_FORCE_DOWNGRADE=true; shift ;;
-            *) echo -e "${YELLOW}⚠️  Unknown argument: $1 (ignored)${NC}"; shift ;;
+            --rollback)
+                UPDATE_ROLLBACK=true; shift
+                ;;
+            --force-downgrade)
+                UPDATE_FORCE_DOWNGRADE=true; shift
+                ;;
+            *)
+                echo -e "${YELLOW}⚠️  Unknown argument: $1 (ignored)${NC}"; shift
+                ;;
         esac
     done
 }
@@ -1798,9 +1812,9 @@ sed_env_inplace() {
 # new key is glued onto the previous value and both are lost.
 append_env_line() {
     if [ -s .env ] && [ -n "$(tail -c1 .env)" ]; then
-        printf '\n' >> .env
+        printf '\n' >>.env
     fi
-    printf '%s\n' "$1" >> .env
+    printf '%s\n' "$1" >>.env
 }
 
 # Record where we came from so --rollback has a target, then pin the new tag.
@@ -1830,7 +1844,7 @@ update_pin_image_tag() {
 update_check_rollback_compat() {
     local rollback_live_head
     local -a rollback_chain
-    read -r -a rollback_chain <<< "$1"
+    read -r -a rollback_chain <<<"$1"
     rollback_live_head=$(docker compose "${rollback_chain[@]}" exec -T postgres psql -tA \
         -U "${POSTGRES_USER:-postgres}" "${POSTGRES_DB:-opentranscribe}" \
         -c 'SELECT version_num FROM alembic_version;' 2>/dev/null | tr -d '[:space:]')
@@ -1842,8 +1856,8 @@ update_check_rollback_compat() {
     # `compose run migrate` resolves the image this chain will start (OT_IMAGE_TAG is the target by now):
     # the lite image on a lite install and any BACKEND_*_IMAGE override, never a hard-coded full/CUDA image.
     elif ! docker compose "${rollback_chain[@]}" run --rm --no-deps -T --entrypoint sh migrate -c \
-            "grep -lq 'revision = \"${rollback_live_head}\"' /app/alembic/versions/*.py" \
-            >/dev/null 2>&1; then
+        "grep -lq 'revision = \"${rollback_live_head}\"' /app/alembic/versions/*.py" \
+        >/dev/null 2>&1; then
         echo -e "${RED}❌ Refusing to roll back to ${UPDATE_TARGET_VERSION}: the database is at${NC}"
         echo -e "${RED}   ${rollback_live_head}, which ${UPDATE_TARGET_VERSION} does not know.${NC}"
         echo -e "${YELLOW}   Restore a pre-upgrade backup first — it leaves services stopped for${NC}"
@@ -2038,7 +2052,7 @@ update_download_manifest_artifacts() {
     local update_failed=0 manifest_line artifact_path artifact_flags
     while IFS= read -r manifest_line || [ -n "$manifest_line" ]; do
         # Strip comments and blanks.
-        case "$manifest_line" in ''|'#'*) continue ;; esac
+        case "$manifest_line" in '' | '#'*) continue ;; esac
 
         artifact_path=$(printf '%s' "$manifest_line" | cut -f1 | tr -d '[:space:]')
         artifact_flags=$(printf '%s' "$manifest_line" | cut -s -f2)
@@ -2047,7 +2061,7 @@ update_download_manifest_artifacts() {
         case ",$artifact_flags," in *,preserve,*) continue ;; esac
 
         update_download_artifact "$artifact_path" "$artifact_flags" "$github_raw" "$branch" || update_failed=1
-    done < release-manifest.txt.new
+    done <release-manifest.txt.new
 
     if [ "$update_failed" -ne 0 ]; then
         release_stage_discard
@@ -2070,8 +2084,8 @@ update_download_manifest_artifacts() {
 update_report_env_drift() {
     local new_keys stale_findings
     if [ -f .env ] && [ -f .env.example ]; then
-        new_keys=$(grep -oE '^[A-Z_][A-Z0-9_]*=' .env.example 2>/dev/null | tr -d '=' | sort -u \
-            | while read -r key; do
+        new_keys=$(grep -oE '^[A-Z_][A-Z0-9_]*=' .env.example 2>/dev/null | tr -d '=' | sort -u |
+            while read -r key; do
                 grep -qE "^${key}=" .env || echo "  • $key"
             done)
         if [ -n "$new_keys" ]; then
@@ -2248,7 +2262,7 @@ update_full_download_and_hand_over() {
         cp release-manifest.txt "$LAYOUT_PREVIOUS_MANIFEST"
     fi
     update_download_manifest_artifacts "$branch" "$github_raw"
-    [ "${RELEASE_SIGNING_MODE:-}" = verified ] && printf '%s\n' "$branch" > .opentranscribe-release
+    [ "${RELEASE_SIGNING_MODE:-}" = verified ] && printf '%s\n' "$branch" >.opentranscribe-release
 
     echo -e "${BLUE}↪ Continuing with the downloaded opentranscribe.sh...${NC}"
     exec "${BASH:-bash}" ./opentranscribe.sh update-full --continue
@@ -2340,7 +2354,7 @@ cmd_clean() {
         echo -e "${YELLOW}🗑️  Removing all data...${NC}"
         apply_deployment_pins
         compose_files=$(get_compose_files)
-        read -r -a compose_chain <<< "$compose_files"
+        read -r -a compose_chain <<<"$compose_files"
         ot_drain_gpu_workers "$compose_files"
         docker compose "${compose_chain[@]}" down -v
         echo -e "${GREEN}✅ All data removed${NC}"
@@ -2355,7 +2369,7 @@ cmd_shell() {
     echo -e "${BLUE}🔧 Opening shell in $service container...${NC}"
     apply_deployment_pins
     compose_files=$(get_compose_files)
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
     docker compose "${compose_chain[@]}" exec "$service" /bin/bash || docker compose "${compose_chain[@]}" exec "$service" /bin/sh
 }
 
@@ -2406,16 +2420,16 @@ cmd_config() {
     echo "Environment file (.env):"
     # Mask the value of anything credential-shaped: this output ends up in terminals,
     # screen shares and pasted bug reports, and the first lines of .env are the passwords.
-    grep -E "^[A-Z]" .env | head -20 \
-        | sed -E 's/^([A-Za-z0-9_]*(PASSWORD|SECRET|TOKEN|_KEY|KEY_|CREDENTIAL|DATABASE_URL)[A-Za-z0-9_]*)=.+/\1=********/'
+    grep -E "^[A-Z]" .env | head -20 |
+        sed -E 's/^([A-Za-z0-9_]*(PASSWORD|SECRET|TOKEN|_KEY|KEY_|CREDENTIAL|DATABASE_URL)[A-Za-z0-9_]*)=.+/\1=********/'
     echo ""
     echo "Docker Compose configuration:"
     # Validate the chain `start` would use, not the default file set.
     apply_deployment_pins
     local compose_files
     compose_files=$(get_compose_files)
-    read -r -a compose_chain <<< "$compose_files"
-    if docker compose "${compose_chain[@]}" config > /dev/null 2>&1; then
+    read -r -a compose_chain <<<"$compose_files"
+    if docker compose "${compose_chain[@]}" config >/dev/null 2>&1; then
         echo "  ✅ Valid"
     else
         echo "  ❌ Invalid"
@@ -2430,7 +2444,7 @@ cmd_health() {
     echo "Container Status:"
     apply_deployment_pins
     compose_files=$(get_compose_files)
-    read -r -a compose_chain <<< "$compose_files"
+    read -r -a compose_chain <<<"$compose_files"
     docker compose "${compose_chain[@]}" ps --format "table {{.Service}}\t{{.Status}}\t{{.Ports}}"
 
     echo ""
@@ -2441,21 +2455,21 @@ cmd_health() {
     source .env 2>/dev/null || true
 
     # Backend health
-    if curl -s "http://localhost:${BACKEND_PORT:-5174}/health" > /dev/null 2>&1; then
+    if curl -s "http://localhost:${BACKEND_PORT:-5174}/health" >/dev/null 2>&1; then
         echo "  ✅ Backend: Healthy"
     else
         echo "  ❌ Backend: Unhealthy"
     fi
 
     # Frontend health
-    if curl -s "http://localhost:${FRONTEND_PORT:-5173}" > /dev/null 2>&1; then
+    if curl -s "http://localhost:${FRONTEND_PORT:-5173}" >/dev/null 2>&1; then
         echo "  ✅ Frontend: Healthy"
     else
         echo "  ❌ Frontend: Unhealthy"
     fi
 
     # Database health
-    if docker compose "${compose_chain[@]}" exec -T postgres pg_isready -U postgres > /dev/null 2>&1; then
+    if docker compose "${compose_chain[@]}" exec -T postgres pg_isready -U postgres >/dev/null 2>&1; then
         echo "  ✅ Database: Healthy"
     else
         echo "  ❌ Database: Unhealthy"
@@ -2466,8 +2480,8 @@ cmd_health() {
     nginx_server_name=$(read_env_value NGINX_SERVER_NAME)
 
     if [ -n "$nginx_server_name" ]; then
-        if curl -s -k "https://localhost:${NGINX_HTTPS_PORT:-443}/health" > /dev/null 2>&1 || \
-           curl -s "http://localhost:${NGINX_HTTP_PORT:-80}/health" > /dev/null 2>&1; then
+        if curl -s -k "https://localhost:${NGINX_HTTPS_PORT:-443}/health" >/dev/null 2>&1 ||
+            curl -s "http://localhost:${NGINX_HTTP_PORT:-80}/health" >/dev/null 2>&1; then
             echo "  ✅ NGINX: Healthy (https://$nginx_server_name)"
         else
             # Check if container is running but not responding
@@ -2643,9 +2657,9 @@ version_detect_local() {
     # code from the day it was written.
     local_version="unknown"
     local_version=$(curl -fsS --connect-timeout 3 \
-        "http://localhost:${BACKEND_PORT:-5174}/api/version" 2>/dev/null \
-        | grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' \
-        | head -1 | cut -d'"' -f4 || echo "")
+        "http://localhost:${BACKEND_PORT:-5174}/api/version" 2>/dev/null |
+        grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' |
+        head -1 | cut -d'"' -f4 || echo "")
     [ -n "$local_version" ] || local_version="unknown"
 
     # Fallback: ask the container directly (backend up, port not published).
@@ -2656,7 +2670,7 @@ version_detect_local() {
 
     # Last resort: the VERSION file the installer wrote next to the compose files.
     if [ "$local_version" = "unknown" ] && [ -f VERSION ]; then
-        local_version=$(tr -d '[:space:]' < VERSION)
+        local_version=$(tr -d '[:space:]' <VERSION)
     fi
     echo "$local_version"
 }
@@ -2745,7 +2759,7 @@ case "${1:-help}" in
     shell)
         cmd_shell "$@"
         ;;
-    backup|restore)
+    backup | restore)
         cmd_backup_restore "$@"
         ;;
     config)
@@ -2766,7 +2780,7 @@ case "${1:-help}" in
     doctor)
         cmd_doctor "$@"
         ;;
-    help|--help|-h)
+    help | --help | -h)
         show_help
         ;;
     *)

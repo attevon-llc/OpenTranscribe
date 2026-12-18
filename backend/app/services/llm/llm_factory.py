@@ -21,9 +21,11 @@ from app.core.llm_providers import effective_base_url
 from app.core.llm_providers import env_options
 from app.core.llm_providers import spec
 from app.core.llm_providers import uses_aws_credentials
+from app.services.accounts.user_setting_queries import find_user_setting
 from app.services.llm.bedrock_settings import BedrockConnection
 from app.services.llm.bedrock_settings import connection_from_encrypted
 from app.services.llm.bedrock_settings import resolve_region
+from app.services.llm.llm_config_queries import find_usable_llm_config
 from app.services.llm.llm_task_queries import find_assigned_config_id
 from app.services.llm.llm_types import LLMConfig
 from app.services.llm.llm_types import LLMProvider
@@ -124,23 +126,13 @@ class LLMFactoryMixin:
             LLMConfigurationError: the config is missing, not theirs, or unusable.
         """
         from app.db.base import SessionLocal
-        from app.models.user_llm_settings import UserLLMSettings
-        from app.services.access.tenant_sharing import shared_usable_by
         from app.services.llm.llm_service import LLMConfigFailure
         from app.services.llm.llm_service import LLMConfigurationError
         from app.services.llm.llm_service import LLMService
 
         db = SessionLocal()
         try:
-            user_settings = (
-                db.query(UserLLMSettings)
-                .filter(
-                    UserLLMSettings.id == config_id,
-                    UserLLMSettings.is_enabled.is_(True),
-                    shared_usable_by(UserLLMSettings.user_id, UserLLMSettings.is_shared, user_id),
-                )
-                .first()
-            )
+            user_settings = find_usable_llm_config(db, config_id, user_id)
             if not user_settings:
                 logger.warning(f"LLM config {config_id} not available to user {user_id}")
                 raise LLMConfigurationError(LLMConfigFailure.NOT_FOUND)
@@ -212,23 +204,13 @@ class LLMFactoryMixin:
         counts: a dangling or foreign ``active_llm_config_id``, an unshared assigned
         connection, an undecryptable key or an unknown provider string all raise here in both.
         """
-        from app import models
-        from app.models.user_llm_settings import UserLLMSettings
-        from app.services.access.tenant_sharing import shared_usable_by
         from app.services.llm.llm_service import LLMConfigFailure
         from app.services.llm.llm_service import LLMConfigurationError
         from app.services.llm.llm_service import LLMService
 
         config_id = find_assigned_config_id(db, user_id, task) if task is not None else None
         if config_id is None:
-            active_config_setting = (
-                db.query(models.UserSetting)
-                .filter(
-                    models.UserSetting.user_id == user_id,
-                    models.UserSetting.setting_key == "active_llm_config_id",
-                )
-                .first()
-            )
+            active_config_setting = find_user_setting(db, user_id, "active_llm_config_id")
             if not active_config_setting or not active_config_setting.setting_value:
                 logger.info(
                     f"No active LLM configuration for user {user_id}, checking system settings"
@@ -246,15 +228,7 @@ class LLMFactoryMixin:
 
         # The connection may be the user's own or one shared within a tenant both belong to;
         # a stored pointer or assignment is re-validated because it outlives membership changes.
-        user_settings = (
-            db.query(UserLLMSettings)
-            .filter(
-                UserLLMSettings.id == config_id,
-                UserLLMSettings.is_enabled.is_(True),
-                shared_usable_by(UserLLMSettings.user_id, UserLLMSettings.is_shared, user_id),
-            )
-            .first()
-        )
+        user_settings = find_usable_llm_config(db, config_id, user_id)
         if not user_settings:
             logger.warning(
                 f"LLM config {config_id} not found or disabled for user {user_id}, "

@@ -247,9 +247,6 @@ QUERY_ALLOWED: dict[str, str] = {
         "that already exist (mget, skipped when absent), so a purged scope stays empty, and the "
         "index's reads are closed while voiceprints are off"
     ),
-    "services/transcription/transcript_comparison.py::export_word_reference": (
-        "developer regression reference for diarization comparison; not a user surface"
-    ),
 }
 
 

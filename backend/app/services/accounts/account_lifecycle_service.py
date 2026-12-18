@@ -45,6 +45,7 @@ from app.core.config import settings
 from app.core.constants.accounts import ACCOUNT_INACTIVITY_MAX_DISABLES_PER_RUN
 from app.core.role_names import ROLE_SUPER_ADMIN
 from app.models.user import User
+from app.services.accounts import user_queries
 from app.services.accounts.account_security_service import count_other_active_super_admins
 from app.services.accounts.account_security_service import revoke_all_sessions
 
@@ -90,6 +91,16 @@ def _disable_inactive_user(db: Session, user: User, *, last_login_at: datetime) 
     return revoked
 
 
+def _fresh_user(db: Session, user_id: int) -> User | None:
+    """One account re-read by primary key.
+
+    Per candidate by design: each candidate commits or rolls back on its own, which expires
+    everything the session tracked, so a batched read taken before the loop would be stale by
+    the second iteration.
+    """
+    return user_queries.get_user_by_id(db, user_id)
+
+
 def run_inactivity_sweep(db: Session) -> dict:
     """Run one AC-2 inactivity-expiration pass and return a report dict.
 
@@ -132,18 +143,11 @@ def run_inactivity_sweep(db: Session) -> dict:
         return {"status": "disabled", "reason": "invalid_inactive_days"}
 
     cutoff = datetime.now(UTC) - timedelta(days=settings.ACCOUNT_INACTIVE_DAYS)
-    base_query = db.query(User).filter(
-        User.is_active.is_(True),
-        User.last_login_at.isnot(None),
-        User.last_login_at < cutoff,
-    )
-    total_candidates = base_query.count()
+    total_candidates = user_queries.count_inactive_users(db, cutoff)
     # Oldest last_login_at first: if a pass is capped, the accounts left for next
     # time are the ones closest to the threshold, not the most overdue.
-    candidates = (
-        base_query.order_by(User.last_login_at.asc(), User.id.asc())
-        .limit(ACCOUNT_INACTIVITY_MAX_DISABLES_PER_RUN)
-        .all()
+    candidates = user_queries.oldest_inactive_users(
+        db, cutoff, ACCOUNT_INACTIVITY_MAX_DISABLES_PER_RUN
     )
     capped = total_candidates > len(candidates)
     if capped:
@@ -179,7 +183,7 @@ def run_inactivity_sweep(db: Session) -> dict:
         # Re-fetched fresh, not reused from `candidates`: an earlier iteration's
         # rollback (below) expires every object the session is tracking, so a
         # pre-rollback reference from the initial query is no longer trustworthy.
-        user = db.query(User).filter(User.id == user_id).first()
+        user = _fresh_user(db, user_id)
         if user is None:
             continue
         # Re-check the invariant on the FRESH row, not the pre-loop snapshot: a

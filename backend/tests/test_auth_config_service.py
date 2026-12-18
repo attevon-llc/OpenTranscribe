@@ -676,8 +676,9 @@ class TestAuthConfigServiceMigration:
 
     def test_migrate_skips_existing(self, mock_db):
         """Test that migration skips existing database entries."""
-        existing_config = MagicMock(spec=AuthConfig)
-        mock_db.query.return_value.filter.return_value.first.return_value = existing_config
+        mock_db.query.return_value.filter.return_value.all.return_value = [
+            (key,) for keys in auth_config_keys.CONFIG_CATEGORIES.values() for key in keys
+        ]
 
         with patch("app.services.auth.auth_config_service.settings") as mock_settings:
             mock_settings.LDAP_ENABLED = True

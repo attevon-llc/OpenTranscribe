@@ -73,19 +73,9 @@ def sync_oidc_user_to_db(
     (``realm_access.roles`` by default, or the provider's ``groups`` claim); until
     v378 only ``is_admin`` survived it.
 
-    **Admission is decided first**, against ``oidc_allowed_groups`` /
-    ``oidc_blocked_groups`` (:mod:`app.auth.oidc.admission`). Before that check
-    existed, completing the OIDC flow was sufficient to get an account here — so a
-    deployment pointed at a corporate tenant provisioned every identity in it. The
-    check runs ahead of both the create and the link branches on purpose: creating
-    first would leave a row behind for a refused identity, and linking first would
-    hand one a foothold on somebody's existing account.
-
-    Lookup is ``oidc_subject`` first, then email. The email fallback links this
-    identity to a **pre-existing** account, so it goes through
-    ``account_linking.assert_email_link_permitted`` — the same single rule LDAP and
-    PKI use. See that module for why a refusal fails the login rather than creating a
-    second account, and for the operator remedy.
+    Admission (``oidc_allowed_groups`` / ``oidc_blocked_groups``) is decided first and the
+    ``oidc_subject``-then-email lookup goes through the account-linking rule; both are
+    :func:`app.auth.oidc.provisioning.find_oidc_account`, which documents why.
 
     With no mappings and no group lists configured this behaves exactly as before:
     everyone is admitted, no membership changes, and ``oidc_admin_role`` alone

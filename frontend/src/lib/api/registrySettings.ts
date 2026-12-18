@@ -8,7 +8,7 @@ import axiosInstance from '$lib/axios';
 import type { components } from '$lib/api/generated/openapi';
 
 export type RegistrySetting = components['schemas']['RegistrySetting'];
-export type RegistrySettingsResponse = components['schemas']['RegistrySettingsResponse'];
+type RegistrySettingsResponse = components['schemas']['RegistrySettingsResponse'];
 
 const BASE = '/admin/settings/registry';
 

@@ -1,4 +1,4 @@
-# docker-compose.nginx.yml
+# deploy/compose/docker-compose.nginx.yml
 # Optional overlay for NGINX reverse proxy with SSL/TLS support
 #
 # This overlay enables HTTPS access for OpenTranscribe, which is REQUIRED for:
@@ -65,7 +65,7 @@ services:
       - path: .env
         required: false
     # The "flower" password default below is never reached in production:
-    # docker-compose.prod.yml refuses to render without FLOWER_PASSWORD, and production
+    # deploy/compose/docker-compose.prod.yml refuses to render without FLOWER_PASSWORD, and production
     # startup validation rejects known defaults.
     command: >
       /bin/sh -c "

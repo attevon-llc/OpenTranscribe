@@ -309,6 +309,7 @@ jobs:
               - 'opentranscribe.sh'
               - 'scripts/**'
               - 'docker-compose*.yml'
+              - 'deploy/compose/**'
               # Generated docs tables and the diagram renders are checked by unit tests
               # (test_pipeline_docs_tables.py, test_architecture_diagram_drift.py, issue
               # #1230), so a docs-only PR that hand-edits one must still run the suite.

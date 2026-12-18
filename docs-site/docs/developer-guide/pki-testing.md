@@ -35,10 +35,10 @@ route — it mints real access and refresh tokens.
 ## Browser-based (requires nginx mTLS)
 
 Browser PKI needs nginx to verify the client certificate — the Vite dev server can't do mTLS.
-`--with-pki` works in **both** modes: dev loads `docker-compose.pki-dev.yml` (a built nginx in
+`--with-pki` works in **both** modes: dev loads `deploy/compose/dev/docker-compose.pki-dev.yml` (a built nginx in
 front of the normal bind-mounted, hot-reloading dev backend — only the PKI frontend is a built
 image, so a *frontend* change still needs `./opentr.sh rebuild-frontend`), prod loads
-`docker-compose.pki.yml`.
+`deploy/compose/docker-compose.pki.yml`.
 
 ```bash
 ./opentr.sh start dev --with-pki            # dev, real mTLS, bind-mounted backend

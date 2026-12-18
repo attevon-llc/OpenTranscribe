@@ -2,7 +2,7 @@
 
 Feature C (in-app scheduled backups for homelab users). Everything is configured in
 the admin UI and stored in ``SystemSettings`` (see ``backup_config``); the only env is the
-physical mount (``BACKUP_HOST_PATH`` → container ``/backups`` via ``docker-compose.backup.yml``).
+physical mount (``BACKUP_HOST_PATH`` → container ``/backups`` via ``deploy/compose/docker-compose.backup.yml``).
 The existing ``celery-beat`` service fires a lightweight check every few minutes
 (``backup_cron.is_due``); when due, the real backup task runs ``pg_dump`` directly from the
 worker (the backend image ships ``postgresql-client``), writes a custom-format ``.dump`` to the
@@ -244,7 +244,7 @@ def _perform_backup_local(cfg: dict[str, Any], db: Session | None) -> dict[str, 
     if not status["writable"]:
         msg = (
             f"Backup destination {destination!r} is not a writable mount — "
-            "skipping. Mount a host path via docker-compose.backup.yml (BACKUP_HOST_PATH)."
+            "skipping. Mount a host path via deploy/compose/docker-compose.backup.yml (BACKUP_HOST_PATH)."
         )
         logger.warning(msg)
         result = {"ok": False, "status": "no_destination", "error": msg, "started_at": now_iso}

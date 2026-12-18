@@ -1,6 +1,6 @@
 """Production compose chains require a Flower password; development keeps its default.
 
-``docker-compose.prod.yml`` interpolates ``FLOWER_PASSWORD`` with ``:?``, so ``docker
+``deploy/compose/docker-compose.prod.yml`` interpolates ``FLOWER_PASSWORD`` with ``:?``, so ``docker
 compose`` refuses to render (and therefore to start) any production chain while it is unset
 or empty. The base file's ``flower`` fallback stays for development only.
 
@@ -26,9 +26,17 @@ pytestmark = [
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 PROD_CHAINS: dict[str, tuple[str, ...]] = {
-    "prod": ("docker-compose.yml", "docker-compose.prod.yml"),
-    "prod+nginx": ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.nginx.yml"),
-    "prod+lite": ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.lite.yml"),
+    "prod": ("docker-compose.yml", "deploy/compose/docker-compose.prod.yml"),
+    "prod+nginx": (
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.nginx.yml",
+    ),
+    "prod+lite": (
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.lite.yml",
+    ),
 }
 
 #: Test value only; never a credential of any deployment.
@@ -37,6 +45,7 @@ SUPPLIED = "rendered-flower-test-value"
 
 def _config(tmp_path: Path, chain: tuple[str, ...], env: str) -> subprocess.CompletedProcess:
     for name in chain:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / name, tmp_path / name)
     (tmp_path / "test.env").write_text(env, encoding="utf-8")
     args = ["docker", "compose", "--env-file", "test.env"]
@@ -73,7 +82,9 @@ def test_prod_chain_uses_the_supplied_flower_password(tmp_path, label):
 
 
 def test_development_chain_keeps_its_default(tmp_path):
-    result = _config(tmp_path, ("docker-compose.yml", "docker-compose.override.yml"), "")
+    result = _config(
+        tmp_path, ("docker-compose.yml", "deploy/compose/dev/docker-compose.dev.yml"), ""
+    )
 
     assert result.returncode == 0, result.stderr
     flower = json.loads(result.stdout)["services"]["flower"]

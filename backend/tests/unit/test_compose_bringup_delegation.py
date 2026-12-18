@@ -12,8 +12,8 @@ Both own compose-file selection for their side. A script that hand-builds
 ``docker compose -f docker-compose.<something>.yml ... up`` is a second copy of that logic,
 and this repo has now shipped that bug twice:
 
-* the release rehearsals hardcoded ``-f docker-compose.yml -f docker-compose.prod.yml
-  [-f docker-compose.gpu.yml]``, so ``get_compose_files()`` — GPU vs CPU-only,
+* the release rehearsals hardcoded ``-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml
+  [-f deploy/compose/docker-compose.gpu.yml]``, so ``get_compose_files()`` — GPU vs CPU-only,
   nginx, backup — was dead code at rehearsal time
   (``scripts/release-tests/REHEARSAL_ALIGNMENT_PLAN.md``);
 * ``run-auth-e2e.sh`` started the LDAP and Keycloak IdPs with a bare
@@ -62,7 +62,7 @@ DELEGATING_SCRIPTS = {
 # variable — so the detector does not fire on them and an entry would be immediately stale.
 HAND_BUILT_EXEMPTIONS = {
     "release-tests/test-lite-mode.sh": (
-        "docker-compose.lite.yml is absent from release-manifest.txt and get_compose_files() "
+        "deploy/compose/docker-compose.lite.yml is absent from release-manifest.txt and get_compose_files() "
         "has no lite branch, so NO shipped command can select it — lite is a repo/dev-only "
         "deployment shape today. Pinned by "
         "test_compose_file_selection.py::test_lite_mode_is_not_reachable_by_a_shipped_deployment, "
@@ -88,7 +88,7 @@ HAND_BUILT_EXEMPTIONS = {
     "lib/engine-scale.sh": (
         "not a second front end: like lib/engine-overlay.sh it is a piece OF ./opentr.sh, "
         "sourced by it alone, and the single home of the `--gpu-scale` overlay selection "
-        "(docker-compose.gpu-scale.yml plus docker-compose.engine-scale.yml, one engine per "
+        "(deploy/compose/docker-compose.gpu-scale.yml plus deploy/compose/docker-compose.engine-scale.yml, one engine per "
         "card). The files are appended to opentr.sh's own COMPOSE_FILES; the shipped "
         "opentranscribe.sh has no engine scale-out."
     ),
@@ -137,7 +137,11 @@ def _code_lines(path: Path) -> list[str]:
 
 def _names_a_compose_file(path: Path) -> list[str]:
     """Lines where the script names a compose file itself rather than asking a front end."""
-    return [line.strip() for line in _code_lines(path) if "-f docker-compose" in line]
+    return [
+        line.strip()
+        for line in _code_lines(path)
+        if re.search(r"-f (?:deploy/compose/(?:\w+/)?)?docker-compose", line)
+    ]
 
 
 def _all_scripts() -> list[Path]:
@@ -184,14 +188,14 @@ def test_the_detector_actually_fires():
     chain is assembled into a bash array several lines above the command that consumes it.
     """
     offenders = _names_a_compose_file(_script("release-tests/test-lite-mode.sh"))
-    lite_lines = [line for line in offenders if "docker-compose.lite.yml" in line]
+    lite_lines = [line for line in offenders if "deploy/compose/docker-compose.lite.yml" in line]
     assert len(offenders) >= 3, (
         f"the compose-file detector found {len(offenders)} chain lines in test-lite-mode.sh, "
         "which is known to hand-build one per phase — it is dead or crippled, and the "
         "parametrized tests beside it prove nothing"
     )
     assert len(lite_lines) >= 1, (
-        "the detector found chain lines but none naming docker-compose.lite.yml — it is "
+        "the detector found chain lines but none naming deploy/compose/docker-compose.lite.yml — it is "
         f"matching something other than the overlay it is meant to catch: {offenders}"
     )
 

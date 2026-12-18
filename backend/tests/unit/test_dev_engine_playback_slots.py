@@ -21,7 +21,7 @@ import yaml
 pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
-OVERRIDE = ROOT / "docker-compose.override.yml"
+OVERRIDE = ROOT / "deploy/compose/dev/docker-compose.dev.yml"
 RUN_E2E = ROOT / "scripts" / "e2e" / "run-e2e.sh"
 ENGINE_DEFAULTS = ROOT / "engine" / "config" / "defaults.toml"
 VARIABLE = "OT_ENGINE__PLAYBACK__MAX_SESSIONS"
@@ -55,6 +55,6 @@ def test_the_dev_engine_has_one_playback_slot_per_e2e_worker() -> None:
 def test_production_keeps_the_engines_own_slot_count() -> None:
     defaults = tomllib.loads(ENGINE_DEFAULTS.read_text(encoding="utf-8"))
     assert defaults["playback"]["max_sessions"] == 2
-    for name in ("docker-compose.yml", "docker-compose.prod.yml"):
+    for name in ("docker-compose.yml", "deploy/compose/docker-compose.prod.yml"):
         text = (ROOT / name).read_text(encoding="utf-8")
         assert VARIABLE not in text, f"{name} must not change the engine's slots"

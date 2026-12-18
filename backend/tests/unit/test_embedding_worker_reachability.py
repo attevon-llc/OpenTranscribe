@@ -82,17 +82,17 @@ def test_every_speaker_embedding_capable_worker_is_listed_or_exempt():
 
 
 def test_celery_cpu_worker_is_present_under_the_lite_overlay_too():
-    """The service must still exist (re-imaged, not removed) once docker-compose.lite.yml
+    """The service must still exist (re-imaged, not removed) once deploy/compose/docker-compose.lite.yml
     is layered on — the EMBEDDING_WORKERS claim is worthless if lite drops the service."""
-    lite_doc = _load_compose(REPO_ROOT / "docker-compose.lite.yml")
+    lite_doc = _load_compose(REPO_ROOT / "deploy/compose/docker-compose.lite.yml")
     assert "celery-cpu-worker" in (lite_doc.get("services") or {}), (
-        "docker-compose.lite.yml no longer re-images celery-cpu-worker — the "
+        "deploy/compose/docker-compose.lite.yml no longer re-images celery-cpu-worker — the "
         "worker that serves extract_speaker_embeddings under lite would be "
         "missing or running the full (non-lite) image"
     )
     cpu_worker_lite = lite_doc["services"]["celery-cpu-worker"]
     assert "-lite" in str(cpu_worker_lite.get("image", "")), (
-        "celery-cpu-worker under docker-compose.lite.yml must resolve to the "
+        "celery-cpu-worker under deploy/compose/docker-compose.lite.yml must resolve to the "
         "lite image, not the full backend image"
     )
 
@@ -113,16 +113,16 @@ def test_the_lite_worker_mounts_none_of_the_retired_scratch_volumes():
     mounts no per-feature scratch volume; the retired `transcription-temp` volume must not come
     back onto it, which would imply (incorrectly) that lite diarizes."""
     base_doc = _load_compose(REPO_ROOT / "docker-compose.yml")
-    lite_doc = _load_compose(REPO_ROOT / "docker-compose.lite.yml")
+    lite_doc = _load_compose(REPO_ROOT / "deploy/compose/docker-compose.lite.yml")
     lite_cpu_worker = (lite_doc.get("services") or {}).get("celery-cpu-worker") or {}
 
-    # docker-compose.lite.yml does not declare a `volumes:` key for celery-cpu-worker
+    # deploy/compose/docker-compose.lite.yml does not declare a `volumes:` key for celery-cpu-worker
     # at all, so under compose's file-merge semantics the BASE service's `volumes:`
     # list stays in effect once `--lite` is layered on. Checking lite's own (absent)
     # `volumes:` key would compare against "" and pass vacuously, so guard that
     # assumption explicitly, then check the list that is ACTUALLY effective.
     assert "volumes" not in lite_cpu_worker, (
-        "docker-compose.lite.yml now declares its own `volumes:` for celery-cpu-worker "
+        "deploy/compose/docker-compose.lite.yml now declares its own `volumes:` for celery-cpu-worker "
         "— under compose merge semantics that list REPLACES (not appends to) the base "
         "service's, so this test must check lite's list directly, not base's"
     )

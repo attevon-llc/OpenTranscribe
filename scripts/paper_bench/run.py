@@ -32,7 +32,7 @@ from paper_bench.systems import (
     main_checkout,
 )
 
-#: The engine setting the emulated card size is passed through (docker-compose.engine-gpu.yml).
+#: The engine setting the emulated card size is passed through (deploy/compose/docker-compose.engine-gpu.yml).
 CAP_VARIABLE = 'OT_ENGINE__GPU__VRAM_BUDGET_MB'
 
 

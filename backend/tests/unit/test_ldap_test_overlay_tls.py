@@ -7,7 +7,7 @@ make the overlay usable again without ever turning verification off:
 * the compose files wire LLDAP's documented ``[ldaps_options]`` (``LLDAP_LDAPS_OPTIONS__*``) to
   a mounted certificate and publish the port on loopback only;
 * the CA is mounted read-only into exactly the services that open LDAP connections, in a file of
-  its own, because ``docker-compose.ldap-test.yml`` is also started standalone;
+  its own, because ``deploy/compose/dev/docker-compose.ldap-test.yml`` is also started standalone;
 * ``scripts/pki/issue-test-server-cert.sh`` issues a leaf that passes OpenSSL strict
   verification (Python 3.13's ``ssl.create_default_context`` enables it) and a real TLS handshake
   with a verifying client, and refuses a wrong host name;
@@ -30,8 +30,8 @@ import pytest
 import yaml
 
 REPO = Path(__file__).resolve().parents[3]
-LLDAP_COMPOSE = REPO / "docker-compose.ldap-test.yml"
-TRUST_COMPOSE = REPO / "docker-compose.ldap-test-trust.yml"
+LLDAP_COMPOSE = REPO / "deploy/compose/dev/docker-compose.ldap-test.yml"
+TRUST_COMPOSE = REPO / "deploy/compose/dev/docker-compose.ldap-test-trust.yml"
 CERT_SCRIPT = REPO / "scripts" / "pki" / "issue-test-server-cert.sh"
 OPENTR = REPO / "opentr.sh"
 TRUST_LIB = REPO / "scripts" / "lib" / "ldap-test-overlay.sh"
@@ -155,7 +155,7 @@ class TestOpentrWiring:
     def test_a_fresh_deployment_records_the_trust_file_and_offsets_the_ldaps_port(
         self, opentr_source
     ):
-        assert '"docker-compose.ldap-test-trust.yml")' in opentr_source
+        assert '"deploy/compose/dev/docker-compose.ldap-test-trust.yml")' in opentr_source
         assert '"LDAP_TEST_LDAPS_PORT=6360"' in opentr_source
 
     def test_opentr_sources_the_helper_it_calls(self, opentr_source):

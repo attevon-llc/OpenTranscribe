@@ -9,9 +9,9 @@
 # the pre-export snapshot below, and the test that guards them cannot disagree
 # about the membership.
 GPU_DEVICE_VARS=(
-    GPU_DEVICE_ID        # default GPU worker          (docker-compose.gpu.yml)
-    GPU_SCALE_DEVICE_ID  # --gpu-scale workers         (docker-compose.gpu-scale.yml)
-    ENGINE_GPU_DEVICE_ID # the engine                  (docker-compose.engine-gpu.yml)
+    GPU_DEVICE_ID        # default GPU worker          (deploy/compose/docker-compose.gpu.yml)
+    GPU_SCALE_DEVICE_ID  # --gpu-scale workers         (deploy/compose/docker-compose.gpu-scale.yml)
+    ENGINE_GPU_DEVICE_ID # the engine                  (deploy/compose/docker-compose.engine-gpu.yml)
 )
 
 # What the CALLER exported for each of them, captured before `source ./.env`
@@ -139,7 +139,7 @@ gpu_device_reservations() {
 }
 
 # `--gpu-scale-default-worker 0|1` — whether the default celery-worker stays up next to the
-# --gpu-scale workers (docker-compose.gpu-scale.yml: `scale: ${GPU_SCALE_DEFAULT_WORKER:-0}`).
+# --gpu-scale workers (deploy/compose/docker-compose.gpu-scale.yml: `scale: ${GPU_SCALE_DEFAULT_WORKER:-0}`).
 # Applied AFTER .env for the same reason as --gpu-device: .env sets it (1 on some hosts) and
 # clobbers a caller's export, while the cross-card engine tests need 0 so the default
 # worker does not consume the gpu queue. Args: value, GPU_SCALE_FLAG. No-op when value is empty.

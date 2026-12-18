@@ -78,7 +78,7 @@ demo_assert_target || exit "$?"
 # overlay its start recorded (demo-target.sh).
 read -r -a FILES <<<"$(./opentranscribe.sh compose-files)"
 case " ${FILES[*]} " in
-    *" docker-compose.demo.yml "*) ;;
+    *" deploy/compose/docker-compose.demo.yml "*) ;;
     *)
         echo "the demo overlay is not in the compose chain (is DEMO_MODE=true in .env?)" >&2; exit 2
         ;;
@@ -93,7 +93,7 @@ if [ -z "${DEMO_USER_PASSWORD:-$(env_value DEMO_USER_PASSWORD)}" ]; then
     exit 2
 fi
 
-# The fence is nginx (docker-compose.nginx.yml, loaded when NGINX_SERVER_NAME and its certificate
+# The fence is nginx (deploy/compose/docker-compose.nginx.yml, loaded when NGINX_SERVER_NAME and its certificate
 # are configured): the only public port. Without it the steps below have nothing to close, and
 # `up nginx` fails only AFTER `down -v` has deleted every volume. Ask compose (read-only) first.
 FENCE=nginx
@@ -108,7 +108,7 @@ if ! grep -qx "$FENCE" <<<"$SERVICES"; then
     exit 2
 fi
 
-# The API reports the upgrade time from this file (docker-compose.demo.yml mounts it); it must
+# The API reports the upgrade time from this file (deploy/compose/docker-compose.demo.yml mounts it); it must
 # exist before the first start or Docker creates a directory in its place.
 [ "$DRY_RUN" = 1 ] || [ -e "$INSTALL_DIR/demo-status.json" ] || printf '{}' >"$INSTALL_DIR/demo-status.json"
 

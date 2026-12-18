@@ -95,7 +95,7 @@ pytestmark = [
 # active on the shared account, every *other* integration test that uploaded a
 # file as admin was transcribed through it too — and the GPU worker does not carry
 # `ASR_ALLOW_PRIVATE_ENDPOINTS=true` (only `backend` and `celery-cloud-asr-worker`
-# do, per docker-compose.mock-asr.yml), so the #594 SSRF guard refused the private
+# do, per deploy/compose/dev/docker-compose.mock-asr.yml), so the #594 SSRF guard refused the private
 # `mock-asr` hostname and failed the file. Measured 2026-09-11: that took out all
 # **15** of `tests/test_selective_reprocess.py`'s tests in one `-m integration`
 # run, as setup ERRORs reading `The file could not be retrieved` — a failure whose

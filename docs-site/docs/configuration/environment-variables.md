@@ -498,8 +498,8 @@ MODEL_CACHE_DIR=./models
 ```
 
 No Hugging Face token is needed: every model the engine provisions is ungated.
-`HUGGINGFACE_TOKEN` is read only by the optional `docker-compose.llm-test.yml` (gated vLLM
-models) and `docker-compose.embeddings.yml` (TEI) overlays.
+`HUGGINGFACE_TOKEN` is read only by the optional `deploy/compose/dev/docker-compose.llm-test.yml` (gated vLLM
+models) and `deploy/compose/services/docker-compose.embeddings.yml` (TEI) overlays.
 
 ### Transcription Performance Options
 
@@ -583,7 +583,7 @@ file (32 random bytes as hex, mode 0600), never an environment value.
 
 ## Deployment Mode
 
-`DEPLOYMENT_MODE=lite` marks a lite (cloud-only) deployment. `docker-compose.lite.yml` sets it
+`DEPLOYMENT_MODE=lite` marks a lite (cloud-only) deployment. `deploy/compose/docker-compose.lite.yml` sets it
 on every backend service, and the installer writes it to `.env` when run with `--lite`. With it
 set:
 
@@ -609,7 +609,7 @@ Statistics shows the CPU-only advisory. The installer writes it when run with `-
 DEPLOYMENT_MODE=full  # full (local GPU + optional cloud) or lite (cloud-only, no GPU)
 FORCE_CPU_MODE=false  # true = never use the GPU, even when one is present
 # BACKEND_LITE_IMAGE=davidamacey/opentranscribe-backend-lite:latest
-# ^ leave commented out: docker-compose.lite.yml derives it from OT_IMAGE_TAG when unset,
+# ^ leave commented out: deploy/compose/docker-compose.lite.yml derives it from OT_IMAGE_TAG when unset,
 # which is what lets `update --version` / `--rollback` pin/upgrade/roll back a lite install.
 # Setting it overrides that pinning permanently.
 ```

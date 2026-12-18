@@ -301,7 +301,7 @@ class TestLLMSettingsAPI:
 
         The real fixture this reproduces runs against a live dev backend started with
         `--with-mock-llm`, where `mock-llm` resolves over the compose network and
-        `docker-compose.mock-llm.yml` sets `LLM_ALLOW_PRIVATE_ENDPOINTS=true`. This
+        `deploy/compose/dev/docker-compose.mock-llm.yml` sets `LLM_ALLOW_PRIVATE_ENDPOINTS=true`. This
         test runs the app in-process against the bare host instead, which has no DNS
         entry for `mock-llm` at all — so `POST /api/llm-settings`'s create-time SSRF
         check (issue #820) would 400 on a genuine "cannot resolve hostname", the same

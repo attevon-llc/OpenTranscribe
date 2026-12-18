@@ -43,7 +43,7 @@ Not run, and listed in `ladder plan` with the reason:
 **`cuda-fast` legs** (diarization mode `cuda-fast`, speakrs' 2 s segmentation step) start their stack
 with `./opentr.sh start dev --fresh ladder ... --with-fast-diarization`. The engine reads the mode from an
 operator file only (a model table cannot come from the environment), so that flag loads
-`docker-compose.engine-fast-diarization.yml`, which mounts `engine/config/operator.fast-diarization.toml`
+`deploy/compose/dev/docker-compose.engine-fast-diarization.yml`, which mounts `engine/config/operator.fast-diarization.toml`
 (one key, `[models.speakrs-community1] mode = "cuda-fast"`) and points `serve` at it, as
 `--with-engine-sweep` does for its own file. It is opt-in, the default mode stays `cuda`, the flag is
 isolated by `--fresh` like the other `--with-*` overlays, and it cannot be combined with

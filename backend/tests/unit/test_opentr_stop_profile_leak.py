@@ -87,9 +87,9 @@ def test_the_gpu_scale_overlay_was_not_accidentally_dropped() -> None:
     body = _stop_all_containers_body()
     dev_chain, prod_chain = _dev_and_prod_down_lines(body)
     for label, chain in (("dev", dev_chain), ("prod", prod_chain)):
-        assert "-f docker-compose.gpu-scale.yml" in chain, (
+        assert "-f deploy/compose/docker-compose.gpu-scale.yml" in chain, (
             f"the {label} chain in stop_all_containers() lost its pre-existing "
-            "docker-compose.gpu-scale.yml overlay while other overlays were edited"
+            "deploy/compose/docker-compose.gpu-scale.yml overlay while other overlays were edited"
         )
 
 

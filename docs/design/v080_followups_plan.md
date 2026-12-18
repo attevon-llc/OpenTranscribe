@@ -89,7 +89,7 @@ risk and dependencies.
 
 | ID | Item | Why | Verified state | Size | Risk |
 |---|---|---|---|---|---|
-| FU-01 | L3-C remainder: GPU reservations off Python services; `REDACTION_MODEL_VERSION` decision; unread GPU settings removed | Python runs no CUDA but still reserves cards; stale knobs mislead | `docker-compose.gpu.yml:31-33,46-47`; `docker-compose.gpu-scale.yml:86-88`; `backend/app/core/redaction_defaults.py:26` = `"v1"`; `.env.example:565,677,679` | M | M |
+| FU-01 | L3-C remainder: GPU reservations off Python services; `REDACTION_MODEL_VERSION` decision; unread GPU settings removed | Python runs no CUDA but still reserves cards; stale knobs mislead | `deploy/compose/docker-compose.gpu.yml:31-33,46-47`; `deploy/compose/docker-compose.gpu-scale.yml:86-88`; `backend/app/core/redaction_defaults.py:26` = `"v1"`; `.env.example:565,677,679` | M | M |
 | FU-02 | Light Whisper tier served by the engine (tiny/base/small and `.en`, distil-large-v3 if it passes) and a 4 GB budget class (#511) | GPU-less, small-card and lite hosts have no local ASR (below 6 GB no ASR: `docs/results/benchmarks/v080/gpum/closing-511.md`) | Catalog lists them (`backend/app/core/local_asr_catalog.py:336-392`); only `large-v3-turbo` has a native set (`engine/models/manifest.toml:110`) | L | M |
 | FU-03 | Parakeet TDT-CTC 110M (conditional) | Small English model for light cards | Not started; upstream patch ledger `engine/upstream/UPSTREAM_PRS.md` | M | M |
 | FU-04 | Engine-side catalog profile refusal (`self_hosted`/`hosted`) | Only the API filters; a direct engine call can run a non-commercial model on a hosted deployment | `backend/app/services/local_models/catalog_profile.py:8`; engine descriptors carry `commercial_use` (`engine/crates/ot-engine-asr/src/descriptors.rs:92-94`), nothing refuses | M | L |
@@ -265,7 +265,7 @@ Vendor-neutral. Redis registry record v2 (address, family, profile, config sha25
 loaded models, `draining`, heartbeat TTL); dispatcher by capability and capacity, retry-next, never a
 `draining` engine; fleet metrics on the API's `/metrics`; SIGTERM sets `draining` before the existing drain.
 `--gpu-scale` becomes one `ot-engine` per listed card (each container sees one GPU, as
-`docker-compose.engine-gpu.yml` already assumes); Python worker scaling for GPUs is removed. Weight and
+`deploy/compose/docker-compose.engine-gpu.yml` already assumes); Python worker scaling for GPUs is removed. Weight and
 kernel-cache mirrors on any S3-compatible store. Brief: the v0.8.0 load and soak design notes §L6-A2.
 **Tests:** fake registry (skips `draining` and mismatches, retry order, backlog arithmetic, drain order);
 overlay isolation test. **Depends on:** FU-01 (gpu-scale file).

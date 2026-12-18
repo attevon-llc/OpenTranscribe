@@ -742,7 +742,7 @@ resolve_default_branch() {
 # Download every artifact listed in release-manifest.txt, at the resolved install ref.
 #
 # The file list lives in release-manifest.txt, NOT in this script. This installer used to
-# keep its own hardcoded list, and the two drifted: docker-compose.backup.yml was
+# keep its own hardcoded list, and the two drifted: deploy/compose/docker-compose.backup.yml was
 # listed in the manifest and downloaded by `opentranscribe.sh update-full`, but never by a
 # fresh install. Because get_compose_files() guards overlay selection with `[ -f ... ]`, the
 # miss was SILENT (issue #640).
@@ -1185,8 +1185,8 @@ validate_downloaded_files() {
         return 1
     fi
 
-    if [ ! -f "docker-compose.prod.yml" ]; then
-        echo -e "${RED}❌ docker-compose.prod.yml file not found${NC}"
+    if [ ! -f "deploy/compose/docker-compose.prod.yml" ]; then
+        echo -e "${RED}❌ deploy/compose/docker-compose.prod.yml file not found${NC}"
         return 1
     fi
 
@@ -1201,7 +1201,7 @@ validate_downloaded_files() {
         return 1
     fi
 
-    echo "✓ docker-compose.yml and docker-compose.prod.yml validated"
+    echo "✓ docker-compose.yml and deploy/compose/docker-compose.prod.yml validated"
     echo "  (Full configuration validation will occur after .env file creation)"
     echo "✓ All downloaded files validated successfully"
     return 0
@@ -2239,7 +2239,7 @@ validate_setup() {
     echo -e "${BLUE}✅ Validating setup...${NC}"
 
     # Check required files
-    local required_files=(".env" "docker-compose.yml" "docker-compose.prod.yml" "opentranscribe.sh")
+    local required_files=(".env" "docker-compose.yml" "deploy/compose/docker-compose.prod.yml" "opentranscribe.sh")
     for file in "${required_files[@]}"; do
         if [ -f "$file" ]; then
             echo "✓ $file exists"
@@ -2257,7 +2257,7 @@ validate_setup() {
     # since we're using pre-built images from Docker Hub. We'll check if the
     # configuration can be parsed and validated for image-only deployment.
     local compose_error
-    compose_error=$(docker compose -f docker-compose.yml -f docker-compose.prod.yml config 2>&1)
+    compose_error=$(docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml config 2>&1)
     local exit_code=$?
 
     # Check for specific errors vs warnings
@@ -2302,12 +2302,12 @@ pull_docker_images() {
     echo ""
 
     # Pull images explicitly to ensure latest versions (use production overlay)
-    if docker compose -f docker-compose.yml -f docker-compose.prod.yml pull; then
+    if docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml pull; then
         print_success "Docker images pulled successfully"
         return 0
     else
         print_warning "Failed to pull some images - will use cached versions"
-        print_info "You can manually pull images later with: docker compose -f docker-compose.yml -f docker-compose.prod.yml pull"
+        print_info "You can manually pull images later with: docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml pull"
         return 1
     fi
 }
@@ -2672,7 +2672,7 @@ parse_installer_args() {
             --lite)
                 # CPU-only lite image + cloud ASR. Implies --cpu (the lite image carries no
                 # CUDA runtime), and persists DEPLOYMENT_MODE=lite so opentranscribe.sh
-                # selects docker-compose.lite.yml on every subsequent start, not just this one.
+                # selects deploy/compose/docker-compose.lite.yml on every subsequent start, not just this one.
                 LITE_MODE="true"
                 FORCE_CPU="true"
                 ;;

@@ -159,7 +159,7 @@ extract_docker_images() {
     # after v0.6.0 has shipped has no way to pin which version gets pulled/saved here.
     #
     # ⚠️ Unlike the Linux packager, copy_configuration() below does not re-sync image tags in
-    # the copied docker-compose.offline.yml (it has no such loop even for infrastructure
+    # the copied deploy/compose/docker-compose.offline.yml (it has no such loop even for infrastructure
     # images today). So setting OT_IMAGE_TAG for a Windows build pins what gets pulled/saved,
     # but the packaged compose file still asks for `:latest` until that sync is added — a
     # narrower version of the exact bug this fixes on Linux. Left as a known gap rather than
@@ -276,15 +276,15 @@ copy_configuration() {
     # Copy docker-compose for Windows (base + offline overlay + gpu-scale)
     print_info "Copying docker-compose configuration..."
     cp docker-compose.yml "${PACKAGE_DIR}/config/docker-compose.yml"
-    cp docker-compose.offline.yml "${PACKAGE_DIR}/config/docker-compose.offline.yml"
+    cp deploy/compose/docker-compose.offline.yml "${PACKAGE_DIR}/config/docker-compose.offline.yml"
 
     # Copy gpu-scale.yml for multi-GPU Windows systems
-    print_info "Copying docker-compose.gpu-scale.yml (multi-GPU scaling)..."
-    cp docker-compose.gpu-scale.yml "${PACKAGE_DIR}/config/docker-compose.gpu-scale.yml"
+    print_info "Copying deploy/compose/docker-compose.gpu-scale.yml (multi-GPU scaling)..."
+    cp deploy/compose/docker-compose.gpu-scale.yml "${PACKAGE_DIR}/config/docker-compose.gpu-scale.yml"
 
     # The engine's GPU reservation; run_opentranscribe.bat adds it on an NVIDIA host.
-    print_info "Copying docker-compose.engine-gpu.yml (engine GPU reservation)..."
-    cp docker-compose.engine-gpu.yml "${PACKAGE_DIR}/config/docker-compose.engine-gpu.yml"
+    print_info "Copying deploy/compose/docker-compose.engine-gpu.yml (engine GPU reservation)..."
+    cp deploy/compose/docker-compose.engine-gpu.yml "${PACKAGE_DIR}/config/docker-compose.engine-gpu.yml"
 
     # Ship .env with placeholders intact - secrets are generated ON THE USER'S
     # MACHINE at first run (generate-secrets.ps1, invoked by run_opentranscribe.bat).

@@ -32,10 +32,10 @@ The user wants their local code changes visible in the running app. Production /
    ```bash
    docker compose \
      -f docker-compose.yml \
-     -f docker-compose.prod.yml \
-     -f docker-compose.local.yml \
-     [-f docker-compose.nginx.yml] \
-     [-f docker-compose.pki.yml] \
+     -f deploy/compose/docker-compose.prod.yml \
+     -f deploy/compose/docker-compose.local.yml \
+     [-f deploy/compose/docker-compose.nginx.yml] \
+     [-f deploy/compose/docker-compose.pki.yml] \
      up -d --no-deps --force-recreate frontend [backend]
    ```
 
@@ -46,8 +46,8 @@ The user wants their local code changes visible in the running app. Production /
 ## Notes
 
 - Use the **content-hash trick** if a tiny code change isn't picked up: `echo "<!-- $(date +%s) -->" >> frontend/src/<some-file>.svelte`, then re-build. Don't fall back to `--no-cache` (it re-runs `npm ci`).
-- `docker-compose.local.yml` sets `pull_policy: never` — required to keep the local image from being overwritten by Docker Hub.
-- `docker-compose.override.yml` (Vite hot-reload) is NOT auto-loaded when explicit `-f` flags are passed.
+- `deploy/compose/docker-compose.local.yml` sets `pull_policy: never` — required to keep the local image from being overwritten by Docker Hub.
+- `deploy/compose/dev/docker-compose.dev.yml` (Vite hot-reload) is NOT auto-loaded when explicit `-f` flags are passed.
 - Never run `./opentranscribe.sh update` against local builds — it pulls from Docker Hub.
 
 ## Arguments

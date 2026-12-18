@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 CONFIG_PY = REPO_ROOT / "backend" / "app" / "core" / "config.py"
@@ -104,6 +106,7 @@ EXTERNALLY_CONSUMED: set[str] = {
 # an image's own entrypoint env, a host script, or the frontend build.
 SURFACE_GLOBS = (
     "docker-compose*.yml",
+    "deploy/compose/**/docker-compose*.yml",
     "opentr.sh",
     "opentranscribe.sh",
     "setup-opentranscribe.sh",
@@ -427,7 +430,7 @@ def test_compose_vars_without_defaults_are_documented():
     documented = _documented_keys()
     undocumented: dict[str, set[str]] = {}
 
-    for compose_file in sorted(REPO_ROOT.glob("docker-compose*.yml")):
+    for compose_file in compose_files(REPO_ROOT):
         # Strip comments first: a `${VAR}` inside an explanatory comment is prose,
         # not interpolation, and flagging it trains people to ignore this test.
         text = "\n".join(
@@ -617,7 +620,7 @@ def _compose_environment_names() -> dict[str, set[str]]:
     import yaml
 
     found: dict[str, set[str]] = {}
-    for compose_file in sorted(REPO_ROOT.glob("docker-compose*.yml")):
+    for compose_file in compose_files(REPO_ROOT):
         services = (yaml.safe_load(compose_file.read_text(encoding="utf-8")) or {}).get(
             "services"
         ) or {}

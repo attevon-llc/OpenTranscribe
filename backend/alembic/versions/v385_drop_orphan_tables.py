@@ -15,7 +15,7 @@ Evidence gathered before writing this (all three, on a long-lived dev database):
   hit only the drift tooling that reported them, two prose docs, and
   ``database/init_db.sql``.
 * ``database/init_db.sql`` is the **legacy** v0.3.x bootstrap and is no longer
-  mounted by any compose file (``docker-compose.nas.yml`` carries an explicit
+  mounted by any compose file (``deploy/compose/docker-compose.nas.yml`` carries an explicit
   "Do NOT mount init_db.sql here" comment). Alembic owns the schema now.
 
 Where they came from:

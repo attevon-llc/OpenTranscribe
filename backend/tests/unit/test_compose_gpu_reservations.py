@@ -3,8 +3,8 @@
 All model work runs in the engine, so no Python service opens a CUDA context. A reservation on a
 Celery worker only pins a card (and hides it from the services that need it) for nothing.
 
-* ``ot-engine`` reserves its one card (``docker-compose.engine-gpu.yml``), and so does each
-  further engine of ``--gpu-scale`` (``docker-compose.engine-scale.yml``).
+* ``ot-engine`` reserves its one card (``deploy/compose/docker-compose.engine-gpu.yml``), and so does each
+  further engine of ``--gpu-scale`` (``deploy/compose/docker-compose.engine-scale.yml``).
 * The opt-in model servers (TEI embeddings, the local-LLM test overlay) reserve the card they
   serve from.
 * ``celery-cpu-worker`` keeps the one reservation a Python service still needs: NVML for
@@ -22,29 +22,31 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import compose_files
+
 yaml = pytest.importorskip("yaml")
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: (file, service) -> the driver capabilities it reserves, with the reason it may.
 EXPECTED: dict[tuple[str, str], tuple[str, ...]] = {
-    ("docker-compose.engine-gpu.yml", "ot-engine"): ("gpu",),
+    ("deploy/compose/docker-compose.engine-gpu.yml", "ot-engine"): ("gpu",),
     # --gpu-scale: one more engine per listed card, each on the one card it serves.
-    ("docker-compose.engine-scale.yml", "ot-engine-b"): ("gpu",),
-    ("docker-compose.engine-scale.yml", "ot-engine-c"): ("gpu",),
-    ("docker-compose.engine-scale.yml", "ot-engine-d"): ("gpu",),
-    ("docker-compose.embeddings-gpu-a.yml", "text-embeddings-a"): ("gpu",),
-    ("docker-compose.embeddings-gpu-b.yml", "text-embeddings-b"): ("gpu",),
-    ("docker-compose.embeddings-gpu-c.yml", "text-embeddings-c"): ("gpu",),
-    ("docker-compose.llm-test.yml", "llm-test-vllm"): ("gpu",),
-    ("docker-compose.llm-test.yml", "llm-test-ollama"): ("gpu",),
-    ("docker-compose.gpu.yml", "celery-cpu-worker"): ("utility",),
+    ("deploy/compose/docker-compose.engine-scale.yml", "ot-engine-b"): ("gpu",),
+    ("deploy/compose/docker-compose.engine-scale.yml", "ot-engine-c"): ("gpu",),
+    ("deploy/compose/docker-compose.engine-scale.yml", "ot-engine-d"): ("gpu",),
+    ("deploy/compose/services/docker-compose.embeddings-gpu-a.yml", "text-embeddings-a"): ("gpu",),
+    ("deploy/compose/services/docker-compose.embeddings-gpu-b.yml", "text-embeddings-b"): ("gpu",),
+    ("deploy/compose/services/docker-compose.embeddings-gpu-c.yml", "text-embeddings-c"): ("gpu",),
+    ("deploy/compose/dev/docker-compose.llm-test.yml", "llm-test-vllm"): ("gpu",),
+    ("deploy/compose/dev/docker-compose.llm-test.yml", "llm-test-ollama"): ("gpu",),
+    ("deploy/compose/docker-compose.gpu.yml", "celery-cpu-worker"): ("utility",),
 }
 
 
 def _reservations() -> dict[tuple[str, str], tuple[str, ...]]:
     found: dict[tuple[str, str], tuple[str, ...]] = {}
-    for path in sorted(REPO_ROOT.glob("docker-compose*.yml")):
+    for path in compose_files(REPO_ROOT):
         services = (yaml.safe_load(path.read_text()) or {}).get("services") or {}
         for name, service in services.items():
             devices = (
@@ -52,7 +54,7 @@ def _reservations() -> dict[tuple[str, str], tuple[str, ...]]:
             ).get("devices") or []
             caps = sorted({cap for device in devices for cap in device.get("capabilities") or []})
             if caps:
-                found[(path.name, name)] = tuple(caps)
+                found[(path.relative_to(REPO_ROOT).as_posix(), name)] = tuple(caps)
     return found
 
 
@@ -74,7 +76,9 @@ def test_no_python_worker_reserves_compute(service: str) -> None:
 
 def test_scaled_worker_has_no_cuda_pin() -> None:
     """With no card reserved there is no device index 0 for ``CUDA_VISIBLE_DEVICES`` to name."""
-    services = yaml.safe_load((REPO_ROOT / "docker-compose.gpu-scale.yml").read_text())["services"]
+    services = yaml.safe_load(
+        (REPO_ROOT / "deploy/compose/docker-compose.gpu-scale.yml").read_text()
+    )["services"]
     env = services["celery-worker-gpu-scaled"].get("environment") or []
     names = list(env) if isinstance(env, dict) else [str(item).split("=", 1)[0] for item in env]
     assert "CUDA_VISIBLE_DEVICES" not in names

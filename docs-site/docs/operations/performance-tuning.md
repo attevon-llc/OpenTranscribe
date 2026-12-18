@@ -280,7 +280,7 @@ requests the caller sends at once  <  app concurrency limits  <  vLLM --max-num-
 
 ### vLLM side
 
-The test overlay (`docker-compose.llm-test.yml`) starts vLLM with these flags; the same flags apply
+The test overlay (`deploy/compose/dev/docker-compose.llm-test.yml`) starts vLLM with these flags; the same flags apply
 to any vLLM you point OpenTranscribe at.
 
 | Flag | Overlay default | Notes |

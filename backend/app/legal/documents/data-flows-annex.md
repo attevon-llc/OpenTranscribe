@@ -37,7 +37,7 @@ DRAFT - engineering-authored, NOT reviewed by counsel. Do not publish or rely on
 - When an LLM provider is a remote one, transcript text sent to it is masked for PII by default,
   whatever the user's own redaction settings are (section 3). An administrator can switch that
   off.
-- Offline mode (`docker-compose.offline.yml`) runs with no model downloads.
+- Offline mode (`deploy/compose/docker-compose.offline.yml`) runs with no model downloads.
 
 ## 1. Sent to Attevon LLC
 
@@ -72,7 +72,7 @@ receives at most GitHub's and Docker Hub's aggregate download statistics.
 - `opentranscribe.sh`: `update` / `update-full` (around lines 1547, 1755) download the same files;
   `version` (around line 2139) checks the latest release.
 - Image pulls from Docker Hub `davidamacey/opentranscribe-*` (backend, frontend, engine, docs;
-  `docker-compose.prod.yml`).
+  `deploy/compose/docker-compose.prod.yml`).
 
 ## 2. Sent to third parties by default, and telemetry that is off by default
 
@@ -103,7 +103,7 @@ back on by setting the variable:
 | Deno update check (used by yt-dlp) | `dl.deno.land` | off | `DENO_NO_UPDATE_CHECK=1` |
 | Bundled object store update check | `dl.min.io` | off | `MINIO_UPDATE=off` |
 | Bundled object store callhome | the store vendor | off | `MINIO_CALLHOME_ENABLE=off` |
-| Grafana analytics and update checks (monitoring overlay only) | Grafana Labs | off | `GF_ANALYTICS_*` in `docker-compose.monitoring.yml` |
+| Grafana analytics and update checks (monitoring overlay only) | Grafana Labs | off | `GF_ANALYTICS_*` in `deploy/compose/services/docker-compose.monitoring.yml` |
 
 Model downloads from Hugging Face and GitHub still send ordinary request metadata (IP address,
 HTTP client user-agent).

@@ -285,7 +285,7 @@ fresh_stack_check_load() {
 # uses. Two stacks' engines (Whisper and diarization models) on one 12 GB card ran out of VRAM,
 # so every upload of the 2026-12-02 run ended in `error` an hour in. Runs after the stack is up: that is when its device requests exist.
 # Only containers of an OpenTranscribe image count; other software sharing the card does not.
-# A `count: all` reservation is ignored on both sides: docker-compose.gpu.yml gives it to
+# A `count: all` reservation is ignored on both sides: deploy/compose/docker-compose.gpu.yml gives it to
 # celery-cpu-worker for nvidia-smi stats only, and it loads no model.
 fresh_stack_check_gpu_exclusive() {
     local name="$1" rows clash

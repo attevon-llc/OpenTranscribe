@@ -40,7 +40,7 @@ from tests.eval.harness.faithfulness_judge import evaluate_faithfulness
 from tests.eval.harness.faithfulness_judge import is_available
 from tests.eval.harness.faithfulness_judge import score_faithfulness_one
 
-#: `docker-compose.llm-test.yml` publishes vLLM at `${LLM_TEST_PORT:-5195}` (see `opentr.sh`'s
+#: `deploy/compose/dev/docker-compose.llm-test.yml` publishes vLLM at `${LLM_TEST_PORT:-5195}` (see `opentr.sh`'s
 #: own `--with-llm-test` banner) — read the same variable here instead of a bare literal, so this
 #: probe follows a `--fresh ... --port-offset N` stack rather than always asking about whichever
 #: stack happens to own the *base* port 5195 (audit-tests.py's `readiness-probe-target`: a

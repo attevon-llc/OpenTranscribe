@@ -1,5 +1,5 @@
 # One engine per card -- ADDITIVE, loaded by `./opentr.sh start|reset ... --gpu-scale` next to
-# docker-compose.gpu.yml and docker-compose.engine-gpu.yml (scripts/lib/engine-scale.sh).
+# deploy/compose/docker-compose.gpu.yml and deploy/compose/docker-compose.engine-gpu.yml (scripts/lib/engine-scale.sh).
 #
 # The cards are ENGINE_GPU_DEVICE_IDS (host indexes, comma-separated; default: ENGINE_GPU_DEVICE_ID
 # then GPU_SCALE_DEVICE_ID). The first is the `ot-engine` service of docker-compose.yml, on
@@ -9,7 +9,7 @@
 #
 # Each container sees exactly one GPU, the one `device_ids` names (Docker Compose GPU support,
 # https://docs.docker.com/compose/how-tos/gpu-support/: `device_ids` pins host devices and is
-# exclusive with `count`), and opens it as ordinal 0, as docker-compose.engine-gpu.yml assumes for
+# exclusive with `count`), and opens it as ordinal 0, as deploy/compose/docker-compose.engine-gpu.yml assumes for
 # the first engine. No slot ever defaults to GPU 0 (it runs unrelated work on this host);
 # engine-scale.sh also refuses a card in OT_FORBIDDEN_GPUS and fills ENGINE_GPU_<SLOT>_DECLARED
 # with the card's PCI bus id, which the engine verifies against the card it opened.
@@ -41,7 +41,7 @@
 
 x-engine-slot-env: &engine-slot-env
   OT_ENGINE__GPU__PROFILE: ${OT_ENGINE_GPU_PROFILE:-auto}
-  # Unset stays unset (the profile decides), as in docker-compose.engine-gpu.yml.
+  # Unset stays unset (the profile decides), as in deploy/compose/docker-compose.engine-gpu.yml.
   OT_ENGINE__GPU__RESERVED_EXTERNAL_MB:
   OT_ENGINE__GPU__VRAM_BUDGET_MB:
   OT_ENGINE__GPU__FORBIDDEN:

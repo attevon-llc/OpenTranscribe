@@ -14,7 +14,7 @@ Configure auth via Admin UI (Settings → Authentication); DB config takes prece
 ./opentr.sh start prod --build --with-pki    # PKI/mTLS at https://localhost:5182 (prod-only — Vite can't do mTLS)
 ```
 
-`--with-ldap-test` also sets the backend's LDAP settings itself (`docker-compose.ldap-test-trust.yml`:
+`--with-ldap-test` also sets the backend's LDAP settings itself (`deploy/compose/dev/docker-compose.ldap-test-trust.yml`:
 `LDAP_ENABLED`, `LDAP_SERVER=ldaps://lldap-test`, `LDAP_PORT`, `LDAP_CA_CERT_FILE`, bind DN and
 search base, as seed values the admin UI's stored keys still override), so a `--fresh` stack needs
 nothing from `.env`. The e2e fixtures never start an IdP (`backend/tests/e2e/idp_overlay.py` fails
@@ -60,7 +60,7 @@ healthy Keycloak unhealthy at the old 210 s budget, failed `up --wait`, and abor
 `run-dev-tests.sh --full` **before a single test ran**. A container sitting at 0.2% CPU there was
 doing I/O-bound work, not deadlocked; check the thread dump before concluding otherwise.
 The real fix is **done**: `kc.sh build` runs once in a small custom image and the container starts
-`--optimized` (~19 s to "Listening on", ~25 s to healthy), so `docker-compose.keycloak.yml`'s
+`--optimized` (~19 s to "Listening on", ~25 s to healthy), so `deploy/compose/dev/docker-compose.keycloak.yml`'s
 `start_period` is `120s`, not the old `900s` — do not raise it without re-measuring. The image is
 **pinned** (`26.7.3` in both the Dockerfile `FROM` and the compose tag, whose suffix is a hash of
 the build context and is policed by `backend/tests/unit/test_keycloak_image_tag_tracks_dockerfile.py`),

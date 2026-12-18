@@ -49,6 +49,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 
@@ -66,7 +68,7 @@ _REFRESH_PARAM = re.compile(r"refresh=1\b")
 #: (every overlay only layers image/build/volumes/container_name) — but the check below
 #: is derived from every compose file present, not hardcoded to that one, so a future
 #: overlay that adds its own flower command is caught too.
-COMPOSE_FILES = sorted(REPO_ROOT.glob("docker-compose*.yml"))
+COMPOSE_FILES = compose_files(REPO_ROOT)
 
 
 def _flower_commands() -> dict[Path, str]:

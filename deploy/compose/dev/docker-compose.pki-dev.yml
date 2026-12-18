@@ -15,8 +15,8 @@
 #
 #   3. Start dev with PKI (override.yml is required for the other services'
 #      images and to share the default network):
-#      docker compose -f docker-compose.yml -f docker-compose.override.yml \
-#        -f docker-compose.pki-dev.yml up -d
+#      docker compose -f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml \
+#        -f deploy/compose/dev/docker-compose.pki-dev.yml up -d
 #
 #   4. Access over mTLS: https://localhost:${PKI_HTTPS_PORT:-8443}
 #
@@ -67,11 +67,11 @@ services:
     volumes:
       - ./backend:/app
     environment:
-      # Same proxy topology as docker-compose.pki.yml: the PKI frontend nginx
+      # Same proxy topology as deploy/compose/docker-compose.pki.yml: the PKI frontend nginx
       # terminates mTLS and proxies /api, so without this every caller shares one
       # rate-limit bucket and the audit log records the proxy. Dev's *relaxed* auth
       # posture (RATE_LIMIT_AUTH_PER_MINUTE / ACCOUNT_LOCKOUT_THRESHOLD in
-      # docker-compose.override.yml) is untouched — this only fixes who a request is
-      # attributed to. See docker-compose.nginx.yml for why the default is Docker's
+      # deploy/compose/dev/docker-compose.dev.yml) is untouched — this only fixes who a request is
+      # attributed to. See deploy/compose/docker-compose.nginx.yml for why the default is Docker's
       # own address pool rather than the full RFC1918 set.
       RATE_LIMIT_TRUSTED_PROXIES: ${RATE_LIMIT_TRUSTED_PROXIES:-127.0.0.1/32,172.16.0.0/12}

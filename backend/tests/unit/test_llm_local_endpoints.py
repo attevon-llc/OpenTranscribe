@@ -84,9 +84,19 @@ def _container_port_from_mapping(ports: list[str]) -> str:
 @pytest.mark.parametrize(
     ("endpoint_id", "compose_file", "service", "expected_container_port"),
     [
-        ("llm-test-vllm", "docker-compose.llm-test.yml", "llm-test-vllm", "8000"),
-        ("llm-test-ollama", "docker-compose.llm-test.yml", "llm-test-ollama", "11434"),
-        ("mock-llm", "docker-compose.mock-llm.yml", "mock-llm", "5199"),
+        (
+            "llm-test-vllm",
+            "deploy/compose/dev/docker-compose.llm-test.yml",
+            "llm-test-vllm",
+            "8000",
+        ),
+        (
+            "llm-test-ollama",
+            "deploy/compose/dev/docker-compose.llm-test.yml",
+            "llm-test-ollama",
+            "11434",
+        ),
+        ("mock-llm", "deploy/compose/dev/docker-compose.mock-llm.yml", "mock-llm", "5199"),
     ],
 )
 def test_table_entry_matches_its_compose_service(
@@ -109,7 +119,7 @@ def test_table_entry_matches_its_compose_service(
 
 def test_llm_test_ollama_start_command_uses_the_profile_not_the_flag():
     """T2: `llm-test-ollama` is profile-gated and NOT started by `--with-llm-test` alone
-    (docker-compose.llm-test.yml:116) — the start_command must say so, or this
+    (deploy/compose/dev/docker-compose.llm-test.yml:116) — the start_command must say so, or this
     reproduces #644's original complaint in a new place.
     """
     spec = next(s for s in _LOCAL_ENDPOINT_TABLE if s.id == "llm-test-ollama")

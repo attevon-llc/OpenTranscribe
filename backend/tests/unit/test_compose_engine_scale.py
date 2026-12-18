@@ -1,4 +1,4 @@
-"""``--gpu-scale``: one engine per card (``docker-compose.engine-scale.yml``, ``lib/engine-scale.sh``).
+"""``--gpu-scale``: one engine per card (``deploy/compose/docker-compose.engine-scale.yml``, ``lib/engine-scale.sh``).
 
 Static checks of the overlay (each slot is its own engine on its own card with its own state,
 and every engine client routes by the registry), then the launcher's choices, run in bash with
@@ -20,7 +20,7 @@ yaml = pytest.importorskip("yaml")
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-OVERLAY = "docker-compose.engine-scale.yml"
+OVERLAY = "deploy/compose/docker-compose.engine-scale.yml"
 SLOTS = ("b", "c", "d")
 
 
@@ -147,9 +147,9 @@ def test_the_gpu_panel_reports_every_engines_card() -> None:
     """The collector (``system.update_gpu_stats`` on the cpu worker) reads ENGINE_GPU_CARDS:
     the one engine's card from the GPU overlay, every engine's from this one, which loads later
     and so wins (Compose merges ``environment`` by name)."""
-    gpu = _env_of(_services("docker-compose.gpu.yml")["celery-cpu-worker"])
+    gpu = _env_of(_services("deploy/compose/docker-compose.gpu.yml")["celery-cpu-worker"])
     assert gpu["ENGINE_GPU_CARDS"] == "${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}"
-    engine_gpu = _services("docker-compose.engine-gpu.yml")["ot-engine"]
+    engine_gpu = _services("deploy/compose/docker-compose.engine-gpu.yml")["ot-engine"]
     reserved = engine_gpu["deploy"]["resources"]["reservations"]["devices"][0]["device_ids"]
     assert reserved == ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}"], (
         "the panel's default is the engine's card"
@@ -199,8 +199,8 @@ def test_the_default_cards_are_the_engine_card_then_the_scale_card() -> None:
     assert "c= workers=4 image=\n" in out.stdout
     assert "profiles=gpu-scale,ot-engine-b\n" in out.stdout
     assert out.stdout.endswith(
-        "files=-f docker-compose.yml -f docker-compose.gpu-scale.yml -f "
-        "docker-compose.engine-scale.yml\n"
+        "files=-f docker-compose.yml -f deploy/compose/docker-compose.gpu-scale.yml -f "
+        "deploy/compose/docker-compose.engine-scale.yml\n"
     )
 
 

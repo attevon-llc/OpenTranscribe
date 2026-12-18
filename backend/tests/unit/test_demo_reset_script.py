@@ -22,13 +22,15 @@ SCRIPT = REPO_ROOT / "scripts" / "demo" / "demo-reset.sh"
 
 pytestmark = pytest.mark.skipif(shutil.which("flock") is None, reason="needs util-linux flock")
 
-CHAIN = "-f docker-compose.yml -f docker-compose.lite.yml -f docker-compose.demo.yml"
+CHAIN = "-f docker-compose.yml -f deploy/compose/docker-compose.lite.yml -f deploy/compose/docker-compose.demo.yml"
 
 FAKE_DOCKER = (
     "#!/usr/bin/env bash\n"
     + PS_STUB
+    # The chain is a quoted variable in the substitution: its paths hold `/`, the pattern delimiter.
+    + f"chain='{CHAIN}'\n"
     + r"""args="$*"
-echo "docker ${args//-f docker-compose.yml -f docker-compose.lite.yml -f docker-compose.demo.yml/CHAIN} workers=${DEMO_WORKER_REPLICAS:-0}" >> "$STUB/calls.log"
+echo "docker ${args//"$chain"/CHAIN} workers=${DEMO_WORKER_REPLICAS:-0}" >> "$STUB/calls.log"
 case "$args" in *"config --services"*) cat "$STUB/services" || exit 1 ;; esac
 case "$args" in *demo_seed*) [ -f "$STUB/seed-fails" ] && exit 1 ;; esac
 case "$args" in *assert_inert*) [ -f "$STUB/not-inert" ] && exit 1 ;; esac
@@ -148,7 +150,7 @@ def test_without_a_bundle_nothing_is_touched(stub):
 
 def test_without_the_demo_overlay_in_the_chain_nothing_is_touched(stub):
     (stub[0] / "opentranscribe.sh").write_text(
-        '#!/usr/bin/env bash\necho "-f docker-compose.yml -f docker-compose.lite.yml"\n'
+        '#!/usr/bin/env bash\necho "-f docker-compose.yml -f deploy/compose/docker-compose.lite.yml"\n'
     )
 
     proc, calls = run(stub)
@@ -288,12 +290,14 @@ def _fresh_chain(stub, aux: str | None):
 def test_a_locally_built_fresh_stack_is_reset_without_pulling(stub):
     """Must fire: the fresh stack's images exist only here; `up` under prod's pull_policy would
     replace them with whatever Docker Hub serves under that tag."""
-    down = _fresh_chain(stub, "docker-compose.prod.yml\ndocker-compose.local.yml\n")
+    down = _fresh_chain(
+        stub, "deploy/compose/docker-compose.prod.yml\ndeploy/compose/docker-compose.local.yml\n"
+    )
     assert down.startswith(
-        "docker compose CHAIN -f .fresh/demo-7.yml -f docker-compose.local.yml down -v"
+        "docker compose CHAIN -f .fresh/demo-7.yml -f deploy/compose/docker-compose.local.yml down -v"
     ), down
 
 
 def test_a_fresh_stack_started_from_published_images_keeps_the_stock_pull_policy(stub):
-    down = _fresh_chain(stub, "docker-compose.prod.yml\n")
+    down = _fresh_chain(stub, "deploy/compose/docker-compose.prod.yml\n")
     assert down.startswith("docker compose CHAIN -f .fresh/demo-7.yml down -v"), down

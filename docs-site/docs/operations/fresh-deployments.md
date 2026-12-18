@@ -64,7 +64,7 @@ one. If `.env` already sets a port variable, the offset is applied to that value
 
 ### Production stacks: `start prod --fresh`
 
-`--fresh` also isolates the production chain (`docker-compose.prod.yml`): a prod stack behind the
+`--fresh` also isolates the production chain (`deploy/compose/docker-compose.prod.yml`): a prod stack behind the
 nginx HTTPS proxy that cannot touch the live one. `NGINX_SERVER_NAME` and its certificate come from
 `.env`, as for a normal prod start, and production needs `FLOWER_PASSWORD` and the usual secrets.
 

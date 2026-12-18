@@ -147,7 +147,7 @@ alarm on `CPUSurplusCreditsCharged` too, or choose standard mode.
    sudo systemctl enable --now opentranscribe-demo-reset.timer opentranscribe-demo-upgrade.timer
    ```
 
-With `DEMO_MODE=true` in `.env`, `./opentranscribe.sh` adds `docker-compose.demo.yml` to the
+With `DEMO_MODE=true` in `.env`, `./opentranscribe.sh` adds `deploy/compose/docker-compose.demo.yml` to the
 compose files by itself. From a repository checkout, `./opentr.sh start prod --build --demo`
 does the same (`--demo` implies `--lite`).
 
@@ -176,7 +176,7 @@ cloud). Visitors reach Cloudflare, Cloudflare reaches nginx on the instance.
    and refer to it from the rule. With the group locked, nobody can bypass Cloudflare's rate
    limiting and firewall by hitting the instance directly.
 5. **Per-visitor limits.** Cloudflare connects from its own addresses, so without more every
-   visitor would share one rate-limit bucket. `docker-compose.demo-cloudflare.yml` (added
+   visitor would share one rate-limit bucket. `deploy/compose/docker-compose.demo-cloudflare.yml` (added
    automatically when `DEMO_MODE=true` and the nginx overlay is in use) makes nginx follow
    Cloudflare's guidance in
    [Restoring original visitor IPs](https://developers.cloudflare.com/support/troubleshooting/restoring-visitor-ips/restoring-original-visitor-ips/):

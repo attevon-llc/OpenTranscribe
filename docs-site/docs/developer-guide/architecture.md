@@ -174,7 +174,7 @@ endpoints. Files processed before recording began are shown as not recorded, nev
 
 ### Lite deployments
 
-`docker-compose.lite.yml` sets `DEPLOYMENT_MODE=lite` on every service and scales both GPU
+`deploy/compose/docker-compose.lite.yml` sets `DEPLOYMENT_MODE=lite` on every service and scales both GPU
 workers (`celery-worker`, `celery-worker-gpu-scaled`) to `replicas: 0`. The plan therefore
 never schedules local transcription or this server's speaker detection there: those choices are
 refused with a fixed sentence (`local_asr_unavailable`, `local_diarization_unavailable`, or
@@ -311,7 +311,7 @@ Tasks are separated into queues by resource type to prevent resource contention:
 
 Three more queues: `engine` (the `transcription.engine_job` task that holds the engine's gRPC stream open; I/O-bound, consumed by the cloud-asr worker), `voiceprint-upgrade` (the voiceprint upgrade's continuation, consumed by the CPU worker) and the default `celery` queue (drained by the NLP worker). That makes eleven declared in `CeleryQueues` in `backend/app/core/queues.py`, the single source of truth.
 
-Besides the workers, `docker-compose.yml` also runs `celery-beat` (the scheduler for periodic tasks), `flower` (worker monitoring), `migrate` (the one-shot database migration that runs before the backend in production), `docs` (this documentation site) and `ot-engine`, the Rust engine that serves speaker detection and voiceprint embedding (and search embeddings). The engine is a service in `docker-compose.yml`, in every stack, with its GPU reservation in `docker-compose.engine-gpu.yml` and no fallback: a missing or unready engine fails jobs visibly.
+Besides the workers, `docker-compose.yml` also runs `celery-beat` (the scheduler for periodic tasks), `flower` (worker monitoring), `migrate` (the one-shot database migration that runs before the backend in production), `docs` (this documentation site) and `ot-engine`, the Rust engine that serves speaker detection and voiceprint embedding (and search embeddings). The engine is a service in `docker-compose.yml`, in every stack, with its GPU reservation in `deploy/compose/docker-compose.engine-gpu.yml` and no fallback: a missing or unready engine fails jobs visibly.
 
 This separation ensures GPU workers are never blocked waiting for a download to complete, and CPU-intensive postprocessing does not compete with GPU transcription for worker slots.
 

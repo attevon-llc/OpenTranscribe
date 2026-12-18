@@ -41,16 +41,24 @@ STALE_LIB = REPO_ROOT / "scripts" / "lib" / "stale-env-values.sh"
 ALL_INTERFACES = "0.0.0.0"  # noqa: S104 - an expected address string; nothing binds a socket
 
 CHAINS: dict[str, tuple[str, ...]] = {
-    "prod": ("docker-compose.yml", "docker-compose.prod.yml"),
-    "prod+nginx": ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.nginx.yml"),
-    "prod+lite": ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.lite.yml"),
+    "prod": ("docker-compose.yml", "deploy/compose/docker-compose.prod.yml"),
+    "prod+nginx": (
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.nginx.yml",
+    ),
+    "prod+lite": (
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.lite.yml",
+    ),
     "prod+lite+nginx": (
         "docker-compose.yml",
-        "docker-compose.prod.yml",
-        "docker-compose.lite.yml",
-        "docker-compose.nginx.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.lite.yml",
+        "deploy/compose/docker-compose.nginx.yml",
     ),
-    "offline": ("docker-compose.yml", "docker-compose.offline.yml"),
+    "offline": ("docker-compose.yml", "deploy/compose/docker-compose.offline.yml"),
 }
 
 needs_docker = pytest.mark.skipif(shutil.which("docker") is None, reason="docker CLI not present")
@@ -61,6 +69,7 @@ RENDER_BASE_ENV = "FLOWER_PASSWORD=rendered-test-value\n"
 
 def _render(tmp_path: Path, chain: tuple[str, ...], env: str = "") -> dict:
     for name in chain:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / name, tmp_path / name)
     (tmp_path / "test.env").write_text(RENDER_BASE_ENV + env, encoding="utf-8")
     args = ["docker", "compose", "--env-file", "test.env"]
@@ -122,7 +131,12 @@ def test_bind_host_overrides_are_honoured(tmp_path):
 def _pin_frontend(tmp_path: Path, env_text: str, *, certs: bool, overlay: bool = True) -> str:
     (tmp_path / ".env").write_text(env_text, encoding="utf-8")
     if overlay:
-        (tmp_path / "docker-compose.nginx.yml").write_text("services: {}\n", encoding="utf-8")
+        (tmp_path / "deploy/compose/docker-compose.nginx.yml").parent.mkdir(
+            parents=True, exist_ok=True
+        )
+        (tmp_path / "deploy/compose/docker-compose.nginx.yml").write_text(
+            "services: {}\n", encoding="utf-8"
+        )
     if certs:
         (tmp_path / "nginx" / "ssl").mkdir(parents=True)
         for name in ("server.crt", "server.key"):
@@ -167,8 +181,10 @@ def test_every_compose_arm_applies_the_frontend_pin():
 
 def test_opentr_defaults_the_frontend_to_loopback_wherever_it_loads_the_https_overlay():
     text = OPENTR.read_text(encoding="utf-8")
-    loads = [m.start() for m in re.finditer(r"-f docker-compose\.nginx\.yml\"\n", text)]
-    assert loads, "opentr.sh no longer loads docker-compose.nginx.yml"
+    loads = [
+        m.start() for m in re.finditer(r"-f deploy/compose/docker-compose\.nginx\.yml\"\n", text)
+    ]
+    assert loads, "opentr.sh no longer loads deploy/compose/docker-compose.nginx.yml"
     for start in loads:
         following = text[start : start + 600]
         assert 'export FRONTEND_BIND_HOST="${FRONTEND_BIND_HOST:-127.0.0.1}"' in following

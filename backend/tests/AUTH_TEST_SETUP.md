@@ -65,7 +65,7 @@ Test certificates at `scripts/pki/test-certs/clients/`:
 ```bash
 ./opentr.sh start dev --with-ldap-test
 ```
-The overlay (`docker-compose.ldap-test.yml` + `docker-compose.ldap-test-trust.yml`) serves LDAPS
+The overlay (`deploy/compose/dev/docker-compose.ldap-test.yml` + `deploy/compose/dev/docker-compose.ldap-test-trust.yml`) serves LDAPS
 on `localhost:6360` (certificate from the repo test CA, issued by
 `scripts/pki/issue-test-server-cert.sh`) and keeps plaintext `ldap://localhost:3890` for
 host-side seeding only. The backend refuses plaintext binds and verifies the certificate, so it

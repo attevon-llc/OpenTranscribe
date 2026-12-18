@@ -63,7 +63,7 @@ was finding nothing at all.
   the suite (`test_ldap_oidc.py`'s `LDAP_NEGATIVE_USER`), so no local `User` is ever
   provisioned and its lockout bucket belongs to nothing. Registration forms are exempt from
   this check: they have `#email`/`#password` fields but submitting one is not a login.
-- Dev relaxes auth limits (`docker-compose.override.yml`: `RATE_LIMIT_AUTH_PER_MINUTE=120`,
+- Dev relaxes auth limits (`deploy/compose/dev/docker-compose.dev.yml`: `RATE_LIMIT_AUTH_PER_MINUTE=120`,
   `ACCOUNT_LOCKOUT_THRESHOLD=100`, and — since issue #632 — `MAX_CONCURRENT_SESSIONS=1000`, all
   `DEV_*`-tunable). **Prod never loads that overlay** — don't write a test that only passes
   under the relaxed values. `shared_auth_state`/`gallery_page` exist to log in **once per
@@ -190,7 +190,7 @@ DISPLAY=:11 pytest backend/tests/e2e/ -v --headed               # visible on XRD
 ```
 Fixtures, markers, and the `RUN_*` gates: `backend/tests/CLAUDE.md`. Test creds `admin@example.com` / `password`. **E2E suites must never persist changes to dev data** — upload tests delete what they create; edit tests use the cancel path.
 
-Auth-vs-testing rules: the **dev stack relaxes auth security limits** (`docker-compose.override.yml`: rate limit 120/min, lockout threshold 100 — `DEV_*` tunable in `.env`; prod keeps the strict `.env` values since the override is never loaded there). Negative login tests must use a **nonexistent account**, never wrong passwords for `admin@example.com` (progressive per-account lockout poisons the whole suite). Frontend auth is **httpOnly-cookie based** — no JS-readable token; in-page API calls use `fetch(..., {credentials: 'same-origin'})`. `GET /api/auth/session` is the SPA's session probe (200 for anonymous, never 401).
+Auth-vs-testing rules: the **dev stack relaxes auth security limits** (`deploy/compose/dev/docker-compose.dev.yml`: rate limit 120/min, lockout threshold 100 — `DEV_*` tunable in `.env`; prod keeps the strict `.env` values since the override is never loaded there). Negative login tests must use a **nonexistent account**, never wrong passwords for `admin@example.com` (progressive per-account lockout poisons the whole suite). Frontend auth is **httpOnly-cookie based** — no JS-readable token; in-page API calls use `fetch(..., {credentials: 'same-origin'})`. `GET /api/auth/session` is the SPA's session probe (200 for anonymous, never 401).
 
 ## Visual phase: corpus surfaces are measured elsewhere
 

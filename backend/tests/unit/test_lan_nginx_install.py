@@ -26,7 +26,7 @@ import yaml
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-COMPOSE_NGINX = REPO_ROOT / "docker-compose.nginx.yml"
+COMPOSE_NGINX = REPO_ROOT / "deploy/compose/docker-compose.nginx.yml"
 TEMPLATE = REPO_ROOT / "nginx" / "site.conf.template"
 CERT_SCRIPT = REPO_ROOT / "scripts" / "generate-ssl-cert.sh"
 

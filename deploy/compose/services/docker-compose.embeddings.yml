@@ -21,7 +21,7 @@
 #   curl -sI -H "Authorization: Bearer $(curl -s 'https://ghcr.io/token?service=ghcr.io&scope=repository:huggingface/text-embeddings-inference:pull' | jq -r .token)" \
 #     -H 'Accept: application/vnd.oci.image.index.v1+json' \
 #     https://ghcr.io/v2/huggingface/text-embeddings-inference/manifests/cpu-<ver> | rg -i docker-content-digest
-# and do the same for 86-<ver> in docker-compose.embeddings-gpu.yml. Trivy-scan before publishing.
+# and do the same for 86-<ver> in each docker-compose.embeddings-gpu-<slot>.yml. Trivy-scan before publishing.
 #
 # Model pin. --model-id AND --revision (a commit sha: TEI's hf-hub client resolves a sha straight
 # to snapshots/<sha> in the cache, which is what lets the container start offline). Default is the

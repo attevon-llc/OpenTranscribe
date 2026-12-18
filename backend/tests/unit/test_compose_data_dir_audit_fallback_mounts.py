@@ -8,7 +8,7 @@ Before this fix, **zero** compose file mounted either path:
     where audit events land when OpenSearch is unreachable
     (`app/auth/audit.py:_write_fallback_log`).
 
-Dev was accidentally durable for the first one only — `docker-compose.override.yml`'s
+Dev was accidentally durable for the first one only — `deploy/compose/dev/docker-compose.dev.yml`'s
 `./backend:/app` bind happens to cover `/app/data` too — but every other deployment shape
 (prod, prod+nginx, prod+pki, lite, offline) had nothing, so a routine
 `docker compose up -d --force-recreate` silently destroyed both files. The fix adds two named
@@ -23,7 +23,7 @@ not "the last file with a `volumes:` key wins", and a hand-rolled merge simulati
 backwards once already (the sentence-splitter mount test, since deleted, found it).
 
 A second, independent hazard (issue #878): the moment `DATA_DIR` is backed by a named volume
-in the BASE file, `docker-compose.bench.yml` inherits it like everything else does — same
+in the BASE file, `deploy/compose/dev/docker-compose.bench.yml` inherits it like everything else does — same
 volume NAME, and bench does not isolate `COMPOSE_PROJECT_NAME` either — so a benchmark run
 would silently share the live/dev deployment's GDPR journal and audit fallback log. Fixed by
 giving bench its own `app_bench_data`/`audit_fallback_bench_data` volumes, the same pattern
@@ -51,27 +51,35 @@ MOUNT_TARGETS = ("/app/data", "/var/log/opentranscribe")
 
 #: Every compose overlay combination whose `backend`/`celery-cpu-worker` resolution must
 #: include a volume mount at both `MOUNT_TARGETS`. Labeled with the deployment shape it
-#: represents; mirrors the combos `opentr.sh` actually assembles (`docker-compose.lite.yml`
+#: represents; mirrors the combos `opentr.sh` actually assembles (`deploy/compose/docker-compose.lite.yml`
 #: is never loaded standalone — it has no image/build for `docs`/`frontend` on its own, so
-#: opentr.sh always adds it on top of `docker-compose.prod.yml`).
+#: opentr.sh always adds it on top of `deploy/compose/docker-compose.prod.yml`).
 NON_BENCH_COMBOS: dict[str, tuple[str, ...]] = {
-    "dev": ("docker-compose.yml", "docker-compose.override.yml"),
-    "prod": ("docker-compose.yml", "docker-compose.prod.yml"),
-    "prod+nginx": ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.nginx.yml"),
+    "dev": ("docker-compose.yml", "deploy/compose/dev/docker-compose.dev.yml"),
+    "prod": ("docker-compose.yml", "deploy/compose/docker-compose.prod.yml"),
+    "prod+nginx": (
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.nginx.yml",
+    ),
     "prod+nginx+pki": (
         "docker-compose.yml",
-        "docker-compose.prod.yml",
-        "docker-compose.nginx.yml",
-        "docker-compose.pki.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.nginx.yml",
+        "deploy/compose/docker-compose.pki.yml",
     ),
-    "prod+lite": ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.lite.yml"),
+    "prod+lite": (
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.lite.yml",
+    ),
     "prod+lite+nginx": (
         "docker-compose.yml",
-        "docker-compose.prod.yml",
-        "docker-compose.lite.yml",
-        "docker-compose.nginx.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.lite.yml",
+        "deploy/compose/docker-compose.nginx.yml",
     ),
-    "offline": ("docker-compose.yml", "docker-compose.offline.yml"),
+    "offline": ("docker-compose.yml", "deploy/compose/docker-compose.offline.yml"),
 }
 
 #: Services whose real code paths touch DATA_DIR / AUDIT_LOG_FALLBACK_PATH — see the module
@@ -161,8 +169,8 @@ def test_bench_overlay_isolates_both_volumes_from_the_live_deployment() -> None:
     the compose project name plus the volume name, and bench does not isolate
     COMPOSE_PROJECT_NAME the way `--fresh` deployments do.
     """
-    prod = _resolve(("docker-compose.yml", "docker-compose.prod.yml"))
-    bench = _resolve(("docker-compose.yml", "docker-compose.bench.yml"))
+    prod = _resolve(("docker-compose.yml", "deploy/compose/docker-compose.prod.yml"))
+    bench = _resolve(("docker-compose.yml", "deploy/compose/dev/docker-compose.bench.yml"))
 
     prod_services = prod.get("services") or {}
     bench_services = bench.get("services") or {}
@@ -224,6 +232,6 @@ def test_the_combo_list_still_resolves_to_the_files_on_disk() -> None:
     the fix actually holding.
     """
     named = {name for overlays in NON_BENCH_COMBOS.values() for name in overlays}
-    named |= {"docker-compose.bench.yml"}
+    named |= {"deploy/compose/dev/docker-compose.bench.yml"}
     missing = sorted(name for name in named if not (REPO_ROOT / name).is_file())
     assert not missing, f"compose overlay(s) named by this module do not exist: {missing}"

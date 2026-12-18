@@ -1,6 +1,6 @@
 """The dev backend's hot-reload watcher must be scoped to ``app/``, not the whole tree.
 
-``docker-compose.override.yml`` bind-mounts ``./backend:/app`` and ran a bare
+``deploy/compose/dev/docker-compose.dev.yml`` bind-mounts ``./backend:/app`` and ran a bare
 ``uvicorn --reload``, so the watcher covered **all** of ``backend/`` — tests, fixtures,
 alembic, everything. Observed live::
 
@@ -30,10 +30,11 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-OVERRIDE = REPO_ROOT / "docker-compose.override.yml"
+OVERRIDE = REPO_ROOT / "deploy/compose/dev/docker-compose.dev.yml"
 
 pytestmark = pytest.mark.skipif(
-    not OVERRIDE.is_file(), reason="docker-compose.override.yml is not present in this checkout"
+    not OVERRIDE.is_file(),
+    reason="deploy/compose/dev/docker-compose.dev.yml is not present in this checkout",
 )
 
 
@@ -55,7 +56,7 @@ def test_the_dev_override_still_has_a_reloading_service():
     """Guard the guard: the checks below are vacuous if nothing hot-reloads."""
     services = _reloading_services()
     assert services, (
-        "no service in docker-compose.override.yml enables --reload — either hot reload was "
+        "no service in deploy/compose/dev/docker-compose.dev.yml enables --reload — either hot reload was "
         "removed (delete this file) or the command moved somewhere this test cannot see it"
     )
     assert "backend" in services, f"expected the backend service to hot-reload, found {services}"

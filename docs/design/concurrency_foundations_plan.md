@@ -75,7 +75,7 @@ passes after; evidence in section 3):
 | API threads | `API_THREADPOOL_SIZE=0` means `max(40, pool capacity)` = 60, applied to AnyIO's default limiter in the lifespan | `backend/app/core/threadpool.py:36-58`, `backend/app/main.py:91-93`, `config.py:709` |
 | Idle-in-transaction backstop | `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS=300000` | `config.py:727`, `.env.example:195` |
 | Postgres | `max_connections=${PG_MAX_CONNECTIONS:-200}` | `docker-compose.yml:29`, `.env.example:182` |
-| API processes | ONE uvicorn process, no `--workers`, in dev (`docker-compose.override.yml:106`, `--reload`) and prod (`backend/Dockerfile.prod:550`) | |
+| API processes | ONE uvicorn process, no `--workers`, in dev (`deploy/compose/dev/docker-compose.dev.yml:106`, `--reload`) and prod (`backend/Dockerfile.prod:550`) | |
 
 Documentation the analysis rests on:
 
@@ -246,7 +246,7 @@ TCP (and TLS) handshake each time.
   on a local Redis). Correct.
 - **F12 (Medium, configuration).** Several limits are per client IP: login 10/min, `/auth/methods`
   60/min, the directory and `/files/owners` 60/min (`config.py:313-338`). Every SPA page load calls
-  `/auth/methods` and `/files/owners` (`docker-compose.override.yml:121-126` explains why dev raises
+  `/auth/methods` and `/files/owners` (`deploy/compose/dev/docker-compose.dev.yml:121-126` explains why dev raises
   them). Behind a NAT, or a reverse proxy not listed in `RATE_LIMIT_TRUSTED_PROXIES`, hundreds of
   users share one IP and are throttled together. See R8.
 

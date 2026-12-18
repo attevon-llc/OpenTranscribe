@@ -51,7 +51,7 @@ GATED_INSTRUCTION_RE = re.compile(
 )
 
 #: Framing in the same window that says the token is not needed, or scopes it to the optional
-#: operator overlays that still read it (docker-compose.llm-test.yml, docker-compose.embeddings.yml).
+#: operator overlays that still read it (deploy/compose/dev/docker-compose.llm-test.yml, deploy/compose/services/docker-compose.embeddings.yml).
 CLEARING_RE = re.compile(
     r"\bno\s+(?:hugging\s?face\s+)?token|\bno\s+(?:huggingface_token|hf_token)\b|\bnot\s+(?:needed|required|used|read)\b"
     r"|\bwithout\s+(?:a\s+)?(?:hugging\s?face\s+)?token|\bungated\b|\bnever\s+(?:needs|asks)\b"

@@ -235,12 +235,12 @@ derive_docker_subnets() {
     local candidates=() name out subnet seen="" all=""
     if [ -n "${COMPOSE_PROJECT_NAME:-}" ]; then
         # Set (by .env, or by opentr.sh for a --fresh deployment) means the name is
-        # not a guess: compose uses it, and docker-compose.nginx.yml pins the
+        # not a guess: compose uses it, and deploy/compose/docker-compose.nginx.yml pins the
         # network to the same ${COMPOSE_PROJECT_NAME}_default. One candidate.
         candidates+=("${COMPOSE_PROJECT_NAME}_default")
     else
         # Unset, so the name depends on which overlays load: compose derives it
-        # from the directory, while docker-compose.nginx.yml pins the literal
+        # from the directory, while deploy/compose/docker-compose.nginx.yml pins the literal
         # `opentranscribe_default`. Both are candidates, and both get collected
         # rather than stopping at the first hit — a directory-named network left
         # behind by an unrelated project would otherwise shadow the real stack's

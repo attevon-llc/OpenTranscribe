@@ -42,6 +42,7 @@ def tree(tmp_path_factory: pytest.TempPathFactory) -> Path:
         "VERSION",
         ".env.example",
         "docker-compose*.yml",
+        "deploy/compose",
         "docker",
         "nginx",
         "scripts",
@@ -88,10 +89,17 @@ def test_an_inherited_nginx_server_name_does_not_fail_a_fresh_checkout(tree: Pat
 
 
 def test_a_genuinely_missing_chain_file_still_fails(tree: Path) -> None:
-    (tree / "docker-compose.override.yml").rename(tree / "docker-compose.override.yml.gone")
+    (tree / "deploy/compose/dev/docker-compose.dev.yml").rename(
+        tree / "docker-compose.override.yml.gone"
+    )
     try:
         result = _run(tree, "dev-cpu")
     finally:
-        (tree / "docker-compose.override.yml.gone").rename(tree / "docker-compose.override.yml")
+        (tree / "docker-compose.override.yml.gone").rename(
+            tree / "deploy/compose/dev/docker-compose.dev.yml"
+        )
     assert result.returncode != 0, result.stdout
-    assert "chain references a missing file: docker-compose.override.yml" in result.stdout
+    assert (
+        "chain references a missing file: deploy/compose/dev/docker-compose.dev.yml"
+        in result.stdout
+    )

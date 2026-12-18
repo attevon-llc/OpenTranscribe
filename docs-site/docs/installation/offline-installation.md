@@ -29,7 +29,7 @@ It pulls the images, provisions the models with `scripts/download-models.sh`, an
 
 - The Docker images the stack needs. The list comes from your compose files, so it never goes stale: on the build machine run `docker compose -f docker-compose.yml config --images` (the object-store image is a digest-pinned Silo image; see [Object Storage](../operations/object-storage.md)).
 - The AI models, fetched with `./scripts/download-models.sh ./models`: the engine's pinned sets (transcription, speaker detection, embeddings, reranking, redaction; no Hugging Face token needed) and the NLTK corpora. Search embeddings come from the engine's pinned model set, so no OpenSearch neural model is downloaded.
-- The compose files, `.env.example`, helper scripts and `docker-compose.offline.yml`.
+- The compose files, `.env.example`, helper scripts and `deploy/compose/docker-compose.offline.yml`.
 
 :::warning[Do not assemble the model cache by hand]
 Fetching only the engine's weights yourself **omits `punkt_tab`**, the sentence-boundary data the engine's sentence splitter loads at runtime. Without it transcripts are chunked by a regex fallback. Run `./scripts/download-models.sh` instead: it does both.
@@ -51,7 +51,7 @@ engine. It needs its images and its pinned models on the machine:
 
 ## Offline Configuration
 
-The `docker-compose.offline.yml` file makes the stack run from what is already on the machine:
+The `deploy/compose/docker-compose.offline.yml` file makes the stack run from what is already on the machine:
 
 - `pull_policy: never` on every service, so only pre-loaded images are used
 - `HF_HUB_OFFLINE=1` on the model-using workers, so a missing model fails fast instead of hanging on the network

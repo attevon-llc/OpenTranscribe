@@ -5,7 +5,8 @@
 
 # `backup|restore [--fresh <name>] ...` — run backup_database / restore_database (common.sh)
 # against the deployment asked for. Without --fresh: compose chain "" = bare `docker compose`,
-# which in a repo clone auto-loads docker-compose.override.yml (issue #613, unchanged). With
+# which reads the COMPOSE_FILE opentr.sh exports: the base file and
+# deploy/compose/dev/docker-compose.dev.yml (issue #613). With
 # --fresh: the project name and chain come from restart_resolve_target (the same resolver
 # start/stop/status use), and COMPOSE_PROJECT_NAME is exported so every docker call in
 # common.sh -- including ones that take no chain -- is pinned to that project. A restore

@@ -38,11 +38,11 @@ exit 0
 
 OVERLAYS = (
     "docker-compose.yml",
-    "docker-compose.override.yml",
-    "docker-compose.gpu.yml",
-    "docker-compose.nas.yml",
-    "docker-compose.prod.yml",
-    "docker-compose.local.yml",
+    "deploy/compose/dev/docker-compose.dev.yml",
+    "deploy/compose/docker-compose.gpu.yml",
+    "deploy/compose/docker-compose.nas.yml",
+    "deploy/compose/docker-compose.prod.yml",
+    "deploy/compose/docker-compose.local.yml",
 )
 
 
@@ -51,6 +51,7 @@ def _run(tmp_path: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
     checkout.mkdir()
     (checkout / "scripts").symlink_to(OPENTR.parent / "scripts")
     for name in OVERLAYS:
+        (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         (checkout / name).write_text("services: {}\n", encoding="utf-8")
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
     shutil.copy2(OPENTR, checkout / "opentr.sh")
@@ -106,7 +107,7 @@ def test_dev_no_build_never_builds_or_pulls(tmp_path: Path) -> None:
 def test_prod_local_images_runs_the_tag_without_building(tmp_path: Path) -> None:
     out = _ok(_run(tmp_path, ["start", "prod", "--local-images", "v9.9.9", "--dry-run"]))
     argv = _up_line(out)
-    assert "docker-compose.local.yml" in argv
+    assert "deploy/compose/docker-compose.local.yml" in argv
     assert "--build" not in argv and "--no-build" in argv
     for repo in ("backend", "engine", "frontend", "docs"):
         assert f"would require local image: davidamacey/opentranscribe-{repo}:v9.9.9" in out
@@ -139,7 +140,7 @@ def test_dev_local_images_runs_the_shipped_backend_and_engine(tmp_path: Path) ->
     argv = _up_line(out)
     assert "--build" not in argv and "--no-build" in argv
     # The dev chain (bind mounts, dev env) is kept: only the images change.
-    assert "docker-compose.override.yml" in argv
+    assert "deploy/compose/dev/docker-compose.dev.yml" in argv
 
 
 def test_local_images_with_no_build_builds_nothing_at_all(tmp_path: Path) -> None:
@@ -183,7 +184,7 @@ def test_fresh_prod_local_images_records_the_local_overlay(tmp_path: Path) -> No
             ],
         )
     )
-    assert "docker-compose.local.yml" in out
+    assert "deploy/compose/docker-compose.local.yml" in out
     assert "OT_ENGINE_IMAGE: davidamacey/opentranscribe-engine:v9.9.9" in out, (
         "a fresh pin must not replace the engine leg with an otfresh-<name> tag"
     )

@@ -294,7 +294,7 @@ Rejected for v0.6.0:
   - `image: docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z@sha256:7bb2aff6…`
   - Keep `container_name: opentranscribe-minio` and the service name `minio`. Proxies and
     presigned hosts depend on `minio:9000`.
-  - Keep the `minio_data:/data` volume and the NAS bind path (`docker-compose.nas.yml:26-28`).
+  - Keep the `minio_data:/data` volume and the NAS bind path (`deploy/compose/docker-compose.nas.yml:26-28`).
   - Keep the command and healthcheck. The standard (non-distroless) image is required for curl.
 - **Env:** no changes. All `MINIO_*` are kept. Check whether `MINIO_UPDATE=off` still suppresses
   update checks under Silo (DNS-log check as was done for MinIO).

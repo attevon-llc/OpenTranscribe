@@ -7,7 +7,7 @@
 #
 # It is an operator file (precedence: defaults < profile < THIS FILE < OT_ENGINE__* env). The
 # compose overlay mounts it only when the stack is started with `--with-engine-sweep`
-# (docker-compose.engine-sweep.yml); the engine overlay never mounts it, so a stack started with
+# (deploy/compose/dev/docker-compose.engine-operator.yml); the engine overlay never mounts it, so a stack started with
 # `--with-engine` alone refuses to serve while any row is pending, which is the point.
 #
 #   ot-engine config check engine/config/operator.sweep.toml --deny-pending   exits 0

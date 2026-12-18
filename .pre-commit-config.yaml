@@ -447,7 +447,7 @@ repos:
         entry: python3 scripts/guards/check_process_ids.py
         language: system
         pass_filenames: false
-        files: ^(backend/|scripts/|engine/|tools/|frontend/src/|\.github/|docker-compose[^/]*\.yml$|\.pre-commit-config\.yaml$)|\.(rs|toml)$
+        files: ^(backend/|scripts/|engine/|tools/|frontend/src/|\.github/|docker-compose\.yml$|deploy/compose/|\.pre-commit-config\.yaml$)|\.(rs|toml)$
       - id: guard-doc-references
         name: docs name no repo path or module that no longer exists (allowlisted)
         entry: python3 scripts/guards/check_doc_references.py

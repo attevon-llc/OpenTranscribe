@@ -267,7 +267,7 @@ phase_01_build_local_images() {
             "$REPO_ROOT/frontend"
     fi
     # The engine image is part of the release and a service of every stack (docker-compose.yml);
-    # docker-compose.prod.yml names davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}, which the
+    # deploy/compose/docker-compose.prod.yml names davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}, which the
     # .env pin in phase 03 resolves to this tag.
     if docker image inspect "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
         gr_ok "engine image davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG} already present"
@@ -277,7 +277,7 @@ phase_01_build_local_images() {
             --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}"
     fi
     # The docs image is part of the release (scripts/docker-build-push.sh's `all`
-    # target builds backend, frontend AND docs), and docker-compose.prod.yml runs it as
+    # target builds backend, frontend AND docs), and deploy/compose/docker-compose.prod.yml runs it as
     # a first-class service. It was missing here, which combined with the .env pin below
     # to make the docs container silently run whatever `davidamacey/opentranscribe-docs:latest`
     # happened to be on the host — four months stale on this one — or, on a host with no
@@ -318,7 +318,7 @@ phase_02_run_one_liner() {
     # .env, which is the signal opentranscribe.sh's get_compose_files() reads to skip
     # the GPU overlay even where docker advertises an nvidia runtime. Before this, that
     # whole path had zero rehearsal coverage: the harness simply omitted
-    # docker-compose.gpu.yml from a list it built itself, which exercises nothing.
+    # deploy/compose/docker-compose.gpu.yml from a list it built itself, which exercises nothing.
     local installer_args=()
     if [[ "$TEST_USE_GPU" != "true" ]]; then
         installer_args+=(--cpu)
@@ -346,9 +346,9 @@ phase_03_pin_local_image() {
     # live deployment is stopped.
     local target="$TEST_ROOT/install/opentranscribe"
     [[ -d "$target" ]] || target="$TEST_ROOT/install"
-    [[ -f "$target/docker-compose.prod.yml" ]] || gr_die "no docker-compose.prod.yml under $target"
+    [[ -f "$target/deploy/compose/docker-compose.prod.yml" ]] || gr_die "no deploy/compose/docker-compose.prod.yml under $target"
 
-    cp "$target/docker-compose.prod.yml" "$target/docker-compose.prod.yml.bak"
+    cp "$target/deploy/compose/docker-compose.prod.yml" "$target/docker-compose.prod.yml.bak"
 
     # ONE line pins EVERY service.
     #
@@ -361,7 +361,7 @@ phase_03_pin_local_image() {
     # on the host (four months stale here), and nothing asserted on it.
     # REHEARSAL_ALIGNMENT_PLAN.md finding D.
     #
-    # Every service in docker-compose.prod.yml resolves ${OT_IMAGE_TAG:-latest};
+    # Every service in deploy/compose/docker-compose.prod.yml resolves ${OT_IMAGE_TAG:-latest};
     # test_every_prod_service_image_is_tag_pinnable guards that statically, so this
     # single write is complete BY CONSTRUCTION where the list could only ever be
     # complete by vigilance.
@@ -385,10 +385,10 @@ phase_03_pin_local_image() {
             "davidamacey/opentranscribe-backend:latest" \
             "davidamacey/opentranscribe-frontend:latest" \
             "davidamacey/opentranscribe-docs:latest" 2>/dev/null || true
-        cp_force_pull_policy "$target/docker-compose.prod.yml" always
+        cp_force_pull_policy "$target/deploy/compose/docker-compose.prod.yml" always
         gr_ok "pull_policy=always, OT_IMAGE_TAG pinned to Hub :${LOCAL_IMAGE_TAG}"
     else
-        cp_force_pull_policy "$target/docker-compose.prod.yml" never
+        cp_force_pull_policy "$target/deploy/compose/docker-compose.prod.yml" never
         gr_ok "OT_IMAGE_TAG pinned to :${LOCAL_IMAGE_TAG}, pull_policy=never, label injected"
         # pull_policy=never means "run whatever carries this tag on this host" — which is
         # only a rehearsal of THIS release if that image was built from THIS commit. It
@@ -620,7 +620,7 @@ phase_06_api_smoke() {
 
     # The docs service, which nothing in this scenario used to touch at all.
     #
-    # It is a first-class service in docker-compose.prod.yml with its own published
+    # It is a first-class service in deploy/compose/docker-compose.prod.yml with its own published
     # port and healthcheck, it ships as a published image alongside backend/frontend,
     # and `show_access_info` tells every user to visit it. Three separate ways it could
     # be broken and go unnoticed until a user hit it: never built (phase 01 skipped it),

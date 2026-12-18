@@ -3,4 +3,4 @@ scripts/docker-build-push.sh	1266	oversize: split by concern planned; +3 for hel
 scripts/e2e/update-visual-baselines.sh	1022	oversize: split by concern planned; provenance sidecar writer, GPU preflight and the seed corpus (visual-seed-corpus.sh) live in scripts/lib/
 scripts/fetch-rag-eval-data.sh	1219	oversize: split by concern planned
 scripts/release-tests/lib/guardrails.sh	1112	oversize: split by concern planned
-scripts/release-tests/test-upgrade.sh	2820	oversize: split by concern planned
+scripts/release-tests/test-upgrade.sh	2819	oversize: split by concern planned

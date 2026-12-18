@@ -99,7 +99,7 @@ services:
       start_period: 120s
 
   # Step CA for PKI testing (dev only)
-  # Start with: docker compose -f docker-compose.keycloak.yml --profile pki up -d
+  # Start with: docker compose -f deploy/compose/dev/docker-compose.keycloak.yml --profile pki up -d
   step-ca:
     image: smallstep/step-ca:0.30.2
     profiles: ["pki"]

@@ -5,7 +5,7 @@ model files from the page cache, optionally empty the CUDA kernel cache, start i
 until Docker reports it healthy. Page cache eviction is ``posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED)``
 per file (``posix_fadvise(2)``): it needs no root and drops clean pages only; dropping the whole OS
 cache needs root and is not done (the paper says so). The CUDA kernel cache is the JIT cache the engine
-keeps on its models volume (``CUDA_CACHE_PATH=/models/engine/cuda-cache``, docker-compose.engine-gpu.yml).
+keeps on its models volume (``CUDA_CACHE_PATH=/models/engine/cuda-cache``, deploy/compose/docker-compose.engine-gpu.yml).
 The time to the first transcript is the wall of one ES2004a upload measured by the next step.
 """
 

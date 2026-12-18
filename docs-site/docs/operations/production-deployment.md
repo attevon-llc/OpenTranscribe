@@ -182,8 +182,8 @@ OpenTranscribe uses a layered Docker Compose pattern. Production deployments com
 
 ### Compose File Stack
 
-The base `docker-compose.yml` is combined with `docker-compose.prod.yml` (Docker Hub images and pull
-policies) and, when `NGINX_SERVER_NAME` is set, `docker-compose.nginx.yml` (the HTTPS reverse proxy).
+The base `docker-compose.yml` is combined with `deploy/compose/docker-compose.prod.yml` (Docker Hub images and pull
+policies) and, when `NGINX_SERVER_NAME` is set, `deploy/compose/docker-compose.nginx.yml` (the HTTPS reverse proxy).
 The one-shot `migrate` service applies database migrations before `backend` and the workers start.
 Hardware overlays (GPU, CPU-only, lite, offline, NAS, database roles, monitoring, PKI) are
 added by the scripts when their conditions hold; the full table is in
@@ -260,7 +260,7 @@ client_body_timeout 600s;
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `NGINX_SERVER_NAME` | _(unset)_ | Hostname for the NGINX server block. Setting it is what adds `docker-compose.nginx.yml` to the stack. A checkout's `./opentr.sh start prod` refuses to start if the certificate files are missing; `./opentranscribe.sh start` warns and continues without HTTPS |
+| `NGINX_SERVER_NAME` | _(unset)_ | Hostname for the NGINX server block. Setting it is what adds `deploy/compose/docker-compose.nginx.yml` to the stack. A checkout's `./opentr.sh start prod` refuses to start if the certificate files are missing; `./opentranscribe.sh start` warns and continues without HTTPS |
 | `NGINX_HTTP_PORT` | `80` | HTTP port (redirects to HTTPS) |
 | `NGINX_HTTPS_PORT` | `443` | HTTPS port |
 | `NGINX_CERT_FILE` | `./nginx/ssl/server.crt` | Path to SSL certificate |
@@ -727,7 +727,7 @@ OPENSEARCH_ADMIN_PASSWORD=<strong-password>
 OPENSEARCH_USE_TLS=true
 ```
 
-You will also need TLS certificates for inter-node transport. See the `docker-compose.prod.yml` for the certificate path configuration.
+You will also need TLS certificates for inter-node transport. See the `deploy/compose/docker-compose.prod.yml` for the certificate path configuration.
 
 ### Amazon OpenSearch Service (SigV4)
 

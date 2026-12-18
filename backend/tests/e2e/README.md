@@ -367,7 +367,7 @@ def test_async_operation(self, page: Page, base_url: str):
 
 Production auth security stays strict (`.env`: 10 logins/min per IP, account
 lockout after 5 failures, progressive duration). The **dev stack only**
-relaxes these via `docker-compose.override.yml` (never loaded in prod):
+relaxes these via `deploy/compose/dev/docker-compose.dev.yml` (never loaded in prod):
 `RATE_LIMIT_AUTH_PER_MINUTE=120`, `ACCOUNT_LOCKOUT_THRESHOLD=100`,
 `ACCOUNT_LOCKOUT_DURATION_MINUTES=1` (tunable via `DEV_*` vars in `.env`).
 

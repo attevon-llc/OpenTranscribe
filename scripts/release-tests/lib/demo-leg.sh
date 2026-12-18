@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scenario C's demo leg: the public-demo overlay started on the lite stack's OWN images.
 #
-# What it proves that no other step does: docker-compose.demo.yml starts and serves on the
+# What it proves that no other step does: deploy/compose/docker-compose.demo.yml starts and serves on the
 # SHIPPED bytes. The static test (backend/tests/unit/test_nginx_upstreams_exist_in_every_mode.py)
 # reads configs; only a start shows the frontend actually comes up. S6v2 found the demo frontend
 # crash-looping because nginx could not resolve Flower, which the overlay scales to 0.
@@ -30,7 +30,7 @@ DEMO_REFUSAL_CODE="demo_read_only"
 # own `DEMO_MODE=false` line would be ignored and the demo overlay would silently drop out.
 demo_leg_chain_args() {
     local ov extra=""
-    for ov in mock-asr mock-llm; do extra="$extra$(printf ' -f %s' "docker-compose.$ov.yml")"; done
+    for ov in mock-asr mock-llm; do extra="$extra$(printf ' -f %s' "deploy/compose/dev/docker-compose.$ov.yml")"; done
     DEPLOYMENT_MODE=lite OPENTRANSCRIBE_EXTRA_COMPOSE_FILES="${extra# }" \
         ./opentranscribe.sh compose-files | tail -1 | tr ' ' '\n' | sed '/^$/d'
 }
@@ -48,7 +48,7 @@ demo_leg_set_env_key() {
 demo_leg_chain_ok() {
     local want chain=" $* "
     for want in lite demo mock-asr mock-llm; do
-        [[ "$chain" == *" docker-compose.$want.yml "* ]] || return 1
+        [[ "$chain" == *"/docker-compose.$want.yml "* ]] || return 1
     done
 }
 
@@ -96,7 +96,7 @@ demo_leg_run() {
     fi
     # The overlay bind-mounts ./demo-status.json read-only; a missing file becomes a directory.
     [[ -f demo-status.json ]] || : >demo-status.json
-    gr_log "demo leg: up -d with docker-compose.demo.yml on the already-built images (no build, no pull)"
+    gr_log "demo leg: up -d with deploy/compose/docker-compose.demo.yml on the already-built images (no build, no pull)"
     if ! docker compose -p "$TEST_PROJECT_NAME" "${args[@]}" up -d --no-build --pull never --wait --wait-timeout 300; then
         as_record FAIL "demo leg: stack with the demo overlay did not come up"
         demo_leg_verdict fail "demo overlay did not come up"
@@ -144,6 +144,7 @@ demo_leg_phase() {
     [[ -d "$target" ]] || target="$TEST_ROOT/install"
     TEST_REPORT_FILE="${TEST_REPORT_FILE:-$TEST_ROOT/REPORT.md}"
     export TEST_REPORT_FILE
-    cp "$REPO_ROOT/docker-compose.demo.yml" "$target/docker-compose.demo.yml"
+    mkdir -p "$target/deploy/compose"
+    cp "$REPO_ROOT/deploy/compose/docker-compose.demo.yml" "$target/deploy/compose/docker-compose.demo.yml"
     demo_leg_run "$target"
 }

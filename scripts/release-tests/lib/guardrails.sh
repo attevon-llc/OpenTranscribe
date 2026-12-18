@@ -451,7 +451,7 @@ gr_cleanup() {
     # ⚠️ The label alone is not sufficient, and the gap is an ORDERING one that labelling
     # more files cannot close. cp_inject_labels_all stamps the compose files present in the
     # staged tree at staging time; the installer then downloads further overlays
-    # (docker-compose.mock-asr.yml, docker-compose.mock-llm.yml) into that same directory
+    # (deploy/compose/dev/docker-compose.mock-asr.yml, deploy/compose/dev/docker-compose.mock-llm.yml) into that same directory
     # AFTERWARDS, so their services are created carrying no release-test label at all.
     #
     # Measured 2026-09-07: lite-mode's `opentranscribe-mock-asr` and `opentranscribe-mock-llm`

@@ -29,10 +29,15 @@ pytestmark = pytest.mark.skipif(
 )
 
 BASE = "docker-compose.yml"
-OVERRIDE = "docker-compose.override.yml"
+OVERRIDE = "deploy/compose/dev/docker-compose.dev.yml"
 
 #: Overlays a dev checkout has on disk. Only their presence matters here.
-OVERLAYS = (BASE, OVERRIDE, "docker-compose.gpu.yml", "docker-compose.nas.yml")
+OVERLAYS = (
+    BASE,
+    OVERRIDE,
+    "deploy/compose/docker-compose.gpu.yml",
+    "deploy/compose/docker-compose.nas.yml",
+)
 
 #: `docker` stand-in: records every invocation and the environment compose would interpolate.
 DOCKER_STUB = r"""#!/bin/bash
@@ -63,6 +68,7 @@ def _make_checkout(tmp_path: Path) -> Path:
     checkout = tmp_path / CHECKOUT_DIR_NAME
     (checkout / "scripts").mkdir(parents=True)
     for name in OVERLAYS:
+        (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         (checkout / name).write_text("services: {}\n", encoding="utf-8")
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
     shutil.copy2(OPENTR, checkout / "opentr.sh")
@@ -165,4 +171,4 @@ def test_rebuild_backend_still_honours_the_nas_overlay(tmp_path: Path):
         ["rebuild-backend", "--nas"],
         extra_env={"MINIO_NAS_PATH": str(tmp_path)},
     )
-    assert "docker-compose.nas.yml" in _chain(_up_command(docker_log))
+    assert "deploy/compose/docker-compose.nas.yml" in _chain(_up_command(docker_log))

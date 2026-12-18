@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: ``${NAME:-default}`` with no nested ``${`` inside the default, so innermost resolves first.
@@ -33,7 +35,7 @@ EXEMPT_CLASSES: list[tuple[str, str]] = [
         r"davidamacey/opentranscribe-[a-z-]+:latest",
         "First-party image. The tag is chosen by the release/installer tooling through "
         "OT_IMAGE_TAG (the compose default is only the fallback), and "
-        "docker-compose.offline.yml keeps literal ':latest' because "
+        "deploy/compose/docker-compose.offline.yml keeps literal ':latest' because "
         "scripts/build-offline-package.sh docker-saves and re-tags images under the same names "
         "and rewrites those lines to OT_IMAGE_TAG in the packaged copy.",
     ),
@@ -87,7 +89,7 @@ def exemption(ref: str) -> str | None:
 def collect() -> list[tuple[str, int, str, str]]:
     """Return (file, line number, raw ref, resolved ref) for every ``image:`` line."""
     found = []
-    for path in sorted(REPO_ROOT.glob("docker-compose*.yml")):
+    for path in compose_files(REPO_ROOT):
         for n, line in enumerate(path.read_text().splitlines(), 1):
             m = _IMAGE_LINE.match(line)
             if m:

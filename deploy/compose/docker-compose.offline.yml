@@ -1,5 +1,5 @@
 # OpenTranscribe Offline/Airgapped Deployment Overrides
-# Use with: docker compose -f docker-compose.yml -f docker-compose.offline.yml up
+# Use with: docker compose -f docker-compose.yml -f deploy/compose/docker-compose.offline.yml up
 #
 # This file contains ONLY offline deployment-specific settings:
 #   - Never pull images (use pre-loaded images)
@@ -7,7 +7,7 @@
 #   - Offline-specific volume paths
 #
 # DELIBERATELY NOT PINNED with ${OT_IMAGE_TAG} IN THIS FILE, unlike
-# docker-compose.prod.yml. scripts/build-offline-package.sh does `docker save` on the
+# deploy/compose/docker-compose.prod.yml. scripts/build-offline-package.sh does `docker save` on the
 # `:latest` tags by default and install-offline-package.sh `docker load`s them back
 # under those same tags, so :latest is the only tag that exists inside an air-gapped
 # install by default. Interpolating OT_IMAGE_TAG at compose-interpolation time here
@@ -129,7 +129,7 @@ services:
     image: davidamacey/opentranscribe-frontend:latest
     pull_policy: never
     ports:
-      # Same bind rules as docker-compose.prod.yml (issue #1332).
+      # Same bind rules as deploy/compose/docker-compose.prod.yml (issue #1332).
       - "${FRONTEND_BIND_HOST:-0.0.0.0}:${FRONTEND_PORT:-5173}:8080"  # Production NGINX port
     environment:
       - NODE_ENV=production

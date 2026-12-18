@@ -226,7 +226,7 @@ referenced them (detection arms, consistency tests, this file).
   `test_audit_protection_registry.py` compares with it. Never widen `mutable_columns` without a
   failing test that needs the column; every `ON DELETE SET NULL` column must be in
   `nullable_on_cascade` or deleting its parent fails.
-- **Only the migrate step holds owner credentials under the split.** `docker-compose.db-roles.yml`
+- **Only the migrate step holds owner credentials under the split.** `deploy/compose/docker-compose.db-roles.yml`
   blanks `POSTGRES_PASSWORD` / `MIGRATION_DATABASE_URL` on `backend` and every worker and sets
   the API's `RUN_MIGRATIONS_ON_STARTUP=false` (dev too); `migrate` keeps them. Nothing in the
   API may connect as `POSTGRES_USER`: the password login (`auth/direct_auth.get_db_connection`)

@@ -31,7 +31,7 @@ from typing import NamedTuple
 LLDAP_BASE_DN = "dc=example,dc=com"
 
 # LLDAP's own bootstrap administrator, set by LLDAP_LDAP_USER_PASS in
-# docker-compose.ldap-test.yml. Everything below is created/modified by binding as this.
+# deploy/compose/dev/docker-compose.ldap-test.yml. Everything below is created/modified by binding as this.
 LLDAP_ADMIN_USER = "admin"
 LLDAP_ADMIN_PASSWORD = "admin_password"  # fixture IdP bootstrap, see module docstring
 LLDAP_BIND_DN = f"uid={LLDAP_ADMIN_USER},ou=people,{LLDAP_BASE_DN}"

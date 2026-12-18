@@ -79,14 +79,14 @@ exemptions (below).
   aliases each service name on the network (`backend`, `prometheus`, `postgres`, `smb-test`), which
   is what Prometheus' scrape target, Grafana's datasource URL and the SMB docs all use. LLDAP is the
   exception — it is documented/configured as `lldap-test` (over LDAPS, port 6360), the *container* name — so
-  `docker-compose.ldap-test.yml` pins `lldap-test` as an explicit network **alias**. Never drop that
+  `deploy/compose/dev/docker-compose.ldap-test.yml` pins `lldap-test` as an explicit network **alias**. Never drop that
   alias, and grep before renaming anything else.
 - The ldap/smb/keycloak overlays used to declare the default network `external: true` under the name
   `${COMPOSE_PROJECT_NAME:-opentranscribe}_default`. Compose defaults the project name to the
   **directory**, not `opentranscribe`, so that name never existed and `up` died with "network …
   declared as external, but could not be found". They now use the project's implicit default
   network, like the monitoring overlay always has. The cost: they can no longer be run standalone
-  with a bare `docker compose -f docker-compose.ldap-test.yml up` — load them through `./opentr.sh`.
+  with a bare `docker compose -f deploy/compose/dev/docker-compose.ldap-test.yml up` — load them through `./opentr.sh`.
 - Every aux overlay publishes on **`127.0.0.1` only**. They are throwaway services with published
   credentials (LLDAP admin_password + hard-coded JWT secret, Samba testuser/testpass, Grafana
   admin/admin, Keycloak admin/admin, unauthenticated Prometheus with `--web.enable-lifecycle`).

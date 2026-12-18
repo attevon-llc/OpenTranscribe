@@ -358,7 +358,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   the real LDAP bind password.
 - **Negative login tests MUST use a nonexistent account** — never a wrong password for
   `admin@example.com`. Lockout is progressive per-account and poisons the whole suite.
-- **Dev relaxes auth limits** (`docker-compose.override.yml`: `RATE_LIMIT_AUTH_PER_MINUTE`
+- **Dev relaxes auth limits** (`deploy/compose/dev/docker-compose.dev.yml`: `RATE_LIMIT_AUTH_PER_MINUTE`
   120, `ACCOUNT_LOCKOUT_THRESHOLD` 100, `..._DURATION_MINUTES` 1, and — since issue #632 —
   `MAX_CONCURRENT_SESSIONS` 1000 (exactly `auth_config.py`'s `le=1000` ceiling, so the relaxed
   value stays settable through the admin UI); all `DEV_*` tunable in `.env`). Prod keeps strict

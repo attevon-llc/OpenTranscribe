@@ -1,7 +1,7 @@
 """Scenario C must start the public-demo overlay on the lite stack's own images.
 
 S6v2 found the demo frontend crash-looping (nginx could not resolve Flower, which
-``docker-compose.demo.yml`` scales to 0). The static contract test reads configs; nothing
+``deploy/compose/docker-compose.demo.yml`` scales to 0). The static contract test reads configs; nothing
 in the release pipeline started the overlay on built images. ``lib/demo-leg.sh`` does, and
 ``65-rehearse.sh`` records it as its own blocking criterion, ``lite-demo-overlay``.
 
@@ -69,7 +69,7 @@ def _drive(
         + (
             f'echo "{chain}"\n'
             if chain is not None
-            else 'echo "-f docker-compose.yml -f docker-compose.lite.yml -f docker-compose.demo.yml'
+            else 'echo "-f docker-compose.yml -f deploy/compose/docker-compose.lite.yml -f deploy/compose/docker-compose.demo.yml'
             ' ${OPENTRANSCRIBE_EXTRA_COMPOSE_FILES:-}"\n'
         )
     )
@@ -111,7 +111,7 @@ def test_a_healthy_refusing_demo_stack_passes_and_never_builds_or_pulls(tmp_path
     assert out.count("REC PASS") == 3
     assert "healthy:frontend,backend" in out
     assert verdict.startswith("pass\t")
-    assert "docker-compose.demo.yml" in docker
+    assert "deploy/compose/docker-compose.demo.yml" in docker
     assert "--no-build" in docker and "--pull never" in docker
 
 
@@ -153,7 +153,10 @@ def test_an_overlay_that_does_not_come_up_fails_and_skips_the_probes(tmp_path):
 
 def test_the_overlay_is_wired_into_scenario_c_and_declared_blocking():
     lite = LITE.read_text()
-    assert "docker-compose.demo.yml" in LEG.read_text() and "phase 07d demo_leg_phase" in lite
+    assert (
+        "deploy/compose/docker-compose.demo.yml" in LEG.read_text()
+        and "phase 07d demo_leg_phase" in lite
+    )
     assert lite.index("phase 07d") < lite.index("phase 07c phase_07c_summary")
     # The chain comes from ./opentranscribe.sh compose-files, not a hand-built -f list.
     assert "opentranscribe.sh compose-files" in LEG.read_text()

@@ -103,7 +103,7 @@ _ALLOWLIST: dict[str, str] = {
         "whether Settings loads a .env file AT ALL — never itself a .env setting."
     ),
     "WATCH_FOLDER_PATH": (
-        "Internal container path, set unconditionally to /watch by docker-compose.watch.yml. "
+        "Internal container path, set unconditionally to /watch by deploy/compose/docker-compose.watch.yml. "
         "WATCH_HOST_PATH (already documented) is the actual user-facing knob."
     ),
 }
@@ -211,6 +211,7 @@ def _config_py_vars(text: str) -> set[str]:
 #: a variable without consuming it.
 _SURFACE_GLOBS = (
     "docker-compose*.yml",
+    "deploy/compose/**/docker-compose*.yml",
     "opentr.sh",
     "opentranscribe.sh",
     "scripts/**/*.sh",

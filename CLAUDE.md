@@ -66,7 +66,7 @@ Run `./opentr.sh` with no arguments for full usage. The ones you'll reach for:
 `./opentr.sh start dev --with-ldap-test | --with-keycloak-test | --with-authentik-test | --with-mock-llm | --with-mock-asr`, and `start prod --build --with-pki` for PKI/mTLS. Never start `mock-llm-server.py` as a bare host process. Flags, credentials and ports, the Keycloak pre-built-image story (do not raise its `start_period` without re-measuring) and the mock scenario models: `scripts/notes/test-overlays.md`.
 ### Multi-GPU: one engine per card (optional)
 
-Run with `./opentr.sh start dev --gpu-scale` — **the flag is what enables scaling**. It runs one engine per card in `ENGINE_GPU_DEVICE_IDS` (default `ENGINE_GPU_DEVICE_ID`,`GPU_SCALE_DEVICE_ID` = GPU 1 + GPU 2 on this host once GPU 2 is reserved, never GPU 0; one card until then): `ot-engine` on the first, `ot-engine-b`/`-c`/`-d` from `docker-compose.engine-scale.yml` on the rest (`scripts/lib/engine-scale.sh`). Every engine advertises itself in the Redis fleet registry; the backend and workers route batch jobs (`backend/app/engine_client/dispatch.py`) and live sessions (`services/live/engine_pick.py`) across them, and the admin GPU panel reports each engine's card. `docker-compose.gpu-scale.yml` is now only the queue worker that feeds them (`GPU_SCALE_WORKERS`, default engines x `OT_ENGINE_MAX_INFLIGHT`); no Python service holds a GPU. Each extra engine reads its own operator file (`engine/config/slots/`, own speakrs tune file). Detail: `backend/app/tasks/CLAUDE.md`.
+Run with `./opentr.sh start dev --gpu-scale` — **the flag is what enables scaling**. It runs one engine per card in `ENGINE_GPU_DEVICE_IDS` (default `ENGINE_GPU_DEVICE_ID`,`GPU_SCALE_DEVICE_ID` = GPU 1 + GPU 2 on this host once GPU 2 is reserved, never GPU 0; one card until then): `ot-engine` on the first, `ot-engine-b`/`-c`/`-d` from `deploy/compose/docker-compose.engine-scale.yml` on the rest (`scripts/lib/engine-scale.sh`). Every engine advertises itself in the Redis fleet registry; the backend and workers route batch jobs (`backend/app/engine_client/dispatch.py`) and live sessions (`services/live/engine_pick.py`) across them, and the admin GPU panel reports each engine's card. `deploy/compose/docker-compose.gpu-scale.yml` is now only the queue worker that feeds them (`GPU_SCALE_WORKERS`, default engines x `OT_ENGINE_MAX_INFLIGHT`); no Python service holds a GPU. Each extra engine reads its own operator file (`engine/config/slots/`, own speakrs tune file). Detail: `backend/app/tasks/CLAUDE.md`.
 
 ### Docker build & push (production images)
 
@@ -327,7 +327,7 @@ subsystem, and put new subsystem detail **there**, not in this file.
 ## Conventions
 
 - **Issues**: `gh issue create` bypasses form validation, so pass `--label` (a type label plus every applicable area label); then add the issue to the org Roadmap project and set Status/Priority/Epic/Target/milestone (`gh project item-add 1 --owner attevon-llc --url <issue-url>`). Full procedure, project ID and field handling: `.github/CLAUDE.md`.
-- **Docker compose layering**: base `docker-compose.yml` + auto-loaded `docker-compose.override.yml` (dev) OR explicit `-f` flags for prod / nginx / pki / offline / gpu-scale / local. Mixing dev + prod requires explicit flags (override is NOT auto-loaded then).
+- **Docker compose layering**: base `docker-compose.yml` + `deploy/compose/dev/docker-compose.dev.yml` (dev; `opentr.sh` names it, Compose never loads it by itself, and the base file alone is not a valid project) OR explicit `-f` flags for prod / nginx / pki / offline / gpu-scale / local. Overlays live under `deploy/compose/` (mode overlays), `deploy/compose/services/` (optional service sets) and `deploy/compose/dev/` (dev and test sets); the base file is always the first `-f`, so every relative path in an overlay resolves from the repo root.
 - Always `docker compose` (with space), never the legacy `docker-compose`.
 - Conventional commits: `<type>(<scope>): <summary>`.
 - `.env` is never overwritten without confirmation; `.env.example` is the editable template — keep new vars in sync.
@@ -358,4 +358,4 @@ subsystem, and put new subsystem detail **there**, not in this file.
   `backend/tests/e2e/*`, i.e. editing a *test* file took the backend down for ~15 s mid-run (the
   reloader parent holds the listening socket, so the port stays open and answers nothing, which is
   the blank-SPA shape behind most `wait_for_selector` e2e timeouts). Fixed by `--reload-dir app` in
-  `docker-compose.override.yml`; the sentence above is now literally true.
+  `deploy/compose/dev/docker-compose.dev.yml`; the sentence above is now literally true.

@@ -73,7 +73,7 @@ detection**. Every file is transcribed by a cloud provider, and speakers come fr
 provider, from pyannote.ai, or from a second provider you have saved. Voiceprints are still
 computed on this server's CPU, so cross-file speaker identification keeps working and no
 vendor ever stores a voiceprint for you. The engine runs its CPU image,
-`opentranscribe-engine-lite` (`docker-compose.lite.yml`; `OT_ENGINE_LITE_IMAGE` names another
+`opentranscribe-engine-lite` (`deploy/compose/docker-compose.lite.yml`; `OT_ENGINE_LITE_IMAGE` names another
 tag), which handles media, text, search embeddings and voiceprints and carries no CUDA libraries.
 
 ```bash

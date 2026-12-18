@@ -1,6 +1,6 @@
 """`opentranscribe.sh`'s compose-overlay selection, exercised without GPU hardware.
 
-`get_compose_files()` decides which of `docker-compose.gpu.yml`, the nginx overlay and the
+`get_compose_files()` decides which of `deploy/compose/docker-compose.gpu.yml`, the nginx overlay and the
 scheduled-backup overlay a deployment runs. It is the single most consequential branch in
 the shipped script: picking the wrong one means the app runs on the CPU
 when a GPU is present, or without the reverse proxy the operator configured.
@@ -44,16 +44,16 @@ pytestmark = pytest.mark.skipif(
 # issue #667, which is why nothing here had ever exercised the `DEPLOYMENT_MODE=lite` arm
 # despite that being the only backend an arm64 host can install.
 BASE = "docker-compose.yml"
-PROD = "docker-compose.prod.yml"
-GPU = "docker-compose.gpu.yml"
-NGINX = "docker-compose.nginx.yml"
-BACKUP = "docker-compose.backup.yml"
-ENGINE_GPU = "docker-compose.engine-gpu.yml"
-LITE = "docker-compose.lite.yml"
-DB_ROLES = "docker-compose.db-roles.yml"
+PROD = "deploy/compose/docker-compose.prod.yml"
+GPU = "deploy/compose/docker-compose.gpu.yml"
+NGINX = "deploy/compose/docker-compose.nginx.yml"
+BACKUP = "deploy/compose/docker-compose.backup.yml"
+ENGINE_GPU = "deploy/compose/docker-compose.engine-gpu.yml"
+LITE = "deploy/compose/docker-compose.lite.yml"
+DB_ROLES = "deploy/compose/docker-compose.db-roles.yml"
 
-DEMO = "docker-compose.demo.yml"
-DEMO_CLOUDFLARE = "docker-compose.demo-cloudflare.yml"
+DEMO = "deploy/compose/docker-compose.demo.yml"
+DEMO_CLOUDFLARE = "deploy/compose/docker-compose.demo-cloudflare.yml"
 ALL_OVERLAYS = (
     BASE,
     PROD,
@@ -79,6 +79,7 @@ def _make_deployment(
     install = tmp_path / "install"
     install.mkdir(parents=True)
     for name in overlays:
+        (install / name).parent.mkdir(parents=True, exist_ok=True)
         (install / name).write_text("services: {}\n", encoding="utf-8")
     (install / ".env").write_text("\n".join(env_lines) + "\n", encoding="utf-8")
     (install / "nginx").mkdir(exist_ok=True)
@@ -354,7 +355,7 @@ _HAND_BUILT_BRINGUP_EXEMPTIONS = {
     "test-lite-mode.sh": (
         "ISSUE #680 INVALIDATED THIS ENTRY'S ORIGINAL REASON and it is deliberately "
         "rewritten rather than deleted. It used to read 'no shipped command can build "
-        "this chain' — true until #680 added docker-compose.lite.yml to "
+        "this chain' — true until #680 added deploy/compose/docker-compose.lite.yml to "
         "release-manifest.txt, gave get_compose_files() a lite branch, and made "
         "`docker-build-push.sh all` publish opentranscribe-backend-lite. "
         "test_lite_mode_is_reachable_by_a_shipped_deployment below now asserts all "
@@ -377,7 +378,7 @@ def _named_compose_files(script: str) -> list[str]:
     chain is built into a bash ARRAY several lines above the command that consumes it
     (`compose_args=(-f docker-compose.yml ...)` … `docker compose "${compose_args[@]}"
     up -d`), so a command-shaped regex matches nothing and silently passes. It also
-    catches the `[[ -f docker-compose.gpu.yml ]]` form, which is the same mistake one
+    catches the `[[ -f deploy/compose/docker-compose.gpu.yml ]]` form, which is the same mistake one
     step earlier — the harness second-guessing which overlays a deployment has.
     """
     return [
@@ -433,7 +434,7 @@ def test_lite_mode_is_reachable_by_a_shipped_deployment():
     could not silently go stale. All three changed in one place, so it is now the
     positive invariant on the same three facts:
 
-      1. `docker-compose.lite.yml` is in release-manifest.txt, so a curl install
+      1. `deploy/compose/docker-compose.lite.yml` is in release-manifest.txt, so a curl install
          downloads it;
       2. `opentranscribe.sh:get_compose_files()` has a branch that can select it;
       3. `scripts/docker-build-push.sh all` builds the lite image, so a release
@@ -463,8 +464,8 @@ def test_lite_mode_is_reachable_by_a_shipped_deployment():
         if not line.lstrip().startswith("#")
     )
 
-    in_manifest = "docker-compose.lite.yml" in listed
-    in_selector = "docker-compose.lite.yml" in manager_code
+    in_manifest = "deploy/compose/docker-compose.lite.yml" in listed
+    in_selector = "deploy/compose/docker-compose.lite.yml" in manager_code
     # `all)` must build lite, not merely know the word — build_backend_lite is the
     # function that produces the image, so its presence in the all/auto dispatch is
     # the fact, and a bare `lite` string anywhere in the file is not.
@@ -483,7 +484,7 @@ def test_the_lite_overlay_covers_every_service_that_would_pull_the_full_image():
     """A lite deployment must not pull the full/CUDA image for ANY service it starts.
 
     `flower` was the one that slipped: it has no `profiles:` and no `scale: 0`, so it
-    starts on every deployment, and `docker-compose.lite.yml` did not override its
+    starts on every deployment, and `deploy/compose/docker-compose.lite.yml` did not override its
     image. On amd64 that quietly drags the ~4.4 GB CUDA image into a deployment whose
     premise is ~2 GB. On arm64 — where `arm64_deployment_preflight()` now DEFAULTS to
     lite precisely because the full image publishes no arm64 manifest — `docker compose
@@ -497,8 +498,12 @@ def test_the_lite_overlay_covers_every_service_that_would_pull_the_full_image():
     yaml = pytest.importorskip("yaml")
 
     base = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
-    prod = yaml.safe_load((REPO_ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8"))
-    lite = yaml.safe_load((REPO_ROOT / "docker-compose.lite.yml").read_text(encoding="utf-8"))
+    prod = yaml.safe_load(
+        (REPO_ROOT / "deploy/compose/docker-compose.prod.yml").read_text(encoding="utf-8")
+    )
+    lite = yaml.safe_load(
+        (REPO_ROOT / "deploy/compose/docker-compose.lite.yml").read_text(encoding="utf-8")
+    )
 
     base_services = base.get("services", {})
     lite_services = lite.get("services", {})
@@ -514,7 +519,7 @@ def test_the_lite_overlay_covers_every_service_that_would_pull_the_full_image():
     }
     # Must-fire control: if the scan finds nothing, every assertion below is vacuous.
     assert full_image_services, (
-        "no service in docker-compose.prod.yml references the full backend image — the "
+        "no service in deploy/compose/docker-compose.prod.yml references the full backend image — the "
         "detector matched nothing and this test proves nothing. Did the image reference "
         "change shape (e.g. a new variable) without this scan being updated?"
     )
@@ -531,7 +536,7 @@ def test_the_lite_overlay_covers_every_service_that_would_pull_the_full_image():
         uncovered.append(name)
 
     assert not uncovered, (
-        f"docker-compose.lite.yml does not cover {uncovered}: these services start on a "
+        f"deploy/compose/docker-compose.lite.yml does not cover {uncovered}: these services start on a "
         "lite deployment and would pull davidamacey/opentranscribe-backend (the full "
         "CUDA image). On arm64 that image has no manifest at all, so `up` fails. Give "
         "each one a ${BACKEND_LITE_IMAGE:-...} image override, or scale it to 0."
@@ -557,7 +562,7 @@ def test_the_lite_overlay_covers_every_service_that_would_pull_the_full_image():
 
 def test_deployment_mode_lite_actually_selects_the_lite_overlay(tmp_path):
     chain, _ = _resolve(tmp_path, env_lines=("DEPLOYMENT_MODE=lite",))
-    assert "docker-compose.lite.yml" in chain, (
+    assert "deploy/compose/docker-compose.lite.yml" in chain, (
         "DEPLOYMENT_MODE=lite did not put the lite overlay in the compose chain, so a shipped "
         f"lite install would run the full CUDA images. Chain was: {chain}"
     )
@@ -567,7 +572,7 @@ def test_the_default_deployment_does_not_select_the_lite_overlay(tmp_path):
     """Must-stay-clean control: without it the test above passes on a selector that always
     adds the overlay, which would push every full install onto the CPU-only image."""
     chain, _ = _resolve(tmp_path, env_lines=("DEPLOYMENT_MODE=full",))
-    assert "docker-compose.lite.yml" not in chain, (
+    assert "deploy/compose/docker-compose.lite.yml" not in chain, (
         f"a full deployment picked up the lite overlay. Chain was: {chain}"
     )
 
@@ -585,8 +590,8 @@ def test_lite_skips_the_gpu_overlay_even_on_a_host_with_the_nvidia_runtime(tmp_p
         compute_cap="8.6",
         env_lines=("DEPLOYMENT_MODE=lite",),
     )
-    assert "docker-compose.lite.yml" in chain, f"lite overlay missing from: {chain}"
-    assert "docker-compose.gpu.yml" not in chain, (
+    assert "deploy/compose/docker-compose.lite.yml" in chain, f"lite overlay missing from: {chain}"
+    assert "deploy/compose/docker-compose.gpu.yml" not in chain, (
         "a lite deployment loaded the GPU overlay on an nvidia-runtime host. The lite image "
         f"has no CUDA runtime, so those services cannot start. Chain was: {chain}"
     )
@@ -599,7 +604,7 @@ def test_all_overlays_covers_every_overlay_the_selector_can_choose():
     only writes the files in `ALL_OVERLAYS`. So an overlay the selector knows about but the
     fixture never creates is unreachable by every test in this module: the branch is skipped,
     no test fails, and the coverage simply is not there. That is exactly what happened to
-    `docker-compose.lite.yml` — present in the shipped selector, absent from this tuple, and
+    `deploy/compose/docker-compose.lite.yml` — present in the shipped selector, absent from this tuple, and
     therefore never once exercised here despite lite being the only backend an arm64 host can
     install (issue #667).
 
@@ -630,7 +635,9 @@ def test_all_overlays_covers_every_overlay_the_selector_can_choose():
         body += "\n".join(line.split("#", 1)[0] for line in source[start:end].splitlines())
         body += "\n"
 
-    referenced = set(re.findall(r"docker-compose[a-z0-9.-]*\.yml", body))
+    referenced = set(
+        re.findall(r"(?:deploy/compose/(?:[a-z]+/)?)?docker-compose[a-z0-9.-]*\.yml", body)
+    )
     assert len(referenced) >= len(ALL_OVERLAYS), (
         f"only found {sorted(referenced)} inside get_compose_files() — the slice is not "
         f"reaching the function body, so both assertions below are vacuous"
@@ -654,8 +661,8 @@ def test_the_db_role_overlay_is_selected_only_when_an_app_role_is_configured(tmp
     """Workers must lose the owner password exactly when the role split is requested."""
     with_role, _ = _resolve(tmp_path / "a", env_lines=("POSTGRES_APP_USER=ot_app",))
     without, _ = _resolve(tmp_path / "b", env_lines=("POSTGRES_APP_USER=",))
-    assert "docker-compose.db-roles.yml" in with_role, with_role
-    assert "docker-compose.db-roles.yml" not in without, without
+    assert "deploy/compose/docker-compose.db-roles.yml" in with_role, with_role
+    assert "deploy/compose/docker-compose.db-roles.yml" not in without, without
 
 
 # --------------------------------------------------------------------------- #

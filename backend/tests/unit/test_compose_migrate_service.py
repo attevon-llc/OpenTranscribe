@@ -26,6 +26,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 yaml = pytest.importorskip("yaml")
 
@@ -50,8 +52,8 @@ MIGRATION_ENV_KEYS = (
 )
 
 BASE = "docker-compose.yml"
-DEV = (BASE, "docker-compose.override.yml")
-PROD = (BASE, "docker-compose.prod.yml")
+DEV = (BASE, "deploy/compose/dev/docker-compose.dev.yml")
+PROD = (BASE, "deploy/compose/docker-compose.prod.yml")
 
 #: Chains where the API keeps migrating itself, with the reason. Everything else that runs
 #: ``migrate`` must start the API with RUN_MIGRATIONS_ON_STARTUP=false.
@@ -64,20 +66,40 @@ SELF_MIGRATING_API: dict[str, str] = {
 
 CHAINS: dict[str, tuple[str, ...]] = {
     "dev": DEV,
-    "dev+gpu": (*DEV, "docker-compose.gpu.yml"),
-    "dev+gpu-scale": (*DEV, "docker-compose.gpu.yml", "docker-compose.gpu-scale.yml"),
-    "dev+pki-dev": (*DEV, "docker-compose.pki-dev.yml"),
+    "dev+gpu": (*DEV, "deploy/compose/docker-compose.gpu.yml"),
+    "dev+gpu-scale": (
+        *DEV,
+        "deploy/compose/docker-compose.gpu.yml",
+        "deploy/compose/docker-compose.gpu-scale.yml",
+    ),
+    "dev+pki-dev": (*DEV, "deploy/compose/dev/docker-compose.pki-dev.yml"),
     "prod": PROD,
-    "prod+local": (*PROD, "docker-compose.local.yml"),
-    "prod+nginx": (*PROD, "docker-compose.nginx.yml"),
-    "prod+nginx+pki": (*PROD, "docker-compose.nginx.yml", "docker-compose.pki.yml"),
-    "prod+db-roles": (*PROD, "docker-compose.db-roles.yml"),
-    "prod+gpu": (*PROD, "docker-compose.gpu.yml"),
-    "prod+lite": (*PROD, "docker-compose.lite.yml"),
-    "prod+lite+nginx": (*PROD, "docker-compose.lite.yml", "docker-compose.nginx.yml"),
-    "prod+lite+demo": (*PROD, "docker-compose.lite.yml", "docker-compose.demo.yml"),
-    "offline": (BASE, "docker-compose.offline.yml"),
-    "bench": (BASE, "docker-compose.gpu.yml", "docker-compose.bench.yml"),
+    "prod+local": (*PROD, "deploy/compose/docker-compose.local.yml"),
+    "prod+nginx": (*PROD, "deploy/compose/docker-compose.nginx.yml"),
+    "prod+nginx+pki": (
+        *PROD,
+        "deploy/compose/docker-compose.nginx.yml",
+        "deploy/compose/docker-compose.pki.yml",
+    ),
+    "prod+db-roles": (*PROD, "deploy/compose/docker-compose.db-roles.yml"),
+    "prod+gpu": (*PROD, "deploy/compose/docker-compose.gpu.yml"),
+    "prod+lite": (*PROD, "deploy/compose/docker-compose.lite.yml"),
+    "prod+lite+nginx": (
+        *PROD,
+        "deploy/compose/docker-compose.lite.yml",
+        "deploy/compose/docker-compose.nginx.yml",
+    ),
+    "prod+lite+demo": (
+        *PROD,
+        "deploy/compose/docker-compose.lite.yml",
+        "deploy/compose/docker-compose.demo.yml",
+    ),
+    "offline": (BASE, "deploy/compose/docker-compose.offline.yml"),
+    "bench": (
+        BASE,
+        "deploy/compose/docker-compose.gpu.yml",
+        "deploy/compose/dev/docker-compose.bench.yml",
+    ),
 }
 
 
@@ -93,7 +115,7 @@ def _env(service: dict) -> dict[str, str]:
 
 
 def _compose_files() -> list[Path]:
-    files = sorted(REPO_ROOT.glob("docker-compose*.yml"))
+    files = compose_files(REPO_ROOT)
     assert len(files) > 10, "expected the repo's compose overlays"
     return files
 
@@ -135,7 +157,7 @@ MIGRATE_COMMAND = [
 
 def test_every_migrate_command_falls_back_for_images_without_the_entrypoint() -> None:
     commands = {}
-    for path in sorted(REPO_ROOT.glob("docker-compose*.yml")):
+    for path in compose_files(REPO_ROOT):
         migrate = (yaml.safe_load(path.read_text()) or {}).get("services", {}).get("migrate") or {}
         if "command" in migrate:
             commands[path.name] = migrate["command"]
@@ -172,7 +194,7 @@ def _resolve(files: tuple[str, ...]) -> dict:
     args = ["docker", "compose", "-p", "ot-migrate-wiring-test"]
     for f in files:
         args += ["-f", f]
-    if "docker-compose.gpu-scale.yml" in files:
+    if "deploy/compose/docker-compose.gpu-scale.yml" in files:
         # The scaled worker is profile-gated; without the profile it is not resolved at all.
         args += ["--profile", "gpu-scale"]
     args.append("config")

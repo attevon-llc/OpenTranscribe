@@ -653,7 +653,7 @@ phase_01_build_local_images() {
         return
     fi
     gr_log "building local ${LOCAL_IMAGE_TAG} images"
-    # The engine is a service of every stack; docker-compose.prod.yml names
+    # The engine is a service of every stack; deploy/compose/docker-compose.prod.yml names
     # davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}.
     "$REPO_ROOT/scripts/engine-image-build.sh" \
         --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
@@ -667,7 +667,7 @@ phase_01b_build_docs_image() {
     # docs is a released image like any other (scripts/docker-build-push.sh's `all`
     # target builds backend, frontend AND docs), so the upgrade should move it the same
     # way — by tag. Without this, the after-stack has no :$LOCAL_IMAGE_TAG docs image
-    # and falls back to docker-compose.prod.yml's `build: context: ./docs-site`, which
+    # and falls back to deploy/compose/docker-compose.prod.yml's `build: context: ./docs-site`, which
     # rehearses a Docusaurus build rather than the image upgrade a real user gets.
     if docker image inspect "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
         gr_ok "docs image davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG} already built"
@@ -708,8 +708,10 @@ phase_03_prepare_v033_compose() {
     mkdir -p "$stage"
 
     cp "$worktree/docker-compose.yml" "$stage/docker-compose.yml"
-    [[ -f "$worktree/docker-compose.prod.yml" ]] || gr_die "$FROM_VERSION worktree missing docker-compose.prod.yml"
-    cp "$worktree/docker-compose.prod.yml" "$stage/docker-compose.prod.yml"
+    local prod overlay_dir # FROM's own layout: the root before 0.7.0, deploy/compose/ since
+    prod="$(cp_overlay_path "$worktree" prod)" && overlay_dir="$(dirname "$prod")"
+    [[ -f "$worktree/$prod" ]] || gr_die "$FROM_VERSION worktree missing $prod"
+    mkdir -p "$stage/$overlay_dir" && cp "$worktree/$prod" "$stage/$prod"
 
     # Some older releases mount ./database/init_db.sql into postgres for
     # first-boot bootstrapping (v0.3.3 did; newer releases use Alembic
@@ -729,18 +731,18 @@ phase_03_prepare_v033_compose() {
 
     # Prod file: pin image tag to FROM_VERSION + pull always (exercises the
     # real Docker Hub pull path) + label injection.
-    cp_force_pull_policy "$stage/docker-compose.prod.yml" always
-    cp_pin_image_tag "$stage/docker-compose.prod.yml" backend "$FROM_VERSION"
-    cp_pin_image_tag "$stage/docker-compose.prod.yml" frontend "$FROM_VERSION"
+    cp_force_pull_policy "$stage/$prod" always
+    cp_pin_image_tag "$stage/$prod" backend "$FROM_VERSION"
+    cp_pin_image_tag "$stage/$prod" frontend "$FROM_VERSION"
     for svc in celery-worker celery-cpu-worker celery-nlp-worker celery-embedding-worker celery-download-worker celery-redaction celery-cloud-asr-worker celery-beat flower; do
-        cp_pin_image_tag "$stage/docker-compose.prod.yml" "$svc" "$FROM_VERSION" 2>/dev/null || true
+        cp_pin_image_tag "$stage/$prod" "$svc" "$FROM_VERSION" 2>/dev/null || true
     done
 
     # GPU overlay (use the FROM worktree's copy if present, else current head's)
     if [[ "$TEST_USE_GPU" == "true" ]]; then
-        local src_gpu="$worktree/docker-compose.gpu.yml"
-        [[ -f "$src_gpu" ]] || src_gpu="$REPO_ROOT/docker-compose.gpu.yml"
-        cp "$src_gpu" "$stage/docker-compose.gpu.yml"
+        local src_gpu="$worktree/$overlay_dir/docker-compose.gpu.yml"  # move-map: keep
+        [[ -f "$src_gpu" ]] || src_gpu="$REPO_ROOT/deploy/compose/docker-compose.gpu.yml"
+        cp "$src_gpu" "$stage/$overlay_dir/docker-compose.gpu.yml"  # move-map: keep
         gr_ok "GPU overlay copied from $(basename "$(dirname "$src_gpu")")"
     fi
 
@@ -860,8 +862,8 @@ phase_04_start_from_stack() {
     # staged that release's own copy of it beside its own compose files. Two things
     # this replaces, both of which were second implementations of shipped logic:
     #
-    #   * a hand-built `-f docker-compose.yml -f docker-compose.prod.yml [-f
-    #     docker-compose.gpu.yml]` chain keyed on the harness's own TEST_USE_GPU, which
+    #   * a hand-built `-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml [-f
+    #     deploy/compose/docker-compose.gpu.yml]` chain keyed on the harness's own TEST_USE_GPU, which
     #     left FROM's get_compose_files() — GPU vs CPU-only, nginx — never
     #     executed by a release gate; and
     #   * an explicit `compose pull`. Phase 03 sets pull_policy: always on the FROM prod
@@ -1045,17 +1047,17 @@ _capture_minio_etags() {
 #
 #   Renamed from _stage_opentr_at (issue #613). opentr.sh is deliberately NOT on
 #   release-manifest.txt — its backup/restore path uses bare `docker compose` with no
-#   -f chain, which only works in a repo clone (docker-compose.override.yml auto-loads
-#   there and supplies image:/build: for every application service). A curl install has
+#   -f chain, which only works in a repo clone (opentr.sh exports COMPOSE_FILE with
+#   deploy/compose/dev/docker-compose.dev.yml, which supplies image:/build: for every application service). A curl install has
 #   no override file, so the base compose project alone is INVALID (measured: `docker
 #   compose -f docker-compose.yml exec -T postgres echo hi` fails with "service ... has
 #   neither an image nor a build context specified"). This function used to stage ONLY
 #   docker-compose.yml for exactly that reason — which meant phase 06b was rehearsing a
 #   broken command shape and never noticed, because SRC_STAGE_DIR's postgres container
 #   was already running from an EARLIER, correctly-chained `docker compose up` (phase
-#   04/08's own compose_args includes docker-compose.prod.yml), so `exec` still found
+#   04/08's own compose_args includes deploy/compose/docker-compose.prod.yml), so `exec` still found
 #   it despite the invalid project. The fix stages opentranscribe.sh (which resolves its
-#   own compose chain via get_compose_files(), including docker-compose.prod.yml) and
+#   own compose chain via get_compose_files(), including deploy/compose/docker-compose.prod.yml) and
 #   both compose files, so this rehearses the command a real user actually has.
 #
 #   SECOND PARAMETER (optional): the directory to take opentranscribe.sh + common.sh
@@ -1083,11 +1085,8 @@ _stage_manager_at() {
         cp "$script_src/scripts/voiceprint-backup.py" "$dst/scripts/voiceprint-backup.py"
     fi
     cp "$src_stage/docker-compose.yml" "$dst/docker-compose.yml"
-    [[ -f "$src_stage/docker-compose.prod.yml" ]] \
-        || gr_die "$src_stage missing docker-compose.prod.yml — opentranscribe.sh's " \
-                  "get_compose_files() needs it, and a base-only compose project is " \
-                  "invalid (issue #613)"
-    cp "$src_stage/docker-compose.prod.yml" "$dst/docker-compose.prod.yml"
+    cp_stage_manager_prod "$src_stage" "$dst" || gr_die "$src_stage has no prod overlay — opentranscribe.sh's" \
+        "get_compose_files() needs it, and a base-only compose project is invalid (issue #613)"
     cp "$src_stage/.env" "$dst/.env"
     echo "$dst"
 }
@@ -1304,9 +1303,9 @@ phase_07_swap_to_new() {
     # user's disk. See _replay_release_manifest above and REHEARSAL_ALIGNMENT_PLAN.md
     # finding C for why phase 08 cannot instead run FROM's script.
     _replay_release_manifest "$REPO_ROOT" "$stage_after"
-    [[ -f "$stage_after/docker-compose.prod.yml" ]] || gr_die "current head missing docker-compose.prod.yml"
+    [[ -f "$stage_after/deploy/compose/docker-compose.prod.yml" ]] || gr_die "current head missing deploy/compose/docker-compose.prod.yml"
 
-    # docker-compose.prod.yml declares `build: context: ./docs-site` for the
+    # deploy/compose/docker-compose.prod.yml declares `build: context: ./docs-site` for the
     # docs service even though it normally just pulls a published image. With
     # pull_policy forced to 'never' below, an absent local docs image falls
     # back to that build context — a real user always has docs-site/ in their
@@ -1319,7 +1318,7 @@ phase_07_swap_to_new() {
     cp_stage_docs_context "$REPO_ROOT/docs-site" "$stage_after/docs-site"
 
     cp_inject_labels_all "$stage_after" "$TEST_LABEL"
-    cp_force_pull_policy "$stage_after/docker-compose.prod.yml" never
+    cp_force_pull_policy "$stage_after/deploy/compose/docker-compose.prod.yml" never
 
     # NO per-service cp_pin_image_tag here, deliberately.
     #
@@ -1327,13 +1326,13 @@ phase_07_swap_to_new() {
     # services, which meant phase 08's `update --version` was not what actually moved
     # them — the harness had already done it. The upgrade this scenario exists to prove
     # was therefore only ever measured on the four services OUTSIDE that hardcoded list.
-    # Every service in docker-compose.prod.yml resolves ${OT_IMAGE_TAG:-latest}
+    # Every service in deploy/compose/docker-compose.prod.yml resolves ${OT_IMAGE_TAG:-latest}
     # (test_every_prod_service_image_is_tag_pinnable guards that statically), so leaving
     # them alone makes the .env rewrite performed by the real command the SOLE mechanism
     # — and phase 10/12's version and tag assertions the thing that catches it if it did
     # not happen. Phase 13 already re-stages without these pins for the same reason.
 
-    # Note: docker-compose.gpu.yml is now staged by _replay_release_manifest above,
+    # Note: deploy/compose/docker-compose.gpu.yml is now staged by _replay_release_manifest above,
     # unconditionally — that is what a real deployment has on disk. Whether it is
     # SELECTED is get_compose_files()' decision, driven by FORCE_CPU_MODE in the .env
     # phase 03 generated (see its TEST_USE_GPU block). The harness no longer decides by
@@ -1921,7 +1920,7 @@ phase_13_stage_rollback_tree() {
     # to $LOCAL_IMAGE_TAG literally, so `update --rollback`'s .env rewrite
     # would move only the services outside that list (docs + 3 GPU worker
     # variants) and produce a mixed-version stack — a rollback rehearsal that
-    # mostly did not roll back. docker-compose.prod.yml already resolves
+    # mostly did not roll back. deploy/compose/docker-compose.prod.yml already resolves
     # every service through ${OT_IMAGE_TAG:-latest}
     # (test_every_prod_service_image_is_tag_pinnable guards this statically),
     # so removing the pins here is what a real deployment does, not a
@@ -1938,16 +1937,16 @@ phase_13_stage_rollback_tree() {
     # "Teardown failed and 1 container(s) remain" — failing B-1 and cascading into
     # both B-4a assertions. Same enumeration trap as cp_inject_labels_all's.
     local overlay
-    for overlay in "$stage_after"/docker-compose*.yml; do
-        [[ -f "$overlay" ]] || continue
-        cp "$overlay" "$stage_rollback/$(basename "$overlay")"
-    done
+    while IFS= read -r overlay; do
+        mkdir -p "$stage_rollback/$(dirname "$overlay")"
+        cp "$stage_after/$overlay" "$stage_rollback/$overlay"
+    done < <(cp_compose_files "$stage_after")
     # prod.yml comes from the REPO, deliberately overriding the after-stack copy: the
     # rollback rehearses `update-full` (new compose + old images via .env alone), so it
     # needs the CURRENT prod file with its ${OT_IMAGE_TAG} indirection intact.
-    cp "$REPO_ROOT/docker-compose.prod.yml" "$stage_rollback/docker-compose.prod.yml"
+    cp "$REPO_ROOT/deploy/compose/docker-compose.prod.yml" "$stage_rollback/deploy/compose/docker-compose.prod.yml"
 
-    # Same fix as phase 07's $stage_after (issue #909bfc17): docker-compose.prod.yml
+    # Same fix as phase 07's $stage_after (issue #909bfc17): deploy/compose/docker-compose.prod.yml
     # declares `build: context: ./docs-site` for the docs service. With pull_policy
     # forced to never below and no local docs-site/ to build from, `docker compose up`
     # fails to prepare the docs build context. Unlike the after-stack case — where a
@@ -1961,12 +1960,12 @@ phase_13_stage_rollback_tree() {
     cp_stage_docs_context "$REPO_ROOT/docs-site" "$stage_rollback/docs-site"
 
     cp_inject_labels_all "$stage_rollback" "$TEST_LABEL"
-    cp_force_pull_policy "$stage_rollback/docker-compose.prod.yml" never
+    cp_force_pull_policy "$stage_rollback/deploy/compose/docker-compose.prod.yml" never
     # The copy loop above is deliberately unconditional, so the GPU overlay must be
     # REMOVED here in CPU mode rather than merely not copied — otherwise a --cpu
     # rehearsal would silently roll back onto a GPU stack.
     if [[ "$TEST_USE_GPU" != "true" ]]; then
-        rm -f "$stage_rollback/docker-compose.gpu.yml"
+        rm -f "$stage_rollback/deploy/compose/docker-compose.gpu.yml"
     fi
     cp "$REPO_ROOT/opentranscribe.sh" "$stage_rollback/opentranscribe.sh"
     chmod +x "$stage_rollback/opentranscribe.sh"
@@ -2393,7 +2392,7 @@ phase_16_rollback_and_assert() {
     # drift class test_every_prod_service_image_is_tag_pinnable guards
     # statically). Scoped to images from the davidamacey/opentranscribe-*
     # Docker Hub repo (backend/frontend/celery-*/flower/docs — every service
-    # that resolves `${OT_IMAGE_TAG:-latest}` in docker-compose.prod.yml), NOT
+    # that resolves `${OT_IMAGE_TAG:-latest}` in deploy/compose/docker-compose.prod.yml), NOT
     # every container whose NAME starts with opentranscribe-: postgres,
     # opensearch, minio, and redis also get that container_name prefix (see
     # docker-compose.yml) but are third-party infra images with their own

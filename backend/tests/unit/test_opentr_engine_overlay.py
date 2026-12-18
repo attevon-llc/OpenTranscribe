@@ -20,14 +20,16 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.fixtures.compose_tree import compose_files
+from tests.fixtures.compose_tree import copy_compose_files
 from tests.unit._opentr_stubbed import make_port_probe
 
 pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
 BASE = ROOT / "docker-compose.yml"
-ENGINE_GPU = ROOT / "docker-compose.engine-gpu.yml"
-SWEEP = ROOT / "docker-compose.engine-sweep.yml"
+ENGINE_GPU = ROOT / "deploy/compose/docker-compose.engine-gpu.yml"
+SWEEP = ROOT / "deploy/compose/dev/docker-compose.engine-operator.yml"
 DEFAULTS = ROOT / "engine" / "config" / "defaults.toml"
 
 
@@ -236,7 +238,7 @@ def test_every_directory_the_engine_writes_is_on_a_writable_mount_outside_the_sc
     for path in map(PurePosixPath, writes):
         assert not path.is_relative_to(root), f"{path} is under the read-only {root}"
         assert any(path.is_relative_to(w) for w in writable), f"{path} has no writable mount"
-    for overlay in sorted(ROOT.glob("docker-compose*.yml")):
+    for overlay in compose_files(ROOT):
         engine = (_load(overlay).get("services") or {}).get("ot-engine") or {}
         for volume in engine.get("volumes") or []:
             if isinstance(volume, str) and _mount_target(volume)[0] == str(root):
@@ -290,8 +292,7 @@ def _scratch(tmp_path: Path, *, nvidia: bool = False) -> tuple[Path, dict[str, s
     (root / "scripts").symlink_to(ROOT / "scripts")
     (root / "engine").mkdir()
     shutil.copytree(ROOT / "engine" / "config", root / "engine" / "config")
-    for f in ROOT.glob("docker-compose*.yml"):
-        shutil.copy(f, root / f.name)
+    copy_compose_files(ROOT, root)
     shutil.copy(ROOT / "opentr.sh", root / "opentr.sh")
     bindir = tmp_path / "bin"
     bindir.mkdir()
@@ -328,7 +329,9 @@ def _run(root: Path, env: dict[str, str], *args: str) -> subprocess.CompletedPro
 
 
 def _files(stdout: str) -> list[str]:
-    return re.findall(r"^\s+- (docker-compose[\w.-]*\.yml)$", stdout, re.MULTILINE)
+    return re.findall(
+        r"^\s+- ((?:deploy/compose/(?:\w+/)?)?docker-compose[\w.-]*\.yml)$", stdout, re.MULTILINE
+    )
 
 
 def test_a_gpu_host_loads_the_engine_gpu_file_after_the_gpu_overlay_with_no_flag(
@@ -338,10 +341,12 @@ def test_a_gpu_host_loads_the_engine_gpu_file_after_the_gpu_overlay_with_no_flag
     out = _run(root, env, "start", "dev", "--gpu-device", "1", "--dry-run")
     assert out.returncode == 0, out.stdout + out.stderr
     files = _files(out.stdout)
-    assert "docker-compose.gpu.yml" in files, files
-    assert files.index("docker-compose.engine-gpu.yml") > files.index("docker-compose.gpu.yml")
+    assert "deploy/compose/docker-compose.gpu.yml" in files, files
+    assert files.index("deploy/compose/docker-compose.engine-gpu.yml") > files.index(
+        "deploy/compose/docker-compose.gpu.yml"
+    )
     assert not [f for f in files if "diar-native" in f], files
-    assert "docker-compose.engine-sweep.yml" not in files
+    assert "deploy/compose/dev/docker-compose.engine-operator.yml" not in files
     assert "ENGINE_GPU_DEVICE_ID=1" in out.stdout
     assert not (root / "secrets").exists(), "a dry run writes no secret"
 
@@ -359,19 +364,19 @@ def test_the_engine_stays_on_the_cpu_profile_without_a_gpu_chain(
     assert out.returncode == 0, out.stdout + out.stderr
     files = _files(out.stdout)
     assert files[0] == "docker-compose.yml", files
-    assert "docker-compose.engine-gpu.yml" not in files
+    assert "deploy/compose/docker-compose.engine-gpu.yml" not in files
     assert "engine on CPU" in out.stdout
 
 
 def test_the_sweep_overlay_loads_only_when_asked_and_only_with_the_engine(tmp_path: Path) -> None:
     root, env = _scratch(tmp_path, nvidia=True)
     plain = _run(root, env, "start", "dev", "--gpu-device", "1", "--dry-run")
-    assert "docker-compose.engine-sweep.yml" not in _files(plain.stdout)
+    assert "deploy/compose/dev/docker-compose.engine-operator.yml" not in _files(plain.stdout)
     out = _run(root, env, "start", "dev", "--with-engine-sweep", "--gpu-device", "1", "--dry-run")
     assert out.returncode == 0, out.stdout + out.stderr
     files = _files(out.stdout)
-    assert files.index("docker-compose.engine-sweep.yml") > files.index(
-        "docker-compose.engine-gpu.yml"
+    assert files.index("deploy/compose/dev/docker-compose.engine-operator.yml") > files.index(
+        "deploy/compose/docker-compose.engine-gpu.yml"
     )
     assert "SWEEP-ONLY" in out.stdout
 
@@ -565,8 +570,8 @@ def test_rebuild_backend_creates_the_secret_and_never_loads_a_removed_overlay(
         if c.startswith("compose ") and " up -d --build --no-deps" in c
     ]
     chain = re.findall(r"-f\s+(\S+)", up)
-    assert chain[:2] == ["docker-compose.yml", "docker-compose.override.yml"], chain
-    assert "docker-compose.engine-gpu.yml" in chain, chain
+    assert chain[:2] == ["docker-compose.yml", "deploy/compose/dev/docker-compose.dev.yml"], chain
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in chain, chain
     assert not [f for f in chain if "diar-native" in f or f == "docker-compose.engine.yml"]
     assert re.fullmatch(
         r"[0-9a-f]{64}", (root / "secrets" / "ot_engine_internal_secret").read_text()

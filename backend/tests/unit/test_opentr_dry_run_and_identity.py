@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import copy_compose_files
 from tests.unit._opentr_stubbed import make_port_probe
 from tests.unit._shell_extract import REPO_ROOT
 from tests.unit._shell_extract import extract_function
@@ -31,8 +32,7 @@ def _scratch(tmp_path: Path, name: str = "proj") -> tuple[Path, dict[str, str]]:
     root = tmp_path / name
     root.mkdir()
     (root / "scripts").symlink_to(REPO_ROOT / "scripts")
-    for f in REPO_ROOT.glob("docker-compose*.yml"):
-        shutil.copy(f, root / f.name)
+    copy_compose_files(REPO_ROOT, root)
     shutil.copy(OPENTR, root / "opentr.sh")
     bindir = tmp_path / "bin"
     bindir.mkdir()
@@ -62,7 +62,7 @@ def test_fresh_dry_run_writes_nothing_and_keeps_recorded_state(tmp_path: Path):
     fresh = root / ".fresh"
     fresh.mkdir()
     (fresh / "t1.offset").write_text("7\n")
-    (fresh / "t1.aux").write_text("docker-compose.keycloak.yml\n")
+    (fresh / "t1.aux").write_text("deploy/compose/dev/docker-compose.keycloak.yml\n")
     (fresh / "t1.yml").write_text("# live overlay\n")
     before = _snapshot(root)
 

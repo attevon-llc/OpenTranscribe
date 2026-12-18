@@ -41,15 +41,15 @@ def _services(name: str) -> dict[str, Any]:
 
 
 def _engine_reservation() -> str:
-    devices = _services("docker-compose.engine-gpu.yml")["ot-engine"]["deploy"]["resources"][
-        "reservations"
-    ]["devices"]
+    devices = _services("deploy/compose/docker-compose.engine-gpu.yml")["ot-engine"]["deploy"][
+        "resources"
+    ]["reservations"]["devices"]
     (device_id,) = devices[0]["device_ids"]
     return str(device_id)
 
 
 def _reported_card() -> str:
-    env = _services("docker-compose.gpu.yml")["celery-cpu-worker"]["environment"]
+    env = _services("deploy/compose/docker-compose.gpu.yml")["celery-cpu-worker"]["environment"]
     (line,) = [item for item in env if item.startswith("ENGINE_GPU_CARDS=")]
     return str(line.split("=", 1)[1])
 

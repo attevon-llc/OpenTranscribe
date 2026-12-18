@@ -220,7 +220,7 @@ class TestSpeakerEmbeddingQueueRouting:
     ):
         """Cloud ASR + provider diarization: embedding extraction must NOT land on 'gpu'.
 
-        Lite mode (docker-compose.lite.yml) scales celery-worker (the sole 'gpu'
+        Lite mode (deploy/compose/docker-compose.lite.yml) scales celery-worker (the sole 'gpu'
         consumer) to replicas: 0, so a task pinned to that queue never runs —
         the file's voiceprints silently never materialize. The CPU worker
         (-Q cpu,utility,voiceprint-upgrade) is what stays up in lite mode.

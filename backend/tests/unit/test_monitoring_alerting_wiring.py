@@ -76,7 +76,7 @@ def test_required_signals_are_alerted_on():
 
 
 def test_overlay_images_are_pinned_by_digest_and_alertmanager_is_wired():
-    overlay = _yaml(REPO_ROOT / "docker-compose.monitoring.yml")
+    overlay = _yaml(REPO_ROOT / "deploy/compose/services/docker-compose.monitoring.yml")
     for name in ("alertmanager", "node-exporter"):
         assert re.search(r"@sha256:[0-9a-f]{64}$", overlay["services"][name]["image"]), name
     am = overlay["services"]["alertmanager"]
@@ -96,6 +96,10 @@ def test_alertmanager_webhook_sends_a_bearer_credential_to_the_internal_path():
 
 
 def test_dependabot_compose_ecosystem_covers_the_monitoring_overlay():
-    """The `docker-compose` ecosystem at `/` matches every docker-compose.*.yml, overlays included."""
+    """The `docker-compose` ecosystem watches the folder the monitoring overlay is in."""
     deps = _yaml(REPO_ROOT / ".github" / "dependabot.yml")["updates"]
-    assert any(u["package-ecosystem"] == "docker-compose" and u["directory"] == "/" for u in deps)
+    assert any(
+        u["package-ecosystem"] == "docker-compose"
+        and "/deploy/compose/services" in u.get("directories", [])
+        for u in deps
+    )

@@ -1,10 +1,10 @@
 """Issue #656 Step 8: the shipped .env.example must never oversubscribe the engine
 out of the box.
 
-``docker-compose.gpu-scale.yml`` derives ``GPU_SCALE_WORKERS`` from
+``deploy/compose/docker-compose.gpu-scale.yml`` derives ``GPU_SCALE_WORKERS`` from
 ``OT_ENGINE_MAX_INFLIGHT`` when the former is unset — but an explicit, UNCOMMENTED
 ``GPU_SCALE_WORKERS=4`` in the shipped template overrides that derivation and reproduces the
-exact 4-vs-2 contention the derivation exists to prevent (docker-compose.gpu-scale.yml:33-35's
+exact 4-vs-2 contention the derivation exists to prevent (deploy/compose/docker-compose.gpu-scale.yml:33-35's
 own comment says as much). This parses the real repo-root ``.env.example`` — a hardcoded
 literal here would not catch a regression to the file itself.
 """
@@ -36,7 +36,7 @@ class TestGpuScaleWorkersDerivation:
         assert _ENV_EXAMPLE.is_file()
 
     def test_gpu_scale_workers_is_not_set_uncommented(self):
-        """An uncommented GPU_SCALE_WORKERS overrides docker-compose.gpu-scale.yml's
+        """An uncommented GPU_SCALE_WORKERS overrides deploy/compose/docker-compose.gpu-scale.yml's
         ``${GPU_SCALE_WORKERS:-${OT_ENGINE_MAX_INFLIGHT:-2}}`` derivation outright — today's
         shipped ``GPU_SCALE_WORKERS=4`` against ``OT_ENGINE_MAX_INFLIGHT=2`` is exactly the
         contention issue #656 Step 8 removes.

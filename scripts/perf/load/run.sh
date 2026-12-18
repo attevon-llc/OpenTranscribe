@@ -67,7 +67,7 @@ HEALTHY="healthy:postgres,redis,backend"
 REQS=(schema-head code=image "$HEALTHY")
 # egress measures the stack's default per-IP limits, so the raised one must not be demanded.
 [[ "$PROFILE" == egress ]] || REQS+=(cenv:backend:RATE_LIMIT_AUTH_PER_MINUTE=100000)
-if grep -qs 'docker-compose.monitoring.yml' "${REPO_ROOT}/.fresh/${FRESH}.aux"; then
+if grep -qs 'deploy/compose/services/docker-compose.monitoring.yml' "${REPO_ROOT}/.fresh/${FRESH}.aux"; then
     REQS+=(env:ALERTMANAGER_WEBHOOK_TOKEN)
 fi
 CHECKS_RC=0

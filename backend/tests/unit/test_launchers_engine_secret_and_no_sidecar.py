@@ -141,12 +141,12 @@ def test_no_launcher_names_a_deleted_sidecar_compose_file(rel: str) -> None:
 
 def test_manifest_ships_the_engine_gpu_overlay() -> None:
     lines = [ln.split("\t")[0] for ln in _read("release-manifest.txt").splitlines()]
-    assert "docker-compose.engine-gpu.yml" in lines
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in lines
 
 
 def test_manager_script_loads_engine_gpu_with_the_gpu_overlay() -> None:
     text = _read("opentranscribe.sh")
-    assert "docker-compose.engine-gpu.yml" in text
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in text
     assert "print_diar_native_status" not in text
     assert "compose_overlay_diar_native" not in text
 
@@ -157,7 +157,7 @@ def test_manager_script_loads_engine_gpu_with_the_gpu_overlay() -> None:
 def test_packagers_save_the_engine_image_and_ship_its_gpu_overlay(rel: str) -> None:
     text = _read(rel)
     assert "davidamacey/opentranscribe-engine:${OT_IMAGE_TAG:-latest}" in text
-    assert "docker-compose.engine-gpu.yml" in text
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in text
     assert "engine-provision.json" in text
 
 
@@ -169,7 +169,7 @@ def test_offline_package_tag_sync_loop_covers_the_engine_repo() -> None:
 
 
 def test_offline_manager_loads_the_engine_gpu_overlay() -> None:
-    assert "docker-compose.engine-gpu.yml" in _read("scripts/opentr-offline.sh")
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in _read("scripts/opentr-offline.sh")
 
 
 def test_setup_has_no_opensearch_model_menu() -> None:

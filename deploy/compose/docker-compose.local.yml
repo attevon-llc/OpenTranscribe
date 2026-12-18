@@ -1,5 +1,5 @@
 # Local override to use locally-built images instead of pulling from Docker Hub
-# Use with: docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.local.yml up -d
+# Use with: docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml -f deploy/compose/docker-compose.local.yml up -d
 
 services:
   migrate:
@@ -39,7 +39,7 @@ services:
     pull_policy: never
 
   # The engine image `start prod --build` builds (scripts/lib/prod-images.sh), under the same
-  # OT_IMAGE_TAG as the rest; docker-compose.prod.yml names it.
+  # OT_IMAGE_TAG as the rest; deploy/compose/docker-compose.prod.yml names it.
   ot-engine:
     pull_policy: never
 

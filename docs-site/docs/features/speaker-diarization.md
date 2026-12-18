@@ -311,7 +311,7 @@ local diarization at all; see [Lite deployments](#lite-deployments)).
   serving, and a file's processing details record the engine and model revision that ran.
 - **Running it**: see [Engine](../operations/engine-preview.md). Each engine reserves one GPU
   (`ENGINE_GPU_DEVICE_ID`, default `GPU_DEVICE_ID`, else 1; never GPU 0) through
-  `docker-compose.engine-gpu.yml` whenever an NVIDIA runtime is present and the stack is not lite
+  `deploy/compose/docker-compose.engine-gpu.yml` whenever an NVIDIA runtime is present and the stack is not lite
   or `--cpu`, and runs on CPU otherwise. Every launcher creates its internal secret file
   (`./secrets/ot_engine_internal_secret`) before `docker compose up`.
 - **Provisioning the models**: the engine models live in `${MODEL_CACHE_DIR}/engine` (mounted at

@@ -62,7 +62,9 @@ def _nginx_sets(expression: str, client_header: str | None, remote_addr: str) ->
 
 def _overlay_default_trust() -> str:
     """The RATE_LIMIT_TRUSTED_PROXIES default the demo overlay gives the backend."""
-    env = yaml.safe_load((REPO_ROOT / "docker-compose.demo.yml").read_text(encoding="utf-8"))
+    env = yaml.safe_load(
+        (REPO_ROOT / "deploy/compose/docker-compose.demo.yml").read_text(encoding="utf-8")
+    )
     raw = env["services"]["backend"]["environment"]["RATE_LIMIT_TRUSTED_PROXIES"]
     match = re.fullmatch(r"\$\{RATE_LIMIT_TRUSTED_PROXIES:-(.+)\}", raw)
     assert match, raw

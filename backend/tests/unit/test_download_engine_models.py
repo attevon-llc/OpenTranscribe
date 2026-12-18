@@ -226,7 +226,7 @@ def test_the_engine_image_is_resolved_like_the_compose_files(tmp_path: Path) -> 
     )
     assert image({}, dev_present=True) == "opentranscribe-engine:dev"
     assert image({}, dev_present=False) == "davidamacey/opentranscribe-engine:latest"
-    # Lite runs the CPU engine image (docker-compose.lite.yml): neither the local CUDA dev build
+    # Lite runs the CPU engine image (deploy/compose/docker-compose.lite.yml): neither the local CUDA dev build
     # nor a CUDA OT_ENGINE_IMAGE may provision it, because the CUDA image has no arm64 manifest.
     lite = {"DEPLOYMENT_MODE": "lite"}
     assert image(lite, dev_present=True) == "davidamacey/opentranscribe-engine-lite:latest"

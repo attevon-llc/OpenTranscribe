@@ -6,14 +6,14 @@ End-to-end validation for every OpenTranscribe release. Three scenarios:
 |---|---|
 | `test-fresh-install.sh` | A new user runs the documented `setup-opentranscribe.sh` one-liner and ends up with a working stack on the current release |
 | `test-upgrade.sh` | A user with real data on the previous release can run the documented upgrade path and find their data intact, migrations applied, new features available |
-| `test-lite-mode.sh` | The no-GPU lite **topology and pipeline** (`docker-compose.lite.yml`, cloud-only ASR) run the real upload -> ASR -> segments/speakers -> search -> chat flow, against mocked cloud ASR (`scripts/mock-asr-server.py`, a Gladia stand-in) and a mocked LLM (`scripts/mock-llm-server.py`) — no GPU, vendor API key, or network egress required. Complements `scripts/lite-smoke.sh` (Stage 2, Cycle 2D), which only checks lite/cpu-only topology, not the pipeline. Lite became a shipped deployment shape in issue #680 — see below. |
+| `test-lite-mode.sh` | The no-GPU lite **topology and pipeline** (`deploy/compose/docker-compose.lite.yml`, cloud-only ASR) run the real upload -> ASR -> segments/speakers -> search -> chat flow, against mocked cloud ASR (`scripts/mock-asr-server.py`, a Gladia stand-in) and a mocked LLM (`scripts/mock-llm-server.py`) — no GPU, vendor API key, or network egress required. Complements `scripts/lite-smoke.sh` (Stage 2, Cycle 2D), which only checks lite/cpu-only topology, not the pipeline. Lite became a shipped deployment shape in issue #680 — see below. |
 
 ## Scenarios A and B run the SHIPPED commands
 
 Both bring stacks up with **`./opentranscribe.sh start` / `update`** — the management
 script `setup-opentranscribe.sh` places next to the compose files, and the one the
 installer's own `prompt_start()` runs. They do **not** hand-build
-`docker compose -f docker-compose.yml -f docker-compose.prod.yml …` chains, and they do
+`docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml …` chains, and they do
 **not** use `./opentr.sh` (the development script, deliberately absent from
 `release-manifest.txt`; no curl install has it).
 
@@ -29,7 +29,7 @@ manifest promises was actually downloaded. Rationale and the full finding list:
 ### Scenario C (`--lite`) is now a SHIPPED deployment shape (changed by issue #680)
 
 This section previously said the opposite, and the three facts it rested on were all
-changed by #680: `docker-compose.lite.yml` **is** in `release-manifest.txt` (a curl
+changed by #680: `deploy/compose/docker-compose.lite.yml` **is** in `release-manifest.txt` (a curl
 install downloads it), `get_compose_files()` **has** a `DEPLOYMENT_MODE=lite` branch, and
 `scripts/docker-build-push.sh all` **does** build and publish
 `opentranscribe-backend-lite`. `test_lite_mode_is_reachable_by_a_shipped_deployment`

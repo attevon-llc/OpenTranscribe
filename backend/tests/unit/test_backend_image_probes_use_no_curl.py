@@ -16,6 +16,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.fixtures.compose_tree import compose_files
+
 # The repo's one model of Docker's .dockerignore semantics (its own matcher tests live there).
 from tests.unit.test_image_hygiene import is_excluded
 
@@ -54,7 +56,7 @@ _EXEC_CURL = re.compile(
 def _compose_healthchecks() -> list[tuple[str, str, str]]:
     """(file, service, command): a CMD-SHELL test yields its shell string, CMD its joined argv."""
     found = []
-    for path in sorted(REPO.glob("docker-compose*.yml")):
+    for path in compose_files(REPO):
         services = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("services") or {}
         for name, service in services.items():
             test = ((service or {}).get("healthcheck") or {}).get("test")

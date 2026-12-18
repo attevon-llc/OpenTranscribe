@@ -323,7 +323,7 @@ def test_scanner_recognizes_the_argv_forwarding_idiom():
     synthetic = (
         "stop_all_containers() {\n"
         "  docker compose -f docker-compose.yml \\\n"
-        '    -f docker-compose.override.yml "$@" 2>/dev/null || true\n'
+        '    -f deploy/compose/dev/docker-compose.dev.yml "$@" 2>/dev/null || true\n'
         "}\n"
     )
     offenders = _run_scan_on_synthetic_script(synthetic)

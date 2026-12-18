@@ -260,7 +260,9 @@ def called_paths(root: Path, roots: tuple[str, ...]) -> _Named:
         for p in _files(root, tree, _CALLER_SUFFIXES, optional=True)
         if not any(x in p.relative_to(root).as_posix() for x in _CALLER_EXCLUDED)
     ]
-    others += sorted(root.glob('docker-compose*.yml'))
+    others += sorted(root.glob('docker-compose*.yml')) + sorted(
+        root.glob('deploy/compose/**/docker-compose*.yml')
+    )
     others += [p for p in (root / 'opentr.sh', root / 'opentranscribe.sh') if p.is_file()]
     docs = _files(root, 'docs-site/docs', _DOC_SUFFIXES)
     for path in [*others, *docs]:

@@ -191,7 +191,7 @@ _TRIGGER_SAMPLE_PATHS: dict[str, str] = {
     "Dockerfile": "backend/Dockerfile.prod",
     "requirements": "backend/requirements.txt",
     "package-lock.json": "frontend/package-lock.json",
-    "docker-compose": "docker-compose.override.yml",
+    "docker-compose": "deploy/compose/dev/docker-compose.dev.yml",
     "setup-opentranscribe.sh": "setup-opentranscribe.sh",
     "opentranscribe.sh": "opentranscribe.sh",
     "release-manifest.txt": "release-manifest.txt",

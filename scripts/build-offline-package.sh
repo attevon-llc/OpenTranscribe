@@ -127,7 +127,7 @@ extract_docker_images() {
     # Without it, a developer building a package for v0.5.0 after v0.6.0 has shipped has no
     # way to pin WHICH version gets pulled/saved here: ":latest" on Docker Hub always means
     # "newest", never "the version I'm packaging". copy_configuration()'s image-sync loop
-    # rewrites the packaged docker-compose.offline.yml to match this same tag, so what gets
+    # rewrites the packaged deploy/compose/docker-compose.offline.yml to match this same tag, so what gets
     # `docker load`ed and what the compose file asks for stay consistent.
     APPLICATION_IMAGES=(
         "davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}"
@@ -272,24 +272,27 @@ copy_configuration() {
     # Copy base docker-compose.yml
     print_info "Copying base docker-compose.yml..."
     cp docker-compose.yml "${PACKAGE_DIR}/config/docker-compose.yml"
+    # The package's config/ folder mirrors the repo and the install (decision D2): overlays
+    # sit under deploy/compose/ beside the base file.
+    mkdir -p "${PACKAGE_DIR}/config/deploy/compose"
 
-    # Copy docker-compose.gpu-scale.yml for multi-GPU support
-    print_info "Copying docker-compose.gpu-scale.yml (multi-GPU scaling)..."
-    cp docker-compose.gpu-scale.yml "${PACKAGE_DIR}/config/docker-compose.gpu-scale.yml"
+    # Copy deploy/compose/docker-compose.gpu-scale.yml for multi-GPU support
+    print_info "Copying deploy/compose/docker-compose.gpu-scale.yml (multi-GPU scaling)..."
+    cp deploy/compose/docker-compose.gpu-scale.yml "${PACKAGE_DIR}/config/deploy/compose/docker-compose.gpu-scale.yml"
 
     # The engine's GPU reservation. docker-compose.yml already runs ot-engine in every stack;
     # opentr-offline.sh loads this file next to the GPU overlay on a host with nvidia-smi.
     # Copied unconditionally like every other overlay: this function COPIES files into a
     # package, it never selects a chain (test_compose_bringup_delegation).
-    print_info "Copying docker-compose.engine-gpu.yml (engine GPU reservation)..."
-    cp docker-compose.engine-gpu.yml "${PACKAGE_DIR}/config/docker-compose.engine-gpu.yml"
+    print_info "Copying deploy/compose/docker-compose.engine-gpu.yml (engine GPU reservation)..."
+    cp deploy/compose/docker-compose.engine-gpu.yml "${PACKAGE_DIR}/config/deploy/compose/docker-compose.engine-gpu.yml"
 
-    # Sync infrastructure image versions from docker-compose.yml to docker-compose.offline.yml
-    print_info "Syncing infrastructure image versions to docker-compose.offline.yml..."
+    # Sync infrastructure image versions from docker-compose.yml to deploy/compose/docker-compose.offline.yml
+    print_info "Syncing infrastructure image versions to deploy/compose/docker-compose.offline.yml..."
 
     # Create temporary copy of offline compose
-    local temp_compose="${PACKAGE_DIR}/config/docker-compose.offline.yml"
-    cp docker-compose.offline.yml "$temp_compose"
+    local temp_compose="${PACKAGE_DIR}/config/deploy/compose/docker-compose.offline.yml"
+    cp deploy/compose/docker-compose.offline.yml "$temp_compose"
 
     # Extract and sync each infrastructure image version
     for img in "${INFRASTRUCTURE_IMAGES[@]}"; do
@@ -304,14 +307,14 @@ copy_configuration() {
 
     print_success "Infrastructure images synced (base + offline override pattern)"
 
-    # Sync application image versions too (issue #781/N7). docker-compose.offline.yml's own
+    # Sync application image versions too (issue #781/N7). deploy/compose/docker-compose.offline.yml's own
     # header explains why the file in THIS REPO stays literal `:latest`: build-offline-package
     # `docker save`s and install-offline-package.sh `docker load`s back under the SAME tags,
     # so `:latest` is what an air-gapped install actually has on disk when OT_IMAGE_TAG is
     # unset. But when a developer DOES set OT_IMAGE_TAG (to pin which version got pulled and
     # saved above), the PACKAGED copy must ask for that same tag — otherwise the package loads
     # image `davidamacey/opentranscribe-backend:v0.5.0` and then every service definition in
-    # its own docker-compose.offline.yml still asks for `:latest`, which was never loaded, and
+    # its own deploy/compose/docker-compose.offline.yml still asks for `:latest`, which was never loaded, and
     # `pull_policy: never` means compose has nowhere left to get it from.
     for repo in opentranscribe-backend opentranscribe-frontend opentranscribe-docs opentranscribe-engine; do
         sed -i "s|davidamacey/${repo}:latest|davidamacey/${repo}:${OT_IMAGE_TAG:-latest}|g" "$temp_compose"

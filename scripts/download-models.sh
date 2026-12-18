@@ -161,7 +161,7 @@ nltk_data_present() {
 }
 
 # The engine image that does the pulling, resolved like the compose files do (docker-compose.yml:
-# opentranscribe-engine:dev, built by `./opentr.sh build`; docker-compose.prod.yml:
+# opentranscribe-engine:dev, built by `./opentr.sh build`; deploy/compose/docker-compose.prod.yml:
 # davidamacey/opentranscribe-engine:<OT_IMAGE_TAG>). Explicit env > .env OT_ENGINE_IMAGE > the
 # published image at the deployment's tag when one is pinned > the local dev build when it exists
 # > the published :latest.
@@ -174,7 +174,7 @@ resolve_engine_image() {
         [ -n "$tag" ] || tag=$(read_env_value OT_IMAGE_TAG "$env_file")
         [ -n "$mode" ] || mode=$(read_env_value DEPLOYMENT_MODE "$env_file")
     done
-    # A lite deployment runs the CPU engine image (docker-compose.lite.yml), the only one with an
+    # A lite deployment runs the CPU engine image (deploy/compose/docker-compose.lite.yml), the only one with an
     # arm64 manifest; it pulls the same model sets.
     if [ "$mode" = "lite" ]; then
         image="${OT_ENGINE_LITE_IMAGE:-}"

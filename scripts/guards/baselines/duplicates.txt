@@ -155,8 +155,8 @@ backend/tests/unit/test_v460_migration_consistency.py	1	pre-existing duplicated 
 backend/tests/unit/test_voiceprint_file_purge.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_watch_import_dispatch_failure.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_ws_event_file_wrapper.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-docker-compose.pki-dev.yml	1	YAML clone present when the guard started reading YAML, merged by CMP-1
-docker-compose.pki.yml	1	YAML clone present when the guard started reading YAML, merged by CMP-1
+deploy/compose/dev/docker-compose.pki-dev.yml	1	YAML clone present when the guard started reading YAML, merged by CMP-1
+deploy/compose/docker-compose.pki.yml	1	YAML clone present when the guard started reading YAML, merged by CMP-1
 docker-compose.yml	10	YAML clone present when the guard started reading YAML, merged by CMP-1
 engine/crates/ot-encoder/src/audio.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-encoder/src/device/addmm_tests.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4

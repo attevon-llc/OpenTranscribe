@@ -175,7 +175,7 @@ Start the stack with the backup overlay so a destination is mounted:
 
 On a **production install** (`./opentranscribe.sh`, which has no `--with-*` flags), set
 `BACKUP_OVERLAY_ENABLED=true` in `.env` instead — it selects the same
-`docker-compose.backup.yml` overlay. Left commented out by default, since the overlay also
+`deploy/compose/docker-compose.backup.yml` overlay. Left commented out by default, since the overlay also
 sets `path.repo` on the OpenSearch service and so recreates that container on the next
 `start`/`update`.
 
@@ -517,8 +517,8 @@ Always back up your environment configuration:
 cp .env ./backups/.env.$(date +%Y%m%d)
 
 # Back up any custom compose overrides
-cp docker-compose.local.yml ./backups/ 2>/dev/null
-cp docker-compose.gpu-scale.yml ./backups/ 2>/dev/null
+cp deploy/compose/docker-compose.local.yml ./backups/ 2>/dev/null
+cp deploy/compose/docker-compose.gpu-scale.yml ./backups/ 2>/dev/null
 ```
 
 :::danger

@@ -21,7 +21,7 @@ for [Hugging Face text-embeddings-inference](https://huggingface.co/docs/text-em
 ```
 
 TEI serves one model per process, so each served model is its own container,
-`text-embeddings-<slot>`, with slot `a`, `b` or `c`. The flag adds `docker-compose.embeddings.yml`
+`text-embeddings-<slot>`, with slot `a`, `b` or `c`. The flag adds `deploy/compose/services/docker-compose.embeddings.yml`
 (plus `docker-compose.embeddings-gpu-<slot>.yml` for each GPU slot) and sets, on the backend and
 the indexing workers:
 

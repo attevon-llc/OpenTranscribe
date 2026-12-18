@@ -18,7 +18,7 @@ Usage:
 
 ⚠️ Never run this as a bare host process in a context where a container also
 wants port 5198 — it will bind the port and block the container from starting.
-The container form (docker-compose.mock-asr.yml) is host-loopback-only,
+The container form (deploy/compose/dev/docker-compose.mock-asr.yml) is host-loopback-only,
 exactly like scripts/mock-llm-server.py's own warning about this.
 
 This validates real WAV audio structurally — it does NOT transcribe it. The
@@ -378,7 +378,7 @@ def main() -> None:
     # Loopback by DEFAULT, same rationale as scripts/mock-llm-server.py: this
     # server accepts any audio with no authentication, so a bare host run must
     # not expose it to the LAN. The container opts into 0.0.0.0 explicitly in
-    # docker-compose.mock-asr.yml, behind a 127.0.0.1-only published port.
+    # deploy/compose/dev/docker-compose.mock-asr.yml, behind a 127.0.0.1-only published port.
     parser.add_argument('--host', default='127.0.0.1')
     args = parser.parse_args()
 

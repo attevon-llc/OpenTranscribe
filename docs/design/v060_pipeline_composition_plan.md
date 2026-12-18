@@ -159,7 +159,7 @@ Repo rule: one path per job. This plan unifies on `assign_speakers` (WP4).
 
 ### A7. Lite mode, exactly
 
-- `docker-compose.lite.yml:9-18` scales both GPU workers to 0; every backend service uses the lite
+- `deploy/compose/docker-compose.lite.yml:9-18` scales both GPU workers to 0; every backend service uses the lite
   image with `DEPLOYMENT_MODE=lite`.
 - `backend/requirements-lite.txt` has **no faster-whisper / ctranslate2 / whisperx** (rg finds
   none; they live in `requirements.txt:112-123` and `requirements-nodeps.txt:23`). It does install
@@ -528,7 +528,7 @@ Topology notes:
   latency = ASR + cloud diarization, sequential. A later optimisation (out of scope) can submit
   the pyannote.ai job from preprocess and poll in the post stage.
 - Lite: `post_stage_local` is never produced (refused above). `cloud-asr` is staffed on lite
-  (`docker-compose.lite.yml:25-29`) and the embedding stage's `cpu` queue is too; add both to
+  (`deploy/compose/docker-compose.lite.yml:25-29`) and the embedding stage's `cpu` queue is too; add both to
   `tests/unit/test_lite_mode_queue_consumers.py`.
 
 ### C4. The post stage: one task, engine-parametrised

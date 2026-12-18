@@ -5,7 +5,7 @@ and ``docker compose down`` can only stop a service some file in the chain defin
 rollback tree missing an overlay cannot tear down the services that overlay declares.
 
 Measured 2026-09-07: ``phase_13_stage_rollback_tree`` copied ``docker-compose.yml`` and
-``docker-compose.prod.yml`` by NAME (plus ``gpu.yml`` conditionally).
+``deploy/compose/docker-compose.prod.yml`` by NAME (plus ``gpu.yml`` conditionally).
 ``docker-compose.diar-native.yml`` was therefore absent, ``down`` left
 ``opentranscribe-diar-native-1`` running, and::
 
@@ -47,7 +47,7 @@ def _stage_rollback_body() -> str:
 
 def test_the_rollback_stage_copies_every_compose_overlay():
     body = _stage_rollback_body()
-    assert 'for overlay in "$stage_after"/docker-compose*.yml' in body, (
+    assert 'done < <(cp_compose_files "$stage_after")' in body, (
         "the rollback stage names its compose files individually again. Any overlay not in "
         "that list is absent from the rollback tree, so `docker compose down` cannot stop "
         "the services it declares — that is how a surviving diar-native container made "
@@ -63,10 +63,10 @@ def test_the_prod_overlay_is_still_taken_from_the_repo():
     pinned copy. Order matters: the override has to come after the loop.
     """
     body = _stage_rollback_body()
-    loop_at = body.index('for overlay in "$stage_after"/docker-compose*.yml')
-    override = 'cp "$REPO_ROOT/docker-compose.prod.yml" "$stage_rollback/docker-compose.prod.yml"'
+    loop_at = body.index('done < <(cp_compose_files "$stage_after")')
+    override = 'cp "$REPO_ROOT/deploy/compose/docker-compose.prod.yml" "$stage_rollback/deploy/compose/docker-compose.prod.yml"'
     assert override in body, (
-        "the rollback stage no longer takes docker-compose.prod.yml from the repo; the "
+        "the rollback stage no longer takes deploy/compose/docker-compose.prod.yml from the repo; the "
         "after-stack's copy has its image tags pinned and would not roll back"
     )
     assert body.index(override) > loop_at, (
@@ -82,12 +82,12 @@ def test_cpu_mode_actively_removes_the_gpu_overlay():
     CPU-mode behaviour; it must be an explicit removal.
     """
     body = _stage_rollback_body()
-    assert 'rm -f "$stage_rollback/docker-compose.gpu.yml"' in body, (
+    assert 'rm -f "$stage_rollback/deploy/compose/docker-compose.gpu.yml"' in body, (
         "nothing removes the GPU overlay from the rollback stage. Since the copy loop is "
         "unconditional, a --cpu rehearsal would roll back onto a GPU stack."
     )
     guard = re.search(
-        r'if \[\[ "\$TEST_USE_GPU" != "true" \]\]; then\s*\n\s*rm -f "\$stage_rollback/docker-compose\.gpu\.yml"',
+        r'if \[\[ "\$TEST_USE_GPU" != "true" \]\]; then\s*\n\s*rm -f "\$stage_rollback/deploy/compose/docker-compose\.gpu\.yml"',
         body,
     )
     assert guard, (

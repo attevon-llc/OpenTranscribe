@@ -234,7 +234,7 @@ or portable kernel default > library fallback" [doc: `/mnt/nvm/repos/speakrs/doc
   policy version all match [doc]. The library API is `speakrs::inference::cuda::{tune_cuda,
   CudaTuneOptions}` [code: `src/inference/cuda/tuning.rs:24-134`].
 - Engine side [code]: `[models.speakrs-community1] tune_file = "/models/engine/tune/speakrs.json"`
-  (`config/defaults.toml:210-211`), `SPEAKRS_CUDA_TUNE_FILE` set by `docker-compose.engine-gpu.yml:39`
+  (`config/defaults.toml:210-211`), `SPEAKRS_CUDA_TUNE_FILE` set by `deploy/compose/docker-compose.engine-gpu.yml:39`
   and the scale overlay, `LoadReport::tune_file_active` (`ot-engine-diar/src/load.rs:222-224`).
   `tune_cuda` has one caller, `tools/engine-spikes/crates/spike-diar/src/bin/spike-speakrs-tune.rs`.
   `scripts/download-models.sh:272` creates `engine/tune/`; the main cache's is empty. The S1

@@ -108,8 +108,8 @@ def test_bench_stacks_run_the_engine_and_name_no_sidecar_or_engine_overlay(rb):
         files = getattr(rb, name)
         assert not [f for f in files if "diar-native" in f], name
         assert "docker-compose.engine.yml" not in files, name
-        assert files[-1] == "docker-compose.engine-gpu.yml", name
-        assert files.index("docker-compose.engine-gpu.yml") > max(
+        assert files[-1] == "deploy/compose/docker-compose.engine-gpu.yml", name
+        assert files.index("deploy/compose/docker-compose.engine-gpu.yml") > max(
             i for i, f in enumerate(files) if "bench" in f
         ), name
     assert not hasattr(rb, "DIAR_ENGINE")

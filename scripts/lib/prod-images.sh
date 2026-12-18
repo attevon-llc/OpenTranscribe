@@ -57,7 +57,7 @@ build_prod_images() {
 
   # The engine is in every stack (v0.8.0), so a local prod build builds it too. The script owns
   # the patched-crate contexts and the ENGINE_FEATURES / ENGINE_BUILD_JOBS build args.
-  # A --lite stack runs the CPU engine image (docker-compose.lite.yml) instead.
+  # A --lite stack runs the CPU engine image (deploy/compose/docker-compose.lite.yml) instead.
   local engine_component=engine
   [ -n "$lite_flag" ] && engine_component=engine-lite
   scripts/engine-image-build.sh --component "$engine_component" \

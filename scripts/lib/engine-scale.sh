@@ -4,8 +4,8 @@
 #
 #   engine_scale_configure   with --gpu-scale, on start and reset, BEFORE engine_configure:
 #       reads the cards, makes the first one the `ot-engine` card (ENGINE_GPU_DEVICE_ID), turns on
-#       one slot of docker-compose.engine-scale.yml (`ot-engine-b`, -c, -d) per further card,
-#       and loads docker-compose.gpu-scale.yml, whose queue worker feeds every engine.
+#       one slot of deploy/compose/docker-compose.engine-scale.yml (`ot-engine-b`, -c, -d) per further card,
+#       and loads deploy/compose/docker-compose.gpu-scale.yml, whose queue worker feeds every engine.
 #
 # Cards: ENGINE_GPU_DEVICE_IDS, host indexes as nvidia-smi numbers them, comma-separated
 # ("1,2"). Unset: ENGINE_GPU_DEVICE_ID then GPU_SCALE_DEVICE_ID (default 1 and 2), the same
@@ -13,11 +13,11 @@
 # as is a list longer than the overlay's slots or a host without the nvidia runtime.
 #
 # The engines advertise themselves in the fleet registry and the backend routes across them
-# (docker-compose.engine-scale.yml has the detail). The queue worker's concurrency is the number
+# (deploy/compose/docker-compose.engine-scale.yml has the detail). The queue worker's concurrency is the number
 # of jobs it hands to the engines at once, so unless GPU_SCALE_WORKERS is set it becomes
-# engines x OT_ENGINE_MAX_INFLIGHT (docker-compose.gpu-scale.yml's per-engine default).
+# engines x OT_ENGINE_MAX_INFLIGHT (deploy/compose/docker-compose.gpu-scale.yml's per-engine default).
 
-ENGINE_SCALE_FILE="docker-compose.engine-scale.yml"
+ENGINE_SCALE_FILE="deploy/compose/docker-compose.engine-scale.yml"
 # The engines after the first, in slot order; their service and profile share the name.
 ENGINE_SCALE_SLOTS=(b c d)
 
@@ -66,7 +66,7 @@ engine_scale_configure() {
     export ENGINE_GPU_DEVICE_ID="${cards[0]}"
     # opentr.sh has already exported COMPOSE_PROFILES=gpu-scale for --gpu-scale.
     local profiles="${COMPOSE_PROFILES:-gpu-scale}"
-    echo "🎯 One engine per card (docker-compose.engine-scale.yml): ot-engine on GPU ${cards[0]}"
+    echo "🎯 One engine per card (deploy/compose/docker-compose.engine-scale.yml): ot-engine on GPU ${cards[0]}"
     for ((i = 1; i < ${#cards[@]}; i++)); do
         slot="${ENGINE_SCALE_SLOTS[$((i - 1))]}"
         upper="$(echo "$slot" | tr '[:lower:]' '[:upper:]')"
@@ -83,11 +83,11 @@ engine_scale_configure() {
     )"
     export ENGINE_GPU_CARDS
     export GPU_SCALE_WORKERS="${GPU_SCALE_WORKERS:-$((${#cards[@]} * ${OT_ENGINE_MAX_INFLIGHT:-2}))}"
-    # Every slot runs the first engine's image: docker-compose.prod.yml names it for `ot-engine`
+    # Every slot runs the first engine's image: deploy/compose/docker-compose.prod.yml names it for `ot-engine`
     # only, and a slot extends the base service, so a prod stack pins it here once for all.
     if [ "${ENVIRONMENT:-dev}" = "prod" ]; then
         export OT_ENGINE_IMAGE="${OT_ENGINE_IMAGE:-davidamacey/opentranscribe-engine:${OT_IMAGE_TAG:-latest}}"
     fi
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu-scale.yml -f $ENGINE_SCALE_FILE"
-    echo "   queue workers feeding them: $GPU_SCALE_WORKERS (docker-compose.gpu-scale.yml)"
+    COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.gpu-scale.yml -f $ENGINE_SCALE_FILE"
+    echo "   queue workers feeding them: $GPU_SCALE_WORKERS (deploy/compose/docker-compose.gpu-scale.yml)"
 }

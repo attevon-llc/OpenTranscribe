@@ -9,7 +9,7 @@ affects the success of the PostgreSQL dump.
 
 Repository model (homelab default): a filesystem (``fs``) snapshot repository whose
 ``location`` lives under the OpenSearch container's ``path.repo`` allow-list. The
-``docker-compose.backup.yml`` overlay bind-mounts that path under ``BACKUP_HOST_PATH`` and
+``deploy/compose/docker-compose.backup.yml`` overlay bind-mounts that path under ``BACKUP_HOST_PATH`` and
 sets ``path.repo`` on the OpenSearch service, so snapshots land beside the ``.dump`` files
 when the stack is started with ``--with-backup``. If ``path.repo`` is not configured the
 ``PUT _snapshot/<repo>`` call fails with a clear ``repository_exception`` and we record an
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 # Repository name we own + manage idempotently.
 REPO_NAME = "opentranscribe_backup"
 # In-container snapshot location (relative to the OpenSearch path.repo allow-list root).
-# docker-compose.backup.yml mounts BACKUP_HOST_PATH/opensearch-snapshots here and sets
+# deploy/compose/docker-compose.backup.yml mounts BACKUP_HOST_PATH/opensearch-snapshots here and sets
 # path.repo to the parent, so this location is inside the allow-list.
 REPO_LOCATION = "/usr/share/opensearch/backups/opensearch-snapshots"
 

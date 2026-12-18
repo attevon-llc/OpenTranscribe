@@ -196,8 +196,13 @@ updates:
         patterns:
           - "*"
 
-  # Root compose files: the `image:` pins in docker-compose*.yml (postgres, the object
+  # Compose files: the `image:` pins in docker-compose*.yml (postgres, the object
   # store, redis, opensearch, the HTTPS proxy's nginx, prometheus/grafana, test IdPs).
+  # The base file is at the root and every overlay under deploy/compose/ (decision D2), so
+  # the entry lists each folder that holds one with `directories`
+  # (https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#directories-or-directory--).
+  # A compose file in a folder not listed here drops out of updates with no error;
+  # test_dependabot_yml_validity.py fails for one.
   #
   # This MUST be the `docker-compose` ecosystem, not `docker`. Issue #792 added a `docker`
   # entry here, but that ecosystem reads Dockerfiles and the repo root has none, so it
@@ -206,7 +211,11 @@ updates:
   # (`docker-compose`), and dependabot-core's compose fetcher matches every
   # `docker-compose.<name>.yml` file in the directory, overlays included.
   - package-ecosystem: "docker-compose"
-    directory: "/"
+    directories:
+      - "/"
+      - "/deploy/compose"
+      - "/deploy/compose/services"
+      - "/deploy/compose/dev"
     schedule:
       interval: "monthly"
     cooldown:

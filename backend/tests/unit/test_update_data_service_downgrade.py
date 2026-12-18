@@ -19,7 +19,7 @@ from tests.unit._shell_extract import run_shell
 
 pytestmark = requires_install_scripts
 
-CHAIN = "-f docker-compose.yml -f docker-compose.prod.yml"
+CHAIN = "-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml"
 
 
 def _run(tmp_path: Path, running: dict[str, str], target: dict[str, str]) -> tuple[str, list[str]]:

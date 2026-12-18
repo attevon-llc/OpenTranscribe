@@ -2,7 +2,7 @@
 
 Found while measuring issue #711 criterion 5 (cross-card GPU placement, PR #764's
 follow-up): a `--fresh xcard711 --gpu-scale` deployment's `celery-worker-gpu-scaled`
-container (defined with `profiles: [gpu-scale]` in ``docker-compose.gpu-scale.yml``)
+container (defined with `profiles: [gpu-scale]` in ``deploy/compose/docker-compose.gpu-scale.yml``)
 and its `..._pipeline_scratch` named volume both survived
 ``./opentr.sh fresh-destroy xcard711`` -- which printed
 "✅ Fresh deployment 'xcard711' destroyed" regardless. Reproduced live:

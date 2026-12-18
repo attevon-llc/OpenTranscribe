@@ -9,7 +9,7 @@ so `upgrade-from-previous` and `lite-mode` both exited 3 — **NOT MEASURED**. O
 cost two thirds of the rehearsal, and nothing about it was a release defect.
 
 Mechanism: the three scenarios called ``cp_inject_labels`` on ``docker-compose.yml`` and
-``docker-compose.prod.yml`` by name. The ``diar-native`` service lives in
+``deploy/compose/docker-compose.prod.yml`` by name. The ``diar-native`` service lives in
 ``docker-compose.diar-native.yml``, so its container was created carrying the stock compose
 project label but **not** the release-test label — and ``gr_cleanup`` removes containers by
 that label alone. It survived teardown, kept ``opentranscribe_default`` alive, and blocked
@@ -38,6 +38,9 @@ import textwrap
 from pathlib import Path
 
 import pytest
+
+from tests.fixtures.compose_tree import compose_files
+from tests.fixtures.compose_tree import copy_compose_files
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RELEASE_TESTS = REPO_ROOT / "scripts" / "release-tests"
@@ -111,8 +114,7 @@ def test_every_service_of_every_real_overlay_comes_back_labelled(tmp_path: Path)
 
     stage = tmp_path / "stage"
     stage.mkdir()
-    for compose in REPO_ROOT.glob("docker-compose*.yml"):
-        shutil.copy(compose, stage / compose.name)
+    copy_compose_files(REPO_ROOT, stage)
 
     key = "com.opentranscribe.release-test"
     harness = textwrap.dedent(f"""
@@ -127,7 +129,7 @@ def test_every_service_of_every_real_overlay_comes_back_labelled(tmp_path: Path)
 
     unlabelled: list[str] = []
     overlays_with_services = 0
-    for compose in sorted(stage.glob("docker-compose*.yml")):
+    for compose in compose_files(stage):
         services = (yaml.safe_load(compose.read_text(encoding="utf-8")) or {}).get("services") or {}
         overlays_with_services += bool(services) and compose.name != "docker-compose.yml"
         unlabelled += [
@@ -159,7 +161,8 @@ def test_cp_inject_labels_all_labels_an_overlay_the_old_code_missed(tmp_path: Pa
     (stage / "docker-compose.yml").write_text(
         "services:\n  backend:\n    image: busybox\n", encoding="utf-8"
     )
-    (stage / "docker-compose.prod.yml").write_text(
+    (stage / "deploy/compose").mkdir(parents=True)
+    (stage / "deploy/compose/docker-compose.prod.yml").write_text(
         "services:\n  backend:\n    image: busybox\n", encoding="utf-8"
     )
     # A file the old, name-enumerating code never touched.
@@ -187,7 +190,7 @@ def test_cp_inject_labels_all_labels_an_overlay_the_old_code_missed(tmp_path: Pa
         "the sidecar overlay came back UNLABELLED — the exact state whose container "
         f"survived teardown:\n{overlay_text}"
     )
-    for named in ("docker-compose.yml", "docker-compose.prod.yml"):
+    for named in ("docker-compose.yml", "deploy/compose/docker-compose.prod.yml"):
         assert "com.opentranscribe.release-test" in (stage / named).read_text(encoding="utf-8"), (
             f"{named} lost its label — the fix must be a superset of what it replaced"
         )

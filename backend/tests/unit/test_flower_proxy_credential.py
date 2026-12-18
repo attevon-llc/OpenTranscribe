@@ -180,15 +180,20 @@ def test_the_image_runs_the_script_and_ships_a_default_include():
 
 
 CHAINS: dict[str, tuple[str, ...]] = {
-    "dev": ("docker-compose.yml", "docker-compose.override.yml"),
-    "prod": ("docker-compose.yml", "docker-compose.prod.yml"),
-    "prod+pki": ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.pki.yml"),
+    "dev": ("docker-compose.yml", "deploy/compose/dev/docker-compose.dev.yml"),
+    "prod": ("docker-compose.yml", "deploy/compose/docker-compose.prod.yml"),
+    "prod+pki": (
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.pki.yml",
+    ),
 }
 
 
 def _render(tmp_path: Path, chain: tuple[str, ...], env: str) -> dict[str, dict[str, Any]]:
     """The real ``docker compose config`` from a temp copy, so no ``.env`` or shell leaks in."""
     for name in chain:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / name, tmp_path / name)
     (tmp_path / "test.env").write_text(env, encoding="utf-8")
     args = ["docker", "compose", "--env-file", "test.env"]

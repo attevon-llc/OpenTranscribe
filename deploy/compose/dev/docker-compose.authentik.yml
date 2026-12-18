@@ -3,7 +3,7 @@
 # Unlike Keycloak, Authentik is not a single container: `server` and `worker` both
 # need Postgres and Redis, so this overlay carries its own dedicated instances of
 # both rather than touching the app's — same isolation contract as
-# docker-compose.keycloak.yml and docker-compose.ldap-test.yml, own named volumes,
+# deploy/compose/dev/docker-compose.keycloak.yml and deploy/compose/dev/docker-compose.ldap-test.yml, own named volumes,
 # never the live stack's data.
 #
 # Load it WITH the stack so it joins the same compose project (and therefore the

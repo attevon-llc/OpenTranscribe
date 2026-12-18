@@ -4,8 +4,8 @@
 # at the in-container path /backups (the coded DEFAULT_BACKUP_DESTINATION). Load via:
 #   ./opentr.sh start dev --with-backup        (when wired into opentr.sh)
 # or explicitly:
-#   docker compose -f docker-compose.yml -f docker-compose.override.yml \
-#                  -f docker-compose.backup.yml up -d
+#   docker compose -f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml \
+#                  -f deploy/compose/docker-compose.backup.yml up -d
 #
 #   BACKUP_HOST_PATH         host directory that receives the .dump files
 #                            (default ./backups) → /backups in the containers below

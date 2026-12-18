@@ -42,7 +42,10 @@ def _pki_run(tmp_path: Path, dry_run: str) -> Path:
         f": > {tmp_path}/scripts/pki/test-certs/pki-test.env\n"
     )
     gen.chmod(0o755)
-    (tmp_path / "docker-compose.pki-dev.yml").write_text("services: {}\n")
+    (tmp_path / "deploy/compose/dev/docker-compose.pki-dev.yml").parent.mkdir(
+        parents=True, exist_ok=True
+    )
+    (tmp_path / "deploy/compose/dev/docker-compose.pki-dev.yml").write_text("services: {}\n")
     body = _function_body(OPENTR.read_text(encoding="utf-8"), "add_pki_overlay")
     script = (
         f'WITH_PKI_FLAG=--with-pki ENVIRONMENT=dev COMPOSE_FILES="" DRY_RUN_FLAG="{dry_run}"\n'
@@ -50,7 +53,9 @@ def _pki_run(tmp_path: Path, dry_run: str) -> Path:
     )
     result = _run(script, tmp_path, {"PATH": "/usr/bin:/bin"})
     assert result.returncode == 0, result.stderr
-    assert "docker-compose.pki-dev.yml" in result.stdout, "the preview lost the PKI overlay"
+    assert "deploy/compose/dev/docker-compose.pki-dev.yml" in result.stdout, (
+        "the preview lost the PKI overlay"
+    )
     return marker
 
 

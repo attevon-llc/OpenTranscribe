@@ -53,7 +53,8 @@ def _tagged_repo(tmp_path: Path, tag_compose: str, tree_compose: str) -> Path:
     ):
         subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
     (repo / "docker-compose.yml").write_text(tree_compose, encoding="utf-8")
-    (repo / "docker-compose.prod.yml").write_text("services: {}\n", encoding="utf-8")
+    (repo / "deploy/compose/docker-compose.prod.yml").parent.mkdir(parents=True, exist_ok=True)
+    (repo / "deploy/compose/docker-compose.prod.yml").write_text("services: {}\n", encoding="utf-8")
     return repo
 
 

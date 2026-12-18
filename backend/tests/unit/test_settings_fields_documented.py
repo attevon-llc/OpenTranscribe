@@ -30,7 +30,7 @@ INTERNAL: dict[str, str] = {
     "OPENSEARCH_SUMMARY_INDEX": "index name fixed by the schema bootstrap; renaming it orphans the data.",
     "OPENSEARCH_TRANSCRIPT_INDEX": "index name fixed by the schema bootstrap; renaming it orphans the data.",
     "PROJECT_NAME": "FastAPI title / email footer label; cosmetic.",
-    "WATCH_FOLDER_PATH": "in-container path docker-compose.watch.yml always sets to /watch; host side is WATCH_HOST_PATH.",
+    "WATCH_FOLDER_PATH": "in-container path deploy/compose/docker-compose.watch.yml always sets to /watch; host side is WATCH_HOST_PATH.",
 }
 
 

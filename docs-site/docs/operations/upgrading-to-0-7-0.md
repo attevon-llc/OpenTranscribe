@@ -541,7 +541,7 @@ limited. Behind a load balancer that address is the load balancer, so every user
 rate-limit address. Tell nginx about the load balancer instead, in a file mounted into
 `/etc/nginx/conf.d/` (example in Configuration > Environment variables, rate limits note), and
 remove it from `RATE_LIMIT_TRUSTED_PROXIES`. Cloudflare in front of the public demo is already
-handled by `docker-compose.demo-cloudflare.yml`.
+handled by `deploy/compose/docker-compose.demo-cloudflare.yml`.
 
 The API server now believes forwarding headers (`X-Forwarded-For`, `X-Forwarded-Proto`) only from
 `RATE_LIMIT_TRUSTED_PROXIES`, where it used to believe every private network range. If you
@@ -701,7 +701,7 @@ and uses the documented default. One keeps a deliberately strict reading:
 
 #### Offline installs: documentation port
 
-`docker-compose.offline.yml` now publishes the documentation on `DOCS_PORT` with default
+`deploy/compose/docker-compose.offline.yml` now publishes the documentation on `DOCS_PORT` with default
 `5183`, like every other deployment (it was `3030`). Set `DOCS_PORT=3030` to keep the old port.
 
 #### Media sources on a private network

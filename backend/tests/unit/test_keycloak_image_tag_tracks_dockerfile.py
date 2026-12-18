@@ -1,6 +1,6 @@
 """The locally-built Keycloak test image must carry a tag that CHANGES when its build does.
 
-``docker-compose.keycloak.yml`` declares both ``build:`` and ``image:``. That combination means
+``deploy/compose/dev/docker-compose.keycloak.yml`` declares both ``build:`` and ``image:``. That combination means
 "build only if this tag is absent locally" — compose never looks at the Dockerfile to decide.
 Tagged with the upstream version alone (``opentranscribe-keycloak-test:26.7.3``), an edit to
 ``docker/keycloak/Dockerfile`` was therefore never rebuilt on any machine that had once built
@@ -33,7 +33,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-COMPOSE = REPO_ROOT / "docker-compose.keycloak.yml"
+COMPOSE = REPO_ROOT / "deploy/compose/dev/docker-compose.keycloak.yml"
 CONTEXT = REPO_ROOT / "docker" / "keycloak"
 
 #: How many hex characters of the digest the tag carries. 8 is 4 bytes: collisions are a
@@ -42,7 +42,7 @@ _DIGEST_CHARS = 8
 
 pytestmark = pytest.mark.skipif(
     not COMPOSE.is_file() or not CONTEXT.is_dir(),
-    reason="docker-compose.keycloak.yml / docker/keycloak not present in this checkout",
+    reason="deploy/compose/dev/docker-compose.keycloak.yml / docker/keycloak not present in this checkout",
 )
 
 
@@ -67,7 +67,7 @@ def _keycloak_image_ref() -> str:
     text = COMPOSE.read_text(encoding="utf-8")
     match = re.search(r"^\s*image:\s*(opentranscribe-keycloak-test:\S+)\s*$", text, re.M)
     assert match, (
-        "docker-compose.keycloak.yml no longer declares an `image:` for the locally built "
+        "deploy/compose/dev/docker-compose.keycloak.yml no longer declares an `image:` for the locally built "
         "Keycloak. Without one, compose names the image after the project and this entire "
         "rebuild contract disappears."
     )
@@ -95,7 +95,7 @@ def test_the_image_tag_carries_the_build_contexts_digest():
         "edited Dockerfile is never rebuilt — and with `start --optimized` a stale image "
         "does not degrade, it refuses to boot, as an unexplained `up --wait` timeout.\n"
         f"Fix: set `image: opentranscribe-keycloak-test:<version>-{expected}` in "
-        "docker-compose.keycloak.yml."
+        "deploy/compose/dev/docker-compose.keycloak.yml."
     )
 
 

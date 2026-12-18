@@ -220,8 +220,9 @@ migrate_existing_install() {
         return
     fi
     shipped=$(mktemp)
-    for file in "$SCRIPT_DIR"/config/docker-compose*.yml; do
-        if [ -f "$file" ]; then basename "$file" >>"$shipped"; fi
+    # config/ mirrors the install: the base file, then the overlays under deploy/compose/.
+    for file in "$SCRIPT_DIR"/config/docker-compose*.yml "$SCRIPT_DIR"/config/deploy/compose/docker-compose*.yml; do
+        if [ -f "$file" ]; then printf '%s\n' "${file#"$SCRIPT_DIR"/config/}" >>"$shipped"; fi
     done
     (cd "$INSTALL_DIR" && migrate_install_layout "$shipped" "" offline_stop_stack) || rc=$?
     rm -f "$shipped"
@@ -330,6 +331,7 @@ install_files() {
     mkdir -p "$INSTALL_DIR"
     mkdir -p "$INSTALL_DIR/models"
     mkdir -p "$INSTALL_DIR/config"
+    mkdir -p "$INSTALL_DIR/deploy/compose"
     mkdir -p "$INSTALL_DIR/database"
     mkdir -p "$INSTALL_DIR/scripts"
     mkdir -p "$INSTALL_DIR/temp"
@@ -337,19 +339,19 @@ install_files() {
     # Copy Docker Compose configuration (base + offline override pattern + gpu-scale)
     print_info "Copying configuration files..."
     cp "$SCRIPT_DIR/config/docker-compose.yml" "$INSTALL_DIR/docker-compose.yml"
-    cp "$SCRIPT_DIR/config/docker-compose.offline.yml" "$INSTALL_DIR/docker-compose.offline.yml"
+    cp "$SCRIPT_DIR/config/deploy/compose/docker-compose.offline.yml" "$INSTALL_DIR/deploy/compose/docker-compose.offline.yml"
 
     # Copy gpu-scale.yml if it exists (for multi-GPU systems)
-    if [ -f "$SCRIPT_DIR/config/docker-compose.gpu-scale.yml" ]; then
-        cp "$SCRIPT_DIR/config/docker-compose.gpu-scale.yml" "$INSTALL_DIR/docker-compose.gpu-scale.yml"
-        print_info "  Copied docker-compose.gpu-scale.yml (multi-GPU support)"
+    if [ -f "$SCRIPT_DIR/config/deploy/compose/docker-compose.gpu-scale.yml" ]; then
+        cp "$SCRIPT_DIR/config/deploy/compose/docker-compose.gpu-scale.yml" "$INSTALL_DIR/deploy/compose/docker-compose.gpu-scale.yml"
+        print_info "  Copied deploy/compose/docker-compose.gpu-scale.yml (multi-GPU support)"
     fi
 
     # The engine's GPU reservation. docker-compose.yml already carries the engine service;
     # opentr.sh loads this file next to the GPU overlay on a host with nvidia-smi.
-    if [ -f "$SCRIPT_DIR/config/docker-compose.engine-gpu.yml" ]; then
-        cp "$SCRIPT_DIR/config/docker-compose.engine-gpu.yml" "$INSTALL_DIR/docker-compose.engine-gpu.yml"
-        print_info "  Copied docker-compose.engine-gpu.yml (engine GPU reservation)"
+    if [ -f "$SCRIPT_DIR/config/deploy/compose/docker-compose.engine-gpu.yml" ]; then
+        cp "$SCRIPT_DIR/config/deploy/compose/docker-compose.engine-gpu.yml" "$INSTALL_DIR/deploy/compose/docker-compose.engine-gpu.yml"
+        print_info "  Copied deploy/compose/docker-compose.engine-gpu.yml (engine GPU reservation)"
     fi
 
     # The engine's internal secret FILE (compose secret ot_engine_internal_secret): 32 random

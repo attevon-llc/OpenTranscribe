@@ -136,7 +136,7 @@ def off_reasons() -> list[TelemetryOffReason]:
         reasons.append(REASON_ENV_DISABLED)
     if env_is_set("OPENTRANSCRIBE_DEMO_MODE") and env_bool("OPENTRANSCRIBE_DEMO_MODE", True):
         reasons.append(REASON_DEMO)
-    # Set by docker-compose.offline.yml on every service; an explicit "no" or typo stays off.
+    # Set by deploy/compose/docker-compose.offline.yml on every service; an explicit "no" or typo stays off.
     if env_is_set("HF_HUB_OFFLINE") and env_bool("HF_HUB_OFFLINE", True):
         reasons.append(REASON_OFFLINE)
     if settings.PKI_ENABLED:

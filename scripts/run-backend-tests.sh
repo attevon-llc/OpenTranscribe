@@ -318,7 +318,7 @@ esac
 
 # ── Interpreter resolution (only needed to RUN; the modes above do not) ────
 
-# A git worktree cannot use $REPO_ROOT/backend/venv: docker-compose.override.yml
+# A git worktree cannot use $REPO_ROOT/backend/venv: deploy/compose/dev/docker-compose.dev.yml
 # declares an anonymous volume at /app/venv and /app binds ./backend, so Docker
 # CREATES backend/venv on the host — empty and root-owned — in order to mount over
 # it. Building a real venv there needs sudo to clear the stub and then duplicates a
@@ -366,7 +366,7 @@ if [[ -z "${OT_TEST_PYTHON:-}" && ! -x "$PY" ]]; then
     echo -e "  Or borrow another checkout's interpreter without building one here:" >&2
     echo -e "    ${GREEN}OT_TEST_PYTHON=/path/to/backend/venv/bin/python $0${NC}" >&2
     # `bare mountpoint` is by far the most common cause in a worktree and the least
-    # guessable: docker-compose.override.yml masks the host venv with an anonymous volume
+    # guessable: deploy/compose/dev/docker-compose.dev.yml masks the host venv with an anonymous volume
     # at /app/venv, and because /app is a bind of ./backend, Docker has to CREATE
     # backend/venv on the host to mount over it. In a checkout that has no venv yet that
     # directory arrives empty and owned by root, so the failure looks like a corrupted
@@ -377,7 +377,7 @@ if [[ -z "${OT_TEST_PYTHON:-}" && ! -x "$PY" ]]; then
         echo >&2
         echo -e "${YELLOW}$VENV_DIR exists but is empty (owner: $owner).${NC}" >&2
         echo -e "${YELLOW}The dev stack created it as a bare mount point, not a venv:${NC}" >&2
-        echo -e "${YELLOW}  docker-compose.override.yml has an anonymous volume at /app/venv,${NC}" >&2
+        echo -e "${YELLOW}  deploy/compose/dev/docker-compose.dev.yml has an anonymous volume at /app/venv,${NC}" >&2
         echo -e "${YELLOW}  and /app is a bind of ./backend, so Docker creates ./backend/venv${NC}" >&2
         echo -e "${YELLOW}  on the host if it is absent. Nothing is installed in it.${NC}" >&2
         echo >&2

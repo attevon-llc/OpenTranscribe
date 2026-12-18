@@ -932,7 +932,7 @@
             },
             {
               "number": 608,
-              "title": "docker-compose.llm-test.yml's default Gemma-4-E4B-AWQ config does not fit a 12GB GPU even with the entire card free — full-test-matrix.md's <=0.45 guidance is insufficient",
+              "title": "deploy/compose/dev/docker-compose.llm-test.yml's default Gemma-4-E4B-AWQ config does not fit a 12GB GPU even with the entire card free — full-test-matrix.md's <=0.45 guidance is insufficient",
               "done": true
             },
             {
@@ -962,7 +962,7 @@
             },
             {
               "number": 616,
-              "title": "fix(docker): docker-compose.backup.yml is not shipped, so the in-app scheduled/S3 backup has no mounted destination in production",
+              "title": "fix(docker): deploy/compose/docker-compose.backup.yml is not shipped, so the in-app scheduled/S3 backup has no mounted destination in production",
               "done": true
             },
             {
@@ -1007,7 +1007,7 @@
             },
             {
               "number": 640,
-              "title": "setup-opentranscribe.sh doesn't read release-manifest.txt — fresh installs never get docker-compose.blackwell.yml or docker-compose.backup.yml despite the manifest's own header claiming it's a consumer",
+              "title": "setup-opentranscribe.sh doesn't read release-manifest.txt — fresh installs never get docker-compose.blackwell.yml or deploy/compose/docker-compose.backup.yml despite the manifest's own header claiming it's a consumer",
               "done": true
             },
             {
@@ -1087,7 +1087,7 @@
             },
             {
               "number": 895,
-              "title": "fix(deploy): docker-compose.lite.yml ignores OT_IMAGE_TAG, so a lite install cannot be pinned or upgraded",
+              "title": "fix(deploy): deploy/compose/docker-compose.lite.yml ignores OT_IMAGE_TAG, so a lite install cannot be pinned or upgraded",
               "done": true
             }
           ]
@@ -2566,7 +2566,7 @@
             },
             {
               "number": 1369,
-              "title": "chore(docker): docker-compose.nginx.yml still pins nginx 1.27-alpine",
+              "title": "chore(docker): deploy/compose/docker-compose.nginx.yml still pins nginx 1.27-alpine",
               "done": false
             },
             {

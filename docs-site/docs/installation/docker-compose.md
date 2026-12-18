@@ -75,7 +75,7 @@ chmod +x opentr.sh
 
 ### Step 2: Download Production Files (Deployment)
 
-For **production deployment with Docker Hub images**, keep the base file and the production overlay under their own names. `docker-compose.prod.yml` only adds image names and volumes on top of the service definitions in `docker-compose.yml`, so it cannot be renamed over the base file:
+For **production deployment with Docker Hub images**, keep the base file and the production overlay under their own names. `deploy/compose/docker-compose.prod.yml` only adds image names and volumes on top of the service definitions in `docker-compose.yml`, so it cannot be renamed over the base file:
 
 ```bash
 # Create directory
@@ -83,7 +83,7 @@ mkdir opentranscribe && cd opentranscribe
 
 # Download the base file, the production overlay, the management script and the env template
 BASE=https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master
-for f in docker-compose.yml docker-compose.prod.yml opentranscribe.sh .env.example; do
+for f in docker-compose.yml deploy/compose/docker-compose.prod.yml opentranscribe.sh .env.example; do
   curl -fsSLO "$BASE/$f"
 done
 chmod +x opentranscribe.sh
@@ -219,17 +219,17 @@ OpenTranscribe uses a base + override pattern. The main overlays:
 
 ```text
 docker-compose.yml          # Base configuration (all environments)
-docker-compose.override.yml # Development overrides (auto-loaded; source checkout only)
-docker-compose.prod.yml     # Production overrides (Docker Hub images)
-docker-compose.gpu.yml      # NVIDIA GPU reservation
-docker-compose.lite.yml     # Lite (CPU-only, cloud ASR) images
-docker-compose.engine-gpu.yml # GPU reservation for the ot-engine service (loaded when an NVIDIA runtime is present)
-docker-compose.nginx.yml    # NGINX reverse proxy / HTTPS
-docker-compose.offline.yml  # Offline/airgapped overrides
-docker-compose.watch.yml    # Watch sources (see Watch Sources)
-docker-compose.monitoring.yml # Prometheus and Grafana
-docker-compose.gpu-scale.yml # Multi-GPU scaling overrides
-docker-compose.backup.yml   # Scheduled in-app backups
+deploy/compose/dev/docker-compose.dev.yml # Development overrides (loaded by opentr.sh; source checkout only)
+deploy/compose/docker-compose.prod.yml     # Production overrides (Docker Hub images)
+deploy/compose/docker-compose.gpu.yml      # NVIDIA GPU reservation
+deploy/compose/docker-compose.lite.yml     # Lite (CPU-only, cloud ASR) images
+deploy/compose/docker-compose.engine-gpu.yml # GPU reservation for the ot-engine service (loaded when an NVIDIA runtime is present)
+deploy/compose/docker-compose.nginx.yml    # NGINX reverse proxy / HTTPS
+deploy/compose/docker-compose.offline.yml  # Offline/airgapped overrides
+deploy/compose/docker-compose.watch.yml    # Watch sources (see Watch Sources)
+deploy/compose/services/docker-compose.monitoring.yml # Prometheus and Grafana
+deploy/compose/docker-compose.gpu-scale.yml # Multi-GPU scaling overrides
+deploy/compose/docker-compose.backup.yml   # Scheduled in-app backups
 ```
 
 In a production install `./opentranscribe.sh` picks the overlays for you. `./opentr.sh` does the same for a source checkout.
@@ -311,7 +311,7 @@ All workers run the backend image and differ by the queues they consume.
 - **celery-beat** - scheduled tasks
 - **internal-rpc** - the engine's calls back into the API (live heartbeats, voiceprint and checkpoint calls)
 - **minio-init** - a one-shot that creates the engine's scoped upload user for live recordings
-- **ot-engine** - the Rust engine, the only processing path (transcription, speaker detection, voiceprints, embeddings, personal-data detection, live sessions and playback); defined in `docker-compose.yml`, GPU reservation from `docker-compose.engine-gpu.yml`. Its internal secret file (`./secrets/ot_engine_internal_secret`) is created by `opentranscribe.sh` before `up`
+- **ot-engine** - the Rust engine, the only processing path (transcription, speaker detection, voiceprints, embeddings, personal-data detection, live sessions and playback); defined in `docker-compose.yml`, GPU reservation from `deploy/compose/docker-compose.engine-gpu.yml`. Its internal secret file (`./secrets/ot_engine_internal_secret`) is created by `opentranscribe.sh` before `up`
 
 The multi-GPU profile adds `celery-worker-gpu-scaled` (`--gpu-scale`).
 

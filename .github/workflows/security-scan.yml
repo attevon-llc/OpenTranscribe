@@ -1,3 +1,4 @@
+---
 name: Security Scanning
 
 # WHAT CAN FAIL THIS WORKFLOW
@@ -42,7 +43,7 @@ name: Security Scanning
 # a written reason and an expiry date, delete the `continue-on-error` lines on the gate steps so the
 # schedule blocks too. Every scan job uploads its report as an artifact kept for 30 days.
 
-on:
+"on":
   schedule:
     # Mondays 05:23 UTC.
     - cron: "23 5 * * 1"

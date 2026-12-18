@@ -1,6 +1,7 @@
+---
 name: Pre-commit Checks
 
-on:
+"on":
   workflow_dispatch: # Manual triggering always available
   pull_request:
     # release/** added for #784: a hotfix PR merges onto release/<major>.<minor>,

@@ -1,3 +1,4 @@
+---
 name: Set up cargo tools
 description: >-
   Installs the pinned cargo-deny (and optionally cargo-about and cargo-shear) from crates.io with `cargo install

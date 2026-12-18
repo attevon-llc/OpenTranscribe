@@ -11,6 +11,7 @@
 # Every service running the backend image must agree on the environment. The app
 # defaults ENVIRONMENT to "production" and fails closed (#284 A0.3); this anchor is
 # what marks a dev stack as development. This file is NEVER loaded in prod.
+---
 x-dev-environment: &dev-environment
   ENVIRONMENT: development
   # Dev-only AC-10 relaxation. A full chained run-dev-tests.sh --full costs ~414

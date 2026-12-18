@@ -1,3 +1,4 @@
+---
 name: Docs Live Check
 
 # Proves the PUBLISHED docs site matches the repo. deploy-docs.yml only runs on a push to
@@ -12,7 +13,7 @@ name: Docs Live Check
 # The checks themselves live in scripts/guards/check-docs-live.py (run it locally with
 # `python3 scripts/guards/check-docs-live.py --wait-seconds 600`).
 
-on:
+"on":
   workflow_run:
     workflows: ["Deploy Documentation"]
     types: [completed]

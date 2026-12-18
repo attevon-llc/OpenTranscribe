@@ -5,6 +5,7 @@
 # https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/
 # Run both with scripts/guards/check-prometheus-rules.sh.
 
+---
 groups:
   - name: opentranscribe-availability
     rules:

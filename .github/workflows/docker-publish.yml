@@ -1,3 +1,4 @@
+---
 name: Build and Publish Docker Images (RETIRED — see scripts/release/release.sh)
 
 # ⚠️ RETIRED, DELIBERATELY, by issue #680. Do not re-enable the jobs below without
@@ -47,7 +48,7 @@ name: Build and Publish Docker Images (RETIRED — see scripts/release/release.s
 # and the manifest-structure gate in `scripts/release/80-publish.sh` must run against
 # whatever they publish.
 
-on:
+"on":
   workflow_dispatch:
     inputs:
       i_understand_this_is_retired:

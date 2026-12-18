@@ -5,6 +5,7 @@
 # opentranscribe.json (ops/infra), product.json (product/usage), pipeline-stages.json (stage timing)
 # and load.json (load tests).
 
+---
 apiVersion: 1
 
 providers:

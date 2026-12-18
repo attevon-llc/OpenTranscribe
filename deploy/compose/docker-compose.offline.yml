@@ -23,6 +23,7 @@
 # the packaged compose file always asks for exactly what was loaded, in EITHER mode.
 # This file (the repo template) is never touched; only the packaged copy is.
 
+---
 services:
   postgres:
     pull_policy: never

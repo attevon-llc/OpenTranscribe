@@ -3,9 +3,10 @@
 #
 # Coverage gap: CodeQL does NOT analyse .svelte files (its JavaScript extension list has .vue and
 # .html but not .svelte), so <script> blocks in Svelte components are unscanned. .ts/.js modules are.
+---
 name: CodeQL
 
-on:
+"on":
   push:
     branches: [master]
   pull_request:

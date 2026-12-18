@@ -6,6 +6,7 @@
 #   Production:    docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml up
 #   Offline:       docker compose -f docker-compose.yml -f deploy/compose/docker-compose.offline.yml up
 
+---
 services:
   postgres:
     container_name: opentranscribe-postgres

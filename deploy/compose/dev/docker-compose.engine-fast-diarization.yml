@@ -8,6 +8,7 @@
 # `serve` takes one operator file, so this overlay and the sweep overlay exclude each other
 # (opentr.sh refuses the pair).
 
+---
 services:
   ot-engine:
     command:

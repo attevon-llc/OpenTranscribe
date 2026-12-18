@@ -1,3 +1,4 @@
+---
 name: Dependency Review
 
 # What a PR does to the dependency set, as evidence a reviewer can download:
@@ -6,7 +7,7 @@ name: Dependency Review
 #   License gate       the licence policy over the shipped Python + npm closure (artifact: license-evidence)
 # Nothing here needs a secret or a write token, so it behaves the same on a fork PR.
 
-on:
+"on":
   pull_request:
     branches: [master, "release/**"]
   # A queued entry runs against master-plus-the-queue; a check that is (or later becomes)

@@ -6,6 +6,7 @@
 #   - Production volume configurations
 #   - Production database initialization path
 
+---
 services:
   # The one-shot migrate step owns the schema here (docs/design/migrate_job_plan.md), so
   # the API below never migrates: RUN_MIGRATIONS_ON_STARTUP=false, and /health/ready

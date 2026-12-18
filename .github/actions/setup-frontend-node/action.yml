@@ -1,3 +1,4 @@
+---
 name: Set up Node.js project
 description: >-
   actions/setup-node using the project's .nvmrc and npm cache keyed on its package-lock.json,

@@ -1,3 +1,4 @@
+---
 name: Dependency Audit
 
 # A PR (or a merge-queue entry) cannot add or keep a known critical/high advisory in the locked
@@ -11,7 +12,7 @@ name: Dependency Audit
 #
 # Nothing here needs a secret or a write token, so it behaves the same on a fork PR.
 
-on:
+"on":
   pull_request:
     branches: [master, "release/**"]
   # A queued entry runs against master-plus-the-queue; a check that is (or later becomes)

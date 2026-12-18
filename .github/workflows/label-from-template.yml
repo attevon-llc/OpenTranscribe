@@ -1,3 +1,4 @@
+---
 name: Label from issue template
 
 # Issue forms only let a template set a single fixed label (bug/enhancement/task).
@@ -6,7 +7,7 @@ name: Label from issue template
 # without relying on the reporter to know the label names. Issues that bypass the
 # form (e.g. opened via API with no Area section) fall back to `needs-triage`.
 
-on:
+"on":
   issues:
     types: [opened, edited]
 

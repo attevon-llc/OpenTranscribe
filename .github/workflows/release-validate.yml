@@ -1,3 +1,4 @@
+---
 name: Release Validation
 
 # Validates a release's METADATA. Deliberately builds no images.
@@ -16,7 +17,7 @@ name: Release Validation
 # every new user at a version whose images do not exist yet. `release.sh finish`
 # creates the release, and refuses until it sees this workflow green for the tag.
 
-on:
+"on":
   push:
     tags: ["v*"]
   pull_request:

@@ -1,3 +1,4 @@
+---
 name: OSV-Scanner
 
 # Lockfile-level vulnerability scan across ecosystems, using Google's reusable workflow
@@ -10,7 +11,7 @@ name: OSV-Scanner
 # osv-scanner.toml ignore list, each with a written reason and an expiry date.
 # No issue is opened automatically; Dependabot security updates already open PRs.
 
-on:
+"on":
   schedule:
     # Mondays 05:47 UTC.
     - cron: "47 5 * * 1"

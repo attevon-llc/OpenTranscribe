@@ -1,5 +1,6 @@
 # Seeded population for the scale dataset builder (docs/design/multi-user-scale-test_plan.md, section 6).
 # Every draw is keyed by (dataset, user, file), so a dataset id fully determines the library.
+---
 files_per_user:
   median: 8
   mean: 20

@@ -1,3 +1,4 @@
+---
 name: Trivy image report and gate
 description: >-
   Scan a built image with Trivy: SARIF to the Security tab (report-only), a CRITICAL..MEDIUM

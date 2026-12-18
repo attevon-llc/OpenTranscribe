@@ -1,3 +1,4 @@
+---
 name: Seam Guard
 
 # OSS-clean-from-closed-source build invariant.
@@ -19,7 +20,7 @@ name: Seam Guard
 #
 # Dependency-free: the script uses only the Python standard library and git.
 
-on:
+"on":
   workflow_dispatch:
   pull_request:
     # release/** added for #784: a hotfix PR merges onto release/<major>.<minor>,

@@ -18,6 +18,7 @@
 # For production with Let's Encrypt:
 #   See docs-site/docs/configuration/nginx-setup.md for Certbot instructions
 
+---
 services:
   backend:
     environment:

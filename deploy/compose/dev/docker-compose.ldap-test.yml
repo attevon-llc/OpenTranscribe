@@ -28,6 +28,7 @@
 # Bind DN: uid=admin,ou=people,dc=example,dc=com
 # Search base: dc=example,dc=com
 
+---
 services:
   lldap:
     image: lldap/lldap:v0.6.3

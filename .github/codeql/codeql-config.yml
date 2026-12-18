@@ -1,5 +1,6 @@
 # CodeQL configuration for .github/workflows/codeql.yml.
 # paths-ignore applies to the interpreted-language analyses (python, javascript-typescript).
+---
 name: OpenTranscribe CodeQL config
 
 paths-ignore:

@@ -48,6 +48,7 @@
 #   https://huggingface.co/docs/text-embeddings-inference/cli_arguments
 # Several TEI instances sharing one GPU is the maintainers' intended pattern:
 #   https://github.com/huggingface/text-embeddings-inference/discussions/92
+---
 x-tei-common: &tei-common
   image: ${EMBEDDINGS_CPU_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1@sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f}
   user: "${CONTAINER_UID_GID:-1000:999}"

@@ -2,6 +2,7 @@
 # https://github.com/hadolint/hadolint
 
 # Ignore specific rules
+---
 ignored:
   - DL3008 # Pin versions in apt-get install (Debian/Ubuntu)
   - DL3015 # Additional packages by --no-install-recommends (sometimes we need them)

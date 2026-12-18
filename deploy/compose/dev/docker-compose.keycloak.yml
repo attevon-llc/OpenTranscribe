@@ -13,6 +13,7 @@
 # Neither service declares a container_name, so the compose project namespaces
 # them automatically; containers reach them by SERVICE name (keycloak, step-ca).
 
+---
 services:
   keycloak:
     # Built locally so Quarkus augmentation happens ONCE at image-build time instead of on

@@ -53,6 +53,7 @@
 # is completely unaffected. NOT verified to make this specific model fit a 12 GB card;
 # untested by issue #608 because the flag did not exist yet. Confirm it actually fits
 # before relying on it, or use a smaller model via LLM_TEST_MODEL.
+---
 services:
   # LLMService._resolve_pinned_target's SSRF guard refuses a private-network base_url
   # unless LLM_ALLOW_PRIVATE_ENDPOINTS=true (default false — correct for a real

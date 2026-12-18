@@ -83,6 +83,7 @@
 # convention as scripts/test/run-mutation-tests.sh's exit 4 and run-integration-
 # tests.sh's "⊘ NOT MEASURED — proves nothing, not counted as a pass".)
 
+---
 version: 2
 
 # Repo paths whose change CANNOT invalidate a stage's evidence. Every CLAUDE.md and everything under

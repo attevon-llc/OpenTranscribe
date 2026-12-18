@@ -1,3 +1,4 @@
+---
 name: Engine
 
 # The Rust gates of the engine workspace (engine/): fmt, clippy, test, doc, deny, shear, kernels,
@@ -18,7 +19,7 @@ name: Engine
 # here builds against crates.io. Anything that needs a patched API is exercised in local and wave
 # runs only; this workflow does not pretend otherwise.
 
-on:
+"on":
   workflow_dispatch:
   pull_request:
     branches: [master, main, develop, "release/**"]

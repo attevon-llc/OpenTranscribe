@@ -54,7 +54,7 @@ no kernel spills on either toolchain).
 | `engine/crates/ot-ptx-sm75`, `-sm80`, `-sm120` | Generated tier crates carrying `ptx/<area>.<tier>.ptx` and `<area>.<tier>.sm_XY.cubin` |
 | `engine/crates/ot-engine-gpu/src/embedded.rs` | Generated embed module: which artifacts each `kernels-*` feature embeds |
 | `engine/xtask/src/kernels/` | `cargo xtask kernels build \| build-cubins \| embeds \| check` |
-| `engine/docker/Dockerfile.kernel-builder` | The pinned builder image |
+| `engine/Dockerfile.kernel-builder` | The pinned builder image |
 
 An **area** is one PTX module. Each area ships an `sm75` baseline variant (Turing and newer)
 and may add `sm80` or `sm120` variants when a measurement shows a win. Every variant gets cubins
@@ -94,7 +94,7 @@ repository root:
 
 ```bash
 # 1. The builder image (once per pin change; the probe build warms cuda-oxide's backend).
-docker build -f engine/docker/Dockerfile.kernel-builder -t ot-kernel-builder:32b93c1 engine/docker
+docker build -f engine/Dockerfile.kernel-builder -t ot-kernel-builder:32b93c1 engine
 
 # 2. The one step with network: fetch the crates (again after any Cargo.lock change).
 scripts/engine/kernel-builder.sh fetch
@@ -138,7 +138,7 @@ hook (`scripts/engine/engine-cargo-hook.sh kernels`):
   features on before anything is built, and loading the area fails with a typed error.
 - **The feature gate:** while any area of a project is `source-only`, no default build of a
   workspace crate, no dependency declaration and no `ENGINE_FEATURES` default of
-  `engine/docker/Dockerfile` may turn that project's `kernels*` features on.
+  `engine/Dockerfile.prod` may turn that project's `kernels*` features on.
 
 ## Adding an area
 

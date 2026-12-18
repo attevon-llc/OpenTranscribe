@@ -26743,7 +26743,7 @@
  "tests/unit/test_telemetry_disabled.py::test_entry_point_imports_privacy_env_first[app/main.py]": 0.011,
  "tests/unit/test_telemetry_disabled.py::test_every_do_not_track_reader_has_its_own_switch": 2.634,
  "tests/unit/test_telemetry_disabled.py::test_no_overlay_reenables_telemetry": 0.007,
- "tests/unit/test_telemetry_disabled.py::test_npm_update_notifier_off_in_build_stages[docs-site/Dockerfile]": 0.007,
+ "tests/unit/test_telemetry_disabled.py::test_npm_update_notifier_off_in_build_stages[docs-site/Dockerfile.prod]": 0.007,
  "tests/unit/test_telemetry_disabled.py::test_npm_update_notifier_off_in_build_stages[frontend/Dockerfile.dev]": 0.005,
  "tests/unit/test_telemetry_disabled.py::test_npm_update_notifier_off_in_build_stages[frontend/Dockerfile.prod]": 0.006,
  "tests/unit/test_telemetry_disabled.py::test_privacy_env_respects_operator_choice": 0.04,

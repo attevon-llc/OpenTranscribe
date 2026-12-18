@@ -101,7 +101,7 @@ echo "RC=$?"
         "frontend/Dockerfile.prod",
         "docs-site",
         "backend/Dockerfile.prod",
-        "engine/docker/Dockerfile",
+        "engine/Dockerfile.prod",
     ],
 )
 def test_prod_builds_run_all_four_and_any_failure_fails_the_function(failing, tmp_path):
@@ -119,7 +119,7 @@ def test_prod_builds_all_succeed(tmp_path):
     assert "RC=0" in proc.stdout, proc.stdout + proc.stderr
     built = calls.read_text().splitlines()
     assert len(built) == 4
-    assert any("engine/docker/Dockerfile" in b and "opentranscribe-engine:" in b for b in built)
+    assert any("engine/Dockerfile.prod" in b and "opentranscribe-engine:" in b for b in built)
 
 
 @pytest.mark.unit

@@ -106,7 +106,7 @@ build_backend_lite() {
 # leg/index scheme as the backend. The build arguments (patched-crate contexts,
 # ENGINE_TARGET_CACHE_ID, ENGINE_BUILD_JOBS, the component's cargo features and Dockerfile stage)
 # come from scripts/engine/engine-image-build.sh --component, so a published engine is built the way a
-# local one is. The build context is the repository root (engine/docker/Dockerfile copies from it).
+# local one is. The build context is the repository root (engine/Dockerfile.prod copies from it).
 build_engine() {
     local component="${1:-engine}"
     local repo
@@ -120,7 +120,7 @@ build_engine() {
     local arch leg_tag
     while IFS= read -r arch; do
         [ -n "${arch}" ] || continue
-        leg_tag="$(build_one_leg "${component}" "${repo}" "." "engine/docker/Dockerfile" "${arch}" "${engine_build_args[@]}")" || return 1
+        leg_tag="$(build_one_leg "${component}" "${repo}" "." "engine/Dockerfile.prod" "${arch}" "${engine_build_args[@]}")" || return 1
         legs+=("${leg_tag}")
     done < <(build_platform_list "${component}")
 
@@ -172,7 +172,7 @@ build_docs() {
 
     cd docs-site || return 1
 
-    # OT_VERSION drives the homepage version badge. docs-site/Dockerfile has
+    # OT_VERSION drives the homepage version badge. docs-site/Dockerfile.prod has
     # declared this ARG all along and this script never passed it, so every
     # published opentranscribe-docs image rendered an empty badge — the badge only
     # ever worked for local `opentr.sh` builds, which do pass it.

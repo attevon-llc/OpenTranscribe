@@ -82,7 +82,7 @@ risk and dependencies.
 | Password show/hide toggles with `tabindex="-1"` (`frontend/src/components/settings/UserProfileSettings.svelte:234,254,277`) | release-fix batch |
 | Transcript-import error reason codes (today one fixed sentence, `backend/app/services/transcript_import/submit.py:75,78`) | release-fix batch |
 | Release `85-smoke` capability probe for the engine. Note: the probe still runs `import torch` (`scripts/release/85-smoke.sh:132`) and no backend requirements file pins torch any more, so the backend/lite capability check must change too | release-fix batch |
-| Release `40-build` baked-version check for the engine (`engine/docker/Dockerfile` bakes no `APP_VERSION`) | release-fix batch |
+| Release `40-build` baked-version check for the engine (`engine/Dockerfile.prod` bakes no `APP_VERSION`) | release-fix batch |
 | Live-session archive: true WAV header at assembly (supersedes re-uploading the header part), segmented archive, store hygiene | the live archive design notes |
 
 ### 2.3 Planned
@@ -102,7 +102,7 @@ risk and dependencies.
 | FU-11 | Live diarization consolidation and `speaker_relabel` (conditional) | Label stability in long sessions | Designed, not built (the live transcription prior-art notes) | M–L | M |
 | FU-12 | Live AIMD control loop over batch sizes (conditional) | Live p95 under batch load | Static cap only (`engine/crates/ot-engine-gpu/src/sched.rs`) | M | M |
 | FU-13 | Device-resident voiceprint index (conditional) | Live speaker ID at large profile counts | Host index only (prior-art plan §2.6) | M–L | M |
-| FU-14 | Engine image legs: `cpu` (amd64 + arm64), CUDA `rtx40` (sm_89), `rtx50`, `sm90`, `sm75` | Lite and arm64 hosts have no engine image (#1231, #713); the CUDA image targets sm_86 only | `scripts/docker-build-push.sh list-platforms`: engine `cuda linux/amd64`; `engine/docker/Dockerfile:93` | L | H |
+| FU-14 | Engine image legs: `cpu` (amd64 + arm64), CUDA `rtx40` (sm_89), `rtx50`, `sm90`, `sm75` | Lite and arm64 hosts have no engine image (#1231, #713); the CUDA image targets sm_86 only | `scripts/docker-build-push.sh list-platforms`: engine `cuda linux/amd64`; `engine/Dockerfile.prod:93` | L | H |
 | FU-15 | Engine erasure evidence: read-only `Holdings` RPC; Forget counts in the erasure receipt | Forget's counts are discarded (`backend/app/services/file_cleanup_service.py:413`); no test can show the engine holds nothing after a purge | `engine/proto/ot_engine/v1/engine.proto:77-79,776-790`; `backend/tests/integration/test_deletion_residue_live.py` checks no engine state | M | L |
 | FU-16 | Small backend/engine fixes: retry and recover paths release the pooled DB session before dispatch; k-NN stats in the load report (#1385); `content.export` audit carries `include_summary`; `openai.upload_dir` derives from `scratch.spool_dir` | Pool exhaustion seen in the release tests; last #1385 item; audit completeness; config that breaks when the spool moves | `backend/app/services/task_recovery_retry.py` and recover sweeps; no `_plugins/_knn/stats` reader; `engine/config/defaults.toml:485` | S–M | L |
 | FU-17 | Multiple engines: registry, dispatcher, drain, fleet metrics; one engine per card | Multi-GPU hosts use one card; `--gpu-scale` still scales Python workers that touch no GPU | `backend/app/engine_client/location.py` single `OT_ENGINE_URL` | L | H |

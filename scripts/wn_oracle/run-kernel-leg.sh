@@ -16,7 +16,7 @@
 #   -h, --help
 #
 # Environment: WN_KERNEL_BUILDER_IMAGE (default ot-kernel-builder:32b93c1, built from
-# engine/docker/Dockerfile.kernel-builder), CARGO_TARGET_DIR, OT_FORBIDDEN_GPUS (default 0).
+# engine/Dockerfile.kernel-builder), CARGO_TARGET_DIR, OT_FORBIDDEN_GPUS (default 0).
 # Steps (WN plan 3.4): 1. kernels build + check in the builder image through
 # scripts/engine/kernel-builder.sh (no GPU, no network after its fetch);
 # 2. `ot-whisper-bench kernels --all`; 3. `ot-whisper-bench stages` per model.

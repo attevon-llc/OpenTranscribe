@@ -17,7 +17,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "scripts" / "engine" / "engine-image-build.sh"
-DOCKERFILE = REPO_ROOT / "engine" / "docker" / "Dockerfile"
+DOCKERFILE = REPO_ROOT / "engine" / "Dockerfile.prod"
 
 
 def _git(repo: Path, *args: str) -> str:

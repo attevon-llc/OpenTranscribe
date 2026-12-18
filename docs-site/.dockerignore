@@ -1,4 +1,4 @@
-# Build context exclusions for docs-site/Dockerfile.
+# Build context exclusions for docs-site/Dockerfile.prod.
 #
 # ⚠️ node_modules IS A CORRECTNESS EXCLUSION HERE, NOT JUST A SIZE ONE.
 #

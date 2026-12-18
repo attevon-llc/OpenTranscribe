@@ -127,7 +127,7 @@ build time.
   Python bindings and developer tools of scriptrs) lists them as `outside_package`; `vendor`
   skips the changes under them, and a patch that touches a path the package lacks and the ledger
   does not name still fails the vendor.
-- **The image** (`engine/docker/Dockerfile`) does exactly that in its build stage, so a plain
+- **The image** (`engine/Dockerfile.prod`) does exactly that in its build stage, so a plain
   `docker build`, `scripts/engine/engine-image-build.sh` and compose's `build:` (`./opentr.sh start dev
   --with-engine`) all build the patched crates reproducibly. A patched build runs `--offline`
   instead of `--locked` (a path patch drops the crate's registry source from `Cargo.lock`) and

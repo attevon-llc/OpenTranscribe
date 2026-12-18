@@ -392,7 +392,7 @@ caveat: `src/components/ui/CLAUDE.md`.
 
 ## Image build rules (v0.7.0 build-efficiency)
 
-`Dockerfile.dev`/`Dockerfile.prod`/`docs-site/Dockerfile`: `npm ci` runs under an npm cache mount
+`Dockerfile.dev`/`Dockerfile.prod`/`docs-site/Dockerfile.prod`: `npm ci` runs under an npm cache mount
 (dev: `/home/node/.npm` uid 1000 because dev installs as `USER node`, then returns to `USER root` for
 the entrypoint, so the image's `node_modules` is already uid 1000 and a fresh volume needs no
 `chown -R`; prod/docs: `/root/.npm`). nginx html is owned via `COPY --chown`, never a later

@@ -807,8 +807,8 @@ if engine_run push engine; then
 else
     bad "docker-build-push.sh engine failed: $(tail -3 "$TMP_ROOT/run.out")"
 fi
-if grep -qE 'buildx build --platform linux/amd64 --file engine/docker/Dockerfile .*--build-arg ENGINE_TARGET_CACHE_ID=.* --tag davidamacey/opentranscribe-engine:dev-abc1234-cuda-amd64 .*--push \.$' "$TMP_ROOT/docker.log"; then
-    ok "the engine leg is built from engine/docker/Dockerfile with its cache id, tagged -cuda-amd64, and pushed"
+if grep -qE 'buildx build --platform linux/amd64 --file engine/Dockerfile.prod .*--build-arg ENGINE_TARGET_CACHE_ID=.* --tag davidamacey/opentranscribe-engine:dev-abc1234-cuda-amd64 .*--push \.$' "$TMP_ROOT/docker.log"; then
+    ok "the engine leg is built from engine/Dockerfile.prod with its cache id, tagged -cuda-amd64, and pushed"
 else
     bad "no engine leg build with the expected arguments: $(grep 'buildx build' "$TMP_ROOT/docker.log")"
 fi

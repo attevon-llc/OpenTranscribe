@@ -106,7 +106,7 @@ See [SECURITY-ADVISORY.md](./SECURITY-ADVISORY.md) for detailed risk assessments
 
 ### Hadolint
 - **Purpose**: Dockerfile linter
-- **Scope**: The component's Dockerfile (`Dockerfile.prod`, `Dockerfile.lite`, `docs-site/Dockerfile`)
+- **Scope**: The component's Dockerfile (`Dockerfile.prod`, `Dockerfile.lite`, `docs-site/Dockerfile.prod`)
 
 ### Dockle
 - **Purpose**: Docker best practices and security linter

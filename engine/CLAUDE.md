@@ -61,7 +61,7 @@ that is committed.
 1. Edit the kernel source and, for a new area, `engine/kernels/manifest.toml`.
 2. `cargo xtask kernels embeds` regenerates the embed modules.
 3. `cargo xtask kernels build` runs only in the pinned builder image
-   (`engine/docker/Dockerfile.kernel-builder`); it writes the artefacts and flips the area to
+   (`engine/Dockerfile.kernel-builder`); it writes the artefacts and flips the area to
    `built`. `build-cubins` rebuilds cubins from the committed PTX as the byte-for-byte proof.
 4. `cargo xtask kernels check` (no GPU) must pass: hashes, entry points, embeds, and that no
    image turns on the kernels of an area still `source-only`.

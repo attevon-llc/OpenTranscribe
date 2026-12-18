@@ -1,5 +1,4 @@
 README-OFFLINE.md	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
 TELEMETRY.md	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
 database	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
-docker	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty
 tools	1	a root entry that D1 moves or deletes in phase 2 (ROOT-2, ROOT-3); the baseline ends empty

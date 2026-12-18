@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the engine image (engine/docker/Dockerfile). Patched upstream crates are built from the
+# Build the engine image (engine/Dockerfile.prod). Patched upstream crates are built from the
 # crates.io package plus the patch files committed under engine/upstream/patches/ (applied inside
 # the build by `cargo xtask upstream vendor`), so by default no host path is involved.
 #
@@ -124,7 +124,7 @@ if ((print_args)); then
     printf '%s\n' "${cmd[@]}"
     exit 0
 fi
-cmd=(docker buildx build -f engine/docker/Dockerfile --tag "$tag" --load "${cmd[@]}" "${extra[@]}" .)
+cmd=(docker buildx build -f engine/Dockerfile.prod --tag "$tag" --load "${cmd[@]}" "${extra[@]}" .)
 
 if ((dry_run)); then
     printf '%s ' "${cmd[@]}"

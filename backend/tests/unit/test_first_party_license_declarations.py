@@ -12,7 +12,7 @@ one fails here.
 first-party components"). The manifests alone could never satisfy that, and the reasons were
 measured against syft 1.33.0, not assumed:
 
-* The final `nginx:*-alpine` stages of `frontend/Dockerfile.prod` and `docs-site/Dockerfile`
+* The final `nginx:*-alpine` stages of `frontend/Dockerfile.prod` and `docs-site/Dockerfile.prod`
   contain **zero** `package.json` files — `find / -name package.json` inside the published
   `davidamacey/opentranscribe-frontend:v0.5.0` and `-docs:v0.5.0` images returns count 0. Only
   the built static output and `nginx.conf` are copied in.
@@ -35,7 +35,7 @@ of `LICENSE` and the tests assert every declaration is a **current** SPDX identi
 family and that they all agree. That is what caught the real drift this half of the issue
 found: four Dockerfiles declared the **deprecated** bare `AGPL-3.0` (withdrawn from the SPDX
 list in favour of the `-only`/`-or-later` pair) while the manifests declared `AGPL-3.0-only`,
-and `docs-site/Dockerfile` declared nothing at all.
+and `docs-site/Dockerfile.prod` declared nothing at all.
 """
 
 from __future__ import annotations

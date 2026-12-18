@@ -50,11 +50,11 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 DEBIAN_IMAGES = [
     Path("backend/Dockerfile.prod"),
     Path("backend/Dockerfile.lite"),
-    Path("engine/docker/Dockerfile"),
+    Path("engine/Dockerfile.prod"),
 ]
 ALPINE_IMAGES = [
     Path("frontend/Dockerfile.prod"),
-    Path("docs-site/Dockerfile"),
+    Path("docs-site/Dockerfile.prod"),
 ]
 
 _APT_UPGRADE = re.compile(r"apt-get\s+upgrade\s+-y")

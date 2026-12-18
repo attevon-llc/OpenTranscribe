@@ -103,7 +103,7 @@ LABEL org.opencontainers.image.title="OpenTranscribe Frontend" \
 # chown step below so the final USER nginx directive at the bottom of the
 # file is the only identity switch.
 #
-# curl is removed for the same reason it is removed from docs-site/Dockerfile:
+# curl is removed for the same reason it is removed from docs-site/Dockerfile.prod:
 # it accounts for 8 CRITICAL and most of the HIGH findings, Alpine ships no fixed
 # version, and nothing here uses it — nginx depends only on libc/libcrypto/
 # libpcre2/libssl/libz, and the HEALTHCHECK below uses busybox wget. An

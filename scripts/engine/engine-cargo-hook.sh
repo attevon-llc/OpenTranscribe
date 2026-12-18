@@ -33,7 +33,7 @@
 # (`topk_gpu`, `real_device`, `native_registry_gpu`) stay env-gated or `#[ignore]`d and pass or
 # skip without a card.
 #
-# The legs are the sets the images build (engine/docker/Dockerfile ENGINE_FEATURES, expanded
+# The legs are the sets the images build (engine/Dockerfile.prod ENGINE_FEATURES, expanded
 # through ot-engine-server/Cargo.toml's `cuda-rtx30`, `cuda` and `cpu`) with `kernels` added where
 # an image carries CUDA, minus `parakeet`: scriptrs needs the U1 patch (`cargo xtask upstream
 # vendor`), which a gate run does not apply. Update a leg when those feature lists change.

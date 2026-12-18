@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 # The engine image: the `ot-engine` binary, FFmpeg's shared libraries for the decoder child,
 # and nothing else. Build from the REPOSITORY ROOT (the context carries backend/docker/ffmpeg.sh
-# and engine/; engine/docker/Dockerfile.dockerignore keeps everything else out):
+# and engine/; engine/Dockerfile.prod.dockerignore keeps everything else out):
 #
-#   docker build -f engine/docker/Dockerfile -t opentranscribe-engine:dev .
-#   docker build -f engine/docker/Dockerfile --target runtime-cpu --build-arg ENGINE_FEATURES=cpu .   # CPU image
+#   docker build -f engine/Dockerfile.prod -t opentranscribe-engine:dev .
+#   docker build -f engine/Dockerfile.prod --target runtime-cpu --build-arg ENGINE_FEATURES=cpu .   # CPU image
 #
 # The default features build the driver-only CUDA backend (speakrs `cuda-rtx30`, exact sm_86
 # cubins) beside the CPU one: no CUDA toolkit or cuDNN is installed in any stage, only the one

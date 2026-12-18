@@ -227,7 +227,7 @@ Docker takes the clone as a build context: the branch must be checked out and cl
 1. **How CI and other machines get the patched code.** **Decided: local repos + build contexts,
    2026-12-05; the image changed to the committed patch files, 2026-12-06.** The engine image
    applies the patch files in `patches/` to the crates.io package itself (`cargo xtask upstream
-   vendor`, in `engine/docker/Dockerfile`), so `docker build`, `scripts/engine/engine-image-build.sh` and
+   vendor`, in `engine/Dockerfile.prod`), so `docker build`, `scripts/engine/engine-image-build.sh` and
    compose build it on any machine with no host path. A local clone of the crate
    is only for developing a patch: `ENGINE_PATCH_<CRATE>=<clone>` passes it as a named build
    context instead, and the image label records its branch and commit. No fork is published and

@@ -51,7 +51,7 @@ if [[ ! -x "$ffmpeg" ]]; then
     }
     mkdir -p "$root"
     work="$(mktemp -d "$root/.build.XXXXXX")"
-    build=(docker build -f "$repo/engine/docker/Dockerfile" --target ffmpeg-test-export
+    build=(docker build -f "$repo/engine/Dockerfile.prod" --target ffmpeg-test-export
         --output "type=local,dest=$work")
     [[ -z "${FFMPEG_MAKE_JOBS:-}" ]] || build+=(--build-arg "FFMPEG_MAKE_JOBS=$FFMPEG_MAKE_JOBS")
     echo "engine-test-ffmpeg: building into $dest" >&2

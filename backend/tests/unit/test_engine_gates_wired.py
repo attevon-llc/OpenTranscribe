@@ -21,7 +21,7 @@ CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
 HOOK_SCRIPT = REPO_ROOT / "scripts" / "engine" / "engine-cargo-hook.sh"
 ENGINE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "engine.yml"
 PRECOMMIT_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "pre-commit.yml"
-DOCKERFILE = ENGINE / "docker" / "Dockerfile"
+DOCKERFILE = ENGINE / "Dockerfile.prod"
 SPIKES_TOOLCHAIN = REPO_ROOT / "tools" / "engine-spikes" / "rust-toolchain.toml"
 
 #: hook id -> (gate arm of the script, stage it runs at)

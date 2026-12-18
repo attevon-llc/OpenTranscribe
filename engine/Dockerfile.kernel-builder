@@ -14,7 +14,7 @@
 # checkout as your own user, fetches the crates once with network, and runs every build and
 # check with `--network none` and `cargo --offline --locked`:
 #
-#   docker build -f engine/docker/Dockerfile.kernel-builder -t ot-kernel-builder:32b93c1 engine/docker
+#   docker build -f engine/Dockerfile.kernel-builder -t ot-kernel-builder:32b93c1 engine
 #   scripts/engine/kernel-builder.sh fetch
 #   scripts/engine/kernel-builder.sh build
 #

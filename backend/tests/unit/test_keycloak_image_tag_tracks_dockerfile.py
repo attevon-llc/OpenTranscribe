@@ -3,7 +3,7 @@
 ``deploy/compose/dev/docker-compose.keycloak.yml`` declares both ``build:`` and ``image:``. That combination means
 "build only if this tag is absent locally" — compose never looks at the Dockerfile to decide.
 Tagged with the upstream version alone (``opentranscribe-keycloak-test:26.7.3``), an edit to
-``docker/keycloak/Dockerfile`` was therefore never rebuilt on any machine that had once built
+``deploy/compose/dev/keycloak/Dockerfile`` was therefore never rebuilt on any machine that had once built
 the image; the stale one just kept starting.
 
 That is worse here than ordinary staleness, because the container starts with
@@ -34,7 +34,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE = REPO_ROOT / "deploy/compose/dev/docker-compose.keycloak.yml"
-CONTEXT = REPO_ROOT / "docker" / "keycloak"
+CONTEXT = REPO_ROOT / "deploy/compose/dev/keycloak"
 
 #: How many hex characters of the digest the tag carries. 8 is 4 bytes: collisions are a
 #: birthday problem over the handful of revisions this file ever has, not over a keyspace.
@@ -42,7 +42,7 @@ _DIGEST_CHARS = 8
 
 pytestmark = pytest.mark.skipif(
     not COMPOSE.is_file() or not CONTEXT.is_dir(),
-    reason="deploy/compose/dev/docker-compose.keycloak.yml / docker/keycloak not present in this checkout",
+    reason="deploy/compose/dev/docker-compose.keycloak.yml / deploy/compose/dev/keycloak not present in this checkout",
 )
 
 
@@ -90,7 +90,7 @@ def test_the_image_tag_carries_the_build_contexts_digest():
     tag = _keycloak_image_ref().split(":", 1)[1]
     expected = _context_digest(CONTEXT)
     assert tag.endswith(f"-{expected}"), (
-        f"the Keycloak test image is tagged {tag!r}, but docker/keycloak/ now hashes to "
+        f"the Keycloak test image is tagged {tag!r}, but deploy/compose/dev/keycloak/ now hashes to "
         f"{expected!r}. Compose builds only when the tag is ABSENT locally, so as written an "
         "edited Dockerfile is never rebuilt — and with `start --optimized` a stale image "
         "does not degrade, it refuses to boot, as an unexplained `up --wait` timeout.\n"
@@ -102,9 +102,11 @@ def test_the_image_tag_carries_the_build_contexts_digest():
 def test_the_image_tag_still_names_the_pinned_upstream_version():
     """The digest must not cost us the readable pin (issue #492)."""
     versions = _dockerfile_from_versions()
-    assert versions, "docker/keycloak/Dockerfile has no `FROM quay.io/keycloak/keycloak:<v>`"
+    assert versions, (
+        "deploy/compose/dev/keycloak/Dockerfile has no `FROM quay.io/keycloak/keycloak:<v>`"
+    )
     assert "latest" not in versions, (
-        "docker/keycloak/Dockerfile is back on a floating tag — the gate's auth phase would "
+        "deploy/compose/dev/keycloak/Dockerfile is back on a floating tag — the gate's auth phase would "
         "run against whatever Keycloak shipped that morning (issue #492)"
     )
     assert len(versions) == 1, (

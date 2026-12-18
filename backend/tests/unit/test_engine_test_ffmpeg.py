@@ -24,7 +24,7 @@ pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[3]
 FFMPEG_SH = ROOT / "backend" / "docker" / "ffmpeg.sh"
-DOCKERFILE = ROOT / "engine" / "docker" / "Dockerfile"
+DOCKERFILE = ROOT / "engine" / "Dockerfile.prod"
 HOOK = ROOT / "scripts" / "engine" / "engine-cargo-hook.sh"
 ENGINE_WORKFLOW = ROOT / ".github" / "workflows" / "engine.yml"
 TEST_SOURCES = tuple(sorted((ROOT / "engine" / "crates").glob("*/tests/**/*.rs")))

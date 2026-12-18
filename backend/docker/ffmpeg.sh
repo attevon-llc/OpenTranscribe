@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build, install and check the FFmpeg the engine image and every backend image ship
-# (engine/docker/Dockerfile, backend/Dockerfile.prod and .lite all call this; it is the
+# (engine/Dockerfile.prod, backend/Dockerfile.prod and .lite all call this; it is the
 # only place the version, checksums, configure flags and component lists live).
 #
 # Why from source: Debian's ffmpeg carries CVEs Debian will not fix, and its dependency chain

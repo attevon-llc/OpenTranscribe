@@ -1,7 +1,7 @@
 # =============================================================================
 # OpenTranscribe Backend - Production Dockerfile
 # Multi-stage build optimized for security with non-root user
-# No CUDA and no Python ML runtime: the engine image (engine/docker/Dockerfile) owns every
+# No CUDA and no Python ML runtime: the engine image (engine/Dockerfile.prod) owns every
 # model and the GPU, so this one image serves GPU and CPU hosts alike (v0.8.0, plan RF-X).
 # =============================================================================
 

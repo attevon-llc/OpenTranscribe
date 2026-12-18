@@ -18,7 +18,7 @@
 # https://doc.rust-lang.org/cargo/reference/config.html (net.offline).
 #
 # Environment:
-#   KERNEL_BUILDER_IMAGE   default ot-kernel-builder:32b93c1 (engine/docker/Dockerfile.kernel-builder)
+#   KERNEL_BUILDER_IMAGE   default ot-kernel-builder:32b93c1 (engine/Dockerfile.kernel-builder)
 #   KERNEL_BUILDER_CARGO   the fetched cache, default <checkout>/.claude/tmp/kernel-builder-cargo
 #   KERNEL_BUILDER_TARGET  CARGO_TARGET_DIR inside the container, default
 #                          /src/.claude/tmp/cargo-target/kernel-builder (/src is the checkout)

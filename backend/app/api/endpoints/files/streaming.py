@@ -1,3 +1,5 @@
+"""Thumbnail streaming responses and file-existence checks."""
+
 import hashlib
 import io
 import logging
@@ -17,8 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def validate_file_exists(db_file: MediaFile) -> None:
-    """
-    Validate that a file exists and has storage path.
+    """Validate that a file exists and has storage path.
 
     Args:
         db_file: MediaFile object
@@ -34,8 +35,7 @@ def validate_file_exists(db_file: MediaFile) -> None:
 
 
 def get_thumbnail_streaming_response(db_file: MediaFile) -> StreamingResponse:
-    """
-    Get streaming response for a thumbnail image.
+    """Get streaming response for a thumbnail image.
 
     Supports both WebP and JPEG thumbnails with ETag-based caching.
 

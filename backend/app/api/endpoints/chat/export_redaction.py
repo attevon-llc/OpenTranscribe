@@ -56,6 +56,8 @@ def resolve_export_policy(
         organization_id: The requester's active tenant scope (``ctx.org_id``),
             threaded into ``resolve_effective_config`` so a registered per-org
             redaction floor (issue #982/#987) is actually consulted (#988).
+        db: Database session.
+        user_id: Internal id of the requesting user.
 
     Raises:
         HTTPException: 503 when the redaction policy cannot be resolved.

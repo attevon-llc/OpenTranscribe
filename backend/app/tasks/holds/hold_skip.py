@@ -39,8 +39,11 @@ def file_is_frozen(*, file_id: int | None = None, file_uuid: str | None = None) 
 
 
 def file_is_held(*, file_id: int | None = None, file_uuid: str | None = None) -> bool:
-    """Whether the file is held at all, whatever its status: for work that REPLACES content
-    (a manual re-run), which a hold refuses even while a run is in flight."""
+    """Whether the file is held at all, whatever its status.
+
+    For work that REPLACES content (a manual re-run), which a hold refuses even while a run
+    is in flight.
+    """
     with session_utils.session_scope() as db:
         resolved = _file_id(db, file_id, file_uuid)
         return resolved is not None and hold_state(db, resolved).held

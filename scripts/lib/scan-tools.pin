@@ -1,0 +1,25 @@
+# Pinned scanner releases used by scripts/security/security-scan.sh (read by scripts/lib/scan-tools.sh,
+# KEY=value, no quoting). A scan made by a tool that changed under it is not evidence, so each tool is
+# installed from one released version and its SHA-256 is checked before it is installed.
+#
+# trivy / grype / syft: the SHA-256 of the release archive, from the release's checksums.txt
+#   https://github.com/aquasecurity/trivy/releases  https://github.com/anchore/grype/releases
+#   https://github.com/anchore/syft/releases
+# hadolint: the SHA-256 of the release binary (the "digest" GitHub shows for the asset)
+#   https://github.com/hadolint/hadolint/releases
+# To bump: read the new checksums, edit this file, re-run `security-scan.sh install`. The test
+# backend/tests/unit/tooling/test_scan_tools_pinned.py fails on a missing or malformed entry.
+trivy_version=0.76.2
+trivy_sha256_linux_amd64=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+trivy_sha256_linux_arm64=ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
+grype_version=0.122.1
+grype_sha256_linux_amd64=f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
+grype_sha256_linux_arm64=819e5be3d9516432fedb7b6b56df7306c3a16607606dfc05826eefbb00e471da
+syft_version=1.57.2
+syft_sha256_linux_amd64=ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+syft_sha256_linux_arm64=8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6
+hadolint_version=2.16.1
+hadolint_sha256_linux_amd64=a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244
+hadolint_sha256_linux_arm64=1456de767eff1cdd566a4a2f73d600f98d9f7af7e010212de98b40a02e02802e
+# dockle runs as a container: the tag and the multi-arch index digest (docker buildx imagetools inspect).
+dockle_image=goodwithtech/dockle:v0.4.15@sha256:eade932f793742de0aa8755406c7677cd7696f8675b6180926f7eeffa7abe6b9

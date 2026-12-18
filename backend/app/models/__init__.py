@@ -1,5 +1,4 @@
-"""
-SQLAlchemy ORM models for OpenTranscribe.
+"""SQLAlchemy ORM models for OpenTranscribe.
 
 This package contains database models for all entities in the system.
 """

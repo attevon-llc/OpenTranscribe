@@ -67,17 +67,17 @@ _POST_LOGIN_REDIRECT = "/"
 
 
 def _sanitize_relay_state(relay_state: str | None) -> str:
-    """Reduce an IdP-supplied ``RelayState`` to a safe same-origin redirect path.
+    r"""Reduce an IdP-supplied ``RelayState`` to a safe same-origin redirect path.
 
     RelayState is IdP-controlled input, echoed back to us at the end of the ACS
     round trip. A bare ``.startswith("/")`` check is NOT enough: ``"//evil.com"``
-    and ``"/\\evil.com"`` both start with ``"/"`` yet a browser resolves either as
+    and ``"/\evil.com"`` both start with ``"/"`` yet a browser resolves either as
     a protocol-relative / scheme-relative *absolute* URL (RFC 3986, and the
     backslash-as-slash normalization every major browser applies per the WHATWG
     URL spec) — so passing either straight into ``RedirectResponse`` carries the
     browser off-site immediately AFTER the auth cookies are set, i.e. an
     authenticated open redirect. Require an honest same-origin path: it must
-    start with a single ``/``, not the ``//`` or ``/\\`` spellings that resolve
+    start with a single ``/``, not the ``//`` or ``/\`` spellings that resolve
     to a host, and ``urlparse`` must find no scheme and no netloc.
 
     Args:

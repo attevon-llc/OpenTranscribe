@@ -63,6 +63,7 @@ def regenerate_rename_digests(
     here rather than reimplemented, per this repo's one-implementation rule.
 
     Args:
+        self: The bound Celery task instance.
         file_uuids: Media file UUIDs whose renamed speaker(s) invalidated the
             file's digest. This task IS the batching unit
             ``_dispatch_digest_regeneration`` uses to bound a bulk rename or

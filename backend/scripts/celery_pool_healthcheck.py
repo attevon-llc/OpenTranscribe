@@ -267,6 +267,7 @@ def _classify_pool_progress(worker_name: str, processes: list, accepted: int) ->
 
 
 def main(argv: list[str]) -> int:
+    """Run the health check; return the exit code."""
     if len(argv) != 2:
         print("usage: celery_pool_healthcheck.py <worker-name>", file=sys.stderr)
         return 2

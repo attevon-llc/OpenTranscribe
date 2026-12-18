@@ -38,8 +38,7 @@ logger = logging.getLogger(__name__)
 @router.post("/pki/authenticate", response_model=Token)
 @limiter.limit(get_auth_rate_limit())
 def pki_login(request: Request, response: Response, db: Session = Depends(get_db)) -> Any:
-    """
-    Authenticate via X.509 client certificate.
+    """Authenticate via X.509 client certificate.
 
     The reverse proxy (Nginx) must be configured to pass the client
     certificate information via headers (X-Client-Cert or X-Client-Cert-DN).
@@ -51,6 +50,7 @@ def pki_login(request: Request, response: Response, db: Session = Depends(get_db
     Args:
         request: FastAPI request object (required by the rate limiter)
         db: Database session
+        response: The outgoing response, for headers and cookies.
 
     Returns:
         JSONResponse with access/refresh tokens, plus httpOnly auth cookies

@@ -65,7 +65,7 @@ UNKNOWN_TIMESTAMP = datetime(1970, 1, 1, tzinfo=UTC)
 
 
 def _group_in_scope(group: UserGroup, ctx: RequestContext) -> bool:
-    """Is this group in the caller's ACTIVE tenant scope? (v388)
+    """Is this group in the caller's ACTIVE tenant scope? (v388).
 
     Mirrors ``tenant_scope.context_scope_criterion``: in org context only that org's groups, in
     personal scope only unstamped ones. Expressed as a predicate rather than a query filter
@@ -91,7 +91,7 @@ def _get_group_in_scope(db: Session, group_uuid: str, ctx: RequestContext) -> Us
 
 
 def _same_tenant(db: Session, user_id: int, ctx: RequestContext) -> bool:
-    """Is ``user_id`` in the caller's active tenant? (v388)
+    """Is ``user_id`` in the caller's active tenant? (v388).
 
     The check ``add_member`` never had. Membership is read from
     ``organization_membership`` rather than from any token claim — the repo's rule that
@@ -269,18 +269,17 @@ def get_group(
     # Load members with user info
     members_db = list_members_with_users(db, group.id)
 
-    members = []
-    for m in members_db:
-        members.append(
-            GroupMember(
-                uuid=m.uuid,
-                user_uuid=m.user.uuid,
-                email=m.user.email,
-                full_name=m.user.full_name,
-                role=m.role,
-                joined_at=m.joined_at or UNKNOWN_TIMESTAMP,
-            )
+    members = [
+        GroupMember(
+            uuid=m.uuid,
+            user_uuid=m.user.uuid,
+            email=m.user.email,
+            full_name=m.user.full_name,
+            role=m.role,
+            joined_at=m.joined_at or UNKNOWN_TIMESTAMP,
         )
+        for m in members_db
+    ]
 
     member_count = len(members)
     owner_brief = UserBrief(

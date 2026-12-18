@@ -1,0 +1,35 @@
+{{- $hosts := dict
+  "POSTGRES_HOST" (include "opentranscribe.host" (dict "root" . "svc" "postgres"))
+  "POSTGRES_PORT" (include "opentranscribe.port" (dict "root" . "svc" "postgres"))
+  "MINIO_HOST" (include "opentranscribe.host" (dict "root" . "svc" "minio"))
+  "MINIO_PORT" (include "opentranscribe.port" (dict "root" . "svc" "minio"))
+  "REDIS_HOST" (include "opentranscribe.host" (dict "root" . "svc" "redis"))
+  "REDIS_PORT" (include "opentranscribe.port" (dict "root" . "svc" "redis"))
+  "OPENSEARCH_HOST" (include "opentranscribe.host" (dict "root" . "svc" "opensearch"))
+  "OPENSEARCH_PORT" (include "opentranscribe.port" (dict "root" . "svc" "opensearch")) -}}
+{{- /* Operator settings first (merge keeps the leftmost value), then the wiring the pods need. */ -}}
+{{- $defaults := dict
+  "OT_ENGINE_URL" "http://ot-engine:8710"
+  "OT_ENGINE_INTERNAL_SECRET_FILE" "/run/secrets/ot_engine_internal_secret"
+  "MODEL_BASE_DIR" "/app/models"
+  "TEMP_DIR" "/app/temp"
+  "HF_HUB_DISABLE_TELEMETRY" "1"
+  "DO_NOT_TRACK" "1"
+  "DENO_NO_UPDATE_CHECK" "1"
+  "TENANCY_MODE" "auto"
+  "RUN_MIGRATIONS_ON_STARTUP" "false"
+  "RATE_LIMIT_TRUSTED_PROXIES" "127.0.0.1/32,172.16.0.0/12"
+  "REDACTION_PII_USE_GLINER" "false"
+  "FLOWER_USER" "admin"
+  "FLOWER_URL_PREFIX" .Values.flower.urlPrefix -}}
+{{- $cm := merge (dict) $hosts .Values.env $defaults }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "config") | nindent 4 }}
+data:
+  {{- range $k, $v := $cm }}
+  {{ $k }}: {{ $v | toString | quote }}
+  {{- end }}

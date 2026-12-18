@@ -1,3 +1,5 @@
+"""The SQLAlchemy engine, session factory and declarative base."""
+
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine
@@ -63,11 +65,12 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 # Create base class for models (SQLAlchemy 2.0 typed declarative).
 # NO naming_convention: adding one would rename existing constraints = schema change.
 class Base(DeclarativeBase):
-    pass
+    """The declarative base every ORM model derives from."""
 
 
 # Dependency for database session
 def get_db() -> Iterator[Session]:
+    """Yield a database session and close it when the request ends."""
     db = SessionLocal()
     try:
         yield db

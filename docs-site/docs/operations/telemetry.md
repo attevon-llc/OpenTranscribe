@@ -147,7 +147,6 @@ Setting up a receiver project is covered in
 
 ## The source
 
-- [`TELEMETRY.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/TELEMETRY.md): the short root summary
 - `backend/app/services/system/telemetry.py`: the payload, the switches and the sender
 - `backend/app/tasks/system/telemetry.py`: the hourly check
 - `backend/app/api/endpoints/system/admin_telemetry.py`: the settings card's API

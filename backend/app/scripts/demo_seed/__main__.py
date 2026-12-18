@@ -41,8 +41,11 @@ from datetime import UTC
 from datetime import datetime
 from pathlib import Path
 
+from sqlalchemy.orm import Session
+
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.core.demo_info import DEMO_LICENSE_KEY
+from app.scripts.corpus_injection.model import InjectionRecord
 from app.scripts.demo_seed import processing
 from app.scripts.demo_seed.bundle import BundleError
 from app.scripts.demo_seed.bundle import SeedItem
@@ -50,13 +53,14 @@ from app.scripts.demo_seed.bundle import load_bundle
 from app.scripts.demo_seed.conversations import SeedConversation
 from app.scripts.demo_seed.conversations import load_conversations
 from app.scripts.demo_seed.neural_ready import wait_for_neural_search
+from app.services.transcript_import.model import MeetingDoc
 
 EXIT_OK = 0
 EXIT_FAILED = 1
 EXIT_USAGE = 2
 
 
-def _ensure_demo_user(db, email: str, password: str) -> int:
+def _ensure_demo_user(db: Session, email: str, password: str) -> int:
     from app.auth.roles import role_implies_superuser
     from app.core.role_names import ROLE_USER
     from app.core.security import get_password_hash
@@ -80,7 +84,7 @@ def _ensure_demo_user(db, email: str, password: str) -> int:
     return int(user.id)
 
 
-def _to_doc(item: SeedItem, bundle_version: str):
+def _to_doc(item: SeedItem, bundle_version: str) -> MeetingDoc:
     from app.services.transcript_import.model import TIMING_REAL
     from app.services.transcript_import.model import MeetingDoc
     from app.services.transcript_import.model import TimingInfo
@@ -112,7 +116,7 @@ def _to_doc(item: SeedItem, bundle_version: str):
     )
 
 
-def _name_speakers(db, media_file_id: int, names: dict[str, str]) -> None:
+def _name_speakers(db: Session, media_file_id: int, names: dict[str, str]) -> None:
     """Give the injected speakers the bundle's names, recorded as a person's.
 
     The bundle's curator typed these names, so they are ``human`` (a voiceprint purge or
@@ -186,7 +190,9 @@ def _seed_item(item: SeedItem, bundle_version: str, user_id: int) -> str:
     return file_uuid
 
 
-def _finish_item(item_id: str, record, user_id: int, storage_path: str, content_type: str) -> None:
+def _finish_item(
+    item_id: str, record: InjectionRecord, user_id: int, storage_path: str, content_type: str
+) -> None:
     """What a pipeline run records, a thumbnail, then the production indexing and redaction."""
     from app.db.base import SessionLocal
     from app.scripts.corpus_injection import injector
@@ -203,7 +209,7 @@ def _finish_item(item_id: str, record, user_id: int, storage_path: str, content_
 
 
 def _seed_conversations(
-    db, user_id: int, conversations: list[SeedConversation], uuid_by_item: dict[str, str]
+    db: Session, user_id: int, conversations: list[SeedConversation], uuid_by_item: dict[str, str]
 ) -> None:
     """Store each conversation as finished, with the citations pointing at the seeded files."""
     from datetime import timedelta
@@ -252,7 +258,7 @@ def _seed_conversations(
 
 
 def _file_into_collections(
-    db, user_id: int, items: list[SeedItem], uuid_by_item: dict[str, str]
+    db: Session, user_id: int, items: list[SeedItem], uuid_by_item: dict[str, str]
 ) -> None:
     """One personal collection per named bundle collection, owned by the demo user."""
     from app.models.collection import Collection
@@ -281,13 +287,13 @@ def _file_into_collections(
     db.flush()
 
 
-def _pending_redactions(db) -> int:
+def _pending_redactions(db: Session) -> int:
     from app.scripts.demo_seed.queries import count_pending_redactions
 
     return count_pending_redactions(db)
 
 
-def _seeded_file_count(db, user_id: int) -> int:
+def _seeded_file_count(db: Session, user_id: int) -> int:
     from app.scripts.demo_seed.queries import count_user_files
 
     return count_user_files(db, user_id)

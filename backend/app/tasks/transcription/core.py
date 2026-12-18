@@ -14,9 +14,9 @@ Where the rest of the pipeline lives: :mod:`context`, :mod:`user_settings`,
 from __future__ import annotations
 
 import logging
-import os
 import tempfile
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -228,7 +228,7 @@ def _transcribe_with_cloud_provider(
 
     with tempfile.TemporaryDirectory() as temp_dir:
         step_start = time.perf_counter()
-        local_audio_path = os.path.join(temp_dir, "audio.wav")
+        local_audio_path = str(Path(temp_dir) / "audio.wav")
         with benchmark_timing.stage(ctx.task_id, "gpu_audio_load"):
             download_temp_audio(ctx.file_uuid, local_audio_path)
         logger.info(

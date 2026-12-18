@@ -1,0 +1,39 @@
+{{- if .Values.docs.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-docs
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "docs") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "docs") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentranscribe.labels" (dict "root" . "component" "docs") | nindent 8 }}
+      {{- include "opentranscribe.podAnnotations" . | nindent 6 }}
+    spec:
+      {{- include "opentranscribe.podCommon" (dict "root" . "placement" true) | nindent 6 }}
+      securityContext:
+        {{- include "opentranscribe.podSecurity" (dict "user" 101 "group" 101 "fsGroup" 101) | nindent 8 }}
+      containers:
+        - name: docs
+          image: {{ include "opentranscribe.image" (dict "root" . "repo" .Values.image.docs) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: NODE_ENV
+              value: production
+          {{- include "opentranscribe.probes" (dict "start" 15 "period" 30 "timeout" 5 "retries" 3 "handler" (dict "httpGet" (dict "path" "/docs/" "port" "http"))) | nindent 10 }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          {{- with index .Values.resources "docs" }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

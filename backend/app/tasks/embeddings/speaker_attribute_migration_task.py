@@ -1,5 +1,4 @@
-"""
-Celery tasks for bulk speaker attribute detection migration.
+"""Celery tasks for bulk speaker attribute detection migration.
 
 Orchestrator dispatches batched tasks to process existing files that
 have not yet been analyzed for speaker attributes (gender, age).
@@ -68,7 +67,6 @@ def _reset_all_speaker_attributes(
 
     Returns the number of speakers reset.
     """
-
     from app.services.holds.hold_guard import unheld_file_ids
 
     count = reset_predicted_attributes(db, unheld_file_ids(), exclude_file_ids)

@@ -234,6 +234,7 @@ class StageRun:
     __slots__ = ("failed",)
 
     def __init__(self) -> None:
+        """Start a timer that has not failed yet."""
         self.failed = False
 
     def fail(self) -> None:

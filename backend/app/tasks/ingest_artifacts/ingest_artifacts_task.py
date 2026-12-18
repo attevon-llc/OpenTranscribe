@@ -53,6 +53,7 @@ def generate_file_facts_task(
     """Generate ``file_facts`` for one media file.
 
     Args:
+        self: The bound Celery task instance.
         file_id: ``MediaFile.id``.
         force: Regenerate even when the source fingerprint is unchanged.
         pipeline_task_id: Upstream application task id, so the benchmark markers land in

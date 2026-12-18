@@ -114,13 +114,16 @@ class VendoredProvider:
     """Default provider: the documents vendored in this repository."""
 
     def __init__(self, directory: Path = _DOCUMENTS_DIR) -> None:
+        """Load the vendored documents from ``directory``."""
         self._docs = load_vendored_documents(directory)
         self._by_key = {d.key: d for d in self._docs}
 
     def list_documents(self) -> Sequence[LegalDocument]:
+        """All documents in the registry."""
         return list(self._docs)
 
     def get_document(self, key: str) -> LegalDocument | None:
+        """The document for ``key``, or ``None``."""
         return self._by_key.get(key)
 
 

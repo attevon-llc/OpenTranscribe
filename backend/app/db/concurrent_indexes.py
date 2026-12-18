@@ -56,6 +56,7 @@ class IndexSpec:
     requires_extension: str | None = None
 
     def create_sql(self) -> str:
+        """The ``CREATE INDEX CONCURRENTLY`` statement for this index."""
         unique = "UNIQUE " if self.unique else ""
         where = f" WHERE {self.where}" if self.where else ""
         using = f" USING {self.method}" if self.method else ""

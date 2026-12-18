@@ -1,5 +1,4 @@
-"""
-Media playlist processing task: expand a playlist URL into per-video downloads.
+"""Media playlist processing task: expand a playlist URL into per-video downloads.
 
 Creates placeholder MediaFile records for each playlist entry and dispatches
 ``process_youtube_url_task`` (in ``youtube_processing``) for each one with staggered

@@ -62,7 +62,6 @@ def _process_cache_ttl() -> float:
     reading ``.env`` again. Isolation between tests comes from the autouse
     ``_clear_process_auth_cache`` fixture instead.
     """
-
     if testing_mode():
         return math.inf
     return AUTH_CONFIG_CACHE_SECONDS
@@ -163,7 +162,6 @@ def _read_effective_from_own_session(key: str) -> Any:
     suite's savepoint and would never see the row the test just wrote, so the
     honest answer is "no database value here".
     """
-
     if testing_mode():
         return None
 

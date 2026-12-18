@@ -58,9 +58,11 @@ class ObservabilityMiddleware:
     """Pure ASGI, outermost middleware: per-request metrics and a structured access log."""
 
     def __init__(self, app: ASGIApp) -> None:
+        """Wrap the ASGI application ``app``."""
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Count and time the HTTP request, recording its status and duration."""
         # Skip self-scrape noise entirely; do not even count the counter.
         if scope["type"] != "http" or scope["path"] in _SCRAPE_PATHS:
             await self.app(scope, receive, send)

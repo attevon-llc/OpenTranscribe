@@ -46,10 +46,14 @@ _RESET_REJECTED_DETAIL = "Invalid or expired reset token"
 
 # Pydantic request bodies for password reset endpoints
 class PasswordResetRequestBody(PydanticBaseModel):
+    """Request body that asks for a password-reset email."""
+
     email: str = ""
 
 
 class PasswordResetConfirmBody(PydanticBaseModel):
+    """Request body that completes a password reset with the emailed token."""
+
     token: str = ""
     new_password: str = ""
 
@@ -66,8 +70,7 @@ def _refuse_registered_email() -> NoReturn:
 def register(
     request: Request, response: Response, user_in: UserCreate, db: Session = Depends(get_db)
 ) -> Any:
-    """
-    Register a new user.
+    """Register a new user.
 
     Password must meet the configured password policy requirements (FedRAMP IA-5):
     - Minimum length (default: 12 characters)
@@ -189,8 +192,7 @@ def register(
 
 @router.get("/password-policy")
 def get_password_policy() -> dict[str, Any]:
-    """
-    Get the current password policy requirements.
+    """Get the current password policy requirements.
 
     Returns the configured password policy settings so the frontend can
     display requirements to users during registration and password changes.

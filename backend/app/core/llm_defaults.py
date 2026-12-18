@@ -1,5 +1,7 @@
-"""LLM provider defaults: request defaults, reasoning-probe settings, context-window
-probe settings and the Bedrock model/region tables.
+"""LLM provider defaults.
+
+request defaults, reasoning-probe settings, context-window probe settings and the Bedrock
+model/region tables.
 """
 
 # LLM service settings

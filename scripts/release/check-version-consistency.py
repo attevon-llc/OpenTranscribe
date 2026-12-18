@@ -183,6 +183,27 @@ def check_package_lock(ctx: Ctx) -> None:
     )
 
 
+def check_chart_app_version(ctx: Ctx) -> None:
+    """The Helm chart's ``appVersion`` is ``VERSION`` (image tags are ``vX.Y.Z``).
+
+    Read with a regex: the checker is stdlib-only and a chart's ``Chart.yaml`` is flat.
+    """
+    path = REPO_ROOT / 'deploy' / 'helm' / 'opentranscribe' / 'Chart.yaml'
+    if not path.is_file():
+        ctx.add('chart-app-version', None, 'no Helm chart in this tree')
+        return
+    match = re.search(r'^appVersion:\s*["\']?([^"\'\s#]+)', _read(path), re.MULTILINE)
+    actual = match.group(1) if match else None
+    ok = actual == ctx.version_file
+    ctx.add(
+        'chart-app-version',
+        ok,
+        'deploy/helm/opentranscribe/Chart.yaml appVersion',
+        detail='' if ok else f'{actual!r} != {ctx.version_file!r}',
+        fix=f'set appVersion: "{ctx.version_file}" in deploy/helm/opentranscribe/Chart.yaml',
+    )
+
+
 def check_alembic_single_head(ctx: Ctx) -> None:
     """Exactly one head, derived from the graph — see lib/alembic-head.py."""
     helper = REPO_ROOT / 'scripts' / 'release-tests' / 'lib' / 'alembic-head.py'
@@ -335,6 +356,7 @@ CHECKS = {
         check_pyproject,
         check_package_json,
         check_package_lock,
+        check_chart_app_version,
         check_alembic_single_head,
         check_dockerfile_build_arg,
         check_frontend_git_sha_arg,

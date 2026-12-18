@@ -41,6 +41,7 @@ class PassageCorpusAdapter(CorpusAdapter):
         split: str = "dev",
         cache_dir: Path | None = None,
     ) -> None:
+        """Read a passage corpus under ``root`` for ``language``."""
         super().__init__(root)
         self.language = language
         self.query_count = query_count

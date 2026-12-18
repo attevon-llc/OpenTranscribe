@@ -226,7 +226,8 @@ class ChatMessage(Base):
     # never streamed reasoning at all — the UI's collapsible block only renders when
     # this is non-empty.
     reasoning_content: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # [{id, file_uuid, title, chunk_index, start_time, end_time, speaker, snippet}]
+    # A list of citation objects: id, file_uuid, title, chunk_index, start_time, end_time,
+    # speaker and snippet.
     citations: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     # Diagnostics only — ids, counts and timings; never prompt/answer text.
     msg_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)

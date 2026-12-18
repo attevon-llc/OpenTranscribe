@@ -328,6 +328,7 @@ def propagate_speaker_rename(
     reindex rather than widening this script.
 
     Args:
+        self: The bound Celery task instance.
         file_uuid: UUID of the media file whose documents carry the stale name.
         old_names: The names the documents were indexed with. A list because one
             file can hold several diarized speakers that a batch accept collapses
@@ -484,6 +485,7 @@ def propagate_title_rename(self: Any, file_uuid: str, new_title: str) -> dict[st
     index time and cannot be patched correctly in place.
 
     Args:
+        self: The bound Celery task instance.
         file_uuid: UUID of the media file that was renamed.
         new_title: The current title.
 

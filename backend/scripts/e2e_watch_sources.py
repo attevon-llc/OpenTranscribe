@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repeatable end-to-end test runner for Watch Sources (issue #26).
+r"""Repeatable end-to-end test runner for Watch Sources (issue #26).
 
 Runs INSIDE the backend container against the live stack (Postgres, MinIO,
 Redis/Celery, ffmpeg, and the GPU worker) — the host pytest harness can't do
@@ -26,6 +26,8 @@ import uuid as uuid_pkg
 from datetime import UTC
 from pathlib import Path
 
+from sqlalchemy.orm import Session
+
 import app.services.storage.objects as objects_minio_service
 from app.core.config import settings
 from app.core.enums import FileStatus
@@ -47,18 +49,23 @@ _results: list[tuple[str, bool, str]] = []
 
 
 def _settle(path: Path) -> None:
-    """Backdate mtime past the file-stability window so the scan treats the file
-    as fully written (otherwise a just-created file is skipped as 'still writing')."""
+    """Backdate mtime past the file-stability window.
+
+    The scan then treats the file as fully written; otherwise a just-created file is skipped as
+    'still writing'.
+    """
     import os
 
     past = time.time() - 600
     os.utime(path, (past, past))
 
 
-def _admin_id(db) -> int:
+def _admin_id(db: Session) -> int:
     user = db.query(User).filter(User.email == "admin@example.com").first()
     if not user:
         user = db.query(User).order_by(User.id).first()
+    if user is None:
+        raise RuntimeError("the e2e run needs at least one user in the database")
     return int(user.id)
 
 
@@ -83,7 +90,7 @@ def _ffmpeg() -> str:
 
 def _gen_tone(dest: Path, freq: int = 440, seconds: int = 3) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(  # noqa: S603 - argv list, no shell  # nosec B603
+    subprocess.run(  # noqa: S603 - argv list, no shell  # nosec B603 - argv list, no shell
         [
             _ffmpeg(),
             "-y",
@@ -120,6 +127,7 @@ def _delete_source(source_id: int) -> None:
 
 
 def record(name: str, ok: bool, detail: str = "") -> None:
+    """Record one check result and print it."""
     _results.append((name, ok, detail))
     print(f"  {'PASS' if ok else 'FAIL'}  {name}  {detail}", flush=True)
 
@@ -128,6 +136,7 @@ def record(name: str, ok: bool, detail: str = "") -> None:
 # Test 1 — Beat orchestrator due-logic (#3)
 # --------------------------------------------------------------------------- #
 def test_beat_due_logic() -> None:
+    """Check that the beat schedule marks a source due at the right times."""
     from datetime import datetime
     from datetime import timedelta
 
@@ -195,6 +204,7 @@ def test_beat_due_logic() -> None:
 # Test 2 — Local import → REAL transcription to COMPLETED on the GPU (#2)
 # --------------------------------------------------------------------------- #
 def test_import_and_transcribe(timeout: int = 360) -> None:
+    """Check that a dropped file is imported and transcribed within ``timeout`` seconds."""
     sub = f"e2e_tx_{uuid_pkg.uuid4().hex[:8]}"
     audio = WATCH_ROOT / sub / "fox.wav"
     source_id = None
@@ -277,6 +287,7 @@ def test_import_and_transcribe(timeout: int = 360) -> None:
 # Test 3 — Three-layer dedup
 # --------------------------------------------------------------------------- #
 def test_dedup() -> None:
+    """Check that a duplicate file is not imported twice."""
     sub = f"e2e_dup_{uuid_pkg.uuid4().hex[:8]}"
     d = WATCH_ROOT / sub
     source_id = None
@@ -326,6 +337,7 @@ def test_dedup() -> None:
 # Test 4 — Multi-part stitching (async on the CPU worker)
 # --------------------------------------------------------------------------- #
 def test_multipart(timeout: int = 180) -> None:
+    """Check that a multipart file is imported within ``timeout`` seconds."""
     sub = f"e2e_mp_{uuid_pkg.uuid4().hex[:8]}"
     d = WATCH_ROOT / sub
     source_id = None
@@ -384,6 +396,7 @@ def test_multipart(timeout: int = 180) -> None:
 # Test 5 — S3 import (self-seeded MinIO bucket via boto3)
 # --------------------------------------------------------------------------- #
 def test_s3_import() -> None:
+    """Check that an S3 source imports a file."""
     import os
 
     import boto3
@@ -444,6 +457,7 @@ def test_s3_import() -> None:
 
 
 def main() -> int:
+    """Run every check; return a nonzero exit code when one failed."""
     print(f"Watch Sources E2E — watch root {WATCH_ROOT}\n")
     test_beat_due_logic()
     test_dedup()

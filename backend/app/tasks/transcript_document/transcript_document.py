@@ -108,6 +108,7 @@ def prepare_transcript_document_task(
     """Render one transcript as DOCX/PDF and push a presigned URL over SSE.
 
     Args:
+        self: The bound Celery task instance.
         file_id: ``MediaFile`` id, already permission-filtered by the dispatching endpoint.
         user_id: Whose redaction policy masks the document (the requester). ``None`` refuses.
         organization_id: The requester's tenant scope, so a per-org floor is consulted.

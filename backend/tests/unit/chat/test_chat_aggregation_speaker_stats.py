@@ -19,7 +19,6 @@ spanning an owned file and a genuinely shared one must tally both).
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid as uuid_pkg
 from contextlib import contextmanager
 from typing import Any
@@ -31,6 +30,8 @@ from app.services.chat.aggregation import SHAPE_SPEAKER_STATS
 from app.services.chat.aggregation import choose_shape
 from app.services.chat.aggregation_service import answer_aggregation
 from app.services.chat.router import route
+from tests.fixtures.media_rows import add_collection_share
+from tests.fixtures.media_rows import add_titled_video
 from tests.unit.chat.test_chat_aggregation import _RecordingClient
 
 pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("chat_aggregate_speaker_flags")]
@@ -71,50 +72,6 @@ def org(db_session):
     db_session.commit()
     db_session.refresh(organization)
     return organization
-
-
-def _make_file(db, user, *, title="Recording", organization_id=None):
-    from app.models.media import MediaFile
-
-    media = MediaFile(
-        uuid=uuid_pkg.uuid4(),
-        user_id=user.id,
-        organization_id=organization_id,
-        filename=f"{title}.mp4",
-        title=title,
-        storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-        status="completed",
-        upload_time=dt.datetime.now(dt.UTC),
-    )
-    db.add(media)
-    db.commit()
-    db.refresh(media)
-    return media
-
-
-def _share_with(db, owner, recipient, media_file, *, permission="viewer") -> None:
-    from app.models.collection import Collection
-    from app.models.collection import CollectionMember
-    from app.models.sharing import CollectionShare
-
-    collection = Collection(
-        user_id=owner.id, name=f"share-{uuid_pkg.uuid4().hex[:8]}", description="w2.4 test"
-    )
-    db.add(collection)
-    db.commit()
-    db.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user",
-            target_user_id=recipient.id,
-            permission=permission,
-        )
-    )
-    db.commit()
 
 
 def _speaker_entry(name: str, total_time: float, **overrides: Any) -> dict[str, Any]:
@@ -289,9 +246,9 @@ def test_flag_off_with_no_fallback_signal_declines_entirely(db_session, normal_u
 
 def test_flag_on_answers_from_exact_talk_time(db_session, normal_user):
     _set_flag(db_session, STATS_FLAG_KEY, True)
-    quiet = _make_file(db_session, normal_user, title="Quiet")
+    quiet = add_titled_video(db_session, normal_user, title="Quiet")
     _make_facts(db_session, quiet, speakers=[_speaker_entry("Alice", 50.0)])
-    loud = _make_file(db_session, normal_user, title="Loud")
+    loud = add_titled_video(db_session, normal_user, title="Loud")
     _make_facts(db_session, loud, speakers=[_speaker_entry("Bob", 500.0)])
 
     result = answer_aggregation(
@@ -322,11 +279,15 @@ def test_attended_most_and_talked_most_give_different_correct_answers(db_session
     """
     _set_flag(db_session, STATS_FLAG_KEY, True)
 
-    alice_files = [_make_file(db_session, normal_user, title=f"Standup {n}") for n in range(3)]
+    alice_files = [
+        add_titled_video(db_session, normal_user, title=f"Standup {n}") for n in range(3)
+    ]
     for f in alice_files:
         _make_facts(db_session, f, speakers=[_speaker_entry("Alice", 60.0)])
 
-    bob_files = [_make_file(db_session, normal_user, title=f"Deep Dive {n}") for n in range(2)]
+    bob_files = [
+        add_titled_video(db_session, normal_user, title=f"Deep Dive {n}") for n in range(2)
+    ]
     for f in bob_files:
         _make_facts(db_session, f, speakers=[_speaker_entry("Bob", 1800.0)])
 
@@ -412,9 +373,9 @@ def test_partial_facts_coverage_declines_rather_than_reporting_a_partial_tally(
     db_session, normal_user
 ):
     _set_flag(db_session, STATS_FLAG_KEY, True)
-    complete = _make_file(db_session, normal_user, title="Has facts")
+    complete = add_titled_video(db_session, normal_user, title="Has facts")
     _make_facts(db_session, complete, speakers=[_speaker_entry("Alice", 100.0)])
-    incomplete = _make_file(db_session, normal_user, title="No facts yet")  # no FileFacts row
+    incomplete = add_titled_video(db_session, normal_user, title="No facts yet")  # no FileFacts row
 
     result = answer_aggregation(
         TALKED_QUESTION,
@@ -434,9 +395,9 @@ def test_partial_facts_coverage_declines_rather_than_reporting_a_partial_tally(
 
 def test_a_tie_at_the_top_is_refused_not_broken_arbitrarily(db_session, normal_user):
     _set_flag(db_session, STATS_FLAG_KEY, True)
-    a = _make_file(db_session, normal_user, title="A")
+    a = add_titled_video(db_session, normal_user, title="A")
     _make_facts(db_session, a, speakers=[_speaker_entry("Alice", 100.0)])
-    b = _make_file(db_session, normal_user, title="B")
+    b = add_titled_video(db_session, normal_user, title="B")
     _make_facts(db_session, b, speakers=[_speaker_entry("Bob", 100.0)])
 
     result = answer_aggregation(
@@ -458,7 +419,7 @@ def test_speaker_focus_narrows_the_result_to_one_name(db_session, normal_user):
     """Even though Bob talked more overall, focusing the turn on Alice must
     report ALICE'S time, not silently redirect to whoever talked most."""
     _set_flag(db_session, STATS_FLAG_KEY, True)
-    f = _make_file(db_session, normal_user, title="Mixed")
+    f = add_titled_video(db_session, normal_user, title="Mixed")
     _make_facts(
         db_session, f, speakers=[_speaker_entry("Alice", 100.0), _speaker_entry("Bob", 500.0)]
     )
@@ -481,7 +442,7 @@ def test_speaker_focus_narrows_the_result_to_one_name(db_session, normal_user):
 
 def test_a_focused_speaker_absent_from_scope_declines_with_disclosure(db_session, normal_user):
     _set_flag(db_session, STATS_FLAG_KEY, True)
-    f = _make_file(db_session, normal_user, title="Solo")
+    f = add_titled_video(db_session, normal_user, title="Solo")
     _make_facts(db_session, f, speakers=[_speaker_entry("Bob", 500.0)])
 
     result = answer_aggregation(
@@ -506,7 +467,7 @@ def test_an_unknown_labeled_entry_is_defensively_excluded_from_totals(db_session
     not TRUST that and defensively excludes it anyway, even when it would
     otherwise dominate the tally."""
     _set_flag(db_session, STATS_FLAG_KEY, True)
-    f = _make_file(db_session, normal_user, title="Mixed")
+    f = add_titled_video(db_session, normal_user, title="Mixed")
     _make_facts(
         db_session,
         f,
@@ -529,9 +490,9 @@ def test_an_unknown_labeled_entry_is_defensively_excluded_from_totals(db_session
 
 def test_undiarized_files_are_excluded_and_reported(db_session, normal_user):
     _set_flag(db_session, STATS_FLAG_KEY, True)
-    undiarized = _make_file(db_session, normal_user, title="No diarization")
+    undiarized = add_titled_video(db_session, normal_user, title="No diarization")
     _make_facts(db_session, undiarized, speakers=[], undiarized=1)
-    good = _make_file(db_session, normal_user, title="Diarized fine")
+    good = add_titled_video(db_session, normal_user, title="Diarized fine")
     _make_facts(db_session, good, speakers=[_speaker_entry("Alice", 100.0)])
 
     result = answer_aggregation(
@@ -558,9 +519,9 @@ def test_t6_leak_personal_scope_excludes_the_callers_own_org_stamped_file(
     db_session, normal_user, org
 ):
     _set_flag(db_session, STATS_FLAG_KEY, True)
-    personal = _make_file(db_session, normal_user, title="Personal", organization_id=None)
+    personal = add_titled_video(db_session, normal_user, title="Personal", organization_id=None)
     _make_facts(db_session, personal, speakers=[_speaker_entry("Alice", 100.0)])
-    org_file = _make_file(db_session, normal_user, title="OrgOnly", organization_id=org.id)
+    org_file = add_titled_video(db_session, normal_user, title="OrgOnly", organization_id=org.id)
     _make_facts(db_session, org_file, speakers=[_speaker_entry("Bob", 999.0)])
 
     result = answer_aggregation(
@@ -584,11 +545,11 @@ def test_t6_shared_stats_span_owned_and_shared_files_in_one_bounded_scope(
     db_session, normal_user, other_user
 ):
     _set_flag(db_session, STATS_FLAG_KEY, True)
-    own = _make_file(db_session, normal_user, title="Mine")
+    own = add_titled_video(db_session, normal_user, title="Mine")
     _make_facts(db_session, own, speakers=[_speaker_entry("Alice", 50.0)])
-    shared = _make_file(db_session, other_user, title="Shared with me")
+    shared = add_titled_video(db_session, other_user, title="Shared with me")
     _make_facts(db_session, shared, speakers=[_speaker_entry("Bob", 500.0)])
-    _share_with(db_session, other_user, normal_user, shared)
+    add_collection_share(db_session, other_user, shared, normal_user)
 
     result = answer_aggregation(
         TALKED_QUESTION,

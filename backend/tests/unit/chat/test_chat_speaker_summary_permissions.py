@@ -19,34 +19,15 @@ once already.
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid as uuid_pkg
 
 import pytest
 
 from app.services.chat.mapreduce import scope_speaker_digest_hits
+from tests.fixtures.media_rows import add_collection_share
+from tests.fixtures.media_rows import add_titled_video
 
 pytestmark = pytest.mark.unit
-
-
-def _make_file(db, user, *, title="Recording"):
-    from app.models.media import MediaFile
-
-    media = MediaFile(
-        uuid=uuid_pkg.uuid4(),
-        user_id=user.id,
-        filename=f"{title}.mp4",
-        title=title,
-        storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-        status="completed",
-        upload_time=dt.datetime.now(dt.UTC),
-    )
-    db.add(media)
-    db.commit()
-    db.refresh(media)
-    return media
 
 
 def _add_speaker_summary(db, media_file, *, speaker: str):
@@ -96,29 +77,6 @@ def _add_speaker_summary(db, media_file, *, speaker: str):
     db.commit()
 
 
-def _share_with(db, owner, recipient, media_file) -> None:
-    from app.models.collection import Collection
-    from app.models.collection import CollectionMember
-    from app.models.sharing import CollectionShare
-
-    collection = Collection(
-        user_id=owner.id, name=f"share-{uuid_pkg.uuid4().hex[:8]}", description="w2.3 test"
-    )
-    db.add(collection)
-    db.commit()
-    db.add(CollectionMember(collection_id=collection.id, media_file_id=media_file.id))
-    db.add(
-        CollectionShare(
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user",
-            target_user_id=recipient.id,
-            permission="viewer",
-        )
-    )
-    db.commit()
-
-
 def _accessible_uuids(db, viewer_id: int) -> list[str]:
     """The viewer's real resolved scope — the same authority
     `context_resolver`/`speaker_resolver.build_candidate_roster` route every
@@ -141,12 +99,12 @@ def test_leak_a_speaker_summary_shared_only_via_a_different_collection_is_unreac
     containing a DIFFERENT file) exists in the same fixture set so this is
     not merely 'nothing was ever shared', but 'sharing exists on this account
     and still does not leak into an unrelated grant'."""
-    unshared = _make_file(db_session, other_user, title="Not shared")
+    unshared = add_titled_video(db_session, other_user, title="Not shared")
     _add_speaker_summary(db_session, unshared, speaker="Priya Patel")
 
-    decoy = _make_file(db_session, other_user, title="Shared via a different collection")
+    decoy = add_titled_video(db_session, other_user, title="Shared via a different collection")
     _add_speaker_summary(db_session, decoy, speaker="Priya Patel")
-    _share_with(db_session, other_user, normal_user, decoy)
+    add_collection_share(db_session, other_user, decoy, normal_user)
 
     accessible = _accessible_uuids(db_session, normal_user.id)
     assert str(unshared.uuid) not in accessible, (
@@ -176,9 +134,9 @@ def test_shared_a_viewers_chat_reads_the_owners_speaker_summary(
     """SHARED. Asserted non-zero against real, owner-authored content — a
     vacuous 'did not raise' is exactly the shape of test the root CLAUDE.md
     warns produced the #385-class bug once already."""
-    shared = _make_file(db_session, other_user, title="Shared with me")
+    shared = add_titled_video(db_session, other_user, title="Shared with me")
     _add_speaker_summary(db_session, shared, speaker="Priya Patel")
-    _share_with(db_session, other_user, normal_user, shared)
+    add_collection_share(db_session, other_user, shared, normal_user)
 
     accessible = _accessible_uuids(db_session, normal_user.id)
     assert str(shared.uuid) in accessible

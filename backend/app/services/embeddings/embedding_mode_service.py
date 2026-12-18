@@ -368,6 +368,7 @@ def voiceprint_model_id() -> str | None:
     """
     try:
         return EmbeddingModeService.get_embedding_model_name()
+    # Best effort: an unreadable model id leaves the provenance field empty, which is allowed.
     except Exception:
         logger.debug("voiceprint model id unavailable", exc_info=True)
         return None

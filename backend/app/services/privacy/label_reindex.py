@@ -327,6 +327,7 @@ def _dispatch_task() -> bool:
 
         privacy_label_resync_task.delay()
         return True
+    # Fails soft: the pending record is already committed and search maintenance queues the resync later.
     except Exception:
         logger.exception("privacy: could not queue the label resync; maintenance will finish it")
         return False

@@ -352,6 +352,7 @@ def _consent_allows(db: Session, request: VoiceprintConsentRequest | None) -> bo
         return False
     try:
         return voiceprint_consent_granted(db, request)
+    # Fails closed: an error denies the voiceprint consent.
     except Exception:
         logger.exception("voiceprint consent check failed; denying")
         return False
@@ -399,6 +400,7 @@ def _file_consent_allows(db: Session, media_file_id: int) -> bool:
         if state == "granted":
             return True
         return not isolated(db, lambda: _consent_required(db))
+    # Fails closed: an error denies the file's consent.
     except Exception:
         logger.exception("privacy: could not read the consent of file %s; denying", media_file_id)
         return False
@@ -487,6 +489,7 @@ def _file_scope(db: Session, file_id: int) -> tuple[int, int | None] | None:
                 .first()
             ),
         )
+    # Fails closed: no scope read means the caller treats the file as denied.
     except Exception:
         logger.exception("privacy: could not read the scope of file %s; denying", file_id)
         return None
@@ -532,7 +535,7 @@ def filter_shareable_profiles(
     The requester's own profiles are kept. Another user's profile is dropped when that owner's
     scope (owner, and the profile's own organization) has voiceprints off, or when a ``share``
     consent hook denies. Hooks are asked once per (owner, organization), not per profile.
-    Any error drops the non-owned profiles (fail closed).
+    Any error drops every profile (fail closed): ownership is unknown without the read.
     """
     from app.models.speaker import SpeakerProfile
 
@@ -548,6 +551,7 @@ def filter_shareable_profiles(
                 .all()
             ),
         )
+    # Fails closed: an error drops every profile, so no shared profile can match.
     except Exception:
         logger.exception("privacy: profile ownership read failed; dropping shared profiles")
         return []
@@ -636,6 +640,7 @@ def assert_profile_embedding_allowed(profile_id: int, *, db: Session | None = No
 
             with session_scope() as short:
                 decision = profile_decision(short, profile_id)
+    # Fails closed: a write that cannot be decided is denied.
     except Exception:
         logger.exception("privacy profile write backstop could not decide; denying")
         return False
@@ -707,6 +712,7 @@ def assert_voiceprint_write_allowed(
 
             with session_scope() as short:
                 decision, clean = _voiceprint_decision(short, user_id, organization_id, None)
+    # Fails closed: a write that cannot be decided is denied, and the denial is not cached.
     except Exception:
         logger.exception("privacy write backstop could not decide; denying (not cached)")
         return False
@@ -745,6 +751,7 @@ def _write_allowed_for_file(
 
             with session_scope() as short:
                 decision, _ = _voiceprint_decision(short, user_id, organization_id, media_file_id)
+    # Fails closed: a write that cannot be decided is denied.
     except Exception:
         logger.exception("privacy file write backstop could not decide; denying")
         return False

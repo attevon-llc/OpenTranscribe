@@ -1,4 +1,3 @@
-backend/app/api/endpoints/organizations/admin_removed_members.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/api/endpoints/auth/sessions.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/api/endpoints/files/upload.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/api/endpoints/privacy/privacy.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
@@ -22,7 +21,6 @@ backend/app/auth/service_accounts.py (execute)	1	pre-existing SQL outside the re
 backend/app/core/celery_metrics.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/core/security.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/core/task_replay.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/organizations/tenant_limits.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/db/roles.py (connection)	1	psycopg2 encrypt_password needs the DBAPI connection to build a SCRAM verifier; inside app/db, outside the engine modules
 backend/app/initial_data.py (orm_query)	5	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/legal/acceptance.py (core_builder)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
@@ -167,11 +165,6 @@ backend/app/services/opensearch_service/client.py (orm_query)	1	pre-existing SQL
 backend/app/services/opensearch_service/repair.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/opensearch_service/speaker_maintenance.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/opensearch_service/speaker_metadata.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/organizations/org_content_transfer.py (core_builder)	7	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/organizations/org_content_transfer.py (execute)	8	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/organizations/org_content_transfer.py (orm_query)	6	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/organizations/organization_owner.py (orm_query)	6	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/organizations/organization_service.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/transcription/pipeline_plan_inputs.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/transcription/pipeline_timing_service.py (core_builder)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/transcription/pipeline_timing_service.py (execute)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
@@ -223,7 +216,6 @@ backend/app/services/redaction/masked_render.py (orm_query)	1	pre-existing SQL o
 backend/app/services/redaction/rescan_coordination.py (core_builder)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/redaction/rescan_coordination.py (execute)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/redaction/service.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/organizations/removed_member_service.py (orm_query)	5	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/privacy/scheduled_erasure_service.py (orm_query)	10	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/scim/scim_group_service.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/scim/scim_queries.py (offset)	2	RFC 7644 section 3.4.2.4 startIndex is index-based by protocol
@@ -308,8 +300,6 @@ backend/app/services/jobs/task_row_supersede.py (execute)	6	pre-existing SQL out
 backend/app/services/system/telemetry.py (core_builder)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/system/telemetry.py (execute)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/system/telemetry.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/organizations/tenant_stamp_backfill.py (execute)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/organizations/tenant_stamp_backfill.py (text)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/summaries/topic_extraction_service.py (orm_query)	7	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/transcript_document/build.py (orm_query)	5	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/transcript_import/writer.py (core_builder)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes

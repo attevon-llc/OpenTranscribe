@@ -14,7 +14,7 @@ nosec::backend/tests	37	suppression-counts: count at the rule landing, only fall
 nosec::scripts	21	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 pragma-no-cover::backend/app	3	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 pragma-no-cover::backend/tests	4	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-rust-expect::engine/crates	143	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+rust-expect::engine/crates	137	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 rust-expect::engine/other	48	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 rust-expect::tools	5	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 shellcheck-disable::repo	28	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
